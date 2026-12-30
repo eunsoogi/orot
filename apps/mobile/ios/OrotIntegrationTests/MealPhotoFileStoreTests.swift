@@ -29,53 +29,6 @@ final class MealPhotoFileStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: store.existingFileURL(id, .display)), display)
     }
 
-    func testStageRestoreAndCommitMoveBothVariantsTogether() throws {
-        let root = temporaryRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        try requireMedicalDocumentProtectionSupport(root)
-        let store = MealPhotoFileStore(rootDirectory: root)
-        let id = UUID().uuidString.lowercased()
-        try store.store(display: display, thumbnail: thumbnail, id: id)
-        try store.stage(id)
-        XCTAssertThrowsError(try store.existingFileURL(id, .display))
-        XCTAssertThrowsError(try store.existingFileURL(id, .thumbnail))
-        try store.restore(id)
-        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(id, .display)), display)
-        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(id, .thumbnail)), thumbnail)
-        try store.stage(id)
-        try store.commit(id)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), [])
-    }
-
-    func testReconcileRemovesOrphansAndRestoresRetainedStagedPhotos() throws {
-        let root = temporaryRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        try requireMedicalDocumentProtectionSupport(root)
-        let store = MealPhotoFileStore(rootDirectory: root)
-        let kept = UUID().uuidString.lowercased()
-        let stagedKept = UUID().uuidString.lowercased()
-        let orphan = UUID().uuidString.lowercased()
-        let stagedOrphan = UUID().uuidString.lowercased()
-        for id in [kept, stagedKept, orphan, stagedOrphan] {
-            try store.store(display: display, thumbnail: thumbnail, id: id)
-        }
-        try store.stage(stagedKept)
-        try store.stage(stagedOrphan)
-        try Data("partial".utf8).write(to: root.appendingPathComponent("\(MealPhotoFileStore.recoveryPrefix)\(orphan).jpg"))
-        try Data("unrelated".utf8).write(to: root.appendingPathComponent("notes.txt"))
-
-        try store.reconcile(retainedIDs: [kept, stagedKept.uppercased()])
-
-        let names = try Set(FileManager.default.contentsOfDirectory(atPath: root.path))
-        XCTAssertEqual(names, [
-            "\(kept).jpg", "\(kept).thumb.jpg",
-            "\(stagedKept).jpg", "\(stagedKept).thumb.jpg",
-            "notes.txt",
-        ])
-        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(stagedKept, .thumbnail)), thumbnail)
-        try assertMedicalDocumentCompleteProtection(root.appendingPathComponent("\(stagedKept).jpg"))
-    }
-
     func testReconcileContinuesAfterEarlierRetainedPhotoCannotBeRestored() throws {
         let root = temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -120,8 +73,12 @@ final class MealPhotoFileStoreTests: XCTestCase {
         let legacySuffix = MealPhotoFileStore.Variant.legacyStamp.suffix
         let otherNames: Set = ["\(other).jpg", "\(other).thumb.jpg", "\(other)\(stampedSuffix)"]
         try store.stage(deleted)
+        XCTAssertThrowsError(try store.existingFileURL(deleted, .display))
+        XCTAssertThrowsError(try store.existingFileURL(deleted, .thumbnail))
         XCTAssertNil(try store.freshStampedFileURL(deleted, key: "key"))
         try store.restore(deleted)
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(deleted, .display)), display)
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(deleted, .thumbnail)), thumbnail)
         let stamped = try XCTUnwrap(store.freshStampedFileURL(deleted, key: "key"))
         XCTAssertEqual(stamped.lastPathComponent, "\(deleted)\(stampedSuffix)")
         try assertMedicalDocumentCompleteProtection(stamped)

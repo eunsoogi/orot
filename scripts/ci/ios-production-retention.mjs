@@ -14,7 +14,7 @@ const CALLER_WORKFLOWS = [
   '.github/workflows/integration-test.yml',
 ];
 const NON_CONSUMER_NAMES = (
-  'cancel-stale-ios-focused.yml code-quality.yml duplication-report.yml ios-calendar-tests.yml ' +
+  'code-quality.yml duplication-report.yml ios-calendar-tests.yml ' +
   'ios-candidate.yml ios-compile.yml ios-debug-tests.yml ios-focused-selection.yml ios-focused.yml ' +
   'ios-full-selection.yml ios-navigation-tests.yml ios-oauth-build.yml ios-oauth-execution.yml ' +
   'ios-question-tests.yml ios-recording-tests.yml ios-release-tests.yml ios-required-statuses.yml ' +
