@@ -38,14 +38,15 @@ jobs:
           pattern: ios-cohort-report-*-${{ github.run_id }}-*
           path: artifacts/ios-reports
       - name: Download this run's Keychain authentication evidence
-        if: ${{ always() && (inputs.validation_tier == 'full' || inputs.validation_tier == 'candidate') }}
+        if: ${{ always() && contains(fromJSON('["full","candidate","integration"]'), inputs.validation_tier) }}
         continue-on-error: true
         uses: ./.github/actions/ios-run-artifact
         with:
           name: ${{ fromJSON(inputs.execution_results).authentication.outputs.evidence_artifact }}
           path: artifacts/ios-authentication
+      # This report compares a run with the complete inventory, which the daily integration run is not.
       - name: Publish the non-gating coverage and timing report
-        if: always()
+        if: ${{ always() && inputs.validation_tier != 'integration' }}
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -55,7 +56,7 @@ jobs:
           OROT_IOS_VALIDATION_TIER: ${{ inputs.validation_tier }}
         run: node scripts/ci/ios-test-run-summary-cli.mjs artifacts/ios-reports artifacts/ios-authentication artifacts/ios-test-run-summary.json
       - name: Preserve the diagnostic summary separately from strict completeness
-        if: always()
+        if: ${{ always() && inputs.validation_tier != 'integration' }}
         continue-on-error: true
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -76,7 +77,7 @@ jobs:
           OROT_IOS_TEST_COHORTS: ${{ inputs.selected_cohorts }}
           OROT_IOS_OAUTH_TESTS: ${{ inputs.oauth_required }}
           OROT_IOS_VALIDATION_TIER: ${{ inputs.validation_tier }}
-          OROT_IOS_AUTHENTICATION_EVIDENCE: ${{ (inputs.validation_tier == 'full' || inputs.validation_tier == 'candidate') && 'artifacts/ios-authentication' || '' }}
+          OROT_IOS_AUTHENTICATION_EVIDENCE: ${{ contains(fromJSON('["full","candidate","integration"]'), inputs.validation_tier) && 'artifacts/ios-authentication' || '' }}
         run: node scripts/ci/ios-test-plan-results.mjs artifacts/ios-reports
       - name: Preserve verified selected results and explicit exclusions
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

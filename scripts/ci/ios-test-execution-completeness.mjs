@@ -1,5 +1,9 @@
 import { IOS_TEST_COHORT_NAMES, iosTestExecutionPlan } from './ios-test-execution-plan.mjs';
-import { isIosValidationTier, validateFullIosSelection } from './ios-validation-tier.mjs';
+import {
+  isIosValidationTier,
+  tierIncludesAuthentication,
+  validateTierSelection,
+} from './ios-validation-tier.mjs';
 
 /** Requires the selection result, every selected producer and executor, and explicit skips for unused configurations. */
 export function validateIosTestExecutionResults(
@@ -15,9 +19,8 @@ export function validateIosTestExecutionResults(
     throw new Error('Integration completeness requires a known validation tier');
   if (plan.length !== selectedCohorts.length || plan.length === 0)
     throw new Error('Integration completeness requires a nonempty selected plan');
-  // Candidate runs execute the same full scope but retain separate provenance from main Full evidence.
-  if (validationTier === 'full' || validationTier === 'candidate')
-    validateFullIosSelection(selectedCohorts, oauthRequired);
+  validateTierSelection(validationTier, selectedCohorts, oauthRequired);
+  const integration = validationTier === 'integration';
 
   const selected = new Set(selectedCohorts);
   const notSelectedCohorts = IOS_TEST_COHORT_NAMES.filter((cohort) => !selected.has(cohort));
@@ -25,7 +28,8 @@ export function validateIosTestExecutionResults(
   const hasRelease = plan.some((entry) => entry.configuration === 'Release');
   const expected = {
     // The workflow passes every direct dependency, so provenance selection must also succeed.
-    selection: 'success',
+    // The daily integration run has a fixed selection, and its Speech job is not one of a full run.
+    ...(integration ? { speech_integration: 'success' } : { selection: 'success' }),
     plan: 'success',
     production_validation: 'success',
     oauth_products: oauthRequired ? 'success' : 'skipped',
@@ -35,8 +39,7 @@ export function validateIosTestExecutionResults(
     debug_execution: hasDebug ? 'success' : 'skipped',
     release_execution: hasRelease ? 'success' : 'skipped',
     // Full scope includes the same-run protected Keychain tests after the cohort executors.
-    authentication:
-      validationTier === 'full' || validationTier === 'candidate' ? 'success' : 'skipped',
+    authentication: tierIncludesAuthentication(validationTier) ? 'success' : 'skipped',
   };
   if (!results || typeof results !== 'object' || Array.isArray(results))
     throw new Error('Integration completeness requires a workflow job result object');
@@ -53,7 +56,7 @@ export function validateIosTestExecutionResults(
     throw new Error(`Unexpected integration job results: ${unexpected.join(', ')}`);
   return {
     // Completeness is hosted application E2E, not evidence of supported-host file protection.
-    scope: 'hosted-application-e2e',
+    scope: integration ? 'hosted-integration' : 'hosted-application-e2e',
     securityIntegration: 'separate-not-attested',
     selectedCohorts,
     notSelectedCohorts,

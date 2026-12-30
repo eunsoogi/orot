@@ -190,6 +190,10 @@ test('selected plans retain full original task groups while omitting unrelated c
 });
 
 test('invalid, empty, duplicated or unknown selections cannot create a partial plan', () => {
+  assert.throws(
+    () => iosTestExecutionPlan(['speech', 'speech-integration']),
+    /unique known cohorts/,
+  );
   for (const selected of [[], ['backup', 'backup'], ['not-a-cohort']])
     assert.throws(() => iosTestExecutionPlan(selected), /unique known cohorts/);
 });

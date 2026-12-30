@@ -82,6 +82,10 @@ for (const status of ['queued', 'waiting', 'pending', 'in_progress']) {
   });
 }
 
+test('an unfinished Integration Test run blocks a release whatever conclusion it carries', () => {
+  rejects(UNSUCCESSFUL, integrationRun({ status: 'in_progress', conclusion: 'success' }));
+});
+
 for (const [name, overrides] of [
   ['another commit', { head_sha: 'b'.repeat(40) }],
   ['another branch', { head_branch: 'feature', event: 'workflow_dispatch' }],

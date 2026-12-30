@@ -19,10 +19,9 @@ for (const name of ['code-quality.yml', 'unit-test.yml', 'policy-check.yml']) {
 }
 
 // GitHub parses these event bytes; separate assertions cover whether the jobs allocate Mac runners.
-test('full E2E supports the daily main schedule and manual dispatch', () => {
+test('full E2E starts only by manual dispatch', () => {
   const e2e = read('e2e-test.yml');
-  assert.deepEqual(Object.keys(e2e.on), ['schedule', 'workflow_dispatch']);
-  assert.deepEqual(e2e.on.schedule, [{ cron: '47 0 * * *' }]);
+  assert.deepEqual(Object.keys(e2e.on), ['workflow_dispatch']);
   assert.equal(e2e.permissions['pull-requests'], undefined);
   assert.deepEqual(e2e.concurrency, {
     group:
@@ -50,6 +49,7 @@ function assertAutomaticGraph(name, visited = new Set()) {
 test('full E2E retains all validation dependencies and skips only unselected configurations', () => {
   const full = read('e2e-test.yml');
   assertAutomaticGraph('e2e-test.yml');
+  assertAutomaticGraph('integration-test.yml');
   assert.equal(full.jobs.plan['runs-on'], 'ubuntu-24.04');
   assert.equal(full.jobs.plan['continue-on-error'], undefined);
   assert.match(full.jobs.plan.if, /needs\.selection\.outputs\.run_ios == 'true'/);
@@ -67,7 +67,7 @@ test('full E2E retains all validation dependencies and skips only unselected con
   assert.equal(full.on.workflow_call, undefined);
 });
 
-test('focused E2E has nightly authentication and explicit candidate callers', () => {
+test('focused execution has authentication and explicit candidate callers', () => {
   assert.equal(existsSync('.github/workflows/e2e-selected.yml'), false);
   const callers = readdirSync('.github/workflows')
     .filter((name) => name.endsWith('.yml'))
@@ -78,6 +78,7 @@ test('focused E2E has nightly authentication and explicit candidate callers', ()
     );
   assert.deepEqual(callers, [
     ['e2e-test.yml', 'authentication'],
+    ['integration-test.yml', 'authentication'],
     ['ios-candidate.yml', 'execution'],
   ]);
 
