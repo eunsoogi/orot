@@ -62,7 +62,8 @@ export async function openConversationToolLoadStore() {
   ) as unknown as SqlDatabase & DB;
   await raw.execute('PRAGMA journal_mode = WAL');
   await prepareBorrowedDatabase(database);
-  await ensureHealthContextGeneration(database);
+  // One commit, as in the app. Alone, each of its statements waits for the disk.
+  await database.transaction(ensureHealthContextGeneration);
   const records = createRecordRepository(database);
   await records.put('health_observation', syntheticObservation);
   await records.put('source_record', syntheticSourceRecord);
