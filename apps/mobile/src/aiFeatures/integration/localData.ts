@@ -1,3 +1,4 @@
+import { bindScopedPersonalMemoryReader } from '../../healthEvidence/scopedPersonalEvidenceRead';
 import type { OverviewMetricLocalData } from './overviewStepChangeEvidence';
 import { createProtectedNextAppointmentSource } from './conversationNextAppointment';
 import {
@@ -138,9 +139,7 @@ async function openDefault(): Promise<AiFeatureLocalData> {
     memoryStorage,
     ...createLocalEvidenceData(database),
     loadMemoryRecords: async () =>
-      (await memoryStorage.listRecords()).filter(
-        providerVisiblePersistedMemory,
-      ),
+      (await memoryStorage.load(true)).filter(providerVisiblePersistedMemory),
     summaryArtifactDiscovery: registry => summaryDiscovery(data, registry),
     ...createConversationLocalAccess(
       database,
@@ -170,6 +169,7 @@ async function openDefault(): Promise<AiFeatureLocalData> {
     },
   };
   registerConversationReadOperation(data, summaryDiscovery);
+  bindScopedPersonalMemoryReader(data);
   openedData = data;
   return data;
 }

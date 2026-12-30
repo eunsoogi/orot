@@ -10,8 +10,11 @@ import {
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
-import { createConversationSessions } from '../../../ragConversation/conversationSessions';
-import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
+import type { createConversationSessions } from '../../../ragConversation/conversationSessions';
+import {
+  activateRetainedPatternSessionFixture,
+  createRetainedPatternSessionFixture,
+} from '../testSupport/selectedPatternTurnOwnerFixture';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { expectLockedPatternPress } from '../testSupport/expectLockedPatternPress';
 import { seedSelectedPatternObservations } from '../testSupport/selectedHealthPatternTurnFixture';
@@ -76,26 +79,16 @@ for (const failure of [
           });
         const model = { providerId: provider.id, modelId: 'synthetic' };
         const createdAt = '2035-01-29T00:00:00.000Z';
-        sessions = createConversationSessions({
-          continuousSession: async () => ({
-            id: sessionId,
-            version: 0,
-            updatedAt: createdAt,
-            model,
-          }),
-          retention: createConversationSessionRetention({
-            openStorage: async () => storage,
-            createId: () => 'pattern-turn',
-            now: () => createdAt,
-          }),
-          restoreSession: async () => [],
-        });
-        sessions.setRootConversationVisible(true);
-        await sessions.synchronizeModel();
-        const id = sessions.getSnapshot().activeId;
-        const lease = { id: sessionId, version: 0 };
-        expect(sessions.savedReportLease(id)).toEqual(lease);
-        sessions.setDraft(id, 'Preserve this unsent draft.');
+        sessions = createRetainedPatternSessionFixture(
+          storage,
+          sessionId,
+          model,
+          createdAt,
+        );
+        const { id } = await activateRetainedPatternSessionFixture(
+          sessions,
+          sessionId,
+        );
         const operation = createOwnedHealthPatternRoute({
           selectedAi: async () => ({
             status: 'ready',

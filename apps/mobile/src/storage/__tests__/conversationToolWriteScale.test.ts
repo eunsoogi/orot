@@ -5,7 +5,7 @@ import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests_
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
-import * as lineageIndex from '../conversationToolLineage';
+import * as lineageIndex from '../prepareToolLineageIndex';
 
 const { hrtime } = require('node:process') as {
   hrtime: { bigint: () => bigint };

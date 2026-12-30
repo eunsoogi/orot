@@ -68,7 +68,14 @@ export async function runDayPhotoBatches(input: {
     outcome.reason === 'complete' && input.info.failed > 0
       ? 'scanError'
       : outcome.reason;
-  return { status: 'done' as const, outcome: { ...outcome, reason } };
+  // Only admitted photos with a real judgment count as checked. Failed preview
+  // copies never entered a batch; registered and filtered photos are not missed.
+  const unchecked = fresh.length - outcome.results.size + input.info.failed;
+  return {
+    status: 'done' as const,
+    outcome: { ...outcome, reason },
+    unchecked,
+  };
 }
 
 /**

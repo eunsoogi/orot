@@ -1,3 +1,4 @@
+import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
 import { conversationToolDescriptions } from '../../conversationTools/conversationToolDeclarations';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
@@ -37,6 +38,7 @@ export const CONVERSATION_DOCUMENT_TOOL_ID = appDataReads.documents;
 export function createConversationDocumentTool(
   data: AiFeatureLocalData,
   registry: LocalEvidenceReferenceRegistry,
+  scopedRun?: ScopedHealthRun,
 ): EvidenceSearchTool {
   const tool = createLocalEvidenceSearchTool({
     id: CONVERSATION_DOCUMENT_TOOL_ID,
@@ -68,6 +70,7 @@ export function createConversationDocumentTool(
             : {}),
         },
         true,
+        scopedRun,
       ),
   });
   return {

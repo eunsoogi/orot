@@ -1,3 +1,4 @@
+import { executeStockRagFts } from './scopedRagFts';
 import { ensureMemoryOnlyTempStore } from './memoryOnlyTempStore';
 import type {
   EvidenceChunk,
@@ -46,6 +47,13 @@ export class SqlCipherRagFullTextSearchStore implements LocalFullTextSearchStore
 
   constructor(private readonly database: SqlDatabase) {}
 
+  /** Establish the connection-owned private TEMP policy before sibling reads. */
+  prepare(query: string): Promise<void> {
+    return buildMatchExpression(query)
+      ? this.ensureMemoryTempStore()
+      : Promise.resolve();
+  }
+
   async search(
     query: string,
     chunks: readonly EvidenceChunk[],
@@ -65,14 +73,12 @@ export class SqlCipherRagFullTextSearchStore implements LocalFullTextSearchStore
     abortIfNeeded(signal);
     await this.ensureMemoryTempStore();
     nextTemporaryTableId += 1;
-    const table = `rag_fts_query_${nextTemporaryTableId}`;
+    const tableId = nextTemporaryTableId;
     const matches: LocalFullTextSearchMatch[] = [];
 
     await this.database.transaction(async transaction => {
       // The table name is generated from a monotonic counter; only data values use SQL parameters.
-      await transaction.execute(
-        `CREATE VIRTUAL TABLE temp.${table} USING fts5(chunk_id UNINDEXED, body, tokenize = 'unicode61')`,
-      );
+      await executeStockRagFts(transaction, { kind: 'create', id: tableId });
       try {
         // Multi-row insertion preserves corpus/order while avoiding one native round trip
         // per chunk. The temporary index still belongs to this transaction and query only.
@@ -83,22 +89,25 @@ export class SqlCipherRagFullTextSearchStore implements LocalFullTextSearchStore
         ) {
           abortIfNeeded(signal);
           const batch = chunks.slice(offset, offset + INSERT_BATCH_SIZE);
-          await transaction.execute(
-            `INSERT INTO temp.${table} (chunk_id, body) VALUES ${batch.map(() => '(?, ?)').join(', ')}`,
-            batch.flatMap(chunk => [chunk.id, chunk.text]),
-          );
+          await executeStockRagFts(transaction, {
+            kind: 'insert',
+            id: tableId,
+            values: batch.flatMap(chunk => [chunk.id, chunk.text]),
+          });
         }
         abortIfNeeded(signal);
-        const result = await transaction.execute(
-          `SELECT chunk_id FROM temp.${table} WHERE body MATCH ? ORDER BY bm25(${table}) ASC, chunk_id ASC LIMIT ?`,
-          [matchExpression, limit],
-        );
+        const result = await executeStockRagFts(transaction, {
+          kind: 'match',
+          id: tableId,
+          expression: matchExpression,
+          limit,
+        });
         for (const row of result.rows) {
           if (typeof row.chunk_id === 'string')
             matches.push({ chunkId: row.chunk_id });
         }
       } finally {
-        await transaction.execute(`DROP TABLE IF EXISTS temp.${table}`);
+        await executeStockRagFts(transaction, { kind: 'drop', id: tableId });
       }
     });
     return matches;

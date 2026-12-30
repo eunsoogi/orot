@@ -16,6 +16,8 @@ import { trackVisitQuestionRemovals } from '../../../storage/visitQuestionRemova
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { prepareVisitQuestionContext } from '../evidenceService';
 import { saveReviewedVisitQuestions } from '../persistence';
+import { ownedSqliteFixtureDatabase } from '../../../storage/testSupport/nativeTransactionOwnershipFixture';
+import { completeCanonicalLocalStorageSetup } from '../../../storage/canonicalLocalStorageSetup';
 import { localEvidenceFingerprint } from '../evidence';
 import { appointment, now } from './persistenceFixtures';
 import type { SaveReviewedVisitQuestionsInput } from '../persistence';
@@ -30,13 +32,40 @@ export const periodWindow = {
 export async function visitHealthFixture(
   topic: HealthContextTopic = 'measurements',
   path = ':memory:',
+  owned = false,
 ) {
   const opened = openSqliteTestDatabase(path);
-  const database = opened.database;
-  await runMigrations(database);
-  await database.transaction(setupVisitQuestionPeriods);
-  const untrack = await trackVisitQuestionRemovals(database);
+  const database = owned
+    ? ownedSqliteFixtureDatabase(opened.database)
+    : opened.database;
+  let current = true;
+  let untrack: (() => void) | undefined;
   const records = createRecordRepository(database);
+  try {
+    await runMigrations(database);
+    if (owned) {
+      await completeCanonicalLocalStorageSetup(
+        database,
+        records,
+        () => current,
+        () => current,
+        {
+          canDrain: () => false,
+          registerStop: callback => {
+            untrack = callback;
+          },
+        },
+      );
+    } else {
+      await database.transaction(setupVisitQuestionPeriods);
+      untrack = await trackVisitQuestionRemovals(database);
+    }
+  } catch (error) {
+    current = false;
+    untrack?.();
+    opened.close();
+    throw error;
+  }
   await records.put('appointment', appointment);
   const observation = healthObservation(
     'period-observation',
@@ -171,8 +200,10 @@ export async function visitHealthFixture(
     });
   return {
     ...opened,
+    database,
     close: () => {
-      untrack();
+      current = false;
+      untrack?.();
       opened.close();
     },
     records,

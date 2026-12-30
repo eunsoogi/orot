@@ -1,3 +1,4 @@
+import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { weekdayWeekendAvailability } from '../../healthEvidence/healthContext/healthPatternWeekdayWeekend';
 import {
@@ -9,7 +10,7 @@ import {
   weekdayQuantityPoints,
   weekdayQuantitySelectors,
 } from '../../healthEvidence/healthContext/healthPatternWeekdayQuantity';
-import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
+import { readPatternScopedQuantity } from '../../healthEvidence/healthContext/readPatternScopedQuantity';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -45,11 +46,11 @@ export function createSelectedPatternWeekdayQuantityReader(
       database,
       owner,
       input,
-      async (tx, current) => {
-        const read = await readHealthQuantityContext(
+      async (tx, current, signal) => {
+        const read = await readPatternScopedQuantity(
           tx,
           days,
-          input.signal,
+          signal,
           'pattern-point-measurements',
           window.dataAvailableThrough,
           false,
@@ -77,6 +78,7 @@ export function createSelectedPatternWeekdayQuantityReader(
           ? { points, source: admitted.source }
           : undefined;
       },
+      patternScopedSelection(plan.id, scope.window, ['quantity']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { points, source } = snapshot.value;

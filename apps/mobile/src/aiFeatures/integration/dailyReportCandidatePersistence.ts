@@ -1,89 +1,23 @@
-import type { LiveResultAuthority } from '@orot/agent-runtime';
 import type { SqlExecutor } from '@orot/storage';
 import { withDailyReportHistoricalDisplay } from './dailyReportHistoricalDispatch';
 import type { DailyReportContext } from '@orot/domain';
-import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
-import { validateDailyReportCompletion } from '../../storage/dailyReportValidation';
-import { fingerprint } from './evidenceUtils';
-import type { SelectedAiResolution } from './provider';
-import type { DailyReportSave } from '../../storage/dailyReportStorageTypes';
+import {
+  dailyScopedSnapshotIssued,
+  dailyScopedSnapshotStillOwned,
+  issueDailyScopedWriterReceipt,
+} from '../../healthEvidence/healthContext/dailyReportScopedProofRegistry';
+import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type {
   DailyReportRunInput,
   DailyReportFailureCode,
 } from './dailyReportTypes';
 import { reportDailyModelDiagnostic } from './dailyReportFailureDiagnostics';
-import { observeDailyReportData } from './dailyReportDataDiagnostics';
-
-type ContextCandidate = DailyReportSave & { context: DailyReportContext };
-type SaveProof = NonNullable<
-  ReturnType<NonNullable<DailyReportRunInput['prepareSnapshotRefresh']>>
->;
-type LocalReproof = {
-  /** Valid only during the shared graph terminal publication callback. */
-  dispatchWitness: LiveResultAuthority;
-  refresh?: SaveProof;
-  current(): boolean;
-  additionalCurrent?: (tx: SqlExecutor) => Promise<boolean>;
-  calendarCurrent?: (signal: AbortSignal) => Promise<boolean>;
-  selected: Extract<SelectedAiResolution, { status: 'ready' }>;
-};
-
-/** Rebase only the proof token of an admitted candidate, never its result or lineage. */
-async function refreshedCandidate(
-  candidate: ContextCandidate,
-  calendar: DailyReportCalendarWindow,
-  signal: AbortSignal,
-  proof: LocalReproof,
-  transaction?: SqlExecutor,
-): Promise<ContextCandidate | null> {
-  // Storage holds and revalidates its own native Calendar lease for an atomic refresh.
-  const calendarCurrent = transaction ? undefined : proof.calendarCurrent;
-  try {
-    if (!proof.refresh || signal.aborted || !proof.current()) return null;
-    if (calendarCurrent && !(await calendarCurrent(signal))) return null;
-    if (signal.aborted || !proof.current()) return null;
-    const latest = await observeDailyReportData(
-      'daily_report_data_save_reproof',
-      signal,
-      async () => {
-        const status = await proof.refresh!.inspectAfterDispatch(
-          signal,
-          transaction,
-        );
-        return status.status === 'equivalent' ? status.snapshot : null;
-      },
-    );
-    if (!latest || signal.aborted || !proof.current()) return null;
-    if (calendarCurrent && !(await calendarCurrent(signal))) return null;
-    if (signal.aborted || !proof.current()) return null;
-    const original = candidate.context.sourceSnapshot;
-    const token = latest.sourceSnapshot;
-    if (
-      token.deletionGeneration !== original.deletionGeneration ||
-      token.mutationGeneration <= original.mutationGeneration
-    )
-      return null;
-    const systemCalendar = candidate.context.systemCalendar;
-    const context = createDailyReportContext(
-      calendar,
-      {
-        ...original,
-        mutationGeneration: token.mutationGeneration,
-        revision: systemCalendar
-          ? fingerprint({ local: token.revision, systemCalendar })
-          : token.revision,
-      },
-      candidate.context.provider,
-      systemCalendar,
-    );
-    return validateDailyReportCompletion(context, candidate.result)
-      ? { ...candidate, context }
-      : null;
-  } catch {
-    return null;
-  }
-}
+import {
+  refreshedCandidate,
+  type ContextCandidate,
+  type LocalReproof,
+} from './dailyReportSaveReproof';
 
 /** Preserve the ordinary final save fences. Only a persistence error can stage an
  * already validated result; stale/deleted/cancelled outputs are never recoverable.
@@ -102,6 +36,7 @@ export async function persistDailyReportCandidate(
     }
   | { status: 'failed'; code: DailyReportFailureCode }
 > {
+  const scoped = dailyScopedSnapshotIssued(proof.initialSnapshot);
   const save = async (
     value: ContextCandidate,
     saveSignal: AbortSignal,
@@ -111,16 +46,48 @@ export async function persistDailyReportCandidate(
       return await input.storage.save(
         withDailyReportHistoricalDisplay(input, value),
         saveSignal,
-        proof.additionalCurrent
-          ? { ...options, additionalCurrent: proof.additionalCurrent }
-          : options,
+        {
+          ...options,
+          ...(proof.additionalCurrent
+            ? { additionalCurrent: proof.additionalCurrent }
+            : {}),
+          ...(scoped
+            ? {
+                liveScopedReproof: async (tx: SqlExecutor) => {
+                  let snapshot: DailyReportSnapshotResult | undefined;
+                  const refreshed = await refreshedCandidate(
+                    value,
+                    calendar,
+                    saveSignal,
+                    proof,
+                    tx,
+                    input.conversationSupplement,
+                    latest => {
+                      snapshot = latest;
+                    },
+                  );
+                  if (!refreshed || !snapshot) return null;
+                  return (
+                    issueDailyScopedWriterReceipt(
+                      snapshot,
+                      tx,
+                      refreshed.context.sourceSnapshot.revision,
+                    ) ?? null
+                  );
+                },
+              }
+            : {}),
+        },
       );
     } catch {
       return saveSignal.aborted ? { status: 'cancelled' } : { status: 'error' };
     }
   };
   const owner = proof.dispatchWitness;
-  const current = () => proof.current() && owner.isCurrent();
+  const current = () =>
+    proof.current() &&
+    owner.isCurrent() &&
+    dailyScopedSnapshotStillOwned(proof.initialSnapshot);
   const canRefresh = () =>
     owner.isCurrent() &&
     (proof.selected.remoteProcessing ||
@@ -131,6 +98,8 @@ export async function persistDailyReportCandidate(
       ? { mutationReproof: true as const }
       : {}),
   });
+  if (saved.refreshedContext)
+    candidate = { ...candidate, context: saved.refreshedContext };
   let reproved = false;
   if (saved.status === 'stale' && saved.mutationOnly && canRefresh()) {
     const retry = new AbortController();
@@ -149,6 +118,8 @@ export async function persistDailyReportCandidate(
         calendar,
         retry.signal,
         proof,
+        undefined,
+        input.conversationSupplement,
       );
       if (refreshed && !retry.signal.aborted && proof.current()) {
         candidate = refreshed;
@@ -163,6 +134,7 @@ export async function persistDailyReportCandidate(
               retry.signal,
               proof,
               transaction,
+              input.conversationSupplement,
             );
             if (!rechecked) return null;
             const { mutationGeneration, revision } =

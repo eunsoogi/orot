@@ -1,3 +1,7 @@
+import {
+  recordDailyReadMembership,
+  type DailySnapshotMembership,
+} from './dailyReportSourceMembership';
 import { readSelectedEvidenceRows } from '../readSelectedEvidenceRows';
 import { doseHistorySqlKey } from './dailyReportHistorySelection';
 import { dailyReportBaselineInterval, compareTimestamps } from '@orot/domain';
@@ -47,6 +51,7 @@ export async function readDailyReportBehaviorHistory(
   today: readonly LocalHealthEvidenceRecord[],
   byteBudget: number | null,
   signal?: AbortSignal,
+  membership?: DailySnapshotMembership,
 ) {
   const values: LocalHealthEvidenceRecord[] = [];
   const records: DailyReportSourceRecord[] = [];
@@ -75,19 +80,19 @@ export async function readDailyReportBehaviorHistory(
       kind === 'health_observation'
         ? "AND json_extract(r.payload_json, '$.concept') = 'workout_duration'"
         : `AND ${doseHistorySqlKey} IN (SELECT value FROM json_each(?))`;
+    const predicate = `${filter} AND ${at} >= ? AND ${at} < ? AND ${ingestion} <= ?`;
+    const parameters = [
+      ...(kind === 'dose_event' ? [JSON.stringify([...medicationKeys])] : []),
+      localQueryTimestampKey(range.fromInclusive),
+      localQueryTimestampKey(range.toExclusive),
+      localQueryTimestampKey(calendar.generationCutoff),
+    ];
+    recordDailyReadMembership(membership, kind, scope, predicate, parameters);
     const rows = (
       await readSelectedEvidenceRows(
         tx,
-        `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${STORAGE_TABLES[kind].table} r WHERE ${selected.sql} ${filter} AND ${at} >= ? AND ${at} < ? AND ${ingestion} <= ? ORDER BY ${kind === 'dose_event' ? `row_number() OVER (PARTITION BY ${doseHistorySqlKey} ORDER BY ${at} DESC, r.id),` : ''} ${at} DESC, r.id`,
-        [
-          ...selected.parameters,
-          ...(kind === 'dose_event'
-            ? [JSON.stringify([...medicationKeys])]
-            : []),
-          localQueryTimestampKey(range.fromInclusive),
-          localQueryTimestampKey(range.toExclusive),
-          localQueryTimestampKey(calendar.generationCutoff),
-        ],
+        `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${STORAGE_TABLES[kind].table} r WHERE ${selected.sql} ${predicate} ORDER BY ${kind === 'dose_event' ? `row_number() OVER (PARTITION BY ${doseHistorySqlKey} ORDER BY ${at} DESC, r.id),` : ''} ${at} DESC, r.id`,
+        [...selected.parameters, ...parameters],
         signal,
       )
     ).rows;

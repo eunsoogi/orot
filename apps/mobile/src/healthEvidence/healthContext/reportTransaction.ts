@@ -32,20 +32,11 @@ export async function readCommittedReports(
       stopProbe();
       trace?.('transaction_wait', 'completed');
       try {
-        const before = await readHealthContextGeneration(tx);
-        if (signal?.aborted) throw new Error('Health context was cancelled.');
-        reports = await calculate(tx);
-        const after = await readHealthContextGeneration(tx);
-        if (signal?.aborted) throw new Error('Health context was cancelled.');
-        if (
-          reports.some(
-            report =>
-              !sameGeneration(before, report) || !sameGeneration(after, report),
-          )
-        )
-          throw new HealthContextChangedError(
-            'Health context changed during aggregation.',
-          );
+        reports = await calculateGenerationCheckedReports(
+          tx,
+          calculate,
+          signal,
+        );
       } catch (error) {
         // These queries are read-only. Report invalidation after commit so a
         // same-connection write interleaved by the native adapter is not undone.
@@ -65,5 +56,29 @@ export async function readCommittedReports(
     throw new HealthContextChangedError(
       'Health context changed before publication.',
     );
+  return reports;
+}
+
+/** Same generation fence for a caller's already-owned native read transaction. */
+export async function calculateGenerationCheckedReports(
+  tx: SqlExecutor,
+  calculate: (tx: SqlExecutor) => Promise<readonly HealthContextReport[]>,
+  signal?: AbortSignal,
+) {
+  const before = await readHealthContextGeneration(tx);
+  if (signal?.aborted) throw new Error('Health context was cancelled.');
+  const reports = await calculate(tx);
+  const after = await readHealthContextGeneration(tx);
+  if (signal?.aborted) throw new Error('Health context was cancelled.');
+  if (
+    reports.some(
+      report =>
+        !sameGeneration(before, report) || !sameGeneration(after, report),
+    )
+  )
+    throw new HealthContextChangedError(
+      'Health context changed during aggregation.',
+    );
+
   return reports;
 }

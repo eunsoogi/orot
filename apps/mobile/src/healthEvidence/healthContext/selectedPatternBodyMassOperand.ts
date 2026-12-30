@@ -5,7 +5,7 @@ import {
   HEALTH_PATTERN_PROJECTION,
   type HealthPatternSeries,
 } from './healthPatternPairing';
-import { readHealthQuantityContext } from './quantityQuery';
+import { readPatternScopedQuantity } from './readPatternScopedQuantity';
 import type { HealthQuantityDay } from './types';
 import { healthContextDays } from './window';
 
@@ -32,7 +32,7 @@ export async function readSelectedPatternBodyMassOperand(
 ): Promise<BodyMassOperand | undefined> {
   const wholeDays = healthContextDays(scope.window).filter(day => !day.partial);
   if (!wholeDays.length || wholeDays.length > 92 || signal.aborted) return;
-  const measured = await readHealthQuantityContext(
+  const measured = await readPatternScopedQuantity(
     tx,
     wholeDays,
     signal,

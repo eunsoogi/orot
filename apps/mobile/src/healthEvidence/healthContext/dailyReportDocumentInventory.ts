@@ -1,3 +1,4 @@
+import type { DailySnapshotMembership } from './dailyReportSourceMembership';
 import { sqliteFailureLabel } from '../../storage/storageFailureDetail';
 import type { EvidenceCandidateScope } from '../evidenceCandidateScope';
 import type { DailyReportSnapshotResult } from './dailyReportSnapshotResult';
@@ -12,6 +13,7 @@ export type DailyReportDocumentReadOptions = Readonly<{
   independentEvidence: boolean;
   signal?: AbortSignal;
   reproveOmission?: OmittedDailyDocumentRead;
+  membership?: DailySnapshotMembership;
 }>;
 
 const omissions = new WeakMap<

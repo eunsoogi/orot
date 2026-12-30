@@ -1,12 +1,9 @@
 import { observeVisitEvidencePhase } from './evidencePhaseDiagnostics';
+import { settleScopedValidation } from '../../healthEvidence/healthContext/scopedValidationSettlement';
 import { checkedUpcomingCalendarAppointment } from './appointmentFreshness';
 import type { Appointment } from '@orot/domain';
 import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import { LOCAL_MEMORY_MAX_RESULTS } from '@orot/agent-runtime';
-import type { LocalRecordQueryService } from '@orot/agent-runtime';
-import type { EvidenceChunk } from '@orot/rag';
-import type { PersistedEvidenceReader } from '@orot/rag';
-import type { RecordRepository } from '@orot/storage';
 import type { EvidenceRecordIdentity } from '../../healthEvidence/currentEvidenceChunks';
 import {
   localEvidenceFingerprint,
@@ -19,32 +16,18 @@ import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import type { VisitQuestionEvidenceItem } from './taskContract';
 import type { VisitQuestionEvidenceMetadata } from './evidence';
 
-export type VisitQuestionQueryPort = Pick<
-  LocalRecordQueryService<unknown, unknown, unknown, unknown, unknown>,
-  'queryNextConfirmedCalendarAppointment' | 'searchMemory'
->;
-
-export type VisitQuestionEvidenceRepository = Pick<RecordRepository, 'get'> &
-  PersistedEvidenceReader;
-
-export type VisitQuestionChunkBuilder = (
-  repository: PersistedEvidenceReader,
-  selection?: {
-    readonly query?: string;
-    readonly documentsOnly?: boolean;
-    readonly identities?: readonly EvidenceRecordIdentity[];
-    readonly signal?: AbortSignal;
-  },
-) => Promise<EvidenceChunk[]>;
-
-export type RevalidateVisitEvidence = (
-  citations: readonly VisitQuestionEvidenceItem[],
-  options?: {
-    readonly allowEmpty: boolean;
-    /** The save transaction checks the visit and its records itself. */
-    readonly atSave?: boolean;
-  },
-) => Promise<boolean>;
+export type {
+  VisitQuestionQueryPort,
+  VisitQuestionEvidenceRepository,
+  VisitQuestionChunkBuilder,
+  RevalidateVisitEvidence,
+} from './visitEvidenceRevalidationTypes';
+import type {
+  VisitQuestionQueryPort,
+  VisitQuestionEvidenceRepository,
+  VisitQuestionChunkBuilder,
+  RevalidateVisitEvidence,
+} from './visitEvidenceRevalidationTypes';
 
 /** Rechecks Calendar, RAG, transcript revisions, and reviewed memory before display or save. */
 export function createVisitQuestionEvidenceRevalidator(input: {
@@ -61,6 +44,7 @@ export function createVisitQuestionEvidenceRevalidator(input: {
   ) => Promise<boolean>;
   readonly validateHealthContext?: (
     source: VisitQuestionHealthContextSource,
+    requireCurrent?: (check: () => boolean) => void,
   ) => Promise<boolean>;
   /** Conversation photos and meals live outside the record rows. */
   readonly validateConversationSource?: (
@@ -89,9 +73,28 @@ export function createVisitQuestionEvidenceRevalidator(input: {
       localEvidenceFingerprint(checked.appointment) === revision
     );
   };
-  return async (citations, options) => {
+  return (citations, options) => {
+    const originals = citations.map(citation =>
+      input.metadataByCitation.get(visitQuestionCitationKey(citation)),
+    );
+    return settleScopedValidation({
+      sameSources: () =>
+        citations.every(
+          (citation, index) =>
+            originals[index] ===
+            input.metadataByCitation.get(visitQuestionCitationKey(citation)),
+        ),
+      validate: final => validate(citations, options, final),
+    });
+  };
+  async function validate(
+    citations: Parameters<RevalidateVisitEvidence>[0],
+    options: Parameters<RevalidateVisitEvidence>[1],
+    final: (checks: readonly (() => boolean)[]) => boolean,
+  ) {
     // Empty evidence is valid only for an explicitly source-free visit question.
     if (citations.length === 0 && !options?.allowEmpty) return false;
+    const periodStamps: (() => boolean)[] = [];
     try {
       if (!(await currentAppointment())) return false;
 
@@ -123,7 +126,9 @@ export function createVisitQuestionEvidenceRevalidator(input: {
         if (
           period &&
           !(await observeVisitEvidencePhase('evidence_period', async () =>
-            input.validateHealthContext?.(period),
+            input.validateHealthContext?.(period, check =>
+              periodStamps.push(check),
+            ),
           ))
         )
           return false;
@@ -228,9 +233,12 @@ export function createVisitQuestionEvidenceRevalidator(input: {
           return false;
       }
       // An edit/deletion may happen during any awaited citation check.
-      return citations.length ? await currentAppointment() : true;
+      return (
+        (citations.length ? await currentAppointment() : true) &&
+        final(periodStamps)
+      );
     } catch {
       return false;
     }
-  };
+  }
 }

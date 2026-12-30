@@ -10,6 +10,7 @@ import {
   isVisitConversationEvidenceReference,
 } from './visitConversationArtifactSource';
 import { stableJson } from './evidenceUtils';
+import { RetainedSourceInvalidError } from './retainedSourceError';
 
 /** Capture candidate sources with the validator from the same generation and keep their durable identities. */
 export async function captureConversationVisitCandidates(input: {
@@ -30,7 +31,23 @@ export async function captureConversationVisitCandidates(input: {
       ...(question.generatedArtifactContext ?? []),
     ]) {
       const key = stableJson(reference);
-      if (!aliases.has(key))
+      if (!aliases.has(key)) {
+        if (
+          input.registry.resolve(reference) &&
+          !(await input.validate(reference, input.signal))
+        ) {
+          const result = await input.registry.readSource(
+            reference,
+            input.signal,
+          );
+          if (result.status === 'changed' || result.status === 'missing')
+            throw new RetainedSourceInvalidError(
+              'The original visit evidence changed before saving.',
+            );
+          throw new Error(
+            'The original visit evidence could not be validated.',
+          );
+        }
         aliases.set(
           key,
           input.registry.resolve(reference)
@@ -39,6 +56,7 @@ export async function captureConversationVisitCandidates(input: {
                 input.validate(reference, signal),
               ),
         );
+      }
     }
   // Visit meal and sent-photo citations stay scoped to Visit Questions retention
   // so non-Visit callers of captureEvidenceSources keep refusing conversation_evidence.

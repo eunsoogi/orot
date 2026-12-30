@@ -4,11 +4,18 @@ import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
 import type { MealPhotoImportFailure } from './mealPhotoNative';
 import type { MealDraft } from './mealRegistration';
 import type { DietRepository } from './dietRepository';
+import type { ConversationPhotoFailure } from '../aiFeatures/integration/conversationModelPhotoInput';
 
 /**
  * Screen state shared by the 식단 home and its nested screens. Navigation routes carry no
  * parameters, so the opener stores the chosen date, meal, or review drafts here first.
  */
+/** Photos with no classification judgment, not failed original downloads. */
+export interface DayReviewIncomplete {
+  readonly count: number;
+  readonly reason?: ConversationPhotoFailure;
+}
+
 export interface DietReview {
   readonly drafts: readonly MealDraft[];
   /** Photos left out because they were already registered. */
@@ -16,6 +23,8 @@ export interface DietReview {
   readonly failures: readonly MealPhotoImportFailure[];
   /** Places of the failed photos in the album selection, when several were chosen. */
   readonly failedPositions?: readonly number[];
+  /** Belongs to the original classification run through review opening/retry. */
+  readonly incompleteClassification?: DayReviewIncomplete;
 }
 
 /** What the menu analysis screen works on; the opener stores it before pushing the route. */

@@ -1,3 +1,4 @@
+import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import { shiftDate } from '../../healthEvidence/healthContext/calendarDate';
 import {
   healthPatternPlanById,
@@ -13,7 +14,7 @@ import {
 } from './protectedPatternReadSnapshot';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
 import type { SqlDatabase } from '@orot/storage';
-import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
+import { readPatternScopedQuantity } from '../../healthEvidence/healthContext/readPatternScopedQuantity';
 import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import type {
   HealthQuantitySeries,
@@ -91,16 +92,16 @@ export function createSelectedPatternQuantityReader(
       database,
       owner,
       input,
-      async tx => {
+      async (tx, _current, signal) => {
         const days = healthContextDays(scope.window).filter(
           day => !day.partial,
         );
         if (!days.length) return;
         return (
-          await readHealthQuantityContext(
+          await readPatternScopedQuantity(
             tx,
             days,
-            input.signal,
+            signal,
             'pattern-point-measurements',
             scope.window.dataAvailableThrough,
             false,
@@ -110,6 +111,7 @@ export function createSelectedPatternQuantityReader(
           )
         ).series;
       },
+      patternScopedSelection(plan.id, scope.window, ['quantity']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const series = snapshot.value;

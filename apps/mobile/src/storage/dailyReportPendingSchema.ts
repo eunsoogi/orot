@@ -1,6 +1,12 @@
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { dailyRecoveryKinds } from './dailyReportRecoveryCandidate';
 
+export const dailyPendingGlobalFenceTrigger = (
+  table: string,
+  event: string,
+) => `CREATE TRIGGER IF NOT EXISTS daily_pending_${table}_${event.toLowerCase()}
+      AFTER ${event} ON ${table} BEGIN UPDATE daily_report_pending SET candidate_json = NULL; END`;
+
 /** Pending output is not a saved report. Invalidations erase prose but retain its run tombstone. */
 export async function setupDailyReportPending(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS daily_report_pending (
@@ -47,8 +53,7 @@ export async function setupDailyReportPending(tx: SqlExecutor) {
     ['legacy_symptom_deleted', 'INSERT'],
   ]) {
     if (!present.has(table)) continue;
-    await tx.execute(`CREATE TRIGGER IF NOT EXISTS daily_pending_${table}_${event.toLowerCase()}
-      AFTER ${event} ON ${table} BEGIN UPDATE daily_report_pending SET candidate_json = NULL; END`);
+    await tx.execute(dailyPendingGlobalFenceTrigger(table, event));
   }
   if (present.has('daily_report_heads')) {
     for (const event of ['INSERT', 'UPDATE', 'DELETE']) {

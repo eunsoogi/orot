@@ -31,7 +31,7 @@ import {
   DEFAULT_MULTI_AGENT_BUDGET,
   type OutboundProcessingRequest,
 } from '@orot/agent-runtime';
-import { runVisitQuestionWorkflow } from './workflow';
+import { runScopedVisitQuestionWorkflow as runVisitQuestionWorkflow } from './scopedVisitQuestionWorkflow';
 import { createBoundedVisitQuestionChunkBuilder } from './boundedEvidenceChunks';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';

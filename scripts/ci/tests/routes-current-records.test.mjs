@@ -39,7 +39,7 @@ test('current Routes checks every real saved kind and keeps the retired Overview
   };
   // The direct Records child has an internal list Back and a separate native route Back.
   ordered([
-    'openTab(app, "records", markers: ["records-title"])',
+    'openTab(app, "records", markers: NavigationUITestConditions.recordsMarkers)',
     'XCTAssertFalse(browser.exists)',
     'app.buttons["records-open-generated-reports"]',
     'try tap(open, in: app)',
@@ -56,7 +56,7 @@ test('current Routes checks every real saved kind and keeps the retired Overview
     'XCTAssertFalse(UITestConditions.element(app, "generated-report-detail").exists)',
     'XCTAssertTrue(UITestConditions.exists(row))',
     'tapNavigation(app, "navigation-back")',
-    'route(app, markers: ["records-title"])',
+    'route(app, markers: NavigationUITestConditions.recordsMarkers)',
     'XCTAssertFalse(browser.exists)',
     '"navigation-tab-records"',
     'XCTAssertTrue(records.isSelected)',

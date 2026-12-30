@@ -1,3 +1,7 @@
+import {
+  validatePersonalEvidenceScope,
+  type PersonalEvidenceScopeProof,
+} from './scopedPersonalEvidenceProof';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { EvidenceChunk } from '@orot/rag';
 import type {
@@ -14,6 +18,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { fingerprint } from './evidenceUtils';
 import type { ReadValidationChunks } from './evidenceValidationContext';
 import type { StaleEvidenceArtifact } from './localData';
+import { personalEvidenceLocalSourceId } from './evidenceSearchChunkProjection';
 import { personalChunkReproof } from './personalChunkReproof';
 import { createPersonalSourceReaders } from './personalSourceReader';
 
@@ -53,6 +58,7 @@ export interface PersonalEvidenceSources {
   readonly repository: LocalHealthEvidenceRepository;
   /** Without it, a source that has no row here refuses its record. */
   readonly unloadedSources?: UnloadedSources;
+  readonly scopeCurrent?: PersonalEvidenceScopeProof;
 }
 
 /** Index one record and hide its identifiers before any record is cited. */
@@ -80,7 +86,11 @@ export function personalEvidenceSource(
 ) {
   const record = entry.record as PersonalRecordShape;
   const linkedIds = record.provenance?.sourceRecordIds ?? [];
-  const sourceId = persisted?.metadata.sourceId ?? linkedIds[0] ?? record.id;
+  const sourceId = personalEvidenceLocalSourceId(
+    record.id,
+    linkedIds,
+    persisted,
+  );
   const sourceCandidates = recordsById.get(sourceId) ?? [];
   const sourceEntry =
     sourceCandidates.find(candidate => candidate.kind === 'source_record') ??
@@ -213,7 +223,15 @@ export function personalEvidenceSource(
             if (currentStaleKeys.has(personalRecordKey(entry.kind, record.id)))
               return false;
           }
-          return !signal.aborted;
+          return (
+            !signal.aborted &&
+            (await validatePersonalEvidenceScope(
+              input.scopeCurrent,
+              signal,
+              context,
+            )) &&
+            !signal.aborted
+          );
         },
       ),
     },

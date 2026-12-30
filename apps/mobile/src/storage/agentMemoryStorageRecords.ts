@@ -1,5 +1,8 @@
 import {
-  exactMemoryMarker,
+  agentMemoryUpsertSql,
+  agentMemoryAttestSql,
+} from './scopedCanonicalWriterStatements';
+import {
   exactAgentMemoryDeletionRevision,
   isExactAgentMemoryRetired,
 } from './agentMemoryDeletionMarkers';
@@ -103,10 +106,7 @@ export async function insertAgentMemoryRecord(
   });
   const saved = await transaction.execute(
     // A cached engine closing or writing later cannot resurrect this exact ID.
-    `INSERT INTO agent_memory_records (id, record_json)
-      SELECT ?, ? WHERE NOT EXISTS (
-        SELECT 1 FROM typed_deletion_markers WHERE ${exactMemoryMarker} AND source_id = ?
-      ) ON CONFLICT(id) DO UPDATE SET record_json = excluded.record_json WHERE agent_memory_records.record_json IS NOT excluded.record_json`,
+    agentMemoryUpsertSql,
     [record.id, serialized, record.id],
   );
   if (
@@ -118,13 +118,14 @@ export async function insertAgentMemoryRecord(
   if (!witness && (saved.rowsAffected ?? 0) > 0) return true;
   const version = witness?.version ?? null;
   const clock = witness?.createdAt ?? null;
-  const attested = await transaction.execute(
-    `UPDATE agent_memory_records
-      SET recent_metadata_version=?, recent_created_at_ms=?, recent_legacy_pending=0
-      WHERE id=? AND record_json=? AND
-        (recent_metadata_version IS NOT ? OR recent_created_at_ms IS NOT ? OR recent_legacy_pending <> 0)`,
-    [version, clock, record.id, serialized, version, clock],
-  );
+  const attested = await transaction.execute(agentMemoryAttestSql, [
+    version,
+    clock,
+    record.id,
+    serialized,
+    version,
+    clock,
+  ]);
   if ((attested.rowsAffected ?? 0) === 0 && witness) {
     const committed = await transaction.execute(
       `SELECT 1 AS exact FROM agent_memory_records

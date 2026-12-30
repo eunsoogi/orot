@@ -92,6 +92,31 @@ extension NavigationGeometryUITestConditions {
         }
     }
 
+    /// An edge-swipe route has no bar to measure. Its content must still match the published window frame.
+    @MainActor
+    static func captureEdgeSwipeBoundary(_ app: XCUIApplication, region: XCUIElement, name: String, testCase: XCTestCase) throws -> CGRect {
+        let content = UITestConditions.element(app, "navigation-content-region")
+        XCTAssertTrue(content.exists && !content.frame.isEmpty)
+        let marker = UITestConditions.element(app, "navigation-test-observation")
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard marker.exists,
+                  let report = try? JSONSerialization.jsonObject(with: Data(UITestConditions.text(marker).utf8)) as? [String: Any],
+                  let event = (report["lifecycle"] as? [[String: Any]])?.last(where: { $0["event"] as? String == "navigation-content-frame" }),
+                  let json = event["frame"] as? String,
+                  let shared = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+                  let available = shared["availableContentFrame"] as? [String: Double] else { return false }
+            let frame = content.frame
+            return zip(["x", "y", "width", "height"], [frame.minX, frame.minY, frame.width, frame.height]).allSatisfy { key, value in
+                available[key].map { abs($0 - Double(value)) < 0.5 } ?? false
+            }
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [marker, content]), .completed, "Native content must match its reported window frame")
+        let measured = content.frame
+        try NavigationUITestConditions.panelSnapshot(app, frames: ["content": measured, "backRegion": region.frame], testCase: testCase)
+        captureScreen(app, name: name, testCase: testCase)
+        return measured
+    }
+
     /// Compares native root and contextual rail/control frames in window coordinates.
     static func assertSameRailCenter(_ root: CGRect, contextualFrames: [CGRect]) {
         for frame in contextualFrames {

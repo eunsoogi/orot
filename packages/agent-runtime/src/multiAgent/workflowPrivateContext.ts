@@ -81,6 +81,9 @@ export async function preparePrivateOperationContext<TResult>(
 ): Promise<boolean> {
   const journal = context.options.operationJournal;
   if (!journal) return true;
+  // A live-only graph still owns its current private context. Never serialize it as a
+  // recoverable prefix, and never use it to reconstruct a drained invocation.
+  if ((await journal.refreshRecovery?.()) === false) return !state.awaitingAuthorization;
   const operationId = `${operationKey}:context`;
   const binding = JSON.parse(
     JSON.stringify({

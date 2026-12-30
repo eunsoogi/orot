@@ -1,5 +1,9 @@
 import { memoryErasureGuard } from './memoryContentChange';
-import { replaceTriggerDefinition } from './triggerDefinition';
+import {
+  replaceTriggerDefinition,
+  replaceTriggerDefinitions,
+  retireTriggerDefinitions,
+} from './triggerDefinition';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 
 /** Only named, local input domains are eligible for an interrupted preview. */
@@ -26,35 +30,66 @@ const NON_PREVIEW_TABLES = [
   'research_artifacts',
 ];
 
+const legacyPreviewTriggers = NON_PREVIEW_TABLES.flatMap(table =>
+  ['insert', 'update', 'delete'].map(
+    event => `conversation_preview_${table}_${event}`,
+  ),
+);
+const previewTable =
+  'CREATE TABLE conversation_request_previews (request_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, session_version INTEGER NOT NULL, boundary INTEGER NOT NULL, template_json TEXT NOT NULL, schema_snapshot TEXT NOT NULL, body TEXT NOT NULL)';
+const lifecycleTriggers = {
+  conversation_preview_answer_saved:
+    'CREATE TRIGGER conversation_preview_answer_saved AFTER INSERT ON conversation_artifacts BEGIN DELETE FROM conversation_request_previews WHERE request_id = NEW.id AND session_id = NEW.session_id; END',
+  conversation_preview_answer_updated:
+    'CREATE TRIGGER conversation_preview_answer_updated AFTER UPDATE ON conversation_artifacts BEGIN DELETE FROM conversation_request_previews WHERE request_id = NEW.id AND session_id = NEW.session_id; END',
+  conversation_preview_request_removed:
+    'CREATE TRIGGER conversation_preview_request_removed AFTER DELETE ON conversation_requests BEGIN DELETE FROM conversation_request_previews WHERE request_id = OLD.id; END',
+  conversation_preview_request_changed:
+    "CREATE TRIGGER conversation_preview_request_changed AFTER UPDATE ON conversation_requests WHEN NEW.status IN ('cancelled', 'completed') OR OLD.session_version IS NOT NEW.session_version OR OLD.input_json IS NOT NEW.input_json BEGIN DELETE FROM conversation_request_previews WHERE request_id = OLD.id; END",
+};
+
+/** Prove the exact app-owned raw preview metadata domain without installing
+ * anything. A lookalike table or an obsolete lifecycle guard grants nothing. */
+export async function proveConversationPreviewMetadataSchema(tx: SqlExecutor) {
+  const definitions = new Map<string, { type: string; sql: string }>([
+    ['conversation_request_previews', { type: 'table', sql: previewTable }],
+    ...Object.entries(lifecycleTriggers).map(
+      ([name, sql]): [string, { type: string; sql: string }] => [
+        name,
+        { type: 'trigger', sql },
+      ],
+    ),
+  ]);
+  const names = [...definitions.keys(), ...legacyPreviewTriggers];
+  const { rows } = await tx.execute(
+    `SELECT type,name,sql FROM main.sqlite_master WHERE name IN (${names.map(() => '?').join(',')})`,
+    names,
+  );
+  return (
+    rows.length === definitions.size &&
+    rows.every(row => {
+      const expected = definitions.get(String(row.name));
+      return (
+        !!expected && expected.type === row.type && expected.sql === row.sql
+      );
+    })
+  );
+}
+
 /** Source changes remove previews in the same transaction; request epochs reject late writers. */
 export async function setupConversationPreviewSchema(tx: SqlExecutor) {
-  for (const table of NON_PREVIEW_TABLES)
-    for (const event of ['insert', 'update', 'delete'])
-      await tx.execute(
-        `DROP TRIGGER IF EXISTS conversation_preview_${table}_${event}`,
-      );
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS conversation_request_previews (request_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, session_version INTEGER NOT NULL, boundary INTEGER NOT NULL, template_json TEXT NOT NULL, schema_snapshot TEXT NOT NULL, body TEXT NOT NULL)',
+  await retireTriggerDefinitions(tx, legacyPreviewTriggers);
+  const installed = await tx.execute(
+    "SELECT name FROM main.sqlite_master WHERE type = 'table' AND name = 'conversation_request_previews'",
   );
-  // A validated answer supersedes only its own raw preview, including partial answers.
-  await tx.execute(
-    'CREATE TRIGGER IF NOT EXISTS conversation_preview_answer_saved AFTER INSERT ON conversation_artifacts BEGIN DELETE FROM conversation_request_previews WHERE request_id = NEW.id AND session_id = NEW.session_id; END',
-  );
-  await tx.execute(
-    'CREATE TRIGGER IF NOT EXISTS conversation_preview_answer_updated AFTER UPDATE ON conversation_artifacts BEGIN DELETE FROM conversation_request_previews WHERE request_id = NEW.id AND session_id = NEW.session_id; END',
-  );
+  if (!installed.rows.length) await tx.execute(previewTable);
   const columns = await tx.execute('PRAGMA table_info(conversation_requests)');
   if (!columns.rows.some(row => row.name === 'preview_boundary'))
     await tx.execute(
       'ALTER TABLE conversation_requests ADD COLUMN preview_boundary INTEGER NOT NULL DEFAULT 0',
     );
-  await tx.execute(
-    'CREATE TRIGGER IF NOT EXISTS conversation_preview_request_removed AFTER DELETE ON conversation_requests BEGIN DELETE FROM conversation_request_previews WHERE request_id = OLD.id; END',
-  );
-  await replaceTriggerDefinition(
-    tx,
-    "CREATE TRIGGER conversation_preview_request_changed AFTER UPDATE ON conversation_requests WHEN NEW.status IN ('cancelled', 'completed') OR OLD.session_version IS NOT NEW.session_version OR OLD.input_json IS NOT NEW.input_json BEGIN DELETE FROM conversation_request_previews WHERE request_id = OLD.id; END",
-  );
+  // A validated answer supersedes only its own raw preview, including partial answers.
+  await replaceTriggerDefinitions(tx, Object.values(lifecycleTriggers));
   const existing = await tx.execute(
     "SELECT name FROM sqlite_master WHERE type = 'table'",
   );

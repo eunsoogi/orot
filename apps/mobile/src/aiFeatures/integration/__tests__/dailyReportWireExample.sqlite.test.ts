@@ -88,7 +88,7 @@ test.each(['admitted', 'out-of-scope', 'source-changed'] as const)(
           code:
             mode === 'out-of-scope'
               ? 'malformed_output'
-              : 'source_unconfirmed_after_dispatch',
+              : 'source_revision_changed',
         });
         expect(rows).toHaveLength(0);
         return;

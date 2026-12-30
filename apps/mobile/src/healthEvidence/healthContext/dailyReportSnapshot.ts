@@ -1,3 +1,4 @@
+import type { DailySnapshotMembership } from './dailyReportSourceMembership';
 import { emptyDailyActivityCoverage } from './dailyReportActivityCoverage';
 import { readDailyReportHistory } from './dailyReportHistory';
 import { readDailyReportMedicationContext } from './dailyReportMedicationContext';
@@ -35,6 +36,7 @@ export async function readDailyReportSnapshot(
   signal?: AbortSignal,
   withinSave?: SqlExecutor,
   reproveOmission?: OmittedDailyDocumentRead,
+  membership?: DailySnapshotMembership,
 ) {
   validateDailyReportCalendarWindow(calendar);
   if (scope.timeRange)
@@ -51,6 +53,8 @@ export async function readDailyReportSnapshot(
       calendar,
       scope,
       signal,
+      'report',
+      membership,
     );
     const { values, coverage } = primary;
     const independentEvidence = values.some(
@@ -63,6 +67,7 @@ export async function readDailyReportSnapshot(
       values,
       scope,
       calendar.generationCutoff,
+      membership,
     );
     const linkedDoses = new Set<string>();
     for (const item of medications) {
@@ -90,6 +95,7 @@ export async function readDailyReportSnapshot(
       independentEvidence,
       signal,
       reproveOmission,
+      membership,
     });
     revisions.push(...imports.revisions);
     values.push(...imports.values);
@@ -127,6 +133,7 @@ export async function readDailyReportSnapshot(
       values,
       null,
       signal,
+      membership,
     );
     coverage.push(...history.coverage);
     // Resolve only identities already present in the admitted evidence. No
@@ -136,6 +143,9 @@ export async function readDailyReportSnapshot(
       ...history.baselineValues,
       ...history.behaviorValues,
     ];
+    membership?.retainedRows(
+      rows.map(row => ({ kind: row.kind, id: row.record.id })),
+    );
     const present = new Set(rows.map(row => row.record.id));
     const missingParents = rows.flatMap(row => [
       ...row.record.provenance.sourceRecordIds.filter(id => !present.has(id)),
@@ -143,6 +153,7 @@ export async function readDailyReportSnapshot(
         ? [row.record.recordingSourceId]
         : []),
     ]);
+    membership?.parentIds(missingParents);
     const parents = await classifyDailyParentSources(
       tx,
       missingParents,
