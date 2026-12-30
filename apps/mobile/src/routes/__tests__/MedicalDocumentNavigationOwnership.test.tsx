@@ -93,6 +93,7 @@ async function pressShortRail(id: string, order: number) {
 
 test.each([
   ['left', 330, 2],
+  ['right', 330, 2],
   ['right', 265, 1],
   ['left', 200, 0],
 ] as const)(

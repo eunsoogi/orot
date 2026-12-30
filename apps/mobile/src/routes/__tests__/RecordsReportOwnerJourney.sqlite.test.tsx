@@ -35,6 +35,7 @@ jest.mock('../../encounterReview/localEncounterProtection', () => ({
 }));
 
 test.each([
+  ['catalog', false],
   ['catalog', true],
   ['recent', false],
   ['recent', true],

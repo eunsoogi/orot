@@ -61,6 +61,8 @@ describe.each(['Summary', 'Possibility', 'Pattern'])('%s', kind => {
         : (['recent', 'catalog'] as const),
       outcomes,
     ),
+    // The only report in the catalog is deleted, so its list becomes empty.
+    ...(kind === 'Summary' ? ([['catalog', 'commit']] as const) : []),
     ...(kind === 'Possibility'
       ? ([
           ['recent', 'linked'],
