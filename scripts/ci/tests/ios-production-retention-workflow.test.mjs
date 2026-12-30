@@ -69,7 +69,13 @@ test('workflows grant minimal actions: write to production validation and gate a
     actions: 'write',
     contents: 'read',
   });
-  for (const [jobId, job] of Object.entries(e2e.jobs)) {
+  const daily = workflow('.github/workflows/integration-test.yml');
+  assert.deepEqual(daily.permissions, { contents: 'read' });
+  assert.deepEqual(
+    daily.jobs.production_validation.permissions,
+    e2e.jobs.production_validation.permissions,
+  );
+  for (const [jobId, job] of [...Object.entries(e2e.jobs), ...Object.entries(daily.jobs)]) {
     if (jobId === 'production_validation') continue;
     assert.notEqual(job.permissions?.actions, 'write', `${jobId} must not request actions: write`);
   }

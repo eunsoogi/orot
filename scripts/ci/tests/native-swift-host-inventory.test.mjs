@@ -69,7 +69,7 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   assert.equal(host.needs, 'selection');
   assert.equal(
     host.if,
-    "${{ !cancelled() && github.event_name != 'schedule' && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}",
+    "${{ !cancelled() && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}",
   );
   assert.equal(
     unitWorkflow.jobs.selection.outputs.host_regressions,

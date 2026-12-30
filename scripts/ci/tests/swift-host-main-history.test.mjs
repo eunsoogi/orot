@@ -129,8 +129,14 @@ test('late reruns, manual runs and scheduled runs cannot hide a failure', async 
   // A cancelled run may end before it creates the job.
   const stopped = { id: 5, conclusion: 'cancelled', host: null };
   assert.equal((await only([nightly, stopped])).healthy, false);
-  for (const event of ['schedule', 'workflow_dispatch']) {
-    const run = { ...nightly, id: 2, event, host: 'failure' };
+  // The daily run of either workflow shows a failure in the same way.
+  const daily = { workflow: 'unit-test.yml' };
+  for (const change of [
+    { event: 'schedule' },
+    { event: 'workflow_dispatch' },
+    { ...daily, event: 'schedule' },
+  ]) {
+    const run = { ...nightly, id: 2, ...change, host: 'failure' };
     assert.equal((await only([{ id: 1, host: 'success' }, run, ...skips(3, 6)])).failedRunId, 2);
   }
 });

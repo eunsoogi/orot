@@ -63,6 +63,7 @@ export async function readScopedHealthAlias(
   status: ScopedEvidenceStatus;
   report?: HealthContextReport;
   current?: () => boolean;
+  commitCurrent?: () => boolean;
 }> {
   if (signal.aborted || !binding.run.current()) return { status: 'cancelled' };
   if (binding.proof) return binding.proof.readCurrent(signal);
@@ -73,9 +74,6 @@ export async function readScopedHealthAlias(
     report.deletionGeneration !== binding.deletionGeneration
   )
     return { status: 'changed' };
-  return {
-    status: 'current',
-    report,
-    current: () => !signal.aborted && binding.run.current(),
-  };
+  const current = () => !signal.aborted && binding.run.current();
+  return { status: 'current', report, current, commitCurrent: current };
 }

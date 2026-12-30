@@ -19,6 +19,7 @@ export function selectWorkflowPath(path, selection) {
     case 'version-pr.yml':
       return true;
     case 'e2e-test.yml':
+    case 'integration-test.yml':
       selection.ios_build = true;
       selectAllIosTestImpact(selection, 'e2e-workflow-change');
       return true;

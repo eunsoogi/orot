@@ -240,10 +240,6 @@ export async function proveScopedEvidenceCurrent(
     ...input,
     live,
     attempt,
-    onCurrent: epoch => {
-      input.onCurrent?.(epoch);
-      if (prior.witness) input.onWitnessCurrent?.(epoch);
-    },
     initialEpoch: prior.epoch,
     mayWait: !!prior.witness && !input.transaction,
   });

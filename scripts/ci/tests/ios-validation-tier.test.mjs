@@ -104,15 +104,13 @@ test('main pushes are impact-based and unknown events never claim a known tier',
   );
 });
 
-test('the E2E workflow supports daily and manual Full selection and threads tier into completeness', () => {
+test('the E2E workflow supports manual Full selection and threads tier into completeness', () => {
   const workflow = yaml.load(readFileSync('.github/workflows/e2e-test.yml', 'utf8'));
   const completeness = yaml.load(
     readFileSync('.github/workflows/ios-test-completeness.yml', 'utf8'),
   );
 
-  assert.deepEqual(Object.keys(workflow.on), ['schedule', 'workflow_dispatch']);
-  assert.equal(workflow.on.schedule.length, 1);
-  assert.equal(workflow.on.schedule[0].cron, '47 0 * * *');
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
   assert.equal(workflow.on.workflow_dispatch.inputs.mode.default, 'full');
   assert.equal(workflow.jobs.selection.uses, './.github/workflows/ios-full-selection.yml');
   const selection = yaml.load(readFileSync('.github/workflows/ios-full-selection.yml', 'utf8'));

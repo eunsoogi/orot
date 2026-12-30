@@ -33,7 +33,7 @@ test('PR check workflows receive stacked PR events while Full E2E keeps its main
       assert.match(eventBlock(path, 'push'), /branches: \[main\]/);
   }
   const e2e = yaml.load(readFileSync('.github/workflows/e2e-test.yml', 'utf8'));
-  assert.deepEqual(Object.keys(e2e.on), ['schedule', 'workflow_dispatch']);
+  assert.deepEqual(Object.keys(e2e.on), ['workflow_dispatch']);
 });
 
 test('stacked comparisons use the event base and exact head, and only drafts defer the full gate', () => {

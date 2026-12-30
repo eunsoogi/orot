@@ -123,7 +123,7 @@ test('PR impact selection is reported without implying E2E execution', () => {
     const summary = readFileSync(summaryPath, 'utf8');
     assert.match(
       summary,
-      /PR impact selection is report-only; Full E2E runs on the nightly schedule or a manual dispatch from main/,
+      /PR impact selection is report-only; Full E2E runs only on a manual dispatch from main/,
     );
     assert.doesNotMatch(summary, /scheduled for automatic execution/);
   } finally {
@@ -175,7 +175,7 @@ test('Draft PR selection stays report-only while Full validation is deferred', (
     assert.equal(report.fullValidationDeferred, true);
     assert.match(
       summary,
-      /PR impact selection is report-only; Full E2E runs on the nightly schedule or a manual dispatch from main/,
+      /PR impact selection is report-only; Full E2E runs only on a manual dispatch from main/,
     );
     assert.doesNotMatch(summary, /deferred until the pull request is ready for review/);
   } finally {
