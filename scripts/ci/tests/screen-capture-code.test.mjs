@@ -27,6 +27,20 @@ test('a new capture, recording or picture attachment is found', () => {
     ['a.swift', 'XCTAttachment(data: data, uniformTypeIdentifier: "public.png")'],
     ['a.swift', 'XCTAttachment(data: data, uniformTypeIdentifier: UTType.mpeg4Movie.identifier)'],
     ['a.swift', 'XCTAttachment(data: picture.pngData()!)'],
+    [
+      'a.swift',
+      'XCTAttachment(\n    data: try encode(value),\n    uniformTypeIdentifier: "public.png",\n)',
+    ],
+    [
+      'a.swift',
+      'XCTAttachment(\n    data: data,\n    uniformTypeIdentifier: UTType.jpeg.identifier\n)',
+    ],
+    ['a.swift', 'XCTAttachment(contentsOfFile: folder.appendingPathComponent("frame (1).PNG"))'],
+    ['a.swift', 'XCTAttachment(\n    contentsOfFile: URL(fileURLWithPath: "run.mp4")\n)'],
+    [
+      'a.m',
+      '[XCTAttachment attachmentWithContentsOfFileAtURL:[root URLByAppendingPathComponent:@"a.jpg"]]',
+    ],
     ['a.m', '[XCTAttachment attachmentWithScreenshot:value]'],
     ['a.swift', 'window.drawHierarchy(in: bounds, afterScreenUpdates: false)'],
     ['a.m', '[view drawViewHierarchyInRect:bounds afterScreenUpdates:NO]'],
@@ -41,8 +55,8 @@ test('a new capture, recording or picture attachment is found', () => {
     ['a.js', "const options = { recordVideo: { dir: 'videos' } };"],
   ])
     assert.ok(screenCaptures(`apps/mobile/ios/${path}`, code) > 0, code);
-  const upload = '          artifacts/ios-focus/*.png\n';
-  assert.equal(screenCaptures('.github/actions/run/action.yml', upload), 1);
+  for (const upload of ['artifacts/ios-focus/*.png', 'path: artifacts/ios-focus/ready.png'])
+    assert.equal(screenCaptures('.github/actions/run/action.yml', `          ${upload}\n`), 1);
 });
 
 test('a UI test cannot recognize text in a picture, but the app can', () => {
@@ -64,6 +78,9 @@ test('text receipts and the camera, photo, recording and voice features are not 
   for (const code of [
     'XCTAttachment(string: app.debugDescription)',
     'XCTAttachment(data: data, uniformTypeIdentifier: "public.json")',
+    'XCTAttachment(contentsOfFile: folder.appendingPathComponent("frames.json"))',
+    // A picture in the next statement does not belong to the attachment.
+    'let note = XCTAttachment(\n    string: "size (points",\n)\nlet data = photo.pngData()',
     'let session = AVCaptureSession()',
     'output.capturePhoto(with: settings, delegate: self)',
     'picker.sourceType = .camera',

@@ -16,8 +16,8 @@ const captures = [
   /\bXCUIScreenshot\b/g,
   /\.screenshot\s*\(/g,
   /\bXCTAttachment\s*\(\s*(?:screenshot|image)\s*:/g,
-  /\bXCTAttachment\s*\([^;{}\n]*(?:\.pngData|\.jpegData|public\.(?:png|jpeg|heic|image|mpeg-4|movie)|com\.apple\.quicktime-movie|UTType\.(?:png|jpeg|heic|image|movie|mpeg4Movie|quickTimeMovie))/g,
   /\battachmentWith(?:Screenshot|Image)\s*:/g,
+  /\battachmentWithContentsOfFileAtURL\s*:[^;\n]*\.(?:png|jpe?g|heic|mov|mp4)\b/gi,
   // UIKit and AppKit: a whole window drawn into an image.
   /\bdrawHierarchy\s*\(/g,
   /\bdrawViewHierarchyInRect\s*:/g,
@@ -35,8 +35,11 @@ const captures = [
   /\b(?:takeScreenshot|captureScreen|captureRef|startScreenRecording|toMatchImageSnapshot)\s*\(/g,
   /\brecordVideo\s*:/g,
 ];
-// A workflow has no reason to keep pictures of a test run.
-const uploads = [/^\s*[^#\n]*\*\.(?:png|jpe?g|heic|mov|mp4)\b/gm];
+// A picture as data, as a type, or as a file. The arguments can stand on several lines.
+const pictureContent =
+  /\.(?:pngData|jpegData)\b|\.(?:png|jpe?g|heic|mov|mp4)\b|\bpublic\.(?:image|mpeg-4|movie)\b|com\.apple\.quicktime-movie|\bUTType\.(?:image|movie|mpeg4Movie|quickTimeMovie)\b/i;
+// A workflow has no reason to keep pictures of a test run, by pattern or by name.
+const uploads = [/^\s*[^#\n]*\.(?:png|jpe?g|heic|mov|mp4)\b/gm];
 
 // Only a picture of the screen gives a UI test text to recognize. The app reads the user's own documents.
 const uiTest = /^apps\/mobile\/ios\/OrotUITests\//;
@@ -46,6 +49,21 @@ const textRecognition = [
   /\bCIDetectorTypeText\b/g,
 ];
 
+/** The arguments of each XCTAttachment call, up to its own closing parenthesis. */
+function attachmentArguments(source) {
+  return [...source.matchAll(/\bXCTAttachment\s*\(/g)].map(({ 0: call, index }) => {
+    const start = index + call.length;
+    let depth = 1;
+    // A parenthesis in a string does not end the call.
+    for (const token of source.slice(start).matchAll(/"(?:\\.|[^"\\\n])*"|[()]/g)) {
+      if (token[0] === '(') depth += 1;
+      else if (token[0] === ')') depth -= 1;
+      if (depth === 0) return source.slice(start, start + token.index);
+    }
+    return source.slice(start);
+  });
+}
+
 /** How many captures this source holds. */
 export function screenCaptures(path, source) {
   const rules = [
@@ -53,7 +71,10 @@ export function screenCaptures(path, source) {
     ...(path.startsWith('.github/') ? uploads : []),
     ...(uiTest.test(path) ? textRecognition : []),
   ];
-  return rules.reduce((count, rule) => count + (source.match(rule)?.length ?? 0), 0);
+  return rules.reduce(
+    (count, rule) => count + (source.match(rule)?.length ?? 0),
+    attachmentArguments(source).filter((content) => pictureContent.test(content)).length,
+  );
 }
 
 /**
