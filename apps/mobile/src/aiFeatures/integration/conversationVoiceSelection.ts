@@ -69,8 +69,8 @@ export function conversationTargetFailure(
   };
 }
 
-/** Recover metadata only for an app-owned report request, not ordinary follow-up
- * dialogue in a report conversation and never an attachment-driven path. */
+/** Use the owned report context/lease selector only for an app-owned report
+ * request. Ordinary dispatch resolves its own required selected output metadata. */
 function selectForConversationReport(
   deps: RagConversationServiceDependencies,
   entry: import('./conversationIntent').ConversationEntryContext | undefined,
@@ -92,7 +92,7 @@ function selectForConversationReport(
           signal,
           ownsOverviewPossibilityPreflight(entry, parentSignal, observer),
         )
-    : deps.selectedAi;
+    : () => deps.selectedAi(signal);
 }
 
 export async function resolveRagModel(

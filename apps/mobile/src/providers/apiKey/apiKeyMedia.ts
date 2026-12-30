@@ -17,6 +17,7 @@ import {
   inferenceErrorFor,
   contextRefusalError,
 } from './apiKeyHttp';
+import { selectedModelOutputMaximum } from './selectedModelOutputMaximum';
 import type { ApiKeyProviderOptions } from './apiKeyLanguageModelProvider';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
 
@@ -87,7 +88,24 @@ export function bindApiPhoto(
         return null;
       }
       if (!current()) return null;
-      const request = build(key, modelId, text, photos, responseFormat);
+      const maximum = await selectedModelOutputMaximum(
+        options,
+        signal,
+        current,
+      );
+      if (!current()) return null;
+      if (!maximum.ok) {
+        report(maximum.error);
+        return null;
+      }
+      const request = build(
+        key,
+        modelId,
+        text,
+        photos,
+        responseFormat,
+        maximum.value,
+      );
       if (!current() || beforeNativeStart?.() === false || !current())
         return null;
       const response = await transport(request, signal);
@@ -109,8 +127,17 @@ export function bindApiPhoto(
         messages: [],
       });
       if (!result.ok) return reject(result.error);
-      if (readTerminalGenerationLimit(result.value) === 'context_window')
-        return reject(contextRefusalError());
+      const terminal = readTerminalGenerationLimit(result.value);
+      if (terminal === 'context_window') return reject(contextRefusalError());
+      if (
+        terminal === 'generation_length' ||
+        result.value.finishReason === 'length_limit'
+      )
+        return reject({
+          code: 'output_length_limit',
+          retryable: false,
+          message: 'The selected model ended its output early.',
+        });
       const reply =
         result.value.finishReason === 'complete' &&
         !result.value.toolCalls.length
@@ -163,8 +190,15 @@ export function apiPublicSearch(
       const key = await requestKey();
       if (!current()) return fail('cancelled');
       if (!key) return fail('invalid-key');
+      const maximum = await selectedModelOutputMaximum(
+        options,
+        signal,
+        current,
+      );
+      if (!current()) return fail('cancelled');
+      if (!maximum.ok) return maximum;
       const response = await transport(
-        wire.request(key, modelId, query),
+        wire.request(key, modelId, query, maximum.value),
         signal,
       );
       if (!current()) return fail('cancelled');

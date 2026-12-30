@@ -17,9 +17,9 @@ export interface RagConversationServiceDependencies {
   readonly queryConsent: ExternalMedicalQueryConsentPort;
   readonly externalEvidence: EuropePmcMedicalEvidenceService;
   readonly loadLocalData: () => Promise<AiFeatureLocalData>;
-  readonly selectedAi: () => Promise<
-    Extract<SelectedAiResolution, { status: 'ready' }>
-  >;
+  readonly selectedAi: (
+    signal?: AbortSignal,
+  ) => Promise<Extract<SelectedAiResolution, { status: 'ready' }>>;
   /** Resolve the saved pair's full catalog entry only for earlier photo input. */
   readonly selectedAiForImages?: RagConversationServiceDependencies['selectedAi'];
   readonly selectedAiForReport?: (

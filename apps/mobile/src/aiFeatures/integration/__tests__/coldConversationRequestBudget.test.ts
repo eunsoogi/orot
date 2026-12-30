@@ -51,9 +51,9 @@ test.each(['9', '10', '11'])(
     expect(restored.options.execution.budget).toEqual(
       f.options.execution.budget,
     );
-    // An answer saved before output limits existed gets the limit when it continues:
-    // an eighth of the 4,096-token window that this model declares.
-    expect(restored.options.replyOutputLimit).toBe(512);
+    // A previously saved answer resumes the ordinary reply lifecycle, without
+    // changing its exact durable request identity or imposing an output ceiling.
+    expect(restored.options.conversationReply).toBe(true);
     expect(f.authorize).not.toHaveBeenCalled();
     expect(f.search).not.toHaveBeenCalled();
   },

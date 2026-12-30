@@ -1,14 +1,12 @@
 import { connectResponsesAccount } from '../../providers/openAiResponses/testSupport/connectedResponsesAccount';
-import { replyOutputLimit } from '@orot/agent-runtime';
 import {
   isAppleRoute,
   reportRoutes,
   type ReportRoute,
 } from '../../aiFeatures/integration/testSupport/reportRoutes';
-import { runawayReply } from '../../aiFeatures/integration/testSupport/hiddenBlankReply';
+import type { CutReply } from '../../aiFeatures/integration/testSupport/cutReply';
 import { useVirtualTime } from '../../aiFeatures/integration/testSupport/silentReply';
 import {
-  cited,
   goodReply,
   limitedCases,
   runLimitedTurn,
@@ -31,13 +29,10 @@ const tooLong = { status: 'failure', kind: 'provider_output_length' };
 const readByModel = (body: string) => body.replace(/"requestId":"[^"]*"/gu, '');
 
 describe.each(limitedCases)('$route $answer', ({ route, answer }) => {
-  const runaway = runawayReply(cited(answer));
+  const cut: CutReply = { cut: 'output', text: goodReply(answer) };
 
-  test('ends endless blank output and answers from one second request', async () => {
-    const turn = await runLimitedTurn(route, answer, [
-      runaway,
-      goodReply(answer),
-    ]);
+  test('retries explicit provider cutoff and answers from one second request', async () => {
+    const turn = await runLimitedTurn(route, answer, [cut, goodReply(answer)]);
     expect(turn.outcome).toMatchObject(answered);
     expect(turn.asked).toHaveLength(2);
     // The same data in the same reply format, under the same consent check.
@@ -49,7 +44,7 @@ describe.each(limitedCases)('$route $answer', ({ route, answer }) => {
   });
 
   test('ends with the text for a long output when both replies are cut', async () => {
-    const turn = await runLimitedTurn(route, answer, [runaway, runaway]);
+    const turn = await runLimitedTurn(route, answer, [cut, cut]);
     expect(turn.outcome).toEqual(tooLong);
     expect(turn.asked).toHaveLength(2);
     expect(JSON.stringify([turn.outcome, turn.shown])).not.toContain(
@@ -90,7 +85,7 @@ describe.each(limitedCases)('$route $answer', ({ route, answer }) => {
       const turn = await runLimitedTurn(
         route,
         answer,
-        missing === 'first' ? [uncited, runaway] : [runaway, uncited],
+        missing === 'first' ? [uncited, cut] : [cut, uncited],
       );
       expect(turn.outcome).toMatchObject({ status: 'failure' });
       // The API key adapters refuse a reply outside the schema before a correction.
@@ -113,53 +108,34 @@ describe.each(limitedCases)('$route $answer', ({ route, answer }) => {
   });
 });
 
-test.each([
-  [8192, 1024],
-  [4096, 512],
-  [200_000, 25_000],
-  [undefined, 4096],
-])('a declared window of %s allows %s output tokens', (window, limit) => {
-  expect(replyOutputLimit(window)).toBe(limit);
+test.each(reportRoutes)('%s sends no artificial output cap', async route => {
+  for (const contextWindowTokens of [8192, undefined]) {
+    const { asked } = await runLimitedTurn(
+      route,
+      'without a lookup',
+      [goodReply('without a lookup')],
+      // A model without a declared window, on every route.
+      contextWindowTokens ? { contextWindowTokens } : { declared: false },
+    );
+    const sent =
+      /"(?:max_tokens|maxOutputTokens|max_output_tokens)":(\d+)/u.exec(
+        asked[0]!,
+      )?.[1];
+    expect(sent).toBe(route === 'anthropic-api' ? '23456' : undefined);
+  }
 });
-
-test.each(reportRoutes)(
-  '%s sends the limit only where it counts the reply alone',
-  async route => {
-    for (const contextWindowTokens of [8192, undefined]) {
-      const { asked } = await runLimitedTurn(
-        route,
-        'without a lookup',
-        [goodReply('without a lookup')],
-        // A model without a declared window, on every route.
-        contextWindowTokens ? { contextWindowTokens } : { declared: false },
-      );
-      const sent =
-        /"(?:max_tokens|maxOutputTokens|max_output_tokens)":(\d+)/u.exec(
-          asked[0]!,
-        )?.[1];
-      expect(sent).toBe(
-        isAppleRoute(route)
-          ? String(replyOutputLimit(contextWindowTokens))
-          : // The Messages API requires a value. This is the adapter's own.
-            route === 'anthropic-api'
-            ? '4096'
-            : undefined,
-      );
-    }
-  },
-);
 
 test.each(reportRoutes.filter(isAppleRoute))(
   '%s rejects a cut reply that is valid JSON with every required field',
   async route => {
-    const cut = runawayReply(['evidence'], true);
+    const cut: CutReply = { cut: 'output', text: goodReply('after a lookup') };
     const turn = await runLimitedTurn(route, 'after a lookup', [cut, cut]);
     expect(turn.outcome).toEqual(tooLong);
     expect(turn.asked).toHaveLength(2);
   },
 );
 
-/** Version 26.x: a window of 4,096 tokens, so a limit of 512, and no token count. */
+/** Version 26.x: no token count is available. */
 const uncounted = { contextWindowTokens: 4096, countsTokens: false };
 /** A reply of `length` characters whose answer comes after every required field. */
 const answerLast = (length: number, citations?: string[]) => {
@@ -169,7 +145,6 @@ const answerLast = (length: number, citations?: string[]) => {
       type: 'result',
       value: { answerKind: 'grounded', a2uiFrames: [], answer },
     });
-  // Two bytes per character keep the shared count of bytes below the limit.
   const room = length - text('').length;
   return text('7시간 '.repeat(room).slice(0, room));
 };
@@ -183,7 +158,8 @@ describe.each(reportRoutes.filter(isAppleRoute))(
     ] as const)(
       'a reply %s that was cut inside its answer is never shown or saved',
       async (_, citations, turnOptions) => {
-        const cut = answerLast(768, citations && [...citations]);
+        const text = answerLast(768, citations && [...citations]);
+        const cut: CutReply = { cut: 'output', text };
         const options = { ...uncounted, ...turnOptions };
         const twice = await runLimitedTurn(
           route,

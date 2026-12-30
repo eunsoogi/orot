@@ -1,37 +1,47 @@
+import * as Keychain from 'react-native-keychain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
+import {
+  createMealRecordSharingStore,
+  mealRecordSharingStore,
+} from '../../../storage/mealRecordSharingStorage';
+import { settingsConsentAuthority } from '../../../storage/settingsConsentAuthority';
+import { settingsConsentRepository } from '../../../storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../../../storage/settingsConsentStorage';
 import {
   createConsentAuthority,
   type ConsentAuthorityState,
 } from '../consentAuthority';
 import {
-  settingsPermissionsForFeature,
-  SETTINGS_CONSENT_CATALOG_VERSION,
-} from '../settingsConsentCatalog';
-import { settingsConsentRecipient } from '../settingsConsentRecipient';
-import { mealRecordPermissions } from '../conversationSettingsPermissions';
-import { settingsSearchGrants } from '../settingsSearchGrants';
+  baseConversationPermissions,
+  mealRecordPermissions,
+} from '../conversationSettingsPermissions';
+import { overseasTransferSelected } from '../overseasTransferSelection';
+import { saveModelSettingsConsent } from '../saveModelSettingsConsent';
 import {
   readSavedMealRecordSettings,
   type MealRecordSettingsServices,
 } from '../savedMealRecordSettings';
+import { SETTINGS_CONSENT_CATALOG_VERSION } from '../settingsConsentCatalog';
+import { settingsConsentCredential } from '../settingsConsentCredential';
+import { settingsConsentRecipient } from '../settingsConsentRecipient';
 
-export async function savedMealRecordSettingsFixture({
-  initialMealRows = 0,
-  unreadableSearch,
-}: {
-  readonly initialMealRows?: number;
-  readonly unreadableSearch?: 'reported' | 'throws';
-} = {}) {
+/**
+ * A database as the earlier app left it: the meal record switch was only the meal rows of
+ * the stored consent. The current code then starts and gives the switch its own table.
+ * The test file replaces the consent authority, repository and credential modules.
+ */
+export async function savedMealRecordSettingsFixture(earlierMealRows = 0) {
   const sql = openSqliteTestDatabase(':memory:');
   const repository = createSettingsConsentStorage(sql.database);
-  const selected = { providerId: 'anthropic-api', modelId: 'synthetic' };
-  const recipient = settingsConsentRecipient(selected.providerId)!;
+  const providerId = 'anthropic-api';
+  let selected = { providerId, modelId: 'synthetic' };
+  let selectionRevision = 0;
+  let epoch: string | null = 'epoch';
+  let overseas = true;
+  let unlocked = true;
   let persisted: ConsentAuthorityState | null = null;
   let generated = 0;
-  let selectionRevision = 0;
-  let currentSelection = selected;
-  let credentialEpoch = 'epoch';
   const authority = createConsentAuthority(
     {
       read: async () => persisted,
@@ -41,100 +51,133 @@ export async function savedMealRecordSettingsFixture({
     },
     () => (++generated).toString(16).padStart(64, '0'),
   );
-  const granted = await authority.activate();
-  const identity = {
+  jest.mocked(settingsConsentAuthority).mockReturnValue(authority);
+  jest.mocked(settingsConsentRepository).mockResolvedValue(repository);
+  jest.mocked(settingsConsentCredential).mockImplementation(async () => {
+    const captured = epoch;
+    return captured === null
+      ? null
+      : {
+          epoch: captured,
+          isCurrent: () => captured === epoch,
+          subscribe: () => () => undefined,
+        };
+  });
+  // No account is saved unless the test says so.
+  jest.spyOn(Keychain, 'getGenericPassword').mockResolvedValue(false);
+  const identity = (authorityGeneration: string) => ({
     ...selected,
-    recipient,
-    credentialEpoch,
-    authorityGeneration: granted.generation,
-  };
-  const permissions = settingsPermissionsForFeature(
-    'conversation',
-    selected.providerId,
-    {
-      selectedFile: 'original',
-    },
-  );
-  const old = {
-    version: 1 as const,
-    catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
-    identity,
-    permissions: [
-      ...permissions,
-      ...mealRecordPermissions.slice(0, initialMealRows),
-    ],
-  };
-  const search = settingsSearchGrants(identity, { web: true, medical: true });
-  const baseToken = 'base-model-token-01';
-  await repository.stage('conversation', baseToken, old);
-  await repository.activate('conversation', baseToken, () => true);
-  for (const { domain, grant } of search) {
-    const token = 'base-search-' + domain;
-    await repository.stage('conversation', token, grant, domain);
-    await repository.activate('conversation', token, () => true, domain);
+    recipient: settingsConsentRecipient(selected.providerId)!,
+    credentialEpoch: epoch ?? '',
+    authorityGeneration,
+  });
+  /** Stores a consent of a new generation, as a model settings save does. */
+  async function consent(mealRows: number = mealRecordPermissions.length) {
+    const { generation } = await authority.activate();
+    const token = `synthetic-consent-${generation.slice(-4)}`;
+    await repository.stage('conversation', token, {
+      version: 1,
+      catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
+      identity: identity(generation),
+      permissions: [
+        ...baseConversationPermissions,
+        ...mealRecordPermissions.slice(0, mealRows),
+      ],
+    });
+    await repository.activate('conversation', token, () => true);
   }
+  await consent(earlierMealRows);
+
+  const store = createMealRecordSharingStore(sql.database);
+  await store.read();
+  jest
+    .spyOn(mealRecordSharingStore, 'read')
+    .mockImplementation(() => store.read());
+  jest
+    .spyOn(mealRecordSharingStore, 'write')
+    .mockImplementation((on, stillValid) => store.write(on, stillValid));
+  const liveWitness = () => {
+    const captured = selectionRevision;
+    return () => captured === selectionRevision;
+  };
+  const choose = (next: Partial<typeof selected>) => {
+    selected = { ...selected, ...next };
+    selectionRevision += 1;
+  };
+  const readSelection = jest
+    .spyOn(providerSelectionStore, 'load')
+    .mockImplementation(async () => selected);
+  jest
+    .spyOn(providerSelectionStore, 'liveWitness')
+    .mockImplementation(liveWitness);
+  const readOverseas = jest
+    .spyOn(
+      // The shared setup of the host tests replaces this module.
+      jest.requireMock<typeof import('../overseasTransferSelection')>(
+        '../overseasTransferSelection',
+      ),
+      'overseasTransferSelected',
+    )
+    .mockImplementation(async () => overseas);
   const services: MealRecordSettingsServices = {
-    selection: {
-      load: async () => currentSelection,
-      liveWitness: () => {
-        const captured = selectionRevision;
-        return () => captured === selectionRevision;
-      },
-      subscribeChanges: () => () => undefined,
-    },
-    credential: async () => {
-      const epoch = credentialEpoch;
-      return {
-        epoch,
-        isCurrent: () => epoch === credentialEpoch,
-        subscribe: () => () => undefined,
-      };
-    },
-    authority: () => authority,
-    repository: async () => repository,
+    selection: { loadStrict: async () => selected, liveWitness },
+    protection: { confirmAvailable: async () => unlocked },
+    overseasSelected: () => overseasTransferSelected(),
     read: {
       resolveOwner: async () => null,
       resolveTarget: async (slot, domain) => {
         const active = await authority.current();
-        if (!active) return null;
-        return {
-          slot,
-          domain,
-          identity: {
-            ...currentSelection,
-            recipient,
-            credentialEpoch,
-            authorityGeneration: active.generation,
-          },
-          isCurrent: authority.witness(active.generation),
-        };
+        return active && epoch !== null
+          ? {
+              slot,
+              domain,
+              identity: identity(active.generation),
+              isCurrent: authority.witness(active.generation),
+            }
+          : null;
       },
       readGrant: repository.read,
-      readReviewGrant: async (slot, domain) => {
-        if (domain === 'public-web' && unreadableSearch === 'reported')
-          return { status: 'unreadable' };
-        if (domain === 'public-web' && unreadableSearch === 'throws')
-          throw new Error('Synthetic protected read failed');
-        return repository.readReviewGrant(slot, domain);
-      },
     },
   };
   return {
     close: sql.close,
+    database: sql.database,
     authority,
-    repository,
-    old,
-    permissions,
-    search,
-    selected,
+    consent,
     read: () =>
       readSavedMealRecordSettings(new AbortController().signal, services),
-    replace: () => {
-      currentSelection = { ...currentSelection, modelId: 'alternate' };
-      selectionRevision++;
+    stored: () => repository.read('conversation', 'model'),
+    sharing: async () =>
+      (await sql.database.execute('SELECT * FROM meal_record_sharing')).rows,
+    choose,
+    readSelection,
+    readOverseas,
+    /** Saves a Conversation model with its consent, as the model settings do. */
+    saveModel: (modelId: string) =>
+      saveModelSettingsConsent({
+        slot: 'conversation',
+        selection: { providerId, modelId },
+        recipient: settingsConsentRecipient(providerId)!,
+        remote: true,
+        store: {
+          load: async () => selected,
+          save: async next => choose(next),
+          clear: async () => undefined,
+        },
+        signal: new AbortController().signal,
+        isCurrent: () => true,
+      }),
+    rotateCredential() {
+      epoch = 'rotated';
     },
-    rotate: () => {
-      credentialEpoch = 'rotated';
+    signOut() {
+      epoch = null;
+    },
+    selectOverseas(next: boolean) {
+      overseas = next;
+    },
+    lock() {
+      unlocked = false;
     },
   };
 }

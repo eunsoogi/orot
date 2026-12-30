@@ -12,12 +12,35 @@ import {
 } from '../ConversationMessage';
 import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 import { ResolveArchivedCitationContext } from '../useArchivedCitationOpen';
+import { archivedCitationOriginalUrl } from '../archivedCitationOriginalUrl';
+import { savedReportPublicCitationUrl } from '../../generatedReports/savedReportPublicCitation';
 
-const cases = [1, 2, 3, 5, 200];
+import {
+  firstWebPage,
+  thirdWebPage,
+  publicWebPageCases,
+} from '../../externalMedicalEvidence/testSupport/publicWebPageFixtures';
+
+const cases = [1, 2, 3, 5, 200]
+  .map(count => {
+    const pages = Array.from({ length: count }, (_, index) => ({
+      title: `Page ${index + 1}`,
+      url: `https://example.org/page-${index + 1}`,
+    }));
+    return { count, label: `${count} ordinary`, raw: pages, sources: pages };
+  })
+  .concat(
+    publicWebPageCases.map(([label, bad, sources]) => ({
+      count: sources.length,
+      label,
+      raw: [firstWebPage, bad, thirdWebPage],
+      sources: [...sources],
+    })),
+  );
 
 test.each(cases)(
-  'fresh and reopened conversation replies expose the same first two of %i web pages',
-  async count => {
+  'fresh and reopened conversation replies expose the same web pages: $label',
+  async ({ count, raw, sources }) => {
     const f = await setup();
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const previousPhase = AppState.currentState;
@@ -29,15 +52,16 @@ test.each(cases)(
           openConversationArtifactStorage: async () => f.storage,
         }) as AiFeatureLocalData,
     );
-    const sources = Array.from({ length: count }, (_, index) => ({
-      title: `Page ${index + 1}`,
-      url: `https://example.org/page-${index + 1}`,
-    }));
     const reference = {
       ...f.external.reference,
       sourceId: 'public-web',
-      locator: { kind: 'public_web_search', sources },
+      locator: { kind: 'public_web_search', sources: raw },
     };
+    if (raw.length !== sources.length) {
+      const removed = { kind: 'public_web', publicOrdinal: 1 } as const;
+      expect(archivedCitationOriginalUrl(removed, reference)).toBeUndefined();
+      expect(savedReportPublicCitationUrl(removed, reference)).toBeUndefined();
+    }
     const fresh: DisplayMessage = {
       id: 2,
       role: 'assistant',

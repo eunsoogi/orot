@@ -65,14 +65,14 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | Area | Lines |
 | --- | ---: |
 | `.github` | 4314 |
-| `apps/mobile` | 2492 |
-| `apps/mobile (tests)` | 54075 |
+| `apps/mobile` | 2493 |
+| `apps/mobile (tests)` | 54152 |
 | `apps/mobile/ios` | 51634 |
-| `apps/mobile/ios (tests)` | 39521 |
-| `apps/mobile/src/agent` | 18889 |
-| `apps/mobile/src/agent (tests)` | 28505 |
-| `apps/mobile/src/aiFeatures` | 63711 |
-| `apps/mobile/src/aiFeatures (tests)` | 174001 |
+| `apps/mobile/ios (tests)` | 39550 |
+| `apps/mobile/src/agent` | 18432 |
+| `apps/mobile/src/agent (tests)` | 28246 |
+| `apps/mobile/src/aiFeatures` | 63530 |
+| `apps/mobile/src/aiFeatures (tests)` | 174372 |
 | `apps/mobile/src/appEntry` | 2496 |
 | `apps/mobile/src/appEntry (tests)` | 3287 |
 | `apps/mobile/src/appointmentReminders` | 2531 |
@@ -82,7 +82,7 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `apps/mobile/src/assistantAppearance` | 1791 |
 | `apps/mobile/src/assistantAppearance (tests)` | 2837 |
 | `apps/mobile/src/backup` | 2051 |
-| `apps/mobile/src/backup (tests)` | 2441 |
+| `apps/mobile/src/backup (tests)` | 2435 |
 | `apps/mobile/src/calendar` | 6929 |
 | `apps/mobile/src/calendar (tests)` | 6029 |
 | `apps/mobile/src/calendarModelSettings` | 1224 |
@@ -90,27 +90,27 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `apps/mobile/src/carriedSummary` | 864 |
 | `apps/mobile/src/carriedSummary (tests)` | 2501 |
 | `apps/mobile/src/conversationTools` | 5094 |
-| `apps/mobile/src/conversationTools (tests)` | 3886 |
+| `apps/mobile/src/conversationTools (tests)` | 3892 |
 | `apps/mobile/src/dailyReminders` | 240 |
 | `apps/mobile/src/dateSelection` | 128 |
 | `apps/mobile/src/dateSelection (tests)` | 625 |
-| `apps/mobile/src/diet` | 19754 |
-| `apps/mobile/src/diet (tests)` | 33174 |
+| `apps/mobile/src/diet` | 19747 |
+| `apps/mobile/src/diet (tests)` | 33573 |
 | `apps/mobile/src/diseaseHypotheses` | 1302 |
 | `apps/mobile/src/diseaseHypotheses (tests)` | 835 |
 | `apps/mobile/src/encounterReview` | 4228 |
-| `apps/mobile/src/encounterReview (tests)` | 9129 |
-| `apps/mobile/src/externalMedicalEvidence` | 787 |
-| `apps/mobile/src/externalMedicalEvidence (tests)` | 1239 |
+| `apps/mobile/src/encounterReview (tests)` | 9148 |
+| `apps/mobile/src/externalMedicalEvidence` | 797 |
+| `apps/mobile/src/externalMedicalEvidence (tests)` | 1275 |
 | `apps/mobile/src/generatedReports` | 9486 |
 | `apps/mobile/src/generatedReports (tests)` | 17249 |
-| `apps/mobile/src/healthEvidence` | 16209 |
-| `apps/mobile/src/healthEvidence (tests)` | 19235 |
+| `apps/mobile/src/healthEvidence` | 16222 |
+| `apps/mobile/src/healthEvidence (tests)` | 19494 |
 | `apps/mobile/src/healthkit` | 16177 |
 | `apps/mobile/src/healthkit (tests)` | 25665 |
-| `apps/mobile/src/i18n` | 6310 |
-| `apps/mobile/src/i18n (tests)` | 724 |
-| `apps/mobile/src/layout` | 7183 |
+| `apps/mobile/src/i18n` | 6247 |
+| `apps/mobile/src/i18n (tests)` | 742 |
+| `apps/mobile/src/layout` | 7207 |
 | `apps/mobile/src/layout (tests)` | 7678 |
 | `apps/mobile/src/localDataClear` | 493 |
 | `apps/mobile/src/localDataClear (tests)` | 1928 |
@@ -121,32 +121,32 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `apps/mobile/src/medicalDocuments` | 4027 |
 | `apps/mobile/src/medicalDocuments (tests)` | 4790 |
 | `apps/mobile/src/memory` | 4911 |
-| `apps/mobile/src/memory (tests)` | 18395 |
+| `apps/mobile/src/memory (tests)` | 18396 |
 | `apps/mobile/src/native` | 31 |
 | `apps/mobile/src/native (tests)` | 308 |
-| `apps/mobile/src/navigation` | 12314 |
+| `apps/mobile/src/navigation` | 12313 |
 | `apps/mobile/src/navigation (tests)` | 16900 |
 | `apps/mobile/src/nextVisitQuestions` | 5264 |
-| `apps/mobile/src/nextVisitQuestions (tests)` | 4442 |
+| `apps/mobile/src/nextVisitQuestions (tests)` | 4548 |
 | `apps/mobile/src/nutritionReference` | 1332 |
 | `apps/mobile/src/onboarding` | 2142 |
 | `apps/mobile/src/onboarding (tests)` | 1844 |
-| `apps/mobile/src/privacy` | 319 |
-| `apps/mobile/src/privacy (tests)` | 896 |
-| `apps/mobile/src/providers` | 20928 |
-| `apps/mobile/src/providers (tests)` | 25841 |
+| `apps/mobile/src/privacy` | 389 |
+| `apps/mobile/src/privacy (tests)` | 1028 |
+| `apps/mobile/src/providers` | 21200 |
+| `apps/mobile/src/providers (tests)` | 26656 |
 | `apps/mobile/src/rag` | 656 |
 | `apps/mobile/src/rag (tests)` | 1736 |
-| `apps/mobile/src/ragConversation` | 61039 |
-| `apps/mobile/src/ragConversation (tests)` | 113148 |
+| `apps/mobile/src/ragConversation` | 60760 |
+| `apps/mobile/src/ragConversation (tests)` | 113178 |
 | `apps/mobile/src/recording` | 7291 |
 | `apps/mobile/src/recording (tests)` | 10386 |
 | `apps/mobile/src/replyNotifications` | 1077 |
 | `apps/mobile/src/replyNotifications (tests)` | 1798 |
-| `apps/mobile/src/routes` | 37253 |
-| `apps/mobile/src/routes (tests)` | 88959 |
-| `apps/mobile/src/storage` | 48766 |
-| `apps/mobile/src/storage (tests)` | 73824 |
+| `apps/mobile/src/routes` | 37018 |
+| `apps/mobile/src/routes (tests)` | 89085 |
+| `apps/mobile/src/storage` | 48848 |
+| `apps/mobile/src/storage (tests)` | 73836 |
 | `apps/mobile/src/transcription` | 2649 |
 | `apps/mobile/src/transcription (tests)` | 2631 |
 | `apps/mobile/src/treatmentContext` | 2829 |
@@ -157,28 +157,28 @@ The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/iss
 | `apps/mobile/src/voiceConversation (tests)` | 15890 |
 | `apps/mobile/src/voiceSettings` | 6260 |
 | `apps/mobile/src/voiceSettings (tests)` | 6056 |
-| `docs` | 6759 |
+| `docs` | 6760 |
 | `packages` | 4 |
 | `packages/agent-memory` | 1974 |
 | `packages/agent-memory (tests)` | 1284 |
-| `packages/agent-runtime` | 19699 |
-| `packages/agent-runtime (tests)` | 24898 |
+| `packages/agent-runtime` | 19675 |
+| `packages/agent-runtime (tests)` | 24885 |
 | `packages/domain` | 3349 |
 | `packages/domain (tests)` | 2652 |
 | `packages/eval` | 952 |
 | `packages/eval (tests)` | 1907 |
-| `packages/model-runtime` | 918 |
-| `packages/model-runtime (tests)` | 664 |
-| `packages/provider-apple` | 785 |
-| `packages/provider-apple (tests)` | 903 |
-| `packages/provider-openai` | 7129 |
-| `packages/provider-openai (tests)` | 6778 |
+| `packages/model-runtime` | 952 |
+| `packages/model-runtime (tests)` | 717 |
+| `packages/provider-apple` | 748 |
+| `packages/provider-apple (tests)` | 906 |
+| `packages/provider-openai` | 7113 |
+| `packages/provider-openai (tests)` | 6916 |
 | `packages/rag` | 1371 |
 | `packages/rag (tests)` | 2030 |
-| `packages/storage` | 7258 |
+| `packages/storage` | 7259 |
 | `packages/storage (tests)` | 10056 |
 | `repository root` | 656 |
-| `scripts` | 37689 |
-| `scripts (tests)` | 65109 |
+| `scripts` | 37692 |
+| `scripts (tests)` | 65114 |
 | `vendor` | 10988 |
 | `vendor (tests)` | 874 |

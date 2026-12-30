@@ -143,14 +143,8 @@ function createMenuResponsesOption(
           request,
           controller.signal,
           live,
-          () => {
-            if (live())
-              input.onFailure?.({
-                code: 'provider_unavailable',
-                message: 'The Responses API replied without a menu.',
-                retryable: false,
-                answered: true,
-              });
+          error => {
+            if (live()) input.onFailure?.({ ...error, answered: true });
           },
         );
       } catch {

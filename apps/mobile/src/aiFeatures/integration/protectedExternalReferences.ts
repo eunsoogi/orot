@@ -1,6 +1,6 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { stableJson } from './evidenceUtils';
-import { publicWebSources } from '../../externalMedicalEvidence/publicWebSources';
+import { hasCanonicalPublicWebSources } from '../../externalMedicalEvidence/publicWebSources';
 
 type Destination = 'europe-pmc' | 'public-web';
 /** Only an exact validated protected descriptor may supply this snapshot. It is provenance, not consent. */
@@ -37,7 +37,7 @@ function valid(reference: EvidenceReference, destination: Destination) {
     );
     const at = locator.retrievedAt;
     return (
-      !!publicWebSources(reference) &&
+      hasCanonicalPublicWebSources(reference) &&
       Number.isSafeInteger(sequence) &&
       sequence > 0 &&
       typeof at === 'string' &&

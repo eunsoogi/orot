@@ -1,6 +1,6 @@
 import type { requireSelectedAi } from './provider';
 
-/** Who receives a picked source, as shown when the user confirms sending it. */
+/** Who receives a picked source. */
 export type RecordingRecipient = {
   readonly providerId: string;
   readonly modelId: string;

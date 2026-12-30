@@ -30,7 +30,7 @@ test('shows the installed application version supplied by native metadata', asyn
         onOpenMemory={jest.fn()}
         onOpenDisplayMode={() => {}}
         onOpenNotifications={jest.fn()}
-        onOpenPrivacyConsent={jest.fn()}
+        onOpenPrivacyPolicy={jest.fn()}
       />,
     );
 
@@ -49,7 +49,7 @@ test('groups assistant and general controls and preserves each Settings destinat
   const onOpenProviderSettings = jest.fn();
   const onOpenAccounts = jest.fn();
   const onOpenPrivacy = jest.fn();
-  const onOpenPrivacyConsent = jest.fn();
+  const onOpenPrivacyPolicy = jest.fn();
   const onOpenMemory = jest.fn();
   const onOpenNotifications = jest.fn();
   await render(
@@ -62,7 +62,7 @@ test('groups assistant and general controls and preserves each Settings destinat
       onOpenMemory={onOpenMemory}
       onOpenDisplayMode={() => {}}
       onOpenNotifications={onOpenNotifications}
-      onOpenPrivacyConsent={onOpenPrivacyConsent}
+      onOpenPrivacyPolicy={onOpenPrivacyPolicy}
     />,
   );
 
@@ -84,7 +84,7 @@ test('groups assistant and general controls and preserves each Settings destinat
       .getAllByRole('button')
       .slice(-2)
       .map(row => row.props.accessibilityLabel),
-  ).toEqual(['권한 및 동기화', '개인정보']);
+  ).toEqual(['권한 및 동기화', '개인정보 처리방침']);
   const dividers = destinations.getAllByTestId('settings-row-divider', {
     includeHiddenElements: true,
   });
@@ -118,7 +118,7 @@ test('groups assistant and general controls and preserves each Settings destinat
     ),
   ).toBeNull();
   expect(screen.getByText('권한 및 동기화')).toBeTruthy();
-  expect(screen.getByText('개인정보')).toBeTruthy();
+  expect(screen.getByText('개인정보 처리방침')).toBeTruthy();
   expect(
     StyleSheet.flatten(screen.getByTestId('settings-app-info-icon').props.style)
       ?.backgroundColor,
@@ -132,7 +132,7 @@ test('groups assistant and general controls and preserves each Settings destinat
     'settings-open-provider',
     'settings-open-accounts',
     'settings-open-permissions-and-sync',
-    'settings-open-privacy-consent',
+    'settings-open-privacy-policy',
     'settings-open-memory',
     'settings-open-notifications',
   ];
@@ -144,7 +144,7 @@ test('groups assistant and general controls and preserves each Settings destinat
   expect(onOpenProviderSettings).toHaveBeenCalledTimes(1);
   expect(onOpenAccounts).toHaveBeenCalledTimes(1);
   expect(onOpenPrivacy).toHaveBeenCalledTimes(1);
-  expect(onOpenPrivacyConsent).toHaveBeenCalledTimes(1);
+  expect(onOpenPrivacyPolicy).toHaveBeenCalledTimes(1);
   expect(onOpenMemory).toHaveBeenCalledTimes(1);
   expect(onOpenNotifications).toHaveBeenCalledTimes(1);
 });

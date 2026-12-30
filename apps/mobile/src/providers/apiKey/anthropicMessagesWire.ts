@@ -72,14 +72,16 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       body: JSON.stringify(anthropicRequestBody(modelId, request, document)),
     };
   },
-  photoRequest(key, model, text, photos, responseFormat) {
+  photoRequest(key, model, text, photos, responseFormat, maxOutputTokens) {
+    if (maxOutputTokens === undefined)
+      throw new Error('Missing declared Messages output maximum.');
     return {
       url: baseUrl + '/messages',
       method: 'POST',
       headers: headers(key),
       body: JSON.stringify({
         model,
-        max_tokens: 2048,
+        max_tokens: maxOutputTokens,
         ...anthropicResponseConfig(responseFormat),
         messages: [
           {
@@ -97,14 +99,16 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
     };
   },
   search: {
-    request(key, model, query) {
+    request(key, model, query, maxOutputTokens) {
+      if (maxOutputTokens === undefined)
+        throw new Error('Missing declared Messages output maximum.');
       return {
         url: baseUrl + '/messages',
         method: 'POST',
         headers: headers(key),
         body: JSON.stringify({
           model,
-          max_tokens: 2048,
+          max_tokens: maxOutputTokens,
           messages: [{ role: 'user', content: query }],
           tools: [
             { type: 'web_search_20250305', name: 'web_search', max_uses: 1 },

@@ -11,7 +11,6 @@ import { extractPartialJsonStringAtPath } from '../src/multiAgent/streamProjecti
 import type { MultiAgentWorkflowOptions } from '../src';
 import { fixture, reference } from './taskCorrectionFixture';
 
-export const LIMIT = 32;
 type Event = ProviderResult<LanguageModelStreamEvent>;
 export type Reply = readonly Event[];
 
@@ -45,14 +44,14 @@ export const uncited = (value: string): Reply => {
     }),
   ];
 };
-/** Some text of the answer and then blanks that never end. */
-export const endless = (value: string): Reply => [
+/** The provider ends after delivering a partial reply. */
+export const providerCut = (value: string): Reply => [
   delta(envelope(value).slice(0, -2)),
-  ...Array.from({ length: 1000 }, () => delta(' '.repeat(64))),
+  providerFailure({ code: 'output_length_limit', message: 'private', retryable: false }),
 ];
 
 /** The real workflow over a synthetic stream that shows its text while it arrives. */
-export function limitedWorkflow(replies: readonly Reply[], limit: number | null = LIMIT) {
+export function replyWorkflow(replies: readonly Reply[], conversation = true) {
   const requests: LanguageModelRequest[] = [];
   const executions: (LanguageModelExecutionOptions | undefined)[] = [];
   const sent: number[] = [];
@@ -75,7 +74,7 @@ export function limitedWorkflow(replies: readonly Reply[], limit: number | null 
   const base = fixture(async () => windowFull as never);
   const options: MultiAgentWorkflowOptions<string> = {
     ...base,
-    ...(limit !== null && { replyOutputLimit: limit }),
+    ...(conversation && { conversationReply: true }),
     provider: {
       ...base.provider,
       capabilities: { ...base.provider.capabilities, streaming: true },

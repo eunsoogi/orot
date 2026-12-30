@@ -13,16 +13,11 @@ const mockStartVoice = jest.fn();
 const mockPickImage = jest.fn();
 
 jest.mock('../useConversationDirectPhoto', () => {
-  const { createConversationPhotoConsentController } = jest.requireActual<
-    typeof import('../conversationPhotoConsentController')
-  >('../conversationPhotoConsentController');
-  const groupReview = createConversationPhotoConsentController();
   return {
     useConversationDirectPhoto: () => ({
       available: true,
       state: {},
       pick: mockPickImage,
-      groupReview,
     }),
   };
 });

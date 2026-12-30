@@ -44,7 +44,7 @@ export async function prepareConversationPhoto(input: {
   });
 }
 
-/** Consent provenance must match the actual task scope before the explicit payload decision. */
+/** Consent provenance must match the actual task scope before the payload is approved. */
 export function bindConversationPhotoExecution(
   base: ReturnType<typeof executionOptions>,
   photo: NonNullable<RagConversationObserver['photoInput']>,
@@ -137,11 +137,11 @@ export function bindConversationPhotoExecution(
                 );
               });
             },
-            // Photo identity/source checks stay here; remote transmission approval belongs to settings.
-            confirm: request.remoteProcessing
-              ? async () =>
-                  (await base.consent.authorize(request)) === 'authorized'
-              : photo.confirm,
+            // Photo identity/source checks stay here; the transfer approval belongs to settings.
+            approve: async () =>
+              (!request.remoteProcessing ||
+                (await base.consent.authorize(request)) === 'authorized') &&
+              ((await photo.admit?.(request.signal)) ?? true),
           });
           return result === 'authorized'
             ? ('authorized' as const)

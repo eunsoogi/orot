@@ -35,6 +35,7 @@ export function photoSelection(
       ? {
           data: [
             syntheticAnthropicModel('synthetic-photo-model', {
+              max_tokens: 23_456,
               capabilities: {
                 image_input: { supported },
                 structured_outputs: { supported: options.structured === true },
@@ -43,6 +44,7 @@ export function photoSelection(
           ],
         }
       : { models: [syntheticGeminiCatalogModel()] },
+    id === 'anthropic-api',
   );
   const listed = catalog!.models[0]!;
   const model =

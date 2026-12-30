@@ -149,7 +149,7 @@ test('does not borrow a receipt across key rotation or accept an earlier conflic
   expect(http.requests).toHaveLength(3);
 });
 
-test('binds the mandatory report maximum to the exact durable account and model, never to a sibling or guessed ID', async () => {
+test('binds the mandatory output maximum to the exact durable account and model, never to a sibling or guessed ID', async () => {
   const http = syntheticApiHttp(
     catalog([
       { ...eligible, max_input_tokens: 94_321, max_tokens: 12_345 },
@@ -193,7 +193,7 @@ test('binds the mandatory report maximum to the exact durable account and model,
     http.requests.map(item =>
       item.body ? JSON.parse(item.body).max_tokens : undefined,
     ),
-  ).toEqual([undefined, 12_345, 4096]);
+  ).toEqual([undefined, 12_345, 12_345]);
   await credentials.saveKey(syntheticAnthropicKey + '-new-epoch');
   expect(exact!.provider.reportOutputMaximum?.(savedId)).toBeNull();
   expect(

@@ -10,10 +10,6 @@ import { anthropicDocumentBlock } from './apiKeyDocumentRequest';
 import type { SelectedApiDocument } from './apiKeyProviderTypes';
 import { systemText, textContent } from './wireJson';
 
-/** `max_tokens` is required by the Messages API; this bound applies when the caller
- * leaves output length to the provider. */
-const defaultMaxTokens = 4096;
-
 type AnthropicBlock = Record<string, unknown>;
 type AnthropicMessage = {
   role: 'user' | 'assistant';
@@ -89,6 +85,10 @@ export function anthropicRequestBody(
   request: LanguageModelRequest,
   document?: SelectedApiDocument,
 ) {
+  // Messages requires max_tokens. The selected adapter resolves it before
+  // reaching this pure wire builder, using the exact model's declaration.
+  if (request.maxOutputTokens === undefined)
+    throw new Error('Missing declared Messages output maximum.');
   const system = systemText(request.messages);
   const messages = toAnthropicMessages(request.messages);
   const first = messages[0];
@@ -150,7 +150,7 @@ export function anthropicRequestBody(
         }
       : {}),
     messages,
-    max_tokens: request.maxOutputTokens ?? defaultMaxTokens,
+    max_tokens: request.maxOutputTokens,
     // Required selection is enforced at parse time because some models reject
     // forced calls. A budget stop uses the supported explicit prohibition.
     // https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools

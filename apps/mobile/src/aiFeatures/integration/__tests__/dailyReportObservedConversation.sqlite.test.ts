@@ -3,6 +3,8 @@ import {
   decoded,
   firstJPEG,
   openPhotoAnalysis,
+  photoReplyProse,
+  wrappedPhotoReply,
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import { createRecordRepository } from '@orot/storage';
 import { createDailyReportService } from '../dailyReportService';
@@ -21,14 +23,31 @@ import {
 
 // Run a single selection through the real Daily workflow and both synthetic
 // transports. Opening a saved day must not perform either request again.
-test.each(['mixed', 'photo', 'meal', 'empty', 'denied'] as const)(
+test.each([
+  'mixed',
+  'photo',
+  'meal',
+  'empty',
+  'denied',
+  'photo-described',
+  'photo-fenced',
+] as const)(
   'daily report with a progress observer and %s evidence',
   async kind => {
     const f = await openPhotoAnalysis({
       textReply: '{"type":"result","value":{"indexes":[0]}}',
+      ...(kind === 'photo-described' || kind === 'photo-fenced'
+        ? {
+            reply: () =>
+              wrappedPhotoReply(
+                '["손등의 붉은 부위"]',
+                kind === 'photo-described' ? 'described' : 'fenced',
+              ),
+          }
+        : {}),
     });
     try {
-      const image = kind === 'mixed' || kind === 'photo';
+      const image = kind === 'mixed' || kind.startsWith('photo');
       const meal = kind === 'mixed' || kind === 'meal';
       const at = '2035-01-01T02:00:00.000Z';
       if (kind === 'mixed')
@@ -81,6 +100,7 @@ test.each(['mixed', 'photo', 'meal', 'empty', 'denied'] as const)(
         expect(text.includes('손등의 붉은 부위')).toBe(image);
         expect(text).not.toContain(firstJPEG.slice(0, 40));
         expect(text).not.toContain('synthetic private');
+        expect(text).not.toContain(photoReplyProse);
       }
       expect(wire.includes('김치찌개')).toBe(meal);
       const source = saved.report.observations.find(claim =>

@@ -112,7 +112,6 @@ export async function expectMaterialArchive(
       ...selection,
       signal,
       isCurrent: () => !signal.aborted,
-      confirm: async () => true,
     },
     onRetentionCandidate: async candidate => {
       try {

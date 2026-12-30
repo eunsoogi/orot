@@ -20,7 +20,6 @@ it.each([
   'changed-after-read',
   'clinical',
   'unsupported',
-  'declined',
   'recipient',
   'locked',
   'revision',
@@ -76,13 +75,15 @@ it.each([
         content: 'Synthetic approved projection',
       };
     });
-    const confirm = jest.fn(async () => {
-      if (mode === 'recipient') recipient = 'changed';
-      if (mode === 'locked') mockProtection.mockResolvedValue(false);
-      if (mode === 'revision') revision = false;
-      if (mode === 'retired') live = false;
-      return mode !== 'declined';
-    });
+    // What changes while the stored consent is checked, just before the send.
+    if (['recipient', 'locked', 'revision', 'retired'].includes(mode))
+      fake.authorize.mockImplementation(async () => {
+        if (mode === 'recipient') recipient = 'changed';
+        if (mode === 'locked') mockProtection.mockResolvedValue(false);
+        if (mode === 'revision') revision = false;
+        if (mode === 'retired') live = false;
+        return 'authorized';
+      });
     const runner = jest.fn(runRagConversationTurn);
     if (mode === 'denied') fake.authorize.mockResolvedValue('renewal_required');
     if (mode === 'revoked')
@@ -179,7 +180,6 @@ it.each([
           revision: 'private-revision',
         }),
         read,
-        confirm,
         holdRevision: async () =>
           revision ? { current: () => revision, dispose: () => {} } : undefined,
       },
@@ -200,13 +200,6 @@ it.each([
       expect(read).not.toHaveBeenCalled();
       return;
     }
-    expect(confirm).toHaveBeenCalledWith(
-      expect.objectContaining({
-        recipient: fake.selected.recipient,
-        modelId: fake.selected.modelId,
-      }),
-      expect.anything(),
-    );
     expect(
       runner.mock.calls[0]?.[0].workflow.execution.consentScope?.dataCategories,
     ).toContain('generated_artifacts');

@@ -1,6 +1,7 @@
 import { alreadyApprovedModelSettings } from '../alreadyApprovedModelSettings';
 import { readMealRecordGrant } from '../mealRecordGrant';
 import {
+  baseConversationPermissions,
   mealRecordPermissionFor,
   mealRecordPermissions,
 } from '../conversationSettingsPermissions';
@@ -117,32 +118,29 @@ test('search domains selected and deselected both compare exact independent rows
   ).resolves.toBe(false);
 });
 
-test('only the exact optional meal rows on the current model owner are reusable', async () => {
+test('a consent stored without the exact meal rows of its model owner is reviewed again', async () => {
   const f = fixture('conversation');
   const read = () =>
     readMealRecordGrant(f.input.services, identity, f.input.signal);
-  const meals = { ...f.input, mealRecords: true };
-  expect((await read())?.permissions).toEqual([]);
-  expect(await alreadyApprovedModelSettings(f.input)).toBe(true);
-  expect(await alreadyApprovedModelSettings(meals)).toBe(false);
-  const approved = {
-    ...f.grant,
-    permissions: settingsPermissionsForFeature(
-      'conversation',
-      identity.providerId,
-      { mealRecords: true },
-    ),
-  };
+  const approved = f.grant;
+  f.byDomain.set('model', {
+    ...approved,
+    permissions: baseConversationPermissions,
+  });
+  expect(await read()).toMatchObject({
+    permissions: [],
+    lacks: ['meal-records'],
+  });
+  expect(await alreadyApprovedModelSettings(f.input)).toBe(false);
   f.byDomain.set('model', approved);
   const live = await read();
-  expect(live?.permissions).toEqual(mealRecordPermissions);
+  expect(live).toMatchObject({ permissions: mealRecordPermissions, lacks: [] });
   expect(live?.isCurrent()).toBe(true);
-  expect(await alreadyApprovedModelSettings(meals)).toBe(true);
-  expect(await alreadyApprovedModelSettings(f.input)).toBe(false);
+  expect(await alreadyApprovedModelSettings(f.input)).toBe(true);
   const first = mealRecordPermissions[0]!;
   f.byDomain.set('model', { ...approved, permissions: [first] });
   expect((await read())?.permissions).toEqual([first]);
-  expect(await alreadyApprovedModelSettings(meals)).toBe(false);
+  expect(await alreadyApprovedModelSettings(f.input)).toBe(false);
   for (const dataCategories of [
     ['meal_records'],
     [...first.dataCategories, 'photo_ocr'],
@@ -161,10 +159,7 @@ test('only the exact optional meal rows on the current model owner are reusable'
 });
 
 test('only the two Daily and two Visit base policies can add meal text', () => {
-  const original = settingsPermissionsForFeature(
-    'conversation',
-    identity.providerId,
-  );
+  const original = baseConversationPermissions;
   const planned = original.flatMap(row => {
     const mealPermission = mealRecordPermissionFor(row);
     if (!['daily_report', 'visit_questions'].includes(row.purpose)) {

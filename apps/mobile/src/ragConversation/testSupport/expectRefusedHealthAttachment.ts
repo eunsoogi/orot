@@ -13,7 +13,6 @@ export function expectRefusedHealthAttachment(
 ) {
   const documents = fixture.store.directPhotoDrafts.documents;
   expect(alert.mock.calls).toEqual([[t('ragConversation.health.tooLarge')]]);
-  expect(fixture.boundary.confirm).not.toHaveBeenCalled();
   expect(fixture.authorize).not.toHaveBeenCalled();
   expect(fixture.ragRunner).not.toHaveBeenCalled();
   expect(fixture.generate).not.toHaveBeenCalled();
@@ -44,7 +43,6 @@ export async function expectSmallerHealthAttachmentAnswered(
   fixture: HealthRecordPickerFixture,
   alert: jest.SpyInstance,
 ) {
-  expect(fixture.boundary.confirm).toHaveBeenCalledTimes(1);
   expect(fixture.ragRunner).toHaveBeenCalledTimes(1);
   expect(await fixture.send.mock.results[1]!.value).toMatchObject({
     status: 'answer',
@@ -58,7 +56,6 @@ export function expectProviderContextRefusal(
   fixture: HealthRecordPickerFixture,
   alert: jest.SpyInstance,
 ) {
-  expect(fixture.boundary.confirm).toHaveBeenCalledTimes(1);
   expect(fixture.generate).toHaveBeenCalledTimes(1);
   expect(fixture.ragRunner).toHaveBeenCalledTimes(1);
   expect(alert).not.toHaveBeenCalled();

@@ -16,7 +16,7 @@ import {
 import { t } from '../../i18n';
 import { privacyNoticeVersion } from '../privacyNoticeVersion';
 import { overseasTransferNotice, privacyPolicyNotice } from '../privacyNotices';
-import { SettingsPrivacyRoute } from '../../routes/SettingsPrivacyRoute';
+import { SettingsPrivacyPolicyRoute } from '../../routes/SettingsPrivacyPolicyRoute';
 
 describe('Privacy notices and neutral summary', () => {
   const originalWindow = Dimensions.get('window');
@@ -29,7 +29,7 @@ describe('Privacy notices and neutral summary', () => {
   });
 
   test('renders read-only privacy and overseas notices without fixed vendor, placeholders, or operator fields', async () => {
-    await render(<SettingsPrivacyRoute policy />);
+    await render(<SettingsPrivacyPolicyRoute />);
 
     const summary = screen.getByTestId('settings-privacy-policy-summary');
     expect(summary).toHaveTextContent(
@@ -42,7 +42,6 @@ describe('Privacy notices and neutral summary', () => {
       screen.getByTestId('settings-privacy-external-transfer'),
     ).toBeTruthy();
     expect(screen.queryByTestId('inference-consent-clear')).toBeNull();
-    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(screen.queryAllByRole('switch')).toHaveLength(0);
 
     // Confirm shipped notice content matches actual code paths and omits bracketed placeholders.
@@ -116,9 +115,6 @@ describe('Privacy notices and neutral summary', () => {
     ).toBe(
       '동의에 근거하는 이전은 정보를 보내기 전 외부 전송 동의 화면에서 실제 받는 곳, 사용할 모델, 전송 범위를 확인할 수 있습니다. 선택한 서비스의 최신 약관과 개인정보 처리방침도 함께 확인해 주세요.',
     );
-    expect(t('settings.externalTransferPrivacy')).toBe(
-      '기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않아요. 외부 AI를 사용하면 질문과 동의한 범위의 기록·첨부 자료가 선택한 AI 서비스로 전송돼요. 받는 곳과 범위는 보내기 전 외부 전송 동의 화면에서 확인하고, 동의는 설정 > 개인정보에서 철회하거나 초기화할 수 있어요.',
-    );
   });
 
   test('supports large Dynamic Type, accessible links, and preserves display across AppState return', async () => {
@@ -135,7 +131,7 @@ describe('Privacy notices and neutral summary', () => {
       .spyOn(Linking, 'openURL')
       .mockRejectedValueOnce(new Error('offline'));
 
-    await render(<SettingsPrivacyRoute policy />);
+    await render(<SettingsPrivacyPolicyRoute />);
 
     expect(screen.getAllByRole('header').length).toBeGreaterThanOrEqual(10);
     for (const node of screen.getAllByText(/./)) {

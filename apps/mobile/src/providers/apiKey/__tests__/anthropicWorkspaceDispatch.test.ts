@@ -142,9 +142,18 @@ test.each([true, false])(
       expected(wire.generateRequest(key, modelId, question)),
       expected(wire.generateRequest(key, modelId, question, document)),
       expected(
-        wire.photoRequest!(key, modelId, 'caption', [syntheticDirectJPEG]),
+        wire.photoRequest!(
+          key,
+          modelId,
+          'caption',
+          [syntheticDirectJPEG],
+          undefined,
+          model.reportOutputMaximum,
+        ),
       ),
-      expected(wire.search!.request(key, modelId, query)),
+      expected(
+        wire.search!.request(key, modelId, query, model.reportOutputMaximum),
+      ),
       expected(wire.reportModelRequest!(key, 'claude-report-synthetic')),
     ]);
     expect(mockStreamRequests).toEqual([

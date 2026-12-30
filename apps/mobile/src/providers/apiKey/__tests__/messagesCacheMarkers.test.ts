@@ -23,18 +23,21 @@ const wires = (request: LanguageModelRequest) => [
   anthropicMessagesWire.generateRequest(
     syntheticAnthropicKey,
     'claude-synthetic',
-    request,
+    { ...request, maxOutputTokens: 23456 },
   ).body,
   anthropicMessagesWire.stream!.request(
     syntheticAnthropicKey,
     'claude-synthetic',
-    request,
+    { ...request, maxOutputTokens: 23456 },
   ).body,
 ];
 
 describe('Claude cache markers', () => {
   it('marks the stable part and the end of history by default', () => {
-    const body = anthropicRequestBody('claude-synthetic', second);
+    const body = anthropicRequestBody('claude-synthetic', {
+      ...second,
+      maxOutputTokens: 23456,
+    });
     expect(markers(body)).toBe(2);
     expect(body.system).toEqual([
       {
@@ -65,9 +68,11 @@ describe('Claude cache markers', () => {
       for (const wire of wires(request)) expect(markers(wire)).toBe(1);
     }
     for (const request of [first, continued, exhausted, second])
-      expect(markers(anthropicRequestBody('m', request))).toBeLessThanOrEqual(
-        4,
-      );
+      expect(
+        markers(
+          anthropicRequestBody('m', { ...request, maxOutputTokens: 23456 }),
+        ),
+      ).toBeLessThanOrEqual(4);
   });
 
   it('keeps the marked stable bytes identical from the first request to the next turn', () => {
@@ -91,7 +96,14 @@ describe('Claude cache markers', () => {
       { ...second, messages: second.messages.filter(m => m.role !== 'system') },
     ],
   ])('sends no marker with %s', (_case, request) => {
-    expect(markers(anthropicRequestBody('claude-synthetic', request))).toBe(0);
+    expect(
+      markers(
+        anthropicRequestBody('claude-synthetic', {
+          ...request,
+          maxOutputTokens: 23456,
+        }),
+      ),
+    ).toBe(0);
     for (const wire of wires(request)) expect(markers(wire)).toBe(0);
   });
 
@@ -108,7 +120,10 @@ describe('Claude cache markers', () => {
       ],
       conversationPrefix: { hasHistory: true, historyBlocks: 3 },
     };
-    const body = anthropicRequestBody('claude-synthetic', request);
+    const body = anthropicRequestBody('claude-synthetic', {
+      ...request,
+      maxOutputTokens: 23456,
+    });
     const blocks = body.messages[0].content as Record<string, unknown>[];
     expect(blocks.map(block => 'cache_control' in block)).toEqual([
       false,
@@ -135,6 +150,7 @@ describe('Claude cache markers', () => {
       'Synthetic classification.',
       photos,
       responseFormat,
+      23_456,
     );
     const gemini = geminiGenerateContentWire.photoRequest!(
       syntheticGeminiKey,
@@ -151,9 +167,14 @@ describe('Claude cache markers', () => {
       messages: second.messages,
       responseFormat,
     };
-    expect(markers(anthropicRequestBody('claude-synthetic', structured))).toBe(
-      0,
-    );
+    expect(
+      markers(
+        anthropicRequestBody('claude-synthetic', {
+          ...structured,
+          maxOutputTokens: 23456,
+        }),
+      ),
+    ).toBe(0);
     for (const wire of wires(structured)) expect(markers(wire)).toBe(0);
   });
 });

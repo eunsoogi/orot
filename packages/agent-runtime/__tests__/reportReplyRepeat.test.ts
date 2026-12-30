@@ -14,7 +14,7 @@ import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
 import {
   delta,
   finished,
-  limitedWorkflow,
+  replyWorkflow,
   uncited,
   windowFull,
   type Reply,
@@ -28,7 +28,7 @@ const kinds = [
 ] as const;
 
 function reportWorkflow(replies: readonly Reply[], [, task, extra]: (typeof kinds)[number]) {
-  const workflow = limitedWorkflow(replies, null);
+  const workflow = replyWorkflow(replies, false);
   const options = {
     ...workflow.options,
     ...extra,
@@ -73,7 +73,7 @@ describe.each(kinds)('%s', (...kind) => {
     expect(requests[1]).toEqual(requests[0]);
     // The repeat is marked for the adapter, and the app sets no limit of its own.
     expect(executions.map((options) => options?.repeated)).toEqual([undefined, true]);
-    expect(executions[1]).not.toHaveProperty('replyOutputLimit');
+    expect(executions[1]).not.toHaveProperty('conversationReply');
   });
 
   test('is never asked for a third time', async () => {

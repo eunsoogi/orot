@@ -42,6 +42,7 @@ module.exports = {
     path.resolve(__dirname, 'test-support/localDietRepositoryMock.js'),
     path.resolve(__dirname, 'test-support/recordingReviewDataMock.js'),
     path.resolve(__dirname, 'test-support/overseasTransferSelectedMock.js'),
+    path.resolve(__dirname, 'test-support/mealRecordSharingMock.js'),
   ],
   transform: {
     '^.+\\.[jt]sx?$': fastTransformer,

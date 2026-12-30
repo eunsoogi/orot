@@ -124,6 +124,7 @@ test('says exactly which tables and progress rows a clear keeps', () => {
     'daily_report_automatic_memory',
     'inference_consent_receipts',
     'meal_menu_auto_analysis',
+    'meal_record_sharing',
     'ordinary_conversation_memory_enrollment',
     'settings_inference_grants',
     'settings_joint_activation_receipts',

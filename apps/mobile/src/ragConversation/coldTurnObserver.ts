@@ -136,7 +136,6 @@ export function coldTurnObserver(
       : {}),
     onSteeringReady: store => input.steering?.bind(id, store, current),
     conversationScope: input.conversationScope(id),
-    confirmPhotoResume: input.confirmPhotoResume,
   };
   observer.onOrdinaryMemoryModel?.(ownerAlive);
   return { observer, memory };

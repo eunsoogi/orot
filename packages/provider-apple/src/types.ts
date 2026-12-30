@@ -38,7 +38,7 @@ export interface AppleGenerationOptions {
   readonly signal?: AppleCancellationSignal;
   readonly analysisContextWindow?: number;
   /** See `LanguageModelExecutionOptions`. The SDK limit counts output it never delivers. */
-  readonly replyOutputLimit?: number;
+  readonly conversationReply?: true;
   readonly repeated?: true;
   /** Keeps the snapshots of an answer after a record lookup private. */
   readonly lookupAnswer?: true;

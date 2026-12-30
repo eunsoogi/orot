@@ -8,7 +8,7 @@ import { settingsPageStyles } from '../layout/settingsPagePresentation';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { SettingsBackupSection } from './SettingsBackupRoute';
-import { SettingsPermissionList } from './SettingsPrivacyRoute';
+import { SettingsPermissionList } from './SettingsPermissionList';
 import { SettingsSubsection } from './SettingsSubsection';
 import { SettingsSyncStatusRoute } from './SettingsSyncStatusRoute';
 

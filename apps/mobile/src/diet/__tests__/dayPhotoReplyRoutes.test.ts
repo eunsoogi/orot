@@ -122,12 +122,11 @@ describe.each(Object.entries(routes))('%s', (_, route) => {
   });
 });
 
-test('only the day classification meets the ChatGPT Plan condition for a JSON object', () => {
+test('photo prompts ask for their own expected shape, not a common menu or report schema', () => {
   const asksForObject = /JSON (?:객체|object)/iu;
+  const asksForArray = /JSON array/iu;
   expect(classificationPrompt(3)).toMatch(asksForObject);
-  for (const prompt of [
-    MEAL_MENU_RECOGNITION_PROMPT,
-    conversationImageInstruction('possibilities'),
-  ])
-    expect(prompt).not.toMatch(asksForObject);
+  expect(conversationImageInstruction('possibilities')).toMatch(asksForArray);
+  expect(MEAL_MENU_RECOGNITION_PROMPT).not.toMatch(asksForObject);
+  expect(MEAL_MENU_RECOGNITION_PROMPT).not.toMatch(asksForArray);
 });

@@ -1,7 +1,7 @@
 import { retiredFileConversationTurn } from './currentFileConversationTurn';
 import { getRagConversationFailureCopy } from './copy';
 import { generationError } from './conversationError';
-import { oversizedHealthRecords } from './confirmSelectedSource';
+import { oversizedHealthRecords } from './selectedSourceNotices';
 import {
   conversationEvidenceRejectsDraft,
   type RagConversationFailureKind,
