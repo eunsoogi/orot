@@ -13,8 +13,6 @@ import { incompleteResponsesFailure } from './openAiResponsesTerminal';
 import {
   createFinishedResponsesItems,
   decodeResponsesFunctionCall,
-  responsesOutputLimit,
-  responsesTextLimit as textLimit,
 } from './openAiResponsesFunctionCalls';
 import { isResponsesCatalogModelId } from './openAiResponsesIdentity';
 
@@ -114,7 +112,6 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
   createDecoder() {
     let id: string | undefined;
     let done: Record<string, unknown> | undefined;
-    let visible = 0;
     const finished = createFinishedResponsesItems();
     return {
       push(raw) {
@@ -152,8 +149,6 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
           finished.record(raw);
         if (raw.type === 'response.output_text.delta') {
           if (!id || typeof raw.delta !== 'string') throw bad();
-          visible += raw.delta.length;
-          if (visible > textLimit) throw bad();
           return [raw.delta];
         }
         return [];
@@ -162,15 +157,12 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
         if (!done) return undefined;
         if (done.status === 'incomplete')
           return incompleteResponsesFailure(done);
-        if (
-          !Array.isArray(done.output) ||
-          done.output.length > responsesOutputLimit
-        )
-          throw bad();
+        if (!Array.isArray(done.output)) throw bad();
+        // A completed response is interpreted by its actual terminal status and
+        // content types, not by an application-defined reply size or item count.
         const toolCalls: ToolCall[] = [];
         let unphasedText = '';
         let finalText: string | undefined;
-        let textSize = 0;
         let refused = false;
         for (const [index, item] of done.output.entries()) {
           if (!isRecord(item)) throw bad();
@@ -185,8 +177,7 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
             item.type === 'message' &&
             item.role === 'assistant' &&
             item.status === 'completed' &&
-            Array.isArray(item.content) &&
-            item.content.length <= 128
+            Array.isArray(item.content)
           ) {
             const phase = item.phase;
             // Only one explicit final message can own the answer; commentary
@@ -204,8 +195,6 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
               }
               if (part.type !== 'output_text' || typeof part.text !== 'string')
                 throw bad();
-              textSize += part.text.length;
-              if (textSize > textLimit) throw bad();
               if (phase === 'final_answer')
                 finalText = (finalText ?? '') + part.text;
               else if (phase !== 'commentary') unphasedText += part.text;

@@ -155,10 +155,8 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly onCoverageDiagnostic?: import('./coverageDiagnostics').CoverageDiagnosticObserver;
   /** Marks the answer after a completed local lookup for the adapter. */
   readonly lookupAnswer?: true;
-  /** The most output tokens one reply may produce, see `replyOutputLimit`. With it, an
-   * answer that was cut is asked once more. Without it nothing here ends a reply, and only
-   * a report that its provider cut is asked once more. */
-  readonly replyOutputLimit?: number;
+  /** An ordinary answer uses the conversation presentation and correction lifecycle. */
+  readonly conversationReply?: true;
   /** The reply is a report although its task also answers questions, see `isReportRun`. */
   readonly reportReply?: true;
   readonly onNativeToolDenial?: import('./nativeToolAdmissionDiagnostic').NativeToolDenialObserver;

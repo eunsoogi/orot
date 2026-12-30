@@ -32,6 +32,11 @@ function fixture(
   const provider = createApiKeyLanguageModelProvider({
     descriptor: apiKeyProviderDescriptor(id)!,
     modelId: 'synthetic-model',
+    catalogModel: {
+      id: 'synthetic-model',
+      displayName: 'Synthetic Model',
+      reportOutputMaximum: 23456,
+    },
     modelDisplayName: 'Synthetic Model',
     requestKey: async () => streamKey,
     transport: http.transport,

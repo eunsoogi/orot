@@ -72,7 +72,9 @@ export async function resumeColdRagConversation(input: {
     const checkSelection = async (
       resolve: RagConversationServiceDependencies['selectedAi'],
     ) => {
-      const selected = await resolveConversationSelection(observer, resolve);
+      const selected = await resolveConversationSelection(observer, () =>
+        resolve(input.checkOnly ? undefined : signal),
+      );
       if (signal.aborted) throw new Error('Cold selection cancelled.');
       if (!selected) throw new Error('Cold selection changed.');
       return selected;

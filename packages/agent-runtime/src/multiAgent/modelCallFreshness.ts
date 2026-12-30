@@ -9,7 +9,7 @@ import type { ModelCallOutcome, ModelTextObserver } from './modelCall';
 import { reportObserver } from './streamedEvidenceDecision';
 import type { ExecutionConsentPort, OutboundProcessingRequest } from './contracts';
 import { canceled, reportProgress, stop } from './runtimeContext';
-import { isRepeatableCutReply, replyEnding } from './replyOutputLimit';
+import { isRepeatableCutReply, replyEnding } from './replyEnding';
 import type { RuntimeContext } from './runtimeContext';
 import type { VerifiedModelReplay } from './verifiedModelReplay';
 
@@ -79,7 +79,7 @@ export async function callModelWithEvidenceFreshness<TResult>(
   onTextEvent?.restart?.();
   // The text already shown stays until the second reply delivers its first text, and a
   // report keeps showing the step that it shows while it runs.
-  if (context.options.replyOutputLimit !== undefined)
+  if (context.options.conversationReply === true)
     reportProgress(context, { type: 'model_started', phase: 'revised_response' });
   context.repeatingReply = true;
   try {

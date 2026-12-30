@@ -42,7 +42,6 @@ export type {
   EncounterSegment,
   EncounterTranscript,
 } from './encounter/contracts';
-export { replyOutputLimit } from './multiAgent/replyOutputLimit';
 export { isMultiAgentWorkflowRunnable, runMultiAgentWorkflow } from './multiAgent/workflow';
 export { ExternalReadFailedError } from './multiAgent/prepareEvidenceSearch';
 export { observeUntilAbort } from './multiAgent/operationObservation';

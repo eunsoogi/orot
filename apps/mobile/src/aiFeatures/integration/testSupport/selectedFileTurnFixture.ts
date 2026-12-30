@@ -72,6 +72,7 @@ export function selectedFileTurn(
     ) => ConversationSessionOptions;
     /** The existing check for every request that is not a file transfer. */
     authorize?: ExecutionConsentPort['authorize'];
+    fileSignal?: AbortSignal;
   } = {},
 ) {
   const model = syntheticFileModel(kind, hooks);
@@ -227,7 +228,7 @@ export function selectedFileTurn(
         receipt,
         draftKey: 'draft',
         selectedLabel: 'File',
-        signal: new AbortController().signal,
+        signal: hooks.fileSignal ?? new AbortController().signal,
         isCurrent: () => true,
         onConsumed,
         send: (...args) => service(...args).finally(hooks.onOutcome),
@@ -241,7 +242,6 @@ export function selectedFileTurn(
         },
       });
     },
-    /** The person's last answer row, as the transcript shows it. */
     lastRow: () =>
       currentConversationMessages(
         store.getSnapshot().sessions.find(item => item.id === id)!,

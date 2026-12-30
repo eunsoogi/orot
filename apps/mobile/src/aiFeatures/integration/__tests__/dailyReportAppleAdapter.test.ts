@@ -150,7 +150,10 @@ test('the shared Daily result contract reaches native schemas and the prompt-onl
     responseJsonSchema: format?.schema,
   });
   expect(
-    anthropicRequestBody('synthetic', request).output_config,
+    anthropicRequestBody('synthetic', {
+      ...request,
+      maxOutputTokens: 23_456,
+    }).output_config,
   ).toMatchObject({
     format: {
       schema: {

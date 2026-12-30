@@ -35,7 +35,13 @@ const wires: Readonly<Record<string, () => readonly Sent[]>> = {
       id,
       () => {
         const { tools } = body(
-          wire.generateRequest('synthetic-key', 'synthetic', request),
+          wire.generateRequest(
+            'synthetic-key',
+            'synthetic',
+            id === 'anthropic-api'
+              ? { ...request, maxOutputTokens: 23_456 }
+              : request,
+          ),
         );
         return tools[0].functionDeclarations ?? tools;
       },
