@@ -21,17 +21,20 @@ export const REQUIRED_CI_JOBS_BY_WORKFLOW = {
   '.github/workflows/ios-compile.yml': ['iOS app compile'],
 };
 
-// E2E remains trusted release evidence, but its results are not PR branch-protection checks.
+// The daily native integration run is release evidence, but not a PR branch-protection check.
+export const INTEGRATION_TEST_WORKFLOW_PATH = '.github/workflows/integration-test.yml';
+
+// UI and end-to-end runs are development evidence only, so their workflow must stay off this list.
 export const TRUSTED_CI_WORKFLOW_PATHS = [
   ...Object.keys(REQUIRED_CI_JOBS_BY_WORKFLOW),
-  '.github/workflows/e2e-test.yml',
+  INTEGRATION_TEST_WORKFLOW_PATH,
 ];
 
-// Only a scheduled main run can provide full E2E evidence for a release target. E2E Test has no
-// schedule any more, so no new commit can meet this until the owner decides on other evidence.
+// Integration Test starts by its daily schedule or by hand; a push or pull request never starts it.
 export function isAcceptedCiWorkflowEvent(path, event) {
   if (!TRUSTED_CI_WORKFLOW_PATHS.includes(path)) return false;
-  if (path === '.github/workflows/e2e-test.yml') return event === 'schedule';
+  if (path === INTEGRATION_TEST_WORKFLOW_PATH)
+    return event === 'schedule' || event === 'workflow_dispatch';
   return event === 'push' || event === 'workflow_dispatch';
 }
 
