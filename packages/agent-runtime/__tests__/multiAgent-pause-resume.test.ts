@@ -1,4 +1,3 @@
-import { operationJournalFixture } from './workflow-operation-journal-fixture';
 import { MemorySaver } from '@langchain/langgraph/web';
 import {
   createEuropePmcEvidenceSearchTool,

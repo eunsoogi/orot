@@ -30,7 +30,6 @@ function fixture(
   const generate = jest
     .fn()
     .mockImplementation(async () => responses[generate.mock.calls.length - 1]);
-  let fresh = true;
   const subset = jest.fn((value: JsonValue) =>
     Array.isArray(value) && value.includes('accepted first') && !value.includes('unsafe')
       ? {
@@ -97,7 +96,7 @@ function fixture(
     tools: [],
     consent: { authorize: async () => 'authorized' },
   };
-  return { options, generate, subset, retire: () => (fresh = false) };
+  return { options, generate, subset };
 }
 
 const mixed = ['accepted first', 'rejected second'];

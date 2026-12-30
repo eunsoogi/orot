@@ -11,7 +11,6 @@ import { Validator } from '@langchain/core/utils/json_schema';
 import type { JsonObject } from '@orot/model-runtime';
 import type {
   EvidenceBatch,
-  EvidenceReference,
   EvidenceSearchRequest,
   EvidenceSearchTool,
 } from '../multiAgent/evidenceContracts';
@@ -19,7 +18,6 @@ import { MAX_MULTI_AGENT_BUDGET } from '../multiAgent/evidenceContracts';
 import {
   isEvidenceReference,
   isSourceAllowed,
-  referencesFromBatch,
   validateEvidenceBatch,
 } from '../multiAgent/evidence';
 import { toolProviderStop, validToolModelCost } from '../multiAgent/evidenceToolModelBudget';

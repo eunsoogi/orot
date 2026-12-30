@@ -37,11 +37,11 @@ test('building the search index changes no record', async () => {
   const f = await openPattern();
   try {
     const rag = createLocalE5RagService(f.database, vectorReuseBackend());
-    const records = settledRecordMutation(f.database);
+    const recordChanges = settledRecordMutation(f.database);
     const before = independentReadMutation(f.database);
     await rag.index(page, { signal });
     expect(await rag.search('heart rate', page, 5)).toHaveLength(5);
-    expect(settledRecordMutation(f.database)).toBe(records);
+    expect(settledRecordMutation(f.database)).toBe(recordChanges);
     // Other readers still see every write of the connection.
     expect(independentReadMutation(f.database)).not.toBe(before);
   } finally {

@@ -12,7 +12,6 @@ import { boundedSearchFixture } from './multiAgent-standard-search-fixtures';
 export function run({
   code,
   silentMs = 0,
-  stale = false,
   remote = false,
   lookup = true,
   preview = false,
@@ -23,8 +22,6 @@ export function run({
   code?: ProviderErrorCode;
   /** Send nothing for this long, after `partial` when there is one. */
   silentMs?: number;
-  /** The records change while the answer is written. */
-  stale?: boolean;
   remote?: boolean;
   /** Mark the answer after the lookup, as Conversation does. */
   lookup?: boolean;
@@ -41,7 +38,6 @@ export function run({
   const timeline: string[] = [];
   const onTaskStreamEvent = (event: { type: string; text?: string }) =>
     timeline.push(`${event.type}:${event.text ?? ''}`);
-  let current = true;
   const provider: LanguageModelProvider = {
     ...base,
     capabilities: {
@@ -57,7 +53,6 @@ export function run({
         asked.push(request);
         if (partial) yield providerSuccess({ type: 'text_delta', text: partial });
         if (silentMs) await new Promise<void>((resolve) => setTimeout(resolve, silentMs));
-        if (stale) current = false;
         if (code) {
           yield providerFailure({ code, message: 'private', retryable: false });
           return;

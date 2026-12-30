@@ -17,7 +17,6 @@ import type { BaseCheckpointSaver, BaseStore } from '@langchain/langgraph/web';
 import type {
   AllowedEvidenceScope,
   EvidenceBatch,
-  EvidenceReference,
   EvidenceSourceKind,
   ExecutionConsentPort,
   MultiAgentExecutionIdentity,
