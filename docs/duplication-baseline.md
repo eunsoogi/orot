@@ -231,7 +231,6 @@
 - `apps/mobile/src/routes/__tests__/RecentConversationPossibility.sqlite.test.tsx` `apps/mobile/src/routes/__tests__/RecentLegacySummaryRetained.sqlite.test.tsx` `test:1:40:40`
 - `apps/mobile/src/routes/__tests__/RecentConversationPossibility.sqlite.test.tsx` `apps/mobile/src/routes/__tests__/RecentVisitNoPolicyRetained.sqlite.test.tsx` `test:1:40:40`
 - `apps/mobile/src/routes/__tests__/RecentLegacySummaryRetained.sqlite.test.tsx` `apps/mobile/src/routes/__tests__/RecentVisitNoPolicyRetained.sqlite.test.tsx` `test:1:48:48`
-- `apps/mobile/src/routes/__tests__/SavedMemoryDetailCommitCount.sqlite.test.tsx` `apps/mobile/src/routes/__tests__/SavedMemoryDetailCommitReturn.sqlite.test.tsx` `test:1:56:56`
 - `apps/mobile/src/routes/__tests__/SettingsSyncStatusRouteAdaptiveLayout.test.tsx` `apps/mobile/src/routes/testSupport/recentRecordsRouteTestSupport.tsx` `7ea7aa40755addf98c48901bca07357dcee9c7de8f4e0c56c8ed02454bdc5e2a`
 - `apps/mobile/src/routes/__tests__/SettingsSyncStatusRouteAdaptiveLayout.test.tsx` `apps/mobile/src/routes/testSupport/recordsRouteTestProps.ts` `7ea7aa40755addf98c48901bca07357dcee9c7de8f4e0c56c8ed02454bdc5e2a`
 - `apps/mobile/src/routes/overview/OverviewDailyReportArtifact.sqlite.test.tsx` `apps/mobile/src/routes/overview/testSupport/summaryProtection.ts` `06fcfb4fe2c8b839929b282ae5d7f5acd0dbcba19fe021f717c05de4cf9b14a9`

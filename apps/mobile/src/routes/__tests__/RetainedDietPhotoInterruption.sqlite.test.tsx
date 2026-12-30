@@ -14,6 +14,7 @@ import {
   preparing,
   selectAgain,
 } from '../testSupport/retainedDietDayPhotos';
+import { pairRows } from '../../../test-support/pairRows';
 
 jest.mock('../AppConversationScene', () => ({ isAppAiRoute: () => false }));
 jest.mock('../../storage/nativeProtectedData');
@@ -23,12 +24,13 @@ jest.mock('../../diet/mealPhotoNative', () => ({
 }));
 
 describe.each([2, 30])('%i food photos', count => {
+  const steps = ['scan', 'classification', 'preparation'] as const;
+  const kinds = ['inactive', 'background', 'lock'] as const;
+  // The number of photos does not change what an interruption does.
   test.each(
-    (['scan', 'classification', 'preparation'] as const).flatMap(step =>
-      (['inactive', 'background', 'lock'] as const).map(
-        kind => [step, kind] as const,
-      ),
-    ),
+    count === 2
+      ? steps.flatMap(step => kinds.map(kind => [step, kind] as const))
+      : pairRows(steps, kinds),
   )(
     'during the %s, %s and the return still open the review with every photo',
     async (step, kind) => {

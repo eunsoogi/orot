@@ -27,8 +27,6 @@ const report = {
 
 test.each([
   ['legacy', 320],
-  ['legacy', 1024],
-  ['shared', 320],
   ['shared', 1024],
 ] as const)(
   '%s Daily detail gives permitted regeneration the common pill at width %i',

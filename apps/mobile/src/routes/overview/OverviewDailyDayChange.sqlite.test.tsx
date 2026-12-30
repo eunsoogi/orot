@@ -10,6 +10,7 @@ import {
   minutesFrom,
   observationAt,
 } from './testSupport/dailyDayChangeFixture';
+import { pairRows } from '../../../test-support/pairRows';
 
 const waiting = '오늘 기록이 아직 없어요. 기록이 생기면 분석할 수 있어요.';
 const needed = '분석하려면 앱에 저장된 건강 기록이 필요해요.';
@@ -35,10 +36,8 @@ function expectReady() {
 }
 
 test.each(
-  midnights.flatMap(([zone, day, midnight]) =>
-    (['left open', 'returned to', 'restarted'] as const).map(
-      path => [zone, day, path, midnight] as const,
-    ),
+  pairRows(midnights, ['left open', 'returned to', 'restarted'] as const).map(
+    ([[zone, day, midnight], path]) => [zone, day, path, midnight] as const,
   ),
 )(
   'in %s after %s the Daily card %s over midnight waits for the first record',

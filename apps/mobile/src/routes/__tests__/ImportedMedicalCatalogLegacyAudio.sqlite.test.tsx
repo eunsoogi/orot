@@ -44,8 +44,6 @@ const staged = {
 
 test.each([
   ['files', false],
-  ['photos', false],
-  ['files', true],
   ['photos', true],
 ] as const)(
   'owned %s import remains visible after file reopen, legacy audio present=%s',

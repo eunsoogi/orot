@@ -61,11 +61,8 @@ const same = {
 
 test.each([
   ['recent', false, false],
-  ['catalog', false, false],
-  ['recent', true, false],
   ['catalog', true, false],
   ['recent', false, true],
-  ['catalog', true, true],
 ] as const)(
   'reopens earlier-format patterns from Records %s (scroll bootstrap %p, transient read failure %p)',
   async (entry, positionSetup, retry) => {

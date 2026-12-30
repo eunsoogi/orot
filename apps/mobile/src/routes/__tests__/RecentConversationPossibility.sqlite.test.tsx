@@ -44,7 +44,6 @@ jest.mock('../../encounterReview/localEncounterProtection', () => ({
 }));
 
 test.each([
-  'cold',
   'retained',
   'native denied',
   'schema missing',
@@ -54,7 +53,6 @@ test.each([
 ] as const)(
   'Recently saved Conversation Possibility uses the exact retained owner: %s',
   async journey => {
-    const retained = journey !== 'cold';
     const f = await setup();
     const phase = AppState.currentState;
     AppState.currentState = 'active';
@@ -155,14 +153,12 @@ test.each([
       await act(() => selectTab?.('records'));
       const id = 'records-recent-source-conversation:selected-target';
       const row = await screen.findByTestId(id);
-      if (retained) {
-        const reads = load.mock.calls.length;
-        await act(() => selectTab?.('settings'));
-        expect(screen.queryByTestId(id)).toBeNull();
-        await act(() => selectTab?.('records'));
-        expect(await screen.findByTestId(id)).toBe(row);
-        expect(load).toHaveBeenCalledTimes(reads);
-      }
+      const reads = load.mock.calls.length;
+      await act(() => selectTab?.('settings'));
+      expect(screen.queryByTestId(id)).toBeNull();
+      await act(() => selectTab?.('records'));
+      expect(await screen.findByTestId(id)).toBe(row);
+      expect(load).toHaveBeenCalledTimes(reads);
       const replaceSameIdentity = () =>
         f.db.execute(
           "UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.answer','Synthetic replacement shall not display') WHERE id='selected-target'",

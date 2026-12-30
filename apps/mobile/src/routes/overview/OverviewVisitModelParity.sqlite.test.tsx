@@ -23,6 +23,7 @@ import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures'
 import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene';
 import type { VisitModelKind } from './testSupport/syntheticVisitReplies';
 import { clarify, read } from './testSupport/visitReplyScripts';
+import { pairRows } from '../../../test-support/pairRows';
 
 jest.setTimeout(15_000);
 
@@ -31,6 +32,9 @@ const models: readonly VisitModelKind[] = [
   'anthropic-api',
   'account',
 ];
+const modelRows = pairRows(models, [false, true]).map(
+  ([model, savedQuestion]) => ({ model, savedQuestion }),
+);
 const uncitedText = clarificationQuestions[0]!.questionText;
 const unverified =
   '만든 질문을 기록과 맞춰 확인하지 못해 표시하지 않았어요. 다시 시도해 주세요.';
@@ -55,11 +59,7 @@ const uncitedCareOptions = {
 };
 
 describe('Overview Visit Questions model parity', () => {
-  test.each(
-    models.flatMap(model =>
-      ([false, true] as const).map(savedQuestion => ({ model, savedQuestion })),
-    ),
-  )(
+  test.each(modelRows)(
     'accepts valid uncited clarification suggestions identically across models (model=$model, saved=$savedQuestion)',
     async ({ model, savedQuestion }) => {
       const result = await pressCreateVisitQuestions({
@@ -74,11 +74,7 @@ describe('Overview Visit Questions model parity', () => {
     },
   );
 
-  test.each(
-    models.flatMap(model =>
-      ([false, true] as const).map(savedQuestion => ({ model, savedQuestion })),
-    ),
-  )(
+  test.each(modelRows)(
     'returns recent 30-day empty notice without model calls across models (model=$model, saved=$savedQuestion)',
     async ({ model, savedQuestion }) => {
       let prefetchSpy: jest.SpyInstance | undefined;

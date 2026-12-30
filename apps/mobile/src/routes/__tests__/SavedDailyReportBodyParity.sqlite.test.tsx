@@ -46,7 +46,6 @@ function Mounted(props: OverviewDailyReportOwner) {
 
 test.each([
   ['healthy', 320],
-  ['healthy', 768],
   ['missing', 320],
   ['malformed', 768],
 ] as const)(

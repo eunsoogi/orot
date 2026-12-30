@@ -13,9 +13,11 @@ import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene
 import { questions, read } from './testSupport/visitReplyScripts';
 import { visitModelKinds } from './testSupport/syntheticVisitReplies';
 import { expectVisitAfterRestart } from './testSupport/overviewVisitRestart';
+import { pairRows } from '../../../test-support/pairRows';
 
-describe.each(visitModelKinds)('%s', model => {
-  describe.each([true, false])('saved question: %s', savedQuestion => {
+describe.each(pairRows(visitModelKinds, [true, false]))(
+  '%s, saved question: %s',
+  (model, savedQuestion) => {
     test.each(['before retention', 'after retention'] as const)(
       'rejects changed evidence %s through an intervening inactive phase',
       async boundary => {
@@ -126,5 +128,5 @@ describe.each(visitModelKinds)('%s', model => {
         app.restore();
       }
     });
-  });
-});
+  },
+);

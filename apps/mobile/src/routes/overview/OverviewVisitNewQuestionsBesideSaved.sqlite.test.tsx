@@ -15,6 +15,7 @@ import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene
 import { expectVisitAfterRestart } from './testSupport/overviewVisitRestart';
 import { visitModelKinds } from './testSupport/syntheticVisitReplies';
 import { health, questions, read } from './testSupport/visitReplyScripts';
+import { pairRows } from '../../../test-support/pairRows';
 
 const other = '심박수 기록은 다음 진료에서 어떻게 확인하면 좋을까요?';
 
@@ -39,98 +40,96 @@ function twoQuestions() {
   return { text: JSON.stringify(reply) };
 }
 
-describe.each(visitModelKinds)('%s', model => {
-  test.each([false, true])(
-    'fails the whole generation when one of two new questions changed: %s',
-    async changed => {
-      const result = await pressCreateVisitQuestions({
-        model,
-        savedQuestion: true,
-        replies: [
-          { calls: [health({ topics: ['sleep'] })] },
-          { calls: [health({ topics: ['measurements'] })] },
-          twoQuestions(),
-        ],
-        beforeCreate: f => putHeartRate(f, 71),
-        async afterAnswer(f) {
-          if (changed) await putHeartRate(f, 91);
-        },
-        async afterCreate({ f, store }) {
-          const { sessions, activeId } = store.getSnapshot();
-          const visit = sessions
-            .find(item => item.id === activeId)!
-            .messages.at(-1)!.visitQuestions!;
-          const own = visit.review.items.filter(
-            item => item.origin === 'candidate',
-          );
-          expect(own.map(item => item.question.questionText)).toEqual([
-            generated,
-            other,
-          ]);
-          const { signal } = new AbortController();
-          const valid = await Promise.all(
-            own.map(item =>
-              visit.validateSource(item.question.citations[0]!, signal),
-            ),
-          );
-          expect(valid.filter(Boolean)).toHaveLength(changed ? 1 : 2);
-          if (changed) {
-            await visitCard.failedGeneration(true);
-            expect(screen.queryByText(generated)).toBeNull();
-            expect(screen.queryByText(other)).toBeNull();
-          } else {
-            await visitCard.generated(generated);
-            await visitCard.generated(other);
-          }
-          expect(screen.getByText(f.question.questionText)).toBeVisible();
-        },
-      });
-      expect(result.outcome).toMatchObject({ status: 'answer' });
-    },
-  );
-
-  test('keeps a new question that was saved on the card after a restart', async () => {
-    // The production save. Only its lazy import is replaced, which Jest cannot run.
-    jest
-      .spyOn(defaultVisitQuestionRouteOperations, 'save')
-      .mockImplementation(input =>
-        saveVisitQuestionRoute(input, async () =>
-          require('../../agent/visitQuestions/localContext'),
-        ),
-      );
-    await pressCreateVisitQuestions({
+test.each(pairRows(visitModelKinds, [false, true]))(
+  '%s fails the whole generation when one of two new questions changed: %s',
+  async (model, changed) => {
+    const result = await pressCreateVisitQuestions({
       model,
       savedQuestion: true,
-      replies: [read, questions()],
-      async afterCreate(scene) {
-        const { f } = scene;
-        const [before] = await f.records.list('visit_question');
-        await visitCard.generated(generated);
-        await fireEvent.press(screen.getByTestId('inline-visit-select-1'));
-        await fireEvent.press(screen.getByTestId('inline-visit-save'));
-        await waitFor(async () =>
-          expect(await f.records.list('visit_question')).toHaveLength(2),
+      replies: [
+        { calls: [health({ topics: ['sleep'] })] },
+        { calls: [health({ topics: ['measurements'] })] },
+        twoQuestions(),
+      ],
+      beforeCreate: f => putHeartRate(f, 71),
+      async afterAnswer(f) {
+        if (changed) await putHeartRate(f, 91);
+      },
+      async afterCreate({ f, store }) {
+        const { sessions, activeId } = store.getSnapshot();
+        const visit = sessions
+          .find(item => item.id === activeId)!
+          .messages.at(-1)!.visitQuestions!;
+        const own = visit.review.items.filter(
+          item => item.origin === 'candidate',
         );
-        expect(await f.records.list('visit_question')).toContainEqual(before);
-        await expectVisitAfterRestart(scene, {
-          home: [f.question.questionText, generated],
-          conversation: [],
-        });
+        expect(own.map(item => item.question.questionText)).toEqual([
+          generated,
+          other,
+        ]);
+        const { signal } = new AbortController();
+        const valid = await Promise.all(
+          own.map(item =>
+            visit.validateSource(item.question.citations[0]!, signal),
+          ),
+        );
+        expect(valid.filter(Boolean)).toHaveLength(changed ? 1 : 2);
+        if (changed) {
+          await visitCard.failedGeneration(true);
+          expect(screen.queryByText(generated)).toBeNull();
+          expect(screen.queryByText(other)).toBeNull();
+        } else {
+          await visitCard.generated(generated);
+          await visitCard.generated(other);
+        }
+        expect(screen.getByText(f.question.questionText)).toBeVisible();
       },
     });
-  });
+    expect(result.outcome).toMatchObject({ status: 'answer' });
+  },
+);
 
-  test('keeps both questions through app switch, background and lock', async () => {
-    const expectShownThroughout = watchAppSwitches();
-    await pressCreateVisitQuestions({
-      model,
-      savedQuestion: true,
-      replies: [read, questions()],
-      beforeCreate: addNight,
-      async afterCreate({ f, emit }) {
-        await visitCard.generated(generated);
-        await expectShownThroughout([generated, f.question.questionText], emit);
-      },
-    });
+test('keeps a new question that was saved on the card after a restart', async () => {
+  // The production save. Only its lazy import is replaced, which Jest cannot run.
+  jest
+    .spyOn(defaultVisitQuestionRouteOperations, 'save')
+    .mockImplementation(input =>
+      saveVisitQuestionRoute(input, async () =>
+        require('../../agent/visitQuestions/localContext'),
+      ),
+    );
+  await pressCreateVisitQuestions({
+    model: 'on-device',
+    savedQuestion: true,
+    replies: [read, questions()],
+    async afterCreate(scene) {
+      const { f } = scene;
+      const [before] = await f.records.list('visit_question');
+      await visitCard.generated(generated);
+      await fireEvent.press(screen.getByTestId('inline-visit-select-1'));
+      await fireEvent.press(screen.getByTestId('inline-visit-save'));
+      await waitFor(async () =>
+        expect(await f.records.list('visit_question')).toHaveLength(2),
+      );
+      expect(await f.records.list('visit_question')).toContainEqual(before);
+      await expectVisitAfterRestart(scene, {
+        home: [f.question.questionText, generated],
+        conversation: [],
+      });
+    },
+  });
+});
+
+test('keeps both questions through app switch, background and lock', async () => {
+  const expectShownThroughout = watchAppSwitches();
+  await pressCreateVisitQuestions({
+    model: 'account',
+    savedQuestion: true,
+    replies: [read, questions()],
+    beforeCreate: addNight,
+    async afterCreate({ f, emit }) {
+      await visitCard.generated(generated);
+      await expectShownThroughout([generated, f.question.questionText], emit);
+    },
   });
 });

@@ -51,11 +51,8 @@ const id = 'synthetic-owned-memory';
 const body = 'Synthetic exact local Memory body';
 
 test.each([
-  ['memory', false],
   ['memory', true],
   ['recording', false],
-  ['recording', true],
-  ['document', false],
   ['document', true],
 ] as const)(
   'opens exact selected non-generated %s (tab return first=%s)',

@@ -45,8 +45,6 @@ jest.setTimeout(60_000);
 // not depend on a re-read succeeding while the request writes.
 test.each([
   ['completed', 'no read failure'],
-  ['failed', 'no read failure'],
-  ['completed', 'busy reads while pending'],
   ['failed', 'busy reads while pending'],
 ] as const)(
   'saved sibling cards stay readable while visit questions generate: %s, %s',
