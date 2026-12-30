@@ -214,7 +214,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             } else if let run = EncounterInputGate.session() {
                 window = EncounterInputObservationWindow(windowScene: windowScene, run: run)
             } else {
-                window = UIWindow(windowScene: windowScene)
+                window = FirstDisplayFilm.window(in: windowScene, factory: factory)
             }
         #else
             window = UIWindow(windowScene: windowScene)
@@ -242,9 +242,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             launchOptions: appDelegate.launchOptions,
         )
         ColdOverviewTrace.shared.sceneConnected(window: window, factory: factory)
-        #if OROT_TESTS
-            FirstDisplayFilm.startIfRequested(window: window, factory: factory)
-        #endif
     }
 
     func scene(_: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {

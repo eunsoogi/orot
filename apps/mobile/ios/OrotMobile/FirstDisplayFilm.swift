@@ -46,10 +46,16 @@
         private var sawSplash = false
         private var last = 0.0
 
-        /// The argument is the part of the page to film, counted in half screens from the top.
-        static func startIfRequested(window: UIWindow, factory: RCTReactNativeFactory) {
-            guard let value = UserDefaults.standard.string(forKey: "OROT_TEST_FIRST_DISPLAY"), let position = Int(value) else { return }
-            current = FirstDisplayFilm(window: window, position: position, factory: factory)
+        /// The ordinary window, filmed on request. The argument is the part of the page, in half screens from the top.
+        static func window(in scene: UIWindowScene, factory: RCTReactNativeFactory) -> UIWindow {
+            let window = UIWindow(windowScene: scene)
+            if let value = UserDefaults.standard.string(forKey: "OROT_TEST_FIRST_DISPLAY"), let position = Int(value) {
+                // After this scene has started React, and before anything is drawn.
+                DispatchQueue.main.async {
+                    current = FirstDisplayFilm(window: window, position: position, factory: factory)
+                }
+            }
+            return window
         }
 
         private init(window: UIWindow, position: Int, factory: RCTReactNativeFactory) {
