@@ -190,7 +190,7 @@ test.each(['deleted', 'changed', 'closed'] as const)(
   },
 );
 
-test('research search still refuses a real change during search, but does not misdiagnose a reader error as a change', async () => {
+test('research search goes on after a deletion during search, and a reader error stays an error', async () => {
   let ids: Record<string, string> = {};
   await withSavedReports(
     async f => {
@@ -209,9 +209,9 @@ test('research search still refuses a real change during search, but does not mi
           return [];
         },
       });
-      await expect(
-        searchPages(data, createResearchArtifactTool),
-      ).rejects.toThrow('A research snapshot changed during search.');
+      const pages = await searchPages(data, createResearchArtifactTool);
+      expect(mutated).toBe(true);
+      expect(pages.flatMap(page => page.ids)).toContain(ids.unrelated);
     },
   );
   await withSavedReports(saveSharedAndUnrelatedResults, async ({ data }) => {

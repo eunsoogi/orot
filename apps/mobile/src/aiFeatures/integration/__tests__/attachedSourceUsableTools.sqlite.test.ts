@@ -26,7 +26,6 @@ const live = { isCurrent: () => true, signal: new AbortController().signal };
 const confirmed = {
   ...live,
   confirm: async () => true,
-  holdRevision: async () => ({ current: () => true, dispose: () => {} }),
 };
 const saved = {
   sourceId: 'synthetic-saved',

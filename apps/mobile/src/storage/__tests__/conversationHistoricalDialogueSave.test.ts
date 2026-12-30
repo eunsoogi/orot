@@ -131,7 +131,7 @@ test('save checks copied historical ownership without recalculating historical m
 });
 
 test.each(['edit-restore', 'delete-reinsert'] as const)(
-  'final save rejects %s ABA at the same historical identity and rolls back the new edge',
+  'an answer that read an earlier answer is saved after %s of that earlier answer',
   async change => {
     const f = await healthContextFixture();
     try {
@@ -159,20 +159,21 @@ test.each(['edit-restore', 'delete-reinsert'] as const)(
           [parent.id, parent.sessionId, parent.createdAt, raw],
         );
       }
-      await expect(
-        storage.append({ ...artifact('child'), ...context(parent.id) }),
-      ).rejects.toThrow('A historical conversation was removed.');
+      await storage.append({ ...artifact('child'), ...context(parent.id) });
       expect(
-        (await f.database.execute('SELECT id FROM conversation_artifacts'))
-          .rows,
-      ).toEqual([{ id: 'parent' }]);
+        (
+          await f.database.execute(
+            'SELECT id FROM conversation_artifacts ORDER BY id',
+          )
+        ).rows,
+      ).toEqual([{ id: 'child' }, { id: 'parent' }]);
       expect(
         (
           await f.database.execute(
             'SELECT artifact_id FROM conversation_artifact_sources',
           )
         ).rows,
-      ).toEqual([]);
+      ).toEqual([{ artifact_id: 'child' }]);
     } finally {
       f.close();
     }

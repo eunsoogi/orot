@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { t } from '../../i18n';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -64,7 +65,7 @@ test.each(
         if (
           mode === 'lookup unavailable' &&
           !lookupFailed &&
-          !modeArg &&
+          modeArg === 'overview-presentation' &&
           result.status === 'saved'
         ) {
           lookupFailed = true;
@@ -181,9 +182,7 @@ test.each(
           )
         ).rows;
       if (early) {
-        expect(session().error).toBe(
-          '보고서가 현재 기록과 맞는지 확인하지 못해 표시하지 않았어요. 현재 기록으로 다시 요청할 수 있어요.',
-        );
+        expect(session().error).toBe(t('ragConversation.failureRetrieval'));
         expect(session().unsavedCount ?? 0).toBe(0);
         expect(await artifacts()).toEqual([]);
         expect(await screen.findByTestId(body)).toBeVisible();
@@ -228,15 +227,8 @@ test.each(
         expect(session().unsavedCount).toBe(0);
         expect(f.services.sendRagMessage).toHaveBeenCalledTimes(1);
         expect(finalRequests()).toHaveLength(1);
-        if (mode === 'deleted before retry') {
-          expect(after).toEqual([]);
-          expect(session().error).toBe(
-            '원본이 변경되어 답변을 저장할 수 없어요.',
-          );
-        } else {
-          expect(after).toEqual(expectedArtifact);
-          expect(session().error).toBe('');
-        }
+        expect(after).toEqual(expectedArtifact);
+        expect(session().error).toBe('');
       }
     } finally {
       await view.unmount();

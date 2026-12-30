@@ -5,9 +5,9 @@ import { watchAppSwitches } from '../../../routes/overview/testSupport/overviewA
 import { visitModelKinds } from '../../../routes/overview/testSupport/syntheticVisitReplies';
 import {
   countLine,
-  deletedLine,
   problemLines,
   typeInto,
+  unsupportedLine,
 } from '../testSupport/visitQuestionSaveAssertions';
 import {
   button,
@@ -170,13 +170,18 @@ describe.each(cards)('%s', surface => {
   test('marks and stops counting the stored questions of a partly refused save', async () => {
     await saveGeneratedVisitQuestions({
       ...{ ...three, surface },
-      beforeSave: f => f.records.delete('health_observation', 'heart-rate'),
+      beforeSave: () =>
+        typeInto(
+          'text',
+          1,
+          '심박수 99회/분 기록은 다음 진료에서 어떻게 설명할까요?',
+        ),
       async afterSave({ f, press }) {
         const before = await rows(f);
         expect(before).toHaveLength(2);
         const expectPartial = () => {
           expectMarks(true, false, true);
-          expect(problemLines(1)).toEqual([deletedLine]);
+          expect(problemLines(1)).toEqual([unsupportedLine]);
           expect(screen.getByTestId('inline-visit-select-1')).toBeChecked();
           expect(screen.getByText(countLine(1))).toBeVisible();
           expect(screen.queryByText(savedLine)).toBeNull();

@@ -26,15 +26,13 @@ type ToSave = Readonly<{
   id: string;
   /** What the question cites, as a model got it. */
   source: EvidenceReference & { readonly content: string };
+  /** Runs once the save is prepared, right before it is written. */
+  beforeWrite?: () => Promise<unknown>;
   /** An earlier build did not store what a generation cited. */
   earlierBuild?: boolean;
   resolveSource?: (
     reference: EvidenceReference,
   ) => EvidenceReference | undefined;
-  validate?: (
-    reference: EvidenceReference,
-    until: AbortSignal,
-  ) => Promise<boolean>;
 }>;
 const { signal } = new AbortController();
 export const visit = (id: string) => ({
@@ -61,7 +59,7 @@ export const openMemory = (database: Opened['database']) =>
 /** Save a question for one visit, by the way that the app saves reviewed ones. */
 export async function saveQuestion(
   { repository, data, database }: Opened,
-  { id, source, earlierBuild, resolveSource = one => one, validate }: ToSave,
+  { id, source, beforeWrite, earlierBuild, resolveSource = one => one }: ToSave,
 ) {
   const memory = await openMemory(database);
   const appointment = visit(`visit-of-${id}`);
@@ -74,7 +72,6 @@ export async function saveQuestion(
       }),
       questions: [{ ...nextQuestion(id), citations: [source] }],
       resolveSource,
-      validateGeneratedArtifact: validate,
     } as never,
     (async () => ({
       async prepareUpcomingVisitQuestionContext(options: { now: string }) {
@@ -99,10 +96,11 @@ export async function saveQuestion(
         if (prepared.status !== 'ready') return prepared;
         return {
           ...prepared,
-          saveReviewedQuestions: (
+          async saveReviewedQuestions(
             ...[questions, expected, generationCaveats, ids]: never[]
-          ) =>
-            saveReviewedVisitQuestions({
+          ) {
+            await beforeWrite?.();
+            return saveReviewedVisitQuestions({
               ...{
                 questions: questions!,
                 expectedSavedQuestions: expected!,
@@ -112,7 +110,8 @@ export async function saveQuestion(
               ...{ generationCaveats, generationQuestionIds: ids },
               expectedAppointmentRevision: prepared.appointmentRevision,
               evidence: prepared.evidence,
-            }),
+            });
+          },
         };
       },
     })) as never,

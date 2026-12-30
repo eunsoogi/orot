@@ -1,15 +1,10 @@
 import '../testSupport/mockVisitSaveOwners';
-import { screen } from '@testing-library/react-native';
 import {
   healthContextRevision,
   parseHealthContextScope,
 } from '../../../healthEvidence/healthContext/scope';
 import { visitModelKinds } from '../../../routes/overview/testSupport/syntheticVisitReplies';
-import {
-  changedLine,
-  countLine,
-  problemLines,
-} from '../testSupport/visitQuestionSaveAssertions';
+import { problemLines } from '../testSupport/visitQuestionSaveAssertions';
 import {
   putHeartRate,
   questionTexts,
@@ -61,15 +56,14 @@ const deletions: readonly (readonly [string, Partial<Scene>])[] = [
   ],
 ];
 
-async function expectRefused(place: Place, change: Partial<Scene>) {
+async function expectSaved(place: Place, change: Partial<Scene>) {
   const { rows } = await saveGeneratedVisitQuestions({
     ...{ ...scene, ...place, ...change },
     async afterSave() {
-      expect(problemLines(0)).toEqual([changedLine]);
-      expect(screen.getByText(countLine(1))).toBeVisible();
+      expect(problemLines(0)).toEqual([]);
     },
   });
-  expect(rows).toEqual([]);
+  expect(rows).toHaveLength(1);
 }
 
 /** A new row keeps the question, with the period as the generation read it. */
@@ -98,8 +92,8 @@ async function expectSavedAsGenerated(place: Place) {
 
 describe.each(visitSaveSurfaces)('%s', surface => {
   test.each(deletions)(
-    'refuses a question when the record of the day it names %s',
-    (_how, change) => expectRefused({ surface }, change),
+    'saves a question when the record of the day it names %s',
+    (_how, change) => expectSaved({ surface }, change),
   );
 
   test('saves a question that names a day with a record after a new row, over the period as generated', () =>
@@ -108,8 +102,8 @@ describe.each(visitSaveSurfaces)('%s', surface => {
 
 describe.each(visitModelKinds)('%s', model => {
   const place = { surface: 'At a Glance', model } as const;
-  test('refuses a question when the record of the day it names was deleted', () =>
-    expectRefused(place, { beforeSave: deleteDay }));
+  test('saves a question when the record of the day it names was deleted', () =>
+    expectSaved(place, { beforeSave: deleteDay }));
   test('saves it after a new row, over the period as generated', () =>
     expectSavedAsGenerated(place));
 });

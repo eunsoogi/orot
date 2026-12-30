@@ -98,7 +98,7 @@ test.each([
     ),
 );
 
-test('a mark that is set while summaries are searched still refuses the page', () =>
+test('a mark that is set while summaries are searched does not refuse the page', () =>
   withSavedReports(
     async f => {
       const other = await saveOtherRecord(f);
@@ -116,9 +116,8 @@ test('a mark that is set while summaries are searched still refuses the page', (
         return [];
       };
       Object.assign(opened.data, { findIdentifiers });
-      await expect(
-        searchPages(opened.data, createSummaryArtifactTool),
-      ).rejects.toThrow('A saved summary changed during search.');
+      const pages = await searchPages(opened.data, createSummaryArtifactTool);
+      expect(pages.flatMap(page => page.ids)).toContain('unrelated');
     },
   ));
 

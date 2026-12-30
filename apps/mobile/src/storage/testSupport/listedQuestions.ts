@@ -121,7 +121,6 @@ async function questionLists(
     expect(
       await saveQuestion(opened, {
         ...{ id, source: source as never },
-        validate: async () => true,
       }),
     ).toBe('saved');
     templates.push((await repository.get('visit_question', id))!);

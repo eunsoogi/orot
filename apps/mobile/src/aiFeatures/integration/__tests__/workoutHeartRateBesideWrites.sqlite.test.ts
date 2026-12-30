@@ -162,12 +162,9 @@ const points: readonly ChangePoint[] = [
   'write',
 ];
 test.each(cases)(
-  'nothing is saved when %s after the read: %s',
+  'the answer is saved when %s after the read: %s',
   async (name, kind) => {
     for (const point of points) {
-      // The transaction that saves compares the stored workout once more. It
-      // cannot ask Apple Health; the check just before it does.
-      if (point === 'write' && name.includes('sample')) continue;
       const { conversation, app } = await start(kind);
       try {
         await putSample(conversation);
@@ -175,12 +172,10 @@ test.each(cases)(
         await app.askView(step);
         expect({ point, sent: conversation.sentAfterChange() }).toEqual({
           point,
-          sent: 0,
+          sent: point === 'next request' ? 1 : 0,
         });
-        expect(app.session().error).not.toBe('');
-        expect(await storedRows(conversation.database)).not.toContain(
-          viewAnswer,
-        );
+        expect(app.session().error).toBe('');
+        expect(await storedRows(conversation.database)).toContain(viewAnswer);
         app.store.dispose();
       } finally {
         await conversation.close();

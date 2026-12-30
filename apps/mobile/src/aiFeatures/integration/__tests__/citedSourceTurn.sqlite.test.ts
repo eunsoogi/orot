@@ -98,7 +98,7 @@ test.each(fileTurnModels)(
 );
 
 test.each(fileTurnModels)(
-  'a turn is refused when the sample is deleted after the lookup: %s',
+  'a turn answers and saves when the sample is deleted after the lookup: %s',
   async kind => {
     const conversation = await viewConversation(kind);
     try {
@@ -110,11 +110,11 @@ test.each(fileTurnModels)(
       conversation.runAt('model answers', () =>
         removeCited(conversation.records, row),
       );
-      const { app } = await askAboutQuestion(conversation);
-      expect(app.session().error).toBe(
-        '기록이 변경되어 답변을 확인하지 못했어요. 다시 시도해 주세요.',
-      );
-      expect(await app.storage.listCompletionIdentities()).toEqual([]);
+      const { app, sent } = await askAboutQuestion(conversation);
+      expect(app.session().error).toBe('');
+      expect(sent).toContain(citingQuestion.text);
+      expect(app.shown().at(-1)!.content).toContain(viewAnswer);
+      expect(await app.storage.listCompletionIdentities()).toHaveLength(1);
       app.store.dispose();
     } finally {
       await conversation.close();

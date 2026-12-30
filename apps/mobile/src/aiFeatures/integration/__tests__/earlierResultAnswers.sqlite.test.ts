@@ -72,7 +72,7 @@ const later: readonly ChangePoint[] = [
 ];
 describe.each(['edit', 'delete'] as const)('an earlier result: %s', how => {
   test.each(cases)(
-    'nothing is saved when %s changes after the read: %s',
+    'the answer is saved when %s changes after the read: %s',
     async (view, kind, tool) => {
       for (const point of later) {
         const { conversation, app } = await start(kind);
@@ -80,9 +80,11 @@ describe.each(['edit', 'delete'] as const)('an earlier result: %s', how => {
           conversation.changeAt(point, view, how);
           const { read } = await app.askView({ tool, view });
           expect({ point, read }).toEqual({ point, read: true });
-          expect(conversation.sentAfterChange()).toBe(0);
-          expect(app.session().error).not.toBe('');
-          expect(await storedRows(conversation.database)).not.toContain(
+          expect(conversation.sentAfterChange()).toBe(
+            point === 'next request' ? 1 : 0,
+          );
+          expect(app.session().error).toBe('');
+          expect(await storedRows(conversation.database)).toContain(
             fromEarlier,
           );
           app.store.dispose();

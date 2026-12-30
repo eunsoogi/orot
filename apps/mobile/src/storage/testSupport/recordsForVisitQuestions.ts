@@ -18,17 +18,12 @@ type Cited = Parameters<
   typeof import('./savedVisitQuestion').saveQuestion
 >[1]['source'];
 type Change = (o: Opened) => Promise<unknown>;
-type Refused = 'source_deleted' | 'evidence_changed';
 /** A source that a question cites itself, and what can happen to it. */
 interface Cites {
   readonly store?: Change;
   readonly cite: (o: Opened) => Promise<Cited>;
-  /** The changes that take the question out of use, each with the two reasons
-   * that the person reads: for a change before the write, and for one before the
-   * save. */
-  readonly closing: Readonly<
-    Record<string, readonly [Change, Refused, Refused?]>
-  >;
+  /** The changes that take an earlier question out of a model's use. */
+  readonly closing: Readonly<Record<string, Change>>;
   readonly harmless: Readonly<Record<string, Change>>;
 }
 
@@ -56,32 +51,19 @@ const chunkOf = async (o: Opened, kind: 'evidence_span', id: string) =>
   )[0]!;
 const source = (id: string) =>
   ({
-    // The row is still there, so the check before the save reads a change.
-    'deletion stopped': [
-      o => deleteSource(o, id, true),
-      ...(['source_deleted', 'evidence_changed'] as const),
-    ],
-    'deletion finished': [o => deleteSource(o, id, false), 'source_deleted'],
+    'deletion stopped': o => deleteSource(o, id, true),
+    'deletion finished': o => deleteSource(o, id, false),
   }) satisfies Cites['closing'];
 const markNote =
   (table: Parameters<typeof markDeleted>[1], kind: string): Change =>
   async o =>
     markDeleted(o.database, table, await noteId(o), kind as never);
 const { nothing } = recordChanges;
-const byRecord = (marked: Refused): Cites['closing'] => ({
-  'marked by the first step': [
-    ...([recordChanges['marked by the first step'], 'source_deleted'] as const),
-    marked,
-  ],
-  'marked by the second step': [
-    ...([
-      recordChanges['marked by the second step'],
-      'source_deleted',
-    ] as const),
-    marked,
-  ],
-  deleted: [recordChanges.deleted, 'source_deleted'],
-});
+const byRecord: Cites['closing'] = {
+  'marked by the first step': recordChanges['marked by the first step'],
+  'marked by the second step': recordChanges['marked by the second step'],
+  deleted: recordChanges.deleted,
+};
 
 export const citedRecords: Readonly<Record<string, Cites>> = {
   'an excerpt of a document': {
@@ -119,7 +101,7 @@ export const citedRecords: Readonly<Record<string, Cites>> = {
           (await o.repository.get('health_observation', 'inside'))!,
         ),
       ),
-    closing: byRecord('evidence_changed'),
+    closing: byRecord,
     harmless: {
       nothing,
       'another kind marked': recordChanges['another kind marked'],
@@ -143,18 +125,15 @@ export const citedRecords: Readonly<Record<string, Cites>> = {
       };
     },
     closing: {
-      'marked by the first step': [
-        markNote('agent_memory_removed_sources', 'manual_history'),
-        'source_deleted',
-      ],
-      'marked by the second step': [
-        markNote('source_deletion_tombstones', 'manual_history'),
-        'source_deleted',
-      ],
-      deleted: [
-        async o => o.repository.manualHistory.delete(await noteId(o)),
-        'source_deleted',
-      ],
+      'marked by the first step': markNote(
+        'agent_memory_removed_sources',
+        'manual_history',
+      ),
+      'marked by the second step': markNote(
+        'source_deletion_tombstones',
+        'manual_history',
+      ),
+      deleted: async o => o.repository.manualHistory.delete(await noteId(o)),
     },
     harmless: {
       nothing,
@@ -176,7 +155,7 @@ export const citedRecords: Readonly<Record<string, Cites>> = {
       });
       return { ...registry.resolve(alias)!, content: alias.content };
     },
-    closing: byRecord('source_deleted'),
+    closing: byRecord,
     harmless: {
       nothing,
       'another kind marked': recordChanges['another kind marked'],

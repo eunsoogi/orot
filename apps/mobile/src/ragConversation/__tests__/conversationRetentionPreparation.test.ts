@@ -232,7 +232,9 @@ test('a removed source leaves no permanently failing retry in the queue', async 
     });
     await store.retrySave(1);
     expect(store.getSnapshot().sessions[0]?.unsavedCount).toBe(0);
-    expect(store.getSnapshot().sessions[0]?.error).toContain('원본이 변경');
+    expect(store.getSnapshot().sessions[0]?.error).toBe(
+      '답변을 저장하지 못했어요.',
+    );
     expect(await storage.read('id-2')).toBeNull();
     store.dispose();
   } finally {

@@ -213,19 +213,15 @@ test('the stock catalog rejects revised transcript lineage even when the selecte
         data,
         new LocalEvidenceReferenceRegistry(),
       );
-      const admitted = await fresh.search(generatedRequest).then(
-        outcome =>
-          'items' in outcome &&
-          outcome.items.some(item =>
-            item.content.includes('Synthetic retained interpretation'),
-          ),
-        (error: unknown) => {
-          expect(error).toMatchObject({
-            message: 'A saved summary changed during search.',
-          });
-          return false;
-        },
-      );
+      const admitted = await fresh
+        .search(generatedRequest)
+        .then(
+          outcome =>
+            'items' in outcome &&
+            outcome.items.some(item =>
+              item.content.includes('Synthetic retained interpretation'),
+            ),
+        );
       expect({ stillCurrent, admitted }).toEqual({
         stillCurrent: false,
         admitted: false,

@@ -58,15 +58,16 @@ test('saves a restored citation at its current, checked revision after its evide
   expect(result.questions[0]?.citations).toEqual([current]);
 });
 
-test('rejects a restored citation when the deleted source is no longer searchable', async () => {
+test('saves a restored citation whose source was deleted, as it was written', async () => {
   const restored = await restoreCitation();
   const context = preparedContext();
 
-  expect(await saveRestoredCitation(restored, context)).toMatchObject({
-    questions: [],
-    refused: [{ reason: 'source_deleted' }],
-  });
-  expect(context.saveReviewedQuestions).not.toHaveBeenCalled();
+  const result = await saveRestoredCitation(restored, context);
+  expect(result.refused).toEqual([]);
+  expect(result.questions[0]?.citations).toMatchObject([
+    { content: restored.citation.content },
+  ]);
+  expect(context.saveReviewedQuestions).toHaveBeenCalledTimes(1);
 });
 
 test('shows a question whose linked source record is missing; opening the link reports it', async () => {

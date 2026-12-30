@@ -127,7 +127,7 @@ test('reviewed A cannot be saved after the current query changes to B', async ()
   await fireEvent.press(screen.getByTestId('next-visit-review-save'));
   expect(
     await screen.findByText(
-      '예약이나 원문 근거가 바뀌어 저장하지 못했어요. 최신 내용을 확인해 주세요.',
+      '진료 일정이 바뀌어 저장하지 못했어요. 최신 일정을 확인해 주세요.',
     ),
   ).toBeTruthy();
   expect(save).not.toHaveBeenCalled();
