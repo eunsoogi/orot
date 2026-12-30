@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 // View-only boundary; actual grant persistence and revocation use dedicated SQLite service tests.
 import '../../../../test-support/mocks/modelSettingsSave';
 import {
@@ -67,10 +68,13 @@ test('marks a pending model immediately and keeps confirmation in the same scrol
   ).toBeTruthy();
   expect(save).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
-  expect(save).toHaveBeenCalledWith({
-    providerId: remote.provider.id,
-    modelId: remote.modelId,
-  });
+  await agreeOnDisclosureSheet();
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith({
+      providerId: remote.provider.id,
+      modelId: remote.modelId,
+    }),
+  );
   await rendered.unmount();
   await render(
     <ProviderSelectionScreen

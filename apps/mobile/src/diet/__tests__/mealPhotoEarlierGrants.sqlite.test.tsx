@@ -1,5 +1,5 @@
 import { mealPhotoSettingsFixture } from '../testSupport/mealPhotoSettingsFixture';
-import { act, screen } from '@testing-library/react-native';
+import { screen, waitFor } from '@testing-library/react-native';
 import { dietClassificationModelStore } from '../dietClassificationModel';
 import { mealMenuClassificationModelStore } from '../mealMenuClassificationModel';
 
@@ -36,9 +36,13 @@ test('consents given before the change still find menus and sort a day', async (
     expect(f.requests.map(photos => photos.length)).toEqual([2, 1]);
 
     for (const kind of ['menu', 'diet'] as const) {
-      const view = await f.openPanel(kind, option);
-      await act(async () => new Promise(resolve => setTimeout(resolve, 20)));
-      expect(screen.queryByText('식단 사진 전송 동의하기')).toBeNull();
+      // The same model saved again asks nothing.
+      const view = await f.choosePanel(kind, option);
+      await f.confirm();
+      await waitFor(() =>
+        expect(screen.queryByTestId('provider-selection-confirm')).toBeNull(),
+      );
+      expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
       await view.unmount();
     }
     // The stored rows stay as they were.

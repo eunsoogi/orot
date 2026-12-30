@@ -138,7 +138,7 @@ test('the Conversation model that also finds menus names meal photos in its cons
   await view.unmount();
 });
 
-test('with its own menu model the Conversation consent leaves meal photos out', async () => {
+test('with its own menu model the meal photos go to that model only', async () => {
   const menu = await f.connect('gemini-api');
   await mealMenuClassificationModelStore.save({
     providerId: menu.provider.id,
@@ -147,7 +147,8 @@ test('with its own menu model the Conversation consent leaves meal photos out', 
   const { view } = await f.chooseConversation(await f.connect('anthropic-api'));
   await f.confirm();
   const text = await f.shownText();
-  expect(text).not.toContain('그 식사의 사진 전부를');
+  expect(text).toContain(menuText('Google Cloud API', 'Gemini Meal'));
+  expect(text).not.toContain(menuText('Anthropic API', 'Claude Meal'));
   await f.cancel();
   await view.unmount();
 });

@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Button, Text } from 'react-native';
 import { SettingsConsentReadServicesContext } from '../../../agent/execution/SettingsConsentReadServices';
 import type { SettingsConsentReadServices } from '../../../agent/execution/SettingsConsentReadServices';
-import { SettingsSearchConsentChoices } from '../../../agent/execution/SettingsSearchConsentChoices';
 import { settingsSearchGrants } from '../../../agent/execution/settingsSearchGrants';
 import { settingsConsentRecipient } from '../../../agent/execution/settingsConsentRecipient';
 import { useSavedSearchChoices } from '../useSavedSearchChoices';
@@ -39,16 +38,10 @@ function Review({ submit }: { submit: jest.Mock }) {
         onPress={() => draft.choose({ ...option, modelId: 'other' })}
       />
       <Text>{draft.status}</Text>
-      <SettingsSearchConsentChoices
-        disabled={draft.status !== 'ready'}
-        value={draft.choices}
-        onChange={draft.change}
-        webRecipient="Synthetic recipient"
-      />
       <Button
         title="Confirm"
         onPress={() => {
-          if (draft.canConfirm()) submit(draft.choices);
+          if (draft.canConfirm()) submit();
         }}
       />
     </>
@@ -88,13 +81,16 @@ function fixture() {
   };
 }
 
-test('preserves same-model saved approval and submits an explicit switch-off', async () => {
-  const f = fixture();
-  await render(
+const open = (f: ReturnType<typeof fixture>) =>
+  render(
     <SettingsConsentReadServicesContext.Provider value={f.services}>
       <Review submit={f.submit} />
     </SettingsConsentReadServicesContext.Provider>,
   );
+
+test('saving the saved model again waits until its stored receipts were read', async () => {
+  const f = fixture();
+  await open(f);
   await fireEvent.press(screen.getByText('Same'));
   expect(screen.getByText('loading')).toBeTruthy();
   await fireEvent.press(screen.getByText('Confirm'));
@@ -103,53 +99,31 @@ test('preserves same-model saved approval and submits an explicit switch-off', a
     f.complete();
     await f.pending;
   });
-  expect(screen.getByTestId('settings-consent-web').props.value).toBe(true);
   await fireEvent.press(screen.getByText('Confirm'));
-  expect(f.submit).toHaveBeenLastCalledWith({ web: true, medical: false });
-  await fireEvent(
-    screen.getByTestId('settings-consent-web'),
-    'valueChange',
-    false,
-  );
-  await fireEvent.press(screen.getByText('Confirm'));
-  expect(f.submit).toHaveBeenLastCalledWith({ web: false, medical: false });
+  expect(f.submit).toHaveBeenCalledTimes(1);
 });
 
-test('late same-model restoration cannot overwrite a newer model draft or its explicit switch change', async () => {
+test('a late read of the saved model does not touch a newer choice', async () => {
   const f = fixture();
-  await render(
-    <SettingsConsentReadServicesContext.Provider value={f.services}>
-      <Review submit={f.submit} />
-    </SettingsConsentReadServicesContext.Provider>,
-  );
+  await open(f);
   await fireEvent.press(screen.getByText('Same'));
   expect(f.readReviewGrant).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByText('Other'));
-  expect(screen.getByTestId('settings-consent-web').props.value).toBe(false);
-  await fireEvent(
-    screen.getByTestId('settings-consent-medical'),
-    'valueChange',
-    true,
-  );
   await act(async () => {
     f.complete();
     await f.pending;
   });
+  expect(screen.getByText('ready')).toBeTruthy();
   await fireEvent.press(screen.getByText('Confirm'));
-  expect(f.submit).toHaveBeenLastCalledWith({ web: false, medical: true });
+  expect(f.submit).toHaveBeenCalledTimes(1);
 });
 
-test('unreadable saved scope blocks confirmation instead of writing false', async () => {
+test('unreadable stored receipts block the save', async () => {
   const f = fixture();
   f.readReviewGrant.mockResolvedValue({ status: 'unreadable' });
-  await render(
-    <SettingsConsentReadServicesContext.Provider value={f.services}>
-      <Review submit={f.submit} />
-    </SettingsConsentReadServicesContext.Provider>,
-  );
+  await open(f);
   await fireEvent.press(screen.getByText('Same'));
   expect(screen.getByText('unreadable')).toBeTruthy();
-  expect(screen.getByTestId('settings-consent-web').props.disabled).toBe(true);
   await fireEvent.press(screen.getByText('Confirm'));
   expect(f.submit).not.toHaveBeenCalled();
 });

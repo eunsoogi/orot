@@ -42,9 +42,9 @@ export function useCommittedVoicePreferenceSave(
   return {
     busy,
     error,
-    async save() {
+    async save(): Promise<boolean> {
       const candidate = latest.current;
-      if (!candidate || action.current) return;
+      if (!candidate || action.current) return false;
       const token = {};
       action.current = token;
       const current = () => {
@@ -61,7 +61,7 @@ export function useCommittedVoicePreferenceSave(
       setBusy(true);
       setError('');
       try {
-        if (!current()) return;
+        if (!current()) return false;
         const paired = await voiceSettingsStore.loadCommittedVoicePair();
         const { saved, draft, revision } = candidate;
         if (
@@ -83,9 +83,12 @@ export function useCommittedVoicePreferenceSave(
           draft.preferences,
           current,
         );
-        if (current()) done.current(candidate);
+        if (!current()) return false;
+        done.current(candidate);
+        return true;
       } catch {
         if (current()) setError(t('modelSettings.voiceSaveFailed'));
+        return false;
       } finally {
         if (action.current === token) {
           action.current = undefined;

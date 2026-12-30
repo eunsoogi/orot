@@ -1,11 +1,9 @@
 import { publicSearchToolDefinitions } from './publicSearchToolDefinitions';
-import { t } from '../../i18n';
 import {
   protectedExternalReferences,
   type ProtectedExternalReferences,
 } from './protectedExternalReferences';
 import { wrapEvidenceSearch } from './wrapEvidenceSearch';
-import { confirmDialog } from '../../ui/confirmDialog';
 import { createEuropePmcEvidenceSearchTool } from '@orot/agent-runtime';
 import type {
   EvidenceItem,
@@ -23,26 +21,11 @@ function referenceOnly({
   return reference;
 }
 
-/** Consent covers this exact query only, never a future turn or the model's separate payload. */
-export const externalConversationConsent: ExternalMedicalQueryConsentPort = {
-  authorize: async request => {
-    const approved = await confirmDialog({
-      title: t('externalMedicalEvidence.queryConsentTitle'),
-      message: t('externalMedicalEvidence.queryConsentBody', {
-        query: request.query,
-      }),
-      cancelLabel: t('externalMedicalEvidence.queryConsentCancel'),
-      confirmLabel: t('externalMedicalEvidence.queryConsentConfirm'),
-      signal: request.signal,
-    });
-    return approved && !request.signal.aborted ? 'authorized' : 'denied';
-  },
-};
-
-/** Captures only validated adapter references for this run; invented external citations cannot validate. */
+/** Captures only validated adapter references for this run; invented external citations cannot validate.
+ * The caller passes the consent stored with the model. Nothing here can ask or allow a query itself. */
 export function createExternalConversationEvidence(
   service: EuropePmcMedicalEvidenceService,
-  consent = externalConversationConsent,
+  consent: ExternalMedicalQueryConsentPort,
   options: {
     readonly requireAbstract?: boolean;
     readonly retainUnavailableCoverage?: true;

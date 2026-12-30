@@ -14,6 +14,7 @@ import {
   type AppStateStatus,
 } from 'react-native';
 import { t } from '../../i18n';
+import { privacyNoticeVersion } from '../privacyNoticeVersion';
 import { overseasTransferNotice, privacyPolicyNotice } from '../privacyNotices';
 import { SettingsPrivacyRoute } from '../../routes/SettingsPrivacyRoute';
 
@@ -75,6 +76,11 @@ describe('Privacy notices and neutral summary', () => {
         within(screen.getByTestId(id)).getAllByText(/./)[0],
       ).toHaveTextContent(draft);
     expect(serialized.split(draft)).toHaveLength(3);
+    // Every consent is asked on the one sheet of a save. The meaning is the same, so a
+    // stored choice for this version still counts.
+    expect(serialized).not.toContain('별도 동의');
+    expect(t('medicalAppointments.remoteNotice')).not.toContain('별도 동의');
+    expect(privacyNoticeVersion).toBe('2026-12-29-draft-3');
     expect(serialized.replaceAll(draft, '')).not.toMatch(
       /시행 전|검토안|확인 필요|정식 명칭|편집자 참고/u,
     );
@@ -111,7 +117,7 @@ describe('Privacy notices and neutral summary', () => {
       '동의에 근거하는 이전은 정보를 보내기 전 외부 전송 동의 화면에서 실제 받는 곳, 사용할 모델, 전송 범위를 확인할 수 있습니다. 선택한 서비스의 최신 약관과 개인정보 처리방침도 함께 확인해 주세요.',
     );
     expect(t('settings.externalTransferPrivacy')).toBe(
-      '기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않아요. 외부 AI를 사용하면 질문과 동의한 범위의 기록·첨부 자료가 선택한 AI 서비스로 전송돼요. 받는 곳과 범위는 보내기 전 외부 전송 동의 화면에서 확인하고, 동의는 기능별 모델의 통합 동의에서 철회하거나 초기화할 수 있어요.',
+      '기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않아요. 외부 AI를 사용하면 질문과 동의한 범위의 기록·첨부 자료가 선택한 AI 서비스로 전송돼요. 받는 곳과 범위는 보내기 전 외부 전송 동의 화면에서 확인하고, 동의는 설정 > 개인정보에서 철회하거나 초기화할 수 있어요.',
     );
   });
 

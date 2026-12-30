@@ -12,8 +12,6 @@ const recipient =
   'Names the exact consent recipient of each existing provider; wording stays fixed.';
 const credential =
   'Binds each existing provider to the account credential that owns its grants.';
-const disclosure =
-  'Presents the selected provider in the consent disclosure for the account that owns it.';
 const photo =
   'Decides which provider and model pairs may receive photos under a photo grant.';
 const jointCalendar =
@@ -25,10 +23,6 @@ const review =
 
 export const featureVendorPolicy: Readonly<Record<string, FeatureVendorEntry>> =
   {
-    'agent/execution/InferenceDisclosureModalPanel.tsx': [
-      disclosure,
-      'id:chatgpt-plan:=1',
-    ],
     'agent/execution/appDataModelAllowlist.ts': [
       appData,
       '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2 providers/apple#appleFoundationModelsProvider',

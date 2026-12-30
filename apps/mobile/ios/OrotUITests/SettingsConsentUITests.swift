@@ -28,11 +28,13 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         tap(app, "voice-settings-save", scroll: "settings-provider-screen")
         let voiceApproval = node(app, "inference-disclosure-recipient")
         XCTAssertTrue(UITestConditions.exists(voiceApproval))
+        // One sheet names the voice model and the tool model; no second sheet follows.
         XCTAssertTrue(UITestConditions.text(voiceApproval).contains("OpenAI Live API"))
+        XCTAssertTrue(UITestConditions.text(voiceApproval).contains("OpenAI Responses (Live)"))
         ExternalConsentUITestConditions.approve(app)
-        XCTAssertTrue(wait(on: voiceApproval) { UITestConditions.text(voiceApproval).contains("OpenAI Responses (Live)") })
-        ExternalConsentUITestConditions.approve(app)
-        XCTAssertTrue(UITestConditions.exists(app.staticTexts["음성 설정을 저장했습니다. 통화는 대화 화면에서 별도로 시작해 주세요."]))
+        let saved = app.alerts["음성 모델"]
+        XCTAssertTrue(UITestConditions.exists(saved.staticTexts["음성 설정을 저장했습니다. 통화는 대화 화면에서 별도로 시작해 주세요."]))
+        saved.buttons["확인"].tap()
         XCTAssertTrue(node(app, "voice-model-gpt-live-1.1").isSelected, "The committed speech model remains selected")
         inspect(app, expected: "authorized")
         app.terminate()

@@ -34,7 +34,7 @@ test('keeps one settings end gutter beyond the navigation overlap', async () => 
           onOpenMemory={jest.fn()}
           onOpenDisplayMode={() => {}}
           onOpenNotifications={jest.fn()}
-          onOpenPrivacyPolicy={jest.fn()}
+          onOpenPrivacyConsent={jest.fn()}
         />
       </NavigationRouteScrollView>
     </NavigationOcclusionContext.Provider>,
@@ -80,7 +80,7 @@ test.each([
         onOpenMemory={jest.fn()}
         onOpenDisplayMode={() => {}}
         onOpenNotifications={jest.fn()}
-        onOpenPrivacyPolicy={jest.fn()}
+        onOpenPrivacyConsent={jest.fn()}
       />,
     );
 
@@ -95,7 +95,7 @@ test.each([
       'settings-open-provider',
       'settings-open-accounts',
       'settings-open-permissions-and-sync',
-      'settings-open-privacy-policy',
+      'settings-open-privacy-consent',
       'settings-open-notifications',
       'settings-open-memory',
     ]) {

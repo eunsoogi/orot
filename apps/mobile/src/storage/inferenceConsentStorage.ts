@@ -48,16 +48,18 @@ export function createInferenceConsentStorage(
       });
       return found;
     },
-    async save(digest, stillValid) {
-      requireDigest(digest);
+    async save(digest, stillValid, more = []) {
+      const digests = [digest, ...more];
+      digests.forEach(requireDigest);
       await ensure();
       await database.transaction(async tx => {
         if (!stillValid())
           throw new Error('Consent changed before persistence');
-        await tx.execute(
-          'INSERT OR IGNORE INTO inference_consent_receipts (digest) VALUES (?)',
-          [digest],
-        );
+        for (const each of digests)
+          await tx.execute(
+            'INSERT OR IGNORE INTO inference_consent_receipts (digest) VALUES (?)',
+            [each],
+          );
         if (!stillValid())
           throw new Error('Consent changed during persistence');
       });
@@ -84,7 +86,7 @@ const load = () =>
 
 export const inferenceConsentReceipts: InferenceConsentReceipts = {
   has: async digest => (await load()).has(digest),
-  save: async (digest, valid) => (await load()).save(digest, valid),
+  save: async (digest, valid, more) => (await load()).save(digest, valid, more),
   clear: async () => (await load()).clear(),
 };
 

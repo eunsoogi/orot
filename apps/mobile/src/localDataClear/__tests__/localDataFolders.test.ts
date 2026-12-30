@@ -34,6 +34,9 @@ const folderOwners: Record<
     cleared: ['Staging'],
     kept: 'The ledger loses its file list; the database is rewritten.',
   },
+  'ColdOverviewTrace.swift': {
+    kept: 'Stage names and milliseconds of the latest 20 starts, no record.',
+  },
   'ICloudBackupScheduling.swift': { kept: 'Times and counts of backups.' },
   'LocalE5ModelAssetStore.swift': { kept: 'The downloaded search model.' },
   'LocalE5URLSessionDownloader.swift': { kept: 'The model being downloaded.' },
@@ -46,7 +49,6 @@ const folderOwners: Record<
   // Test and measurement helpers that never run for a person.
   'AppointmentReminderDiagnosticTrace.swift': { kept: 'Test runs only.' },
   'BackupMigrationProbeSupport.swift': { kept: 'Test runs only.' },
-  'ColdOverviewTrace.swift': { kept: 'Timings of an opt-in test run.' },
   'HealthScrollCapture.swift': { kept: 'Test runs only.' },
   'MedicalDocumentPickerTestFixtures.swift': { kept: 'Test runs only.' },
   'NativeCacheFixtureSetup.mm': { kept: 'Test runs only.' },

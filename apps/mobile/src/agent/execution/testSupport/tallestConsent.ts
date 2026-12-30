@@ -43,6 +43,22 @@ export function tallestConsent(vendorLine: boolean): SettingsDisclosureSummary {
   return vendorLine ? summary : { ...summary, vendorNotices: [] };
 }
 
+/** The consent of an on-device model whose only recipient is the literature search. */
+export const literatureConsent = () =>
+  disclosureFor(
+    'conversation',
+    {
+      provider: { id: 'apple-local' },
+      modelId: 'local',
+      displayName: 'Synthetic local model',
+      privacyBoundary: 'on-device',
+      availability: { status: 'available' },
+    } as unknown as ProviderSelectionOption,
+    { web: false, medical: true },
+    undefined,
+    false,
+  )!;
+
 /** The consent for voice tools, taken from the production review before anybody answers it.
  * The shared tools add the paragraph about the call audio. */
 export async function voiceToolsConsent(

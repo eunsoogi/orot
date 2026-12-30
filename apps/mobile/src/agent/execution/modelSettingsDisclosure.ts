@@ -114,12 +114,8 @@ export function disclosureFor(
             ? 'modelSettings.consentJointCalendarWebTitle'
             : 'modelSettings.consentJointCalendarTitle',
         )
-      : search?.medical
-        ? t(
-            remote
-              ? 'modelSettings.consentJointConversationMedicalTitle'
-              : 'modelSettings.consentMedicalTitle',
-          )
+      : remote && search?.medical
+        ? t('modelSettings.consentJointConversationMedicalTitle')
         : jointWeb
           ? t('modelSettings.consentJointConversationWebTitle')
           : t('medicalAppointments.inferenceDisclosure.title'),

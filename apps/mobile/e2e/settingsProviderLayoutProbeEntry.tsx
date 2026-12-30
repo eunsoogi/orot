@@ -200,7 +200,7 @@ function renderRoute(
       onOpenNotifications={() => undefined}
       onOpenMemory={() => undefined}
       onOpenPrivacy={() => undefined}
-      onOpenPrivacyPolicy={() => undefined}
+      onOpenPrivacyConsent={() => undefined}
     />
   );
 }

@@ -90,7 +90,9 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
             onOpenMemory={() => actions.push('settings-memory')}
             onOpenDiet={() => actions.push('settings-diet')}
             onOpenPrivacy={() => actions.push('settings-privacy')}
-            onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
+            onOpenPrivacyConsent={() =>
+              actions.push('settings-privacy-consent')
+            }
             onOpenAiTools={() => actions.push('settings-ai-tools')}
             onOpenDataSources={() => actions.push('settings-data-sources')}
             onOpenDeleteData={() => actions.push('settings-delete-data')}
@@ -197,6 +199,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     case 'settings-provider':
     case 'settings-diet':
     case 'settings-privacy':
+    case 'settings-privacy-consent':
     case 'settings-privacy-policy':
     case 'settings-data-sources':
     case 'settings-ai-tools':

@@ -142,7 +142,6 @@ const featureScreens = [
       'externalMedicalEvidence.search',
       'externalMedicalEvidence.loading',
       'externalMedicalEvidence.selectResult',
-      'externalMedicalEvidence.consent',
       'externalMedicalEvidence.consentRequired',
       'externalMedicalEvidence.empty',
       'externalMedicalEvidence.unavailable',

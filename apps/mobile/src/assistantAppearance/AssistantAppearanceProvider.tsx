@@ -197,8 +197,8 @@ export function AssistantAppearanceProvider({
         onCheckAgain={reload}
         restore={availableStoredDataRestore()}
         onStartFresh={async () => {
-          // Only the person's confirmed choice reaches this; the key stays.
-          await require('../storage/freshLocalStorage').permitFreshLocalStorage();
+          const fresh = require('../storage/freshLocalStorage');
+          await fresh.permitConfirmedFreshStart(state.recovery);
           reload();
         }}
       />

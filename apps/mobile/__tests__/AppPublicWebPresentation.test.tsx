@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../src/agent/execution/testSupport/consentSheet';
 import { chooseSystemOption } from '../src/layout/testSupport/systemSelectionTestSupport';
 import { openFeatureModelChoices } from '../src/routes/testSupport/openFeatureModelChoices';
 import { assertFeatureModelSelectLayout } from '../src/routes/testSupport/assertFeatureModelSelectLayout';
@@ -33,7 +37,6 @@ import {
   syntheticBridge,
   title,
 } from '../test-support/syntheticPublicWebBridge';
-import { openDisclosureRows } from '../src/agent/execution/testSupport/openDisclosureRows';
 jest.mock('../src/storage/settingsConsentAuthority', () =>
   jest.requireActual(
     '../src/agent/execution/testSupport/syntheticConsentAuthority',
@@ -101,13 +104,13 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
     );
     assertFeatureModelSelectLayout('pending');
     await press('provider-selection-confirm');
-    await screen.findByTestId('inference-disclosure-scope');
-    await openDisclosureRows();
+    await screen.findByTestId('inference-disclosure-recipient');
+    await openDisclosureFullText();
     expect(screen.getByTestId('inference-disclosure-scope')).toHaveTextContent(
       /공개 웹검색/,
     );
     expect(await settingsStorage.read('conversation', 'public-web')).toBeNull();
-    await press('inference-disclosure-allow');
+    await agreeOnDisclosureSheet();
     await screen.findByTestId('settings-title');
     expect(
       await readSavedChatGPTCatalogModel(account, model.slug),

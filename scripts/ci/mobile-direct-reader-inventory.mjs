@@ -8,7 +8,7 @@ export {
 
 /**
  * Full verified inventory of mobile tests that read files directly from disk or
- * through direct-reader helpers (28 fs-reading tests (including dual readers) + 11 helper-only tests = 39).
+ * through direct-reader helpers (29 fs-reading tests (including dual readers) + 11 helper-only tests = 40).
  * Shadow selection finds these tests by scanning the tree on every run; this reviewed list
  * makes a new or removed reader visible in the pull request that causes it.
  */
@@ -31,6 +31,7 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
     path: 'apps/mobile/src/aiFeatures/integration/__tests__/typedRememberEveryModel.sqlite.test.ts',
     kind: 'fs-read',
   },
+  { path: 'apps/mobile/src/appEntry/__tests__/coldOverviewNames.test.ts', kind: 'fs-read' },
   {
     path: 'apps/mobile/src/assistantAppearance/__tests__/StartupDefaultStoredDataRestore.test.tsx',
     kind: 'helper',

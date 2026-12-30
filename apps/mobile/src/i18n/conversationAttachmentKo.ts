@@ -125,7 +125,7 @@ export const conversationAttachmentKo = {
   'ragConversation.file.sourceTextUnavailable':
     '이 파일의 본문은 여기에 표시할 수 없어요.',
   'ragConversation.file.settingsConsentRequired':
-    '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의에서 통합 동의하세요. 또는 첨부 파일을 제거해 주세요.',
+    '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의 화면에서 동의하세요. 또는 첨부 파일을 제거해 주세요.',
   'ragConversation.file.settingsConsentDisclosure':
     '대화에서 파일을 보낼 때는 선택한 PDF 또는 UTF-8 TXT 파일 원본과 입력한 질문이 {recipient}({model})로 전송돼요. 한 질문에 답하는 동안 원본이 여러 번 전송될 수 있어요.',
   'ragConversation.file.settingsConsentTextDisclosure':

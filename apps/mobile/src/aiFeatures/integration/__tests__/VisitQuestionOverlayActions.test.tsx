@@ -11,6 +11,13 @@ jest.mock('../../../storage/settingsConsentAuthority', () =>
     '../../../agent/execution/testSupport/syntheticConsentAuthority',
   ),
 );
+// No consent is stored; the same model can be chosen again once that was read.
+jest.mock('../../../storage/settingsConsentRepository', () => ({
+  settingsConsentRepository: async () => ({
+    read: async () => null,
+    readReviewGrant: async () => ({ status: 'unset' }),
+  }),
+}));
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import type { VisitQuestionRouteGeneration } from '../visitQuestionsRouteOperations';
 import {
@@ -101,10 +108,13 @@ test.each(['review', 'saved'] as const)(
       expect(route.getByTestId('provider-option-0')).toBeTruthy(),
     );
     await fireEvent.press(route.getByTestId('provider-option-0'));
-    expect(route.getByTestId('provider-selection-confirm')).toBeTruthy();
+    await waitFor(() =>
+      expect(route.getByTestId('provider-selection-confirm')).toBeEnabled(),
+    );
     // Commit only the synthetic model choice, then check that returning did not
     // regenerate or save the retained review as a side effect of the overlay.
     await fireEvent.press(route.getByTestId('provider-selection-confirm'));
+    await fireEvent.press(await route.findByText('동의 없이 저장'));
     await waitFor(() =>
       expect(route.queryByTestId('provider-selection-screen')).toBeNull(),
     );

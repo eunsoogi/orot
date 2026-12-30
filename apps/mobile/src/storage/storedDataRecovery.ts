@@ -4,9 +4,10 @@ export type StoredDataRecovery =
   // A key survived (iOS keeps Keychain items when an app is deleted) but
   // this container has no database: starting fresh is offered.
   | 'file-missing'
-  // A database or its first-run marker exists without its key, or SQLite
-  // sidecars remain without the main file: nothing may replace them.
+  // A database or its first-run marker exists without its key: starting fresh
+  // is offered, and it moves the database aside instead of replacing it.
   | 'key-missing'
+  // SQLite sidecars remain without the main file: nothing may replace them.
   | 'partial';
 
 function codeOf(error: unknown) {

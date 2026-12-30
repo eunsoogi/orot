@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import type { ReactElement, ReactNode } from 'react';
 import {
   render,
@@ -33,7 +34,6 @@ export function FeatureModelPersistenceHarness({
         ...services,
         voicePair: {
           runtimeAvailable: true,
-          commonTools: true,
           commit: saveReviewedOpenAiVoicePair,
         },
       }}
@@ -77,11 +77,13 @@ export async function saveFeatureModel(voice = false) {
 }
 
 export async function reviewFeatureModel(allow: boolean) {
-  await fireEvent.press(
-    await screen.findByTestId(
-      allow ? 'inference-disclosure-allow' : 'inference-disclosure-cancel',
-    ),
-  );
+  if (allow) await agreeOnDisclosureSheet();
+  else
+    // Closing saves nothing for every model; the second button can still save the choice.
+    await fireEvent(
+      await screen.findByTestId('inference-disclosure-modal'),
+      'requestClose',
+    );
   await waitFor(() =>
     expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull(),
   );
