@@ -1,6 +1,34 @@
+import {
+  evidenceVisualRecords,
+  evidenceVisualMedication,
+} from '../e2e/evidenceVisualFixtures';
 import { evidenceVisualPeriod } from '../e2e/evidenceVisualPeriod';
 import { presentEvidenceSource } from '../src/aiFeatures/integration/evidenceSourcePresentation';
 import { parseHealthContextScope } from '../src/healthEvidence/healthContext/scope';
+import { evidenceRecordHero } from '../src/aiFeatures/integration/evidenceRecordHero';
+
+test('the fixture exercises medication, measurement, activity and categorical sleep presentation', () => {
+  expect(
+    evidenceRecordHero(evidenceVisualRecords.medication, [
+      evidenceVisualMedication,
+    ]),
+  ).toMatchObject({
+    heading: '합성 예시약',
+    value: '1 정',
+    atLabel: '복용 발생 시각',
+  });
+  expect(evidenceRecordHero(evidenceVisualRecords.measurement)).toMatchObject({
+    value: '70.5 kg',
+    atLabel: '측정 시각',
+  });
+  expect(evidenceRecordHero(evidenceVisualRecords.activity)).toMatchObject({
+    value: '2400 걸음',
+  });
+  expect(evidenceRecordHero(evidenceVisualRecords.sleep)).toMatchObject({
+    body: '코어 수면',
+    atLabel: '측정 시작 시각',
+  });
+});
 
 test('period evidence displays explicit dates and measured facts without an AI-written original', () => {
   expect(parseHealthContextScope(evidenceVisualPeriod.scope)).toEqual(
