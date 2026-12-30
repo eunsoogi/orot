@@ -113,9 +113,12 @@ test('derives the Live policy from the declarations in declaration order', () =>
 });
 
 test('every labelled Conversation tool has a policy entry', () => {
-  // Visit-question tools belong to the visit preparation surface.
+  // Visit-question tools belong to the visit preparation surface. The history
+  // save is only a label for conversations stored by an earlier version.
   const labelled = Object.keys(conversationToolLabelKeys).filter(
-    label => !label.startsWith('visit-question-'),
+    label =>
+      !label.startsWith('visit-question-') &&
+      label !== 'save-past-health-history',
   );
   for (const id of labelled)
     expect(liveConversationToolPolicy).toHaveProperty([id]);
