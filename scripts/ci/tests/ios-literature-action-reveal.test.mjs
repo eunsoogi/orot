@@ -90,8 +90,8 @@ precondition(LiteratureActionGeometry.decide(window: window, scroll: scroll, doc
     'open.frame.height, 44',
     'synthetic-article-opened',
     'LiteratureConsentUITestConditions.approve(app)',
-    'literature-recovered-',
-    'literature-cancelled-',
+    'recovered synthetic',
+    'XCTAssertFalse(title.exists)',
   ]) {
     assert.ok(source.includes(assertion), assertion);
   }

@@ -35,12 +35,11 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-title"])
         Page.openPolicy(app)
-        Page.capture(app, "folded", testCase: self)
         try verifyPrivacyPanels(app)
 
         let row = UITestConditions.element(app, Page.overseas)
         let transfer = UITestConditions.element(app, Page.transfer)
-        Page.readBothNotices(app, testCase: self)
+        Page.readBothNotices(app)
 
         // The first withdrawal and its relaunch need no other window size, so they come before the reflow.
         Page.withdraw(app, Page.transfer, thenTransfer: false, overseas: true)
@@ -48,7 +47,6 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         Page.openPolicy(app)
         Page.assertRows(app, transfer: false, overseas: true)
-        Page.capture(app, "external-ai-withdrawn", testCase: self)
 
         let initialWidth = app.windows.firstMatch.frame.width
         let confirmation = Page.untick(app, Page.overseas)
@@ -65,7 +63,6 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
         XCUIDevice.shared.orientation = .portrait
         waitForWindowWidthChange(app, from: landscapeWidth)
         XCTAssertTrue(cleared.exists, "The completed withdrawal must survive reflow")
-        Page.capture(app, "withdrawn", testCase: self)
 
         Page.relaunch(app)
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
@@ -162,16 +159,14 @@ enum SettingsConsentUITestConditions {
     }
 
     /// Both rows are ticked, and each full view brings its own notice up without changing them.
-    static func readBothNotices(_ app: XCUIApplication, testCase: XCTestCase) {
+    static func readBothNotices(_ app: XCUIApplication) {
         assertRows(app, transfer: true, overseas: true)
         let rows = [UITestConditions.element(app, transfer), UITestConditions.element(app, overseas)]
         XCTAssertEqual(rows.map(\.label), ["필수, 외부 AI 전송 동의", "필수, 개인정보 국외 이전 동의"])
         XCTAssertLessThanOrEqual(rows[0].frame.maxY, rows[1].frame.minY + 1)
         openNotice(app, of: "외부 AI 전송 동의", heading: "privacy-section-ai-and-external-services-title")
-        capture(app, "external-ai-notice", testCase: testCase)
         reveal(app, rows[0])
         openNotice(app, of: "개인정보 국외 이전 동의", heading: "settings-privacy-external-transfer-title")
-        capture(app, "overseas-notice", testCase: testCase)
         reveal(app, rows[0])
         assertRows(app, transfer: true, overseas: true)
     }
@@ -196,10 +191,6 @@ enum SettingsConsentUITestConditions {
             "진료 기록이나 다른 앱 자료는 삭제되지 않아요. 다음 외부 전송 전에 모델 설정에서 다시 동의해 주세요."
         XCTAssertTrue(confirmation.staticTexts[body].exists)
         return confirmation
-    }
-
-    static func capture(_ app: XCUIApplication, _ name: String, testCase: XCTestCase) {
-        NavigationGeometryUITestConditions.captureScreen(app, name: "privacy-policy-\(name)", testCase: testCase)
     }
 
     /// Scrolls back up to a consent row.

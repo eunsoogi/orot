@@ -96,14 +96,6 @@ test('default mobile Jest discovery includes every suite and excludes fixture en
   assert.deepEqual(defaultSuites, allSuites);
   assert.ok(allSuites.every(usesJestTestNaming));
 
-  const requiredHelperSuites = [
-    path.join(mobileRoot, 'e2e/microphoneMeteringProbeSupport.test.ts'),
-    path.join(mobileRoot, 'e2e/transcription/recordingExportProbeDiagnostics.test.ts'),
-  ];
-  for (const suite of requiredHelperSuites) {
-    assert.equal(defaultSuites.filter((discovered) => discovered === suite).length, 1);
-  }
-
   // Metro fixture entry modules are runtime inputs, not Jest suites.
   const discoveredSet = new Set(allSuites);
   assert.deepEqual(

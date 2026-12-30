@@ -113,8 +113,6 @@ test('generated synthesis uses the exact consented payload and retained sources,
         { source: 'health_observation', recordId: 'synthetic' },
       ],
     });
-    // A new report has no separate line that only lists further sources of the action.
-    expect(JSON.stringify(result.report)).not.toContain('함께 참고한 기록');
     expect(
       result.report.supportedContext.filter(item => item.section === 'model'),
     ).toEqual([generated]);

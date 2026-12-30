@@ -6,8 +6,6 @@
  */
 export const MAC_CHECK_EXCLUSIONS = Object.freeze([
   'scripts/ci/tests/',
-  'scripts/ci/reviewed-model-location-checks.mjs',
-  'scripts/ci/reviewed-screen-observers.mjs',
   'scripts/ci/mobile-direct-reader-inventory.mjs',
 ]);
 

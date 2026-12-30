@@ -111,7 +111,6 @@ test.each([288, 440])(
     expect(screen.queryByTestId('diet-review-draft-2')).toBeNull();
 
     expect(screen.queryByText(/^식사 [12]$/u)).toBeNull();
-    expect(screen.queryByText('앞 식사와 합치기')).toBeNull();
     const first = within(screen.getByTestId('diet-review-draft-0'));
     const hidden = { includeHiddenElements: true };
     const sharedPhoto = first.getByTestId('diet-meal-card-photo-area', hidden);

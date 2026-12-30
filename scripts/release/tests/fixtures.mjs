@@ -1,4 +1,5 @@
 import {
+  INTEGRATION_TEST_WORKFLOW_PATH,
   REQUIRED_CI_JOBS,
   REQUIRED_CI_JOBS_BY_WORKFLOW,
   TRUSTED_CI_WORKFLOW_PATHS,
@@ -15,7 +16,7 @@ export function validContext(overrides = {}) {
   const ciRuns = TRUSTED_CI_WORKFLOW_PATHS.map((path, index) => ({
     id: 1234 + index,
     path,
-    event: path === '.github/workflows/e2e-test.yml' ? 'schedule' : 'push',
+    event: path === INTEGRATION_TEST_WORKFLOW_PATH ? 'schedule' : 'push',
     head_branch: 'main',
     head_sha: sourceSha,
     status: 'completed',

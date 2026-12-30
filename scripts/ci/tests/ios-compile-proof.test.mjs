@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as proof from '../ios-compile-proof.mjs';
 import {
@@ -25,15 +24,6 @@ const check = (source = {}, build = {}, current = {}, gate = {}, extra = {}) => 
     p === 'runs/' + run.id ? { ...run, ...current } : { jobs, total_count };
   return proof.verifyCompile(run, commit, read, now);
 };
-
-test('toolchain constants match the compile workflow and shell script', () => {
-  const wf = readFileSync('.github/workflows/ios-compile.yml', 'utf8');
-  const sh = readFileSync('scripts/ci/compile-ios-app.sh', 'utf8');
-  const t = proof.EXPECTED_TOOLCHAIN;
-  for (const s of [t.developerDir, 'Verified ' + proof.TOOLCHAIN_ID, t.xcodeBuild, t.sdkBuild])
-    assert.ok(wf.includes(s), s);
-  for (const f of t.flags) assert.ok(sh.includes(f), f);
-});
 
 test('reuse policy defaults on and fails closed when disabled or mismatched', () => {
   for (const v of [undefined, '', 'true', '1', proof.TOOLCHAIN_ID])

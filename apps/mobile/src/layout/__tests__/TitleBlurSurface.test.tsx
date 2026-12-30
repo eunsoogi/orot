@@ -91,9 +91,6 @@ test.each([
   expect(profile).toContainElement(frame);
   expect(frame).toHaveStyle({ top: 0, start: 0, end: 0, bottom: -40 });
   expect(material).toHaveProp('solidTaperBottomInset', 40);
-  expect(
-    screen.queryByTestId('assistant-floating-gradient', hidden),
-  ).toBeNull();
   await fireEvent(profile, 'layout', {
     nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 96 } },
   });

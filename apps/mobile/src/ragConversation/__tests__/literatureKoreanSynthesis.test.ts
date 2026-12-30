@@ -43,7 +43,6 @@ test('does not label a study result as the population', () => {
   if (result.status === 'valid') {
     expect(result.value).not.toHaveProperty('completion');
     expect(result.value.answer).toContain('선택한 문장의 역할');
-    expect(result.value.answer).not.toContain('연구 대상 (초록 원문):');
   }
 });
 

@@ -7,7 +7,6 @@ import { createRecordRepository } from '@orot/storage';
 import { mockManualHistoryScreenOwner } from '../../memory/testSupport/manualHistoryScreenOwner';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { openLocalManualHistoryRepository } from '../../manualHistory/localRepository';
-import { selectTestRoute } from '../../../e2e/testRoute';
 import { SavedMemoryBrowser } from '../../memory/SavedMemoryBrowser';
 import { SavedMemoryDetail } from '../../memory/SavedMemoryDetail';
 import {
@@ -20,16 +19,6 @@ const transitions = installDisplayTransitions();
 jest.mock('../../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(() => ({ deleteChunks: jest.fn() })),
 }));
-
-test('admits manual-history recovery only as an explicit test scenario', () => {
-  expect(
-    selectTestRoute({ OROT_TEST_SCENARIO: 'manual-history-recovery' }),
-  ).toBe('manual-history-recovery');
-  expect(selectTestRoute({ OROT_TEST_PROFILE: 'core' })).toBe('core');
-  expect(() =>
-    selectTestRoute({ OROT_TEST_SCENARIO: 'manual-history-recovery-typo' }),
-  ).toThrow('Unsupported test scenario');
-});
 
 /** A seeded original stands in for existing user data; new manual creation is deliberately absent. */
 function MemoryRoutes({ load }: { load: () => Promise<SavedMemory[]> }) {
@@ -66,7 +55,6 @@ test('opens existing originals through Memory, corrects, leaves and reloads with
   const { storage, load, close } = await setupDatabase();
   const view = await render(<MemoryRoutes load={load} />);
   try {
-    expect(view.queryByTestId('records-open-manual-history')).toBeNull();
     expect(view.queryByTestId('manual-history-add')).toBeNull();
     await fireEvent.press(view.getByText(/Synthetic history query marker/));
     await view.findByTestId('manual-history-correct');

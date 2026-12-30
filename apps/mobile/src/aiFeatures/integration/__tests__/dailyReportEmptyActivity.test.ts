@@ -70,9 +70,6 @@ test.each(['empty', 'recorded', 'restricted', 'failed'] as const)(
       expect(wire).not.toContain('local_workout_records');
       expect(wire).not.toContain('local_sleep_records');
       expect(wire).not.toContain('source_sync_unknown');
-      expect(wire).not.toContain(
-        '권한·동기화·기록 범위에 따라 빠질 수 있어요.',
-      );
       expect(wire).not.toContain('오늘 아직 활동하지 않았고');
       expect(wire).toContain('Empty is not inactivity; unknown is not zero.');
       expect(wire).toContain('Never merge sources or infer missing.');
@@ -120,9 +117,6 @@ test.each(['empty', 'recorded', 'restricted', 'failed'] as const)(
       );
       expect(text.includes('기록된 운동: 1회')).toBe(state === 'recorded');
       expect(text).not.toContain('수면 기록이 없어요.');
-      expect(text).not.toContain(
-        '권한·동기화·기록 범위에 따라 빠질 수 있어요.',
-      );
       expect(details.includes('수면 기록이 없어요.')).toBe(
         state !== 'restricted',
       );

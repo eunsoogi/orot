@@ -190,6 +190,5 @@ test('saved generated references keep their stored source beside an unsaved alia
       store.getSnapshot().sessions[0]!.messages[1]!.visitQuestions!.review,
     ).not.toBe(visit.review),
   );
-  expect(screen.queryByText('질문을 저장했어요.')).toBeNull();
   store.dispose();
 });

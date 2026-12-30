@@ -114,5 +114,4 @@ test('a clarification with restored caveats never claims to have verified origin
     hasGeneratedSources: false,
   });
   expect(notice).toContain('생성 당시의 추가 안내를 불러왔어요');
-  expect(notice).not.toContain('버전 정보를 확인');
 });

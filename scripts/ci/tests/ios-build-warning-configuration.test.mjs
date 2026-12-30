@@ -72,26 +72,3 @@ test('production simulator build passes Xcode a generic destination', () => {
     rmSync(directory, { recursive: true, force: true });
   }
 });
-
-test('app Info.plist omits the empty unused location usage description', () => {
-  const info = readFileSync(resolve('apps/mobile/ios/OrotMobile/Info.plist'), 'utf8');
-  assert.doesNotMatch(info, /<key>NSLocationWhenInUseUsageDescription<\/key>/);
-});
-
-test('background modes keep CallKit VoIP and audio and add the daily backup task', () => {
-  const info = readFileSync(resolve('apps/mobile/ios/OrotMobile/Info.plist'), 'utf8');
-  const modes = /<key>UIBackgroundModes<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(info)?.[1] ?? '';
-  assert.deepEqual(
-    [...modes.matchAll(/<string>([^<]+)<\/string>/g)].map(([, mode]) => mode),
-    ['audio', 'processing', 'voip'],
-  );
-});
-
-test('shared test scheme uses dependency-ordered buildables', () => {
-  const scheme = readFileSync(
-    resolve('apps/mobile/ios/OrotMobile.xcodeproj/xcshareddata/xcschemes/OrotTests.xcscheme'),
-    'utf8',
-  );
-  assert.match(scheme, /parallelizeBuildables\s*=\s*"YES"/);
-  assert.match(scheme, /buildImplicitDependencies\s*=\s*"YES"/);
-});

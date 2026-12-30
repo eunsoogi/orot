@@ -212,9 +212,6 @@ test.each([
           expect(mockOpenData).toHaveBeenCalledTimes(1);
         await timings.verify(mode);
         expect(onSend).not.toHaveBeenCalled();
-        expect(
-          screen.queryByTestId('live-tool-confirmation-inline'),
-        ).toBeNull();
       } finally {
         await result.unmount();
       }

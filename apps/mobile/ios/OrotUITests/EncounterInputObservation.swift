@@ -120,10 +120,6 @@ final class EncounterInputObservation {
             hierarchy.name = "retained-save-navigation-hierarchy"
             hierarchy.lifetime = .keepAlways
             testCase.add(hierarchy)
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "retained-save-navigation-screen"
-            screenshot.lifetime = .keepAlways
-            testCase.add(screenshot)
             _ = NavigationUITestConditions.observationSnapshot(app, testCase: testCase, attachmentName: "retained-save-navigation-native")
         }
 
@@ -142,10 +138,6 @@ final class EncounterInputObservation {
             hierarchy.name = "third-question-hierarchy-\(phase)"
             hierarchy.lifetime = .keepAlways
             testCase.add(hierarchy)
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "third-question-screen-\(phase)"
-            screenshot.lifetime = .keepAlways
-            testCase.add(screenshot)
         }
 
         private struct CapturedUIKitObservation: Encodable {

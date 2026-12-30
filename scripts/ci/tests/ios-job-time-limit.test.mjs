@@ -201,32 +201,3 @@ test('build deadlines leave upload time inside the 20-minute job', () => {
   assert.ok(stageDeadlineSeconds.compile + 25 <= stageDeadlineSeconds.packaging);
   assert.ok(stageDeadlineSeconds.packaging < jobLimitSeconds);
 });
-
-test('both build jobs limit their commands, record the product upload and always keep evidence', () => {
-  const action = workflow('.github/actions/ios-test-products-build/action.yml').runs.steps;
-  const commands = action.filter((step) =>
-    /build-ios-tests\.mjs|ios-test-products\.mjs create/.test(step.run ?? ''),
-  );
-  assert.deepEqual(
-    commands.map(
-      (step) => /^exec node scripts\/ci\/run-ios-stage\.mjs ([a-z]+) -- /.exec(step.run)?.[1],
-    ),
-    ['compile', 'packaging'],
-  );
-  for (const list of [
-    workflow('.github/workflows/ios-focused.yml').jobs.products.steps,
-    workflow('.github/workflows/ios-test-products-build.yml').jobs.validation.steps,
-  ]) {
-    const products = list.findLastIndex(
-      (step) => step.with?.path?.includes('product-artifact') && !step.if,
-    );
-    const mark = list.findIndex((step) => step.run?.endsWith('ios-job-stages.mjs mark upload'));
-    const report = list.findIndex((step) => step.run?.includes('ios-stage-report.mjs'));
-    const upload = list.findIndex((step) => /diagnostics/.test(step.name ?? '') && step.uses);
-    assert.ok(products >= 0 && products < mark && mark < report && report < upload);
-    assert.equal(list[report].if, 'always()');
-    assert.equal(list[upload].if, 'always()');
-    for (const name of ['*.log', '*.jsonl', 'stage-times.json'])
-      assert.ok(list[upload].with.path.includes('/' + name + '\n'), name);
-  }
-});

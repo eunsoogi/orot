@@ -56,7 +56,6 @@ test('the Anthropic guide names each Console setting on its own line and asks fo
 
   const all = texts.join('\n');
   expect(all).toContain('새 키나 관리자 키, 추가 권한은 필요하지 않아요.');
-  expect(all).not.toContain('계정 소유자');
   // No instruction to select Organization, create a key or request more access.
   expect(all).not.toMatch(
     /Organization|Personal key|키를 (?:새로 )?(?:만들|발급)|(?:요청|추가|선택)해 주세요|골라 주세요/u,

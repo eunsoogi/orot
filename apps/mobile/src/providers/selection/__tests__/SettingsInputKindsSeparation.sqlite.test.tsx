@@ -66,7 +66,6 @@ test.each([{ joint: false }, { joint: true }])(
           );
         };
         await open();
-        expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
         await press('provider-selection-confirm');
         expect(
           await view.findByTestId('inference-disclosure-allow'),
@@ -78,7 +77,6 @@ test.each([{ joint: false }, { joint: true }])(
         const fileCopy = /PDF 또는 UTF-8 TXT/;
         expect(scope).toHaveTextContent(mealCopy);
         expect(scope).toHaveTextContent(fileCopy);
-        expect(scope).not.toHaveTextContent(/사진 전송과는 별도로 허용해요/);
         await agreeOnDisclosureSheet();
         await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
 

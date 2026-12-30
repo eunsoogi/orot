@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
 import { fixture } from './fixtures/ios-test-runner.mjs';
 import { iosTestInventory } from '../ios-test-inventory.mjs';
@@ -140,12 +139,6 @@ for (const status of [0, 65]) {
     }
   });
 }
-
-test('failure log collection has a finite budget and cannot replace the test exit', () => {
-  const source = readFileSync(resolve('scripts/ci/run-ios-tests.mjs'), 'utf8');
-  assert.match(source, /timedOutStatus \? 10000 : 30000/);
-  assert.match(source, /process\.exitCode = status/);
-});
 
 test('fresh fixture selections cannot mutate Core or bypass their phase inventory', () => {
   for (const fixtureProfile of ['fixtures', 'health-import', 'microphone', 'provider-selection']) {

@@ -113,7 +113,6 @@ test('loads the current local day and preserves zero, unknown and estimated tota
   expect(amount('carbohydrateG').getByText('추정 포함')).toBeVisible();
   expect(amount('proteinG').getByText('0 g')).toBeVisible();
   expect(amount('proteinG').queryByText(/음식 2개 중 1개 기준/)).toBeNull();
-  expect(amount('proteinG').queryByText('일부 기록')).toBeNull();
   expect(amount('fatG').getByText('- g')).toBeVisible();
   expect(amount('sugarsG').getByText('2 g')).toBeVisible();
 

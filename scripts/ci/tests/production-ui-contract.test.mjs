@@ -19,6 +19,8 @@ test('Simulator contract selects only the verified production app and runner pro
   assert.equal(run.OrotUITests.TestHostPath, input.runnerPath);
   assert.equal(run.OrotUITests.TestBundlePath, input.bundlePath);
   assert.equal(run.OrotUITests.UITargetAppPath, input.productionAppPath);
+  // Without this value Xcode keeps its own pictures of a failed UI test.
+  assert.equal(run.OrotUITests.SystemAttachmentLifetime, 'keepNever');
   assert.deepEqual(run.OrotUITests.DependentProductPaths, [
     input.productionAppPath,
     input.runnerPath,

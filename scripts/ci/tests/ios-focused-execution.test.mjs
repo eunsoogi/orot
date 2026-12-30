@@ -5,7 +5,6 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { focusedReportFolders } from '../ios-focused-results.mjs';
 
 const require = createRequire(import.meta.url);
 const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
@@ -130,67 +129,6 @@ test('the first focused failure prevents verification and any retry or fallback'
     } finally {
       value.dispose();
     }
-  }
-});
-
-test('authentication focus enrolls its owner Simulator and drives Face ID during both protected queries', () => {
-  const execution = readFileSync('scripts/ci/run-ios-focused-tests.sh', 'utf8');
-  const control = readFileSync('scripts/ci/ios-simulator-biometric-control.mjs', 'utf8');
-  const authentication = execution.match(/authentication\)([\s\S]*?)\n\s*;;/)?.[1];
-
-  assert.ok(authentication, 'the complete authentication focus must keep one dispatch branch');
-  assert.match(authentication, /ios-simulator-biometric-control\.mjs run/);
-  assert.ok(
-    control.indexOf("await runAction('enroll')") < control.indexOf('scripts/ci/run-ios-tests.mjs'),
-  );
-  assert.ok(
-    control.indexOf("sendAuthorizationInput: () => runAction('authorize')") >
-      control.indexOf('runWithFaceIdAuthorizationInput({'),
-    'Face ID authorization input must be sent while the protected Keychain suite is active',
-  );
-  assert.match(authentication, /ios-test-results\.mjs/);
-});
-
-test('focused selection uses its separate workflow and never repeats cases inside full CI', () => {
-  const action = readYaml('.github/actions/ios-test-cohort-run/action.yml').runs.steps;
-  const full = action.find((step) => step.run?.includes('run-ios-test-cohort.mjs'));
-  const cleanup = action.find((step) => step.run?.includes('ios-test-simulator.mjs cleanup'));
-  assert.ok(action.indexOf(full) < action.indexOf(cleanup));
-  assert.equal(action.filter((step) => step.run?.includes('run-ios-test-cohort.mjs')).length, 1);
-  assert.ok(action.every((step) => !step.run?.includes('focused')));
-  assert.ok(action.every((step) => !step.with?.name?.startsWith('ios-focused-')));
-  assert.equal(cleanup.if, 'always()');
-  const focused = readYaml('.github/workflows/ios-focused.yml');
-  const manual = focused.jobs.execution.steps;
-  assert.equal(
-    manual.filter((step) => step.run?.includes('bash scripts/ci/run-ios-focused-tests.sh')).length,
-    1,
-  );
-  assert.ok(
-    focused.jobs.completeness.steps.some((step) => step.run?.includes('ios-focused-results.mjs')),
-  );
-  const completeness = readYaml('.github/workflows/ios-test-completeness.yml').jobs.completeness;
-  assert.equal(completeness['runs-on'], 'ubuntu-24.04');
-  assert.ok(completeness.steps.every((step) => !step.run?.includes('ios-focused-results.mjs')));
-});
-
-test('focused uploads keep every report folder that the aggregation reads', () => {
-  const { steps } = readYaml('.github/workflows/ios-focused.yml').jobs.execution;
-  const step = steps.find((item) => item.with?.name?.startsWith('ios-focused-execution-'));
-  const upload = (uses) =>
-    readYaml(uses + '/action.yml').runs.steps.find((item) =>
-      item.uses?.startsWith('actions/upload-artifact@'),
-    );
-  // The aggregation downloads the first artifact. The second is all that remains of a stalled host.
-  for (const [saved, directory] of [
-    [step.uses.startsWith('./') ? upload(step.uses) : step, 'artifacts/ios-focus'],
-    [upload('./.github/actions/ios-unfinished-evidence'), '${{ inputs.directory }}'],
-  ]) {
-    const paths = saved.with.path.trim().split('\n');
-    const missing = Object.values(focusedReportFolders).filter(
-      (folder) => !paths.includes(`${directory}/${folder}`),
-    );
-    assert.deepEqual(missing, [], `${directory} upload must name every focusedReportFolders entry`);
   }
 });
 

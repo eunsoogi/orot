@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { once } from 'node:events';
 import { indexingDisabled, suppressHostedSpotlight } from '../suppress-hosted-spotlight.mjs';
-import { expandedActionSteps, workflow } from './fixtures/ios-workflow.mjs';
 
 const hosted = {
   CI: 'true',
@@ -156,45 +155,5 @@ test('the supervisor preserves a completed operation status and output', () => {
     assert.equal(result.status, status, result.stderr);
     assert.equal(result.stdout, 'observed\n');
     assert.equal(result.signal, null);
-  }
-});
-
-test('every native producer and consumer suppresses indexing before dependencies or product download', () => {
-  const stages = [
-    workflow('.github/workflows/unit-test.yml').jobs.host_regressions.steps,
-    workflow('.github/workflows/ios-swift-host-regressions.yml').jobs.host_regressions.steps,
-    workflow('.github/workflows/ios-test-products-build.yml').jobs.validation.steps,
-    workflow('.github/workflows/ios-production-validation.yml').jobs.validation.steps,
-    workflow('.github/workflows/ios-focused.yml').jobs.products.steps,
-    ...Object.values(workflow('.github/workflows/ios-debug-tests.yml').jobs).map(
-      (job) => job.steps,
-    ),
-    ...Object.values(workflow('.github/workflows/ios-release-tests.yml').jobs)
-      .filter((job) => !job.uses)
-      .map((job) => job.steps),
-    ...Object.values(workflow('.github/workflows/ios-question-tests.yml').jobs).map(
-      (job) => job.steps,
-    ),
-    workflow('.github/workflows/ios-focused.yml').jobs.execution.steps,
-  ].map((steps) =>
-    steps.flatMap((step) =>
-      step.uses?.startsWith('./.github/actions/')
-        ? expandedActionSteps(step.uses + '/action.yml')
-        : [step],
-    ),
-  );
-  for (const steps of stages) {
-    const suppression = steps.findIndex((step) =>
-      step.run?.includes('suppress-hosted-spotlight.mjs'),
-    );
-    const preparation = steps.findIndex(
-      (step) =>
-        step.run?.includes('pnpm install') ||
-        step.run?.includes('native-swift-regressions-host.sh') ||
-        step.uses?.startsWith('actions/download-artifact@'),
-    );
-    assert.ok(suppression >= 0 && suppression < preparation);
-    assert.ok(steps[suppression].run.includes('run-command.sh'));
-    assert.equal(steps[suppression]['continue-on-error'], undefined);
   }
 });

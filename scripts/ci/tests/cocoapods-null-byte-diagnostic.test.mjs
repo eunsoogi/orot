@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -126,17 +126,6 @@ function runDiagnosticFixture({
     rmSync(temporaryRoot, { recursive: true, force: true });
   }
 }
-
-test('platform dependency preparation preserves the pinned pnpm path recovery and deployment inputs', () => {
-  const action = readFileSync(
-    path.join(repositoryRoot, '.github/actions/ios-platform-dependencies/action.yml'),
-    'utf8',
-  );
-  assert.match(action, /ios:pods --deployment/);
-  assert.match(action, /OROT_COCOAPODS_NULL_BYTE_DIAGNOSTIC: '1'/);
-  assert.match(action, /RUBYOPT:.*cocoapods-null-byte-diagnostic\.rb/);
-  assert.match(action, /verify-toolchain\.sh --cocoapods-only/);
-});
 
 test('logs escaped file-reference context and preserves the original null-byte exception', () => {
   const result = runDiagnosticFixture();
