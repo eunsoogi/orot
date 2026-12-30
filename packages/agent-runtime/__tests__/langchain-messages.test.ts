@@ -76,6 +76,8 @@ describe('native LangChain message conversion', () => {
 
   it.each([
     { type: 'image_url', image_url: 'https://example.test/image' },
+    // Only its type is wrong, so it alone checks the type.
+    { type: 'reasoning', text: 'reason' },
     { type: 'text', text: 7 },
     { type: 'text', text: 'Text', extra: 'unsupported' },
   ])('rejects unsupported LangChain blocks %j', (block) => {
