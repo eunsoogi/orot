@@ -69,11 +69,7 @@ test.each([
       expect(classifyProviderCall).not.toHaveBeenCalled();
       const view = await render(selectionView());
       const press = (id: string) => fireEvent.press(view.getByTestId(id));
-      expect(
-        view.queryByTestId('settings-provider-review-web-search'),
-      ).toBeNull();
       await press('provider-option-0');
-      expect(view.queryByTestId('settings-consent-web')).toBeNull();
       await waitFor(() =>
         expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
       );

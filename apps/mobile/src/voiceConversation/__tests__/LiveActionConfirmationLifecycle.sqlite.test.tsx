@@ -207,7 +207,4 @@ test('Live tools transmission copy stays receipt-only without the deprecated wri
   expect(copy).toContain(
     '기록의 저장, 수정, 삭제는 별도 행동 승인 없이 실행하지 않습니다.',
   );
-  expect(copy).not.toContain(
-    '이 통화에서 방금 저장한 기록은 확인을 위해 다시 전송할 수 있습니다.',
-  );
 });

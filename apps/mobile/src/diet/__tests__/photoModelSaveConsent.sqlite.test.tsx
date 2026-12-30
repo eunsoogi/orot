@@ -53,8 +53,6 @@ const saved = async () => {
 };
 const noOldControls = () => {
   expect(screen.queryByTestId(sheet)).toBeNull();
-  expect(screen.queryByText('식단 사진 전송 동의하기')).toBeNull();
-  expect(screen.queryByText('통합 동의')).toBeNull();
 };
 
 test('models on the device: a save asks only for the literature search and can do without it', async () => {

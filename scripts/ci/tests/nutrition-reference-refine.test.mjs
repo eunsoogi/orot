@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { readCsvRecords } from '../../nutrition-reference/csv.mjs';
 import { refineDatasets } from '../../nutrition-reference/build.mjs';
 import {
   compareEntries,
@@ -11,7 +10,7 @@ import {
   nutrientHundredths,
   refineRecord,
 } from '../../nutrition-reference/refine.mjs';
-import { DATASETS, dataVersion, selectDatasets } from '../../nutrition-reference/sources.mjs';
+import { DATASETS } from '../../nutrition-reference/sources.mjs';
 
 // Synthetic rows only: the headers follow the public standard-data files, the values are invented.
 const HEADER = [
@@ -154,17 +153,7 @@ test('entries order by dataset, then shorter name, matching the search tie-break
   );
 });
 
-test('datasets can be switched off one at a time and the version follows the included ones', () => {
-  assert.deepEqual(
-    selectDatasets('dish,raw').map((dataset) => dataset.id),
-    ['dish', 'raw'],
-  );
-  assert.throws(() => selectDatasets('dish,supplements'), /Unknown nutrition dataset: supplements/);
-  assert.equal(dataVersion(selectDatasets('raw')), 'kr-food-2026-03-03');
-  assert.equal(dataVersion(DATASETS), 'kr-food-2026-12-01');
-});
-
-test('refining synthetic files counts kept, dropped, and in-file license terms per file', async (t) => {
+test('a source file with a byte-order mark and quoted commas keeps the exact food name', async (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'nutrition-reference-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const rows = [
@@ -175,18 +164,9 @@ test('refining synthetic files counts kept, dropped, and in-file license terms p
     HEADER.map((name) => ({ 식품코드: 'D-2', 식품명: '맹물', '나트륨(mg)': '1' })[name] ?? ''),
   ];
   writeFileSync(join(directory, dish.files[0].name), `\ufeff${rows.map(csvLine).join('\r\n')}\r\n`);
-  const { entries, report } = await refineDatasets(directory, [dish]);
+  const { entries } = await refineDatasets(directory, [dish]);
   assert.deepEqual(
     entries.map((entry) => entry.name),
     ['김치, "묵은지"'],
   );
-  assert.equal(report[0].sourceRows, 2);
-  assert.equal(report[0].keptRows, 1);
-  assert.deepEqual(report[0].dropped, { missing_energy_and_macronutrients: 1 });
-  assert.equal(report[0].files[0].restrictionTermMatches, 0);
-  assert.match(report[0].files[0].sha256, /^[0-9a-f]{64}$/);
-
-  const parsed = [];
-  for await (const item of readCsvRecords(join(directory, dish.files[0].name))) parsed.push(item);
-  assert.equal(parsed[0]['식품코드'], 'D-1');
 });

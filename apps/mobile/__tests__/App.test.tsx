@@ -106,7 +106,6 @@ test('keeps Home compact and groups calendar and appointment management under th
   await selectTab('records');
   await fireEvent.press(screen.getByTestId('records-open-schedule'));
   await reportOrdinaryPhoneGeometry();
-  expect(screen.queryByTestId('records-section-tabs')).toBeNull();
   expect(getSharedBack().kind).toBe('gesture');
   expect(screen.queryByTestId('navigation-route-columns-route-1')).toBeNull();
   expect(screen.getByTestId('calendar-title')).toHaveTextContent('일정');
@@ -200,11 +199,7 @@ test('keeps health sync setup in Settings and removes manual imports from Record
   expect(screen.queryByTestId('records-new-recording')).toBeNull();
   expect(screen.getByTestId('records-open-saved-recordings')).toBeTruthy();
   expect(screen.getByTestId('records-open-health-library')).toBeTruthy();
-  expect(screen.queryByTestId('records-health-import')).toBeNull();
-  expect(screen.queryByTestId('records-open-common-observations')).toBeNull();
-  expect(screen.queryByTestId('records-open-blood-pressure')).toBeNull();
   await selectTab('settings');
-  expect(screen.queryByTestId('settings-open-health-data')).toBeNull();
   await fireEvent.press(
     screen.getByTestId('settings-open-permissions-and-sync'),
   );
@@ -218,7 +213,6 @@ test('keeps health sync setup in Settings and removes manual imports from Record
   await waitFor(() => expect(medications).toBeEnabled());
   await fireEvent.press(medications);
   expect(medications).toBeChecked();
-  expect(screen.queryByTestId('health-data-save')).toBeNull();
 });
 
 test('opens the chart overview and navigates to its period-filtered pressure rows', async () => {

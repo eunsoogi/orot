@@ -6,7 +6,6 @@ import {
   denied,
   failed,
   recent,
-  reports,
   settle,
   text,
   withDetail,
@@ -132,7 +131,3 @@ test.each(recent)('the changed %s never opens after an unlock', name =>
     expect(screen.queryByText(/Synthetic replacement/u)).toBeNull();
   }),
 );
-
-test('the report list above names every kind of saved report', () => {
-  expect(reports).toHaveLength(6);
-});

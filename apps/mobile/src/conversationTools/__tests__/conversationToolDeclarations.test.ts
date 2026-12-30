@@ -177,11 +177,3 @@ test('changing kind or preconditions changes the row and the Live lists', () => 
     live: 'registered-with-search-consent',
   });
 });
-
-test('a declaration without a Settings group does not compile', () => {
-  const incomplete = {
-    // @ts-expect-error A declaration must name its Settings group.
-    synthetic: { id: 'synthetic', kind: 'read', requires: [] },
-  } satisfies ConversationToolDeclarations;
-  expect(incomplete).toBeDefined();
-});

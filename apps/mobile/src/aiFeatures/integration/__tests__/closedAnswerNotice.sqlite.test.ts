@@ -18,6 +18,7 @@ import {
   turnsIn,
   type SelectableModel,
 } from '../testSupport/closedAnswerRoutes';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const notice = '확인할 수 없는 일부 이전 대화는 답변에 반영하지 않았어요.';
 type Answers = Awaited<ReturnType<typeof answersBefore>>;
@@ -71,26 +72,27 @@ const quiet: readonly ClosingReason[] = [
   'research missing',
 ];
 
-describe.each(selectableModels)('%s', model => {
-  test.each(quiet)(
-    'only the request says that a turn was left out: %s',
-    async reason => {
-      const f = await answersBefore(reason);
-      try {
-        await f.closeNow();
-        for (const named of ways)
-          expect(await next(f, model, named)).toEqual({
-            sent: ['far'],
-            mark: true,
-            notice: false,
-          });
-      } finally {
-        f.close();
-      }
-    },
-  );
+test.each(pairRows(selectableModels, quiet))(
+  '%s: only the request says that a turn was left out: %s',
+  async (model, reason) => {
+    const f = await answersBefore(reason);
+    try {
+      await f.closeNow();
+      for (const named of ways)
+        expect(await next(f, model, named)).toEqual({
+          sent: ['far'],
+          mark: true,
+          notice: false,
+        });
+    } finally {
+      f.close();
+    }
+  },
+);
 
-  test('the notice stays where the screen showed it before', async () => {
+test.each(selectableModels)(
+  '%s: the notice stays where the screen showed it before',
+  async model => {
     const f = await answersBefore('cited record edited');
     try {
       expect(await next(f, model, places)).toMatchObject({ notice: false });
@@ -105,8 +107,8 @@ describe.each(selectableModels)('%s', model => {
     } finally {
       f.close();
     }
-  });
-});
+  },
+);
 
 test('Private Cloud Compute gets every open turn of a session, so no older one is noticed', async () => {
   const f = await answersBefore('research missing', 'near', { later: 2 });

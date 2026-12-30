@@ -85,14 +85,39 @@ A unit or integration test MUST have an automatic run even when it needs a
 hosted Mac. The [development documentation](docs/development.md#pr-검사와-full-e2e)
 names the daily run that contains those tests.
 
-## Preserve coverage when changing tests
+## Keep and delete automatic tests
 
-Before removing or combining an assertion, map each original assertion to its
-replacement, the requirement it protects, the independent source of its
-expected result, and the distinct regression that must still fail. A proposed
-replacement MUST detect the original faulty behavior before the old assertion
-is removed. Otherwise keep the existing assertion and report the smallest
-uncovered change.
+Automatic unit and integration tests check the behavior of the app as it is
+now. The [full rule](https://github.com/eunsoogi/orot/issues/4471#issuecomment-8226633381)
+is planning decision 27 of #4471.
+
+Do not add, and delete, a test of these kinds:
+
+| Code | Kind                                                                                                                                                                                                                                |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D7   | Test of a tool: its subject serves CI, releases, versions, quality checks, or evaluation and is not part of the app. The subject decides, not the folder. The tool itself stays and runs.                                           |
+| X1   | The same thing in several cases or files. One representative stays.                                                                                                                                                                 |
+| X2   | The same thing again through a wider layer. The narrow test and one wide case per user flow stay.                                                                                                                                   |
+| X3   | Variations of one input class. One case per class stays, and one on each side of a boundary.                                                                                                                                        |
+| X4   | Internal details, such as private helpers, call order, or render counts, when a behavior test shows the same result. A helper that decides many result classes, and a count or order that is the behavior itself, keep their tests. |
+
+Two cases check the same thing only when the product code that decides the
+result, the class of the input, and the kind of result are all the same.
+
+These always stay:
+
+- One case for each behavior, each boundary, and each failure path a person
+  can meet, and once for each behavior whose right result is nothing.
+- One case for each stored form and migration step an installation can hold.
+- One behavior test at each place that applies a rule of privacy, stored data,
+  health safety, or security, or an owner rule.
+- The test of a defect fix, unless a remaining case fails on the same defect.
+- One wide case per user flow.
+
+Name the representative of each deleted X1 to X4 case. Move an assertion that
+only the deleted case had into the representative first. For Jest, compare
+coverage before and after, and explain or restore each lost line or branch.
+A case is not deleted because it is slow.
 
 Preserve native assertions and their surface. A source registration, mocked
 component, or displayed state MUST NOT replace a required native

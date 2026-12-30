@@ -12,7 +12,6 @@ const DEFAULT_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const DIRECT_FILE_READER_HELPERS = [
   'apps/mobile/src/encounterReview/testSupport/nativeStockPlanWire.ts',
   'apps/mobile/test-support/loadLocalEntryPoint.ts',
-  'apps/mobile/test-support/maintainedSourceFiles.ts',
   'apps/mobile/test-support/opSqliteFileQueueFixture.ts',
   'apps/mobile/test-support/opSqliteWorkerFixture.ts',
 ];
@@ -20,8 +19,7 @@ export const DIRECT_FILE_READER_HELPERS = [
 const DIRECT_FS_READ_PATTERN =
   /\b(readFileSync|readFile|readdirSync|readdir|createReadStream|openSync|opendirSync|opendir|globSync|glob)\s*\(/;
 
-const HELPER_BASENAME_PATTERN =
-  /\b(maintainedSourceFiles|loadLocalEntryPoint|nativeStockPlanWire)\b/;
+const HELPER_BASENAME_PATTERN = /\b(loadLocalEntryPoint|nativeStockPlanWire)\b/;
 
 /** Support code can hide a direct reader from the tests that import it. */
 const SUPPORT_MODULE_PATTERN =
@@ -53,8 +51,7 @@ export function listMobileTestFiles(repoRoot = DEFAULT_ROOT) {
 
 /**
  * Scan mobile test files to discover all direct filesystem readers and callers of
- * direct-reader helpers. Used both by shadow selection at runtime and by policy tests
- * to detect inventory drift.
+ * direct-reader helpers. Shadow selection runs it, so a new reader needs no list.
  */
 export function discoverDirectFileReaderTests(repoRoot = DEFAULT_ROOT, testFiles = null) {
   const files = testFiles ?? listMobileTestFiles(repoRoot);

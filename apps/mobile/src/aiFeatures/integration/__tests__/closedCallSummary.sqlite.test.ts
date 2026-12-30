@@ -16,15 +16,12 @@ import {
   longConversation,
   modelsWithSummary,
 } from '../testSupport/longClosedConversation';
+import { pairRows } from '../../../../test-support/pairRows';
 
 /** The call is the oldest turn, so every model's summary covers it. */
 const beforeOtherTurns = '2026-10-05T00:00:30.000Z';
 
-test.each(
-  modelsWithSummary.flatMap(model =>
-    exchanges.map(exchange => [model, exchange] as const),
-  ),
-)(
+test.each(pairRows(modelsWithSummary, exchanges))(
   '%s: a stored summary of a call that received a closed answer in exchange %i',
   async (model, exchange) => {
     let marker = '';

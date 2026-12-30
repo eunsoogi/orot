@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runDisplayHosts } from './native-display-hosts.mjs';
 
 // Runs the shipping Swift resume and first-read paths with deterministic
 // doubles for UIKit, EventKit and the file port. Each extracted member is
@@ -58,6 +59,8 @@ const schedule = build(
 )();
 assert.equal(schedule.status, 0, schedule.stdout + schedule.stderr);
 assert.match(schedule.stdout, /authorization calls 0/);
+
+runDisplayHosts({ build, ios, member, read });
 
 // A first thumbnail read interrupted by deactivation retries in either order;
 // a real file failure stays terminal.

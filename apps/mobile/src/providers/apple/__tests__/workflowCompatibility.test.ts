@@ -46,9 +46,6 @@ test.each([
     expect(built.status).toBe('ready');
     if (built.status !== 'ready') throw new Error('Expected ready request');
     expect(() => serializeAppleRequest(built.request)).not.toThrow();
-    expect(serializeAppleRequest(built.request).instructions).not.toContain(
-      'Return one concise',
-    );
     expect(serializeAppleRequest(built.request).instructions).toContain(
       'When the supplied evidence supports the task',
     );

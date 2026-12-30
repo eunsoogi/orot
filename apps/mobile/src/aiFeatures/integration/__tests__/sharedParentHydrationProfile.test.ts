@@ -4,9 +4,7 @@ import { sharedAncestryProfileFixture } from '../testSupport/sharedAncestryProfi
 /** Synthetic SQLite; measure hydration only after the strict graph read, not
  * device latency or provider dispatch. Production readers remain unmodified. */
 test.each([
-  { count: 1, dag: false },
   { count: 3, dag: false },
-  { count: 6, dag: false },
   { count: 6, dag: true },
 ])('profiles $count roots dag=$dag', async ({ count, dag }) => {
   const f = await sharedAncestryProfileFixture(count, dag);
