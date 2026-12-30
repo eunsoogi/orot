@@ -12,8 +12,16 @@ import { prepareMedicalDocumentPhotoAppearance } from './medicalDocumentPhotoApp
 async function prepareSentPhotoProvider(
   settings: Record<string, unknown> | undefined,
 ) {
-  if (settings?.OROT_TEST_SENT_PHOTO !== 'synthetic') return;
+  const sent = settings?.OROT_TEST_SENT_PHOTO;
+  const diet = settings?.OROT_TEST_DAY_PHOTO;
+  if (sent === undefined && diet === undefined) return;
   if (
+    (sent !== 'synthetic' || diet !== undefined) &&
+    (diet !== 'synthetic' || sent !== undefined)
+  )
+    throw new Error('Expected one explicit synthetic photo fixture.');
+  if (
+    !settings ||
     settings.OROT_TEST_PROFILE !== 'core' ||
     settings.OROT_E2E_PROBE !== 'medical-document-import' ||
     settings.OROT_TEST_ASSISTANT_APPEARANCE !== 'synthetic' ||
@@ -22,6 +30,14 @@ async function prepareSentPhotoProvider(
     throw new Error(
       'Sent photo fixture requires the verified Simulator entry.',
     );
+  if (
+    diet === 'synthetic' &&
+    (typeof settings.OROT_TEST_DAY_PHOTO_SESSION !== 'string' ||
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(
+        settings.OROT_TEST_DAY_PHOTO_SESSION,
+      ))
+  )
+    throw new Error('Day photo fixture requires its owned test invocation.');
   // Seed only the isolated synthetic account. Settings must choose the model and grant consent.
   const fixture = NativeModules.OpenAIProviderModule;
   const result = await fixture?.prepareSyntheticFixture?.('completed');
