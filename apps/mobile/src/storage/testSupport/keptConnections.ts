@@ -51,16 +51,6 @@ const settings = [
   'locking_mode',
 ];
 
-/** A statement that changes no rows, such as a CREATE, reports the count of the
- * last one that did, also of an earlier use. These put that count and the last
- * inserted row back to 0, as on a new connection. */
-const countsAsNew = [
-  'CREATE TEMP TABLE counts (id INTEGER PRIMARY KEY)',
-  'INSERT INTO temp.counts VALUES (0)',
-  'DELETE FROM temp.counts WHERE id = 1',
-  'DROP TABLE temp.counts',
-];
-
 interface Kept {
   database: SqlDatabase;
   close(): void;
@@ -68,6 +58,11 @@ interface Kept {
   fresh: string;
   /** The schema that the connection has read. */
   cookie: number;
+  /** A statement that changes no rows, such as a CREATE, reports the count of
+   * the last one that did, also of an earlier use. This one puts the count back
+   * to 0, as on a new connection. A temporary table would do it too, but SQLite
+   * then compiles every kept statement again. */
+  resetCount: string;
 }
 
 const onHeader = <T>(
@@ -141,7 +136,17 @@ export function keptConnections(seed: string) {
       // Only the order of the writes matters here, not a power loss.
       await connection.database.execute('PRAGMA synchronous = OFF');
       const fresh = await settingsOf(connection.database);
-      return { ...connection, fresh, cookie };
+      // Without a trigger, so that there is no program to compile.
+      const { rows } = await connection.database.execute(
+        `SELECT name FROM sqlite_master WHERE type = 'table'
+           AND name NOT LIKE 'sqlite%' AND sql NOT LIKE 'CREATE VIRTUAL%'
+           AND name NOT IN (
+             SELECT tbl_name FROM sqlite_master WHERE type = 'trigger'
+           ) LIMIT 1`,
+      );
+      if (!rows[0]) throw new Error('Every table has a trigger.');
+      const resetCount = `DELETE FROM main."${rows[0].name}" WHERE 0`;
+      return { ...connection, fresh, cookie, resetCount };
     } catch (error) {
       connection.close();
       throw error;
@@ -159,7 +164,7 @@ export function keptConnections(seed: string) {
       // A table takes its indexes and triggers with it, so they go first.
       for (const { type, name } of [...rows].reverse())
         await database.execute(`DROP ${type} temp."${name}"`);
-      for (const sql of countsAsNew) await database.execute(sql);
+      await database.execute(connection.resetCount);
       const clean =
         (await settingsOf(database)) === connection.fresh &&
         cookieOf(path) === seedCookie;
