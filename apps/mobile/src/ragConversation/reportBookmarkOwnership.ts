@@ -21,6 +21,9 @@ export function captureReportBookmarkOwner(input: {
   readonly allowDraftChanges?: boolean;
   readonly allowOwnSend?: boolean;
   readonly parkDisplay?: () => boolean;
+  /** The person already sent the request. It needs its screen only at that
+   * moment: another screen, another app or a new draft does not end it. */
+  readonly sent?: boolean;
   readonly onLost?: () => void;
 }) {
   const { store, sessionId, current } = input;
@@ -30,6 +33,7 @@ export function captureReportBookmarkOwner(input: {
     .sessions.find(row => row.id === sessionId);
   const captured = store.savedReportLease(sessionId);
   let invalidated = false;
+  let started = false;
   const cleanups: Array<() => void> = [];
   const stillCurrent = () => {
     const { activeId, sessions } = store.getSnapshot();
@@ -39,8 +43,9 @@ export function captureReportBookmarkOwner(input: {
       original &&
       captured &&
       session &&
-      activeId === sessionId &&
-      (input.allowDraftChanges ||
+      (started || activeId === sessionId) &&
+      (started ||
+        input.allowDraftChanges ||
         session.draftEditRevision === original.draftEditRevision) &&
       (input.allowDraftChanges ||
         input.allowOwnSend ||
@@ -60,15 +65,17 @@ export function captureReportBookmarkOwner(input: {
       (input.allowDraftChanges ||
         input.allowOwnSend ||
         (!session.busy && !session.preparingSend)) &&
-      (input.mounted?.() ?? true) &&
-      (route?.isCurrent() ?? true) &&
-      ((AppState.currentState === 'active' && (current?.() ?? true)) ||
-        ((AppState.currentState === 'inactive' ||
-          AppState.currentState === 'background') &&
-          input.parkDisplay?.() === true &&
-          current?.routeOwnsDraft?.() !== false)),
+      (started || onScreen()),
     );
   };
+  const onScreen = () =>
+    (input.mounted?.() ?? true) &&
+    (route?.isCurrent() ?? true) &&
+    ((AppState.currentState === 'active' && (current?.() ?? true)) ||
+      ((AppState.currentState === 'inactive' ||
+        AppState.currentState === 'background') &&
+        input.parkDisplay?.() === true &&
+        current?.routeOwnsDraft?.() !== false));
   const close = () => {
     invalidated = true;
     for (const cleanup of cleanups.splice(0)) cleanup();
@@ -88,7 +95,9 @@ export function captureReportBookmarkOwner(input: {
     else cleanups.push(unsubscribe);
   };
   if (!check()) return { current: check, close };
+  started = input.sent === true;
   track(store.subscribe(check));
+  if (started) return { current: check, close };
   track(route?.subscribe(check));
   track(
     current?.subscribeRoot?.(visible => {

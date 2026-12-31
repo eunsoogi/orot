@@ -7,11 +7,7 @@ import {
 import { t } from '../../../i18n';
 import { departingApp } from '../../../ragConversation/testSupport/departingApp';
 import { mockDevice } from '../../../storage/testSupport/mockStoredSaveServices';
-import {
-  runApprovedGeneratedSaveMoment,
-  type SaveInterruption,
-  type SaveMoment,
-} from '../testSupport/approvedSaveMomentFixture';
+import { runApprovedGeneratedSaveMoment } from '../testSupport/approvedSaveMomentFixture';
 import { pairRows } from '../../../../test-support/pairRows';
 
 const installExecution = mockNativeModulePerTest('ConversationExecutionModule');
@@ -49,12 +45,14 @@ describe('approved generated saves across departure and lock moments', () => {
   const matrix = pairRows(
     tools.flatMap(tool =>
       (
-        ['in-write', 'after-commit'] as const satisfies readonly SaveMoment[]
-      ).flatMap(moment =>
-        (['leave', 'lock'] as const satisfies readonly SaveInterruption[]).map(
-          interruption => [tool, moment, interruption] as const,
-        ),
-      ),
+        [
+          ['asked', 'leave'],
+          ['in-write', 'leave'],
+          ['in-write', 'lock'],
+          ['after-commit', 'leave'],
+          ['after-commit', 'lock'],
+        ] as const
+      ).map(row => [tool, ...row] as const),
     ),
     models,
   ).map(([row, providerId]) => [...row, providerId] as const);

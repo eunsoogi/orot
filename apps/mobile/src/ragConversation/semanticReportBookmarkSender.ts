@@ -91,9 +91,10 @@ export function captureGeneratedBookmarks(
     sessionId,
     current,
     allowOwnSend: true,
-    // Every save proves the foreground again before it writes, so an app switch
-    // alone does not retire the target. Everything else still does.
+    // A save waits for the app in front before it writes, so neither another
+    // app nor another screen retires the target of a sent request.
     parkDisplay: () => true,
+    sent: true,
     onLost: () => stopProtection?.(),
   });
   const preparedVisit = visit

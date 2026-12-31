@@ -19,7 +19,7 @@ import {
   displayedArchivedVisitBookmark,
   type ArchivedVisitBookmarkMarker,
 } from '../storage/archivedVisitBookmarkIdentity';
-import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
+import { bindSentRequestProtection } from '../encounterReview/localEncounterProtection';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 
 type Owner = Readonly<{
@@ -92,6 +92,7 @@ export function handleExplicitVisitQuestionsBookmark(
     store,
     sessionId: id,
     current: owner.current,
+    sent: true,
   });
   const told = (saved: boolean) =>
     tellReportBookmark(
@@ -107,10 +108,11 @@ export function handleExplicitVisitQuestionsBookmark(
     );
   let retired = false;
   const current = () => {
-    const now = currentSession();
+    const now = store.getSnapshot().sessions.find(row => row.id === id);
     const latest = now && visibleTail(now);
     if (
       !now ||
+      now.draft !== draft ||
       now.busy ||
       now.preparingSend ||
       store.photoDrafts.get(id).status !== 'empty' ||
@@ -170,13 +172,13 @@ async function bookmarkDisplayedArchive(
   current: () => boolean,
 ) {
   const protection = createNativeProtectedDataWitness();
-  const generation = bindLocalProtectedDataGeneration();
+  const generation = bindSentRequestProtection();
   if (!protection || !generation) return false;
   let lost = false;
   const stop = protection.subscribeToLoss(() => {
     lost = true;
   });
-  const allowed = () => !lost && current() && protection.isForeground();
+  const allowed = () => !lost && current();
   const confirmProtected = async () =>
     allowed() &&
     (await protection.confirmAvailable()) &&

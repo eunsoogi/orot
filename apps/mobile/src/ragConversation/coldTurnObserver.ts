@@ -78,7 +78,7 @@ export function coldTurnObserver(
   const { model } = recovery;
   const saving = input.saveRecovery.observer(id, turn, request, current);
   const execution = input.lifetime.executionObserver(controller);
-  /** Independent of the app being in front and of the end of the request. */
+  /** Independent of the end of the request. */
   const ownerAlive = () => {
     const session = input.find(id);
     const lease = retention?.activeLease(id);
@@ -111,7 +111,7 @@ export function coldTurnObserver(
     ...activity.observer,
     expectedConversationModel: model,
     ...(owner?.current()
-      ? { templateProposalOwner: { ...model, ...owner.scope(owner.current) } }
+      ? { templateProposalOwner: { ...model, ...owner } }
       : {}),
     onSteeringReady: store => input.steering?.bind(id, store, current),
     conversationScope: input.conversationScope(id),

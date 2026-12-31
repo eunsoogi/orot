@@ -14,7 +14,7 @@ export type TemplateSelectionIdentity = Model & {
 };
 interface ProposalOwner {
   current(): boolean;
-  /** Same owner, model, account and session regardless of whether the app is in front. */
+  /** The same check, for owners that also know a narrower `current`. */
   sameOwner?(): boolean;
   /** Same owner, model, account and session regardless of app phase or post-commit stop. */
   ownerOnly?(): boolean;
@@ -24,7 +24,7 @@ interface ProposalOwner {
   /** Native execution bridge used to wait for return and unlock. */
   readonly execution?: ConversationExecutionAdapter;
   recheck(signal: AbortSignal): Promise<boolean>;
-  /** `app-left` means that only the app was left or locked; every other change has no reason. */
+  /** `app-left` means that only the device was locked; every other change has no reason. */
   watch(retire: (reason?: 'app-left') => void): () => void;
 }
 /** Proves the owner of one send. A new check of the saved model ends `current`; `sameChoice`
@@ -32,11 +32,9 @@ interface ProposalOwner {
 export type TemplateSelectionProof = WarmConversationSelectionProof & {
   sameChoice(): boolean;
 };
-export interface ConversationTemplateOwner extends Model, ProposalOwner {
-  /** The internal router only, wherever the app is; memory and other foreground actions may not
-   * borrow it. Leaving the app does not end a sent question, but losing protected data does. */
-  readonly routing?: ProposalOwner;
-}
+/** Belongs to the sent question, wherever the app is and whichever screen is open. Losing
+ * protected data ends it. Only `recheckOwner` needs the app in front: a write waits for it. */
+export type ConversationTemplateOwner = Model & ProposalOwner;
 
 /** An opening that came with the template choice and still needs its review. */
 export type PreparedTemplateOpening = Readonly<{
@@ -101,43 +99,29 @@ export function captureConversationTemplateOwner(
       latest.version === lease.version
     );
   };
-  // The question goes on while another conversation is open. A save in front of
-  // the person still needs this one to be open.
-  const router = proposalOwnerScope({
+  const owner = proposalOwnerScope({
     execution,
     signal,
     ownerAlive: sentFrom,
     proof,
   });
-  if (!router.sameOwner()) return;
-  const { current, scope } = proposalOwnerScope({
-    execution,
-    signal,
-    ownerAlive: () => store.getSnapshot().activeId === id && sentFrom(),
-    proof,
-  });
-  return {
-    ...model,
-    ...scope(current),
-    routing: router.scope(router.sameOwner, true),
-  };
+  return owner.current() ? { ...model, ...owner } : undefined;
 }
 
-/** Proves one owner in front of the person, for a sent and a continued turn. */
+/** Proves one owner, for a sent and a continued turn. */
 export function proposalOwnerScope(input: {
   readonly execution: ConversationExecutionAdapter;
   readonly signal: AbortSignal;
   /** The same model, account and conversation, wherever the app is. */
   readonly ownerAlive: () => boolean;
   readonly proof: Pick<TemplateSelectionProof, 'recheckOwner'>;
-}) {
+}): ProposalOwner {
   const { execution, signal, ownerAlive, proof } = input;
-  const sameOwner = () => !signal.aborted && ownerAlive();
+  const current = () => !signal.aborted && ownerAlive();
   const foreground = () => execution.currentPhase?.() === 'active';
-  const current = () => foreground() && sameOwner();
-  const scope = (now: () => boolean, keepsPhase = false): ProposalOwner => ({
-    current: now,
-    sameOwner,
+  return {
+    current,
+    sameOwner: current,
     ownerOnly: ownerAlive,
     execution,
     async recheckOwner(checkSignal, afterWrite) {
@@ -167,16 +151,16 @@ export function proposalOwnerScope(input: {
       try {
         return (
           !checkSignal.aborted &&
-          now() &&
+          current() &&
           (await execution.protectedDataAvailable()) === true &&
           !checkSignal.aborted &&
-          now() &&
+          current() &&
           (await proof.recheckOwner(checkSignal)) &&
           !checkSignal.aborted &&
-          now() &&
+          current() &&
           (await execution.protectedDataAvailable()) === true &&
           !checkSignal.aborted &&
-          now()
+          current()
         );
       } catch {
         return false;
@@ -184,13 +168,9 @@ export function proposalOwnerScope(input: {
     },
     watch(retire) {
       return execution.subscribe(event => {
-        if (
-          (event.kind === 'phase' && !keepsPhase) ||
-          (event.kind === 'protectedData' && !event.available)
-        )
+        if (event.kind === 'protectedData' && !event.available)
           retire('app-left');
       });
     },
-  });
-  return { sameOwner, foreground, current, scope };
+  };
 }

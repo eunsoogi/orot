@@ -43,7 +43,7 @@ export async function proposeConversationTemplate(input: {
     observer.photoInput ||
     !observer.retentionRequestId ||
     !owner ||
-    !(owner.routing ?? owner).current() ||
+    !owner.current() ||
     !observer.onTaskStreamEvent ||
     signal.aborted ||
     !admission.current() ||
@@ -52,7 +52,6 @@ export async function proposeConversationTemplate(input: {
     (observer.artifactContinuation && requestsArtifactContinuation(question))
   )
     return;
-  const authority = owner.routing ?? owner;
   const linked = createLinkedAbortController(signal);
   const prelude = {
     combinedOpening: false,
@@ -69,8 +68,8 @@ export async function proposeConversationTemplate(input: {
     const current = () =>
       !linked.controller.signal.aborted &&
       admission.current() &&
-      authority.current();
-    unwatch = authority.watch(() => {
+      owner.current();
+    unwatch = owner.watch(() => {
       ownerChanged = true;
       linked.controller.abort();
     });
@@ -100,7 +99,7 @@ export async function proposeConversationTemplate(input: {
           isDurablyCurrent: async () => {
             const stillOwned =
               current() &&
-              (await authority.recheck(linked.controller.signal)) &&
+              (await owner.recheck(linked.controller.signal)) &&
               current();
             if (!stillOwned && !linked.controller.signal.aborted)
               ownerChanged = true;
@@ -170,7 +169,7 @@ export async function proposeConversationTemplate(input: {
         prelude.combinedOpening,
       );
       if (!result || !current()) return;
-      const verified = await authority.recheck(linked.controller.signal);
+      const verified = await owner.recheck(linked.controller.signal);
       if (current() && !verified) ownerChanged = true;
       if (current() && verified) return result;
     };
@@ -190,7 +189,7 @@ export async function proposeConversationTemplate(input: {
       ...(prelude.localActionOnly && !result?.urgent
         ? { localActionOnly: true }
         : {}),
-      ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
+      ...(ownerChanged || !owner.current() ? { ownerChanged: true } : {}),
     };
   } catch {
     return {
@@ -199,7 +198,7 @@ export async function proposeConversationTemplate(input: {
       intent: undefined,
       ...(prelude.combinedOpening &&
         prelude.spent && { combinedOpening: true, openingRecipient }),
-      ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
+      ...(ownerChanged || !owner.current() ? { ownerChanged: true } : {}),
     };
   } finally {
     stopWaiting?.();

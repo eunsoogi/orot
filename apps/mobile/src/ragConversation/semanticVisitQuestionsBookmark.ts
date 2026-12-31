@@ -1,4 +1,4 @@
-import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
+import { bindSentRequestProtection } from '../encounterReview/localEncounterProtection';
 import { conversationExecutionNative } from './conversationExecutionNative';
 import type { ConversationSessions } from './conversationSessions';
 import { displayedVisitQuestionsBookmarkTarget } from './visitQuestionsBookmarkTarget';
@@ -27,7 +27,7 @@ export type BoundVisitQuestionsBookmark = Readonly<{
 
 /** Capture a pre-send device-only Visit link admission. A lock ends only the
  * step of the save that it interrupts, never a save that waits: each step
- * proves the protected data and the foreground again. */
+ * proves the protected data again. */
 export function prepareSemanticVisitQuestionsBookmark(
   store: ConversationSessions,
   sessionId: number,
@@ -89,7 +89,7 @@ export function prepareSemanticVisitQuestionsBookmark(
           const started = locks;
           const intact = () => sameTarget() && locks === started;
           // The native generation changes with every lock, so it is bound per step.
-          const generationCheck = bindLocalProtectedDataGeneration();
+          const generationCheck = bindSentRequestProtection();
           return {
             intact,
             async confirm() {

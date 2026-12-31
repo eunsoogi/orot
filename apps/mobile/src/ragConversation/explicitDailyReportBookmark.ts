@@ -27,12 +27,10 @@ type DailyTarget = Readonly<{
 }>;
 
 /** The conversation the request was typed in, while it can still be saved from.
- * Whether the app is in front does not matter here. */
-function selectedSession({ store, id }: ReportBookmarkOwner) {
-  const { sessions, activeId } = store.getSnapshot();
-  const session = sessions.find(row => row.id === id);
-  return id === activeId &&
-    session &&
+ * Which screen or app is in front does not matter here. */
+function savableSession({ store, id }: ReportBookmarkOwner) {
+  const session = store.getSnapshot().sessions.find(row => row.id === id);
+  return session &&
     !session.quarantined &&
     !session.restoring &&
     !session.modelSelectionPending &&
@@ -45,12 +43,13 @@ function selectedSession({ store, id }: ReportBookmarkOwner) {
 /** A new request starts only from the conversation in front. */
 export function currentReportBookmarkOwner(owner: ReportBookmarkOwner) {
   return AppState.currentState === 'active' &&
+    owner.store.getSnapshot().activeId === owner.id &&
     (!owner.current || owner.current())
-    ? selectedSession(owner)
+    ? savableSession(owner)
     : undefined;
 }
 
-function candidates(session: NonNullable<ReturnType<typeof selectedSession>>) {
+function candidates(session: NonNullable<ReturnType<typeof savableSession>>) {
   const targets = new Map<string, DailyTarget>();
   for (const { row } of visibleSavedHistoryDisplay(session) ?? []) {
     if (row.kind === 'answer' && !row.partial && row.dailyReport)
@@ -111,9 +110,9 @@ export function handleExplicitDailyReportBookmark(
     store,
     sessionId: id,
     current: owner.current,
-    // Leaving or locking the app changes neither the question on screen nor
-    // the report the person chose, so it never retires the request.
-    parkDisplay: () => true,
+    // Another screen or app changes neither the request nor the report the
+    // person chose, so it never retires the request.
+    sent: true,
   });
   const save = async (target: {
     readonly artifactId: string;
@@ -121,7 +120,7 @@ export function handleExplicitDailyReportBookmark(
     readonly runId?: string;
   }) => {
     const current = () => {
-      const active = selectedSession(owner);
+      const active = savableSession(owner);
       const now = store.savedReportLease(id);
       return Boolean(
         capture.current() &&

@@ -174,8 +174,7 @@ export function createConversationSummaryIntegration(input: {
           originalObserver?.expectedConversationModel?.isCurrent?.() ===
             false ||
           proposed?.ownerChanged ||
-          (proposed?.intent !== undefined &&
-            !(owner?.routing ?? owner)?.current())
+          (proposed?.intent !== undefined && !owner?.current())
         )
           return { status: 'failure', kind: 'cancelled' } as const;
         const compared = await proposed?.runPattern?.();
