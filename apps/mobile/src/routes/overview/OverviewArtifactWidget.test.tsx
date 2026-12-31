@@ -16,6 +16,10 @@ import {
   theme,
 } from '../../nextVisitQuestions/testSupport/fixtures';
 
+// Exercise fast settlement independently of wall-clock host speed.
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
 test.each([
   ['visit-questions', '진료 질문 만들기'],
   ['daily-report', '일일 요약 만들기'],
