@@ -75,7 +75,7 @@ describe.each(visitModelKinds)('%s', model => {
           );
           expect(valid.filter(Boolean)).toHaveLength(changed ? 1 : 2);
           if (changed) {
-            await visitCard.failedGeneration(true);
+            await visitCard.failedGeneration(true, 'answerUnverified');
             expect(screen.queryByText(generated)).toBeNull();
             expect(screen.queryByText(other)).toBeNull();
           } else {

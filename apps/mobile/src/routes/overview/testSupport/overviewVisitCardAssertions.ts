@@ -38,11 +38,14 @@ export const visitCard = {
   },
   async failedGeneration(
     hasSaved: boolean,
-    cause?: 'answerUnverified' | 'recordsUnread',
+    cause?: 'answerUnverified' | 'recordsUnread' | 'staleEvidence',
   ) {
-    const message = cause
-      ? t(`overview.widget.visit.${cause}`)
-      : t('ragConversation.unavailable');
+    const message =
+      cause === 'staleEvidence'
+        ? t('ragConversation.failureStaleEvidence')
+        : cause
+          ? t(`overview.widget.visit.${cause}`)
+          : t('ragConversation.unavailable');
     expect(await card().findByText(message)).toBeVisible();
     const saved = card().queryByTestId('overview-saved-visit-questions');
     if (hasSaved) expect(saved).toBeVisible();
