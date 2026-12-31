@@ -10,6 +10,7 @@ import {
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import type { createConversationSessions } from '../../ragConversation/conversationSessions';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene';
 import { expectVisitAfterRestart } from './testSupport/overviewVisitRestart';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
@@ -53,6 +54,21 @@ function expectInConversation(
   ]);
 }
 
+/** One change of the cited night. A deletion is announced as the app does. */
+const changes = {
+  added: (f: Fixture) => addNight(f),
+  edited: (f: Fixture) =>
+    f.records.put('health_observation', {
+      ...f.observation,
+      endedAt: '2026-10-01T03:00:00Z',
+      value: { kind: 'text', text: '4' },
+    }),
+  async deleted(f: Fixture) {
+    await f.records.delete('health_observation', f.observation.id);
+    notifyLocalSourceDeleted('healthkit', new Set([f.observation.id]));
+  },
+};
+
 describe.each(visitModelKinds)('%s', model => {
   // Every model reads the bounded 30-day window ahead of the first model call,
   // so a change before generation invalidates only the previously saved question.
@@ -93,9 +109,14 @@ describe.each(visitModelKinds)('%s', model => {
     },
   );
 
-  test.each([true, false])(
-    'shows a new question whose own records changed (saved question: %s)',
-    async savedQuestion => {
+  test.each([
+    ['added', true],
+    ['added', false],
+    ['edited', false],
+    ['deleted', true],
+  ] as const)(
+    'shows and keeps a new question whose own record was %s right after the answer (saved question: %s)',
+    async (change, savedQuestion) => {
       let before: unknown;
       await pressCreateVisitQuestions({
         model,
@@ -106,13 +127,20 @@ describe.each(visitModelKinds)('%s', model => {
         },
         // The saved question cites the same night; it counts for the new one.
         async afterAnswer(f) {
-          await addNight(f);
+          await changes[change](f);
           if (savedQuestion) await expectSavedEvidenceChanged(f);
         },
-        async afterCreate({ f }) {
+        async afterCreate(scene) {
+          const { f, storage } = scene;
           await visitCard.generated(generated);
           expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
           expect(await f.records.list('visit_question')).toEqual(before);
+          expect(await storage.listCompletionIdentities()).toHaveLength(1);
+          if (change !== 'added')
+            await expectVisitAfterRestart(scene, {
+              home: savedQuestion ? [f.question.questionText] : [],
+              conversation: [generated],
+            });
         },
       });
     },

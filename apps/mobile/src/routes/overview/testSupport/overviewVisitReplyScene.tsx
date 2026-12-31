@@ -19,6 +19,7 @@ import { createConversationSessionRetention } from '../../../ragConversation/con
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import type { RagConversationOutcome } from '../../../ragConversation/outcome';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { subscribeLocalSourceDeletion } from '../../../storage/localDataClearEvents';
 import { visitReplyCard } from './overviewVisitReplyCard';
 import { installExecutionPhases } from './syntheticExecutionPhases';
 import {
@@ -190,6 +191,10 @@ export async function pressCreateVisitQuestions(input: {
         captureConversationToolSources(event, registry, storage, sessionId),
     }),
   });
+  // As the app connects its conversation store.
+  const stopDeletions = subscribeLocalSourceDeletion(
+    store.refreshAfterSourceDeletion,
+  );
   const services = {
     resolveSource: registry.resolve.bind(registry),
     registerVisitQuestionSource,
@@ -202,6 +207,7 @@ export async function pressCreateVisitQuestions(input: {
     if (!mounted) return;
     mounted = false;
     await view.unmount();
+    stopDeletions();
     store.dispose();
   };
   try {
