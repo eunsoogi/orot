@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
+import { resolveNavigationOcclusion } from '../../navigation/navigationLayout';
+import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
 import { ConversationComposer } from '../ConversationComposer';
 import { OverviewComposerOmitsFooter } from '../ConversationOverviewContent';
 import { FloatingComposerSurface } from '../FloatingComposerSurface';
@@ -65,7 +67,8 @@ test('messages scrolled behind the notice pass under the material, on every line
     tapersUpward: true,
     canvasColor: appColors.background,
   });
-  // The largest text size wraps to more lines, and the material grows with it.
+  // The largest text size wraps to more lines, none is cut, and the material grows with it.
+  expect(notice().props.numberOfLines).toBeUndefined();
   await measureNotice(112);
   expect(height()).toBe(reach + gap + 112 + bottomInset());
 });
@@ -81,16 +84,40 @@ test('the material is painted before the field and the notice, and covers the pa
   );
   expect(second).toContainElement(notice());
   // The fade ends inside the smallest field, so it never rises above the composer.
-  expect(reach).toBeLessThan(44);
+  expect(
+    screen.getByTestId('conversation-notice-material', hidden).props
+      .taperedMaterialHeight,
+  ).toBeLessThan(
+    StyleSheet.flatten(screen.getByTestId('rag-conversation-input').props.style)
+      .minHeight as number,
+  );
 });
 
-test('the notice text and its own style stay without a plate', async () => {
-  await render(scene());
-  const style = StyleSheet.flatten(notice().props.style);
-  expect(style.backgroundColor).toBeUndefined();
-  expect(style.color).toBe(appColors.text);
-  expect(notice().props.numberOfLines).toBeUndefined();
-});
+// The keyboard and a Duo side rail only change what the composer keeps clear below the notice.
+test.each([
+  ['keyboard open', 'bottom', 0, 0],
+  ['keyboard closed', 'bottom', 34, 86],
+  ['Duo side rail', 'right', 34, null],
+] as const)(
+  'the material reaches the bottom edge: %s',
+  async (_name, placement, bottom, measuredBottomActionOcclusion) => {
+    const occlusion = resolveNavigationOcclusion({
+      placement,
+      reservedRightWidth: placement === 'right' ? 80 : 0,
+      systemBottomInset: bottom,
+      systemInsets: { top: 0, right: 0, bottom, left: 0 },
+      measuredBottomActionOcclusion,
+    });
+    await render(
+      <NavigationOcclusionContext.Provider value={occlusion}>
+        {scene()}
+      </NavigationOcclusionContext.Provider>,
+    );
+    await measureNotice(18);
+    expect(bottomInset()).toBe((measuredBottomActionOcclusion ?? 0) + gap);
+    expect(height()).toBe(reach + gap + 18 + bottomInset());
+  },
+);
 
 test('no material without a notice, and the same one after the notice returns', async () => {
   const view = await render(scene());

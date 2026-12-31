@@ -3,7 +3,8 @@ import UIKit
 /// The backing of the notice below the message field, with the shipping material
 /// and taper through Mac Catalyst. The transcript is synthetic: a blue question
 /// bubble with white strokes, an answer bubble with text-colored strokes, and
-/// nothing. System compositing on iOS stays with the UI test.
+/// nothing. The pixels are those of the app-rendered blur; for the system blur the
+/// check reads its declared radius, because UIKit composites it outside the app.
 extension TitleBlurMaterialHostRegression {
     /// Points above the bottom edge: the notice's lines and what is around them,
     /// as `ComposerNotice` and `FloatingComposerSurface` lay them out.
@@ -85,6 +86,7 @@ extension TitleBlurMaterialHostRegression {
         root.addSubview(message)
         let surface = noticeSurface(notice, canvas: canvas, in: root)
         useBlur(surface)
+        checkSystemBlurRadius(surface)
         unrecognize(surface)
         guard let blurred = fallback(surface), let image = pixels(blurred), let mask = surface.mask?.layer as? CAGradientLayer else {
             preconditionFailure("\(notice.name) \(name): no material")
@@ -119,6 +121,17 @@ extension TitleBlurMaterialHostRegression {
             precondition(worstDelta(image, from: canvas) <= 1, "\(notice.name) \(name): a strip in another color")
         }
         print("notice \(notice.name), \(name): contrast \(lowest) (bare \(bare)), letters \(letters)")
+    }
+
+    /// Where UIKit's own blur draws, it spreads strokes at least as far as the measured one.
+    @MainActor
+    static func checkSystemBlurRadius(_ surface: ComposerGlassSurfaceView) {
+        surface.layoutIfNeeded()
+        guard fallback(surface) == nil else { return }
+        let radii = drawing(surface).flatMap { $0.filters ?? [] }.map { $0 as AnyObject }
+            .filter { TitleBlurRecipe.isBlurFilter(named: $0.value(forKey: "name") as? String) }
+            .compactMap { ($0.value(forKey: "inputRadius") as? NSNumber)?.doubleValue }
+        precondition(!radii.isEmpty && radii.allSatisfy { $0 >= TitleBlurRecipe.fallbackBlurRadius }, "the system blur is weaker: \(radii)")
     }
 
     /// Reduce Transparency: solid from the field's bottom edge down, nothing above it.
