@@ -45,6 +45,10 @@ if [[ "$is_mobile_shard" == true && -n "${OROT_JEST_CACHE_DIR:-}" ]]; then
   command+=("--cacheDirectory=$OROT_JEST_CACHE_DIR")
 fi
 
+if [[ "$is_mobile_shard" == true ]]; then
+  command=(scripts/ci/with-memory-watch.sh "${command[@]}")
+fi
+
 log_path="$artifact_dir/unit-test.log"
 if [[ "$is_mobile_shard" == true && "${OROT_MOBILE_TEST_MAP_COLLECT:-0}" == "1" ]]; then
   export OROT_MOBILE_TEST_MAP_DIR="$PWD/$artifact_dir/test-map"
