@@ -11,7 +11,7 @@ import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocal
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { readSavedLocalMemoryDatabase } from '../savedLocalMemories';
-import { processStatementMemoryJobs } from '../userStatementMemoryProcessing';
+import { processAsEarlier } from '../testSupport/earlierStatementCopies';
 
 test('the stock saved Memory list reveals Delete and confirms exact authored deletion', async () => {
   jest.replaceProperty(Platform, 'OS', 'android');
@@ -46,7 +46,7 @@ test('the stock saved Memory list reveals Delete and confirms exact authored del
           texts.map(() => new Float32Array([1, 0])),
       },
     });
-    await processStatementMemoryJobs(db, engine);
+    await processAsEarlier(db, engine);
     await engine.close();
 
     jest.mocked(conversationExecutionNative).mockReturnValue({

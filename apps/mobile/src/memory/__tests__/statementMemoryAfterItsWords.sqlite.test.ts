@@ -11,10 +11,8 @@ import {
   storedMemories,
 } from '../../storage/testSupport/memoriesOverSources';
 import { openMemory } from '../../storage/testSupport/memoryMadeFromRecord';
-import {
-  enqueueExistingHistoryMemories,
-  processStatementMemoryJobs,
-} from '../userStatementMemoryProcessing';
+import { enqueueExistingHistoryMemories } from '../userStatementMemoryProcessing';
+import { processAsEarlier } from '../testSupport/earlierStatementCopies';
 
 jest.mock('../../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),
@@ -42,7 +40,7 @@ async function world(db: SqlDatabase, ...sessions: string[]) {
     engine: await openMemory(db),
     async drain() {
       await enqueueExistingHistoryMemories(db);
-      await processStatementMemoryJobs(db, w.engine);
+      await processAsEarlier(db, w.engine);
     },
     /** How many memories AI reads, and how each one is listed. */
     async state() {

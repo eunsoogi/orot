@@ -9,10 +9,8 @@ import {
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import {
-  enqueueExistingHistoryMemories,
-  processStatementMemoryJobs,
-} from '../userStatementMemoryProcessing';
+import { enqueueExistingHistoryMemories } from '../userStatementMemoryProcessing';
+import { processAsEarlier } from '../testSupport/earlierStatementCopies';
 
 test.each(['manual_history', 'conversation_user_statement'] as const)(
   'binds the stored %s source date to its original',
@@ -63,7 +61,7 @@ test.each(['manual_history', 'conversation_user_statement'] as const)(
           sources: [],
         });
       }
-      await processStatementMemoryJobs(database, memory);
+      await processAsEarlier(database, memory);
       const saved = await storage.listRecords();
       expect(saved).toHaveLength(1);
       const [record] = saved;

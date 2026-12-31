@@ -17,10 +17,8 @@ import { earlierConversationNote } from '../../storage/testSupport/earlierConver
 import { setupHeardCallAnswers } from '../../storage/heardCallAnswerStore';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { date } from '../../storage/testSupport/conversationHistoryDisplayFixture';
-import {
-  enqueueExistingHistoryMemories,
-  processStatementMemoryJobs,
-} from '../userStatementMemoryProcessing';
+import { enqueueExistingHistoryMemories } from '../userStatementMemoryProcessing';
+import { processAsEarlier } from './earlierStatementCopies';
 import { seedSavedReports } from './savedReportLinks';
 import { savedMemoryWords as words } from './savedMemoryWords';
 import { savedVisitQuestionFixture } from './savedVisitQuestionFixture';
@@ -140,7 +138,7 @@ export async function everySavedMemoryKind() {
       );
       // The two steps of the app's own background job.
       await enqueueExistingHistoryMemories(database);
-      expect(await processStatementMemoryJobs(database, memory)).toEqual({
+      expect(await processAsEarlier(database, memory)).toEqual({
         failed: 0,
       });
       await memory.close();

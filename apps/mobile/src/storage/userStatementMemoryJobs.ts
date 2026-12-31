@@ -1,19 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
-import type { ConversationArtifact } from './conversationArtifactTypes';
-import { conversationStatementMemory } from '../memory/userStatementMemory';
 
-/** Queue only source identities in the answer's own transaction, not a second text copy. */
-export async function enqueueStatementMemory(
-  sql: SqlExecutor,
-  value: ConversationArtifact,
-) {
-  if (!conversationStatementMemory(value)) return;
-  await ensureStatementMemoryJobs(sql);
-  await sql.execute(
-    "INSERT OR IGNORE INTO user_statement_memory_jobs (source_kind, source_id) VALUES ('conversation_user_statement', ?)",
-    [value.id],
-  );
-}
 export async function ensureStatementMemoryJobs(sql: SqlExecutor) {
   await sql.execute(
     'CREATE TABLE IF NOT EXISTS user_statement_memory_jobs (source_kind TEXT NOT NULL, source_id TEXT NOT NULL, PRIMARY KEY (source_kind, source_id))',

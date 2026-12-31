@@ -3,10 +3,8 @@ import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { providerVisiblePersistedMemory } from '../../memory/providerVisibleMemory';
-import {
-  enqueueExistingHistoryMemories,
-  processStatementMemoryJobs,
-} from '../../memory/userStatementMemoryProcessing';
+import { enqueueExistingHistoryMemories } from '../../memory/userStatementMemoryProcessing';
+import { processAsEarlier } from '../../memory/testSupport/earlierStatementCopies';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { applyConversationChanges } from '../../storage/conversationChanges';
@@ -114,7 +112,7 @@ export async function savedConversationNotes() {
       });
       try {
         await enqueueExistingHistoryMemories(database);
-        return await processStatementMemoryJobs(database, memory);
+        return await processAsEarlier(database, memory);
       } finally {
         await memory.close();
       }
