@@ -22,7 +22,7 @@ import { registerOverviewNativeSceneFixture } from './testSupport/overviewNative
 registerOverviewNativeSceneFixture();
 
 test.each(['before-commit', 'after-commit'] as const)(
-  'real route retirement fences a held same-turn save %s without losing a durable commit',
+  'leaving the route during a held same-turn save %s keeps the one save',
   async boundary => {
     const fixture = await healthContextFixture();
     const priorAppState = AppState.currentState;
@@ -101,8 +101,8 @@ test.each(['before-commit', 'after-commit'] as const)(
       await waitFor(() => expect(row()?.retryingSave).toBe(false));
       const { items } = await storage.list('selected');
       expect({ aborted, ids: items.map(item => item.id) }).toEqual({
-        aborted: true,
-        ids: boundary === 'after-commit' ? [original] : [],
+        aborted: false,
+        ids: [original],
       });
       expect(
         row()?.messages.some(
@@ -110,7 +110,7 @@ test.each(['before-commit', 'after-commit'] as const)(
             message.role === 'assistant' &&
             message.committedPossibilityCreatedAt !== undefined,
         ),
-      ).toBe(false);
+      ).toBe(true);
       expect(generate).toHaveBeenCalledTimes(1);
       expect(append).toHaveBeenCalledTimes(2);
     } finally {
