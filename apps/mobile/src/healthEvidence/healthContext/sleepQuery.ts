@@ -4,6 +4,7 @@ import {
   captureObservationMembers,
   overviewObservationMemberSql,
 } from '../overviewObservationMembers';
+import { healthObservationIntervals } from './healthContextCoveringIndexes';
 import { sleepCalendarConnector } from './sleepIntervalCalendarSql';
 import {
   healthContextCalendarParameter,
@@ -41,6 +42,7 @@ export async function readHealthSleepContext(
     dataAvailableThrough,
     captureMembers,
     scopedIds,
+    captureMembers ? await healthObservationIntervals(executor) : undefined,
   );
   const result = await executor.execute(
     `SELECT * FROM (
@@ -161,6 +163,7 @@ export function sleepContextSelection(
   dataAvailableThrough?: string,
   captureMembers = false,
   scopedIds = false,
+  observations = 'health_observations r',
 ) {
   if (!days.length) throw new RangeError('Invalid sleep context days.');
   const parameters: SqlValue[] = [
@@ -193,7 +196,7 @@ export function sleepContextSelection(
           WHEN '4' THEN 'asleepDeep' WHEN 'asleepDeep' THEN 'asleepDeep'
           WHEN '5' THEN 'asleepREM' WHEN 'asleepREM' THEN 'asleepREM'
           ELSE 'unsupported' END AS stage${captureMembers ? `, ${overviewObservationMemberSql} AS source_member` : scopedIds ? ', r.id AS source_member' : ''}
-      FROM health_observations r
+      FROM ${observations}
       WHERE json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis', 'allergy', 'procedure')
         AND json_extract(r.payload_json, '$.concept') IN ('HKCategoryTypeIdentifierSleepAnalysis', 'sleep')
         AND ${currentEvidenceCondition('health_observation')}

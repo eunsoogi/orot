@@ -54,7 +54,7 @@ final class NavigationRootGlassBar: UIVisualEffectView {
     }
 
     func render(_ actions: [NavigationActionDescriptor], animated: Bool, onAction: @escaping (String, UIButton) -> Void) {
-        let compositionChanged = descriptors.map(\.id) != actions.map(\.id)
+        let (compositionChanged, tabChanged) = (descriptors.map(\.id) != actions.map(\.id), descriptors.selectedID != actions.selectedID)
         descriptors = actions
         if compositionChanged {
             for arrangedSubview in stack.arrangedSubviews {
@@ -94,7 +94,7 @@ final class NavigationRootGlassBar: UIVisualEffectView {
         }
         // Resolve target geometry but preserve the presentation frame when rapid taps interrupt a move.
         stack.layoutIfNeeded()
-        moveIndicator(animated: animated && !compositionChanged)
+        moveIndicator(animated: animated && tabChanged && !compositionChanged)
         // React Native may deliver actions before Auto Layout resolves the new button frames.
         setNeedsLayout()
     }
@@ -161,7 +161,7 @@ final class NavigationRootGlassBar: UIVisualEffectView {
     }
 
     override func willMove(toWindow nextWindow: UIWindow?) {
-        if nextWindow == nil, let window, NavigationSelectionHistory.last.object(forKey: window)?.id == descriptors.first(where: \.selected)?.id {
+        if nextWindow == nil, let window, NavigationSelectionHistory.last.object(forKey: window)?.id == descriptors.selectedID {
             NavigationSelectionHistory.last.object(forKey: window)?.capture(indicator, vertical: usesVerticalLayout)
         }
         super.willMove(toWindow: nextWindow)
@@ -177,8 +177,8 @@ final class NavigationRootGlassBar: UIVisualEffectView {
             resumeFrame = previous.origin(fallback: origin, vertical: usesVerticalLayout)
         }
         previousWindowSelection = nil
-        if let window, let selected = descriptors.first(where: \.selected) {
-            NavigationSelectionHistory.last.setObject(NavigationSelectionHistory(id: selected.id), forKey: window)
+        if let window, let id = descriptors.selectedID {
+            NavigationSelectionHistory.last.setObject(NavigationSelectionHistory(id: id), forKey: window)
         }
         indicator.move(to: frame, animated: animated || resumeFrame != nil, vertical: usesVerticalLayout, origin: resumeFrame)
     }

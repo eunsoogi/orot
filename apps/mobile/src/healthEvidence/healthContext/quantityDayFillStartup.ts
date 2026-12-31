@@ -1,24 +1,39 @@
 import { AppState } from 'react-native';
+import type { SqlDatabase } from '@orot/storage';
+import { firstDisplayAnswered } from '../../appEntry/coldOverviewTrace';
 import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { subscribeExplicitHealthDataRefresh } from '../../healthkit/explicitHealthDataRefresh';
 import { subscribeHealthKitSyncProgress } from '../../healthkit/syncProgress';
 import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
+import { ensureStepEndIndex } from './stepEndIndex';
 
 /** Use the existing protected owner after first display. Never start HealthKit
  * access or make the tool wait for this optional background work. */
-async function fillCurrentDatabase(active: () => boolean) {
-  const [
-    { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase },
-    { fillHealthQuantityDayTotals },
-  ] = await Promise.all([
-    import('../../storage/secureDatabase'),
-    import('./quantityDayFill'),
-  ]);
+async function onCurrentDatabase(
+  active: () => boolean,
+  work: (database: SqlDatabase, active: () => boolean) => Promise<unknown>,
+) {
+  const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
+    await import('../../storage/secureDatabase');
   if (!active()) return;
   const database = await openLocalAgentMemoryDatabase();
-  await fillHealthQuantityDayTotals(database, {
-    active: () => active() && isCurrentLocalAgentMemoryDatabase(database),
-  });
+  await work(
+    database,
+    () => active() && isCurrentLocalAgentMemoryDatabase(database),
+  );
+}
+
+async function fillCurrentDatabase(active: () => boolean) {
+  const { fillHealthQuantityDayTotals } = await import('./quantityDayFill');
+  await onCurrentDatabase(active, (database, current) =>
+    fillHealthQuantityDayTotals(database, { active: current }),
+  );
+}
+
+/** Only later starts gain from the index, so this start is usable first. */
+export async function indexStepEnds(active: () => boolean) {
+  await firstDisplayAnswered();
+  await onCurrentDatabase(active, ensureStepEndIndex);
 }
 
 /** Coalesce foreground and import events, but remember a refresh during a

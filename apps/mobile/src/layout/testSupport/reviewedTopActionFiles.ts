@@ -171,6 +171,7 @@ export const glassAreas: Record<string, readonly string[]> = {
     'layout/TitleBlurSurface.tsx',
     'ragConversation/ComposerGlassBackground.tsx',
     'ragConversation/ConversationAttachmentChooserModal.tsx',
+    'ragConversation/FloatingComposerSurface.tsx',
     'routes/overview/OverviewWidgetInsertionMarker.tsx',
   ],
   TitleBlurSurface: [

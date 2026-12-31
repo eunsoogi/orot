@@ -3,6 +3,7 @@ import type { StartupOverviewLoan } from '../../storage/startupOverviewProjectio
 import type { OverviewProjectionPublication } from '../../storage/overviewReadContinuity';
 import { observeOverviewReturnRead } from './overviewReturnReadDiagnostics';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
+import type { StoredFirstDisplay } from './storedFirstDisplay';
 import { deviceTimeZone } from '../../i18n/civilTime';
 
 type Prepare = (
@@ -25,7 +26,23 @@ function localWindowKey(date: Date) {
  * its exact query clock and the normal publish path; no later tab can reuse it. */
 export function createStartupOverviewHandoff() {
   let task: Task | undefined;
+  let stored: StoredFirstDisplay | undefined;
+  const readers = new Set<() => void>();
   return {
+    /** What the parts beside the charts draw until their own read answers. */
+    stored: {
+      get: () => stored,
+      subscribe(reader: () => void) {
+        readers.add(reader);
+        return () => {
+          readers.delete(reader);
+        };
+      },
+      offer(next: StoredFirstDisplay) {
+        stored = next;
+        readers.forEach(reader => reader());
+      },
+    },
     prepare(read: Prepare) {
       if (task) return;
       const now = new Date();
