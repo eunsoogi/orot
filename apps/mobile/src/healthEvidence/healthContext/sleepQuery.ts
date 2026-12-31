@@ -1,3 +1,5 @@
+import type { ScopedHealthMembers } from './scopedHealthMembers';
+import { scopedPhysicalColumns } from './scopedHealthMembers';
 import {
   captureObservationMembers,
   overviewObservationMemberSql,
@@ -25,6 +27,7 @@ export async function readHealthSleepContext(
   signal?: AbortSignal,
   dataAvailableThrough?: string,
   captureMembers = false,
+  scoped?: ScopedHealthMembers,
 ): Promise<{
   days: readonly HealthSleepDay[];
   unsupportedCategories: boolean;
@@ -32,45 +35,16 @@ export async function readHealthSleepContext(
 }> {
   if (!days.length) throw new RangeError('Invalid sleep context days.');
   if (signal?.aborted) throw new Error('Health context was cancelled.');
-  const parameters: SqlValue[] = [
-    healthContextCalendarParameter(days, 'instant'),
-  ];
-  parameters.push(
-    localQueryTimestampKey(days.at(-1)!.toExclusive),
-    localQueryTimestampKey(days[0]!.fromInclusive),
-  );
-  const ingestion = localQueryTimestampKeyExpression('r.ingested_at');
-  const ingestionFilter = dataAvailableThrough ? `AND ${ingestion} <= ?` : '';
-  if (dataAvailableThrough)
-    parameters.push(localQueryTimestampKey(dataAvailableThrough));
-  const fromKey = localQueryTimestampKeyExpression('r.effective_at');
-  const toKey = localQueryTimestampKeyExpression(
-    "json_extract(r.payload_json, '$.endedAt')",
+  const scopedIds = scoped !== undefined && !captureMembers;
+  const { selection, parameters } = sleepContextSelection(
+    days,
+    dataAvailableThrough,
+    captureMembers,
+    scopedIds,
   );
   const result = await executor.execute(
     `SELECT * FROM (
-    WITH RECURSIVE calendar(date, from_at, to_at) AS (${healthContextCalendarSql}),
-    days AS MATERIALIZED (
-      SELECT date, julianday(from_at) AS from_at, julianday(to_at) AS to_at,
-        row_number() OVER (ORDER BY julianday(from_at)) AS day_index FROM calendar
-    ), observations AS MATERIALIZED (
-      SELECT julianday(r.effective_at) AS start,
-        julianday(json_extract(r.payload_json, '$.endedAt')) AS finish,
-        CASE json_extract(r.payload_json, '$.value.text')
-          WHEN '0' THEN 'inBed' WHEN 'inBed' THEN 'inBed'
-          WHEN '1' THEN 'asleepUnspecified' WHEN 'asleepUnspecified' THEN 'asleepUnspecified'
-          WHEN '2' THEN 'awake' WHEN 'awake' THEN 'awake'
-          WHEN '3' THEN 'asleepCore' WHEN 'asleepCore' THEN 'asleepCore'
-          WHEN '4' THEN 'asleepDeep' WHEN 'asleepDeep' THEN 'asleepDeep'
-          WHEN '5' THEN 'asleepREM' WHEN 'asleepREM' THEN 'asleepREM'
-          ELSE 'unsupported' END AS stage${captureMembers ? `, ${overviewObservationMemberSql} AS source_member` : ''}
-      FROM health_observations r
-      WHERE json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis', 'allergy', 'procedure')
-        AND json_extract(r.payload_json, '$.concept') IN ('HKCategoryTypeIdentifierSleepAnalysis', 'sleep')
-        AND ${currentEvidenceCondition('health_observation')}
-        AND ${fromKey} < ? AND ${toKey} > ?
-        ${ingestionFilter}
-    ), ${sleepCalendarConnector(days, captureMembers)}, intervals AS (
+    ${selection}, intervals AS (
       SELECT date, start, finish, stage FROM samples WHERE finish > start
       UNION ALL SELECT date, start, finish, 'all_asleep' AS stage FROM samples
         WHERE stage IN ('asleepUnspecified', 'asleepCore', 'asleepDeep', 'asleepREM') AND finish > start
@@ -106,6 +80,16 @@ export async function readHealthSleepContext(
     parameters,
   );
   if (signal?.aborted) throw new Error('Health context was cancelled.');
+  if (scopedIds)
+    await scoped!.read(
+      executor,
+      'sleep',
+      'health_observation',
+      `${selection} SELECT ${scopedPhysicalColumns} FROM health_observations r
+       JOIN (SELECT DISTINCT source_member FROM samples WHERE finish > start) admitted
+         ON admitted.source_member = r.id ORDER BY r.id`,
+      parameters,
+    );
   const byDay = new Map<
     string,
     {
@@ -169,4 +153,52 @@ export async function readHealthSleepContext(
     unsupportedCategories,
     ...(awakeConflict ? { awakeConflict: true } : {}),
   };
+}
+
+/** Exact stock clipped day candidate relation for the live member witness. */
+export function sleepContextSelection(
+  days: readonly HealthContextDay[],
+  dataAvailableThrough?: string,
+  captureMembers = false,
+  scopedIds = false,
+) {
+  if (!days.length) throw new RangeError('Invalid sleep context days.');
+  const parameters: SqlValue[] = [
+    healthContextCalendarParameter(days, 'instant'),
+  ];
+  parameters.push(
+    localQueryTimestampKey(days.at(-1)!.toExclusive),
+    localQueryTimestampKey(days[0]!.fromInclusive),
+  );
+  const ingestion = localQueryTimestampKeyExpression('r.ingested_at');
+  const ingestionFilter = dataAvailableThrough ? `AND ${ingestion} <= ?` : '';
+  if (dataAvailableThrough)
+    parameters.push(localQueryTimestampKey(dataAvailableThrough));
+  const fromKey = localQueryTimestampKeyExpression('r.effective_at');
+  const toKey = localQueryTimestampKeyExpression(
+    "json_extract(r.payload_json, '$.endedAt')",
+  );
+  const selection = `WITH RECURSIVE calendar(date, from_at, to_at) AS (${healthContextCalendarSql}),
+    days AS MATERIALIZED (
+      SELECT date, julianday(from_at) AS from_at, julianday(to_at) AS to_at,
+        row_number() OVER (ORDER BY julianday(from_at)) AS day_index FROM calendar
+    ), observations AS MATERIALIZED (
+      SELECT julianday(r.effective_at) AS start,
+        julianday(json_extract(r.payload_json, '$.endedAt')) AS finish,
+        CASE json_extract(r.payload_json, '$.value.text')
+          WHEN '0' THEN 'inBed' WHEN 'inBed' THEN 'inBed'
+          WHEN '1' THEN 'asleepUnspecified' WHEN 'asleepUnspecified' THEN 'asleepUnspecified'
+          WHEN '2' THEN 'awake' WHEN 'awake' THEN 'awake'
+          WHEN '3' THEN 'asleepCore' WHEN 'asleepCore' THEN 'asleepCore'
+          WHEN '4' THEN 'asleepDeep' WHEN 'asleepDeep' THEN 'asleepDeep'
+          WHEN '5' THEN 'asleepREM' WHEN 'asleepREM' THEN 'asleepREM'
+          ELSE 'unsupported' END AS stage${captureMembers ? `, ${overviewObservationMemberSql} AS source_member` : scopedIds ? ', r.id AS source_member' : ''}
+      FROM health_observations r
+      WHERE json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis', 'allergy', 'procedure')
+        AND json_extract(r.payload_json, '$.concept') IN ('HKCategoryTypeIdentifierSleepAnalysis', 'sleep')
+        AND ${currentEvidenceCondition('health_observation')}
+        AND ${fromKey} < ? AND ${toKey} > ?
+        ${ingestionFilter}
+    ), ${sleepCalendarConnector(days, captureMembers || scopedIds)}`;
+  return { selection, parameters };
 }

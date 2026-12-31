@@ -17,6 +17,7 @@ import { lockedPhone } from '../testSupport/lockedPhone';
 import { startSourceReaders } from '../testSupport/lockedSourceReaders';
 import { seedVisitSources } from '../testSupport/lockedVisitSources';
 import { syntheticFileModel } from '../testSupport/selectedFileTurnModels';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.mock('../../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -36,11 +37,7 @@ afterEach(() => jest.restoreAllMocks());
 
 /** Verify non-lock read failures show unavailable + retry, never missing/changed,
  * and recover on both retry and fresh press across on-device and cloud models. */
-test.each(
-  models.flatMap(model =>
-    (['photo', 'meal'] as const).map(kind => [kind, model] as const),
-  ),
-)(
+test.each(pairRows(['photo', 'meal'] as const, models))(
   'a failed %s read on a visit question shows unavailable with retry and recovers: %s',
   (kind, modelKind) =>
     withReopenableDatabase(async ({ filename, disconnect }) => {

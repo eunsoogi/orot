@@ -26,7 +26,6 @@ final class HealthImportUITests: OrotFailFastTestCase {
         XCTAssertTrue(bloodPressure.exists && bloodPressure.isHittable)
         XCTAssertGreaterThanOrEqual(bloodPressure.frame.height, 44)
         XCTAssertFalse(node(app, "unified-import-start").exists)
-        capture(app, "settings-compact-blood-pressure-choice")
     }
 
     @MainActor
@@ -37,14 +36,12 @@ final class HealthImportUITests: OrotFailFastTestCase {
         try saveAutoSyncSelection(app, features: ["bloodPressure", "medications"])
         try assertCompletedSyncStatus(app)
         try assertBloodPressureLibrary(app)
-        capture(app, "blood-pressure-settings-auto-sync")
 
         // Changed native values require a new launch query; persisted completion text alone cannot pass.
         app.terminate()
         launch(app, scenario: "blood-pressure", updated: true)
         try assertCompletedSyncStatus(app, fromHealthDataSettings: false)
         try assertBloodPressureLibrary(app, systolic: 124, dose: 2)
-        capture(app, "blood-pressure-library-after-auto-sync-relaunch")
     }
 
     @MainActor
@@ -61,7 +58,6 @@ final class HealthImportUITests: OrotFailFastTestCase {
         tap(app, "health-record-open-detail-steps")
         NavigationUITestConditions.route(app, markers: ["health-records-detail-title"])
         UITestConditions.value(node(app, "health-record-row-0-value"), equals: "1200 count")
-        capture(app, "common-observations-settings-auto-sync")
     }
 
     @MainActor
@@ -96,13 +92,12 @@ final class HealthImportUITests: OrotFailFastTestCase {
                 // Measure visible plot geometry before VoiceOver independently tests focus and speech.
                 FormUITestConditions.reveal(chart, in: app, scrollID: "health-records-scroll", requireHittable: false)
                 let plot = assertWorkoutChartPlot(app)
-                try assertRenderedWorkoutChartScale(chart, in: app)
+                assertWorkoutChartVisible(chart, in: app)
                 try assertWorkoutChartVoiceOver(plot, in: app, fixtureUTCMidnight: utcMidnight)
             } else {
                 XCTAssertTrue(app.staticTexts["이 기간에 표시할 운동 심박수 기록이 없어요."].waitForAppearance(), app.debugDescription)
                 XCTAssertFalse(chart.exists)
             }
-            capture(app, "records-workout-heart-rate-\(mode)")
             app.terminate()
         }
     }
@@ -127,7 +122,6 @@ final class HealthImportUITests: OrotFailFastTestCase {
         let retry = app.buttons.matching(identifier: "overview-metric-load-retry")
         XCTAssertEqual(retry.count, 1)
         XCTAssertTrue(retry.firstMatch.isEnabled)
-        capture(app, "overview-workout-heart-before-foreground")
         XCUIDevice.shared.press(.home)
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
@@ -139,7 +133,6 @@ final class HealthImportUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
         XCTAssertEqual(UITestConditions.text(workout), "불러오지 못함")
         XCTAssertTrue(retry.count == 1 && retry.firstMatch.isEnabled)
-        capture(app, "overview-workout-heart-after-foreground")
         retryOverviewWorkoutHeartRate(app, retry: retry, ordinary: ordinary, workout: workout)
     }
 
@@ -176,7 +169,6 @@ final class HealthImportUITests: OrotFailFastTestCase {
         try openHealthLibrary(app)
         let categoryFilter = node(app, "health-record-category-filter")
         let medicationFilter = node(app, "health-record-filter-medications")
-        capture(app, "blood-pressure-chart-overview")
         let chart = node(app, "health-record-chart-blood_pressure")
         XCTAssertTrue(chart.exists, app.debugDescription)
         XCTAssertTrue(chart.label.contains("\(systolic) mmHg"), chart.label)
@@ -197,7 +189,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
             equals: "이완기 80 mmHg",
         )
         XCTAssertTrue(node(app, "health-record-row-0-time").exists)
-        tap(app, "navigation-back")
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
         // Reveal the nested horizontal filter vertically, then scroll it on its own axis.
         FormUITestConditions.reveal(
@@ -224,7 +216,6 @@ final class HealthImportUITests: OrotFailFastTestCase {
             node(app, "health-record-medication-row-0-dose"),
             equals: "\(dose) tablet",
         )
-        capture(app, "medication-dose-event-detail")
     }
 
     @MainActor

@@ -1,3 +1,4 @@
+import { searchToolStatus } from './coveragePolicy';
 import { serializedReferenceKey, validateEvidenceBatch } from './evidence';
 import type { EvidenceBatch } from './contracts';
 import { executionLimit } from './executionLimits';
@@ -21,10 +22,13 @@ function checkedNativeHistory<T>(
   state: WorkflowState,
   raw: unknown,
   last: unknown,
+  purpose: 'progress' | 'completed_conversation_read' = 'progress',
 ): { seen?: Set<string>; last?: string; lastToolId?: string } | undefined {
   if (raw === undefined && last === undefined) return {};
   if (
-    !context.options.task.nativeEvidenceProgress ||
+    (purpose === 'progress'
+      ? !context.options.task.nativeEvidenceProgress
+      : !context.options.conversationReply) ||
     (last !== undefined && typeof last !== 'string')
   )
     return;
@@ -67,7 +71,11 @@ function checkedNativeHistory<T>(
         : row,
     );
     const batch: EvidenceBatch = { items, coverage, conflicts: p[3] };
-    if (validateEvidenceBatch(batch, scope, state.budget)) return;
+    if (
+      validateEvidenceBatch(batch, scope, state.budget) ||
+      (purpose === 'completed_conversation_read' && searchToolStatus(batch) !== 'completed')
+    )
+      return;
     if (entry === last) lastToolId = tool.id;
   }
   return { seen: new Set(entries), last, lastToolId };
@@ -81,6 +89,9 @@ export async function preparePrivateOperationContext<TResult>(
 ): Promise<boolean> {
   const journal = context.options.operationJournal;
   if (!journal) return true;
+  // A live-only graph still owns its current private context. Never serialize it as a
+  // recoverable prefix, and never use it to reconstruct a drained invocation.
+  if ((await journal.refreshRecovery?.()) === false) return !state.awaitingAuthorization;
   const operationId = `${operationKey}:context`;
   const binding = JSON.parse(
     JSON.stringify({
@@ -111,6 +122,10 @@ export async function preparePrivateOperationContext<TResult>(
         checkedNativeObservations: [...context.checkedNativeObservations].sort(),
       }),
       ...(context.finalizeAfterUnchangedRead && { finalizeAfterUnchangedRead: true }),
+      ...(context.completedConversationRead && {
+        completedConversationRead: context.completedConversationRead,
+      }),
+      ...(context.finalizeForConversationSize && { finalizeForConversationSize: true }),
     });
     if (utf8ByteLength(input) > executionLimit(state.budget, 'maxPayloadBytes')) return false;
     return (
@@ -137,6 +152,18 @@ export async function preparePrivateOperationContext<TResult>(
         decoded.nativeArgumentCorrectionUsed !== true) ||
       (decoded.declaredResultsSettled !== undefined && decoded.declaredResultsSettled !== true) ||
       (decoded.extraReplyRequestUsed !== undefined && decoded.extraReplyRequestUsed !== true) ||
+      (decoded.completedConversationRead !== undefined &&
+        (typeof decoded.completedConversationRead !== 'string' ||
+          !checkedNativeHistory(
+            context,
+            state,
+            [decoded.completedConversationRead],
+            decoded.completedConversationRead,
+            'completed_conversation_read',
+          ))) ||
+      (decoded.finalizeForConversationSize !== undefined &&
+        (decoded.finalizeForConversationSize !== true ||
+          decoded.completedConversationRead === undefined)) ||
       canonicalJson(decoded.binding) !== canonicalJson(binding) ||
       canonicalJson(saved.evidenceReferences) !== canonicalJson(state.evidenceReferences)
     )
@@ -195,6 +222,8 @@ export async function preparePrivateOperationContext<TResult>(
     context.checkedNativeObservations = progress.seen;
     context.lastCheckedNativeObservation = progress.last;
     context.finalizeAfterUnchangedRead = decoded.finalizeAfterUnchangedRead;
+    context.completedConversationRead = decoded.completedConversationRead;
+    context.finalizeForConversationSize = decoded.finalizeForConversationSize;
     context.nativeToolMessages = messages;
     context.pendingNativeToolCallId = decoded.pendingCallId;
     context.declaredResults = declaredResultTurn({

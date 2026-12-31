@@ -1,3 +1,5 @@
+import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
+import { stableEvidenceReference } from './stableEvidenceReference';
 import { prepareConversationContinuation } from './prepareConversationContinuation';
 import type { ConversationColdReconstruction } from '../../storage/conversationContinuationCapture';
 import { createEvidenceRefusal } from './evidenceRefusal';
@@ -60,6 +62,15 @@ export function liveRagConversationCapture(
               ? 2
               : 1,
           remoteDialogue: saved.history.remoteDialogue,
+          ...(input.options.conversationHistorySizing &&
+          saved.history.remoteDialogue
+            ? {
+                measuredDialogue: true,
+                priorDialogueSummary: saved.history.priorDialogueSummary,
+                priorDialogueNoticeOmitted:
+                  saved.history.noticeOmitted ?? saved.history.omitted,
+              }
+            : {}),
           ...(saved.history.historicalDialogueParents
             ? {
                 historicalDialogueParents:
@@ -96,7 +107,7 @@ export async function prepareLiveRagContinuation(
   state: Omit<
     Parameters<typeof liveRagConversationCapture>[0],
     'sessionId' | 'origin'
-  >,
+  > & { scopedRun?: ScopedHealthRun },
   completion: Parameters<typeof liveRagConversationCapture>[1],
 ) {
   const continuation = await prepareConversationContinuation(
@@ -116,6 +127,28 @@ export async function prepareLiveRagContinuation(
   const { persisted } = continuation;
   return {
     ...continuation,
+    ...(state.scopedRun && {
+      liveScopedAuthority: {
+        async capture(
+          identity: import('@orot/agent-runtime').WorkflowOperationIdentity,
+          tx: import('@orot/storage').SqlExecutor,
+        ) {
+          const run = state.scopedRun!;
+          const current = async (
+            borrowed: import('@orot/storage').SqlExecutor,
+          ) =>
+            run.current() &&
+            !state.signal.aborted &&
+            identity.evidenceReferences.every(
+              reference =>
+                reference.sourceKind === 'external_medical' ||
+                run.coversAlias(stableEvidenceReference(reference)),
+            ) &&
+            (await run.proveReadPrefix(borrowed));
+          return (await current(tx)) ? { current } : undefined;
+        },
+      },
+    }),
     evidenceRefusal: createEvidenceRefusal(
       state.registry,
       async () => (await persisted.sourcesChanged?.()) ?? false,

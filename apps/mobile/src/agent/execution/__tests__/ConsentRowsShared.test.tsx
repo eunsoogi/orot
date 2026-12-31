@@ -7,6 +7,10 @@ import InferenceDisclosureSheet from '../InferenceDisclosureSheet';
 import { tallestConsent } from '../testSupport/tallestConsent';
 import { UnifiedConsentManagementSection } from '../UnifiedConsentManagementSection';
 
+jest.mock('../../../storage/storedTransferConsent', () => ({
+  transferConsentStored: async () => false,
+  subscribeTransferConsents: () => () => {},
+}));
 jest.mock('../overseasTransferSelection', () => ({
   overseasTransferSelected: async () => false,
 }));
@@ -64,6 +68,7 @@ test('the sheet and the settings draw a consent with the group of the ordinary r
       ),
     );
   const onSheet = row('inference-disclosure-overseas-transfer');
+  const transferOnSheet = row('inference-disclosure-transfer');
   const caption = style(screen.getByTestId('inference-disclosure-caption'));
   await sheet.unmount();
 
@@ -71,12 +76,13 @@ test('the sheet and the settings draw a consent with the group of the ordinary r
     .spyOn(unifiedConsentChoicesStore, 'read')
     .mockResolvedValue({ overseasTransfer: false });
   await render(
-    <UnifiedConsentManagementSection onOpenOverseasNotice={jest.fn()} />,
+    <UnifiedConsentManagementSection
+      onOpenOverseasNotice={jest.fn()}
+      onOpenTransferNotice={jest.fn()}
+    />,
   );
-  expect(group('unified-consent-rows')).toEqual({
-    ...permissions,
-    dividers: [],
-  });
+  expect(group('unified-consent-rows')).toEqual(items);
+  expect(row('unified-consent-transfer')).toBe(transferOnSheet);
   expect(row('unified-consent-overseas-transfer')).toBe(onSheet);
   expect(style(screen.getByTestId('unified-consent-caption'))).toEqual(caption);
 });

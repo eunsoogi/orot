@@ -43,7 +43,7 @@ export const coldRunCapture =
     return {
       ...(await factory.capture(batches)),
       completion: {
-        ...completion,
+        ...(factory.currentCompletion?.() ?? completion),
         localRetrievalFailed:
           completion.localRetrievalFailed || localRetrievalFailed(),
       } as unknown as JsonObject,

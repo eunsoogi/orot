@@ -15,14 +15,21 @@ export function conversationPreparedActionCapture(
     original?: MultiAgentWorkflowOptions<unknown>;
     attempt: number;
     submittedInput: unknown;
+    recoverySourceEpoch?: number;
     evidenceBatches?: readonly EvidenceBatch[];
   },
   capture?: ConversationContinuationCapture,
+  recoverable?: () => Promise<boolean | undefined>,
 ) {
   return async (checkpoint: MultiAgentCheckpointState, signal: AbortSignal) => {
     // The first version only stages a fresh durable prepareAction checkpoint.
     // Existing approval-wait continuation keeps its prior safe-boundary contract.
-    if (!capture || checkpoint.awaitingAuthorization) return;
+    if (
+      !capture ||
+      checkpoint.awaitingAuthorization ||
+      (await recoverable?.()) === false
+    )
+      return;
     const current = read();
     if (!current.original || signal.aborted)
       throw new Error('Action owner unavailable.');
@@ -35,11 +42,7 @@ export function conversationPreparedActionCapture(
       checkpoint.phase !== 'local_action' ||
       checkpoint.pendingOperation?.kind !== 'tool' ||
       checkpoint.terminal ||
-      Object.entries(checkpoint).some(
-        ([key, value]) =>
-          stableJson(tuple.checkpoint.channel_values[key] ?? null) !==
-          stableJson(value ?? null),
-      )
+      !checkpointValuesMatch(checkpoint, tuple.checkpoint.channel_values)
     )
       throw new Error('Prepared action checkpoint changed.');
     await capture({
@@ -49,6 +52,7 @@ export function conversationPreparedActionCapture(
       checkpointId: tuple.checkpoint.id,
       attempt: current.attempt,
       submittedInput: current.submittedInput,
+      recoverySourceEpoch: current.recoverySourceEpoch,
       evidenceBatches: current.evidenceBatches,
     });
   };
@@ -75,4 +79,15 @@ export async function latestConversationCheckpoint(
   const tuple = await checkpointer.getTuple(config);
   if (!tuple) throw new Error('Durable workflow checkpoint unavailable.');
   return tuple;
+}
+
+/** Compare the declared checkpoint values to the original graph checkpoint bytes. */
+export function checkpointValuesMatch(
+  checkpoint: MultiAgentCheckpointState,
+  values: Record<string, unknown>,
+) {
+  return Object.entries(checkpoint).every(
+    ([key, value]) =>
+      stableJson(values[key] ?? null) === stableJson(value ?? null),
+  );
 }

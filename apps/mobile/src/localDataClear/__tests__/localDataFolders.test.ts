@@ -49,9 +49,11 @@ const folderOwners: Record<
   // Test and measurement helpers that never run for a person.
   'AppointmentReminderDiagnosticTrace.swift': { kept: 'Test runs only.' },
   'BackupMigrationProbeSupport.swift': { kept: 'Test runs only.' },
-  'HealthScrollCapture.swift': { kept: 'Test runs only.' },
   'MedicalDocumentPickerTestFixtures.swift': { kept: 'Test runs only.' },
   'NativeCacheFixtureSetup.mm': { kept: 'Test runs only.' },
+  'OwnedDietDayPhotoFixture.swift': {
+    kept: 'Simulator test runs only; synthetic transport receipt in Caches.',
+  },
   'RecordingMeteringProbeFile.swift': { kept: 'Test runs only.' },
   'SelectedEncounterDeviceFixture.swift': { kept: 'Test runs only.' },
   'TestFixtureCommand.swift': { kept: 'Test runs only.' },

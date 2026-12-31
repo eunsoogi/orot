@@ -15,7 +15,6 @@ final class SummaryAndLiteratureUITests: OrotFailFastTestCase {
         defer { restore(original, app: app) }
         for dark in [false, true] {
             try select(dark, app: app, original: &original)
-            let suffix = dark ? "dark" : "light"
             node(app, "summary-visual-literature").tap()
             XCTAssertTrue(UITestConditions.exists(node(app, "external-medical-evidence-screen")))
             // Pre-search guidance stays in the page without a blank detail viewport.
@@ -36,7 +35,6 @@ final class SummaryAndLiteratureUITests: OrotFailFastTestCase {
             }
             let title = app.staticTexts["합성 문헌: 활동과 수면 기록 해석"]
             XCTAssertTrue(UITestConditions.exists(title))
-            capture(app, "literature-result-\(suffix)")
 
             // Selection updates provenance below the list in the same scrolling page.
             let secondResult = node(app, "external-evidence-publication-MED-SYNTHETIC-SECOND")
@@ -67,22 +65,18 @@ final class SummaryAndLiteratureUITests: OrotFailFastTestCase {
                 node(app, "external-evidence-search").tap()
                 let message = marker.isEmpty ? app.staticTexts["외부 자료를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요."] : node(app, marker)
                 XCTAssertTrue(UITestConditions.exists(message))
-                capture(app, "literature-\(value)-\(suffix)")
             }
             query(app, "recovered synthetic")
             node(app, "external-evidence-search").tap()
             XCTAssertTrue(UITestConditions.exists(title))
-            capture(app, "literature-recovered-\(suffix)")
             query(app, "pending synthetic")
             node(app, "external-evidence-search").tap()
             XCTAssertTrue(UITestConditions.exists(node(app, "external-evidence-loading")))
-            capture(app, "literature-loading-\(suffix)")
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             XCTAssertTrue(UITestConditions.exists(node(app, "summary-visual-picker")))
             node(app, "summary-visual-literature").tap()
             XCTAssertFalse(node(app, "external-evidence-loading").exists)
             XCTAssertFalse(title.exists)
-            capture(app, "literature-cancelled-\(suffix)")
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         }
         // Compare the same supplied title before and after a fresh large-text launch.
@@ -113,7 +107,6 @@ final class SummaryAndLiteratureUITests: OrotFailFastTestCase {
         XCTAssertLessThanOrEqual(open.frame.maxY, search.frame.minY - 16)
         XCTAssertTrue(open.isHittable)
         XCTAssertGreaterThanOrEqual(open.frame.height, 44)
-        capture(app, "literature-long-content-large-text")
         open.tap()
         XCTAssertTrue(UITestConditions.exists(node(app, "synthetic-article-opened")))
     }
@@ -155,10 +148,5 @@ final class SummaryAndLiteratureUITests: OrotFailFastTestCase {
     @MainActor
     private func node(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         UITestConditions.element(app, id)
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        RecordingFixtureUITestConditions.capture(app, name, testCase: self)
     }
 }

@@ -71,8 +71,10 @@ final class ConversationComposerDockUITests: OrotFailFastTestCase {
         }
         // Continuous conversation replaced manual session selection; earlier turns stay in this transcript.
         for question in questions {
-            let body = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label == %@", "conversation-message-body", question)).firstMatch
-            XCTAssertTrue(UITestConditions.exists(body))
+            // The question's words belong to its user bubble; the body container inside it has no spoken name.
+            let bubble = app.descendants(matching: .any).matching(identifier: "conversation-user-message")
+                .containing(NSPredicate(format: "label == %@", question)).firstMatch
+            XCTAssertTrue(UITestConditions.exists(bubble), "Missing earlier question: \(question)")
         }
         XCTAssertFalse(UITestConditions.element(app, "rag-conversation-sessions-toggle").exists)
         XCTAssertFalse(UITestConditions.element(app, "rag-conversation-new-session").exists)
@@ -121,16 +123,8 @@ final class ConversationComposerDockUITests: OrotFailFastTestCase {
             captureOriginal: { originalAppearance = $0 },
         )
         assertComposerGlassMatchesField(in: app)
-        let lightCapture = XCTAttachment(screenshot: app.screenshot())
-        lightCapture.name = "conversation-composer-glass-light"
-        lightCapture.lifetime = .keepAlways
-        add(lightCapture)
         _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
         assertComposerGlassMatchesField(in: app)
-        let darkCapture = XCTAttachment(screenshot: app.screenshot())
-        darkCapture.name = "conversation-composer-glass-dark"
-        darkCapture.lifetime = .keepAlways
-        add(darkCapture)
         let baselineHeight = UITestConditions.element(app, "rag-conversation-composer-field").frame.height
         input.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForAppearance())

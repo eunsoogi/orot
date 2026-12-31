@@ -1,6 +1,5 @@
 import { useRef } from 'react';
 import { View, type HostInstance } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   apiKeyNoticeLine,
   ApiKeyVendorNotices,
@@ -16,6 +15,7 @@ import {
 } from '../../layout/MeasuredModalRail';
 import { PageHeading } from '../../layout/PageHeading';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
+import { useModalRailContentInset } from '../../layout/useModalRailContentInset';
 import type { RailPreservingFullscreenPresentation } from '../../layout/useRailPreservingModal';
 import { FullTextModal } from '../../privacy/FullTextModal';
 import { overseasTransferNotice } from '../../privacy/privacyNotices';
@@ -48,7 +48,6 @@ export default function InferenceDisclosureModalPanel({
   cancelLabel,
   presentation,
 }: InferenceDisclosureModalPanelProps) {
-  const insets = useSafeAreaInsets();
   const stacked = useStackedConsentRows();
   const details = {
     transfer: useRef<HostInstance>(null),
@@ -64,11 +63,7 @@ export default function InferenceDisclosureModalPanel({
       allowEscape: false,
     },
   );
-  // The safe area already keeps the column off its own inset; add only what the
-  // measured rail needs beyond it, so the scroll view itself still reaches the edge.
-  const railGap = rail
-    ? Math.max(rail.rail.laneWidth - insets[rail.rail.side], 0)
-    : 0;
+  const railInset = useModalRailContentInset(rail);
   const { reading, unsaved } = choice.ticks;
   const closeFullText = () => choice.open();
 
@@ -86,13 +81,7 @@ export default function InferenceDisclosureModalPanel({
           scrollable
           scrollTestID="inference-disclosure-content"
         >
-          <View
-            style={
-              rail?.rail.side === 'left'
-                ? { paddingLeft: railGap }
-                : { paddingRight: railGap }
-            }
-          >
+          <View style={railInset}>
             <View style={styles.column} testID="inference-disclosure-column">
               <PageHeading testID="inference-disclosure-title">
                 {t('medicalAppointments.inferenceDisclosure.title')}
@@ -170,12 +159,10 @@ export default function InferenceDisclosureModalPanel({
           id="inference-disclosure"
           onClose={closeFullText}
           returnFocus={details.transfer}
+          title={content.itemTitle}
           visible={reading === 'transfer'}
         >
-          <InferenceDisclosureFullText
-            content={content}
-            title={content.itemTitle}
-          />
+          <InferenceDisclosureFullText content={content} />
         </FullTextModal>
         <PrivacyNoticeModal
           document={overseasTransferNotice}

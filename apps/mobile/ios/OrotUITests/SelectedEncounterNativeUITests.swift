@@ -57,7 +57,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         try verifyCandidates(app)
         try checkWidths(app, expected: ["9": [8, 1]])
         try tap(app, "encounter-deny")
-        try tap(app, "navigation-back")
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
 
         try openDetail(app, source: base + ":65")
         guard RecordingFixtureUITestConditions.startSavedAnalysis(app) else { return }
@@ -107,7 +107,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
             }
         }
         XCTAssertEqual(locators, ["text_range": 2, "audio_time_range": 2])
-        try tap(app, "navigation-back")
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         try openDetail(app, source: base + ":65")
         let analysisMenu = app.buttons["recording-analysis-menu"]
         XCTAssertTrue(UITestConditions.exists(analysisMenu) && analysisMenu.isEnabled)

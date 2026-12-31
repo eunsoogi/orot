@@ -1,6 +1,7 @@
 // Daily Summary source links name cited imported documents for display only.
 // Synthetic data only.
 import type { EvidenceReference } from '@orot/agent-runtime';
+import { createDailyReportIdentity } from '@orot/domain';
 import { medicalDocumentLabel } from '../../../generatedReports/medicalDocumentReportDisplay';
 import { dailyReportDocumentCitationLabels } from '../dailyReportDocumentCitationLabels';
 import { dailyReportCitationPresentation } from '../dailyReportCitationPresentation';
@@ -11,6 +12,7 @@ import {
 } from '../../../medicalDocuments/medicalDocumentImportRecords';
 import { syntheticCheckupDocument } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 
+const identity = createDailyReportIdentity('2035-01-01', 'Asia/Seoul');
 const IMPORTED = '2035-01-01T06:00:00.000Z';
 const document = syntheticCheckupDocument(
   undefined,
@@ -141,7 +143,7 @@ test('an aborted read gives no labels', async () => {
 });
 
 test('the saved report source presentation carries the labels only when a document is cited', async () => {
-  const report = { observations: [], supportedContext: [] };
+  const report = { identity, observations: [], supportedContext: [] };
   const withDocument = registry([
     { source: 'source_record', kind: 'source_record', record: undated },
     { source: 'health_observation', kind: 'health_observation', record: {} },
@@ -192,7 +194,7 @@ test('the source presentation gives nothing when it is cancelled while reading d
   });
   expect(
     await dailyReportCitationPresentation(
-      { observations: [], supportedContext: [] },
+      { identity, observations: [], supportedContext: [] },
       sources,
       fake,
       controller.signal,

@@ -1,6 +1,10 @@
 import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
+import {
+  observePatternSourceSheet,
+  patternSourceSheetId as sheetId,
+} from './testSupport/healthPatternSourceSheetFixture';
 import { presentSavedHealthPattern } from './healthPatternResultPresentation';
 import {
   ownedPatternScreenFixture,
@@ -16,12 +20,11 @@ jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   }),
 }));
 
-const sheetId = 'conversation-personal-source-sheet';
-
 test.each(['daily', 'weekdays', 'dense'] as const)(
   'every %s result opens its records in the pushed source sheet and reopens from the saved list',
   async records => {
     const f = ownedPatternScreenFixture();
+    const sourceSheet = observePatternSourceSheet();
     try {
       await f.mount(records, 2, 'pushed-route');
       const count = rows().length;
@@ -42,17 +45,13 @@ test.each(['daily', 'weekdays', 'dense'] as const)(
         const calls = f.generate.mock.calls.length;
         // A second visit is a new gesture with its own proof.
         for (let visit = 0; visit < 2; visit++) {
-          await fireEvent.press(screen.getByTestId('health-pattern-source-0'));
-          expect(await screen.findByTestId(sheetId)).toBeVisible();
-          await fireEvent(
-            screen.getByTestId('ai-feature-source-detail'),
-            'layout',
-          );
+          await sourceSheet.open(0);
           await waitFor(() =>
             expect(
               screen.queryByTestId('ai-feature-source-loading'),
             ).toBeNull(),
           );
+          expect(screen.getByTestId('ai-feature-source-content')).toBeVisible();
           expect(screen.queryByTestId('ai-feature-source-changed')).toBeNull();
           expect(
             screen.queryByTestId('ai-feature-source-unavailable'),
@@ -93,6 +92,7 @@ test.each(['daily', 'weekdays', 'dense'] as const)(
         expect(f.generate).toHaveBeenCalledTimes(calls);
       }
     } finally {
+      sourceSheet.restore();
       await f.close();
     }
   },

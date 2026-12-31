@@ -1,3 +1,5 @@
+import { admitConversationPreviewWriter } from './scopedCanonicalWriterIdentity';
+import { conversationPreviewBoundaryUpdateSql } from './scopedCanonicalWriterStatements';
 import { MAX_CONVERSATION_PREVIEW_LENGTH } from './conversationPreviewLimits';
 import {
   createConversationPreviewReader,
@@ -60,10 +62,16 @@ export function createConversationPreviewStorage(
         if (Number(row.preview_boundary) >= Number.MAX_SAFE_INTEGER)
           throw new Error('Conversation preview is unavailable.');
         boundary = Number(row.preview_boundary) + 1;
-        await tx.execute(
-          'UPDATE conversation_requests SET preview_boundary = ? WHERE id = ?',
-          [boundary, lease.requestId],
+        await admitConversationPreviewWriter(
+          tx,
+          lease,
+          Number(row.preview_boundary),
+          boundary,
         );
+        await tx.execute(conversationPreviewBoundaryUpdateSql, [
+          boundary,
+          lease.requestId,
+        ]);
         await tx.execute(
           'DELETE FROM conversation_request_previews WHERE request_id = ?',
           [lease.requestId],

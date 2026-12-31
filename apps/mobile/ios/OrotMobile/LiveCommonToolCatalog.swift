@@ -144,7 +144,7 @@ struct LiveCommonToolCatalog: Equatable {
         return self != .v3 || !Self.isRecordRead(name) || raw == Self.outsideConsentResult(name)
     }
 
-    private static func isRecordRead(_ name: String) -> Bool {
+    static func isRecordRead(_ name: String) -> Bool {
         reads.contains { $0["name"] as? String == name }
     }
 

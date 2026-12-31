@@ -58,9 +58,6 @@ test('an earlier saved summary is listed and reopens with its source, without a 
     );
     expect(source.status).toBe('available');
     expect(loadAppleOption).not.toHaveBeenCalled();
-    // Nothing on the services can make a new standalone summary or possibility.
-    expect(services).not.toHaveProperty('summarizeSymptoms');
-    expect(services).not.toHaveProperty('generateDiseaseHypotheses');
     expect(await rows()).toBe(stored);
   } finally {
     f.close();

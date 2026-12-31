@@ -19,6 +19,7 @@ import {
   recordViews,
   viewFixtures,
 } from '../testSupport/viewAnswerRecords';
+import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -26,9 +27,7 @@ const kinds: readonly FileTurnModel[] = [
   'on-device',
   'cloud without documents',
 ];
-const eachMark = kinds.flatMap(kind =>
-  deletionMarkTables.map(table => [table, kind] as const),
-);
+const eachMark = pairRows(deletionMarkTables, kinds);
 /** A reopened conversation first shows its newest ten answers. */
 const halves = {
   'first sources': recordViews.slice(0, 7),
@@ -102,13 +101,16 @@ const markViews = (
   );
 
 test.each(
-  eachMark.flatMap(([table, kind]) =>
-    (['first sources', 'other sources'] as const).flatMap(half =>
-      (['any kind', 'one kind'] as const).map(
-        mark => [half, mark, table, kind] as const,
+  pairRows(
+    deletionMarkTables.flatMap(table =>
+      (['first sources', 'other sources'] as const).flatMap(half =>
+        (['any kind', 'one kind'] as const).map(
+          mark => [half, mark, table] as const,
+        ),
       ),
     ),
-  ),
+    kinds,
+  ).map(([row, kind]) => [...row, kind] as const),
 )(
   'the %s of an answer are missing before and after a restart once marked as deleted, while their rows are still there: %s, %s, %s',
   async (half, mark, table, kind) => {
@@ -169,11 +171,14 @@ test.each(eachMark)(
 );
 
 test.each(
-  eachMark.flatMap(([table, kind]) =>
-    Object.entries(earlierResultViews).map(
-      ([view, { tool }]) => [view, table, kind, tool] as const,
+  pairRows(
+    deletionMarkTables.flatMap(table =>
+      Object.entries(earlierResultViews).map(
+        ([view, { tool }]) => [view, table, tool] as const,
+      ),
     ),
-  ),
+    kinds,
+  ).map(([[view, table, tool], kind]) => [view, table, kind, tool] as const),
 )(
   'an earlier AI result shows nothing before and after a restart once marked as removed: %s, %s, %s',
   async (view, table, kind, tool) => {

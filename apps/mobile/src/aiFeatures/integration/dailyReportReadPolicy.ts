@@ -140,11 +140,13 @@ export function dailyReadAt(
 export type DailyRead = NonNullable<ReturnType<typeof dailyReadAt>>;
 
 /** Rebuild from the fresh DB read. Never unfold a sensor group, expose raw IDs,
- * or use the model's index as a row offset. */
+ * or use the model's index as a row offset. The zone of the report day writes
+ * the same words as the initial facts, also after the device changed zones. */
 export async function projectDailyRead(
   read: DailyRead,
   fresh: DailyReportSnapshotResult,
   groups: Groups,
+  day: Pick<DailyReportCalendarWindow, 'identity'>,
   data: Pick<LocalEvidenceData, 'findIdentifiers'>,
   signal: AbortSignal,
   initialFactText?: string,
@@ -186,6 +188,7 @@ export async function projectDailyRead(
   const local = dailyReportSensorFacts(
     fresh.values,
     dailyReportPrimarySourceRecords(fresh),
+    day.identity.timeZone,
   );
   const fact = local.facts[index];
   const members = local.sourceIndexes[index];

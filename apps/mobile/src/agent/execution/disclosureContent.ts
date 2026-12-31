@@ -8,6 +8,7 @@ import {
 } from './disclosureGroups';
 import {
   disclosedModelName,
+  namesExternalModel,
   type SettingsDisclosureSummary,
 } from './settingsDisclosureSummary';
 
@@ -77,7 +78,7 @@ function targetedGroups(summary: SettingsDisclosureSummary) {
     const targets = summaryRecipients({ ...summary, paragraphs }).map(
       ({ name, model }) => (model ? `${name} ${model}` : name),
     );
-    return { ...group, title: `${group.title} · ${targets.join(', ')}` };
+    return { ...group, title: `${group.title}: ${targets.join(', ')}` };
   });
 }
 
@@ -105,9 +106,7 @@ export function summaryContent(
       });
     });
   return {
-    itemTitle: itemTitle(
-      summary.paragraphs.every(({ kind }) => kind === 'medical'),
-    ),
+    itemTitle: itemTitle(!namesExternalModel(summary)),
     addition: all.some(({ added }) => added?.length),
     // The page title already says this one.
     subtitle:

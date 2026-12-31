@@ -66,7 +66,8 @@ test('confirmed appointments participate in bounded report sources and correctio
       }),
     );
     expect(
-      dailyReportFacts(initial.values, initial.sourceSnapshot.records)[0]?.text,
+      dailyReportFacts(initial.values, initial.sourceSnapshot.records, 'UTC')[0]
+        ?.text,
     ).toContain('진료 일정: 예정');
     await repository.put('appointment', {
       ...appointment('past'),

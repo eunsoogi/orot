@@ -3,6 +3,7 @@ import '../../../test-support/mocks/focusedNavigator';
 import '../../../test-support/mocks/ownedLocalStorage';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { deferred } from '../../../test-support/deferred';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { syncCommonObservationChanges } from '../../healthkit/commonObservations/sync';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
@@ -16,10 +17,20 @@ import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorC
 import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
+import * as workoutChart from './overviewWorkoutChartDiscard';
+import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 
-test.each(['unmirrored', 'mirrored', 'aborted', 'rolled-back'] as const)(
+test.each([
+  'unmirrored',
+  'mirrored',
+  'aborted',
+  'rolled-back',
+  'unmirrored delayed native read',
+] as const)(
   'reconciles native Heart Rate deletion once on the same workout cohort (%s)',
-  async mode => {
+  async scenario => {
+    const delayed = scenario === 'unmirrored delayed native read';
+    const mode = delayed ? 'unmirrored' : scenario;
     const lane = await setup(openOpSqliteFileQueue());
     const db = await openLocalAgentMemoryDatabase();
     const repository = bindProtectedLocalRepositories(
@@ -62,9 +73,39 @@ test.each(['unmirrored', 'mirrored', 'aborted', 'rolled-back'] as const)(
         value: 'previous-anchor',
         updatedAt: now,
       });
+    let publication = deferred<OverviewHeartWorkoutSnapshot>();
+    const originalBind = workoutChart.bindWorkoutChartDiscard;
+    const observe = jest
+      .spyOn(workoutChart, 'bindWorkoutChartDiscard')
+      .mockImplementation(input =>
+        originalBind({
+          ...input,
+          publish(snapshot) {
+            input.publish(snapshot);
+            publication.resolve(snapshot);
+          },
+        }),
+      );
+    // The native read and real SQLite queue may legitimately outlast a text
+    // query's polling deadline. Wait for the actual current workout publisher,
+    // then flush its React update and assert the exact rendered value.
+    const waitForPublication = async () => {
+      await act(async () => {
+        const snapshot = await publication.promise;
+        expect(snapshot.workout.status).toBe('available');
+        expect(snapshot.snapshotCurrent?.()).toBe(true);
+      });
+    };
+    const held = delayed ? lane.holdNativeQuery() : undefined;
     const view = await render(<OverviewMetrics />);
+    // Reproduce a legal provider response beyond RNTL's former 1 s deadline.
+    // This timer controls only the synthetic provider; it is not a test wait.
+    const release = held
+      ? setTimeout(() => held.release(true), 1250)
+      : undefined;
     try {
-      expect(await screen.findByText('120 BPM')).toBeVisible();
+      await waitForPublication();
+      expect(screen.getByText('120 BPM')).toBeVisible();
       const native = lane.queryWorkoutPeriodHeartRate;
       expect(native).toHaveBeenCalledTimes(1);
       native.mockImplementationOnce(async request => ({
@@ -93,6 +134,7 @@ test.each(['unmirrored', 'mirrored', 'aborted', 'rolled-back'] as const)(
           await expect(sync(change)).rejects.toThrow('synthetic rollback');
         });
       } else {
+        publication = deferred<OverviewHeartWorkoutSnapshot>();
         await act(async () => {
           const committed = await sync(change);
           expect(committed).toMatchObject({
@@ -101,7 +143,8 @@ test.each(['unmirrored', 'mirrored', 'aborted', 'rolled-back'] as const)(
             cursorAdvanced: true,
           });
         });
-        expect(await screen.findByText('145 BPM')).toBeVisible();
+        await waitForPublication();
+        expect(screen.getByText('145 BPM')).toBeVisible();
         expect(native).toHaveBeenCalledTimes(2);
         expect(native.mock.calls[1]?.[0].workouts).toEqual(
           native.mock.calls[0]?.[0].workouts,
@@ -122,6 +165,9 @@ test.each(['unmirrored', 'mirrored', 'aborted', 'rolled-back'] as const)(
       expect(native).toHaveBeenCalledTimes(1);
       expect(screen.getByText('120 BPM')).toBeVisible();
     } finally {
+      clearTimeout(release);
+      held?.release(true);
+      observe.mockRestore();
       await view.unmount();
       AppState.currentState = previous;
       await lane.close();

@@ -20,7 +20,7 @@ extension NavigationGeometryUITestConditions {
                 }
             }
             try verifyRootSelection(app, tab: tab, testCase: testCase)
-            let measuredFrame = try captureBoundary(app, navigationID: "navigation-tab-\(tab)", name: "duo-root-\(tab)-boundary", testCase: testCase)
+            let measuredFrame = try captureBoundary(app, navigationID: "navigation-tab-\(tab)", testCase: testCase)
             if tab == "overview" {
                 homeFrame = measuredFrame
             }
@@ -92,7 +92,7 @@ extension NavigationGeometryUITestConditions {
         XCTAssertFalse(UITestConditions.element(app, "navigation-tab-records").exists)
         XCTAssertTrue(UITestConditions.element(app, "schedule-open-appointments").exists)
         XCTAssertTrue(UITestConditions.element(app, "open-medical-appointments").exists)
-        let scheduleFrame = try captureBoundary(app, navigationID: "navigation-back", name: "duo-schedule-section-boundary", testCase: testCase)
+        let scheduleFrame = try captureBoundary(app, navigationID: "navigation-back", testCase: testCase)
         assertSameRailCenter(rootFrame, contextualFrames: [scheduleFrame])
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["records-open-schedule", "records-title"])
@@ -154,7 +154,7 @@ extension NavigationUITestConditions {
     }
 
     static func tapNavigation(_ app: XCUIApplication, _ identifier: String) throws {
-        if identifier == "navigation-back", let edge = compactBackGestureRegion(app) {
+        if identifier == "navigation-back", case let .edgeSwipe(edge) = try backPresentation(app) {
             try performCompactBackSwipe(app, inside: edge)
             return
         }
@@ -167,6 +167,47 @@ extension NavigationUITestConditions {
                               dy: controlFrame.midY - toolbarFrame.minY)
         action.toolbar.coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()
     }
+
+    /// How the active route offers Back. The app decides this, so read what it shows rather than the device name.
+    enum BackPresentation {
+        /// An ordinary iPhone hides the discrete button and keeps the leading-edge swipe.
+        case edgeSwipe(XCUIElement)
+        case button(NavigationAction)
+
+        var action: NavigationAction? {
+            if case let .button(action) = self {
+                return action
+            }
+            return nil
+        }
+
+        /// The swipe region, or the measured toolbar that owns the button.
+        var surface: XCUIElement {
+            switch self {
+            case let .edgeSwipe(region): region
+            case let .button(action): action.toolbar
+            }
+        }
+    }
+
+    /// Fail when the route offers neither the active edge swipe nor a 44-point button, or offers both.
+    static func backPresentation(_ app: XCUIApplication) throws -> BackPresentation {
+        let button = app.buttons.matching(identifier: "navigation-back").firstMatch
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            compactBackGestureRegion(app) != nil || button.exists
+        }, object: nil)
+        guard UITestConditions.wait(for: [ready], on: [button]) == .completed else {
+            throw NSError(domain: "NavigationUITests", code: 8,
+                          userInfo: [NSLocalizedDescriptionKey: "The route offers neither edge-swipe Back nor a Back button; \(app.debugDescription)"])
+        }
+        guard let region = compactBackGestureRegion(app) else { return try .button(navigationAction(app, "navigation-back")) }
+        XCTAssertFalse(button.exists, app.debugDescription)
+        XCTAssertTrue(region.frame.intersects(app.frame), app.debugDescription)
+        return .edgeSwipe(region)
+    }
+
+    /// Records keeps its scroll offset, so large text can leave the title above the window. Its rows prove the same root.
+    static let recordsMarkers = ["records-title", "records-open-schedule", "records-open-generated-reports"]
 
     /// The app publishes this only on the active ordinary route with guarded Back and no discrete button.
     static func compactBackGestureRegion(_ app: XCUIApplication) -> XCUIElement? {

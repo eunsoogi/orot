@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
 import { INDEX_MODES } from '../../nutrition-reference/database.mjs';
 import { createNutritionReferenceSearch } from '../../../apps/mobile/src/nutritionReference/nutritionReferenceSearch.ts';
@@ -118,10 +116,21 @@ test('a database with an unknown schema version is refused before searching', as
   await assert.rejects(createNutritionReferenceSearch(executor), /unsupported schema version/);
 });
 
-test('the on-device search modules contain no network access', () => {
-  const directory = resolve(import.meta.dirname, '../../../apps/mobile/src/nutritionReference');
-  for (const file of readdirSync(directory).filter((name) => /\.tsx?$/.test(name))) {
-    const source = readFileSync(resolve(directory, file), 'utf8');
-    assert.doesNotMatch(source, /\bfetch\(|XMLHttpRequest|WebSocket|https?:\/\//, file);
+test('searching a food sends nothing off the device', async () => {
+  const send = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (request) => {
+    requests.push(String(request));
+    return new Response('{}');
+  };
+  try {
+    for (const indexMode of INDEX_MODES) {
+      const search = await openSearch(indexMode);
+      assert.notEqual((await search.search('김치')).length, 0);
+      assert.deepEqual(await search.search('기록에 없는 음식'), []);
+    }
+  } finally {
+    globalThis.fetch = send;
   }
+  assert.deepEqual(requests, []);
 });

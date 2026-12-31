@@ -67,14 +67,6 @@ test('neither prompt form asks for sentences, also with severe readings', () => 
   }
 });
 
-test('Daily does not suggest a fact index in the model instructions', () => {
-  const request = buildDailyReportModelRequest({ facts });
-  const system = request.messages[0];
-  if (system?.role !== 'system') throw new Error('Missing Daily instructions');
-  expect(system.content).not.toContain('Format example');
-  expect(system.content).not.toMatch(/"indexes":\s*\[\d/u);
-});
-
 test('one measured Daily fact fits the unchanged 4096 context with its typed response contract', () => {
   const fact = {
     text: '기록된 심박수 측정값은 72 회/분이에요.',

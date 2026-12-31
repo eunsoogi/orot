@@ -44,6 +44,7 @@ export function conversationMutationExecution(input: {
   observer?: RagConversationObserver;
   question: string;
   history: FreshConversationHistory;
+  currentHistory?: () => FreshConversationHistory;
   standingAuthoredNote?: boolean;
   visitQuestionsLinkAdmission?: CapturedVisitQuestionsLinkAdmission;
   remoteMemory?: boolean | ConversationEntryContext;
@@ -120,6 +121,7 @@ export function conversationMutationExecution(input: {
           observer,
           question,
           history,
+          currentHistory: input.currentHistory,
           runId,
         })
       : undefined;
@@ -150,6 +152,10 @@ export function conversationMutationExecution(input: {
           observer,
           question,
           admittedQuestions: history.priorTurns.map(turn => turn.question),
+          currentAdmittedQuestions:
+            input.currentHistory &&
+            (() =>
+              input.currentHistory!().priorTurns.map(turn => turn.question)),
           onCommitted: () => {
             historyCommitted = true;
           },

@@ -83,6 +83,8 @@ export type PromptCheckpointRead =
       readonly prefix: PromptPrefixWitness;
       /** Every eligible turn after the covered prefix, verbatim and in order. */
       readonly tail: readonly EligiblePromptTurn[];
+      /** Local full projection requested by the active measured route only. */
+      readonly fullSession?: readonly EligiblePromptTurn[];
     };
 
 export const MAX_PROMPT_CHECKPOINT_PAYLOAD_BYTES = 256 * 1024;
@@ -161,7 +163,7 @@ export function parsePromptPrefixEntries(
 }
 
 export function promptPrefixMatches(
-  turns: readonly EligiblePromptTurn[],
+  turns: readonly PromptPrefixEntry[],
   entries: readonly PromptPrefixEntry[],
 ) {
   return (

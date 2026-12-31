@@ -110,32 +110,50 @@ export function mainRunObservation(run, jobs) {
 }
 
 /**
+ * A newer push cancels an older run on purpose. With no shard failure there is nothing to compare, so
+ * only a later pass must heal it. Any other lost result stays a miss until a qualification names it.
+ */
+function endedByNewerPush(run, jobs, newestPush) {
+  return (
+    run.event === 'push' &&
+    run.conclusion === 'cancelled' &&
+    run.id < newestPush &&
+    jobs
+      .filter((job) => MAIN_JOB.test(job.name))
+      .every((job) => ['success', 'cancelled', 'skipped'].includes(job.conclusion))
+  );
+}
+
+/**
  * Walk back from main's newest run until no unread run could contradict what was read. Skipped jobs
  * never close such a gap. `complete` is false when the search ends before it can prove that.
  */
 export async function readMainHistory(evidence, { excludedRunId, auditing = false } = {}) {
   const history = { observations: [], states: [], unaudited: [], complete: false };
-  let unread = (await evidence.mainRuns()).filter((run) => run.id !== Number(excludedRunId));
+  const listed = await evidence.mainRuns();
+  const newestPush = Math.max(0, ...listed.filter((r) => r.event === 'push').map(({ id }) => id));
+  let unread = listed.filter((run) => run.id !== Number(excludedRunId));
   // An audit is recorded once and must not lose a miss, so it may read the whole list.
   const limit = auditing ? unread.length : MAX_RUNS_READ;
   let anchor = null;
   const contains = (newer, older) => older === newer || evidence.isAncestor(older, newer);
   const needed = () => unread.filter((run) => !anchor || mayContradict(run, anchor, contains));
   const read = async (run) => {
-    const observation = mainRunObservation(run, await evidence.jobs(run));
+    const jobs = await evidence.jobs(run);
+    const observation = mainRunObservation(run, jobs);
     const state = observation && (await evidence.artifact(run, HEALTH_ARTIFACT, 'health.json'));
-    return { run, observation, state };
+    return { run, observation, state, outdated: endedByNewerPush(run, jobs, newestPush) };
   };
   for (let count = 0; count < limit;) {
     const batch = needed().slice(0, Math.min(RUNS_READ_TOGETHER, limit - count));
     if (!batch.length) break;
     unread = unread.filter((run) => !batch.includes(run));
     count += batch.length;
-    for (const { run, observation, state } of await Promise.all(batch.map(read))) {
+    for (const { run, observation, state, outdated } of await Promise.all(batch.map(read))) {
       if (!observation) continue;
       history.observations.push(observation);
       if (state) history.states.push(state);
-      else if (observation.mobileFailed)
+      else if (observation.mobileFailed && !outdated)
         history.unaudited.push({ sha: run.head_sha, runId: run.id });
       // A record carries every miss that was visible when its run started. Selection needs a pass too.
       if (!anchor && state && (auditing || observation.conclusion === 'success'))

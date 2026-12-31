@@ -3,7 +3,10 @@ import '../testSupport/mockLiveToolConsent';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
-import { resetInferenceConsentReceipts } from '../../storage/inferenceConsentStorage';
+import {
+  resetInferenceConsentReceipts,
+  withdrawOverseasTransfer,
+} from '../../storage/inferenceConsentStorage';
 import { loadLiveResponsesSettings } from '../liveResponsesSettings';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 import {
@@ -21,9 +24,17 @@ jest.mock('../../agent/execution/overseasTransferSelection', () =>
 );
 afterEach(() => jest.restoreAllMocks());
 
-test.each(['gpt-6-sol', 'gpt-6-luna'] as const)(
-  'after a withdrawal for %s the settings say nothing and the next save asks for both consents once',
-  async backend => {
+const stored = ({ store }: ReturnType<typeof createVoicePresentationFixture>) =>
+  Promise.all([store.read('voice'), store.read('voice-responses')]);
+
+test.each([
+  ['external AI', 'gpt-6-sol'],
+  ['external AI', 'gpt-6-luna'],
+  ['overseas', 'gpt-6-sol'],
+] as const)(
+  'after a withdrawal of %s for %s the settings say nothing and the next save asks for both consents once',
+  async (withdrawn, backend) => {
+    const overseas = withdrawn === 'overseas';
     const fixture = createVoicePresentationFixture();
     try {
       const saved = await mountSaved(backend);
@@ -31,19 +42,23 @@ test.each(['gpt-6-sol', 'gpt-6-luna'] as const)(
       const pair = await voiceSettingsStore.loadCommittedVoicePair();
       await saved.unmount();
       const choose = mockOtherResetOwners();
-      await resetInferenceConsentReceipts();
-      expect(choose).toHaveBeenCalledWith({ overseasTransfer: false });
-      expect((await fixture.choices.read()).overseasTransfer).toBe(false);
-      expect(await fixture.store.read('voice')).toBeNull();
-      expect(await fixture.store.read('voice-responses')).toBeNull();
+      const kept = await stored(fixture);
+      expect(kept).not.toContain(null);
+      choose.mockClear();
+      await (overseas
+        ? withdrawOverseasTransfer()
+        : resetInferenceConsentReceipts());
+      expect(choose).toHaveBeenCalledTimes(overseas ? 1 : 0);
+      expect((await fixture.choices.read()).overseasTransfer).toBe(!overseas);
+      // Each one takes only its own consent.
+      expect(await stored(fixture)).toEqual(overseas ? kept : [null, null]);
       expect(await voiceSettingsStore.loadCommittedVoicePair()).toEqual(pair);
       const view = await render(<Route backend={backend} />);
       await expectNoConsentNotice();
       expect(await covered(backend)).toBe(false);
       await saveAndAgree();
       await waitFor(async () => expect(await covered(backend)).toBe(true));
-      expect(await fixture.store.read('voice')).not.toBeNull();
-      expect(await fixture.store.read('voice-responses')).not.toBeNull();
+      expect(await stored(fixture)).not.toContain(null);
       expect((await fixture.choices.read()).overseasTransfer).toBe(true);
       expect((await loadLiveResponsesSettings()).kind).toBe('active');
       await view.unmount();

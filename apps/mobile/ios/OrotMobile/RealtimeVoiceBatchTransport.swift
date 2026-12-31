@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// An exact approved tool batch, retained only by its current socket queue.
@@ -104,7 +105,12 @@ final class LiveQueuedToolPermit {
     }
 
     private func allows(_ value: String, call: String, index: Int) -> Bool {
-        guard let batch else { return (ticket?.resultKind ?? .aggregate).allows(value) }
+        guard let batch else {
+            if let digest = ticket?.declaredProjection {
+                return Data(SHA256.hash(data: Data(value.utf8))) == digest
+            }
+            return (ticket?.resultKind ?? .aggregate).allows(value)
+        }
         guard Thread.isMainThread else { return false }
         return MainActor.assumeIsolated { batch.matches(call, text: value, at: index) }
     }

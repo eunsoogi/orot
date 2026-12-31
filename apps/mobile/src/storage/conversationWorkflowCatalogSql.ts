@@ -141,3 +141,13 @@ export const journalSourceEvents = (table: string) =>
   table.includes('invalid')
     ? ['INSERT', 'UPDATE', 'DELETE']
     : ['UPDATE', 'DELETE'];
+
+/** Exact source-erasure trigger also audited by the scoped native witness. */
+export const coldResumeEpochChangedSql = `CREATE TRIGGER IF NOT EXISTS cold_resume_epoch_changed
+    AFTER UPDATE OF value ON conversation_journal_epoch BEGIN
+    DELETE FROM conversation_cold_resumes; END`;
+
+/** Exact source-erasure trigger also audited by the scoped native witness. */
+export const actionRecoveryEpochChangedSql = `CREATE TRIGGER IF NOT EXISTS action_recovery_epoch_changed
+    AFTER UPDATE OF value ON conversation_journal_epoch BEGIN
+    DELETE FROM conversation_action_recovery; END`;

@@ -65,7 +65,6 @@ describe('Apple native request conversion', () => {
     expect(result.instructions).toContain(
       'Follow the supplied task instructions',
     );
-    expect(result.instructions).not.toContain('Return one concise');
     expect(result.instructions).toContain(
       'Do not diagnose or give medical or medication-change recommendations.',
     );

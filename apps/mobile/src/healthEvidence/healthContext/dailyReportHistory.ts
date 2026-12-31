@@ -14,6 +14,7 @@ export async function readDailyReportHistory(
     args[3],
     args[4] === null ? null : Math.floor(args[4] / 2),
     args[5],
+    args[6],
   );
   const behavior = await readDailyReportBehaviorHistory(
     args[0],
@@ -22,6 +23,7 @@ export async function readDailyReportHistory(
     args[3],
     args[4] === null ? null : args[4] - baseline.bytes,
     args[5],
+    args[6],
   );
   return {
     baselineValues: baseline.values,

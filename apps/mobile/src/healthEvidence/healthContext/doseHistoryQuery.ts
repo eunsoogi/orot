@@ -1,3 +1,8 @@
+import { readSelectedEvidenceRows } from '../readSelectedEvidenceRows';
+import {
+  scopedPhysicalColumns,
+  type ScopedHealthMembers,
+} from './scopedHealthMembers';
 import {
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
@@ -10,7 +15,125 @@ import type { HealthContextWindow, HealthDoseHistory } from './types';
 export async function readDoseHistory(
   executor: SqlExecutor,
   window: HealthContextWindow,
+  scoped?: ScopedHealthMembers,
 ): Promise<HealthDoseHistory> {
+  const { selection, parameters, sql, joins, range, rangeParameterCount } =
+    doseHistorySelection(window, scoped !== undefined);
+  const result = await executor.execute(sql, parameters);
+  if (scoped) {
+    const groups = [
+      ['dose_history_events', 'dose_event', 'dose_events', 'scoped_dose_id'],
+      [
+        'dose_history_definitions',
+        'medication_definition',
+        'medication_definitions',
+        'scoped_definition_id',
+      ],
+      [
+        'dose_history_assertions',
+        'medication_assertion',
+        'medication_assertions',
+        'scoped_assertion_id',
+      ],
+    ] as const;
+    await readLinkedMembers(executor, scoped, result.rows, groups);
+    if (selection.medicationName !== undefined) {
+      // The name can qualify a row before pagination. Include every actual
+      // linked candidate parent, even if its assertion expired or is off-page.
+      try {
+        const candidates = await readSelectedEvidenceRows(
+          executor,
+          `SELECT DISTINCT m.id AS scoped_definition_id,a.id AS scoped_assertion_id
+            FROM dose_events d ${joins} WHERE ${range}
+            ORDER BY scoped_definition_id,scoped_assertion_id`,
+          parameters.slice(0, rangeParameterCount),
+          scoped.signal,
+        );
+        await readLinkedMembers(executor, scoped, candidates.rows, [
+          [
+            'named_dose_definitions',
+            'medication_definition',
+            'medication_definitions',
+            'scoped_definition_id',
+          ],
+          [
+            'named_dose_assertions',
+            'medication_assertion',
+            'medication_assertions',
+            'scoped_assertion_id',
+          ],
+        ]);
+      } catch {
+        // A named candidate scan that did not complete cannot prove membership.
+      }
+    }
+  }
+  const records = result.rows.slice(0, selection.pageSize).map(row => {
+    if (
+      typeof row.effectiveAt !== 'string' ||
+      typeof row.eventKind !== 'string'
+    )
+      throw new Error('Invalid dose event.');
+    const dose = (
+      typeof row.dose_json === 'string' ? JSON.parse(row.dose_json) : undefined
+    ) as { amount?: number; unit: string } | undefined;
+    return {
+      medicationName: typeof row.name === 'string' ? row.name : null,
+      effectiveAt: row.effectiveAt,
+      eventKind: row.eventKind,
+      ...(typeof row.scheduledAt === 'string'
+        ? { scheduledAt: row.scheduledAt }
+        : {}),
+      ...(typeof row.observationStatus === 'string'
+        ? { observationStatus: row.observationStatus }
+        : {}),
+      ...(typeof row.scheduleType === 'string'
+        ? { scheduleType: row.scheduleType }
+        : {}),
+      ...(dose ? { dose } : {}),
+    };
+  });
+  return { records, hasMore: result.rows.length > selection.pageSize };
+}
+
+type LinkedMember = readonly [
+  string,
+  'dose_event' | 'medication_definition' | 'medication_assertion',
+  string,
+  string,
+];
+async function readLinkedMembers(
+  executor: SqlExecutor,
+  scoped: ScopedHealthMembers,
+  rows: readonly Record<string, unknown>[],
+  groups: readonly LinkedMember[],
+) {
+  for (const [key, kind, table, column] of groups) {
+    const ids = new Set<string>();
+    let complete = true;
+    for (const row of rows) {
+      const id = row[column];
+      if (typeof id === 'string' && id) ids.add(id);
+      else if (id !== null || kind === 'dose_event') complete = false;
+    }
+    if (complete)
+      await scoped.read(
+        executor,
+        key,
+        kind,
+        `SELECT ${scopedPhysicalColumns} FROM ${table} r
+       JOIN json_each(?) selected ON selected.value=r.id ORDER BY r.id`,
+        [JSON.stringify([...ids])],
+        ids,
+      );
+  }
+}
+
+/** Exact stock named and unnamed page plan; witness reuses its range/joins before filtering. */
+export function doseHistorySelection(
+  window: HealthContextWindow,
+  scoped = false,
+) {
   const selection = window.doseHistory;
   if (
     !selection ||
@@ -40,13 +163,14 @@ export async function readDoseHistory(
   const range = `${time} >= ${bind(localQueryTimestampKey(window.fromInclusive))}
     AND ${time} < ${bind(localQueryTimestampKey(window.toExclusive))}
     AND ${currentEvidenceCondition('dose_event').replaceAll('r.id', 'd.id')} ${ingestion('d')}`;
+  const rangeParameterCount = parameters.length;
   const limit = `LIMIT ${bind(selection.pageSize + 1)} OFFSET ${bind(selection.page * selection.pageSize)}`;
   const eventText = (key: string) =>
     `CASE WHEN json_type(d.payload_json, '$.${key}') = 'text' THEN json_extract(d.payload_json, '$.${key}') END AS ${key}`;
   const projection = `${name} AS name,
     ${eventText('effectiveAt')}, ${eventText('eventKind')},
     ${eventText('scheduledAt')}, ${eventText('observationStatus')}, ${eventText('scheduleType')},
-    d.payload_json -> '$.dose' AS dose_json`;
+    d.payload_json -> '$.dose' AS dose_json${scoped ? ', d.id AS scoped_dose_id, m.id AS scoped_definition_id, a.id AS scoped_assertion_id' : ''}`;
   // For deeper unfiltered pages, skip earlier event keys before linking names.
   // Keep the first page a single indexed pass. Named pages must still qualify
   // their medication links before pagination.
@@ -67,31 +191,5 @@ export async function readDoseHistory(
       : `SELECT ${projection} FROM dose_events d ${joins} WHERE ${range}
           ${filter}
           ORDER BY ${time}, d.id ${limit}`;
-  const result = await executor.execute(sql, parameters);
-  const records = result.rows.slice(0, selection.pageSize).map(row => {
-    if (
-      typeof row.effectiveAt !== 'string' ||
-      typeof row.eventKind !== 'string'
-    )
-      throw new Error('Invalid dose event.');
-    const dose = (
-      typeof row.dose_json === 'string' ? JSON.parse(row.dose_json) : undefined
-    ) as { amount?: number; unit: string } | undefined;
-    return {
-      medicationName: typeof row.name === 'string' ? row.name : null,
-      effectiveAt: row.effectiveAt,
-      eventKind: row.eventKind,
-      ...(typeof row.scheduledAt === 'string'
-        ? { scheduledAt: row.scheduledAt }
-        : {}),
-      ...(typeof row.observationStatus === 'string'
-        ? { observationStatus: row.observationStatus }
-        : {}),
-      ...(typeof row.scheduleType === 'string'
-        ? { scheduleType: row.scheduleType }
-        : {}),
-      ...(dose ? { dose } : {}),
-    };
-  });
-  return { records, hasMore: result.rows.length > selection.pageSize };
+  return { selection, parameters, sql, joins, range, rangeParameterCount };
 }

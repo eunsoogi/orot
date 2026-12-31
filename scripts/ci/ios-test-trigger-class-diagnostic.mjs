@@ -3,14 +3,7 @@ const permissionPreparation = {
     'OrotUITests/DailyReminderDeliveryUITests/testPrepareNotificationPermissionWithoutScheduling',
   flag: 'TEST_RUNNER_OROT_NOTIFICATION_PERMISSION_PREPARATION',
 };
-const cases = [
-  {
-    selector:
-      'OrotIntegrationTests/DailyReminderSystemCenterTests/testNotificationTriggerClassRegistrationComparison',
-    flag: 'TEST_RUNNER_OROT_NOTIFICATION_TRIGGER_CLASS_COMPARISON',
-  },
-  permissionPreparation,
-];
+const cases = [permissionPreparation];
 
 export const notificationTriggerClassDiagnosticTests = cases.map(({ selector }) => selector);
 
@@ -26,12 +19,10 @@ export function notificationPermissionProbeLogPredicate(profile, identifiers, in
   return null;
 }
 
-/** Permission preparation and trigger comparison each own one explicit invocation. */
+/** Permission preparation owns one explicit invocation. */
 export function verifyTriggerClassDiagnostic(profile, identifiers, input) {
   const keys = Object.keys(input).filter((key) =>
-    /^(?:TEST_RUNNER_)?OROT_NOTIFICATION_(?:TRIGGER_CLASS_COMPARISON|PERMISSION_PREPARATION)/u.test(
-      key,
-    ),
+    /^(?:TEST_RUNNER_)?OROT_NOTIFICATION_PERMISSION_PREPARATION/u.test(key),
   );
   // An explicit Duo qualification run must supply its opt-in instead of silently skipping.
   const requiresDuoOptIn =

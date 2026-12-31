@@ -82,7 +82,6 @@ test('limited access opens Registration with just the admitted food photo', asyn
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
   expect(f.actions.push).toHaveBeenCalledWith('diet-review');
-  expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(f.native.extendDayAccess).not.toHaveBeenCalled();
   expect(
     f.session
@@ -191,7 +190,6 @@ test('uses the admitted local Apple classification model and needs no consent fo
     },
   ]);
   expect(screen.queryByText('모두 보기')).toBeNull();
-  expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(screen.queryByLabelText(/음식 아님$/)).toBeNull();
   expect(screen.queryByLabelText(/판단 어려움$/)).toBeNull();
   expect(

@@ -62,7 +62,14 @@ test.each(['{"decisions":["other","other"]}', '["other","other"]'])(
       ['b', 'other'],
     ]);
     expect(
-      resolveDayBatchOutcome({ status: 'done', outcome }, true),
+      resolveDayBatchOutcome(
+        {
+          status: 'done',
+          outcome,
+          unchecked: photos.length - outcome.results.size,
+        },
+        true,
+      ),
     ).toMatchObject({
       kind: 'inline',
       outcome: { kind: 'noFood' },
@@ -73,7 +80,14 @@ test.each(['{"decisions":["other","other"]}', '["other","other"]'])(
 test('the shared object maps exact input order to a staged review, not a saved meal', async () => {
   const outcome = await run('{"decisions":["other","food"]}');
   expect(
-    resolveDayBatchOutcome({ status: 'done', outcome }, true),
+    resolveDayBatchOutcome(
+      {
+        status: 'done',
+        outcome,
+        unchecked: photos.length - outcome.results.size,
+      },
+      true,
+    ),
   ).toMatchObject({
     kind: 'sheet',
     foodIds: ['b'],
@@ -159,7 +173,14 @@ test.each([
     expect(outcome.reason).toBe('invalidResponse');
     expect(outcome.results.size).toBe(0);
     expect(
-      resolveDayBatchOutcome({ status: 'done', outcome }, true),
+      resolveDayBatchOutcome(
+        {
+          status: 'done',
+          outcome,
+          unchecked: photos.length - outcome.results.size,
+        },
+        true,
+      ),
     ).toMatchObject({
       kind: 'inline',
       outcome: { kind: 'error', reason: 'invalidResponse' },

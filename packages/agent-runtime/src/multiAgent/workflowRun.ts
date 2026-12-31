@@ -76,7 +76,10 @@ export async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
     };
   }
   const resumed = invocation.resumeFrom ? resumeState(invocation.resumeFrom, options) : undefined;
-  if (invocation.resumeFrom && !resumed) {
+  if (
+    invocation.resumeFrom &&
+    (!resumed || (await options.operationJournal?.refreshRecovery?.()) === false)
+  ) {
     return {
       status: 'stale_evidence',
       reason: 'The saved run cannot be safely resumed; start a fresh run.',

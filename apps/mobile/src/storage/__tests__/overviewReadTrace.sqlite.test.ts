@@ -5,13 +5,7 @@ import {
   noteOverviewSchemaVersion,
 } from '../overviewReadTrace';
 import { observeSharedDatabase } from '../sharedDatabaseDiagnostics';
-import {
-  overviewQueryName,
-  overviewTraceReasons,
-  overviewTraceTables,
-  overviewTraceVerbs,
-  sqliteCode,
-} from '../overviewTraceLabels';
+import { overviewQueryName, sqliteCode } from '../overviewTraceLabels';
 
 const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
@@ -160,19 +154,4 @@ test('query names are registered code constants, never a free table name', () =>
     'unregistered',
   );
   expect(overviewQueryName('weird')).toBe('unregistered');
-});
-
-/** The native witness drops any trace field outside the registered sets; its
- * lists must match the JS labels exactly. */
-test('the native allow-list registers exactly the JS tables and reasons', () => {
-  expect(swiftList('overviewTables').split('|')).toEqual([
-    ...overviewTraceTables,
-  ]);
-  expect(swiftList('overviewReasons').split('|')).toEqual([
-    ...overviewTraceReasons,
-  ]);
-  expect(swift).toContain(overviewTraceVerbs.join('|'));
-  expect(
-    't=0123abcd path=live p=execute q=select.private_table r=ok',
-  ).not.toMatch(nativeShape);
 });

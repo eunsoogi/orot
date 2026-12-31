@@ -123,9 +123,12 @@ enum NavigationGeometryUITestConditions {
         return stacked
     }
 
-    /// Returns the measured navigation rail frame after native and shared geometry agree.
+    /// Returns the measured navigation rail frame, or the content frame of an edge-swipe route, after native and shared geometry agree.
     @discardableResult
-    static func captureBoundary(_ app: XCUIApplication, navigationID: String, name: String, testCase: XCTestCase, requireCurrentNavigation: Bool = false) throws -> CGRect {
+    static func captureBoundary(_ app: XCUIApplication, navigationID: String, testCase: XCTestCase, requireCurrentNavigation: Bool = false) throws -> CGRect {
+        if navigationID == "navigation-back", case let .edgeSwipe(region) = try NavigationUITestConditions.backPresentation(app) {
+            return try captureEdgeSwipeBoundary(app, region: region, testCase: testCase)
+        }
         let content = UITestConditions.element(app, "navigation-content-region")
         XCTAssertTrue(content.exists && !content.frame.isEmpty)
         let action = try NavigationUITestConditions.navigationAction(app, navigationID)
@@ -185,10 +188,6 @@ enum NavigationGeometryUITestConditions {
             XCTAssertFalse(measuredContent.intersects(measuredBar))
         }
         try NavigationUITestConditions.panelSnapshot(app, frames: ["content": measuredContent, "navigation": measuredBar, "control": action.control.frame], testCase: testCase)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = name
-        screenshot.lifetime = .keepAlways
-        testCase.add(screenshot)
         return measuredBar
     }
 
@@ -218,12 +217,12 @@ enum NavigationGeometryUITestConditions {
     static func captureRecordingBoundary(_ app: XCUIApplication, testCase: XCTestCase) throws -> CGRect {
         // Recording capture is fullscreen; the removed scroll container is not a route-ready signal.
         NavigationUITestConditions.route(app, markers: ["recording-controls-fullscreen"])
-        return try captureBoundary(app, navigationID: "navigation-back", name: "recording-content-boundary", testCase: testCase)
+        return try captureBoundary(app, navigationID: "navigation-back", testCase: testCase)
     }
 
     /// Measure child viewports independently; scrollable content may extend vertically but never into the rail.
-    static func captureChildBoundary(_ app: XCUIApplication, viewportIDs: [String], name: String, testCase: XCTestCase, navigationID: String = "navigation-back") throws {
-        try captureBoundary(app, navigationID: navigationID, name: name, testCase: testCase)
+    static func captureChildBoundary(_ app: XCUIApplication, viewportIDs: [String], testCase: XCTestCase, navigationID: String = "navigation-back") throws {
+        try captureBoundary(app, navigationID: navigationID, testCase: testCase)
         let available = UITestConditions.element(app, "navigation-content-region").frame
         var frames = ["available": available]
         for identifier in viewportIDs {
@@ -236,13 +235,5 @@ enum NavigationGeometryUITestConditions {
         }
         // Keep real child rectangles next to the outer native/shared equality receipt, rather than inferring them from it.
         try NavigationUITestConditions.panelSnapshot(app, frames: frames, testCase: testCase)
-    }
-
-    /// Share named XCTest captures without changing their backend or the app's rendering.
-    static func captureScreen(_ app: XCUIApplication, name: String, testCase: XCTestCase) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        testCase.add(attachment)
     }
 }

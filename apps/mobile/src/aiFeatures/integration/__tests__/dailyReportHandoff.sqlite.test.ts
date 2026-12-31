@@ -182,7 +182,7 @@ test.each([
                   : mode === 'cancelled'
                     ? 'cancelled'
                     : mode === 'mutated-native' || replacesSymptom
-                      ? 'source_unconfirmed_after_dispatch'
+                      ? 'source_revision_changed'
                       : mode === 'refused-native'
                         ? 'provider_refused'
                         : 'provider_unavailable',

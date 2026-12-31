@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSettingsConsentReadServices } from '../../agent/execution/SettingsConsentReadServices';
 import { readSavedModelSearchChoices } from '../../agent/execution/savedModelSearchChoices';
+import { finishEarlierWithdrawals } from '../../storage/inferenceConsentStorage';
 import type { ProviderSelectionOption, ProviderSelectionStore } from './types';
 
 type State =
@@ -37,6 +38,8 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
     };
     (async () => {
       try {
+        // A withdrawal finished only at the save would end what is read here.
+        await finishEarlierWithdrawals();
         const witness =
           'liveWitness' in store && typeof store.liveWitness === 'function'
             ? (store.liveWitness() as (() => boolean) | undefined)

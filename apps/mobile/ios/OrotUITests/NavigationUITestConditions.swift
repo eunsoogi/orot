@@ -62,10 +62,6 @@ enum NavigationUITestConditions {
 
     /// Preserve the failure boundary before any further navigation or keyboard interaction.
     static func captureUnavailableRootTab(_ app: XCUIApplication, _ identifier: String, testCase: XCTestCase) -> String {
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "root-tab-unavailable-rendered"
-        screenshot.lifetime = .keepAlways
-        testCase.add(screenshot)
         let keyboard = app.keyboards.firstMatch
         let matches = app.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex
         let more = UITestConditions.element(app, "navigation-page-action-overflow")
@@ -185,8 +181,16 @@ enum NavigationUITestConditions {
         try scrollToBottom(app, scrollID)
         let content = UITestConditions.element(app, contentID)
         XCTAssertTrue(content.exists && !content.frame.isEmpty)
+        if navigationID == "navigation-back", case .edgeSwipe = try backPresentation(app) {
+            // No bar covers this route, so the final content must fit inside the real viewport.
+            return assertInsideViewport(content.frame, UITestConditions.element(app, "navigation-content-region").frame)
+        }
         let active = try navigationAction(app, navigationID)
         XCTAssertLessThanOrEqual(content.frame.maxY, active.toolbar.frame.minY - 16)
+    }
+
+    private static func assertInsideViewport(_ item: CGRect, _ viewport: CGRect) {
+        XCTAssertTrue(viewport.insetBy(dx: -0.5, dy: -0.5).contains(item), "The final action must fit inside the real viewport")
     }
 
     /// Keep the same 16pt clearance on the actual occupied edge; an unclassified overlap must fail.
@@ -198,12 +202,13 @@ enum NavigationUITestConditions {
         let region = UITestConditions.element(app, "navigation-content-region")
         XCTAssertTrue(content.exists && !content.frame.isEmpty)
         XCTAssertTrue(region.exists && !region.frame.isEmpty)
-        let active = try navigationAction(app, "navigation-back")
+        let back = try backPresentation(app)
         let item = content.frame
         let viewport = region.frame
-        let bar = active.toolbar.frame
+        let bar = back.surface.frame
         try panelSnapshot(app, frames: ["finalAction": item, "viewport": viewport, "navigation": bar], testCase: testCase)
-        XCTAssertTrue(viewport.insetBy(dx: -0.5, dy: -0.5).contains(item), "The final action must fit inside the real viewport")
+        assertInsideViewport(item, viewport)
+        guard back.action != nil else { return }
         let verticalOverlap = max(bar.minY, viewport.minY) < min(bar.maxY, viewport.maxY)
         if verticalOverlap, bar.minX >= viewport.maxX - 0.5 {
             XCTAssertLessThanOrEqual(item.maxX, bar.minX - 16)

@@ -112,5 +112,4 @@ test('preserves a possibilities conversation after opening and returning from it
   await fireEvent.press(screen.getByTestId('navigation-back'));
   expect(screen.getByText(/검토할 가능성이 있지만/)).toBeTruthy();
   expect(ragRunner).toHaveBeenCalledTimes(1);
-  expect(screen.queryByTestId('disease-hypotheses-screen')).toBeNull();
 });

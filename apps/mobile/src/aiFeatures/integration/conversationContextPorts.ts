@@ -1,3 +1,4 @@
+import { originalMeasuredDialogueTail } from './originalMeasuredDialogueTail';
 import {
   MIN_VERBATIM_TAIL_TURNS,
   type ConversationContextPorts,
@@ -56,6 +57,18 @@ export function createConversationContextPorts(input: {
   readonly storage: PromptCheckpointStore;
   readonly session: { readonly id: string; readonly version: number };
   readonly routeKey: string;
+  /** Measured compaction belongs to the already selected original session.
+   * A later append is not another source for this in-flight turn. */
+  /** A known model first measures the original whole session, not a previously compacted copy. */
+  readonly fullSession?: true;
+  readonly pinned?: {
+    readonly generation: string;
+    readonly parents: readonly Pick<
+      EligiblePromptTurn,
+      'id' | 'createdAt' | 'digest'
+    >[];
+  };
+
   /** The route's request budget check for the prior dialogue. */
   readonly fits: ConversationContextPorts['fits'];
   /** Bound on one summary request for a small model window (on-device). */
@@ -89,7 +102,10 @@ export function createConversationContextPorts(input: {
         }))
       : turns;
   };
-  let selection: Promise<string | null> | undefined;
+  let selection: Promise<string | null> | undefined = input.pinned
+    ? Promise.resolve(input.pinned.generation)
+    : undefined;
+  const originalTail = originalMeasuredDialogueTail(input.pinned?.parents);
   // A selection can span requests. Pin the row observed by each request,
   // including its absence, before calling the asynchronous summarizer.
   const plans = new WeakMap<
@@ -123,31 +139,48 @@ export function createConversationContextPorts(input: {
         route.version,
         route.routeKey,
         signal,
+        undefined,
+        input.fullSession ? { generation } : undefined,
       );
       if (!(await stillSelected(signal))) return unavailable(signal);
+      if (input.fullSession) {
+        const turns =
+          read.status === 'current'
+            ? read.fullSession
+            : 'turns' in read
+              ? read.turns
+              : undefined;
+        if (!turns) return unavailable(signal);
+        input.observeRead?.(generation, turns);
+        return { status: 'absent', turns: project(turns) };
+      }
       if (read.status === 'current') {
         const { storedRow, ...context } = read;
+        const tail = originalTail(context.tail, context.prefix.entries);
+        if (!tail) return unavailable(signal);
         plans.set(signal, {
           generation,
           previous: storedRow,
-          planned: plannedTurns(context.tail, context.prefix.count),
+          planned: plannedTurns(tail, context.prefix.count),
         });
         input.observeRead?.(
           generation,
-          context.tail,
+          tail,
           context.prefix.entries,
           context.payload,
         );
-        return { ...context, tail: project(context.tail) };
+        return { ...context, tail: project(tail) };
       }
       if ('turns' in read) {
-        input.observeRead?.(generation, read.turns);
+        const turns = originalTail(read.turns);
+        if (!turns) return unavailable(signal);
+        input.observeRead?.(generation, turns);
         plans.set(signal, {
           generation,
           previous: null,
-          planned: plannedTurns(read.turns),
+          planned: plannedTurns(turns),
         });
-        return { ...read, turns: project(read.turns) };
+        return { ...read, turns: project(turns) };
       }
       return read;
     },
@@ -156,11 +189,12 @@ export function createConversationContextPorts(input: {
     // request was cancelled or the archive owner retired.
     async readSession(signal) {
       const plan = plans.get(signal);
-      const turns = await storage.readEligiblePromptSession(
+      const read = await storage.readEligiblePromptSession(
         route.sessionId,
         route.version,
         signal,
       );
+      const turns = read && originalTail(read);
       if (
         turns &&
         (await stillSelected(signal)) &&

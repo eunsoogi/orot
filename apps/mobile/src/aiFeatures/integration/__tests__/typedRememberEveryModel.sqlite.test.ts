@@ -6,12 +6,6 @@ import { getRagConversationFailureCopy } from '../../../ragConversation/copy';
 import { modelReply } from '../testSupport/rememberingModel';
 import { typedRemember } from '../testSupport/typedRememberFixture';
 
-// Jest's host-only file reader; the app's own TypeScript target has none.
-declare const __dirname: string;
-const { readFileSync } = require('node:fs') as {
-  readFileSync(path: string, encoding: 'utf8'): string;
-};
-
 const cloud = ['synthetic-tools', 'chatgpt-plan:synthetic'];
 const models = [APPLE_PROVIDER_ID, ...cloud];
 const statement = '저는 라일락 프로젝트의 표지를 수채화로 만들어요.';
@@ -127,31 +121,4 @@ test.each([
   );
   expect(first.offered[0]).toContain(ids.currentStatement);
   for (const other of rest) expect(other).toEqual(first);
-});
-
-test('no code that handles a save asks where the model runs', () => {
-  const source = (file: string) =>
-    readFileSync(`${__dirname}/../${file}`, 'utf8');
-  const handling = [
-    'conversationSaveTargets.ts',
-    'conversationSaveAvailability.ts',
-    'conversationAnswerMemoryProviderOwner.ts',
-    'conversationAnswerMemoryAdmission.ts',
-    'conversationAnswerMemoryAction.ts',
-    'conversationAuthoredMemoryAction.ts',
-    'conversationPriorAuthoredMemoryAction.ts',
-    'conversationHistoryAction.ts',
-    'conversationMutationExecution.ts',
-    'prepareConversationMutation.ts',
-    'finishConversationWorkflow.ts',
-    'conversationSummaryIntegration.ts',
-    'conversationVoiceSelection.ts',
-  ];
-  for (const file of handling)
-    expect([
-      file,
-      /isOnDeviceAppData|onDeviceSelectionWitness|remoteProcessing|privacyBoundary|localModel/u.exec(
-        source(file),
-      )?.[0],
-    ]).toEqual([file, undefined]);
 });

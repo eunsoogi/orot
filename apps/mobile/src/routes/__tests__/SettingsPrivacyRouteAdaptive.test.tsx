@@ -13,6 +13,10 @@ import type { AppNavigationRoute } from '../appNavigationRoute';
 import { SettingsPermissionList } from '../SettingsPermissionList';
 import { SettingsPrivacyPolicyRoute } from '../SettingsPrivacyPolicyRoute';
 
+jest.mock('../../storage/storedTransferConsent', () => ({
+  transferConsentStored: async () => false,
+  subscribeTransferConsents: () => () => {},
+}));
 jest.mock('../../storage/inferenceConsentStorage', () => ({
   resetInferenceConsentReceipts: jest.fn(),
 }));
@@ -114,7 +118,6 @@ test('uses native privacy regions, stays one column, and preserves both notices 
     ),
   ).toBeNull();
   for (const id of [
-    'settings-privacy-policy-summary',
     'settings-privacy-policy-document',
     'settings-privacy-external-transfer',
   ]) {
@@ -126,7 +129,7 @@ test('uses native privacy regions, stays one column, and preserves both notices 
   }
   expect(columnsAxis()).toBe('column');
   expect(screen.queryByTestId('inference-consent-clear')).toBeNull();
-  expect(screen.queryAllByRole('checkbox')).toHaveLength(1);
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(2);
   expect(screen.queryAllByRole('switch')).toHaveLength(0);
   expect(screen.queryByTestId('privacy-open-system-settings')).toBeNull();
 

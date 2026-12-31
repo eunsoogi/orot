@@ -45,7 +45,6 @@ async function enterHomeConversation() {
   expect(
     await screen.findByTestId('overview-artifact-visit-questions-create'),
   ).toBeVisible();
-  expect(screen.queryByTestId('overview-prepare-visit')).toBeNull();
   expect(await screen.findByTestId('rag-conversation-screen')).toBeTruthy();
   expect(screen.queryByTestId('conversation-visit-prepare')).toBeNull();
   expect(screen.getByTestId('navigation-tab-overview')).toHaveProp(

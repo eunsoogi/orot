@@ -140,9 +140,6 @@ test('keeps imported records in Records and only reclassifies and reconfirms an 
 
     await fireEvent.press(view.getByTestId('navigation-tab-records'));
     expect(view.getByTestId('records-open-health-library')).toBeTruthy();
-    expect(view.queryByTestId('records-health-import')).toBeNull();
-    expect(view.queryByTestId('records-open-common-observations')).toBeNull();
-    expect(view.queryByTestId('records-open-blood-pressure')).toBeNull();
     expect(view.queryByTestId('unified-import-start')).toBeNull();
 
     await fireEvent.press(view.getByTestId('records-open-health-library'));

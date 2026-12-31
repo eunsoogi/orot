@@ -1,10 +1,16 @@
+import { measurementKindsFromReport } from '../../storage/measurementPeriodTopic';
+import { createVisitHealthContextCapture } from './visitHealthContextCapture';
+import { ScopedVisitHealthSources } from './scopedVisitHealthSources';
 import {
-  createOverviewVisitPeriodEmptyProof,
-  visitPeriodHasData,
-} from './overviewVisitPeriodEmptyProof';
+  beginScopedHealthRun,
+  disposeScopedHealthRun,
+} from '../../aiFeatures/integration/scopedHealthRunRegistry';
+import { scopedHealthProofForAlias } from '../../aiFeatures/integration/scopedHealthAliasBinding';
+import { createOverviewVisitPeriodEmptyProof } from './overviewVisitPeriodEmptyProof';
 import { markVisitPeriodProjection } from './visitPeriodProjection';
 import type { ResolveHealthContextWindow } from '../../healthEvidence/healthContext/availableWindow';
 import { providerDiagnostic } from '../../providers/diagnostics';
+import { projectScopedVisitHealthItem } from '../../aiFeatures/integration/scopedVisitHealthItem';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
@@ -18,7 +24,6 @@ import {
   healthContextRevision,
   parseHealthContextScope,
 } from '../../healthEvidence/healthContext/scope';
-import { measurementKindsFromReport } from '../../storage/measurementPeriodTopic';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import type { VisitQuestionEvidenceMetadata } from './evidence';
 import { visitQuestionCitationKey } from './evidence';
@@ -29,8 +34,11 @@ export function createVisitHealthContext(
   read: HealthContextReader,
   metadata: Map<string, VisitQuestionEvidenceMetadata>,
   resolveWindow?: ResolveHealthContextWindow,
+  runSignal?: AbortSignal,
 ) {
   const registry = new LocalEvidenceReferenceRegistry();
+  const run = runSignal ? beginScopedHealthRun(registry, runSignal) : undefined;
+  const scopedSources = new ScopedVisitHealthSources();
   const source = createHealthContextTool(
     read,
     registry,
@@ -38,39 +46,11 @@ export function createVisitHealthContext(
     false,
     resolveWindow,
   );
-  const capture = async (
-    reference: EvidenceReference,
-    content: string,
-    signal?: AbortSignal,
-  ) => {
-    const scope = parseHealthContextScope(reference.locator);
-    if (!scope || reference.sourceKind !== 'personal_record') return undefined;
-    const report = await read(scope.window, [scope.topic], signal);
-    if (signal?.aborted) return undefined;
-    if (
-      healthContextRevision(scope, report) !== reference.evidenceRevision ||
-      reference.sourceRevision !== reference.evidenceRevision
-    )
-      return undefined;
-    const item = { ...reference, content };
-    const measurementKinds = measurementKindsFromReport(scope, report);
-    metadata.set(visitQuestionCitationKey(item), {
-      sourceRecordIds: [],
-      sourceRecordRevisions: [],
-      sourceDates: [],
-      healthContextSource: {
-        scope,
-        revision: reference.evidenceRevision,
-        deletionGeneration: report.deletionGeneration,
-        ...(measurementKinds !== undefined ? { measurementKinds } : {}),
-      },
-    });
-    return {
-      item,
-      limitations: report.limitations,
-      hasData: visitPeriodHasData(report),
-    };
-  };
+  const capture = createVisitHealthContextCapture(
+    read,
+    metadata,
+    scopedSources,
+  );
   const forVisit = (dropConfirmedEmpty = false) => ({
     ...source,
     async search(request: Parameters<typeof source.search>[0]) {
@@ -90,6 +70,7 @@ export function createVisitHealthContext(
             original,
             materialValues(item.content),
             request.signal,
+            scopedHealthProofForAlias(registry, item),
           ));
         if (!current)
           throw new Error('The health period changed during retrieval.');
@@ -130,13 +111,47 @@ export function createVisitHealthContext(
   return {
     tool,
     visitTools: {
+      ...(run ? { scopedHealthRun: run } : {}),
       healthContextTool: tool,
       overviewHealthContextTool: forVisit(true),
-      captureOverviewEmptyPeriod: createOverviewVisitPeriodEmptyProof(read),
+      captureOverviewEmptyPeriod: createOverviewVisitPeriodEmptyProof(
+        read,
+        run,
+      ),
+      disposeHealthContextProof: () =>
+        runSignal
+          ? disposeScopedHealthRun(registry, runSignal)
+          : Promise.resolve(),
     },
     async reload(reference: EvidenceReference) {
       const scope = parseHealthContextScope(reference.locator);
       if (!scope) return undefined;
+      const captured = scopedSources.captured(
+        metadata.get(visitQuestionCitationKey({ ...reference, content: '' }))
+          ?.healthContextSource,
+      );
+      if (captured) {
+        if (!scopedSources.matches(captured, reference)) return undefined;
+        const checked = await scopedSources.read(captured, () =>
+          read(scope.window, [scope.topic], runSignal),
+        );
+        if (
+          checked.status !== 'current' ||
+          !checked.report ||
+          !checked.commitCurrent?.() ||
+          healthContextRevision(scope, checked.report) !==
+            reference.evidenceRevision
+        )
+          return undefined;
+        return projectScopedVisitHealthItem(
+          reference,
+          {
+            ...reference,
+            content: completeVisitHealthContextFacts(scope, checked.report),
+          },
+          captured.binding,
+        );
+      }
       const report = await read(scope.window, [scope.topic]);
       if (healthContextRevision(scope, report) !== reference.evidenceRevision)
         return undefined;
@@ -145,6 +160,7 @@ export function createVisitHealthContext(
         read,
         scope,
         report,
+        expectedRevision: reference.evidenceRevision,
       });
       const original = registry.resolve(registered);
       if (
@@ -186,7 +202,26 @@ export function createVisitHealthContext(
         },
       };
     },
-    async validate(sourceValue: VisitQuestionHealthContextSource) {
+    async validate(
+      sourceValue: VisitQuestionHealthContextSource,
+      requireCurrent?: (check: () => boolean) => void,
+    ) {
+      const captured = scopedSources.captured(sourceValue);
+      if (captured) {
+        const checked = await scopedSources.read(captured, () =>
+          read(sourceValue.scope.window, [sourceValue.scope.topic], runSignal),
+        );
+        if (
+          checked.status !== 'current' ||
+          !checked.report ||
+          !checked.commitCurrent?.() ||
+          healthContextRevision(sourceValue.scope, checked.report) !==
+            sourceValue.revision
+        )
+          return false;
+        requireCurrent?.(checked.current!);
+        return true;
+      }
       const report = await read(
         sourceValue.scope.window,
         [sourceValue.scope.topic],

@@ -1,107 +1,8 @@
-import { mealMenuAutoAnalysisStore } from '../../diet/mealMenuAutoAnalysisSetting';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  createSettingsConsentStorage,
-  settingsConsentSlots,
-  type SettingsConsentSlot,
-} from '../settingsConsentStorage';
-import { settingsConsentRepository } from '../settingsConsentRepository';
+import { fixture } from '../testSupport/settingsConsentRevocationFixture';
+import { canReuseConsent } from '../../agent/execution/consentRevision';
+import { resetInferenceConsentReceipts } from '../inferenceConsentStorage';
 import { settingsConsentAuthority } from '../settingsConsentAuthority';
-import { unifiedConsentChoicesStore } from '../unifiedConsentChoices';
-import {
-  inferenceConsentReceipts,
-  resetInferenceConsentReceipts,
-} from '../inferenceConsentStorage';
-import {
-  createConsentAuthority,
-  type ConsentAuthorityState,
-} from '../../agent/execution/consentAuthority';
-import {
-  canReuseConsent,
-  finishConsentReset,
-} from '../../agent/execution/consentRevision';
-
-jest.mock('../settingsConsentRepository', () => ({
-  settingsConsentRepository: jest.fn(),
-}));
-jest.mock('../settingsConsentAuthority', () => ({
-  settingsConsentAuthority: jest.fn(),
-}));
-
-afterEach(() => {
-  finishConsentReset();
-  jest.restoreAllMocks();
-});
-
-async function fixture() {
-  const connection = openSqliteTestDatabase(':memory:');
-  const grants = createSettingsConsentStorage(connection.database);
-  let sequence = 0;
-  const states = new Map<string, ConsentAuthorityState>();
-  let failWrite = false;
-  const create = (slot: SettingsConsentSlot) =>
-    createConsentAuthority(
-      {
-        read: async () => states.get(slot) ?? null,
-        write: async state => {
-          if (failWrite) throw new Error('Synthetic Keychain write failure');
-          states.set(slot, { ...state });
-        },
-      },
-      () => (++sequence).toString(16).padStart(64, '0'),
-    );
-  const owners = new Map(
-    settingsConsentSlots.map(slot => [slot, create(slot)]),
-  );
-  jest
-    .mocked(settingsConsentAuthority)
-    .mockImplementation(slot => owners.get(slot)!);
-  jest.mocked(settingsConsentRepository).mockResolvedValue(grants);
-  for (const [slot, owner] of owners) {
-    const active = await owner.activate();
-    await grants.stage(slot, active.generation, {
-      version: 1,
-      catalogVersion: 'model-settings-v1',
-      identity: {
-        providerId: 'synthetic',
-        modelId: 'synthetic',
-        recipient: 'Synthetic',
-        authorityGeneration: active.generation,
-        credentialEpoch: 'synthetic-epoch',
-      },
-      permissions: [
-        {
-          purpose: 'record_conversation',
-          policyVersion: 'local-records-v1',
-          dataCategories: ['conversation'],
-          sourceKinds: ['personal_record'],
-        },
-      ],
-    });
-    await grants.activate(slot, active.generation, () => true);
-  }
-  const legacyClear = jest
-    .spyOn(inferenceConsentReceipts, 'clear')
-    .mockResolvedValue();
-  const analysisSwitch = jest
-    .spyOn(mealMenuAutoAnalysisStore, 'write')
-    .mockResolvedValue();
-  const choose = jest
-    .spyOn(unifiedConsentChoicesStore, 'choose')
-    .mockResolvedValue();
-  return {
-    analysisSwitch,
-    choose,
-    connection,
-    grants,
-    create,
-    owners,
-    legacyClear,
-    fail: () => {
-      failWrite = true;
-    },
-  };
-}
+import { settingsConsentSlots } from '../settingsConsentStorage';
 
 test('SQL cleanup failure cannot resurrect grants after a recreated authority owner', async () => {
   const f = await fixture();
@@ -131,15 +32,8 @@ test('SQL cleanup failure cannot resurrect grants after a recreated authority ow
     expect(f.legacyClear).toHaveBeenCalledTimes(2);
     // The registration analysis is off before its receipts are gone.
     expect(f.analysisSwitch.mock.calls).toEqual([[false], [false]]);
-    // Withdrawal unselects overseas transfer and keeps the policy confirmation.
-    expect(f.choose.mock.calls).toEqual([
-      [{ overseasTransfer: false }],
-      [{ overseasTransfer: false }],
-    ]);
-    // The row is unselected before anything is deleted, so no failure can skip it.
-    expect(f.choose.mock.invocationCallOrder[0]).toBeLessThan(
-      f.analysisSwitch.mock.invocationCallOrder[0]!,
-    );
+    // The overseas choice is a consent of its own, also when a step failed.
+    expect(f.choose).not.toHaveBeenCalled();
     expect(f.analysisSwitch.mock.invocationCallOrder[0]).toBeLessThan(
       f.legacyClear.mock.invocationCallOrder[0]!,
     );
@@ -162,7 +56,7 @@ test('a durable tombstone failure is reported, blocks this process and still del
       expect(await f.create(slot).current()).not.toBeNull();
       expect(await f.grants.read(slot)).toBeNull();
     }
-    expect(f.choose).toHaveBeenCalledWith({ overseasTransfer: false });
+    expect(f.choose).not.toHaveBeenCalled();
     expect(f.legacyClear).toHaveBeenCalledTimes(1);
   } finally {
     f.connection.close();

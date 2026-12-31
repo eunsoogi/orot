@@ -52,7 +52,6 @@ test('starts inline immediately when already consented and updates percentage in
 
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await screen.findByText(/^(오늘|이날) 사진 분류 0%$/);
-  expect(screen.queryByText('사진 확인하기')).toBeNull();
   const busyButton = screen.getByTestId('diet-day-classification-button');
   expect(busyButton.props.accessibilityState).toMatchObject({
     busy: true,
@@ -99,7 +98,6 @@ test('denied access reports inline without modal and announces once', async () =
     await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
     await screen.findByText('사진 보관함 접근이 허용되지 않았어요.');
     expect(f.native.dayPhotos).toHaveBeenCalledWith('2026-12-07');
-    expect(screen.queryByText('사진 확인하기')).toBeNull();
     expect(speak).toHaveBeenCalledWith('사진 보관함 접근이 허용되지 않았어요.');
     expect(screen.queryByText('직접 고르기')).toBeNull();
     await fireEvent.press(
@@ -155,7 +153,6 @@ test('the running percentage button cancels queued work and suppresses late revi
   await act(async () => {
     pending.resolve({ status: 'text', text: '["food","food","food"]' });
   });
-  expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(f.model.send).toHaveBeenCalledTimes(4);
   expect(f.actions.push).not.toHaveBeenCalledWith('diet-review');
 });
@@ -181,7 +178,6 @@ test('zero food candidates are reported inside the existing trigger without a re
   expect(screen.queryByTestId('diet-day-classification-notice')).toBeNull();
   expect(f.actions.push).not.toHaveBeenCalledWith('diet-review');
   expect(screen.queryByText('모두 보기')).toBeNull();
-  expect(screen.queryByText(/분류된 사진/)).toBeNull();
 });
 
 test('empty day reports inline without opening a modal', async () => {
@@ -191,7 +187,6 @@ test('empty day reports inline without opening a modal', async () => {
     .mockResolvedValue({ access: 'full', ids: [] });
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await screen.findByText('이날 찍은 사진이 없어요.');
-  expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(f.model.send).not.toHaveBeenCalled();
 });
 

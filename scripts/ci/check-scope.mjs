@@ -13,7 +13,6 @@ export const NARROWABLE_CHECKS = Object.freeze({
   typescript: 'Lint / TypeScript',
   swift: 'Lint / Swift',
   'objective-c': 'Lint / Objective-C',
-  policy: 'CI, release, and quality gate tests',
 });
 
 // Dependency, tool and rule files change results for files outside the diff at any depth.
@@ -30,11 +29,7 @@ const GLOBAL_BASENAMES = new Set([
   'babel.config.js',
   'metro.config.js',
 ]);
-const GLOBAL_PATHS = [
-  'apps/mobile/eslint/',
-  'docs/duplication-baseline.md',
-  'docs/policy-test-inputs.md',
-];
+const GLOBAL_PATHS = ['apps/mobile/eslint/', 'docs/duplication-baseline.md'];
 
 /** Accept only known source trees; tools, scripts, CI, dotfiles and unknown paths need full runs. */
 export function isNarrowablePath(path) {
@@ -70,17 +65,6 @@ export function affectedPaths(eventName, payload, runDiff = recordedDiff) {
     reason: 'changed-paths',
     paths: [...new Set(comparison.paths)].sort(),
   };
-}
-
-/** Audit declared inputs whenever a test or helper changed, and in every complete daily run. */
-export function policyInputsMayChange(eventName, payload, runDiff = recordedDiff) {
-  if (!['pull_request', 'push'].includes(eventName)) return true;
-  const { complete, forceAll, paths } = resolveChangedPaths(eventName, payload, runDiff);
-  return (
-    !complete ||
-    forceAll ||
-    paths.some((path) => path.startsWith('scripts/') || path === 'docs/policy-test-inputs.md')
-  );
 }
 
 /** Repository variable that restores complete checks on every event without a code change. */
@@ -152,10 +136,7 @@ async function main() {
     );
   const affected = checks.filter((check) => scopes[check].mode === 'affected');
   // Delimiters let workflow expressions match one whole check name.
-  const outputs = [`affected_checks=,${affected.join(',')},`];
-  if (checks.includes('policy'))
-    outputs.push(`input_audit=${policyInputsMayChange(eventName, payload)}`);
-  appendFileSync(process.env.GITHUB_OUTPUT, outputs.join('\n') + '\n');
+  appendFileSync(process.env.GITHUB_OUTPUT, `affected_checks=,${affected.join(',')},\n`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

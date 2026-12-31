@@ -11,46 +11,39 @@ import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import type { ConversationContinuationIdentity } from './conversationWorkflowContinuationIdentity';
 import { preparedConversationOperation } from './conversationPreparedOperation';
 import { setupConversationOperationJournal } from './conversationOperationJournalSchema';
+import type {
+  LiveScopedJournalAuthority,
+  LiveSteeringMutationWitness,
+} from './liveScopedJournalAuthority';
+import {
+  createScopedLiveJournalState,
+  journalEpoch,
+} from './scopedLiveJournalState';
+import { createConversationOperationSettlement } from './conversationOperationSettlement';
+import { activeConversationOperationOwner } from './activeConversationOperationOwner';
 
 /** One live request/run owner; grants are deliberately not cached. A pending intent never replays. */
 export async function createConversationOperationJournal(
   database: SqlDatabase,
   owner: ConversationContinuationIdentity & { operationRunId: string },
   validate: (identity: WorkflowOperationIdentity) => Promise<boolean>,
-): Promise<WorkflowOperationJournal> {
+  authority?: LiveScopedJournalAuthority,
+  steeringWitness?: LiveSteeringMutationWitness,
+): Promise<
+  WorkflowOperationJournal & { readonly recoverySourceEpoch?: number }
+> {
   await setupConversationOperationJournal(database);
+  const scoped =
+    authority &&
+    (await createScopedLiveJournalState(database, authority, steeringWitness));
   const keys = (identity: WorkflowOperationIdentity) => [
     owner.requestId,
     owner.operationRunId,
     identity.operationId,
   ];
   async function live(sql: SqlExecutor, epoch: number) {
-    if (
-      (
-        await sql.execute(
-          'SELECT value FROM conversation_journal_epoch WHERE id = 1',
-        )
-      ).rows[0]?.value !== epoch
-    )
-      return false;
-    const ownerRow = (
-      await sql.execute(
-        `SELECT r.id FROM conversation_requests r
-      JOIN conversation_workflow_resumes w ON w.request_id = r.id
-      JOIN conversation_artifact_sessions s ON s.id = r.session_id
-      JOIN conversation_artifact_generation g ON g.singleton = 1
-      WHERE r.id = ? AND r.session_id = ? AND r.session_version = ?
-      AND r.status = 'active' AND s.hidden = 0 AND s.version = r.session_version
-      AND s.generation = g.generation AND json_extract(w.manifest, '$.operationRunId') = ?`,
-        [
-          owner.requestId,
-          owner.sessionId,
-          owner.sessionVersion,
-          owner.operationRunId,
-        ],
-      )
-    ).rows[0];
-    return !!ownerRow;
+    if ((await journalEpoch(sql)) !== epoch) return false;
+    return activeConversationOperationOwner(sql, owner);
   }
   async function valid(identity: WorkflowOperationIdentity) {
     // Lazy source tables may have appeared since this request opened.
@@ -63,13 +56,8 @@ export async function createConversationOperationJournal(
       !Array.isArray(identity.evidenceReferences)
     )
       return undefined;
-    const epoch = Number(
-      (
-        await database.execute(
-          'SELECT value FROM conversation_journal_epoch WHERE id = 1',
-        )
-      ).rows[0]?.value,
-    );
+    const epoch = await journalEpoch(database);
+    if (epoch === undefined) return undefined;
     try {
       return (await validate(identity)) ? epoch : undefined;
     } catch {
@@ -90,7 +78,16 @@ export async function createConversationOperationJournal(
       if (epoch === undefined) return;
       await database.transaction(async sql => {
         settled = (await unusableAgentMemoryIds(sql)).size === unusable;
-        if (settled && (await live(sql, epoch))) await write(sql);
+        if (!settled) return;
+        if (scoped) {
+          // A same-owner scope receipt, not the current global epoch alone, admits a live operation.
+          // The callback must check the exact original receipt inside this transaction.
+          if (
+            (await scoped.inspect(sql)) !== undefined &&
+            (await activeConversationOperationOwner(sql, owner))
+          )
+            await write(sql);
+        } else if (await live(sql, epoch)) await write(sql);
       });
     }
   }
@@ -110,11 +107,21 @@ export async function createConversationOperationJournal(
     (value.purpose ?? undefined) === identity.purpose &&
     value.input === identity.input &&
     value.refs === stableJson(identity.evidenceReferences);
+  const settle = createConversationOperationSettlement({
+    admitted,
+    row,
+    matches,
+    keys,
+    scoped,
+  });
   const steering = await createConversationSteeringStorage({
     database,
     requestId: owner.requestId,
     runId: owner.operationRunId,
-    live,
+    live: async (sql, epoch) =>
+      (!scoped ||
+        ((await scoped.inspect(sql)) !== undefined && scoped.recoverable)) &&
+      (await live(sql, epoch)),
     valid: async evidenceReferences =>
       (await valid({
         operationId: 'steering',
@@ -122,14 +129,43 @@ export async function createConversationOperationJournal(
         evidenceReferences,
       })) !== undefined,
   });
+  const readPrepared = (includeCompleted?: true) => {
+    const read = preparedConversationOperation({
+      database,
+      live,
+      row,
+      valid,
+      includeCompleted,
+    });
+    return async (operationId: string) =>
+      !scoped || (await scoped.refresh()) ? read(operationId) : undefined;
+  };
   return {
-    steering,
-    loadPrepared: preparedConversationOperation({ database, live, row, valid }),
+    get steering() {
+      return scoped && !scoped.recoverable ? undefined : steering;
+    },
+    refreshRecovery: scoped?.refresh,
+    disposeLiveScope: scoped?.dispose,
+    recoverySourceEpoch: scoped?.origin,
+    settle,
+    loadPrepared: readPrepared(),
+    loadRecordedInput: readPrepared(true),
     async loadOrCreate(identity) {
       let result: WorkflowOperationRecord = { status: 'invalidated' };
       await admitted(identity, async sql => {
         const previous = await row(sql, identity);
+        if (scoped && !scoped.recoverable) {
+          if (
+            previous &&
+            (!scoped.has(identity) || previous.status !== 'invalidated')
+          )
+            return;
+          if (await scoped.ready(identity, sql, 0))
+            result = { status: 'ready', revision: 0 };
+          return;
+        }
         if (!previous) {
+          if (scoped && !(await scoped.ready(identity, sql, 0))) return;
           await sql.execute(
             `INSERT INTO conversation_operation_journal
             (request_id, run_id, operation_id, input, refs, purpose, status, revision)
@@ -148,7 +184,11 @@ export async function createConversationOperationJournal(
             keys(identity),
           );
         } else {
-          if (previous.status === 'ready')
+          if (
+            previous.status === 'ready' &&
+            (!scoped ||
+              (await scoped.ready(identity, sql, Number(previous.revision))))
+          )
             result = { status: 'ready', revision: Number(previous.revision) };
           if (previous.status === 'pending') result = { status: 'pending' };
           if (
@@ -166,6 +206,13 @@ export async function createConversationOperationJournal(
       };
       await admitted(identity, async sql => {
         const previous = await row(sql, identity);
+        const claim = `${owner.operationRunId}:${identity.operationId}:${identity.revision + 1}`;
+        if (scoped && !scoped.recoverable) {
+          if (previous && previous.status !== 'invalidated') return;
+          if (await scoped.claim(identity, sql, claim))
+            result = { status: 'claimed', claim };
+          return;
+        }
         if (
           !previous ||
           !matches(previous, identity) ||
@@ -173,36 +220,24 @@ export async function createConversationOperationJournal(
           previous.revision !== identity.revision
         )
           return;
-        const claim = `${owner.operationRunId}:${identity.operationId}:${identity.revision + 1}`;
-        await sql.execute(
+        if (scoped) {
+          if (
+            !(await scoped.ready(identity, sql, identity.revision)) ||
+            !(await scoped.claim(identity, sql, claim))
+          )
+            return;
+        }
+        const updated = await sql.execute(
           `UPDATE conversation_operation_journal SET status = 'pending', revision = revision + 1, claim = ?
           WHERE request_id = ? AND run_id = ? AND operation_id = ? AND status = 'ready' AND revision = ?`,
           [claim, ...keys(identity), identity.revision],
         );
-        result = { status: 'claimed', claim };
+        if (updated.rowsAffected === 1) result = { status: 'claimed', claim };
       });
       return result;
     },
     async complete(identity) {
-      if (typeof identity.result !== 'string') return false;
-      let completed = false;
-      await admitted(identity, async sql => {
-        const previous = await row(sql, identity);
-        if (
-          !previous ||
-          !matches(previous, identity) ||
-          previous.status !== 'pending' ||
-          previous.claim !== identity.claim
-        )
-          return;
-        await sql.execute(
-          `UPDATE conversation_operation_journal SET status = 'completed', result = ?
-          WHERE request_id = ? AND run_id = ? AND operation_id = ? AND claim = ? AND status = 'pending'`,
-          [identity.result, ...keys(identity), identity.claim],
-        );
-        completed = true;
-      });
-      return completed;
+      return (await settle(identity)) === 'durable';
     },
   };
 }

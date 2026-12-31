@@ -7,15 +7,7 @@ import { ensureHealthQuantityDayTotals } from './quantityDaySchema';
 import type { SqlExecutor } from '@orot/storage';
 import { localQueryTimestampKeyExpression } from '@orot/storage';
 
-const tables = [
-  'health_observations',
-  'medication_definitions',
-  'medication_assertions',
-  'dose_events',
-  'symptom_entries',
-  // Daily reports admit confirmed appointments; their changes must fence saves.
-  'appointments',
-] as const;
+import { healthGenerationEvents } from './healthGenerationEvents';
 
 /** A single constant-size generation row fences deletion races and invalidates cached aggregates, without retaining deleted health data. */
 export async function ensureHealthContextGeneration(
@@ -28,9 +20,7 @@ export async function ensureHealthContextGeneration(
     'INSERT OR IGNORE INTO health_context_generation (singleton, mutations, deletions) VALUES (1, 0, 0)',
   );
   // A deletion intent hides the source before its row is removed, invalidating cached aggregates.
-  await executor.execute(
-    'CREATE TRIGGER IF NOT EXISTS health_context_symptom_fenced AFTER INSERT ON legacy_symptom_deleted BEGIN UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + 1 WHERE singleton = 1; END',
-  );
+  await executor.execute(healthGenerationEvents[0]!.sql);
   // Concept and exact-instant bounds apply before period aggregation, independently of total imported history.
   await executor.execute(
     `CREATE INDEX IF NOT EXISTS health_context_quantity_time ON health_observations (json_extract(payload_json, '$.concept'), ${localQueryTimestampKeyExpression('effective_at')})`,
@@ -60,27 +50,8 @@ export async function ensureHealthContextGeneration(
   );
   await ensureHealthContextCoveringIndexes(executor);
   await ensurePeriodRemovalIndexes(executor);
-  for (const table of tables) {
-    for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
-      await executor.execute(`CREATE TRIGGER IF NOT EXISTS health_context_${table}_${event.toLowerCase()}
-        AFTER ${event} ON ${table} BEGIN
-        UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + ${event === 'DELETE' ? 1 : 0} WHERE singleton = 1;
-        END`);
-    }
-  }
-  // Transcript correction invalidates derived health artifacts without updating their original rows.
-  const kinds =
-    "('health_observation', 'medication_definition', 'medication_assertion', 'dose_event', 'symptom_entry')";
-  for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
-    const guard =
-      event === 'INSERT'
-        ? `NEW.artifact_kind IN ${kinds}`
-        : event === 'DELETE'
-          ? `OLD.artifact_kind IN ${kinds}`
-          : `NEW.artifact_kind IN ${kinds} OR OLD.artifact_kind IN ${kinds}`;
-    await executor.execute(`CREATE TRIGGER IF NOT EXISTS health_context_staleness_${event.toLowerCase()} AFTER ${event} ON transcript_artifact_staleness WHEN ${guard} BEGIN
-      UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + ${event === 'DELETE' ? 0 : 1} WHERE singleton = 1; END`);
-  }
+  for (const event of healthGenerationEvents.slice(1))
+    await executor.execute(event.sql);
   // Stored daily quantity totals live in the same protected database and are
   // removed together with any observation or staleness change around them.
   await ensureHealthQuantityDayTotals(executor);

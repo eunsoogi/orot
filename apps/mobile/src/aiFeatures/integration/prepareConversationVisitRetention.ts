@@ -7,6 +7,7 @@ import { prepareConversationVisitTarget } from './conversationVisitTarget';
 import { captureConversationVisitCandidates } from './captureConversationVisitCandidates';
 import { visitQuestionGenerationField } from '../../ragConversation/conversationVisitQuestionGeneration';
 import { RetainedSourceInvalidError } from './retainedSourceError';
+import { ownScopedConversationPreparation } from '../../ragConversation/scopedConversationRetention';
 
 type Ready = Extract<
   Awaited<ReturnType<typeof generateConversationVisitQuestions>>,
@@ -22,7 +23,7 @@ export function prepareConversationVisitRetention(input: {
   registry: LocalEvidenceReferenceRegistry;
   registerSource: AiFeatureServices['registerVisitQuestionSource'];
 }) {
-  return async (signal: AbortSignal) => {
+  return ownScopedConversationPreparation(async (signal: AbortSignal) => {
     const { result } = input;
     const data = await input.loadLocalData();
     const matches = async () => {
@@ -71,5 +72,5 @@ export function prepareConversationVisitRetention(input: {
       },
       ...visitQuestionGenerationField(result.review.generationMetadata),
     };
-  };
+  });
 }

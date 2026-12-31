@@ -142,7 +142,11 @@ test.each([
         ...steps.map(step => step.record.id),
       ]);
     }
-    const facts = dailyReportSensorFacts(values, sources);
+    const facts = dailyReportSensorFacts(
+      values,
+      sources,
+      window.context.identity.timeZone,
+    );
     const selected = parseReportModelResponse({ indexes: [0] }, facts.facts);
     if (!selected) throw new Error('Invalid synthetic model selection.');
     const claims = dailyReportMainClaims(

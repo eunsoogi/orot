@@ -2,6 +2,7 @@ import { supportsSettingsConsentScope } from '../../agent/execution/settingsCons
 import { publicMedicalSearchConsentScope } from '../../agent/execution/inferenceConsentScopes';
 import { settingsConsentRecipient } from '../../agent/execution/settingsConsentRecipient';
 import { APPLE_PCC_PROVIDER_ID } from '../../providers/selection/privateCloudCompute';
+import { withdrawOverseasTransfer } from '../../storage/inferenceConsentStorage';
 import { unifiedConsentChoicesStore } from '../../storage/unifiedConsentChoices';
 import {
   closeTransferPaths,
@@ -41,6 +42,33 @@ test.each(names)(
     // Both.
     await selection.choose(true);
     expect(await requestsFor(path)).toBeGreaterThan(0);
+  },
+);
+
+test.each(names)(
+  'a %s request that was just approved is not sent when overseas is withdrawn',
+  async name => {
+    const path = paths[name]!;
+    await storeGrant(path);
+    await selection.choose(true);
+    const before = await storedGrants();
+    const approvals: string[] = [];
+    const attempt = (withdrawn: boolean) =>
+      requestsFor(path, consent => {
+        const authorize = consent.authorize.bind(consent);
+        consent.authorize = async request => {
+          const answer = await authorize(request);
+          approvals.push(answer);
+          if (withdrawn) await withdrawOverseasTransfer();
+          return answer;
+        };
+      });
+    expect(await attempt(false)).toBeGreaterThan(0);
+    approvals.length = 0;
+    expect(await attempt(true)).toBe(0);
+    expect(approvals[0]).toBe('authorized');
+    expect(await requestsFor(path)).toBe(0);
+    expect(await storedGrants()).toEqual(before);
   },
 );
 

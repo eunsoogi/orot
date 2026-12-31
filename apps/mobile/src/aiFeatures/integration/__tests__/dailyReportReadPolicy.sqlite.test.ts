@@ -103,12 +103,27 @@ test('re-proves the exact indexed fact without replaying identical redacted text
     const signal = new AbortController().signal;
     const findIdentifiers = jest.fn(async () => []);
     const data = { findIdentifiers };
-    const full = await projectDailyRead(read, snapshot, groups, data, signal);
+    const full = await projectDailyRead(
+      read,
+      snapshot,
+      groups,
+      day,
+      data,
+      signal,
+    );
     if (!full || !('text' in full))
       throw new Error('Missing observation text.');
     expect(full.text.length).toBeGreaterThan(0);
     expect(
-      await projectDailyRead(read, snapshot, groups, data, signal, full.text),
+      await projectDailyRead(
+        read,
+        snapshot,
+        groups,
+        day,
+        data,
+        signal,
+        full.text,
+      ),
     ).toEqual({
       index: 0,
       kind: 'health_observation',
@@ -116,7 +131,15 @@ test('re-proves the exact indexed fact without replaying identical redacted text
       matchesInitialFact: true,
     });
     expect(
-      await projectDailyRead(read, snapshot, groups, data, signal, 'different'),
+      await projectDailyRead(
+        read,
+        snapshot,
+        groups,
+        day,
+        data,
+        signal,
+        'different',
+      ),
     ).toEqual(full);
     expect(findIdentifiers).toHaveBeenCalledTimes(3);
   } finally {
@@ -157,6 +180,7 @@ test.each(['verbatim', 'redacted', 'alias-collision'] as const)(
       const { facts, sourceIndexes } = dailyReportSensorFacts(
         base.values,
         base.sourceSnapshot.records,
+        day.identity.timeZone,
       );
       const [fact] = await dailyReportProviderProjection(
         createLocalEvidenceData(db.database),

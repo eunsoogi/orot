@@ -1,106 +1,5 @@
-import { MemorySaver } from '@langchain/langgraph/web';
-import { providerSuccess, type LanguageModelRequest } from '@orot/model-runtime';
-import {
-  createEuropePmcEvidenceSearchTool,
-  createMultiAgentPauseController,
-  runMultiAgentWorkflow,
-  type EvidenceBatch,
-} from '../src';
-import {
-  makeProvider,
-  publication,
-  scriptedOutputs,
-  workflowOptions,
-} from './multiAgent-external-evidence-fixtures';
-import { operationJournalFixture } from './workflow-operation-journal-fixture';
-
-function fixture(pauseAt?: 'tool' | 'model' | 'post-tool') {
-  const pause = createMultiAgentPauseController();
-  let evidence: EvidenceBatch = { items: [], coverage: [], conflicts: [] };
-  const search = jest.fn(async () => ({
-    status: 'available' as const,
-    publications: [publication],
-  }));
-  let toolApprovals = 0;
-  const externalConsent = {
-    authorize: jest.fn(async () => {
-      if (++toolApprovals === 1 && pauseAt === 'tool') pause.requestPause();
-      return 'authorized' as const;
-    }),
-  };
-  const adapter = createEuropePmcEvidenceSearchTool({
-    service: { search },
-    consent: externalConsent,
-  });
-  const tool = {
-    ...adapter,
-    async prepareAuthorizedSearch(
-      ...args: Parameters<NonNullable<typeof adapter.prepareAuthorizedSearch>>
-    ) {
-      const prepared = await adapter.prepareAuthorizedSearch!(...args);
-      if (prepared.status !== 'authorized') return prepared;
-      return {
-        status: 'authorized' as const,
-        async dispatch() {
-          const result = await prepared.dispatch();
-          if (!('status' in result)) evidence = result;
-          return result;
-        },
-      };
-    },
-  };
-  const requests: LanguageModelRequest[] = [];
-  const base = makeProvider([]).provider;
-  const provider = {
-    ...base,
-    capabilities: { ...base.capabilities, toolCalling: true },
-    generate: jest.fn(async (request: LanguageModelRequest) => {
-      requests.push(request);
-      return requests.length === 1
-        ? providerSuccess({
-            text: '',
-            finishReason: 'tool_calls' as const,
-            toolCalls: [
-              { id: 'synthetic-call', name: tool.id, arguments: { query: 'synthetic literature' } },
-            ],
-          })
-        : providerSuccess({
-            text: scriptedOutputs()[2]!,
-            finishReason: 'complete' as const,
-            toolCalls: [],
-          });
-    }),
-  };
-  let approvals = 0;
-  const consent = {
-    authorize: jest.fn(async () => {
-      if (++approvals === 2 && pauseAt === 'model') pause.requestPause();
-      return 'authorized' as 'authorized' | 'renewal_required';
-    }),
-  };
-  const journal = operationJournalFixture();
-  const options = {
-    ...workflowOptions(provider, tool),
-    consent,
-    checkpointer: new MemorySaver(),
-    operationJournal: journal.journal,
-    restoreEvidence: async () => evidence,
-    onAcceptedSearch: () => {
-      if (pauseAt === 'post-tool') pause.requestPause();
-    },
-  };
-  const config = { configurable: { thread_id: 'synthetic-native-tool-approval' } };
-  return {
-    pause,
-    options,
-    config,
-    requests,
-    search,
-    consent,
-    externalConsent,
-    records: journal.records,
-  };
-}
+import { createMultiAgentPauseController, runMultiAgentWorkflow } from '../src';
+import { toolApprovalFixture as fixture } from './tool-approval-fixture';
 
 test('external query approval pauses with zero search and restores the exact native tool handoff', async () => {
   const f = fixture('tool');
@@ -245,5 +144,71 @@ test.each(['stop', 'wrong-owner', 'deleted-context', 'consent-expired'] as const
     expect(result.status).not.toBe('result');
     expect(f.requests).toHaveLength(1);
     expect(f.search).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('prepared external search settles live-only without replaying the authorized dispatch', async () => {
+  const f = fixture();
+  const journal = f.options.operationJournal;
+  let durable = true;
+  journal.refreshRecovery = async () => durable;
+  journal.settle = async (identity) => {
+    if (identity.operationId.endsWith(':search')) {
+      durable = false;
+      return 'live-only';
+    }
+    return durable && (await journal.complete(identity)) ? 'durable' : 'live-only';
+  };
+  const result = await runMultiAgentWorkflow(f.options, { config: f.config, pause: f.pause });
+  expect(result.status).toBe('result');
+  expect(f.search).toHaveBeenCalledTimes(1);
+  expect(f.externalConsent.authorize).toHaveBeenCalledTimes(1);
+  expect(f.records.get('tool-1:search')?.state).toEqual({ status: 'pending' });
+  expect(f.requests).toHaveLength(2);
+  expect(
+    (
+      await runMultiAgentWorkflow(f.options, {
+        config: f.config,
+        pause: createMultiAgentPauseController(),
+      })
+    ).status,
+  ).toBe('stale_evidence');
+  expect(f.search).toHaveBeenCalledTimes(1);
+});
+test.each([false, true])(
+  'size final restores only an actually admitted completed read (%s corrupted)',
+  async (corrupt) => {
+    const f = fixture('model');
+    const options = { ...f.options, conversationReply: true as const, conversationWindowTokens: 1 };
+    const first = await runMultiAgentWorkflow(options, { config: f.config, pause: f.pause });
+    expect(first).toMatchObject({
+      status: 'paused',
+      checkpoint: { awaitingAuthorization: 'model-2' },
+    });
+    expect(f.requests).toHaveLength(1);
+    expect(f.search).toHaveBeenCalledTimes(1);
+    const privateRow = f.records.get('model-2:context')!;
+    const privateState = JSON.parse(privateRow.input);
+    expect(privateState.completedConversationRead).toEqual(expect.any(String));
+    const ready = f.records.get('model-2:call-1')!;
+    expect(JSON.parse(ready.input).request.tools).toBeUndefined();
+    if (corrupt)
+      privateRow.input = JSON.stringify({ ...privateState, completedConversationRead: '[]' });
+    const resumed = await runMultiAgentWorkflow(options, {
+      config: f.config,
+      pause: createMultiAgentPauseController(),
+    });
+    expect(f.search).toHaveBeenCalledTimes(1);
+    if (corrupt) {
+      expect(resumed.status).not.toBe('result');
+      expect(f.requests).toHaveLength(1);
+    } else {
+      expect(resumed.status).toBe('result');
+      expect(f.requests).toHaveLength(2);
+      expect(f.requests[1]!.tools).toBeUndefined();
+      expect(f.requests[1]!.messages.filter((message) => message.role === 'tool')).toEqual([
+        expect.objectContaining({ toolCallId: 'synthetic-call' }),
+      ]);
+    }
   },
 );

@@ -29,7 +29,6 @@ import {
   finishAnswerSaveGuard,
   type PreparedAnswerSave,
 } from './conversationAnswerMemoryAdmission';
-
 const toolVersion = '1';
 const unavailable = 'The original answer is unavailable.';
 type Confirm = NonNullable<
@@ -108,6 +107,7 @@ export function conversationAnswerMemoryAction(input: {
     prepared = undefined;
     if (
       !exactTarget(value) ||
+      !answerMemorySelection(input).eligible ||
       signal.aborted ||
       pendingConfirmation ||
       receipt === 'saved' ||

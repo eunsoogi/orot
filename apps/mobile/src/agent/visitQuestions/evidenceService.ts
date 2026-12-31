@@ -53,6 +53,8 @@ export type VisitQuestionContextResult =
       readonly evidence: VisitQuestionEvidenceCollection;
       readonly healthContextTool?: EvidenceSearchTool;
       readonly overviewHealthContextTool?: EvidenceSearchTool;
+      readonly scopedHealthRun?: import('../../healthEvidence/healthContext/scopedHealthRun').ScopedHealthRun;
+      readonly disposeHealthContextProof?: () => Promise<void>;
       readonly captureOverviewEmptyPeriod?: import('./overviewVisitPeriodEmptyProof').CaptureVisitPeriodEmpty;
       readonly searchEvidence: (
         query: string,
@@ -146,6 +148,7 @@ export async function prepareVisitQuestionContext(input: {
         input.readHealthContext,
         metadataByCitation,
         input.resolveHealthContextWindow,
+        input.signal,
       )
     : undefined;
   let hasMaterialConflict = initialEvidence.batch.conflicts.length > 0;

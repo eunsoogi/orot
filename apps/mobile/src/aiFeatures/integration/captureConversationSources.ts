@@ -9,10 +9,18 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ConversationArtifactSource } from '../../conversationTools/conversationArtifactSources';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { captureEvidenceSources } from './captureEvidenceSources';
+import {
+  bindCapturedConversationPeriod,
+  mergeCapturedConversationPeriods,
+} from './scopedConversationPeriodCapture';
 import { RetainedSourceInvalidError } from './retainedSourceError';
 import { attachDocumentExcerptCoverage } from './retainDocumentExcerptCoverage';
 import type { AdmittedDocumentExcerpt } from '../../generatedReports/documentExcerptCoverage';
 import { fingerprint, stableJson } from './evidenceUtils';
+import {
+  isConversationPhotoSource,
+  isVisitConversationSource,
+} from '../../conversationTools/conversationArtifactSources';
 
 /** Capture generated parents as generated artifacts, never as clinical facts. */
 export async function captureConversationSources(
@@ -90,6 +98,8 @@ export async function captureConversationSources(
           results: generated,
           periodReads: reads.periods,
         });
+        for (const source of captured.sources)
+          bindCapturedConversationPeriod(registry, ref, source);
         sources.push(...captured.sources);
         mapping.set(key, captured.mapping.get(key)!);
         continue;
@@ -155,14 +165,25 @@ export async function captureConversationSources(
     if (final !== 'current')
       throw new Error('A generated parent is unavailable.');
     // Multiple dialogue turns can share the same original input; retain it once.
+    const unique = new Map<string, ConversationArtifactSource>();
+    for (const source of sources) {
+      const key = stableJson(source);
+      const previous = unique.get(key);
+      unique.set(
+        key,
+        previous &&
+          !isConversationPhotoSource(previous) &&
+          !isVisitConversationSource(previous) &&
+          !isConversationPhotoSource(source) &&
+          !isVisitConversationSource(source)
+          ? mergeCapturedConversationPeriods(previous, source)
+          : source,
+      );
+    }
     return {
       mapping,
       sources: attachDocumentExcerptCoverage(
-        [
-          ...new Map(
-            sources.map(source => [stableJson(source), source]),
-          ).values(),
-        ],
+        [...unique.values()],
         documentExcerpt,
       ),
     };

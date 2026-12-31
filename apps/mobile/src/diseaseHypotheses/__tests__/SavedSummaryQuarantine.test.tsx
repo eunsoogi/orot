@@ -29,11 +29,6 @@ test('keeps only quarantined history metadata, offers no regeneration and reads 
     await screen.findByText(/원본 기록 삭제 이력을 확인할 수 없어/),
   ).toBeTruthy();
   expect(screen.getByRole('button', { name: /Synthetic/ })).toBeDisabled();
-  // Health Record Summary was removed, so nothing can create a new one here.
-  expect(
-    screen.queryByRole('button', { name: '현재 기록으로 새 요약 만들기' }),
-  ).toBeNull();
-  expect(screen.queryByTestId('regenerate-summary')).toBeNull();
   expect(history.read).not.toHaveBeenCalled();
   expect(history.readStatus).not.toHaveBeenCalled();
   expect(restore).not.toHaveBeenCalled();

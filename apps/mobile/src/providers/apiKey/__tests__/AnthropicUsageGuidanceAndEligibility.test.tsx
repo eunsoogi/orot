@@ -113,14 +113,11 @@ test('no-scope-picker and workspace-only keys stay usable, avoid reporting calls
     .join('\n');
   expect(text).toContain('Linked account');
   expect(text).toContain('Scope');
-  expect(text).not.toContain('계정 소유자');
   expect(text).toContain('그대로 쓸 수 있어요');
   expect(text).toContain('워크스페이스 전용 키');
   expect(text).toContain('조직 범위 키');
   expect(text).toContain('조회 권한');
   expect(text).toContain('크레딧 잔액과는 별개');
-  expect(text).not.toContain('Organization으로 선택');
-  expect(text).not.toContain('Personal key를 만들고');
 
   await fireEvent.press(screen.getByTestId('provider-usage-official'));
   await fireEvent.press(screen.getByTestId('provider-usage-official-credits'));

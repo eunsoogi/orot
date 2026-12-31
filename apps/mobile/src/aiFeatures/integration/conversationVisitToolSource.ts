@@ -1,3 +1,5 @@
+import { scopedVisitHealthItemBinding } from './scopedVisitHealthItem';
+import { scopedHealthProofForAlias } from './scopedHealthAliasBinding';
 import type { AiFeatureServices } from './featureServices';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
@@ -15,7 +17,15 @@ export function createConversationVisitToolSource(
     reference: VisitQuestionEvidenceItem,
     validate: (signal: AbortSignal) => Promise<boolean>,
   ) => {
-    if (registry.resolve(reference)) return reference;
+    if (registry.resolve(reference)) {
+      const binding = scopedVisitHealthItemBinding(reference);
+      if (
+        !binding ||
+        scopedHealthProofForAlias(registry, reference) === binding
+      )
+        return reference;
+      throw new Error('The original Visit health alias has a different owner.');
+    }
     const identity = referenceOnly(reference);
     // Generated parents and Visit meal/photo citations have a durable ID/revision contract.
     // The registry still aliases these for runtime events; rewriting the private original breaks retention.

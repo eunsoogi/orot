@@ -15,17 +15,25 @@ import {
   type ProviderObservationSummary,
 } from './providerObservationProjection';
 
-type SensorReportFact = ReturnType<typeof dailyReportFacts>[number] & {
-  sensorSummary?: ProviderObservationSummary;
-};
+/** Times in a fact are in the zone of its report. The model text of a summary
+ * is written from the summary again, so the summary travels with that zone. */
+export type SensorFactSummary =
+  | { sensorSummary: ProviderObservationSummary; timeZone: string }
+  | { sensorSummary?: undefined };
+
+type SensorReportFact = ReturnType<typeof dailyReportFacts>[number] &
+  SensorFactSummary;
 
 /** A model fact owns all of its local members. Indexes never double as raw-row indexes
- * after sensor aggregation; symptoms and medication facts retain their original text. */
+ * after sensor aggregation; symptoms and medication facts retain their original text.
+ * `timeZone` is the zone of the report. The device can be in another one, and the
+ * saved words must stay the same to find their records again. */
 export function dailyReportSensorFacts(
   values: readonly LocalHealthEvidenceRecord[],
   sources: readonly DailyReportSourceRecord[],
+  timeZone: string,
 ) {
-  const original = dailyReportFacts(values, sources);
+  const original = dailyReportFacts(values, sources, timeZone);
   const groups = summarizeProviderObservations(
     values.filter(isBulkSensorObservation),
   );
@@ -57,9 +65,12 @@ export function dailyReportSensorFacts(
     if (group) {
       const indexes = group.memberIds.map(id => byId.get(id)!);
       facts.push({
-        text: sensorSummaryText(group.content),
-        modelText: JSON.stringify(readableHealthMaterial({ ...group.content })),
+        text: sensorSummaryText(group.content, timeZone),
+        modelText: JSON.stringify(
+          readableHealthMaterial({ ...group.content }, timeZone),
+        ),
         sensorSummary: group.content,
+        timeZone,
         sourceReferences: indexes.map(member => ({
           source: sources[member]!.source,
           recordId: sources[member]!.recordId,
@@ -104,13 +115,17 @@ function summaryText(
     .join(' ');
 }
 
-/** Local presentation describes a retrieved subset, never a clinical normal range. */
-export function sensorSummaryText(summary: ProviderObservationSummary): string {
+/** Local presentation describes a retrieved subset, never a clinical normal range.
+ * Its times are in the zone of the report, wherever the device is. */
+export function sensorSummaryText(
+  summary: ProviderObservationSummary,
+  timeZone: string,
+): string {
   const { period, statistics, sleep, concept } = summary;
   const amount = (value: number) =>
     readableAmount(display(value), summary.unit ?? '', concept).trimEnd();
   return summaryText(summary, materialConceptWord(concept), [
-    `${readableMoment(period.fromInclusive)} ~ ${readableMoment(period.toInclusive)}`,
+    `${readableMoment(period.fromInclusive, timeZone)} ~ ${readableMoment(period.toInclusive, timeZone)}`,
     statistics &&
       `최솟값 ${amount(statistics.minimum)}, 최댓값 ${amount(statistics.maximum)}, 평균 ${amount(statistics.mean)}`,
     sleep &&
