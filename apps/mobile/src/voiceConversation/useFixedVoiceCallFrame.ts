@@ -50,6 +50,7 @@ export function useFixedVoiceCallFrame(
     );
   };
   const compact = active && (safeHeight < 680 || fontScale >= 1.5);
+  const short = active && safeHeight < 480;
   // The first safe-area measurement can follow the scroller layout in the same commit.
   // It must not discard measured pressure for the same compact window.
   const layoutKey = [windowKey, fontScale, hasSecondaryActions].join(':');
@@ -112,6 +113,16 @@ export function useFixedVoiceCallFrame(
           ],
         }
       : {},
+    /** Holds the captions with what the call changed. */
+    speechProps: active
+      ? {
+          style: [
+            fixedVoiceCallStyles.speech,
+            groupSpacing,
+            short && fixedVoiceCallStyles.shortSpeech,
+          ],
+        }
+      : {},
   };
 }
 
@@ -129,6 +140,15 @@ export const fixedVoiceCallStyles = StyleSheet.create({
     gap: appSpacing.xl,
   },
   compactFocus: { gap: appSpacing.sm },
+  speech: {
+    width: '100%',
+    flexShrink: 1,
+    minHeight: 0,
+    alignItems: 'center',
+    gap: appSpacing.xl,
+  },
+  // A short window has no height for both, so they share its width.
+  shortSpeech: { flexDirection: 'row', alignItems: 'stretch' },
   compactActions: { gap: appSpacing.md },
   compactAction: { gap: appSpacing.xs },
   compactDisc: { width: 56, height: 56, borderRadius: appRadii.full },

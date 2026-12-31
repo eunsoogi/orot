@@ -2,7 +2,7 @@ import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/memoryDatabase';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
-import { act, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import {
   modelReply,
   savedWords,
@@ -90,6 +90,11 @@ test.each([APPLE_PROVIDER_ID, 'anthropic-api'])(
       const removed = `기억을 삭제했어요 · ${medicine} | 실행 취소`;
       const kept = '기억에 저장했어요 | 보기 | 실행 취소';
       expect(f.lines().slice(1)).toEqual([removed, kept]);
+      // A long text that was deleted takes one line.
+      expect(screen.getByText(/기억을 삭제했어요 ·/)).toHaveProp(
+        'numberOfLines',
+        1,
+      );
       const shown = f.lines();
       const later = Date.now() + conversationChangeUndoMs + 1;
       jest.spyOn(Date, 'now').mockReturnValue(later);

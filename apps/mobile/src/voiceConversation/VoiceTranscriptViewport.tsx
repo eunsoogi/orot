@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   // The viewport yields to the hero and reachable call controls in a short fixed shell.
-  fixedFrame: { flexShrink: 1, minHeight: 0 },
+  fixedFrame: { flexShrink: 1, minHeight: 0, maxHeight: '100%' },
   content: { paddingVertical: edgePadding },
   line: {
     fontSize: appFontSizes.title3,

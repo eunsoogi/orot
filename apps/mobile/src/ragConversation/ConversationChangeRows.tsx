@@ -1,5 +1,19 @@
-import { createContext, useContext, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from 'react';
+import {
+  AccessibilityInfo,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
@@ -41,7 +55,7 @@ export function ConversationChangeRows({
   const shown = useShownChanges();
   const lines = requestId ? shown?.lines.get(requestId) : undefined;
   if (!shown || !lines?.length) return null;
-  return (
+  const rows = (
     <View style={styles.rows} testID="conversation-changes">
       {lines.map(change => (
         <ChangeRow
@@ -52,6 +66,38 @@ export function ConversationChangeRows({
         />
       ))}
     </View>
+  );
+  return onCall ? <CallRows count={lines.length}>{rows}</CallRows> : rows;
+}
+
+/** On the call screen the rows never push the captions or the buttons away: they
+ * keep to a part of it and scroll there, with the newest one in sight. */
+function CallRows({
+  count,
+  children,
+}: {
+  readonly count: number;
+  readonly children: ReactNode;
+}) {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const shown = useRef(0);
+  const { fontScale } = useWindowDimensions();
+  return (
+    <ScrollView
+      ref={scroll}
+      testID="conversation-changes-scroll"
+      nestedScrollEnabled
+      style={[styles.onCall, { maxHeight: 96 * Math.min(fontScale, 2) }]}
+      contentContainerStyle={styles.onCallContent}
+      onContentSizeChange={() => {
+        // Only a new row moves them, not the outcome of an undo.
+        if (count > shown.current)
+          scroll.current?.scrollToEnd({ animated: false });
+        shown.current = count;
+      }}
+    >
+      {children}
+    </ScrollView>
   );
 }
 
@@ -67,6 +113,18 @@ function ChangeRow({
   const open = useContext(OpenChangedItemContext);
   const [undoing, setUndoing] = useState(false);
   const { opens } = change;
+  const pressed = useRef(false);
+  const failed = change.undoFailed && change.undoable;
+  const outcome = failed
+    ? t('conversationChange.undoFailed')
+    : changeWords(change);
+  useEffect(() => {
+    // VoiceOver does not read a text that changes in place.
+    if (pressed.current && !undoing) {
+      pressed.current = false;
+      AccessibilityInfo.announceForAccessibility(outcome);
+    }
+  }, [undoing, outcome]);
   return (
     <View testID="conversation-change">
       <View style={styles.row}>
@@ -82,6 +140,7 @@ function ChangeRow({
             title={t('conversationChange.open')}
             variant="text"
             size="compact"
+            titleStyle={styles.action}
             onPress={() => open(opens)}
           />
         ) : null}
@@ -90,8 +149,10 @@ function ChangeRow({
             title={t('conversationChange.undo')}
             variant="text"
             size="compact"
+            titleStyle={styles.action}
             disabled={undoing}
             onPress={() => {
+              pressed.current = true;
               setUndoing(true);
               undo(change.id)
                 .catch(() => undefined)
@@ -100,9 +161,9 @@ function ChangeRow({
           />
         ) : null}
       </View>
-      {change.undoFailed && change.undoable ? (
+      {failed ? (
         <AppText accessibilityRole="alert" style={styles.words}>
-          {t('conversationChange.undoFailed')}
+          {outcome}
         </AppText>
       ) : null}
     </View>
@@ -111,11 +172,21 @@ function ChangeRow({
 
 const styles = StyleSheet.create({
   rows: { gap: appSpacing.xs },
+  onCall: {
+    flexGrow: 0,
+    flexShrink: 1,
+    maxWidth: 600,
+  },
+  onCallContent: { flexGrow: 0 },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     columnGap: appSpacing.sm,
+  },
+  action: {
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.footnote,
   },
   words: {
     flexShrink: 1,

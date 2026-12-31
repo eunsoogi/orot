@@ -76,6 +76,7 @@ export function VoiceConversationScreen({
   );
   const { compact } = layout;
   const Focus = fixedLiveLayout ? View : Fragment;
+  const Speech = Focus;
   const action = (
     label: string,
     press: () => void,
@@ -155,14 +156,16 @@ export function VoiceConversationScreen({
             </AppText>
           )}
         </Focus>
-        <VoiceTranscriptViewport
-          lines={transcript ?? []}
-          fitFixedFrame={fixedLiveLayout}
-          onViewportLayout={
-            fixedLiveLayout ? layout.onTranscriptLayout : undefined
-          }
-        />
-        {changes}
+        <Speech {...layout.speechProps}>
+          <VoiceTranscriptViewport
+            lines={transcript ?? []}
+            fitFixedFrame={fixedLiveLayout}
+            onViewportLayout={
+              fixedLiveLayout ? layout.onTranscriptLayout : undefined
+            }
+          />
+          {changes}
+        </Speech>
       </View>
       {showSecondaryActions && (
         <View style={styles.actions}>
