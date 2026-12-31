@@ -166,7 +166,7 @@ test.each([
       if (mode.endsWith('failure') || mode === 'empty no usable topic') {
         await visitCard.failedGeneration(
           hasSaved,
-          mode === 'empty no usable topic' ? 'answerUnverified' : undefined,
+          mode === 'empty no usable topic' ? 'answerUnverified' : 'unavailable',
         );
         expect(screen.queryByText(generatedText)).toBeNull();
         if (mode === 'empty no usable topic')

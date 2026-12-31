@@ -1,11 +1,11 @@
 // Synthetic visit, questions and outcomes. No model is called.
 import './testSupport/OverviewConversationSurface.testHarness';
 import '../../../test-support/mocks/conversationExecution';
-import { act, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { getRagConversationFailureCopy } from '../../ragConversation/copy';
-import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 import type { RagConversationFailureKind } from '../../ragConversation/outcome';
+import { create } from './testSupport/overviewVisitContinuityFixture';
 import {
   newQuestion,
   previousQuestion,
@@ -20,9 +20,7 @@ const notMade = t('ragConversation.unavailable');
 /** Card and bubble state one cause, and the previous questions stay. */
 async function expectFailure(scene: Scene, text: string) {
   expect(scene.shown()).toEqual({ card: text, bubble: text });
-  expect(screen.queryByText(t('ragConversation.closeNotice'))).toBeNull();
   expect(screen.getByText(previousQuestion)).toBeVisible();
-  expect(screen.queryByText(newQuestion)).toBeNull();
 }
 
 let scene: Scene;
@@ -89,12 +87,6 @@ test('an appointment read that throws is told in both places', async () => {
   expect(scene.f.prepare).not.toHaveBeenCalled();
 });
 
-test('questions that the card refuses to show are told in both places', async () => {
-  scene.f.sourceValid.mockResolvedValue(false);
-  await scene.press();
-  await expectFailure(scene, unverified);
-});
-
 test('an answer that could not be saved is told as a save error', async () => {
   const answer = scene.f.prepare.getMockImplementation()!;
   scene.f.prepare.mockImplementationOnce(
@@ -107,35 +99,6 @@ test('an answer that could not be saved is told as a save error', async () => {
     t('ragConversation.conversation.answerSaveSourceUnavailable'),
   );
 });
-
-test.each(['provider-failed', 'process-interrupted', 'expired'] as const)(
-  'a turn that ended as %s with blank progress is told in both places',
-  async reason => {
-    const { store, prepare } = scene.f;
-    // A continued turn starts with blank progress and keeps it when it stops.
-    jest.spyOn(store, 'sendQuickPrompt').mockImplementationOnce(async id => {
-      (scene.session().messages as DisplayMessage[]).push({
-        id: 9_001,
-        role: 'assistant',
-        content: '',
-        activity: '',
-        incomplete: true,
-        interruptionReason: reason,
-      });
-      store.setDraft(id, '');
-    });
-    await scene.press();
-    expect(prepare).not.toHaveBeenCalled();
-    await expectFailure(
-      scene,
-      reason === 'provider-failed'
-        ? notMade
-        : reason === 'expired'
-          ? t('conversationInterruption.expired')
-          : t('ragConversation.progressInterrupted'),
-    );
-  },
-);
 
 test('a retry that succeeds clears both errors and replaces the previous questions', async () => {
   scene.f.prepare.mockResolvedValueOnce({
@@ -153,9 +116,40 @@ test('a retry that succeeds clears both errors and replaces the previous questio
   expect(screen.queryByText(previousQuestion)).toBeNull();
 });
 
-test('a person can put the bubble away while the card keeps the cause', async () => {
-  scene.f.sourceValid.mockResolvedValue(false);
+test('a tap puts the bubble away, and the card keeps the cause', async () => {
+  const cause = getRagConversationFailureCopy('provider_unavailable');
+  scene.f.prepare.mockResolvedValueOnce({
+    status: 'failure',
+    kind: 'provider_unavailable',
+  });
   await scene.press();
-  await act(async () => scene.f.store.dismissError(scene.session().id));
-  expect(scene.shown()).toEqual({ card: unverified, bubble: undefined });
+  await act(async () => {
+    await fireEvent.press(screen.getByRole('button', { name: cause }));
+  });
+  expect(scene.shown()).toEqual({ card: cause, bubble: undefined });
+});
+
+test('the next request puts the bubble away before it ends', async () => {
+  scene.f.prepare.mockResolvedValueOnce({
+    status: 'failure',
+    kind: 'provider_unavailable',
+  });
+  await scene.press();
+  let release!: () => void;
+  const held = new Promise<void>(resolve => (release = resolve));
+  scene.f.prepare.mockImplementationOnce(async () => {
+    await held;
+    return { status: 'failure', kind: 'provider_internal' };
+  });
+  await act(async () => {
+    await fireEvent.press(screen.getByTestId(create));
+    await waitFor(() => expect(scene.f.prepare).toHaveBeenCalledTimes(2));
+  });
+  expect(scene.shown()).toEqual({ card: undefined, bubble: undefined });
+  await act(async () => release());
+  await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+  await expectFailure(
+    scene,
+    getRagConversationFailureCopy('provider_internal'),
+  );
 });

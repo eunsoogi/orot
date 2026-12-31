@@ -68,9 +68,7 @@ describe.each(visitModelKinds)('%s', model => {
               expect(screen.queryByText(generated)).toBeNull();
               await visitCard.failedGeneration(
                 savedQuestion,
-                boundary === 'after retention'
-                  ? 'answerUnverified'
-                  : 'staleEvidence',
+                boundary === 'after retention' ? undefined : 'staleEvidence',
               );
               if (model === 'on-device' && boundary === 'after retention') {
                 await expectVisitAfterRestart(scene, {

@@ -63,6 +63,10 @@ export async function pressCreateVisitQuestions(input: {
   readonly records?: VisitRecordState;
   readonly savedQuestion?: boolean;
   readonly replies: readonly SyntheticVisitReply[];
+  /** The turn ends by itself, without a person's Stop. */
+  readonly interrupted?: boolean;
+  /** Mounts the reply bubble of At a Glance over the card. */
+  readonly withBubble?: boolean;
   /** After the question was saved and before the button is pressed. */
   readonly beforeCreate?: (f: VisitFixture) => Promise<unknown>;
   /** After the answer is kept and before the card settles it. */
@@ -176,6 +180,7 @@ export async function pressCreateVisitQuestions(input: {
         }) as never,
       confirmConsent: async () => true,
     });
+    if (input.interrupted) outcome = { status: 'failure', kind: 'cancelled' };
     await input.afterAnswer?.(f);
     return outcome;
   };
@@ -195,7 +200,12 @@ export async function pressCreateVisitQuestions(input: {
     registerVisitQuestionSource,
   };
   const emit = installExecutionPhases();
-  const mount = visitReplyCard(f, { prepare, services, loadSaved });
+  const mount = visitReplyCard(f, {
+    prepare,
+    services,
+    loadSaved,
+    withBubble: input.withBubble,
+  });
   const view = await mount(store);
   let mounted = true;
   const leave = async () => {
