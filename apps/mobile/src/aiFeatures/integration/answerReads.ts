@@ -43,6 +43,14 @@ export function answerReads(
     ],
     registry,
   );
+  return storedReads(sources, dialogue);
+}
+
+/** The stored identities behind these sources and the earlier answers. */
+export function storedReads(
+  sources: ReturnType<typeof captureConversationSources>['sources'],
+  dialogue: DialogueReads,
+): AnswerReads {
   return {
     records: [
       ...conversationSourceRows(sources).records.map(

@@ -20,8 +20,7 @@ const { copyFileSync } = require('node:fs') as {
 };
 
 /** A question on the screen belongs to a running request, so its work can hold
- * the text until the person answers. A granted answer goes on with what it
- * read; nothing is written about the memory after its deletion. */
+ * the text until the person answers. The answer must not use it any more. */
 test.each(
   (Object.keys(states) as State[]).flatMap(state =>
     (['authorized', 'renewal_required'] as const).map(
@@ -29,7 +28,7 @@ test.each(
     ),
   ),
 )(
-  'a question answered after the deletion writes no text: %s, %s',
+  'a question answered after the deletion uses no text: %s, %s',
   (state, answer) =>
     withSavedMemory(state, ({ file, open }) =>
       open('seed', async database => {
@@ -48,8 +47,7 @@ test.each(
           },
         })(database, () => {});
         expect(places).toBeDefined();
-        if (answer === 'authorized') expect(sent.join()).toContain(secret);
-        else expect(sent).toEqual([]);
+        expect(sent.join()).not.toContain(secret);
         for (const place of await placesWithText(database))
           expect(places).toContain(place);
         if ((await tablesWithText(database)).length)

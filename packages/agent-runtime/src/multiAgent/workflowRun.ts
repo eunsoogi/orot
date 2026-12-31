@@ -194,6 +194,7 @@ export async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
     return failureResult(context.outcome!, nonResumableCheckpoint(start));
   } catch {
     if (runControl.signal.aborted) canceled(context, 'underlying_call_unconfirmed');
+    else if (context.withheld) throw context.withheld.error;
     else stop(context, 'The workflow could not complete safely.', 'unavailable');
     return failureResult(context.outcome!, nonResumableCheckpoint(start));
   } finally {

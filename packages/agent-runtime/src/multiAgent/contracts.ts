@@ -191,6 +191,12 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
     signal: AbortSignal,
   ) => Promise<ReadonlyMap<string, () => boolean>>;
   readonly consent: ExecutionConsentPort;
+  /** Runs before a request asks for its approval. The returned check runs after
+   * the approval and throws when the request must not be sent any more. */
+  readonly holdWhileAsked?: (
+    evidence: EvidenceBatch,
+    signal: AbortSignal,
+  ) => Promise<() => Promise<void>>;
   readonly operationJournal?: import('./workflowOperationJournal').WorkflowOperationJournal;
   readonly journalVerifiedModelDecisions?: boolean; // Store only closed model replay decisions.
   readonly checkpointer?: BaseCheckpointSaver;

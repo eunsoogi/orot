@@ -30,6 +30,7 @@ import {
   type FindSavedRecordings,
 } from './savedRecordingCatalog';
 import { readMealTimeSource } from './mealTimeSource';
+import { holdRecords, type HoldRecords } from '../storage/heldRecords';
 import { t } from '../i18n';
 import {
   createHealthContextReader,
@@ -37,6 +38,8 @@ import {
 } from './healthContext/reader';
 
 export interface LocalEvidenceData {
+  /** Whether a record that a request read is deleted from now on. */
+  readonly holdRecords?: HoldRecords;
   /** Exact ticked rows; optional so other evidence owners need no new port. */
   readonly readSelectedHealthRecords?: (
     ...args: Parameters<typeof readSelectedHealthRecords> extends [
@@ -159,6 +162,7 @@ export function createLocalEvidenceData(
     return prepared;
   };
   return {
+    holdRecords: reads => holdRecords(database, reads),
     manualHistory,
     readMealTimeSource: (meal, signal) =>
       readMealTimeSource(database, meal, signal),

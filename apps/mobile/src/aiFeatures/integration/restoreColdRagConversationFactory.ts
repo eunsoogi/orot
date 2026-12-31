@@ -10,6 +10,8 @@ import {
   coldSelectedModelIdentity as modelIdentity,
   coldReportSelection as coldPick,
 } from './coldSelectedModelIdentity';
+import type { ColdRagCompletion } from './coldRagCompletion';
+import { dialogueReads } from './dialogueReads';
 import { coldArtifactPaging } from './artifactPagingSnapshot';
 import { restoreColdConversationActions } from './restoreColdConversationActions';
 import { coldToolPolicy } from './coldToolPolicy';
@@ -121,6 +123,8 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     operationRunId: d.manifest.operationRunId,
     consent: deps.consent,
     external,
+    dialogue: () =>
+      dialogueReads(saved.completion as unknown as ColdRagCompletion),
   });
   const execution = photo
     ? await restoreColdPhotoExecution({

@@ -191,13 +191,13 @@ export function createConversationColdRequest(
           messages: withoutColdRecovery(latest, bubble.id, result.outcome),
         });
       }
-    } catch {
+    } catch (error) {
       if (current()) {
         const eligible = await cold
           .inspect(identity, controller.signal)
           .catch(() => undefined);
         const kind = await cold
-          .failure(identity)
+          .failure(identity, error)
           .catch(() => 'unavailable' as const);
         if (current())
           input.update(id, {

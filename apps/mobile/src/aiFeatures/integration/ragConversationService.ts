@@ -5,6 +5,7 @@ import { historyHasDurableContext } from './freshConversationDialogue';
 import { startPreparedRagOpening as start } from './preparedOpeningConsent';
 import { conversationPublicSearchPlan as planSearch } from './conversationPublicSearchPlan';
 import { prepareLiveRagContinuation as continuationFor } from './liveRagConversationCapture';
+import { dialogueReads } from './dialogueReads';
 import { prepareConversationMutation } from './prepareConversationMutation';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
 import * as finish from './finishConversationWorkflow';
@@ -122,6 +123,14 @@ export function createRagConversationService(
             operationRunId: searchPlan.operationRunId,
             consent,
             external,
+            dialogue: () =>
+              dialogueReads({
+                historySources: currentHistory().sources,
+                reportReferences: report?.items ?? [],
+                historicalDialogueParents:
+                  currentHistory().historicalDialogueParents,
+                entryContext: entry ?? null,
+              }),
           });
           const { historySizing, history } =
             await preparedHistory.forExecution(baseExecution);

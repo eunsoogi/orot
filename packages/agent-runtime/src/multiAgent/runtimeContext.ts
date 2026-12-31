@@ -55,6 +55,8 @@ export interface RuntimeContext<TResult> {
   readonly beforeTaskStream?: MultiAgentInvocation['beforeTaskStream'];
   readonly beforeTaskInputChange?: MultiAgentInvocation['beforeTaskInputChange'];
   currentEvidence: EvidenceBatch;
+  /** The app's reason why nothing more of this run may be sent. The run ends with it. */
+  withheld?: { readonly error: unknown };
   /** Keeps the active source category so stop/cancel can close an in-flight search safely. */
   activeEvidenceSearchSourceKind?: Extract<
     MultiAgentProgressEvent,

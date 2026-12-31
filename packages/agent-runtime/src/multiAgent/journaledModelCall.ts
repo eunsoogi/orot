@@ -8,6 +8,7 @@ import { cutReplyRecord, recognizeReplyEnding, replyEnding } from './replyEnding
 import type { LanguageModelRequest, LanguageModelStreamEvent } from '@orot/model-runtime';
 import type { ExecutionConsentPort } from './contracts';
 import { referencesFromBatch } from './evidence';
+import { heldWhileAsked } from './heldWhileAsked';
 import { callModel, dispatchAuthorizedModelCall, type ModelCallOutcome } from './modelCall';
 import { canonicalJson } from './protocol';
 import type { RuntimeContext } from './runtimeContext';
@@ -83,13 +84,16 @@ export async function journaledModelCall<TResult>(
     return outcome;
   };
 
-  const authorize = (asked: AbortSignal) =>
-    size.authorize(request, consent, asked, providerOwnedReport);
+  const held = heldWhileAsked(context);
+  const ready = (asked: AbortSignal) =>
+    held.before(() => (prepare ? prepare(asked, request) : 'ready'));
+  const authorize = async (asked: AbortSignal) =>
+    held.after(asked, await size.authorize(request, consent, asked, providerOwnedReport));
 
   if (!journal || !operation) {
     request = await size.plan(request);
     if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
-    const prepared = prepare ? await prepare(signal, request) : 'ready';
+    const prepared = await ready(signal);
     if (prepared !== 'ready') return prepared;
     return checked(
       await callModel(
@@ -171,7 +175,7 @@ export async function journaledModelCall<TResult>(
       throw new AuthorizationPaused();
     };
     await approval?.returned();
-    const prepared = prepare ? await prepare(approvalSignal, request) : 'ready';
+    const prepared = await ready(approvalSignal);
     if (approvalSignal.aborted && !signal.aborted && options.checkpointer) pauseAuthorization();
     if (prepared !== 'ready') return prepared;
     const { request: sent, grant } = await authorize(approvalSignal);

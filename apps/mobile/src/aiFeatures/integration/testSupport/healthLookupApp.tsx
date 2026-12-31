@@ -160,6 +160,7 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
     withdrawConsent() {
       approved = false;
     },
+    consent,
     model: script,
     bodies,
     /** The model requests after a point, without the names of this one run. */

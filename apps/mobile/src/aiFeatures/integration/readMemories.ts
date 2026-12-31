@@ -1,5 +1,5 @@
 import type { AnswerReads } from './answerReads';
-import type { EvidenceBatch, EvidenceReference } from '@orot/agent-runtime';
+import type { EvidenceReference } from '@orot/agent-runtime';
 import { stableEvidenceReference } from './stableEvidenceReference';
 
 type Entries = readonly {
@@ -11,7 +11,7 @@ type Entries = readonly {
  * lists search candidates, so an entry counts only when a batch holds it. */
 export function readMemories(
   entries: Entries,
-  batches: readonly EvidenceBatch[],
+  batches: readonly { readonly items: readonly EvidenceReference[] }[],
 ): readonly string[] {
   const received = new Set(
     batches.flatMap(batch => batch.items.map(stableEvidenceReference)),

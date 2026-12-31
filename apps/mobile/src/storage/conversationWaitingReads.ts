@@ -1,6 +1,13 @@
-import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
+import type { SqlExecutor } from '@orot/storage';
 import type { AnswerReads } from '../aiFeatures/integration/answerReads';
 import { appendConversationPeriod } from './conversationPeriodCutoff';
+import {
+  recordGone,
+  recordTables,
+  resultTables,
+  storedId,
+  tablesIn,
+} from './deletableRecords';
 import {
   checkedUntilNow,
   readPeriodLostRecord,
@@ -24,29 +31,6 @@ const reads = 'conversation_waiting_reads';
 const sources = 'conversation_waiting_sources';
 const periods = 'conversation_waiting_periods';
 const waiting = 'waiting_answer';
-
-/** The records that a person can delete, by table, and the names that a saved
- * source uses for them. */
-const recordTables: Readonly<Record<string, readonly string[]>> = {
-  ...Object.fromEntries(
-    Object.entries(STORAGE_TABLES).map(([kind, { table }]) => [table, [kind]]),
-  ),
-  manual_history_entries: ['manual_history'],
-  meal_entries: ['meal_record', 'visit_meal_record'],
-};
-/** Saved results and memories. Those that an answer in progress read are known,
- * or their own deletion handles the rest (eraseRetiredMemoryRecovery). */
-const resultTables: typeof recordTables = {
-  agent_memory_records: ['reviewed_memory'],
-  symptom_summary_runs: ['generated_summary'],
-  conversation_artifacts: [
-    'generated_conversation',
-    'visit_conversation_photo',
-  ],
-  research_artifacts: ['generated_research'],
-};
-const storedId = (table: string, row: string) =>
-  table === 'research_artifacts' ? `'research-' || ${row}.id` : `${row}.id`;
 
 const isClosed = (id: string) => usedPeriodRecordChanged(waiting, id);
 const close = (select: string) =>
@@ -86,13 +70,6 @@ const forgetLater = (id: string) =>
   `DELETE FROM typed_deletion_markers WHERE marker_table = '${emptiedAtStart}' AND source_id = ${id};`;
 
 const erase = (id: string) => `${eraseRecovery(`= ${id}`).join(';\n      ')};`;
-
-async function tablesIn(tx: SqlExecutor) {
-  const { rows } = await tx.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'table'",
-  );
-  return new Set(rows.map(row => String(row.name)));
-}
 
 /** Which records each waiting answer read. When the person deletes one of them,
  * the answers that read it cannot continue and their stored work goes in the
@@ -208,18 +185,11 @@ export async function refuseSnapshotOfDeletedRecord(
 ) {
   const present = await tablesIn(tx);
   if (!answer || !present.has(reads)) return;
-  const gone = Object.entries({ ...recordTables, ...resultTables })
-    .filter(([table]) => present.has(table))
-    .flatMap(([table, kinds]) => kinds.map(kind => [table, kind] as const))
-    // Dialogue can also name a voice call, which has no row of its own here.
-    .filter(([table]) => table !== 'conversation_artifacts')
-    .map(
-      ([table, kind]) => `WHEN '${kind}' THEN
-        NOT EXISTS (SELECT 1 FROM ${table} kept WHERE ${storedId(table, 'kept')} = read.id) OR ${recordMarkedDeleted('read.id', 'read.kind')}`,
-    );
+  // Dialogue can also name a voice call, which has no row of its own here.
+  present.delete('conversation_artifacts');
   const { rows } = await tx.execute(
     `SELECT 1 FROM (SELECT json_extract(value, '$[0]') AS kind, json_extract(value, '$[1]') AS id FROM json_each(?)) read
-      WHERE CASE read.kind ${gone.join(' ')} ELSE 0 END LIMIT 1`,
+      WHERE ${recordGone(present)} LIMIT 1`,
     [JSON.stringify(answer.records)],
   );
   if (

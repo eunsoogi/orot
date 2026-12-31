@@ -125,6 +125,7 @@ async function runSelectedRecordingConversation(
     consent: input.consent,
     operationRunId: input.createOperationRunId?.() ?? operationRunId(),
     registry,
+    holdRecords: data.holdRecords,
     tools,
     declaredResultTools,
   });

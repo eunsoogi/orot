@@ -193,7 +193,7 @@ export function createConversationToolBundle(input: {
     prepareExecution(
       owner: Pick<
         Parameters<typeof executionOptions>[0],
-        'selected' | 'operationRunId' | 'consent' | 'external'
+        'selected' | 'operationRunId' | 'consent' | 'external' | 'dialogue'
       >,
     ) {
       return executionOptions({
@@ -202,6 +202,7 @@ export function createConversationToolBundle(input: {
         declaredResultTools,
         consentPurpose: 'record_conversation',
         registry: input.registry,
+        holdRecords: input.data.holdRecords,
       });
     },
     generated,

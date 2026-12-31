@@ -1,4 +1,5 @@
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
+import { ReadRecordDeletedError } from '../../storage/conversationWaitingReads';
 import type { RagConversationFailureKind } from '../../ragConversation/outcome';
 import { healthPatternFailureKind } from './healthPatternFailureKind';
 import type { HealthPatternToolSource } from './healthPatternSharedTools';
@@ -58,6 +59,8 @@ export function createHealthPatternRunCause(actionCurrent: () => boolean) {
           status: 'model-unavailable',
           providerErrorCode: error.providerErrorCode,
         };
+      if (error instanceof ReadRecordDeletedError)
+        return failed('read_record_deleted');
       return failed(unread ? 'retrieval_failed' : 'validation_failed');
     },
   };

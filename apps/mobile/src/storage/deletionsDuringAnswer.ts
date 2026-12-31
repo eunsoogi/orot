@@ -121,6 +121,11 @@ export const checkedUntilNow = (
       SELECT deletions, ${id} FROM ${generation} WHERE singleton = 1 AND ${known};`
     : '';
 
+/** SQL condition: the period `p` was read after this record was imported. */
+export const readBefore = (record: string) =>
+  `(p.cutoff IS NULL OR ${localQueryTimestampKeyExpression(`${record}.ingested_at`)} <= max(p.cutoff, coalesce(
+            (SELECT saved_key FROM ${periodRecordMarks} WHERE report_kind = 'rewritten'), '')))`;
+
 /** Whether a record in a period that the running answer read was deleted since
  * it read the period. A deletion that was not seen here counts as one. */
 export async function readPeriodLostRecord(
@@ -147,7 +152,6 @@ export async function readPeriodLostRecord(
   );
   const first = Math.min(...read.map(({ since }) => since));
   if (first === now) return false;
-  const imported = localQueryTimestampKeyExpression('d.ingested_at');
   const { rows } = await tx.execute(
     `SELECT (SELECT count(DISTINCT generation) FROM ${deletions}
         WHERE request_id IS NULL AND generation > ?2 AND generation <= ?3) AS seen,
@@ -156,8 +160,7 @@ export async function readPeriodLostRecord(
           json_extract(value, '$.since') AS since FROM json_each(?1)) p
         JOIN (SELECT generation, record_table, effective_at, ingested_at, place AS payload_json
           FROM ${deletions} WHERE request_id IS NULL) d ON d.generation > p.since
-        WHERE (p.cutoff IS NULL OR ${imported} <= max(p.cutoff, coalesce(
-            (SELECT saved_key FROM ${periodRecordMarks} WHERE report_kind = 'rewritten'), '')))
+        WHERE ${readBefore('d')}
           AND (${guards
             .map(
               ([table, guard]) =>
