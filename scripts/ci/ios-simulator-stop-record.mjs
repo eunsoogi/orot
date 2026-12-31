@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 export const simulatorStoppedOutcome = 'simulator-stopped';
 
 /** Only these stages start tests. The failure of another stage, such as cleanup, is always its own. */
-const testStages = ['app-preparation', 'speech-assets', 'tests'];
+const testStages = ['app-preparation', 'speech-assets', 'tests', 'first-group-tests'];
 
 const simulatorStopPath = (env) =>
   env.OROT_JOB_STAGES ? join(dirname(env.OROT_JOB_STAGES), 'simulator-stop.json') : null;

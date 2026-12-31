@@ -14,6 +14,8 @@ export const jobLimitSeconds = 20 * 60;
  * - app-preparation, speech-assets, tests: backstop for a whole command when an inner process ignores that stop.
  * - attachment-export: it does not start after a stopped test, because the uploaded bundle has the attachments.
  * - compile: packaging and upload take about 25 seconds, so a later compile could not finish the job.
+ * - first-group-*: the first of two test groups in one job ends here, so that after a stall the second one can still
+ *   boot its own Simulator. docs/ci-performance.md has the sample.
  * - packaging: after a stop the job needs about 16 more seconds, and GitHub counts from up to 5 seconds
  *   before checkout. A later stop could end the job as cancelled instead of failed.
  */
@@ -26,6 +28,9 @@ export const stageDeadlineSeconds = Object.freeze({
   'app-preparation': 1155,
   'speech-assets': 1155,
   tests: 1155,
+  'first-group-invocation': 660,
+  'first-group-tests': 715,
+  'first-group-release': 800,
   'attachment-export': 1130,
   'simulator-cleanup': 1175,
   compile: 1145,

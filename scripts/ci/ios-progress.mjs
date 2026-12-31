@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { freemem, homedir, loadavg } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { readStages } from './ios-job-stages.mjs';
@@ -33,6 +33,8 @@ const listedProcesses = 12;
 const devices = join(homedir(), 'Library/Developer/CoreSimulator/Devices');
 
 const stagesPath = (directory) => join(directory, 'stages.jsonl');
+/** The second of two groups in one job keeps its logs and stages here. */
+const nextGroup = 'next';
 const samplesPath = (directory) => join(directory, 'progress-samples.jsonl');
 /** The job waits for the recorder at its end, so a finished job must be noticed quickly. */
 const finishedPollMs = 1_000;
@@ -136,8 +138,16 @@ const stageStart = (directory, name) =>
 export function writeCheckpoint(directory, name, now = Date.now(), root = devices) {
   const target = join(directory, 'progress', name);
   mkdirSync(target, { recursive: true });
-  const logs = readdirSync(directory).filter((file) => file.endsWith('.log'));
-  const texts = logs.map((file) => [file, readFileSync(join(directory, file), 'utf8')]);
+  const next = join(directory, nextGroup);
+  const logs = [directory, ...(existsSync(next) ? [next] : [])].flatMap((path) =>
+    readdirSync(path)
+      .filter((file) => file.endsWith('.log'))
+      .map((file) => join(path, file)),
+  );
+  const texts = logs.map((path) => [
+    relative(directory, path).replace('/', '--'),
+    readFileSync(path, 'utf8'),
+  ]);
   for (const [file, text] of texts) writeFileSync(join(target, file + '.tail.txt'), logTail(text));
   const stages = stagesPath(directory);
   for (const path of [stages, samplesPath(directory), processCpuPath(directory)])
@@ -148,7 +158,7 @@ export function writeCheckpoint(directory, name, now = Date.now(), root = device
   const preparation = stageStart(directory, 'app-preparation');
   const timeline = {
     writtenAt: new Date(now).toISOString(),
-    stages: summarizeStages(readStages(stages), now),
+    stages: summarizeStages([...readStages(stages), ...readStages(stagesPath(next))], now),
     // The answer to "what kept this Mac busy", without reading the whole record.
     busiestSincePreparation:
       preparation === null ? null : busiestProcesses(readProcessCpu(directory), preparation),

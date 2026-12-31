@@ -85,9 +85,10 @@ jobs:
         if: always()
         uses: ./.github/actions/ios-test-cohort-diagnostics
         with: { cohort: recording-evidence }
-  persistence:
-    name: Persistence
-    if: ${{ contains(fromJSON(inputs.cohorts), 'persistence') }}
+  # Two short cohorts share one Mac: the wait for it, the download and the Simulator boot happen once.
+  persistence_and_local_model:
+    name: Persistence and local model
+    if: ${{ contains(fromJSON(inputs.cohorts), 'persistence') || contains(fromJSON(inputs.cohorts), 'local-model') }}
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -100,6 +101,9 @@ jobs:
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: persistence
+          next_cohort: local-model
+          next_profile: local-model
+          cohorts: ${{ inputs.cohorts }}
           artifact_name: ${{ inputs.artifact_name }}
           profile: core
           archive_digest: ${{ inputs.archive_digest }}
@@ -107,7 +111,7 @@ jobs:
       - name: Preserve setup diagnostics
         if: always()
         uses: ./.github/actions/ios-test-cohort-diagnostics
-        with: { cohort: persistence }
+        with: { cohort: persistence-and-local-model }
   backup:
     name: Backup
     if: ${{ contains(fromJSON(inputs.cohorts), 'backup') }}
@@ -131,29 +135,6 @@ jobs:
         if: always()
         uses: ./.github/actions/ios-test-cohort-diagnostics
         with: { cohort: backup }
-  local_model:
-    name: Local model
-    if: ${{ contains(fromJSON(inputs.cohorts), 'local-model') }}
-    runs-on: xcode-27
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: { persist-credentials: false }
-      - name: Disable and verify Spotlight
-        uses: ./.github/actions/ios-host-bootstrap
-        with: { log_directory: artifacts/ios-cohort }
-      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
-      - uses: ./.github/actions/ios-test-cohort-executor
-        with:
-          cohort: local-model
-          artifact_name: ${{ inputs.artifact_name }}
-          profile: local-model
-          archive_digest: ${{ inputs.archive_digest }}
-          manifest_digest: ${{ inputs.manifest_digest }}
-      - name: Preserve setup diagnostics
-        if: always()
-        uses: ./.github/actions/ios-test-cohort-diagnostics
-        with: { cohort: local-model }
   navigation:
     name: Navigation
     if: ${{ contains(inputs.cohorts, 'navigation-') }}

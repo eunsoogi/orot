@@ -19,7 +19,8 @@ export async function runLimitedTestInvocation(
   { results, env = process.env, graceMs = resultBundleGraceMs } = {},
 ) {
   const entry = { stage: 'test-invocation', bundle: basename(results) };
-  const remaining = remainingStageMs(entry.stage, env);
+  const firstGroup = env.OROT_JOB_TESTS_STAGE === 'first-group-tests';
+  const remaining = remainingStageMs(firstGroup ? 'first-group-invocation' : entry.stage, env);
   const startedAt = Date.now();
   if (remaining !== null && remaining <= 0) {
     recordStage(

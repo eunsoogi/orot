@@ -425,7 +425,7 @@ Production 빌드는 기본 entry·flags의 앱, 실제 Apple SDK 연결, 기본
 
 Production 빌드는 완성된 앱을 재사용하지 않고 매번 새로 만듭니다. 바뀌지 않은 파일의 컴파일 결과만 Xcode 컴파일 캐시에서 가져옵니다. Apple SDK 연결, 입력 일치, signing defaults 검증은 매번 실행합니다.
 
-cohort의 한 단계나 독립 fixture 사례가 실패하면 원래 로그와 결과를 보존하고 소유한 자료를 정리한 뒤 후속 실행을 중단합니다. 실행하지 않은 cohort 단계는 `not-run`, fixture는 `notRun` 목록에 기록하며 성공으로 집계하지 않습니다. 한 `xcodebuild` 호출 내부에서 여러 사례가 실행되는 경계는 별도이며, 이 스케줄링 중단만으로 모든 사례가 첫 실패 순간에 중단됐다고 주장하지 않습니다. 실패·누락·skip·취소·오래된 결과가 있으면 전체 검증은 실패합니다. Backup restore와 local-model 재실행의 종속 단계는 전용 순서를 유지합니다. Provider 프로필의 8개 원래 테스트도 필수입니다. Foundation Models 관련 네 사례는 명시적인 mock 응답으로 앱·브리지·workflow를 검증합니다. mock 결과를 실제 Apple 모델 실행으로 표시하거나, 실패한 앱 동작을 skip으로 처리하지 않습니다. Speech와 다른 원래 검증의 실제 실행 요구는 유지합니다.
+cohort의 한 단계나 독립 fixture 사례가 실패하면 원래 로그와 결과를 보존하고 소유한 자료를 정리한 뒤 후속 실행을 중단합니다. 실행하지 않은 cohort 단계는 `not-run`, fixture는 `notRun` 목록에 기록하며 성공으로 집계하지 않습니다. 두 cohort가 한 Mac 작업을 차례로 쓸 때는 첫 cohort가 실패해도 둘째 cohort를 실행하고, 결과와 report는 cohort마다 따로 올립니다. 한 `xcodebuild` 호출 내부에서 여러 사례가 실행되는 경계는 별도이며, 이 스케줄링 중단만으로 모든 사례가 첫 실패 순간에 중단됐다고 주장하지 않습니다. 실패·누락·skip·취소·오래된 결과가 있으면 전체 검증은 실패합니다. Backup restore와 local-model 재실행의 종속 단계는 전용 순서를 유지합니다. Provider 프로필의 8개 원래 테스트도 필수입니다. Foundation Models 관련 네 사례는 명시적인 mock 응답으로 앱·브리지·workflow를 검증합니다. mock 결과를 실제 Apple 모델 실행으로 표시하거나, 실패한 앱 동작을 skip으로 처리하지 않습니다. Speech와 다른 원래 검증의 실제 실행 요구는 유지합니다.
 
 원래 55개 요구사항과 revision-scoped coverage evidence는 [iOS 검증 목록](ios-validation.md)에 보존합니다. 현재 full plan의 정확한 사례와 cohort는 [iOS 실행 계획](../scripts/ci/ios-test-execution-plan.mjs)과 [inventory](../scripts/ci/ios-test-inventory.mjs)에 정의합니다. Full receipt는 같은 workflow run·attempt의 cohort 결과와 별도 Keychain authentication receipt를 검증하며, 다른 실행의 결과를 Full 성공으로 재사용하지 않습니다.
 

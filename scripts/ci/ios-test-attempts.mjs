@@ -19,7 +19,8 @@ export function builtTestJobs(scope, needs, cohorts, env = process.env) {
   const plan = cohorts.length ? iosTestExecutionPlan(cohorts) : [];
   const producer = ({ configuration }) =>
     scope === 'full' ? `${configuration.toLowerCase()}_products` : 'products';
-  const jobs = plan.map((entry) => ['Test / ' + entry.name, producer(entry)]);
+  // Two cohorts can share one job.
+  const jobs = [...new Map(plan.map((entry) => ['Test / ' + entry.name, producer(entry)]))];
   if (scope === 'full') jobs.push(['Test / OAuth', 'oauth_products']);
   else if (!cohorts.length) jobs.push(['Test / Selection', 'products']);
   return jobs.flatMap(([name, job]) => {

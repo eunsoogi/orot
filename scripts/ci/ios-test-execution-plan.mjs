@@ -2,14 +2,15 @@ import { iosTestCohort, iosTestCohortTasks } from './ios-test-cohorts.mjs';
 import { iosTestInventory } from './ios-test-inventory.mjs';
 import { iosTestBuildSpec } from './ios-test-config.mjs';
 
+/** Cohorts with the same job name run one after the other in one job. Each keeps its own cases, results and report. */
 const names = [
   ['core-integration', 'Core'],
   ['core-ui', 'UI'],
   ['recording-evidence', 'Recording evidence'],
-  ['persistence', 'Persistence'],
+  ['persistence', 'Persistence and local model'],
   ['encounter-review-persistence', 'Recordings / Encounter review persistence'],
   ['backup', 'Backup'],
-  ['local-model', 'Local model'],
+  ['local-model', 'Persistence and local model'],
   ['navigation-features', 'Navigation / Features'],
   ['navigation-routes', 'Navigation / Routes'],
   ['navigation-accessibility', 'Navigation / Accessibility'],

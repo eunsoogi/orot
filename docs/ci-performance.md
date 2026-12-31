@@ -241,6 +241,17 @@ The latest one ended its tests at 1,176 seconds. No job since 2026-12-01 passed 
 
 A job that the deadline stops names it as the reason: an error annotation, the job summary, `stage-times.json` and the cohort `results.json` say which stage was stopped and which test case was running. The job still fails, and cases that finished before the stop keep their results.
 
+### Two test groups in one job (#5107)
+
+Persistence and Local model run one after the other on one Mac, so the wait for a Mac, the product download and the Simulator boot happen once. Cases, results, reports and the final check of each group are the same as before.
+
+- The second group also runs after the first one failed. When every test of the first group passed, it takes over the booted Simulator; otherwise that Simulator is deleted and a new one is booted.
+- The second group removes the app, empties the Keychain and installs the app again before its first test, as it did in its own job. Nothing is reset inside a group.
+- The first group is stopped 660 seconds after checkout, so that a stall leaves the second one about 440 seconds to boot a Simulator and give its result. Before, the group could use the job until second 1,100. In six nightly runs the whole Persistence job took 8.0 to 11.0 minutes.
+- The job is failed when either group failed or gave no result, and a rerun repeats both.
+
+Times from nightly runs up to 2026-12-29, when each group had its own job (jobs that got no Mac or reached their limit are left out): adding every Persistence time to every Local model time without the shared start gives a median of 14.0 minutes and at most 20.0, and one of 42 sums is over the 19.3 minutes that tests may use. This is an estimate: no pair has run on a hosted Mac yet.
+
 ### App preparation stop (#4671)
 
 App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild` and reads its result. Until #5032 it also took a screenshot, so the times below include it. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.

@@ -19,11 +19,33 @@ inputs:
   manifest_digest:
     description: Producer manifest SHA-256.
     required: true
+  directory:
+    description: Evidence directory of this cohort. The second cohort of a job has its own.
+    default: artifacts/ios-cohort
+  next_cohort:
+    description: Cohort that runs after this one in the same job. It takes the Simulator over when every test passed.
+    default: ''
+  test_run:
+    description: Test-run file that an earlier cohort of this job verified.
+    default: ''
+outputs:
+  test_run:
+    description: Verified test-run file.
+    value: ${{ inputs.test_run || steps.verify.outputs.test_run }}
 runs:
   using: composite
   steps:
+    # Stage, Simulator and stop records stay beside the evidence, so one cohort never explains another one.
+    - name: Keep the records of this cohort in its own directory
+      shell: bash
+      env:
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
+      run: |
+        mkdir -p "$EVIDENCE_DIRECTORY"
+        echo "OROT_JOB_STAGES=$PWD/$EVIDENCE_DIRECTORY/stages.jsonl" >> "$GITHUB_ENV"
     - name: Verify configuration, source and product integrity before boot
       id: verify
+      if: inputs.test_run == ''
       shell: bash
       env:
         PROFILE: ${{ inputs.profile }}
@@ -41,7 +63,8 @@ runs:
         OROT_IOS_PRODUCT_ARTIFACT: ${{ inputs.product_artifact }}
         ARCHIVE_DIGEST: ${{ inputs.archive_digest }}
         MANIFEST_DIGEST: ${{ inputs.manifest_digest }}
-      run: exec node scripts/ci/run-ios-stage.mjs product-rejection -- scripts/ci/run-command.sh ios-artifact-rejections artifacts/ios-cohort/artifact-rejections.log -- node scripts/ci/probe-ios-test-products.mjs "$PROFILE" "$PRODUCT_DIRECTORY" "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST" artifacts/ios-cohort/artifact-rejections
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
+      run: exec node scripts/ci/run-ios-stage.mjs product-rejection -- scripts/ci/run-command.sh ios-artifact-rejections "$EVIDENCE_DIRECTORY/artifact-rejections.log" -- node scripts/ci/probe-ios-test-products.mjs "$PROFILE" "$PRODUCT_DIRECTORY" "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST" "$EVIDENCE_DIRECTORY/artifact-rejections"
     - name: Provision the pinned Speech runtime
       if: inputs.profile == 'speech'
       shell: bash
@@ -50,57 +73,78 @@ runs:
       shell: bash
       env:
         COHORT: ${{ inputs.cohort }}
-      run: exec node scripts/ci/run-ios-stage.mjs simulator-boot -- scripts/ci/run-command.sh ios-cohort-boot artifacts/ios-cohort/simulator.log -- node scripts/ci/ios-test-simulator.mjs prepare-cohort "$COHORT" artifacts/ios-cohort/simulator-owner.json
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
+      run: |
+        # The cohort before this one leaves its Simulator only when all of its tests passed.
+        if [[ -f "$EVIDENCE_DIRECTORY/simulator-owner.json" ]]; then
+          exec node scripts/ci/ios-test-simulator.mjs verify-cohort "$COHORT" "$EVIDENCE_DIRECTORY/simulator-owner.json"
+        fi
+        exec node scripts/ci/run-ios-stage.mjs simulator-boot -- scripts/ci/run-command.sh ios-cohort-boot "$EVIDENCE_DIRECTORY/simulator.log" -- node scripts/ci/ios-test-simulator.mjs prepare-cohort "$COHORT" "$EVIDENCE_DIRECTORY/simulator-owner.json"
     - name: Execute every planned first attempt without compilation or retry
+      id: tests
       # The runner derives UI preparation from the task plan and stores its evidence outside planned results.
       shell: bash
       env:
         COHORT: ${{ inputs.cohort }}
         PROFILE: ${{ inputs.profile }}
-        TEST_RUN: ${{ steps.verify.outputs.test_run }}
-      run: exec node scripts/ci/run-ios-stage.mjs tests -- scripts/ci/run-command.sh ios-cohort-tests artifacts/ios-cohort/tests.log -- node scripts/ci/run-ios-test-cohort.mjs "$COHORT" "$TEST_RUN" artifacts/ios-cohort/simulator-owner.json artifacts/ios-cohort/results
+        TEST_RUN: ${{ inputs.test_run || steps.verify.outputs.test_run }}
+        OROT_JOB_TESTS_STAGE: ${{ inputs.next_cohort != '' && 'first-group-tests' || 'tests' }}
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
+      run: exec node scripts/ci/run-ios-stage.mjs "$OROT_JOB_TESTS_STAGE" -- scripts/ci/run-command.sh ios-cohort-tests "$EVIDENCE_DIRECTORY/tests.log" -- node scripts/ci/run-ios-test-cohort.mjs "$COHORT" "$TEST_RUN" "$EVIDENCE_DIRECTORY/simulator-owner.json" "$EVIDENCE_DIRECTORY/results"
     # A stalled host left no time for this after cleanup, so it comes first.
     - if: failure() || cancelled()
       uses: ./.github/actions/ios-unfinished-evidence
       with:
         name: ios-cohort-unfinished-${{ inputs.cohort }}
-        directory: artifacts/ios-cohort
-    - name: Remove only the owned destination
+        directory: ${{ inputs.directory }}
+    - name: Remove only the owned destination, or give it to the next cohort
       if: always()
       shell: bash
       env:
         COHORT: ${{ inputs.cohort }}
+        NEXT_COHORT: ${{ inputs.next_cohort }}
+        PASSED: ${{ steps.tests.outcome == 'success' }}
+        STAGE: ${{ inputs.next_cohort != '' && 'first-group-release' || 'simulator-cleanup' }}
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
       run: |
-        if [[ -f artifacts/ios-cohort/simulator-owner.json ]]; then
-          exec node scripts/ci/run-ios-stage.mjs simulator-cleanup -- node scripts/ci/ios-test-simulator.mjs cleanup "$COHORT" artifacts/ios-cohort/simulator-owner.json
+        if [[ -n "$NEXT_COHORT" && "$PASSED" == true ]]; then
+          mkdir -p "$EVIDENCE_DIRECTORY/next"
+          exec node scripts/ci/run-ios-stage.mjs "$STAGE" -- node scripts/ci/ios-simulator-hand-over.mjs "$COHORT" "$EVIDENCE_DIRECTORY/simulator-owner.json" "$NEXT_COHORT" "$EVIDENCE_DIRECTORY/next/simulator-owner.json"
+        fi
+        if [[ -f "$EVIDENCE_DIRECTORY/simulator-owner.json" ]]; then
+          exec node scripts/ci/run-ios-stage.mjs "$STAGE" -- node scripts/ci/ios-test-simulator.mjs cleanup "$COHORT" "$EVIDENCE_DIRECTORY/simulator-owner.json"
         fi
     - name: Report stage and test times
       if: always()
       shell: bash
-      run: node scripts/ci/ios-stage-report.mjs artifacts/ios-cohort tests.log
+      env:
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
+      run: node scripts/ci/ios-stage-report.mjs "$EVIDENCE_DIRECTORY" tests.log
     - name: Preserve all first-attempt diagnostics
       if: always()
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: ios-cohort-${{ inputs.cohort }}-${{ github.run_id }}-${{ github.run_attempt }}
         path: |
-          artifacts/ios-cohort/*.log
-          artifacts/ios-cohort/*.json
-          artifacts/ios-cohort/*.jsonl
-          artifacts/ios-cohort/results
-          artifacts/ios-cohort/ui-preparation
-          artifacts/ios-cohort/artifact-rejections/results.json
+          ${{ inputs.directory }}/*.log
+          ${{ inputs.directory }}/*.json
+          ${{ inputs.directory }}/*.jsonl
+          ${{ inputs.directory }}/results
+          ${{ inputs.directory }}/ui-preparation
+          ${{ inputs.directory }}/artifact-rejections/results.json
           ${{ inputs.product_directory }}/manifest.json
         if-no-files-found: warn
         retention-days: 7
     - name: Preserve the owned runtime with the compact report
       if: always()
       shell: bash
+      env:
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
       run: |
-        if [[ -f artifacts/ios-cohort/results/results.json && -f artifacts/ios-cohort/simulator-owner.json && -f artifacts/ios-cohort/simulator-owner.json.preparation.jsonl && -f artifacts/ios-cohort/simulator-owner.json.cleanup.json ]]; then
-          cp artifacts/ios-cohort/simulator-owner.json artifacts/ios-cohort/results/simulator-owner.json
-          cp artifacts/ios-cohort/simulator-owner.json.preparation.jsonl artifacts/ios-cohort/results/simulator-owner.json.preparation.jsonl
-          cp artifacts/ios-cohort/simulator-owner.json.cleanup.json artifacts/ios-cohort/results/simulator-owner.json.cleanup.json
+        if [[ -f "$EVIDENCE_DIRECTORY/results/results.json" && -f "$EVIDENCE_DIRECTORY/simulator-owner.json" && -f "$EVIDENCE_DIRECTORY/simulator-owner.json.preparation.jsonl" && -f "$EVIDENCE_DIRECTORY/simulator-owner.json.cleanup.json" ]]; then
+          cp "$EVIDENCE_DIRECTORY/simulator-owner.json" "$EVIDENCE_DIRECTORY/results/simulator-owner.json"
+          cp "$EVIDENCE_DIRECTORY/simulator-owner.json.preparation.jsonl" "$EVIDENCE_DIRECTORY/results/simulator-owner.json.preparation.jsonl"
+          cp "$EVIDENCE_DIRECTORY/simulator-owner.json.cleanup.json" "$EVIDENCE_DIRECTORY/results/simulator-owner.json.cleanup.json"
         fi
     - name: Publish compact reports for Linux aggregation
       if: always()
@@ -108,10 +152,10 @@ runs:
       with:
         name: ios-cohort-report-${{ inputs.cohort }}-${{ github.run_id }}-${{ github.run_attempt }}
         path: |
-          artifacts/ios-cohort/results/results.json
-          artifacts/ios-cohort/results/simulator-owner.json
-          artifacts/ios-cohort/results/simulator-owner.json.preparation.jsonl
-          artifacts/ios-cohort/results/simulator-owner.json.cleanup.json
-          artifacts/ios-cohort/results/speech-integration/attachments/*.json
+          ${{ inputs.directory }}/results/results.json
+          ${{ inputs.directory }}/results/simulator-owner.json
+          ${{ inputs.directory }}/results/simulator-owner.json.preparation.jsonl
+          ${{ inputs.directory }}/results/simulator-owner.json.cleanup.json
+          ${{ inputs.directory }}/results/speech-integration/attachments/*.json
         if-no-files-found: warn
         retention-days: 7

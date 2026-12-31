@@ -6,6 +6,11 @@ inputs:
   artifact_name: { required: true }
   archive_digest: { required: true }
   manifest_digest: { required: true }
+  # A job for two cohorts names the second one and passes the selection. The second one also runs after a failure
+  # of the first one, and each has its own results and report.
+  next_cohort: { default: '' }
+  next_profile: { default: '' }
+  cohorts: { default: '' }
 runs:
   using: composite
   steps:
@@ -16,6 +21,7 @@ runs:
       run: node scripts/ci/ios-job-stages.mjs mark setup
     # Compilation dependencies belong to the producer; consumers use Node built-ins and checked-in helpers.
     - name: Download the exact compatible products
+      id: download
       uses: ./.github/actions/ios-run-artifact
       with:
         name: ${{ inputs.artifact_name }}
@@ -24,6 +30,8 @@ runs:
       shell: bash
       run: node scripts/ci/ios-job-stages.mjs mark download
     - name: Verify and execute the exact downloaded cohort
+      id: first
+      if: inputs.next_cohort == '' || contains(fromJSON(inputs.cohorts), inputs.cohort)
       uses: ./.github/actions/ios-test-cohort-run
       with:
         cohort: ${{ inputs.cohort }}
@@ -32,3 +40,18 @@ runs:
         product_directory: artifacts/ios-cohort/product-artifact
         archive_digest: ${{ inputs.archive_digest }}
         manifest_digest: ${{ inputs.manifest_digest }}
+        next_cohort: ${{ inputs.next_cohort != '' && contains(fromJSON(inputs.cohorts), inputs.next_cohort) && inputs.next_cohort || '' }}
+    - name: Execute the second cohort of this job
+      if: >-
+        !cancelled() && steps.download.outcome == 'success' &&
+        inputs.next_cohort != '' && contains(fromJSON(inputs.cohorts), inputs.next_cohort)
+      uses: ./.github/actions/ios-test-cohort-run
+      with:
+        cohort: ${{ inputs.next_cohort }}
+        profile: ${{ inputs.next_profile }}
+        product_artifact: ${{ inputs.artifact_name }}
+        product_directory: artifacts/ios-cohort/product-artifact
+        archive_digest: ${{ inputs.archive_digest }}
+        manifest_digest: ${{ inputs.manifest_digest }}
+        directory: artifacts/ios-cohort/next
+        test_run: ${{ steps.first.outputs.test_run }}

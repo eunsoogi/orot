@@ -98,6 +98,7 @@ export function deadlineStop({ stages, tests }) {
       ? 'could not start'
       : `was stopped while ${test ? test + ' was running' : 'no test case was running'}`;
   const stalled = outcome === 'stalled';
+  const limited = step === 'first-group-tests' ? 'first-group-invocation' : stage;
   return {
     title: stalled ? `Stalled in ${stage}` : 'Stopped at the job deadline',
     stage,
@@ -107,7 +108,7 @@ export function deadlineStop({ stages, tests }) {
     message: stalled
       ? `${place} stalled: it did not finish within ${stageLimitSeconds[stage]} s and ${state}. ` +
         'No planned case has started. This is a stall, not a failed assertion.'
-      : `Job deadline reached, ${stageDeadlineSeconds[stage]} s after the job started: ${place} ${state}. ` +
+      : `Job deadline reached, ${stageDeadlineSeconds[limited]} s after the job started: ${place} ${state}. ` +
         'The deadline ended this stage, not a failed assertion.',
   };
 }
