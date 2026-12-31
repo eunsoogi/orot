@@ -1,4 +1,6 @@
 import { providerSuccess } from '@orot/model-runtime';
+import { createRecordRepository } from '@orot/storage';
+import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { createTranscriptEvidenceService } from '../transcriptEvidenceService';
 import {
   makeRepository,
@@ -63,6 +65,34 @@ describe('transcript evidence service', () => {
     await service.play(stored[0]);
     expect(playRange).toHaveBeenCalledWith(source.id, 250, 1801);
   });
+
+  it('reads saved transcript fields after reopening storage without recognizing speech again', () =>
+    withReopenableDatabase(async fixture => {
+      const writer = createRecordRepository(fixture.database);
+      await writer.put('source_record', source);
+      await writer.transcripts.append([original]);
+
+      // A new connection, repository and service share no active recognition job.
+      fixture.reopen();
+      const repository = createRecordRepository(fixture.database);
+      const provider = {
+        transcribeRecording: jest.fn(async () => {
+          throw new Error('Saved speech must not be recognized again.');
+        }),
+      };
+      const service = createTranscriptEvidenceService({
+        loadRepository: async () => repository,
+        provider,
+      });
+
+      await expect(service.load(source.id)).resolves.toEqual({
+        source,
+        segments: [original],
+        staleArtifacts: [],
+      });
+      await expect(service.transcribe(source.id)).resolves.toEqual([original]);
+      expect(provider.transcribeRecording).not.toHaveBeenCalled();
+    }));
 
   it('hands persisted transcript revisions to the completion adapter', async () => {
     const { repository, transcripts } = makeRepository([original]);
