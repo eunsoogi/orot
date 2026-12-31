@@ -33,7 +33,11 @@ const modes = [
   'revoked before commit',
 ] as const;
 
-test.each(pairRows(['ordinary', 'possibilities'] as const, modes))(
+test.each([
+  ...pairRows(['ordinary', 'possibilities'] as const, modes),
+  // The only saved note that carries the entry of the request.
+  ['possibilities', 'nominated'] as const,
+])(
   'the stock graph and retained SQLite note honor %s nomination: %s',
   async (route, mode) => {
     const f = openSqliteTestDatabase(':memory:');

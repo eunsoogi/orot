@@ -44,7 +44,11 @@ const cases: ArchiveCase[] = [
 const versions = ['current', 'older'] as const;
 describe.each(versions)('archived daily Conversation card %s', version => {
   test.each(
-    pairRows(cases, versions)
+    [
+      ...pairRows(cases, versions),
+      // Only an older report is refused for its revision number alone.
+      ['wrong-revision', 'older'] as const,
+    ]
       .filter(([, own]) => own === version)
       .map(([row]) => row),
   )('fresh exact original read: %s', state =>
