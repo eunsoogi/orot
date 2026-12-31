@@ -234,7 +234,7 @@ final class HostVoiceCall {
         HostVoiceWire.drain()
     }
 
-    private func nested(_ delegation: String, _ value: [String: Any], echo: Bool = false) {
+    func nested(_ delegation: String, _ value: [String: Any], echo: Bool = false) {
         var frame: [String: Any] = ["type": "response.event", "event_id": event(), "delegation_id": delegation, "event": value]
         if echo {
             frame["client_event_id"] = wire.frames.last { $0["type"] as? String == "response.create" }?["event_id"]
@@ -242,7 +242,7 @@ final class HostVoiceCall {
         wire.deliver(frame)
     }
 
-    private func event() -> String {
+    func event() -> String {
         sequence += 1
         return "event-\(sequence)"
     }
