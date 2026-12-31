@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import '../testSupport/hideConversationSavedRecaps';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
@@ -70,7 +69,7 @@ const past: (Omit<ReminderInput, 'model'> & { row: string })[] = [
     card: 'without a result',
   },
 ];
-test.each(pairRows(models, past).map(([model, row]) => ({ ...row, ...model })))(
+test.each(models.flatMap(model => past.map(row => ({ ...row, ...model }))))(
   'a reminder of a past day opens at the card with the summary of its day: $row, $name',
   async input => {
     await reminderScreen(input, async f => {
@@ -94,11 +93,12 @@ test.each(pairRows(models, past).map(([model, row]) => ({ ...row, ...model })))(
 );
 
 test.each(
-  pairRows(models, [
-    undefined,
-    'with a result',
-    'without a result',
-  ] as const).map(([model, card]) => ({ ...model, card })),
+  models.flatMap(model =>
+    ([undefined, 'with a result', 'without a result'] as const).map(card => ({
+      ...model,
+      card,
+    })),
+  ),
 )(
   'a reminder of today opens At a Glance with the summary of today: card $card, $name',
   async ({ model, card }) => {

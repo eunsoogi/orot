@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/deviceKeychain';
 import '../../../test-support/mocks/ownedMemoryDatabase';
@@ -18,7 +17,11 @@ import {
 jest.setTimeout(90_000);
 afterEach(() => jest.restoreAllMocks());
 
-test.each(pairRows(reportRoutes, routeEntries))(
+test.each(
+  reportRoutes.flatMap(route =>
+    routeEntries.map(entry => [route, entry] as const),
+  ),
+)(
   '%s via %s keeps a partial answer as a conversation-only reply without format error',
   async (route, entry) => {
     const { outcome, stored } = await runPossibilityOnRoute(
@@ -36,7 +39,11 @@ test.each(pairRows(reportRoutes, routeEntries))(
   },
 );
 
-test.each(pairRows(reportRoutes, routeEntries))(
+test.each(
+  reportRoutes.flatMap(route =>
+    routeEntries.map(entry => [route, entry] as const),
+  ),
+)(
   '%s via %s completes a report identically when literature search is unavailable',
   async (route, entry) => {
     const { outcome, stored } = await runPossibilityOnRoute(

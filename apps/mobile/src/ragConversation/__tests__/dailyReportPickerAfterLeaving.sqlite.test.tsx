@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import '../../../test-support/mocks/deviceKeychain';
 import {
   act,
@@ -173,15 +172,14 @@ describe.each(everyModel)('%s model', (_, providerId) => {
     ).toEqual(chosen);
   });
 
-  test.each(
-    pairRows(['while choosing', 'while saving'] as const, everyModel)
-      .filter(([, own]) => own[1] === providerId)
-      .map(([row]) => row),
-  )('leaving, locking and returning %s keeps the chosen save', async moment => {
-    expect(await chooseReport(providerId, moment, leaveLockAndReturn)).toEqual(
-      chosen,
-    );
-  });
+  test.each(['while choosing', 'while saving'] as const)(
+    'leaving, locking and returning %s keeps the chosen save',
+    async moment => {
+      expect(
+        await chooseReport(providerId, moment, leaveLockAndReturn),
+      ).toEqual(chosen);
+    },
+  );
 
   test('a chosen Daily Summary is not written on a locked device', async () => {
     expect(

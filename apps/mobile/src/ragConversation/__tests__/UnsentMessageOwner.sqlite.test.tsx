@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import '../testSupport/hideConversationSavedRecaps';
 import '../testSupport/mockSessionsContext';
 import '../testSupport/mockDirectPhotoPorts';
@@ -126,37 +125,41 @@ async function isBack(sent: number, reason = sent ? interrupted : notSent) {
   expect(f.draftsElsewhere()).toEqual([]);
 }
 
-const others = {
-  'on-device': { providerId: 'apple-foundation-models', modelId: 'system' },
-  cloud: { providerId: 'chatgpt-plan:other:synthetic', modelId: 'synthetic' },
+const onDevice = { providerId: 'apple-foundation-models', modelId: 'system' };
+const cloud = {
+  providerId: 'chatgpt-plan:other:synthetic',
+  modelId: 'synthetic',
 };
 const orders = ['the Send', 'the screen'] as const;
 
-const saved = pairRows(
-  moments,
-  orders.flatMap(first =>
-    (['on-device', 'cloud', 'same'] as const).map(
-      choice => [first, choice] as const,
-    ),
-  ),
-);
 describe.each(moments)('a model is saved during: %s', moment => {
-  test.each(saved.filter(([own]) => own === moment).map(([, row]) => row))(
-    '%s hears it first, %s model',
-    async (first, choice) => {
-      const { app, start, sent, release } = await sendUntil(moment);
-      const save = () =>
-        act(() => app.save(choice === 'same' ? app.choice : others[choice]));
-      if (first === 'the Send') await save();
-      if (choice !== 'same') f.chooseModel(choice);
-      await f.changeRevision();
-      await f.synchronize();
-      if (first === 'the screen') await save();
-      await release();
-      await isBack(sent);
-      expect(start).toHaveBeenCalledTimes(sent);
-    },
-  );
+  test.each(
+    orders.flatMap(first =>
+      (['on-device', 'cloud', 'same'] as const).map(
+        choice => [first, choice] as const,
+      ),
+    ),
+  )('%s hears it first, %s model', async (first, choice) => {
+    const { app, start, sent, release } = await sendUntil(moment);
+    const save = () =>
+      act(() =>
+        app.save(
+          choice === 'same'
+            ? app.choice
+            : choice === 'cloud'
+              ? cloud
+              : onDevice,
+        ),
+      );
+    if (first === 'the Send') await save();
+    if (choice !== 'same') f.chooseModel(choice);
+    await f.changeRevision();
+    await f.synchronize();
+    if (first === 'the screen') await save();
+    await release();
+    await isBack(sent);
+    expect(start).toHaveBeenCalledTimes(sent);
+  });
 });
 
 const changes = ['sign-out', 'consent withdrawn', 'consent reset'] as const;
@@ -197,7 +200,7 @@ test.each([2, 3])('all %i photos of a message return in order', async count => {
   f.chooseModel('cloud');
   await f.changeRevision();
   await f.synchronize();
-  await act(() => app.save(others.cloud));
+  await act(() => app.save(cloud));
   expect(f.activeId()).not.toBe(f.current);
   expect(await screen.findByText(interrupted)).toBeTruthy();
   expect(input().props.value).toBe(typed);

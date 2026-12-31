@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import { connectResponsesAccount } from '../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import '../../../test-support/mocks/memoryDatabase';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
@@ -119,8 +118,8 @@ async function ask(
 }
 
 test.each(
-  pairRows(reportRoutes, ['search', 'consent'] as const).map(
-    ([route, slow]) => ({ route, slow }),
+  reportRoutes.flatMap(route =>
+    (['search', 'consent'] as const).map(slow => ({ route, slow })),
   ),
 )(
   '$route answers with literature after a $slow of ten minutes',

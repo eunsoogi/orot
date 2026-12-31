@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import {
@@ -72,16 +71,7 @@ describe.each(models)('%s', providerId => {
     { choice: 'called a tool', marksInAnswer: undefined },
     { choice: 'marked its answer', marksInAnswer: true as const },
   ])('the model $choice', ({ marksInAnswer }) => {
-    test.each(
-      pairRows(
-        changes,
-        models.flatMap(model =>
-          [undefined, true].map(marks => [model, marks] as const),
-        ),
-      )
-        .filter(([, own]) => own[0] === providerId && own[1] === marksInAnswer)
-        .map(([row]) => row),
-    )('nothing is saved when $name', ({ change }) =>
+    test.each(changes)('nothing is saved when $name', ({ change }) =>
       heldMemory(providerId, { marksInAnswer, writing: leave }, async f => {
         expect(f.session().busy).toBe(false);
         await f.happens(f.os.lock);
@@ -115,42 +105,36 @@ describe.each(models)('%s', providerId => {
       expect(f.settlements).toHaveLength(2);
     }));
 
-  test.each(
-    [...pairRows([2, 3], models), [3, APPLE_PROVIDER_ID] as const]
-      .filter(([, own]) => own === providerId)
-      .map(([row]) => row),
-  )('of %i spoken answers without the person, none loses its memory', answers =>
-    heldMemory(
-      providerId,
-      {
-        spoken: true,
-        marksInAnswer: true,
-        answering: app => app.leave('inactive'),
-      },
-      async f => {
-        const spoken = [
-          preference,
-          // One subject each: a newer memory replaces one on the same subject.
-          '앞으로 답변은 한국어로 받고 싶어요.',
-          '앞으로는 한 번에 한 질문씩 듣고 싶어요.',
-        ].slice(0, answers);
-        for (const words of spoken.slice(1))
-          await f.happens(() => {
-            f.say(words).catch(() => undefined);
-          });
-        expect(await f.savedNotes()).toEqual([]);
-        await f.happens(f.os.comeBack);
-        expect((await f.savedNotes()).sort()).toEqual(spoken.sort());
-        expect(f.settlements).toHaveLength(answers);
-      },
-    ),
+  test.each([2, 3])(
+    'of %i spoken answers without the person, none loses its memory',
+    answers =>
+      heldMemory(
+        providerId,
+        {
+          spoken: true,
+          marksInAnswer: true,
+          answering: app => app.leave('inactive'),
+        },
+        async f => {
+          const spoken = [
+            preference,
+            // One subject each: a newer memory replaces one on the same subject.
+            '앞으로 답변은 한국어로 받고 싶어요.',
+            '앞으로는 한 번에 한 질문씩 듣고 싶어요.',
+          ].slice(0, answers);
+          for (const words of spoken.slice(1))
+            await f.happens(() => {
+              f.say(words).catch(() => undefined);
+            });
+          expect(await f.savedNotes()).toEqual([]);
+          await f.happens(f.os.comeBack);
+          expect((await f.savedNotes()).sort()).toEqual(spoken.sort());
+          expect(f.settlements).toHaveLength(answers);
+        },
+      ),
   );
 
-  test.each(
-    pairRows(removals, models)
-      .filter(([, own]) => own === providerId)
-      .map(([row]) => row),
-  )('nothing is held or saved after $name', ({ remove }) =>
+  test.each(removals)('nothing is held or saved after $name', ({ remove }) =>
     heldMemory(
       providerId,
       {
@@ -185,11 +169,7 @@ describe.each(models)('%s', providerId => {
       expect(await f.savedNotes()).toEqual([]);
     }));
 
-  test.each(
-    pairRows(['unknown', 'error'] as const, models)
-      .filter(([, own]) => own === providerId)
-      .map(([row]) => row),
-  )(
+  test.each(['unknown', 'error'] as const)(
     'an unclear answer about the lock (%s) keeps the memory waiting',
     protection =>
       heldMemory(providerId, { writing: leave }, async f => {

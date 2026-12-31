@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import { connectResponsesAccount } from '../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import {
   isAppleRoute,
@@ -20,14 +19,10 @@ const reply = (answer: string, blanks = '') =>
 const good = reply('합성 답변이에요.');
 
 describe.each(reportRoutes)('%s in a conversation about an analysis', route => {
-  test.each(
-    pairRows(reportRoutes, [
-      ['blank output', reply('합성 답변이에요.', ' '.repeat(40_000))],
-      ['text', reply('가'.repeat(50_000))],
-    ] as const)
-      .filter(([own]) => own === route)
-      .map(([, row]) => row),
-  )('accepts completed %s without an artificial retry', async (_, text) => {
+  test.each([
+    ['blank output', reply('합성 답변이에요.', ' '.repeat(40_000))],
+    ['text', reply('가'.repeat(50_000))],
+  ])('accepts completed %s without an artificial retry', async (_, text) => {
     const turn = await runLimitedTurn(
       route,
       'without a lookup',
@@ -61,11 +56,7 @@ describe.each(reportRoutes)('%s in a conversation about an analysis', route => {
     expect(failed.asked).toHaveLength(2);
   });
 
-  test.each(
-    pairRows(reportRoutes, ['typed question', 'report'] as const)
-      .filter(([own]) => own === route)
-      .map(([, row]) => row),
-  )(
+  test.each(['typed question', 'report'] as const)(
     'does not repeat a context refusal after partial text in a %s',
     async analysis => {
       for (const second of [good, 'full']) {

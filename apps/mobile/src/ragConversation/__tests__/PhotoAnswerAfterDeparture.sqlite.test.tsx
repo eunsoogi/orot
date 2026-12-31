@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import '../testSupport/hideConversationSavedRecaps';
 import '../testSupport/mockSessionsContext';
 import '../testSupport/mockDirectPhotoPorts';
@@ -93,17 +92,10 @@ const arrived: readonly PhotoSendStage[] = [
 ];
 
 describe.each(everyMessage)('$model, $count photo(s)', message => {
-  /** The rows this message is paired with. */
-  const own = <Row,>(rows: readonly Row[]) =>
-    pairRows(rows, everyMessage)
-      .filter(([, paired]) => paired === message)
-      .map(([row]) => row);
   test.each(
-    own(
-      arrived.flatMap(stage =>
-        (Object.keys(departures) as Departure[]).map(
-          departure => [stage, departure] as const,
-        ),
+    arrived.flatMap(stage =>
+      (Object.keys(departures) as Departure[]).map(
+        departure => [stage, departure] as const,
       ),
     ),
   )('%s, %s: the answer is saved and shown once', async (stage, departure) => {
@@ -116,13 +108,11 @@ describe.each(everyMessage)('$model, $count photo(s)', message => {
     await isAnsweredOnce();
   });
 
-  test.each(
-    own([
-      ['in the lock event', false, false],
-      ['only when asked', true, false],
-      ['in the lock event, and the background time ends', false, true],
-    ] as const),
-  )(
+  test.each([
+    ['in the lock event', false, false],
+    ['only when asked', true, false],
+    ['in the lock event, and the background time ends', false, true],
+  ])(
     'an answer that arrives while locked waits for the unlock (iOS reports it %s)',
     async (_name, silent, ends) => {
       sent = await photoMessageDeparture({ ...message, stage: 'transfer' });
@@ -146,7 +136,7 @@ describe.each(everyMessage)('$model, $count photo(s)', message => {
     await isAnsweredOnce();
   });
 
-  test.each(own(['locked', 'locked without background time'] as const))(
+  test.each(['locked', 'locked without background time'] as const)(
     'a transfer goes on while the phone is %s in front, and answers after the unlock',
     async how => {
       const permission = how === 'locked';
@@ -165,14 +155,12 @@ describe.each(everyMessage)('$model, $count photo(s)', message => {
   );
 
   test.each(
-    own(
-      (['consent check', 'permission request', 'transfer'] as const).flatMap(
-        stage => [
-          [stage, true] as const,
-          // Without background time there is nothing to wait for but the refusal.
-          [stage, false] as const,
-        ],
-      ),
+    (['consent check', 'permission request', 'transfer'] as const).flatMap(
+      stage => [
+        [stage, true] as const,
+        // Without background time there is nothing to wait for but the refusal.
+        [stage, false] as const,
+      ],
     ),
   )(
     'the app switcher does not end the Send: %s (background time: %s)',
@@ -190,12 +178,10 @@ describe.each(everyMessage)('$model, $count photo(s)', message => {
     },
   );
 
-  test.each(
-    own([
-      ['a model that was used before', 'a'],
-      ['a new model', 'c'],
-    ] as const),
-  )('a saved answer is shown once after a change to %s', async (_name, id) => {
+  test.each([
+    ['a model that was used before', 'a'],
+    ['a new model', 'c'],
+  ])('a saved answer is shown once after a change to %s', async (_name, id) => {
     sent = await photoMessageDeparture({
       ...message,
       stage: 'saved but not shown',

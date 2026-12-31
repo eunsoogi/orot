@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import { connectResponsesAccount } from '../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import {
@@ -37,16 +36,9 @@ type Answer = (typeof answers)[number];
 const cases = reportRoutes.flatMap(route =>
   answers.map(answer => ({ route, answer })),
 );
-const pairedCases = pairRows(reportRoutes, answers).map(([route, answer]) => ({
-  route,
-  answer,
-}));
-const silentCases = pairRows(
-  reportRoutes,
-  answers.flatMap(answer =>
-    (['first', 'middle'] as const).map(silent => ({ answer, silent })),
-  ),
-).map(([route, row]) => ({ route, ...row }));
+const silentCases = cases.flatMap(entry =>
+  (['first', 'middle'] as const).map(silent => ({ ...entry, silent })),
+);
 
 /** One production conversation answer over one real adapter. */
 async function ask(
@@ -139,10 +131,7 @@ async function pass(ms: number) {
   }
 }
 
-test.each([
-  ...cases.map(row => ({ ...row, silent: 'middle' as const })),
-  ...silentCases.filter(({ silent }) => silent === 'first'),
-])(
+test.each(silentCases)(
   '$route completes an answer $answer when each reply is silent ($silent)',
   async ({ route, answer, silent }) => {
     const { work, model, last, search } = await ask(route, answer, { silent });
@@ -156,7 +145,7 @@ test.each([
   },
 );
 
-test.each(pairedCases)(
+test.each(cases)(
   '$route keeps an answer $answer in progress for a day without a reply, and Stop ends it at once',
   async ({ route, answer }) => {
     // The lookup arrives. Only the answer never does.
@@ -223,20 +212,19 @@ const causes = [
   ['context_limit', 'provider_context_limit'],
 ] as const;
 describe.each(causes)('a real %s failure', (failure, kind) => {
-  test.each(
-    pairRows(causes, cases)
-      .filter(([cause]) => cause[0] === failure)
-      .map(([, row]) => row),
-  )('still ends an answer $answer on $route', async ({ route, answer }) => {
-    const { work } = await ask(route, answer, { failure });
-    const result = await throughSilence(work);
-    if (result.status === 'result') throw new Error('Expected a failure');
-    expect(failureFromWorkflow(result)).toEqual({ status: 'failure', kind });
-    expect(getRagConversationFailureCopy(kind)).toMatch(/\S/);
-  });
+  test.each(cases)(
+    'still ends an answer $answer on $route',
+    async ({ route, answer }) => {
+      const { work } = await ask(route, answer, { failure });
+      const result = await throughSilence(work);
+      if (result.status === 'result') throw new Error('Expected a failure');
+      expect(failureFromWorkflow(result)).toEqual({ status: 'failure', kind });
+      expect(getRagConversationFailureCopy(kind)).toMatch(/\S/);
+    },
+  );
 });
 
-test.each(pairedCases)(
+test.each(cases)(
   'an invalid answer $answer on $route still fails its check',
   async ({ route, answer }) => {
     const { work } = await ask(route, answer, {
