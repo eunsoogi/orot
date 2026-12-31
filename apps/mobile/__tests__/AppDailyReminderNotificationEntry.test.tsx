@@ -19,6 +19,9 @@ jest.mock('react-native-keychain', () => ({
 }));
 
 jest.setTimeout(240_000);
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 /* A Daily Summary reminder tap, from a terminated, backgrounded or open app,
  * runs the original summary exactly once in the original Conversation. A
@@ -78,6 +81,7 @@ test.each<Entry>(['cold', 'warm', 'foreground'])(
 );
 
 test('a reminder keeps the failure and its Retry when the automatic retry also fails', async () => {
+  jest.useFakeTimers();
   const host = await hostReminderEntry('cold', { failedDisplayReads: 2 });
   try {
     await waitFor(() => expect(host.displayReads()).toBe(2), {
@@ -85,7 +89,7 @@ test('a reminder keeps the failure and its Retry when the automatic retry also f
     });
     // One automatic retry only; the failure and its Retry stay visible.
     await screen.findAllByText(t('ragConversation.history.restoreFailed'));
-    await act(() => new Promise(resolve => setTimeout(resolve, 5_000)));
+    await act(() => jest.advanceTimersByTimeAsync(5_000));
     expect(host.displayReads()).toBe(2);
     expect(host.send).not.toHaveBeenCalled();
     expect(host.bridge.acknowledge).not.toHaveBeenCalled();
@@ -123,6 +127,7 @@ test.each([0, 1])(
 );
 
 test('a later same-date delivery with another ID does not request the summary again', async () => {
+  jest.useFakeTimers();
   const host = await hostReminderEntry('cold');
   try {
     await expectSummaryOnce(host);
@@ -139,7 +144,7 @@ test('a later same-date delivery with another ID does not request the summary ag
     await waitFor(() =>
       expect(host.bridge.acknowledge.mock.calls.length).toBe(acks + 1),
     );
-    await act(() => new Promise(resolve => setTimeout(resolve, 2_000)));
+    await act(() => jest.advanceTimersByTimeAsync(2_000));
     expect(host.send).toHaveBeenCalledTimes(1);
   } finally {
     await host.finish();

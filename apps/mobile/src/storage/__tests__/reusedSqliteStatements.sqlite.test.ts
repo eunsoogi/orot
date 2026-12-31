@@ -40,12 +40,18 @@ const schema = `
 const calls: readonly (readonly [sql: string, ...values: unknown[]])[] = [
   ['SELECT * FROM entry ORDER BY id'],
   ['SELECT entry.* FROM entry ORDER BY id'],
+  ['SELECT "entry" . * FROM entry ORDER BY id'],
+  ['SELECT DISTINCT * FROM entry ORDER BY id'],
+  ["SELECT '*', id * 2 AS twice, /* id */ * FROM entry ORDER BY id"],
+  ["SELECT '*', (id) * 2 AS twice /* all, * */ FROM entry ORDER BY id"],
   ['SELECT id, label FROM entry ORDER BY id'],
   ['WITH kept AS (SELECT * FROM entry) SELECT * FROM kept ORDER BY id'],
   ['SELECT count(*) AS total FROM entry'],
   ['SELECT label FROM history ORDER BY rowid'],
   ["INSERT INTO entry(label) VALUES ('returned') RETURNING *"],
   ["DELETE FROM entry WHERE label = 'returned'"],
+  ["INSERT INTO entry(label) VALUES ('twice') RETURNING id * 2 AS twice, *"],
+  ["DELETE FROM entry WHERE label = 'twice'"],
   ['INSERT INTO entry(label) VALUES (?)', 'added'],
   ['INSERT INTO entry(label) VALUES (?)'], // Not bound: stored as NULL.
   ["UPDATE entry SET label = label || '!' WHERE label = ?", 'added'],
