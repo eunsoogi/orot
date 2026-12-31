@@ -318,6 +318,10 @@ Some mobile test jobs stopped without any output until the job limit, and their 
 
 **Why at the end.** A worker holds more memory with every file it has run. The largest files only call a shared suite, so they are small, and Jest's order by file size put them together at the end. On a Mac, one worker with 170 short files and two of these large ones reached 5.5 and 5.6 GB with the large ones last, and 4.0 and 3.8 GB with them first. The [fixed list](../scripts/jest/fixed-mobile-shards.cjs) therefore runs first in its shard. The files of each shard do not change.
 
+**The order was not enough.** Run [52919913162](https://github.com/eunsoogi/orot/actions/runs/52919913162), with the same conditions and the new order, passed with 1189, 869, 3183, 868 and 3167 MB. The memory still fell after the large files had ended, because Node lets a heap grow to about 4 GB before it collects thoroughly.
+
+**Heap limit.** The mobile jobs therefore start Node with `--max-old-space-size=1536`, and each Jest worker inherits it. On a Mac, one worker reached 1.9 GB instead of 3.8 over 590 mostly short files, 2.4 instead of 3.8 to 4.0 with two large files first, and 2.9 over eight large files. All of these tests passed. The limit covers the JavaScript heap only, not the memory of SQLite. A test that needs more ends its worker with `JavaScript heap out of memory` in the log. The hosted values with the limit are in the pull request of #5096.
+
 **The watch.** [`with-memory-watch.sh`](../scripts/ci/with-memory-watch.sh) writes `Lowest available memory` to the log of every mobile job, also while the tests run. Below 1000 MB it lists the memory of each process once. Below 500 MB twice in a row, 5 seconds apart, it ends the tests as failed.
 
 **Limits.** A job that the watch ends might still have passed: shard 3 above went down to 548 MB and passed. A faster rise than two readings can show still stops the runner. That memory caused the earlier silent stops is likely and not proven, because those jobs left no log.

@@ -46,7 +46,9 @@ if [[ "$is_mobile_shard" == true && -n "${OROT_JEST_CACHE_DIR:-}" ]]; then
 fi
 
 if [[ "$is_mobile_shard" == true ]]; then
-  command=(scripts/ci/with-memory-watch.sh "${command[@]}")
+  # Three workers share 16 GB. Without a limit, Node lets each one grow to about 4 GB before it collects (#5096).
+  heap_limit=--max-old-space-size=1536
+  command=(env "NODE_OPTIONS=${NODE_OPTIONS:+$NODE_OPTIONS }$heap_limit" scripts/ci/with-memory-watch.sh "${command[@]}")
 fi
 
 log_path="$artifact_dir/unit-test.log"
