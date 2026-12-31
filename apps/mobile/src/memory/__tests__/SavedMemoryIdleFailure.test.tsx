@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, DeviceEventEmitter } from 'react-native';
+import { installConversationExecution } from '../../../test-support/installConversationExecution';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 const mockPosition = {
@@ -7,14 +8,6 @@ const mockPosition = {
   restore: jest.fn(),
   capture: jest.fn(),
 };
-const mockProtected = {
-  bridgeAvailable: true,
-  protectedDataAvailable: jest.fn(async () => true),
-  subscribe: jest.fn(),
-};
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => mockProtected,
-}));
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   useNavigationRouteScrollPosition: () => mockPosition,
 }));
@@ -43,20 +36,22 @@ test.each(['none', 'lock', 'owner ABA', 'source deletion'] as const)(
           },
         };
       });
-    const protectionListeners = new Set<
-      (event: { kind: 'protectedData'; available: boolean }) => void
-    >();
-    mockProtected.subscribe.mockImplementation(listener => {
-      protectionListeners.add(listener);
-      return () => {
-        protectionListeners.delete(listener);
-      };
-    });
-    const protection = (available: boolean) => {
-      for (const listener of [...protectionListeners])
-        listener({ kind: 'protectedData', available });
+    let available = true;
+    const protectedDataAvailable = jest.fn(async () => available);
+    const addListener = jest.fn();
+    const restoreExecution = installConversationExecution(
+      protectedDataAvailable,
+      { addListener },
+    );
+    // Storage observes the native module and its emitted protection event,
+    // not the higher-level Conversation execution adapter.
+    const protection = (next: boolean) => {
+      available = next;
+      DeviceEventEmitter.emit('ConversationExecutionChanged', {
+        kind: 'protectedData',
+        available,
+      });
     };
-    mockProtected.protectedDataAvailable.mockClear();
     const phase = (next: 'inactive' | 'background' | 'active') => {
       AppState.currentState = next;
       for (const listener of [...listeners]) listener(next);
@@ -77,15 +72,23 @@ test.each(['none', 'lock', 'owner ABA', 'source deletion'] as const)(
       <SavedMemoryBrowser load={load} ownership={owner} />,
     );
     try {
-      expect(await screen.findByText(memory.text)).toBeTruthy();
+      const row = await screen.findByText(memory.text);
+      expect(row).toBeVisible();
       if (interruption === 'lock' || interruption === 'none')
         load.mockRejectedValueOnce(new Error('unexpected passive read'));
       await act(async () => phase('inactive'));
       await act(async () => phase('background'));
       expect(screen.getByText(memory.text)).toBeTruthy();
       if (interruption === 'lock') {
+        expect(addListener).toHaveBeenCalledWith(
+          'ConversationExecutionChanged',
+        );
         await act(async () => protection(false));
+        expect(screen.getByText(memory.text)).toBe(row);
+        expect(row).toBeVisible();
         await act(async () => protection(true));
+        expect(screen.getByText(memory.text)).toBe(row);
+        expect(row).toBeVisible();
       }
       if (interruption === 'owner ABA')
         await act(async () => {
@@ -105,9 +108,10 @@ test.each(['none', 'lock', 'owner ABA', 'source deletion'] as const)(
       // A legacy owner without isRetained that loses the route is a new
       // route entry, which reads once; retained tabs never do.
       expect(load).toHaveBeenCalledTimes(interruption === 'owner ABA' ? 2 : 1);
-      expect(mockProtected.protectedDataAvailable).not.toHaveBeenCalled();
+      expect(protectedDataAvailable).not.toHaveBeenCalled();
     } finally {
       await view.unmount();
+      restoreExecution();
       app.mockRestore();
       AppState.currentState = before;
     }
