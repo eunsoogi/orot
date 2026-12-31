@@ -32,7 +32,7 @@ test.each([
   'route-round-trip',
   'native-lock-round-trip',
 ] as const)(
-  'no button is offered, and the remaining model-selected summary save needs a current owner: %s',
+  'no button is offered, and only a lock ends the summary save that was asked for: %s',
   async scenario => {
     const f = await setup();
     const original = AppState.currentState;
@@ -193,7 +193,7 @@ test.each([
           }
         });
         release();
-        if (scenario !== 'visible') {
+        if (scenario === 'native-lock-round-trip') {
           await waitFor(() => expect(settled).toHaveBeenCalledWith(false));
           expect(await f.storage.listSavedGeneratedReportReferences()).toEqual(
             [],
