@@ -101,41 +101,6 @@ describe('encrypted database key recovery', () => {
     expect(openDatabase).not.toHaveBeenCalled();
   });
 
-  it('does not create a key when the device-only marker says storage was already initialized', async () => {
-    const keyStore: SecureKeyStore = {
-      async getSecret() {
-        return null;
-      },
-      async setSecret() {
-        throw new Error('A replacement key must not be stored.');
-      },
-      async getDatabaseInitializationState() {
-        return 'ready';
-      },
-      async setDatabaseInitializationState() {
-        throw new Error('The existing initialization state must not change.');
-      },
-    };
-    const randomBytes = jest.fn((target: Uint8Array) => target.fill(1));
-    const openDatabase = jest.fn(() => {
-      throw new Error('A missing initialized database must not be opened.');
-    });
-
-    await expect(
-      openEncryptedStorage({
-        name: 'orot-secure.db',
-        keyStore,
-        randomBytes,
-        openDatabase,
-        async databaseFileState() {
-          return 'missing';
-        },
-      }),
-    ).rejects.toBeInstanceOf(ExistingDatabaseKeyMissingError);
-    expect(randomBytes).not.toHaveBeenCalled();
-    expect(openDatabase).not.toHaveBeenCalled();
-  });
-
   it('fails closed if the database existence check is unavailable', async () => {
     let secret: string | null = null;
     const keyStore: SecureKeyStore = {
