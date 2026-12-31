@@ -96,6 +96,7 @@ test('an older Daily Summary with only observations shows them as A2UI with thei
         read={{ status: 'saved', value: legacy }}
         busy={false}
         disabled={false}
+        regeneration={() => true}
         onCreate={jest.fn()}
         dailyReportSources={undefined}
         canAct={() => true}

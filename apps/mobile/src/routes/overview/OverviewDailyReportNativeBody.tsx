@@ -1,5 +1,7 @@
 import { OverviewReportRemoval } from './OverviewReportRemoval';
 import type { AiFeatureFlowScreenProps } from '../../aiFeatures/integration/AiFeatureFlowScreenTypes';
+import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
+import { dailyRegenerationAdmission } from './dailyRegenerationAdmission';
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
 import { useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -61,6 +63,13 @@ export function OverviewDailyReportNativeBody({
     pending,
   );
   const [busy, setBusy] = useState(false);
+  const snapshot = useConversationPresentationSnapshot(store, isCurrent);
+  const admission = dailyRegenerationAdmission(
+    store,
+    snapshot.sessions.find(
+      item => item.id === sessionId && item.id === snapshot.activeId,
+    ),
+  );
   const publication = lease.current();
   const value = publication?.value;
   const saved =
@@ -74,6 +83,7 @@ export function OverviewDailyReportNativeBody({
     currentAction() &&
     store.getSnapshot().activeId === sessionId &&
     saved?.context.identity.key === todayIdentity()?.key;
+  const canRegenerate = () => canAct() && admission?.() === true;
   const confirmAction = async () =>
     !!actionStamp &&
     canAct() &&
@@ -88,10 +98,11 @@ export function OverviewDailyReportNativeBody({
   const regenerate = async () => {
     if (
       !publication ||
+      !canRegenerate() ||
       pending.current ||
       !(await confirmAction()) ||
       pending.current ||
-      !canAct()
+      !canRegenerate()
     )
       return;
     const update = lease.beginUpdate();
@@ -102,7 +113,7 @@ export function OverviewDailyReportNativeBody({
     ];
     const operation = startOwnedConversationReportTurn(
       store,
-      canAct,
+      canRegenerate,
       services.sendRagMessage,
       undefined,
       'direct-user-tap',
@@ -144,7 +155,11 @@ export function OverviewDailyReportNativeBody({
   const { report } = dailyReportOverviewDisplay(saved ?? undefined);
   const subtitle = useDailyReportDetailSubtitle(saved?.report.generatedAt);
   const onRegenerate =
-    busy || !saved ? undefined : () => press(canAct, regenerate);
+    busy || !saved || !admission
+      ? undefined
+      : () => {
+          if (canRegenerate()) press(canRegenerate, regenerate);
+        };
   const sourceLinks = saved ? (
     <DailyReportSourceLinks
       sourceAvailable={dailyReportSourceAvailability(saved.report)}

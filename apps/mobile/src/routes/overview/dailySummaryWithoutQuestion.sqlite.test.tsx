@@ -26,6 +26,7 @@ import {
   rewriteStoredConsent,
 } from '../../diet/testSupport/rewriteStoredConsent';
 import { t } from '../../i18n';
+import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { OverviewDailyReportNativeBody } from './OverviewDailyReportNativeBody';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 
@@ -53,6 +54,7 @@ const saved = {
 let f: Awaited<ReturnType<typeof mealPhotoSettingsFixture>>;
 let sent: string[];
 let app: ReturnType<typeof captureOverviewAppState>;
+let sessions: ReturnType<typeof createConversationSessions>;
 /** Every place that starts a summary ends in the shipping service. */
 const start = jest.fn(() => {
   makeSummary(f.database).catch(() => undefined);
@@ -70,6 +72,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
   app = captureOverviewAppState();
+  sessions = createConversationSessions();
   AppState.currentState = 'active';
   f = await mealPhotoSettingsFixture();
   await f.reset();
@@ -79,6 +82,7 @@ beforeEach(async () => {
   sent = recordSummaryRequests();
 });
 afterEach(() => {
+  sessions.dispose();
   f.end();
   app.restore();
   jest.restoreAllMocks();
@@ -126,14 +130,8 @@ const overviewBody = () => (
         epoch: () => 1,
         readSequence: () => 1,
       },
-      store: {
-        getSnapshot: () => ({
-          activeId: 1,
-          sessions: [{ id: 1, messages: [], sending: false }],
-        }),
-        sendOwnedPrompt: sendMessage,
-      },
-      sessionId: 1,
+      store: { ...sessions, sendOwnedPrompt: sendMessage },
+      sessionId: sessions.getSnapshot().activeId,
       sessionCurrent: () => true,
       isCurrent: () => true,
       confirmProtection: async () => true,

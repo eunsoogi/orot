@@ -119,6 +119,20 @@ export function conversationHandover(
   };
 }
 
+/** Whether the selected conversation has a usable model admission, independent
+ * of ordinary composer retry-preflight. This is also the live saved-detail
+ * readiness decision before offering a regeneration action. */
+export function hasAdmittedConversationSelection(
+  session: ConversationSession | undefined,
+): session is ConversationSession {
+  return (
+    Boolean(session) &&
+    !session?.quarantined &&
+    !session?.modelSelectionPending &&
+    !session?.modelSelectionFailed
+  );
+}
+
 /** Join the current selection without dispatching into a stale or quarantined session. */
 export function conversationSelectionReady(input: {
   enabled: boolean;
@@ -155,11 +169,7 @@ export function conversationSelectionReady(input: {
     const snapshot = input.snapshot();
     const session = snapshot.sessions.find(item => item.id === id);
     return (
-      snapshot.activeId === id &&
-      Boolean(session) &&
-      !session?.quarantined &&
-      !session?.modelSelectionPending &&
-      !session?.modelSelectionFailed
+      snapshot.activeId === id && hasAdmittedConversationSelection(session)
     );
   };
 }
