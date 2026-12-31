@@ -126,7 +126,7 @@ export function useOverviewVisitQuestionsArtifact(
       store,
       allowed: canCreate,
       current: canAct,
-      signal: controller.signal,
+      owned: expected => isExpectedVisit(owner.current, expected),
       loadAppointment,
       invalidate,
       failed: () => setFailed(true),
@@ -135,8 +135,6 @@ export function useOverviewVisitQuestionsArtifact(
         settlement.capture({
           sessionId,
           appointment: expectedAppointment,
-          action: controller.signal,
-          presentation: access.capturePresentation(),
         }),
     });
   const undecided = Boolean(

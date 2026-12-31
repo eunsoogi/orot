@@ -37,7 +37,7 @@ export function useStableVisitAppointment<
   return owner;
 }
 
-/** A retained display never extends the lifetime of an action started before blur. */
+/** Starts the preparation. Leaving the screen or the app does not end it. */
 export function useOverviewVisitAction({
   appointment,
   prepare,
@@ -45,7 +45,7 @@ export function useOverviewVisitAction({
   store,
   allowed,
   current,
-  signal,
+  owned,
   loadAppointment,
   invalidate,
   failed,
@@ -54,8 +54,10 @@ export function useOverviewVisitAction({
 }: Pick<Owner, 'appointment' | 'prepare' | 'store'> & {
   session: { readonly id: number } | undefined;
   allowed: boolean;
+  /** A press needs the screen in front. */
   current: (appointment: Appointment) => boolean;
-  signal: AbortSignal | undefined;
+  /** What was started needs only its appointment, on any screen. */
+  owned: (appointment: Appointment) => boolean;
   loadAppointment: (appointment: Appointment) => Promise<boolean>;
   invalidate: () => void;
   failed: () => void;
@@ -79,7 +81,6 @@ export function useOverviewVisitAction({
       !appointment ||
       !prepare ||
       !session ||
-      !signal ||
       starting.current ||
       !current(appointment)
     )
@@ -91,14 +92,13 @@ export function useOverviewVisitAction({
     setTerminalResult(undefined);
     setFailure(undefined);
     let settlement: OverviewVisitSettlementOwner | undefined;
-    const acceptedCurrent = () => settlement?.current() ?? current(appointment);
+    const acceptedCurrent = () => settlement?.current() ?? owned(appointment);
     try {
-      if (!current(appointment)) return;
       if (!(await loadAppointment(appointment))) {
-        if (current(appointment)) invalidate();
+        if (owned(appointment)) invalidate();
         return;
       }
-      if (!current(appointment)) return;
+      if (!owned(appointment)) return;
       const snapshot = store.getSnapshot();
       if (snapshot.activeId !== session.id) return;
       const observed: {
@@ -134,7 +134,7 @@ export function useOverviewVisitAction({
               }
             : result;
         },
-        current: () => current(appointment),
+        current: () => owned(appointment),
       });
       if (
         store.getSnapshot().sessions.find(item => item.id === session.id)?.error
