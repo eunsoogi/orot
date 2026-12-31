@@ -241,6 +241,12 @@ The latest one ended its tests at 1,176 seconds. No job since 2026-12-01 passed 
 
 A job that the deadline stops names it as the reason: an error annotation, the job summary, `stage-times.json` and the cohort `results.json` say which stage was stopped and which test case was running. The job still fails, and cases that finished before the stop keep their results.
 
+### Smaller voice runtime (#5107)
+
+The Speech job installs iOS 26.2 (23C54) in every run, because the hosted Mac does not have it. The download, the installation and the build of its shared cache took a median of 412 seconds together; in the daily run of December 31 they took 554 of 954. The job now asks for the arm64 image of the same build: 8.39 GB instead of 10.47 GB. Tests, voices and assertions are the same.
+
+The stage record lists `runtime-download` and `runtime-install`. The shared cache is part of `simulator-boot`; its own time is in `simulator.log` (`dyld_shared_cache`). The effect is not measured yet.
+
 ### App preparation stop (#4671)
 
 App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild` and reads its result. Until #5032 it also took a screenshot, so the times below include it. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
