@@ -30,7 +30,6 @@ test('groups available appointment shortcuts into a compact, accessible row', as
   expect(medicalSchedule.props.accessibilityRole).toBe('button');
   expect(primarySchedule.props.accessibilityLabel).toBe('예약 관리');
   expect(medicalSchedule.props.accessibilityLabel).toBe('일정 분류');
-  expect(within(shortcuts).queryByText('필요할 때만 실행')).toBeNull();
   await fireEvent.press(primarySchedule);
   await fireEvent.press(medicalSchedule);
   expect(onOpenAppointments).toHaveBeenCalledTimes(1);

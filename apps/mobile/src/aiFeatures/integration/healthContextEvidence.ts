@@ -66,7 +66,7 @@ export function registerHealthContextEvidence(input: {
         checked &&
         (checked.status !== 'current' ||
           !checked.report ||
-          !checked.current?.())
+          !checked.commitCurrent?.())
       )
         return {
           status: checked.status === 'changed' ? 'changed' : 'unavailable',
@@ -96,7 +96,7 @@ export function registerHealthContextEvidence(input: {
           if (
             checked.status !== 'current' ||
             !checked.report ||
-            !checked.current?.() ||
+            !checked.commitCurrent?.() ||
             !matches(checked.report)
           )
             return false;

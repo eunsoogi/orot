@@ -253,7 +253,7 @@ The following local observations use the changed source and exact product digest
 | N001/N012/N049/N050 native state phases | 0.235 + 0.194 + 0.096 | 0 / 0 / 0                             | 0.524              | Full group 14.811s; distinct host PIDs, one fresh installation and final reset 1.662s.                  |
 | N031 review UI                          | 68.878                | 3.205 / 1.664 / 11.133                | 54.616             | Group 76.760s; setup 2.022s, Xcode 72.467s, final reset 1.930s.                                         |
 
-App-scoped isolation is a behavioral regression, not a scheduling assumption. `FixtureIsolationTests` seeds a real encrypted DB/WAL/SHM, audio/export/deletion files, all owned key services, preferences and microphone permission, plus foreign file/Keychain sentinels. A cold test-only reset runs before React, then a different native host verifies every owned category absent, both permissions undetermined, foreign sentinels preserved and a fresh DB key. Host receipt tests reject omitted/stale fields; scheduling regressions prevent later cases after an execution or cleanup failure. Fresh storage creation, schema migration, Backup, local-model lifecycle and native permission tests retain full reset where that boundary is required. No global Simulator or system-service cleanup is used.
+Fresh storage creation, schema migration, Backup, local-model lifecycle and native permission tests retain full reset where that boundary is required. No global Simulator or system-service cleanup is used.
 
 The new graph keeps two Release consumers: Core/Backup/local model/questions and the remaining UI fixtures. Sharing the shortened questions group with Core avoids a third consumer's repeated dependency/artifact/boot cost. Exact coverage-union tests reject a missing or repeated observation. This allocation is a measured-workload-informed candidate; only the final ordinary-runner CI can establish its total elapsed time, Mac time, readiness and remaining failure behavior.
 
@@ -546,7 +546,7 @@ UUID 격리 저장소에서 실제 설정 UI 승인 후에만 합성 remote prov
 
 이 case 소스/등록 및 cloud 회귀는 native 성공 증거가 아닙니다. 아직 컴파일/실행 전이며
 실행자는 진행 AX label/value와 결과 목록 스크롤·상세 복귀의 실제 UIKit 결과를 보존해야 합니다.
-fixture gate 45pt와 진단 텍스트가 차감된 화면을 스크린샷에 함께 남깁니다. 이것은
+측정한 화면에는 fixture gate 45pt와 진단 텍스트가 차감되어 있습니다. 이것은
 App-navigation 제품 geometry 또는 실제 VoiceOver 구동의 대체 증거가 아닙니다.
 
 최소 후속 수용 순서는 iPhone 기본 크기의 새 case, 기존 disclosure 거부/실패 case,

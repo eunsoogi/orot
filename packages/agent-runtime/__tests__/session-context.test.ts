@@ -14,7 +14,11 @@ const request: LanguageModelRequest = {
 
 function run(
   read: () => Promise<string | undefined>,
-  more: { options?: object; modelCallPurpose?: 'preview_review' } = {},
+  more: {
+    options?: object;
+    modelCallPurpose?: 'preview_review';
+    captured?: { text: string | undefined };
+  } = {},
 ) {
   const authorize = jest.fn(async (_request: { payload: LanguageModelRequest }) => 'authorized');
   const context = {
@@ -40,6 +44,7 @@ function run(
     { authorize } as never,
     new AbortController().signal,
     false,
+    more.captured,
   );
   return { sent, authorize };
 }
@@ -82,3 +87,15 @@ test('a review does not carry it', async () => {
   expect((await sent).request).toBe(request);
   expect(read).not.toHaveBeenCalled();
 });
+
+test.each([undefined, 'Replacement block.'])(
+  'a measured block changed before grant does not enter any authorization (%s)',
+  async (current) => {
+    const { sent, authorize } = run(async () => current, {
+      captured: { text: 'Measured protected block.' },
+    });
+    expect(await sent).toMatchObject({ request, grant: { status: 'authorized' } });
+    expect(authorize.mock.calls).toHaveLength(1);
+    expect(authorize.mock.calls[0]![0].payload).toEqual(request);
+  },
+);

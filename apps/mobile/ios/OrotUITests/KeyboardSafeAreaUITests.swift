@@ -47,10 +47,6 @@ final class KeyboardSafeAreaUITests: OrotFailFastTestCase {
         XCTAssertEqual(UITestConditions.text(completed), "완료")
         XCTAssertTrue(visibleAboveKeyboard(completed, app: app, viewport: viewport))
         try keyboardOccludesViewport(app, viewport: viewport)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "large-text-keyboard-primary-action-completed"
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 
     @MainActor

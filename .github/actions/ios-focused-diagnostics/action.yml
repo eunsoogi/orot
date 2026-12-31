@@ -18,14 +18,12 @@ runs:
           artifacts/ios-focus/*.log
           artifacts/ios-focus/*.json
           artifacts/ios-focus/*.jsonl
-          artifacts/ios-focus/*.png
           artifacts/ios-focus/*.xcresult
           artifacts/ios-focus/attachments
           artifacts/ios-focus/fixtures
           artifacts/ios-focus/backup
           artifacts/ios-focus/local-model
           artifacts/ios-focus/speech-journey
-          artifacts/ios-focus/fixture-isolation
           artifacts/ios-focus/recording-persistence
           artifacts/ios-focus/state-persistence
           artifacts/ios-focus/encounter-review-persistence

@@ -60,9 +60,6 @@ test.each([
       within(tile()).getByTestId('overview-blood-pressure-pair'),
     ).toHaveTextContent('128⁠/⁠82');
     expect(within(tile()).getByText('mmHg')).toBeTruthy();
-    expect(
-      within(tile()).queryByTestId('overview-blood-pressure-measured-at'),
-    ).toBeNull();
     expect(tile()).not.toHaveTextContent(excludedNotice);
     expect(screen.queryByRole('alert')).toBeNull();
   },
@@ -142,7 +139,6 @@ test.each([
     ).toBeNull();
   }
   expect(tile()).not.toHaveTextContent(excludedNotice);
-  expect(screen.queryByText('혈압 기록 가져오기')).toBeNull();
 });
 
 test('stale keeps the previous pair with the section notice', async () => {

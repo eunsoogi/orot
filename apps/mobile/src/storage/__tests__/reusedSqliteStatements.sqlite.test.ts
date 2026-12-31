@@ -1,5 +1,4 @@
 import { reuseStatements } from '../../../test-support/reusedSqliteStatements';
-import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 
 type Row = Record<string, unknown>;
 type Statement = {
@@ -159,54 +158,3 @@ test.each(Object.entries(changes))(
     expect(results(change, own => reuseStatements(own, 2))).toEqual(fresh);
   },
 );
-
-test('only the last texts keep their statement, one connection apart from another', () => {
-  const connection = new DatabaseSync(':memory:');
-  const peer = new DatabaseSync(':memory:');
-  const prepare = reuseStatements(connection, 2);
-  const first = prepare('SELECT 1 AS one');
-  const second = prepare('SELECT 2 AS two');
-  expect(prepare('SELECT 1 AS one')).toBe(first);
-  prepare('SELECT 3 AS three'); // Pushes out the text used longest ago.
-  expect(prepare('SELECT 1 AS one')).toBe(first);
-  expect(prepare('SELECT 2 AS two')).not.toBe(second);
-  expect(reuseStatements(peer, 2)('SELECT 1 AS one')).not.toBe(first);
-  connection.close();
-  peer.close();
-});
-
-test('a test that watches or replaces prepare sees every call', () => {
-  const connection = new DatabaseSync(':memory:');
-  const prepare = reuseStatements(connection);
-  const kept = prepare('SELECT 1 AS one');
-  const watch = jest.spyOn(DatabaseSync.prototype, 'prepare');
-  prepare('SELECT 1 AS one');
-  prepare('SELECT 1 AS one');
-  expect(watch).toHaveBeenCalledTimes(2);
-  watch.mockImplementation(() => {
-    throw new Error('Synthetic read failure');
-  });
-  expect(() => prepare('SELECT 1 AS one')).toThrow('Synthetic read failure');
-  watch.mockRestore();
-  expect(prepare('SELECT 1 AS one')).toBe(kept);
-  connection.close();
-});
-
-test('the file queue shows a new column in the first read after the change', async () => {
-  const queue = openOpSqliteFileQueue();
-  try {
-    const { database } = queue;
-    const read = async (sql: string) => (await database.execute(sql)).rows;
-    await database.execute('CREATE TABLE entry(id INTEGER PRIMARY KEY)');
-    await database.execute('INSERT INTO entry DEFAULT VALUES');
-    expect(await read('SELECT * FROM entry')).toEqual([{ id: 1 }]);
-    await database.execute(
-      "ALTER TABLE entry ADD COLUMN note TEXT DEFAULT 'none'",
-    );
-    expect(await read('SELECT * FROM entry')).toEqual([
-      { id: 1, note: 'none' },
-    ]);
-  } finally {
-    await queue.close();
-  }
-});

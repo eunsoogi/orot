@@ -29,7 +29,6 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         try RecordingCaptureUITestConditions.open(fromRecords: app)
         try NavigationGeometryUITestConditions.verifyRecordingBackPresentation(app, testCase: self)
         try RecordingCaptureUITestConditions.returnToRecords(fromCapture: app)
-        capture(app, "records-after-back")
     }
 
     @MainActor
@@ -55,7 +54,6 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         XCTAssertEqual(back.control.label, "이전 화면으로 돌아가기")
         XCTAssertFalse(app.buttons["navigation-home"].exists)
         try RecordingCaptureUITestConditions.returnToRecords(fromCapture: app)
-        capture(app, "accessible-right-navigation")
     }
 
     /// The original rail journey must complete real onboarding, not bypass the persisted appearance gate.
@@ -117,13 +115,11 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         // Home's root stays measurable across scroll positions, independently of the shared composer.
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-screen"])
         _ = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
-        capture(app, "home-xxxl-glass-tabs")
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try RecordingCaptureUITestConditions.open(fromRecords: app)
         let microphone = UITestConditions.element(app, "recording-microphone-control")
         RecordingFixtureUITestConditions.prepareRecordingAction(app, microphone: microphone)
         XCTAssertTrue(microphone.exists && microphone.isHittable)
-        capture(app, "recording-xxxl-navigation")
         try RecordingCaptureUITestConditions.returnToRecords(fromCapture: app)
     }
 
@@ -152,13 +148,5 @@ final class RootNavigationUITests: OrotFailFastTestCase {
     func backToSettings(_ app: XCUIApplication) throws {
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-title"])
-    }
-
-    @MainActor
-    func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

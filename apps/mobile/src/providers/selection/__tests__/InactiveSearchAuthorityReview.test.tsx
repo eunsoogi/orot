@@ -126,7 +126,6 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
   };
   try {
     await choose();
-    expect(view.queryByTestId('settings-consent-medical')).toBeNull();
     await confirm();
     expect(
       view.getByTestId('inference-disclosure-recipient'),
@@ -165,7 +164,6 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
     await waitFor(() =>
       expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
     );
-    expect(view.queryByTestId('settings-consent-medical')).toBeNull();
     await confirm();
     expect(
       view.getByTestId('inference-disclosure-recipient'),

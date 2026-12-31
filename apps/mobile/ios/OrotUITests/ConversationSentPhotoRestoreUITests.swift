@@ -1,4 +1,3 @@
-import UIKit
 import XCTest
 
 #if targetEnvironment(simulator)
@@ -13,7 +12,7 @@ import XCTest
             launchStockPhotoApp(app)
             defer { UITestConditions.terminateStandaloneApp(app) }
             try approveSend(app)
-            try submitPhotoGroup(app, caption: firstCaption, inOrder: [.red])
+            try submitPhotoGroup(app, caption: firstCaption, inOrder: [.red], seeded: [.red])
 
             let draft = node(app, "rag-conversation-input")
             let tray = node(app, "conversation-photo-tray")
@@ -50,8 +49,9 @@ import XCTest
             XCTAssertGreaterThan(thumbnail.frame.midX, transcript.frame.midX)
             thumbnail.tap()
             let image = node(app, "conversation-photo-viewer-image")
-            let painted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in Color.red.matchesCenter(of: image) }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [painted], on: [image]), .completed, "The restored pixels must match the generated photo.")
+            // A unit test of the reopened conversation owns that the restored picture is the one that was sent.
+            let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in image.exists && image.isHittable && !image.frame.isEmpty }, object: nil)
+            XCTAssertEqual(UITestConditions.wait(for: [opened], on: [image]), .completed, "The restored photo must open in the viewer.")
             tap(app, "conversation-photo-viewer-close")
             XCTAssertFalse(image.exists)
             XCTAssertTrue(thumbnail.exists)
@@ -101,19 +101,21 @@ import XCTest
             try openOverview(app)
         }
 
-        func submitPhotoGroup(_ app: XCUIApplication, caption: String, inOrder colors: [Color], selectPhoto: @MainActor (XCUIElement, XCUIApplication, Color) throws -> Void = { photo, _, _ in photo.tap() }, beforeSend: () -> Void = {}) throws {
+        /// Photos shows the newest item first, so its grid order is the reverse of the seeding order.
+        /// The synthetic transport reads the colors in the request and rejects a wrong photo or order.
+        func submitPhotoGroup(_ app: XCUIApplication, caption: String, inOrder colors: [Color], seeded: [Color], selectPhoto: @MainActor (XCUIElement, XCUIApplication, Int) throws -> Void = { photo, _, _ in photo.tap() }, beforeSend: () -> Void = {}) throws {
             let input = node(app, "rag-conversation-input")
             XCTAssertTrue(input.waitForAppearance() && input.isHittable, app.debugDescription)
             tapReadyPhotoButton(app.buttons["사진 첨부"], in: app)
             let picker = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow.photospicker")
-            let grid = picker.images.matching(identifier: "PXGGridLayout-Info")
-            XCTAssertTrue(grid.firstMatch.waitForAppearance())
+            XCTAssertTrue(picker.images.matching(identifier: "PXGGridLayout-Info").firstMatch.waitForAppearance())
             for color in colors {
-                let matches = grid.allElementsBoundByIndex.filter { color.matchesCenter(of: $0) }
-                try selectPhoto(XCTUnwrap(
-                    matches.count == 1 ? matches.first : nil,
-                    "Expected one uniquely identifiable synthetic Photos asset for \(color).",
-                ), picker, color)
+                let position = try XCTUnwrap(Array(seeded.reversed()).firstIndex(of: color))
+                let photos = pickerPhotos(picker)
+                XCTAssertGreaterThanOrEqual(photos.count, seeded.count, picker.debugDescription)
+                let photo = try XCTUnwrap(photos.dropFirst(position).first, "Expected the seeded \(color) photo.")
+                XCTAssertTrue(photo.isHittable, picker.debugDescription)
+                try selectPhoto(photo, picker, position)
             }
             let add = picker.buttons["Add"]
             XCTAssertTrue(add.waitForAppearance() && add.isHittable, picker.debugDescription)
@@ -124,6 +126,12 @@ import XCTest
             XCTAssertEqual(input.value as? String, caption)
             beforeSend()
             tapReadyPhotoButton(app.buttons["rag-conversation-send"], in: app)
+        }
+
+        func pickerPhotos(_ picker: XCUIApplication) -> [XCUIElement] {
+            picker.images.matching(identifier: "PXGGridLayout-Info").allElementsBoundByIndex
+                .map { (photo: $0, frame: $0.frame) }.filter { !$0.frame.isEmpty }
+                .sorted { MedicalDocumentPhotoSelectionUITestConditions.precedes($0.frame, $1.frame) }.map(\.photo)
         }
 
         /// The native Send UIButton shares its identifier with noninteractive host views.
@@ -192,23 +200,7 @@ import XCTest
 
     @MainActor
     enum SentPhotoObservation {
-        enum SyntheticPhotoColor: Int {
-            case red = 0
-            case blue = 2
-
-            @MainActor
-            func matchesCenter(of image: XCUIElement) -> Bool {
-                guard image.exists, image.isHittable,
-                      let source = image.screenshot().image.cgImage,
-                      let center = source.cropping(to: CGRect(x: source.width / 2, y: source.height / 2, width: 1, height: 1)),
-                      let pixel = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
-                                            bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
-                                            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
-                      let channels = pixel.data?.assumingMemoryBound(to: UInt8.self) else { return false }
-                pixel.draw(center, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-                return channels[rawValue] > 160 && channels[1] < 95 && channels[2 - rawValue] < 95
-            }
-        }
+        enum SyntheticPhotoColor { case red, blue }
 
         /// Count visible exact message text by position. Fabric can expose the same
         /// text through more than one owner, but a second bubble has a different frame.

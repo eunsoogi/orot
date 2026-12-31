@@ -3,8 +3,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { hostConnectionTest } from './ios-test-preparation-contract.mjs';
-import { runIosSimulatorCommand } from './ios-test-simulator.mjs';
+import { readCommand } from './ios-progress.mjs';
 import { verifyIosTestResults } from './ios-test-results.mjs';
+
+// The host test has already passed when Device Hub opens, so this diagnostic may not use up the time of the stage.
+const guiLaunchLimitMs = 30_000;
 
 const [profile, runFile, ownerFile, directory] = process.argv.slice(2);
 if (!directory || !runFile || process.env.GITHUB_ACTIONS !== 'true')
@@ -60,36 +63,15 @@ const guiApplication = existsSync(resolve(developer, '../Applications/DeviceHub.
   : 'unavailable';
 let guiLaunch = 'unavailable';
 if (guiApplication === 'DeviceHub') {
-  try {
-    // Launch Services may initialize the hosted GUI connection. No undocumented device-selection argument or preference is used.
-    execFileSync('open', ['-a', resolve(developer, '../Applications/DeviceHub.app')]);
-    guiLaunch = 'opened';
-  } catch {
-    // A successful launch alone does not prove a selected destination or Accessibility; the original XCUI cases still decide that result.
-    console.log('IOS_UI_GUI_LAUNCH unavailable');
-  }
-}
-let screenshot = 'unavailable';
-try {
-  // Its time shows how long the Simulator still answered after preparation.
-  runIosSimulatorCommand([
-    'io',
-    owner.udid,
-    'screenshot',
-    resolve(evidence, 'initial-simulator.png'),
-  ]);
-  const bytes = readFileSync(resolve(evidence, 'initial-simulator.png'));
-  if (
-    bytes.length < 32 ||
-    bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
-    bytes.readUInt32BE(16) === 0 ||
-    bytes.readUInt32BE(20) === 0
-  )
-    throw new Error('Simulator screenshot did not contain PNG image dimensions');
-  screenshot = 'captured';
-} catch {
-  // A rendering diagnostic is optional; only subsequent real XCUI results can prove Accessibility initialized.
-  console.log('IOS_UI_INITIAL_SCREEN unavailable');
+  // Launch Services may initialize the hosted GUI connection. No undocumented device-selection argument or preference is used.
+  const { output } = await readCommand(
+    'open',
+    ['-a', resolve(developer, '../Applications/DeviceHub.app')],
+    guiLaunchLimitMs,
+  );
+  // A successful launch alone does not prove a selected destination or Accessibility; the original XCUI cases still decide that result.
+  if (output === null) console.log('IOS_UI_GUI_LAUNCH unavailable');
+  else guiLaunch = 'opened';
 }
 writeFileSync(
   metadata,
@@ -102,7 +84,6 @@ writeFileSync(
       guiLaunch,
       targetedGuiLaunch: 'unsupported',
       selectedXcodeDeveloperDirectory: developer,
-      screenshot,
       elapsedMs: Date.now() - started,
       // Keep elapsedMs stable for existing readers; this sibling uses a monotonic clock for comparison.
       elapsedMonotonicMs: Math.round((performance.now() - monotonicStarted) * 1000) / 1000,
@@ -111,4 +92,4 @@ writeFileSync(
     2,
   ) + '\n',
 );
-console.log(`IOS_UI_PREPARATION elapsed_ms=${Date.now() - started} screenshot=${screenshot}`);
+console.log(`IOS_UI_PREPARATION elapsed_ms=${Date.now() - started}`);

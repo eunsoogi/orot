@@ -57,8 +57,16 @@ const cases = [
   ],
 ] as const;
 
-describe.each(['generated', 'stored'] as const)('%s report', surface => {
-  test.each(cases)(
+// A generated report drops every interpretation, whatever its wording, so one supported
+// sentence shows it. Stored claims are filtered by their wording and keep every row.
+describe.each([
+  [
+    'generated',
+    cases.filter(([name]) => name === 'supported comparison context'),
+  ],
+  ['stored', cases],
+] as const)('%s report', (surface, rows) => {
+  test.each(rows)(
     'preserves observed sleep and checked-empty workouts with %s',
     async (_case, interpretation, expected) => {
       const native = calendarFixture();

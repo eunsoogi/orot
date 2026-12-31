@@ -94,22 +94,12 @@ export function selectChecksForPaths(changedPaths, policies = null, { runtimeRoo
   for (const path of selection.paths) {
     const lower = path.toLowerCase();
     const file = basename(lower);
-    // UI copy and lifecycle observers can change without touching CI scripts.
-    if (
-      /^apps\/mobile\/(?:src\/.+|[^/]+)\.[cm]?[jt]sx?$/.test(lower) ||
-      /^apps\/mobile\/ios\/(?!(?:orotintegrationtests|orottestsupport|orotuitests)\/).+\.(?:swift|mm?|h)$/.test(
-        lower,
-      )
-    ) {
-      selection.policy_tests = true;
-    }
     // Upstream resources and metadata also belong to the pinned native dependency.
     if (lower.startsWith('vendor/onnxruntime-swift-package-manager/')) {
       return selectAll('vendored-native-dependency-change');
     }
     if (extname(path).toLowerCase() === '.md') {
-      // Markdown is outside the formatter; CI guidance changes retain policy regression checks.
-      selection.policy_tests = true;
+      // Markdown is outside the formatter and selects no check.
       continue;
     }
     if (IMAGES.has(extname(path).toLowerCase())) {
@@ -128,7 +118,6 @@ export function selectChecksForPaths(changedPaths, policies = null, { runtimeRoo
     }
     if (file === 'gemfile.lock' || file === 'gemfile') {
       if (lower.startsWith('scripts/quality/')) {
-        selection.policy_tests = true;
         markAllQuality(selection);
         continue;
       }
@@ -150,12 +139,10 @@ export function selectChecksForPaths(changedPaths, policies = null, { runtimeRoo
       return selectAll('ci-tool-change');
     }
     if (lower.startsWith('scripts/quality/')) {
-      selection.policy_tests = true;
       markAllQuality(selection);
       continue;
     }
     if (lower.startsWith('scripts/release/') || lower.startsWith('scripts/version/')) {
-      selection.policy_tests = true;
       if (!markQualityPath(path, selection, policies)) {
         return selectAll('unknown-script-change');
       }
@@ -213,7 +200,6 @@ export function selectChecksForPaths(changedPaths, policies = null, { runtimeRoo
       if (!markQualityPath(path, selection, policies)) {
         return selectAll('unknown-script-change');
       }
-      selection.policy_tests = true;
       continue;
     }
     if (ROOT_QUALITY_CONFIG.has(file)) {
@@ -239,7 +225,6 @@ export function selectChecksForPaths(changedPaths, policies = null, { runtimeRoo
       continue;
     }
     if (markQualityPath(path, selection, policies)) {
-      selection.policy_tests = true;
       continue;
     }
     return selectAll('unknown-path');

@@ -129,7 +129,19 @@ A refusal took at least 15 minutes and 22 minutes in the median. Of the 297 refu
 
 `rerun-unassigned-mac-jobs.yml` now repeats such a job, up to four attempts in total. If refusals were independent, 40% × 44% × 44% × 44%, about 3% of jobs, would still have no Mac after the fourth attempt. This is an estimate, because shortages last for hours. Applied to the recorded attempts of `iOS Compile` and `Unit Test`, the rule selects 439 of the 460 refused jobs and none of the 1,665 other Mac jobs. Of the 21 refused jobs that it leaves alone, 17 had reached the fourth attempt, three belonged to an outdated commit and one run had another cancelled job. How many repeated jobs get a Mac can only be measured after the workflow runs on `main`; each decision is one `unassigned_mac_rerun` line in its log.
 
-`E2E Test` is included since its test jobs can use the build of an earlier attempt. The rule was replayed on 11 unsuccessful runs that a person started on December 25, with 19 attempts. It selects seven attempts, and in each of them exactly one build or test job got no Mac. It leaves alone real failures, every attempt from the fourth on, and attempts that also hold a time limit or a cancellation by a person. The state of the pull request at that time is not on record, so the replay assumes that its commit was still the newest.
+`E2E Test` was included until #5031; since then only a person repeats it, and the daily `Integration Test` takes its place. Its test jobs can also use the build of an earlier attempt. The rule was replayed for E2E on 11 unsuccessful runs that a person started on December 25, with 19 attempts. It selects seven attempts, and in each of them exactly one build or test job got no Mac. It leaves alone real failures, every attempt from the fourth on, and attempts that also hold a time limit or a cancellation by a person. The state of the pull request at that time is not on record, so the replay assumes that its commit was still the newest.
+
+## Mac time without the nightly UI tests (#5031)
+
+`E2E Test` no longer starts by itself. The figures come from the GitHub job records of its 14 completed scheduled runs from 2026-12-16 to 2026-12-29. Many of those runs were cut short because jobs got no Mac or a build failed.
+
+| Mac minutes per night                      | All 14 runs, mean (range) | The 7 runs with at least 26 Mac jobs, mean (range) |
+| ------------------------------------------ | ------------------------: | -------------------------------------------------: |
+| Whole run                                  |              353 (21–681) |                                      596 (512–681) |
+| UI and E2E jobs, removed                   |               251 (0–517) |                                      442 (386–517) |
+| Builds and tests without a UI, still daily |              102 (21–239) |                                       154 (91–239) |
+
+The removed jobs are the saving: about 251 Mac minutes a day as the nights really ran, and about 442 when a night ran nearly complete. The remaining builds and tests moved to the daily `Integration Test` and `Unit Test`. Two costs are not in the table. The Keychain job never started in these runs, so its time is unknown, and the Speech time still contains the UI journey that is now manual. If the smaller run finishes more often than the old one, the saving against the 353-minute mean is lower.
 
 ## Hosted Simulator job limit (#4337)
 
@@ -192,7 +204,7 @@ A job that the deadline stops names it as the reason: an error annotation, the j
 
 ### App preparation stop (#4671)
 
-App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild`, reads its result and takes a screenshot. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
+App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild` and reads its result. Until #5032 it also took a screenshot, so the times below include it. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
 
 The stop alone does not free the Mac. In [run 51798831098](https://github.com/eunsoogi/orot/actions/runs/51798831098/attempts/4) the services of the Simulator went on using every processor, the evidence upload reached the job limit, and the job ended without naming the stall. The stalled step now names the stall itself and shuts down the Simulator of the job before the evidence is saved. It waits up to 20 seconds for the shutdown.
 
@@ -209,6 +221,19 @@ Three more jobs have no log here, but their uploaded records show 1,041, 1,131 a
 The planning numbers in #4671 measure shorter parts of the stage: 306 seconds runs from the command to the host test case, and 375 seconds is one `xcodebuild` call. The whole preparation of that second job took 551 seconds, because reading the result and the screenshot took another 152 seconds. The stop would have ended it. That job failed later in a planned test.
 
 In run [51723382764](https://github.com/eunsoogi/orot/actions/runs/51723382764), attempt 6, `xcodebuild` finished after 185 seconds and the stall came afterwards, so a limit on `xcodebuild` alone would have missed it.
+
+**After the host test (2026-12-30).** In four stopped preparations the host test had already passed. The records show where each one waited:
+
+| Job                                                                                        | `xcodebuild` | Waited in                                              | Until the stop began | Stop took |
+| ------------------------------------------------------------------------------------------ | -----------: | ------------------------------------------------------ | -------------------: | --------: |
+| [161615879071](https://github.com/eunsoogi/orot/actions/runs/52247952423/job/161615879071) |         81 s | Screenshot                                             |                357 s |      58 s |
+| [162349434112](https://github.com/eunsoogi/orot/actions/runs/52463641300/job/162349434112) |        153 s | Screenshot                                             |                307 s |      54 s |
+| [162476763192](https://github.com/eunsoogi/orot/actions/runs/52475030199/job/162476763192) |         63 s | Screenshot                                             |                407 s |      69 s |
+| [161013529025](https://github.com/eunsoogi/orot/actions/runs/52069890598/job/161013529025) |        431 s | After `xcodebuild`, before the host result was written |                 55 s |      28 s |
+
+The screenshot was only a diagnostic without a time limit. #5039 removed it with the other development screen captures. Opening Device Hub, the diagnostic that is left there, now ends after 30 seconds, and preparation goes on without it. This removes one stall and does not show that the planned tests pass on such a slow Mac.
+
+In the three screenshot jobs `ps` did not answer during the stop. The stop then took its processes as alive and waited its whole grace period of 45 seconds. It now asks the kernel whether they and their process group are left, so the Simulator is shut down as soon as nothing is left to end.
 
 The stop cannot be guaranteed on a Mac that stops completely. In one of six stalls a timer fired 106 seconds late. A preparation that finishes before a late timer fires keeps its own result.
 
@@ -254,11 +279,11 @@ Checks that stay complete are the inventory, Source LOC, duplication, `Lint / Sh
 
 ## Selected mobile tests and same-PR reuse (#4278)
 
-The tracked qualification record activates selection; reuse stays off. No selected pull request run has been measured yet, so there is no speedup to report. The conditions are in [development.md](development.md#선택된-모바일-테스트).
+The tracked qualification record activates selection. Same-PR mobile test pass reuse was permanently removed in #4923. No selected pull request run has been measured yet, so there is no speedup to report. The conditions are in [development.md](development.md#선택된-모바일-테스트).
 
 **Evidence.** Only comparisons that record the current selector version count. The selector changed in #4358, so the count restarted: at 2026-12-22 09:55 UTC it was 0 of 200. The earlier sample stays excluded. Its first selector had missed three failures. By 2026-12-29 the current selector had [538 completed comparisons](https://github.com/eunsoogi/orot/issues/4276#issuecomment-8174140111) with no missed failure. It selected fewer tests in 22 of them (4.1%).
 
-**Expected saving.** #4358 recalculated 86 earlier pull request runs with the current selector. 81 of them need the complete suite and five select 2.9% to 7.0% of it, so 94.5% of all test files would still run. Before setup and planning cost, that limits the average saving to about 5.5% of mobile test time. Most pull requests would see no difference. Reuse has no estimate, because no run has proposed it.
+**Expected saving.** #4358 recalculated 86 earlier pull request runs with the current selector. 81 of them need the complete suite and five select 2.9% to 7.0% of it, so 94.5% of all test files would still run. Before setup and planning cost, that limits the average saving to about 5.5% of mobile test time. Most pull requests would see no difference. Reuse is not an available optimization.
 
 **Added scheduled cost**, estimated from GitHub job records of 2026-12-19 to 2026-12-22:
 
@@ -270,7 +295,7 @@ The tracked qualification record activates selection; reuse stays off. No select
 
 The daily runs add about 16 Linux hours and 6 Mac hours in 30 days. For comparison, `iOS Compile` alone used 131 to 643 Mac minutes a day in that period, and the two nightly E2E runs that started 34 Mac jobs used 649 and 681. The larger risk is allocation: 11 of 249 compile jobs never received a Mac, seven of them on 2026-12-22, when the wait was 20 minutes or more for one job in ten. A daily compile without a Mac fails on `main` but blocks no pull request. The same failure in `Release` blocks publication until it is rerun. The nightly E2E build targets the Simulator, so it does not replace this device compile.
 
-**Reuse inputs.** Reuse compares each test's import closure, all shared files, the base commit and the runtime. On `cffbfb009`, 3,961 of 4,238 tests had inputs that this can list; the other 277 always run. The closure was checked against the executed-line map from the same commit. Of 468,120 recorded test and file pairs, one attributed source file was outside its test's closure: `dietUndo.ts`, whose module-level lines the map does not show as executed for that test. That is consistent with a timer left by an earlier test in the same Jest worker.
+**Removed reuse-only overhead (#4923).** The independently checked historical sample contained 538 comparisons from 236 PRs; only 15 runs could match earlier inputs and one proposed reuse under a superseded version. In six recent PR jobs, the reuse observation and pass-artifact upload used 15.096–20.239 s of timestamped job-log intervals (median 17.447 s), all proposed zero, and uploaded 143,193–238,113 bytes per pass artifact. [Report and run links](https://github.com/eunsoogi/orot/issues/4923#issuecomment-8213763795). These are existing step costs, not measured end-to-end savings. The selector version, qualification record, map, and main rollback evidence remain unchanged; validation still counts actual selected execution, not earlier passes.
 
 ## Mobile shard workers and transform cache (#4468)
 

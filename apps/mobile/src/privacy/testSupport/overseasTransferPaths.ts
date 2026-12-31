@@ -213,9 +213,14 @@ export const port = (path: Path) =>
     readGrant: grants.read,
   });
 /** How many requests one operation put on the network. */
-export async function requestsFor(path: Path) {
+export async function requestsFor(
+  path: Path,
+  observe?: (consent: ReturnType<typeof port>) => void,
+) {
   network.mockClear();
-  await path.send(port(path), path.target).catch(() => undefined);
+  const consent = port(path);
+  observe?.(consent);
+  await path.send(consent, path.target).catch(() => undefined);
   return network.mock.calls.length;
 }
 export const storedGrants = () =>

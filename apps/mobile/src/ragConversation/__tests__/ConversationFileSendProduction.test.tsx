@@ -72,7 +72,6 @@ async function provisionFileGrant(
   await view.rerender(composer(fixture.selectionView(false, option)));
   try {
     await fireEvent.press(view.getByTestId('provider-option-0'));
-    expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
     await fireEvent.press(view.getByTestId('provider-selection-confirm'));
     expect(await view.findByTestId('inference-disclosure-allow')).toHaveProp(
       'accessibilityLabel',

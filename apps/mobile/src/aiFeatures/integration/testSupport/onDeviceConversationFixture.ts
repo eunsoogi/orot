@@ -4,7 +4,8 @@ import {
   type LanguageModelResponse,
   type NativeContextTokenCounter,
 } from '@orot/model-runtime';
-import type { ConversationSummaryInput } from '@orot/agent-runtime';
+import { type ConversationSummaryInput } from '@orot/agent-runtime';
+import { onDeviceConversationMeter } from './onDeviceConversationMeter';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
 import type { ProviderSelectionStore } from '../../../providers/selection/types';
@@ -12,7 +13,7 @@ import type { createConversationArtifactStorage } from '../../../storage/convers
 import { sessionFixture } from '../../../storage/testSupport/promptCheckpointSessions';
 import { createAiFeatureServices } from '../featureServices';
 import { localData, selectionStore } from './featureServiceFixtures';
-import type { runRagConversationTurn } from '../../../ragConversation/service';
+import { parseConversationTextBlocks } from './remoteConversationHttp';
 
 /**
  * Shared fixture for on-device conversation context tests: a stub Apple
@@ -40,8 +41,16 @@ export function onDeviceModel(
   counter?: NativeContextTokenCounter,
 ) {
   const requests: LanguageModelRequest[] = [];
+  const answers: LanguageModelRequest[] = [];
   let onCall: (() => void) | undefined;
-  const generate = jest.fn(async (request: LanguageModelRequest) => {
+  const isSummary = (request: LanguageModelRequest) =>
+    request.messages.some(
+      message =>
+        message.role === 'system' &&
+        typeof message.content === 'string' &&
+        message.content.includes('You condense the earlier'),
+    );
+  const summarize = jest.fn(async (request: LanguageModelRequest) => {
     requests.push(request);
     onCall?.();
     return providerSuccess<LanguageModelResponse>({
@@ -50,20 +59,42 @@ export function onDeviceModel(
       finishReason: 'complete',
     });
   });
-  const base = createAppleSelectionOption('available', window, !!counter);
+  const generate = jest.fn(async (request: LanguageModelRequest) => {
+    if (isSummary(request)) return summarize(request);
+    answers.push(request);
+    return providerSuccess<LanguageModelResponse>({
+      text: JSON.stringify({
+        type: 'result',
+        value: {
+          answerKind: 'conversation',
+          answer: 'Synthetic answer.',
+          a2uiFrames: [],
+        },
+        citations: [],
+      }),
+      toolCalls: [],
+      finishReason: 'complete',
+    });
+  });
+  const measured = onDeviceConversationMeter(counter);
+  const base = createAppleSelectionOption('available', window, true);
   const option = {
     ...base,
     provider: {
       ...base.provider,
-      ...(counter ? { contextTokenCounter: counter } : {}),
+      contextTokenCounter: measured,
       generate,
       stream: undefined,
     },
   };
   return {
     option,
-    generate,
+    generate: summarize,
+    modelGenerate: generate,
     requests,
+    answers,
+    measuredRequests: measured.measuredRequests,
+    measure: measured.measure,
     interrupt(run: () => void) {
       onCall = run;
     },
@@ -83,16 +114,6 @@ export function conversation(
 ) {
   const seen: Seen[] = [];
   const authorize = jest.fn(async () => 'authorized' as const);
-  const runner: typeof runRagConversationTurn = async options => {
-    seen.push({
-      turns: (options.validatedPriorTurns ?? []).map(t => t.question),
-      ...(options.priorDialogueSummary
-        ? { summary: options.priorDialogueSummary }
-        : {}),
-      omitted: options.priorDialogueOmitted,
-    });
-    return { status: 'answer', answer: 'Synthetic answer.', citations: [] };
-  };
   const services = createAiFeatureServices(
     { authorize },
     {
@@ -104,7 +125,6 @@ export function conversation(
         ...localData([]).data,
         openConversationArtifactStorage: async () => target.storage,
       }),
-      ragRunner: runner,
       externalQueryConsent: { authorize: async () => 'denied' },
       externalEvidence: { search: async () => ({ status: 'empty' }) },
     },
@@ -112,12 +132,45 @@ export function conversation(
   return {
     seen,
     authorize,
-    send(signal?: AbortSignal) {
-      return services.sendRagMessage('고마워요.', [], signal, {
-        inputOrigin: 'composer',
-        suppressContextualOpening: true,
-        retentionSession: target.session,
-      });
+    async send(signal?: AbortSignal) {
+      const before = model.answers.length;
+      const outcome = await services.sendRagMessage(
+        '고마워요.',
+        [],
+        signal,
+        {
+          inputOrigin: 'composer',
+          suppressContextualOpening: true,
+          retentionSession: target.session,
+        },
+        { intent: 'conversation', entryKey: 'ordinary' },
+      );
+      if (model.answers.length > before) {
+        const user = model.answers
+          .at(-1)!
+          .messages.flatMap(message =>
+            message.role === 'user' && typeof message.content === 'string'
+              ? [message.content]
+              : [],
+          );
+        const payload = parseConversationTextBlocks(user);
+        const previous = payload.previousConversation ?? [];
+        seen.push({
+          turns: (payload.priorDialogue ?? []).map(
+            (entry: {
+              question?: string;
+              questionFromPreviousConversation?: number;
+            }) =>
+              entry.question ??
+              previous[entry.questionFromPreviousConversation!]?.content,
+          ),
+          ...(payload.priorDialogueSummary
+            ? { summary: payload.priorDialogueSummary }
+            : {}),
+          omitted: payload.priorDialogueOmitted === true,
+        });
+      }
+      return outcome;
     },
   };
 }

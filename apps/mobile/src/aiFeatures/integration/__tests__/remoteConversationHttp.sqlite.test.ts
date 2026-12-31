@@ -1,5 +1,9 @@
 import '../testSupport/remoteConversationKeychain';
-import { estimatedMessagesTokens } from '@orot/agent-runtime';
+import {
+  ANALYSIS_RESPONSE_RESERVE,
+  estimatedRequestInputTokens,
+} from '../../../../../../packages/agent-runtime/src/multiAgent/analysisContextBudget';
+import { NATIVE_ENVELOPE_RESERVE } from '../../../../../../packages/agent-runtime/src/multiAgent/nativeContextTokens';
 import { apiKeyProviders } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import {
   signal,
@@ -32,16 +36,17 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
             session.version,
             signal,
           ))!;
-          const cost = turns.reduce(
-            (total, t) =>
-              total +
-              estimatedMessagesTokens([
-                { role: 'user', content: t.question },
-                { role: 'assistant', content: t.answer },
-              ]),
-            0,
-          );
-          await connectTextVendor(vendor, 2 * (cost - difference));
+          // Measure the original complete request through its actual consent
+          // boundary, not the former arbitrary half-window dialogue estimate.
+          await connectTextVendor(vendor, 32768);
+          const original = syntheticConversation(target, [reply(vendor)]);
+          expect(await original.send()).toMatchObject({ status: 'answer' });
+          expect(original.requests).toHaveLength(1);
+          const [admitted] = original.authorize.mock.calls.at(-1)!;
+          const cost = estimatedRequestInputTokens(admitted.payload);
+          const reserve = ANALYSIS_RESPONSE_RESERVE + NATIVE_ENVELOPE_RESERVE;
+          expect(cost).toBeGreaterThan(0);
+          await connectTextVendor(vendor, cost + reserve - difference);
           const compact = difference > 0;
           const http = syntheticConversation(target, [
             ...(compact ? [reply(vendor, summaryText)] : []),
@@ -54,6 +59,10 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
             compact ? ['POST', 'POST'] : ['POST'],
           );
           expect(http.authorize).toHaveBeenCalledTimes(http.requests.length);
+          if (!compact) {
+            const [request] = http.authorize.mock.calls.at(-1)!;
+            expect(estimatedRequestInputTokens(request.payload)).toBe(cost);
+          }
           for (const [request] of http.authorize.mock.calls) {
             expect(request).toMatchObject({
               providerId: id,
@@ -103,5 +112,34 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
         });
       },
     );
+
+    test('sends the original complete wire when even the latest four cannot fit', async () => {
+      await connectTextVendor(vendor, 4096);
+      await withLongTurns(async (_, target, db) => {
+        const http = syntheticConversation(target, [
+          {
+            status: 413,
+            json: { error: { message: 'Synthetic request too long' } },
+          },
+        ]);
+        expect(await http.send()).toMatchObject({
+          status: 'failure',
+          kind: 'provider_configuration',
+        });
+        // The full wire reaches the provider; no impossible summary request,
+        // no fabricated truncation, and no second provider attempt.
+        expect(http.requests).toHaveLength(1);
+        expect(http.authorize).toHaveBeenCalledTimes(1);
+        const [request] = http.authorize.mock.calls[0]!;
+        expect(estimatedRequestInputTokens(request.payload)).toBeGreaterThan(
+          4096,
+        );
+        const payload = postText(http.requests[0]!);
+        expect(payload.priorDialogue).toHaveLength(20);
+        expect(payload.priorDialogueOmitted).toBe(false);
+        expect(payload.priorDialogueSummary).toBeUndefined();
+        expect(await checkpointCount(db)).toBe(0);
+      });
+    });
   },
 );

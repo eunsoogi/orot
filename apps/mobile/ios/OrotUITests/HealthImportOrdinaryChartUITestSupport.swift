@@ -50,7 +50,6 @@ extension HealthImportUITests {
         let displayed = plot.label
         XCTAssertTrue(hasSyntheticSteps(plot))
         XCTAssertEqual(witness.label, recovered)
-        capture(app, "records-steps-before-app-switch")
 
         XCUIDevice.shared.press(.home)
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -67,7 +66,6 @@ extension HealthImportUITests {
         XCTAssertEqual(plot.label, displayed)
         XCTAssertEqual(witness.label, recovered, "Return must neither replay nor refresh the settled chart")
         XCTAssertFalse(retry.exists)
-        capture(app, "records-steps-after-app-switch")
     }
 
     @MainActor

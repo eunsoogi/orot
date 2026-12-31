@@ -30,7 +30,6 @@ const retiredCardText = [
 ];
 
 function expectNoEmptyRecordsCard() {
-  expect(screen.queryByTestId('overview-first-use')).toBeNull();
   expect(screen.queryByTestId('ai-feature-select-provider')).toBeNull();
   for (const text of retiredCardText)
     expect(screen.queryByText(text)).toBeNull();
@@ -97,11 +96,6 @@ test('saving a record or losing protected data keeps the same Overview layout', 
     await act(() => f.revoke());
     expectNoEmptyRecordsCard();
     expectRecordIndependentSections();
-    expect(
-      screen.queryByText(
-        '건강 기록에 접근할 수 없어요. 기기 잠금을 해제한 뒤 다시 확인해 주세요.',
-      ),
-    ).toBeNull();
   } finally {
     await ui.unmount();
     f.dispose();

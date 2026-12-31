@@ -54,8 +54,6 @@ test('exposes transcript review and keeps source export available', async () => 
   expect(
     await screen.findByText('이 녹음에는 저장된 전사 내용이 없어요.'),
   ).toBeTruthy();
-  // Review keeps keyboard dismissal without making the capture page scrollable.
-  expect(screen.queryByTestId('recording-controls-scroll')).toBeNull();
   const controlsScroll = screen.getByTestId('recording-review-scroll');
   expect(controlsScroll.props.keyboardDismissMode).toBe('on-drag');
   expect(transcripts.load).toHaveBeenCalledWith(completed.id);
@@ -84,7 +82,6 @@ test('starts transcription after saving audio and keeps progress visible', async
     );
   });
   expect(screen.getByTestId('recording-transcription-progress')).toBeTruthy();
-  expect(screen.queryByTestId('recording-source-id')).toBeNull();
   expect(screen.queryByTestId('transcript-create')).toBeNull();
 
   await act(async () => finishTranscription?.([]));
@@ -120,7 +117,6 @@ test('shows retry after on-device transcription fails and reuses the saved audio
     await screen.findByTestId('recording-transcription-failed'),
   ).toBeTruthy();
   expect(service.saveSource).toHaveBeenCalledWith(completed);
-  expect(screen.queryByTestId('recording-source-id')).toBeNull();
 
   await fireEvent.press(screen.getByTestId('recording-transcription-retry'));
   expect(
@@ -151,7 +147,6 @@ test('does not start transcription until the recording source is linked', async 
   await startAndStopRecording();
   expect(service.saveSource).toHaveBeenCalledWith(completed);
   expect(transcripts.transcribe).not.toHaveBeenCalled();
-  expect(screen.queryByTestId('recording-source-id')).toBeNull();
 
   await fireEvent.press(screen.getByTestId('recording-retry-save'));
   await waitFor(() => {

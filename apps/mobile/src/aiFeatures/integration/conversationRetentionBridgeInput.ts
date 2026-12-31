@@ -14,5 +14,8 @@ export type ConversationRetentionBridgeInput = {
   readonly historicalDialogueParents?: readonly HistoricalDialogueParent[];
   readonly priorUserReports?: readonly string[];
   readonly priorDialogueOmitted?: true;
+  readonly currentHistory?: () => ReturnType<
+    typeof import('./freshConversationDialogue').conversationRetentionHistoryOptions
+  >;
   readonly signal: AbortSignal;
 };

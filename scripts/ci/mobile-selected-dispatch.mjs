@@ -37,13 +37,13 @@ function selectedPlanError(plan, revision, tests) {
     if (
       !file.startsWith('apps/mobile/') ||
       !disposition ||
-      !['run', 'skip', 'reuse'].includes(disposition.action)
+      !['run', 'skip'].includes(disposition.action)
     )
       return `invalid disposition: ${file}`;
   }
   if (!isDeepStrictEqual(plan.counts, countDispositions(plan)))
     return 'the plan counts do not match its dispositions';
-  // Eligibility and reuse rules are still decided by the existing selector. This check
+  // Eligibility is still decided by the existing selector. This check
   // requires a disposition for every test before any distribution or execution.
   return selectedPlanProblems({ plan, tests: inventory, revision })[0] ?? null;
 }

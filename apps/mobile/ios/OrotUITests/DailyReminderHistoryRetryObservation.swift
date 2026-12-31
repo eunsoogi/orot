@@ -200,7 +200,6 @@ enum DailyReminderHistoryRetryObservation {
     }
 
     static func capture(_ app: XCUIApplication, _ name: String, testCase: XCTestCase) {
-        ReminderJourneyObservation.capture(app, name, testCase: testCase)
         let hierarchy = XCTAttachment(string: app.debugDescription)
         hierarchy.name = "\(name)-accessibility"
         hierarchy.lifetime = .keepAlways
@@ -236,7 +235,6 @@ extension DailyReminderDeliveryUITests {
         XCTAssertTrue(UITestConditions.exists(alert), springboard.debugDescription)
         let text = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
         XCTAssertTrue(text.localizedCaseInsensitiveContains("notification") || text.contains("알림"), text)
-        ReminderJourneyObservation.capture(springboard, "actual-notification-permission-preparation", testCase: self)
         let allow = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "허용"])).firstMatch
         XCTAssertTrue(allow.exists && allow.isHittable, springboard.debugDescription)
         allow.tap()

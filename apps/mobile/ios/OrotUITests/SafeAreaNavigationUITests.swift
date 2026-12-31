@@ -26,10 +26,8 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         try inset(app, "overview-title")
         try inset(app, "navigation-route-scroll")
-        capture(app, "home-top-safe-area")
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try inset(app, "records-title")
-        capture(app, "records-top-safe-area")
         try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
         let imported = node(app, "records-open-health-library")
         XCTAssertTrue(imported.exists && imported.isHittable)
@@ -67,7 +65,6 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
         // The page reads the stored selection again and enables its checkboxes only after that read.
         XCTAssertTrue(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in category.isEnabled }, object: nil)], on: [category]) == .completed)
         XCTAssertTrue(UITestConditions.checkboxIsChecked(category))
-        capture(app, "health-selection-kept-after-leaving")
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-title"])
         XCTAssertFalse(app.alerts.firstMatch.exists)
@@ -112,7 +109,6 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
             let safeBottom = try root.maxY - NavigationUITestConditions.safeArea(app, testCase: self).bottom
             XCTAssertLessThanOrEqual(action.frame.maxY, back.action?.toolbar.frame.minY ?? safeBottom + 0.5)
         }
-        capture(app, "recording-inner-scroll-floating-bar-safe-area")
     }
 
     @MainActor
@@ -128,7 +124,6 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
         detail.tap()
         XCTAssertTrue(UITestConditions.exists(node(app, "health-records-detail-title")))
         XCTAssertTrue(UITestConditions.exists(node(app, "health-record-row-0")))
-        capture(app, "synthetic-blood-pressure-first-row")
         XCTAssertFalse(node(app, "navigation-route-scroll").exists)
         let detailScroll = node(app, "health-records-detail-scroll")
         let detailRoot = try rootFrame(app, containing: detailScroll.frame)
@@ -161,7 +156,6 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
         }
         try inset(app, "health-record-row-11", bottom: true, top: false)
         try bottomSnapshot(app, scrollID: "health-records-detail-scroll", contentID: "health-record-row-11")
-        capture(app, "synthetic-blood-pressure-library-final-row-safe-area")
     }
 
     /// Correlate the final row with its real scroll viewport and native bar before attributing extra space to an inset owner.
@@ -223,10 +217,5 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
     @MainActor
     private func node(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         UITestConditions.element(app, id)
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        RecordingFixtureUITestConditions.capture(app, name, testCase: self)
     }
 }

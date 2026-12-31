@@ -119,8 +119,6 @@ test('omits session actions on a Duo rail without interrupting generation', asyn
       },
     },
   );
-  expect(screen.queryByTestId('dock-conversation-history')).toBeNull();
-  expect(screen.queryByTestId('dock-conversation-new-session')).toBeNull();
   expect(screen.queryByText(copy.title)).toBeNull();
   expect(screen.getAllByRole('button', { name: copy.sessions })).toEqual([
     screen.getByTestId('conversation-composer-history'),

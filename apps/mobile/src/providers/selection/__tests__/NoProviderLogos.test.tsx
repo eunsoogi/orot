@@ -19,7 +19,6 @@ import {
 
 // #3359: providers are shown by name and the key icon, never a company logo
 // (using a logo needs that company's permission). Synthetic fixtures only.
-// NoProviderLogoFiles.test.js keeps logo artwork out of the app, and
 // NoProviderLogoCallSites.test.tsx renders the real call sites.
 const setup: ChatGPTAccountSetup = {
   presentation: 'settings-accounts',

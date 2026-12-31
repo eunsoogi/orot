@@ -7,13 +7,14 @@ import { PrivacyNoticeDocument } from './PrivacyNoticeDocument';
 export function PrivacyNoticeModal({
   document,
   ...modal
-}: Omit<ComponentProps<typeof FullTextModal>, 'children' | 'id'> & {
+}: Omit<ComponentProps<typeof FullTextModal>, 'children' | 'id' | 'title'> & {
   readonly document: PrivacyNoticeDocumentContent;
 }) {
   return (
-    <FullTextModal {...modal} id={document.id}>
+    <FullTextModal {...modal} id={document.id} title={document.title}>
       <PrivacyNoticeDocument
         document={document}
+        titled={false}
         testID={`privacy-notice-modal-document-${document.id}`}
       />
     </FullTextModal>

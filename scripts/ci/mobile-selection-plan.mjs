@@ -4,7 +4,7 @@ import { computeShadowSelection } from './mobile-shadow-selector.mjs';
 export const PLAN_SCHEMA_VERSION = 1;
 /** Every complete run splits the suite into this many jobs; fewer results are never complete. */
 export const MOBILE_SHARD_COUNT = 5;
-// A selected run replaces all shards with one job, so it may hold one shard's share of the suite.
+// Preserve the qualified selection threshold of one full shard's share.
 const MAX_SELECTED_FRACTION = 1 / MOBILE_SHARD_COUNT;
 
 /** Explain why this event must run every mobile test before any evidence is considered. */
@@ -39,7 +39,7 @@ export function predictAffectedTests({ map, inputs, diffEntries, revision, ...co
   });
   if (selection.mode !== 'shadow-selected')
     return { complete: false, reason: selection.fallbackReasons[0], affected };
-  // Only a test whose recorded lines changed may reuse a pass, so every other reason comes first.
+  // Preserve stronger explicit reasons before the general mapped-source prediction.
   const present = new Set(inputs.tests);
   for (const test of inputs.fileReaders) add(test, 'direct-file-reader');
   for (const { newPath } of diffEntries) if (present.has(newPath)) add(newPath, 'changed-test');
@@ -50,7 +50,7 @@ export function predictAffectedTests({ map, inputs, diffEntries, revision, ...co
 }
 
 /** Give every test exactly one disposition; any incomplete prediction runs the whole suite. */
-export function planMobileTests({ tests, completeReason, prediction, inputs, priorPasses, reuse }) {
+export function planMobileTests({ tests, completeReason, prediction }) {
   const full = (reason) => ({
     mode: 'full',
     reason,
@@ -63,29 +63,18 @@ export function planMobileTests({ tests, completeReason, prediction, inputs, pri
   let runs = 0;
   for (const test of tests) {
     const reason = prediction.affected.get(test);
-    const prior = reuse && reason === 'affected' ? reusablePass(test, inputs, priorPasses) : null;
-    if (reason && !prior) runs += 1;
-    dispositions[test] = prior
-      ? { action: 'reuse', reason: 'identical-inputs', ...prior }
-      : reason
-        ? { action: 'run', reason }
-        : { action: 'skip', reason: 'not-affected' };
+    if (reason) runs += 1;
+    dispositions[test] = reason
+      ? { action: 'run', reason }
+      : { action: 'skip', reason: 'not-affected' };
   }
   if (!runs) return full('no-selected-tests');
   if (runs > tests.length * MAX_SELECTED_FRACTION) return full('selection-exceeds-one-job');
   return { mode: 'selected', reason: prediction.reason, tests: dispositions };
 }
 
-/** Find a trusted earlier pass of this pull request whose complete inputs are identical. */
-export function reusablePass(test, inputs, priorPasses) {
-  const digest = inputs?.digests?.[test];
-  if (!digest || inputs.alwaysRun[test]) return null;
-  const prior = (priorPasses ?? []).find((evidence) => evidence.passed[test] === digest);
-  return prior ? { runId: prior.runId, headSha: prior.headSha } : null;
-}
-
 export function countDispositions(plan) {
-  const counts = { run: 0, reuse: 0, skip: 0 };
+  const counts = { run: 0, skip: 0 };
   for (const { action } of Object.values(plan.tests)) counts[action] += 1;
   return counts;
 }
@@ -110,8 +99,7 @@ export function selectedPlanProblems({ plan, tests, revision }) {
     const disposition = plan.tests[test];
     const known =
       disposition?.action === 'run' ||
-      (disposition?.action === 'skip' && disposition.reason === 'not-affected') ||
-      (disposition?.action === 'reuse' && disposition.runId > 0 && Boolean(disposition.headSha));
+      (disposition?.action === 'skip' && disposition.reason === 'not-affected');
     if (!known) problems.push(`no disposition: ${test}`);
   }
   return problems;

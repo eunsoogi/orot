@@ -7,6 +7,7 @@ import {
   ConversationSavedReportMessage,
 } from '../ConversationSavedReportMessage';
 import { withLockedDailyReport } from '../testSupport/withLockedDailyReport';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.mock('../../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -26,9 +27,7 @@ afterEach(() => jest.restoreAllMocks());
 
 const cards = ['report', 'reminder'] as const;
 const models = ['on-device', 'cloud without documents'] as const;
-const cases = models.flatMap(model =>
-  cards.map(card => [card, model] as const),
-);
+const cases = pairRows(cards, models);
 
 const tree = () => JSON.stringify(screen.toJSON());
 const body = () => screen.queryByText(/Synthetic lunch/u);

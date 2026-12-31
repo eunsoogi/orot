@@ -39,13 +39,18 @@ function photo(color) {
 }
 
 const [output, variant, extra] = process.argv.slice(2);
-if (!output || extra || (variant !== undefined && variant !== '--include-blue')) {
+if (
+  !output ||
+  extra ||
+  (variant !== undefined && !['--include-blue', '--diet-day'].includes(variant))
+) {
   throw new Error(
-    'Usage: node scripts/ci/generate-sent-photo-fixture.mjs <existing output directory> [--include-blue]',
+    'Usage: node scripts/ci/generate-sent-photo-fixture.mjs <existing output directory> [--include-blue|--diet-day]',
   );
 }
 const colors = [['red', [220, 32, 32]]];
-if (variant === '--include-blue') colors.push(['blue', [32, 32, 220]]);
+if (variant) colors.push(['blue', [32, 32, 220]]);
+if (variant === '--diet-day') colors.push(['green', [32, 220, 32]], ['yellow', [220, 220, 32]]);
 for (const [name, color] of colors) {
   writeFileSync(join(output, `synthetic-sent-${name}.png`), photo(Buffer.from(color)), {
     flag: 'wx',

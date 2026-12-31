@@ -82,10 +82,6 @@ final class ScheduleCalendarUITests: OrotFailFastTestCase {
         let savedTitle = UITestConditions.element(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
         XCTAssertFalse(UITestConditions.element(app, "schedule-next-visit-summary").exists)
         XCTAssertFalse(UITestConditions.element(app, "calendar-confirm-selected").exists)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "schedule-confirmed-appointment-landscape-dark"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
 
         let portraitAfterSave = try ScheduleCalendarAdaptiveLayoutUITestConditions.changeOrientation(
             app,
@@ -179,10 +175,6 @@ final class ScheduleCalendarUITests: OrotFailFastTestCase {
             scrollID: "calendar-screen",
         )
         XCTAssertTrue(savedTitle.isHittable, app.debugDescription)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "schedule-confirmed-appointment-accessibility-xxxl"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
     }
 
     @MainActor

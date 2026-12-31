@@ -45,7 +45,7 @@ export async function readRegistrySource(
         signal,
         saved ? { ...context, savedSource: true } : context,
       )) ||
-      !context.current()
+      !(await context.confirm())
     ) {
       const latest = await read();
       return latest.status === 'missing' || latest.status === 'unavailable'

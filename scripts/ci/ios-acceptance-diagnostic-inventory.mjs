@@ -20,8 +20,10 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/AppleProtectedTranscriptUITests/testProtectedAppleReviewRequiresFreshApprovalAfterForegroundReturn',
   // Seed one generated photo on a fresh owned Simulator before selecting this case.
   'OrotUITests/ConversationSentPhotoRestoreUITests/testSentPhotoRestoresInItsConversationRowAfterRelaunch',
-  // Explicit Core run. Seed the generated red and blue photos on an owned, disposable Simulator.
+  // Explicit Core run. Seed the generated red photo, then the blue photo, on an owned, disposable Simulator.
   'OrotUITests/ConversationSentPhotoRestoreUITests/testPendingPhotoStaysInHistoryAcrossTabsAndForeground',
+  // An explicit Core run with four generated assets and local transport receipt verification.
+  'OrotUITests/DietDayPhotoReviewUITests/testPartialReviewRetainsFoodAndReclassifiesOnlyUncheckedPhoto',
   // The held Visit request releases its actual short lease in background on an owned Core Simulator.
   'OrotUITests/ConversationVisitRetryUITests/testInterruptedVisitShortcutRetriesSameAppointmentAfterForegroundReturn',
   // The native saved-transcript bridge needs an empty owned Simulator and a synthetic account.
@@ -62,8 +64,6 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotIntegrationTests/VoiceConversationLifecycleTests/testSystemSpeechCompletionAndStopReleasePlayback',
   'OrotIntegrationTests/AutomaticRecapPersistenceIntegrationTests/testSyntheticTranscriptionAutomaticallySavesOfficialRecap',
   'OrotIntegrationTests/AutomaticRecapPersistenceIntegrationTests/testOfficialRecapReadbackMatchesAfterNewProcess',
-  'OrotIntegrationTests/DailyReminderSystemCenterTests/testDailyPreferenceRegistersPrivacySafeRequestWithSystemCenter',
-  'OrotIntegrationTests/DailyReminderSystemCenterTests/testDailyCalendarTriggerRegistrationComparedWithOneShot',
   ...notificationTriggerClassDiagnosticTests,
   'OrotUITests/DailyReminderDeliveryUITests/testScheduledDailyReminderOpensPreparationFromSystemBanner',
   'OrotUITests/RecordingBackgroundRecoveryUITests/testSavedAudioReopensAfterBackgroundAndRelaunch',

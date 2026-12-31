@@ -9,7 +9,6 @@ import { parseObservedVoiceCaptions } from '../../../voiceConversation/observedV
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { loadFreshConversationDialogue } from '../freshConversationDialogue';
 import { localData } from '../testSupport/featureServiceFixtures';
-import { fitsRemoteConversationHistory } from '../remoteConversationBudget';
 import {
   connectTextVendor,
   postText,
@@ -83,19 +82,37 @@ test('a call over the history budget is condensed like typed turns and never dis
   const { lines } = longCall();
   await withLongCall(async f => {
     await saveCall(f, call, 2, lines);
-    await connectTextVendor(vendor, 60_000);
+    await connectTextVendor(vendor, 90_000);
     const http = syntheticConversation(f, [
-      reply(vendor, summaryText),
+      ...Array.from({ length: 3 }, () => reply(vendor, summaryText)),
       reply(vendor),
     ]);
-    expect(await http.send()).toMatchObject({ status: 'answer' });
-    expect(http.requests).toHaveLength(2);
-    // The summary request covers the call's older parts, still unchanged.
-    const summarized = postText(http.requests[0]!).turns;
-    const answered = http.requests[1]!;
+    const result = await http.send();
+    expect(result).toMatchObject({ status: 'answer' });
+    expect(http.requests).toHaveLength(4);
+    // Every measured summary chunk covers the next original saved parts.
+    const summarized = http.requests
+      .slice(0, -1)
+      .flatMap(request => postText(request).turns);
+    const answered = http.requests.at(-1)!;
     const input = postText(answered);
     expect(input.priorDialogueSummary).toBe(summaryText);
-    expect(input.priorDialogue).toHaveLength(4);
+    expect(input.priorDialogue).toHaveLength(21);
+    expect(summarized).toHaveLength(40);
+    const original = (await f.storage.readEligiblePromptSession(
+      f.session.id,
+      0,
+      signal,
+    ))!;
+    expect(original).toHaveLength(61);
+    expect(
+      [...summarized, ...input.priorDialogue].map(
+        ({ question, answer }: { question: string; answer: string }) => ({
+          question,
+          answer,
+        }),
+      ),
+    ).toEqual(original.map(({ question, answer }) => ({ question, answer })));
     expect(text(spoken([...summarized, ...input.priorDialogue]))).toBe(
       text(lines),
     );
@@ -115,7 +132,7 @@ test('a call over the history budget is condensed like typed turns and never dis
   });
 });
 
-test('a small on-device window drops call parts instead of overflowing', async () => {
+test('an impossible measured on-device floor does not cut saved call parts or invent a summary', async () => {
   const { lines } = longCall(4);
   await withLongCall(async f => {
     await saveCall(f, call, 2, lines);
@@ -123,21 +140,18 @@ test('a small on-device window drops call parts instead of overflowing', async (
     const chat = conversation(model, f);
     await chat.send();
     const [seen] = chat.seen;
-    // The omission is reported, and whatever stays fits half of the window.
-    expect(seen).toMatchObject({ omitted: true });
+    expect(seen).toMatchObject({ omitted: false });
+    expect(model.generate).not.toHaveBeenCalled();
+    expect(await model.measure(model.measuredRequests[1]!)).toBeGreaterThan(
+      WINDOW - 1280,
+    );
     const all = (await f.storage.readEligiblePromptSession(
       f.session.id,
       0,
       signal,
     ))!;
-    const sent = all.filter(turn => seen!.turns.includes(turn.question));
-    expect(sent).toHaveLength(seen!.turns.length);
-    expect(
-      fitsRemoteConversationHistory(
-        { turns: sent, summary: seen!.summary },
-        WINDOW / 2,
-      ),
-    ).toBe(true);
+    expect(seen!.turns).toEqual(all.map(turn => turn.question));
+    expect(seen!.summary).toBeUndefined();
   });
 });
 

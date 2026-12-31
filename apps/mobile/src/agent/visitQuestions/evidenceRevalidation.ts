@@ -90,7 +90,7 @@ export function createVisitQuestionEvidenceRevalidator(input: {
   async function validate(
     citations: Parameters<RevalidateVisitEvidence>[0],
     options: Parameters<RevalidateVisitEvidence>[1],
-    final: (checks: readonly (() => boolean)[]) => boolean,
+    final: (checks: readonly (() => boolean)[]) => boolean | Promise<boolean>,
   ) {
     // Empty evidence is valid only for an explicitly source-free visit question.
     if (citations.length === 0 && !options?.allowEmpty) return false;
@@ -235,7 +235,7 @@ export function createVisitQuestionEvidenceRevalidator(input: {
       // An edit/deletion may happen during any awaited citation check.
       return (
         (citations.length ? await currentAppointment() : true) &&
-        final(periodStamps)
+        (await final(periodStamps))
       );
     } catch {
       return false;

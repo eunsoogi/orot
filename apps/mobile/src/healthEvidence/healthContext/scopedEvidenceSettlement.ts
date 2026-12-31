@@ -4,7 +4,6 @@ export type ScopedSettlement = Readonly<{
   /** Only the same native connection's positive settlement, never a timer. */
   waitForSettlement?(signal: AbortSignal): Promise<boolean>;
   onCurrent?(epoch: number): void;
-  onWitnessCurrent?(epoch: number): void;
 }>;
 
 const valid = (epoch: unknown): epoch is number =>

@@ -33,6 +33,10 @@ export const FULL_SWEEP_PATHS = Object.freeze([
   'apps/mobile/src/providers/',
   'apps/mobile/src/ragConversation/',
   'apps/mobile/src/treatmentContext/',
+  // These define tables at every start of the app that these tests run.
+  'apps/mobile/src/assistantAppearance/appearanceSchema.ts',
+  'apps/mobile/src/diet/mealMenuAutoAnalysisSetting.ts',
+  'apps/mobile/src/replyNotifications/replyNotificationLedger.ts',
   // What runs these tests, and decides how.
   '.github/workflows/unit-test',
   '.nvmrc',
@@ -42,6 +46,8 @@ export const FULL_SWEEP_PATHS = Object.freeze([
   'package.json',
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
+  'scripts/ci/change-record.mjs',
+  'scripts/ci/check-scope.mjs',
   'scripts/ci/run-test-suite.sh',
   'scripts/ci/select-changed-paths.mjs',
   'scripts/ci/select-deletion-sweep.mjs',
@@ -52,12 +58,15 @@ export const FULL_SWEEP_PATHS = Object.freeze([
  * What decides that two files or two calls are equal, and what turns these checks on. Only a change
  * here also repeats each check of equal files in a pull request, because a wrong rule would hide
  * itself: the shorter way would trust it. Each path is also on the list above.
+ * The scripts that read the changed paths are only on that list: a mistake in
+ * them can shorten a run, but it cannot make two unlike files equal.
  */
 export const EQUALITY_PATHS = Object.freeze([
   'apps/mobile/src/storage/testSupport/callsOfFlow.ts',
   'apps/mobile/src/storage/testSupport/checksAfterDeletion.ts',
   'apps/mobile/src/storage/testSupport/deletionPositions.ts',
   'apps/mobile/src/storage/testSupport/findingsByContent.ts',
+  'apps/mobile/src/storage/testSupport/keptConnections.ts',
   'apps/mobile/src/storage/testSupport/lateMemoryWrites.ts',
   'apps/mobile/src/storage/testSupport/savedMemoryFile.ts',
   '.github/workflows/unit-test-lane.yml',

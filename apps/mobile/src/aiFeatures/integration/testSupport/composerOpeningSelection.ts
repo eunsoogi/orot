@@ -31,6 +31,7 @@ const noKey = async () => {};
  * the native bridges and the HTTP endpoints of each turn are synthetic. */
 export async function installComposerOpeningSelection(
   current: () => ComposerOpeningTurn,
+  appleWindow = 4096,
 ) {
   const listModels = jest
     .spyOn(nativeChatGPTSelectionServices, 'listModels')
@@ -134,7 +135,7 @@ export async function installComposerOpeningSelection(
   jest.spyOn(native, 'getAvailability').mockImplementation(async () => ({
     ...(await bridge().getAvailability()),
     // The app offers the on-device model only when it reports its window size.
-    ...(pcc ? {} : { contextWindowTokens: 4096 }),
+    ...(pcc ? {} : { contextWindowTokens: appleWindow }),
   }));
   jest
     .spyOn(native, 'generate')

@@ -20,7 +20,7 @@ extension NavigationGeometryUITestConditions {
                 }
             }
             try verifyRootSelection(app, tab: tab, testCase: testCase)
-            let measuredFrame = try captureBoundary(app, navigationID: "navigation-tab-\(tab)", name: "duo-root-\(tab)-boundary", testCase: testCase)
+            let measuredFrame = try captureBoundary(app, navigationID: "navigation-tab-\(tab)", testCase: testCase)
             if tab == "overview" {
                 homeFrame = measuredFrame
             }
@@ -92,7 +92,7 @@ extension NavigationGeometryUITestConditions {
         XCTAssertFalse(UITestConditions.element(app, "navigation-tab-records").exists)
         XCTAssertTrue(UITestConditions.element(app, "schedule-open-appointments").exists)
         XCTAssertTrue(UITestConditions.element(app, "open-medical-appointments").exists)
-        let scheduleFrame = try captureBoundary(app, navigationID: "navigation-back", name: "duo-schedule-section-boundary", testCase: testCase)
+        let scheduleFrame = try captureBoundary(app, navigationID: "navigation-back", testCase: testCase)
         assertSameRailCenter(rootFrame, contextualFrames: [scheduleFrame])
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["records-open-schedule", "records-title"])

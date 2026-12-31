@@ -48,7 +48,7 @@ export function prepareSelectedMedicalDocumentPhoto(
         'Operator Photos receipt does not match the owned device and synthetic document',
       );
     }
-    // The operator records preparation; PHPicker, OCR and the pixel checks still verify the imported item.
+    // The operator records preparation; PHPicker and OCR still verify the imported item.
     console.error(
       JSON.stringify({
         event: 'gallery-operator-photo-receipt-accepted',

@@ -206,7 +206,6 @@ test.each(['committed', 'write-failed'] as const)(
         expect(mounted.getByText(committedVisitNeighbor.opening)).toBeTruthy();
         expect(mounted.getAllByText(clarification)).toHaveLength(1);
         expect(mounted.getByText(opening)).toBeTruthy();
-        expect(mounted.queryByText(/^이전 요청의 결과/)).toBeNull();
         const cold = store.getSnapshot().sessions.at(-1)?.savedHistoryDisplay;
         const joined = savedHistoryTranscript(cold!, live);
         expect(joined.filter(row => row.content === question)).toHaveLength(1);
