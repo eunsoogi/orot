@@ -36,7 +36,13 @@ const failures = lengths.flatMap(count => [
 ]);
 
 describe.each(lanes)('a failed AI request with %s', lane => {
-  test.each(rowsOf(lanes, lane, failures))(
+  test.each([
+    ...rowsOf(lanes, lane, failures),
+    // Only a long local review holds a native receipt and a revision lease.
+    ...(lane === 'local'
+      ? ([[9, 'a failed request', requestFails]] as const)
+      : []),
+  ])(
     '%i segments: %s has its own text and one press starts again',
     async (count, _, reply) => {
       const panel = await openReviewPanel(lane, count);

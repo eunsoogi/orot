@@ -214,10 +214,10 @@ const sizes = [
   [560, 0, 1, 23],
   [560, 0, 3.571, 63],
 ] as const;
-
 test.each([
   // The largest text leaves each window the least room.
   ...Object.keys(windows).map(name => [name, 390, 59, 3.571, 122] as const),
+  ['Diet editor', 390, 59, 1, 82] as const, // its title beside the buttons
   ...pairRows(Object.keys(windows), sizes).map(
     ([name, size]) => [name, ...size] as const,
   ),

@@ -195,8 +195,12 @@ const families = [
 ] as const;
 describe.each(families)('legacy %s', (source, originalText) => {
   const own = pairRows(families, states).filter(([[id]]) => id === source);
-  // Each family must also open a report whose time is exact.
-  const rows = new Set<State>(['exact', ...own.map(([, state]) => state)]);
+  // Each family opens a report whose time is exact and refuses it once marked.
+  const rows = new Set<State>([
+    'exact',
+    'exact-marked',
+    ...own.map(([, state]) => state),
+  ]);
   test.each([...rows])('original persisted timestamp %s', state => {
     const id = 'legacy-original-' + source;
     let before: Awaited<ReturnType<typeof savedBodies>>;

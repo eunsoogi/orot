@@ -45,7 +45,7 @@ async function start(count: number, lane: 'local' | 'api-0') {
 
 const lanes = ['local', 'api-0'] as const;
 describe.each(lanes)('other causes with %s', lane => {
-  test.each(rowsOf(lanes, lane, [8, 9]))(
+  test.each([8, 9])(
     'a selection replaced while it is resolved keeps the general status (%i segments)',
     async count => {
       const attempt = await start(count, lane);

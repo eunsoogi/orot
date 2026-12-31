@@ -119,6 +119,10 @@ test('saved Visit Questions use the shared read-only question card after their s
       expect(screen.getByTestId('next-visit-question-0')).toBeVisible();
       expect(screen.queryByText('현재 열 수 없는 자료예요.')).toBeNull();
       expect(openCitation).not.toHaveBeenCalled();
+      // A new read also leaves the saved questions as they were.
+      expect(await reader.read(row, new AbortController().signal)).toEqual(
+        detail,
+      );
     } finally {
       await view.unmount();
     }
