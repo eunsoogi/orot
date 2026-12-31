@@ -52,7 +52,8 @@ function readAgainIfRenewed(statement) {
       const rows = all.apply(statement, values);
       if (!renewed()) return rows;
     } catch (error) {
-      if (!renewed()) throw error;
+      // Node's own error for a dropped column. Any other error is a failed read.
+      if (error.code !== 'ERR_INVALID_STATE' || !renewed()) throw error;
     }
     return all.apply(statement, values);
   };
