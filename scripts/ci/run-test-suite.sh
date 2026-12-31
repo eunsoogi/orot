@@ -47,7 +47,8 @@ fi
 
 if [[ "$is_mobile_shard" == true ]]; then
   # Three workers share 16 GB. Without a limit, Node lets each one grow to about 4 GB before it collects (#5096).
-  heap_limit=--max-old-space-size=1536
+  # The daily, manual and release runs need more than 1536 MB: docs/ci-performance.md has the values.
+  heap_limit=--max-old-space-size=3072
   command=(env "NODE_OPTIONS=${NODE_OPTIONS:+$NODE_OPTIONS }$heap_limit" scripts/ci/with-memory-watch.sh "${command[@]}")
 fi
 

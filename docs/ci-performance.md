@@ -320,7 +320,20 @@ Some mobile test jobs stopped without any output until the job limit, and their 
 
 **The order was not enough.** Run [52919913162](https://github.com/eunsoogi/orot/actions/runs/52919913162), with the same conditions and the new order, passed with 1189, 869, 3183, 868 and 3167 MB. The memory still fell after the large files had ended, because Node lets a heap grow to about 4 GB before it collects thoroughly.
 
-**Heap limit.** The mobile jobs therefore start Node with `--max-old-space-size=1536`, and each Jest worker inherits it. On a Mac, one worker reached 1.9 GB instead of 3.8 over 590 mostly short files, 2.4 instead of 3.8 to 4.0 with two large files first, and 2.9 over eight large files. All of these tests passed. The limit covers the JavaScript heap only, not the memory of SQLite. A test that needs more ends its worker with `JavaScript heap out of memory` in the log. The hosted values with the limit are in the pull request of #5096.
+**Heap limit.** The mobile jobs therefore start Node with `--max-old-space-size=3072`, and each Jest worker inherits it. One value serves every setting of the deletion sweep. It was chosen with the setting that needs the most memory, `full-repeat`, which the daily, manual and release runs use. On a Mac, the listed files of each shard ran with three workers, in the order above:
+
+| Shard | Tests passed | Most heap left after a full collection | Largest worker, all memory | Peaks of all processes added |
+| --- | --- | --- | --- | --- |
+| 1 | 24 of 24 | 2205 MB | 5104 MB | 12.3 GB |
+| 2 | 43 of 43 | 715 MB | 3370 MB | 8.1 GB |
+| 3 | 12 of 12 | 1343 MB | 4141 MB | 10.8 GB |
+| 4 | 9 of 9 | 1224 MB | 3602 MB | 8.8 GB |
+| 5 | 10 of 10 | 1430 MB | 3919 MB | 9.1 GB |
+
+- 1536 MB is not enough for `full-repeat`: a listed file of shard 1 ended without heap in the same local setting. Hosted run [52927030794](https://github.com/eunsoogi/orot/actions/runs/52927030794) passed with 1536 MB, but it used `full-reuse`, the setting of a pull request that changes the test tools.
+- The limit covers the JavaScript heap only. A worker held up to about 3 GB outside it on the Mac, so the limit alone does not keep three workers below 16 GB. The watch stays necessary.
+- The table is local and covers the listed files only, not a whole shard and not a hosted `full-repeat` run. Hosted values with this limit are in the pull request of #5096.
+- A worker that needs more heap ends with `Last few GCs` in the log, and mostly also with `JavaScript heap out of memory`.
 
 **The watch.** [`with-memory-watch.sh`](../scripts/ci/with-memory-watch.sh) writes `Lowest available memory` to the log of every mobile job, also while the tests run. Below 1000 MB it lists the memory of each process once. Below 500 MB twice in a row, 5 seconds apart, it ends the tests as failed.
 

@@ -40,6 +40,11 @@ list_processes() {
 end_command() { kill "-$1" -- "-$command_pid" 2>/dev/null; }
 
 check_memory() {
+  # Still running one interval after the end signal: more memory by now does not make the run valid.
+  if [[ -n "$stopped" ]]; then
+    end_command KILL
+    return
+  fi
   read_memory || return
   if [[ -z "$lowest" ]] || ((available < lowest)); then lowest=$available lowest_at=$SECONDS; fi
   # A runner that is shut down never writes the last line. One line for each step keeps this short.
@@ -57,8 +62,6 @@ check_memory() {
     list_processes
     printf '::error title=Runner out of memory::Ended the tests: less than %s MB of memory was available twice in a row.\n' "$stop_mb"
     end_command TERM
-  elif ((below > 2)); then
-    end_command KILL
   fi
 }
 
@@ -79,8 +82,12 @@ while true; do
   check_memory
   asked=$SECONDS
   read -r -t "$interval" -u 3 status && break
-  # No status before the time ran out: the pipe is closed and the command is gone.
-  if ((SECONDS - asked < interval - 1)) && ! kill -0 "$command_pid" 2>/dev/null; then break; fi
+  # 1 before the time ran out: the pipe is closed, so the exit status is lost and the run can only fail.
+  if (($? == 1 && SECONDS - asked < interval - 1)); then
+    printf 'Ended the tests: their exit status was lost.\n'
+    end_command KILL
+    break
+  fi
 done
 
 if [[ -n "$stopped" ]]; then
