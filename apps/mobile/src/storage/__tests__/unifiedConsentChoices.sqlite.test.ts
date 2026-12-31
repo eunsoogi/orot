@@ -50,12 +50,23 @@ test.each([0, 1])(
   },
 );
 
-test('a changed notice text starts unselected again', async () => {
-  const earlier = createUnifiedConsentChoicesStore(connection.database, 'a');
-  await earlier.choose({ overseasTransfer: true });
-  const later = createUnifiedConsentChoicesStore(connection.database, 'b');
+test('the previous notice starts unselected again without changing its stored row', async () => {
+  await connection.database.transaction(setupUnifiedConsentChoices);
+  await connection.database.execute(
+    'INSERT INTO unified_consent_choices VALUES (1, ?, 1, 1)',
+    ['2026-12-29-draft-3'],
+  );
+  const before = await rows();
+  const later = createUnifiedConsentChoicesStore(connection.database);
   expect(await later.read()).toEqual({ overseasTransfer: false });
+  expect(await rows()).toEqual(before);
   await later.choose({ overseasTransfer: true });
   expect(await later.read()).toEqual({ overseasTransfer: true });
-  expect(await rows()).toHaveLength(1);
+  expect(await rows()).toEqual([
+    {
+      notice_version: privacyNoticeVersion,
+      privacy_policy: 1,
+      overseas_transfer: 1,
+    },
+  ]);
 });
