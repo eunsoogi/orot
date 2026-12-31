@@ -69,16 +69,18 @@ export function OverviewHealthPatternContent({
   const capture = useContext(ConversationHealthPatternCapture);
   useLayoutEffect(() => {
     if (!capture || !window) return;
+    // The offer belongs to the shown period, not to the app being in front.
     const provide = () =>
-      capturePatternComposerTurn({
-        window,
-        isCurrent: () =>
-          selectedWindow.current === window &&
-          owner.windows.includes(window) &&
-          owner.ownsData() &&
-          owner.canAct(),
-        launch: select,
-      });
+      owner.canAct()
+        ? capturePatternComposerTurn({
+            window,
+            isCurrent: () =>
+              selectedWindow.current === window &&
+              owner.windows.includes(window) &&
+              owner.ownsData(),
+            launch: select,
+          })
+        : undefined;
     capture.current = provide;
     return () => {
       if (capture.current === provide) capture.current = null;

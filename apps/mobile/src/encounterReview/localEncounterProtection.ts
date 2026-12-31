@@ -8,14 +8,22 @@ const nativeGeneration = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
  * positive generation must never revive an operation that missed that event. */
 export function bindLocalEncounterProtection(
   bridge: ConversationExecutionAdapter | null,
+  bind = bindLocalProtectedDataGeneration,
 ): ConversationExecutionAdapter | null {
   if (bridge?.bridgeAvailable !== true) return null;
-  const confirm = bindLocalProtectedDataGeneration();
+  const confirm = bind();
   return confirm ? { ...bridge, protectedDataAvailable: confirm } : null;
 }
 
 /** Bind the native protection witness without creating a Text execution adapter. */
-export function bindLocalProtectedDataGeneration() {
+export const bindLocalProtectedDataGeneration = () => bindGeneration(false);
+
+/** The same witness for a request that the person already sent. iOS names its
+ * generation only in front, so behind the app the unlocked device is the proof.
+ * A locked device and another generation still end it for good. */
+export const bindSentRequestProtection = () => bindGeneration(true);
+
+function bindGeneration(sent: boolean) {
   const owner = optionalConversationExecutionModule();
   if (typeof owner?.encounterProtectedDataGeneration !== 'function')
     return null;
@@ -39,6 +47,13 @@ export function bindLocalProtectedDataGeneration() {
         generation = sample;
         return true;
       }
+      if (
+        sent &&
+        sample === null &&
+        (await owner.protectedDataAvailable()) === true &&
+        !retired
+      )
+        return isCurrent();
     } catch {
       // The missing or failed native witness cannot become a positive Boolean.
     }

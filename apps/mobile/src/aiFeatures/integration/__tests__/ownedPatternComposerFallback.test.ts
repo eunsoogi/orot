@@ -198,11 +198,12 @@ test('retiring only the Pattern offer during the existing call leaves the live c
   expect(p.readDetails).not.toHaveBeenCalled();
 });
 
+const compared = { status: 'answer', answer: 'compared', citations: [] };
 test.each([
   ['before a model was asked', false, undefined],
-  ['after a model was asked', true, { status: 'failure', kind: 'cancelled' }],
+  ['after a model was asked', true, compared],
 ] as const)(
-  'a comparison that loses its screen %s leaves the question answered once at most',
+  'a comparison that loses its screen %s leaves the question answered once',
   async (_when, asks, outcome) => {
     let shown = true;
     const f = fixture(
@@ -222,7 +223,9 @@ test.each([
           async select(_plan, _signal, _current, origin) {
             if (asks) origin.observer.beforeModelRequest?.();
             shown = false;
-            return { status: 'failure', kind: 'cancelled' };
+            return asks
+              ? { status: 'answer', answer: 'compared', citations: [] }
+              : { status: 'failure', kind: 'cancelled' };
           },
         },
       },
