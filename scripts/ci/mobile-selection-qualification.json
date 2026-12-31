@@ -1,6 +1,12 @@
 {
   "schemaVersion": 1,
   "report": "https://github.com/eunsoogi/orot/issues/4276#issuecomment-8174140111",
+  "prEvidenceAnchor": {
+    "selectorVersion": "f8d4b498b76b0fbdeb31bd803a7569dde7ac26d2319166108c84039dea475bd8",
+    "report": "https://github.com/eunsoogi/orot/issues/4276#issuecomment-8174140111",
+    "startedAt": "2026-12-22T13:17:40Z",
+    "reviewedThrough": "2026-12-29T03:31:56Z"
+  },
   "collectionSeconds": {
     "main": [
       6282, 7179, 6274, 5658, 6285, 6002, 6324, 6201, 7511, 6225, 6533, 6598, 6176, 6169, 6475,
