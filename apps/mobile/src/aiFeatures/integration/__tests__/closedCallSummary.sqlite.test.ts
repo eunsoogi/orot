@@ -23,7 +23,7 @@ const beforeOtherTurns = '2026-10-05T00:00:30.000Z';
 
 test.each([
   ...pairRows(modelsWithSummary, exchanges),
-  // Only in this row is the summary request measured against the Apple window.
+  // The first exchange on the Apple model, which the pairs leave out.
   ['apple', 1] as const,
 ])(
   '%s: a stored summary of a call that received a closed answer in exchange %i',

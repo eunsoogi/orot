@@ -135,7 +135,7 @@ const cases = [
     places.flatMap(place => ends.map(end => [place, end] as const)),
     fileTurnModels,
   ),
-  // No paired row finds saved work again after this end of the app.
+  // This end of the app on the on-device model, which the pairs leave out.
   ...ends
     .filter(([name]) => name.startsWith('swiped away between two model'))
     .map(end => [['current', end], 'on-device'] as const),
