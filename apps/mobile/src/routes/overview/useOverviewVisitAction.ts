@@ -1,28 +1,18 @@
 import { useRef, useState } from 'react';
+import { t } from '../../i18n';
 import { withScopedConversationPresentation } from '../../ragConversation/scopedConversationRetention';
-import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import type { Appointment } from '@orot/domain';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
+import { getRagConversationFailureCopy } from '../../ragConversation/copy';
+import {
+  captureOverviewVisitFailure,
+  visitOutcomeCopy,
+} from './overviewVisitFailure';
 import { startOverviewVisitQuestions } from './startOverviewVisitQuestions';
 import type { OverviewVisitSettlementOwner } from './overviewVisitSettlement';
 
 type Owner = OverviewVisitQuestionsOwner;
-export type OverviewVisitFailure = 'answer_unverified' | 'records_unread';
-
-/** A refused answer reads the same whether an adapter or the shared runtime
- * refused it. Other failures keep the card's general message. */
-function visitFailure(
-  result: RagConversationOutcome,
-): OverviewVisitFailure | undefined {
-  if (result.status !== 'failure') return undefined;
-  if (result.kind === 'retrieval_failed') return 'records_unread';
-  return result.kind === 'validation_failed' ||
-    result.kind === 'provider_response_malformed'
-    ? 'answer_unverified'
-    : undefined;
-}
-
 /** Parent refreshes can republish an equal appointment without changing the lease. */
 export function useStableVisitAppointment<
   T extends Appointment | null | undefined,
@@ -74,7 +64,14 @@ export function useOverviewVisitAction({
     appointment: Appointment;
     scope: TerminalScope;
   }>();
-  const [failure, setFailure] = useState<OverviewVisitFailure>();
+  const [failure, setFailure] = useState<string>();
+  const fail = (
+    cause?: string,
+    owner = session && captureOverviewVisitFailure(store, session.id),
+  ) => {
+    setFailure(owner ? owner.tell(cause) : cause);
+    failed();
+  };
   const start = async () => {
     if (
       !allowed ||
@@ -92,18 +89,23 @@ export function useOverviewVisitAction({
     setTerminalResult(undefined);
     setFailure(undefined);
     let settlement: OverviewVisitSettlementOwner | undefined;
+    let cause: string | undefined = getRagConversationFailureCopy(
+      'visit_no_appointment',
+    );
+    const outcome = captureOverviewVisitFailure(store, session.id);
     const acceptedCurrent = () => settlement?.current() ?? owned(appointment);
     try {
       if (!(await loadAppointment(appointment))) {
         if (owned(appointment)) invalidate();
         return;
       }
+      cause = undefined;
       if (!owned(appointment)) return;
       const snapshot = store.getSnapshot();
       if (snapshot.activeId !== session.id) return;
       const observed: {
         scope?: TerminalScope;
-        failure?: OverviewVisitFailure;
+        answered?: boolean;
       } = {};
       await startOverviewVisitQuestions({
         store,
@@ -116,7 +118,8 @@ export function useOverviewVisitAction({
             settlement.holdScopedRetention,
             () => prepare(...args),
           );
-          observed.failure = visitFailure(result);
+          cause = visitOutcomeCopy(result);
+          observed.answered = result.status === 'answer';
           observed.scope =
             result.status === 'no_evidence'
               ? (result.visitEmptyScope ?? 'generic')
@@ -136,22 +139,22 @@ export function useOverviewVisitAction({
         },
         current: () => owned(appointment),
       });
+      outcome.ended();
       if (
         store.getSnapshot().sessions.find(item => item.id === session.id)?.error
       ) {
-        if (acceptedCurrent()) {
-          setFailure(observed.failure);
-          failed();
-        }
+        if (acceptedCurrent()) fail(cause, outcome);
       } else if (observed.scope) {
         if (acceptedCurrent())
           setTerminalResult({ appointment, scope: observed.scope });
       } else {
+        if (observed.answered)
+          cause = t('overview.widget.visit.answerUnverified');
         const verified = await settlement?.settle();
-        if (!verified && acceptedCurrent()) failed();
+        if (!verified && acceptedCurrent()) fail(cause, outcome);
       }
     } catch {
-      if (acceptedCurrent()) failed();
+      if (acceptedCurrent()) fail(cause, outcome);
     } finally {
       settlement?.close();
       starting.current = false;
@@ -165,6 +168,7 @@ export function useOverviewVisitAction({
   return {
     pending,
     start,
+    fail,
     failure,
     noEvidence: scope === 'no_supported_topic' ? undefined : scope,
     noSupportedTopic: scope === 'no_supported_topic',

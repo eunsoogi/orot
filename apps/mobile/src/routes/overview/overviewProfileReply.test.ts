@@ -1,6 +1,9 @@
 import { overviewProfileReply } from './overviewProfileReply';
 import { conversationLiveDisplayActions } from '../../ragConversation/conversationLiveDisplayActions';
-import { getRagConversationCopy } from '../../ragConversation/copy';
+import {
+  getRagConversationCopy,
+  getRagConversationFailureCopy,
+} from '../../ragConversation/copy';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
 const initialResponse = {
@@ -73,7 +76,20 @@ test('shows only a live exact interruption and never stopped, restored, or compl
     type: 'error',
     text: interrupted.activity,
   });
+  // Blank progress: a failed answer is not told as an interruption.
   expect(replies([{ ...interrupted, activity: ' ' }])).toEqual({
+    type: 'error',
+    text: getRagConversationFailureCopy('unavailable'),
+  });
+  expect(
+    replies([
+      {
+        ...interrupted,
+        activity: ' ',
+        interruptionReason: 'process-interrupted',
+      },
+    ]),
+  ).toEqual({
     type: 'error',
     text: getRagConversationCopy().progressInterrupted,
   });

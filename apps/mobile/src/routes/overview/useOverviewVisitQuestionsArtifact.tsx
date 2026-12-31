@@ -118,7 +118,7 @@ export function useOverviewVisitQuestionsArtifact(
     access.canAct() &&
     store.getSnapshot().activeId === session?.id &&
     isExpectedVisit(owner.current, ...expected);
-  const { pending, start, failure, noEvidence, noSupportedTopic } =
+  const { pending, start, fail, failure, noEvidence, noSupportedTopic } =
     useOverviewVisitAction({
       appointment,
       prepare,
@@ -153,7 +153,7 @@ export function useOverviewVisitQuestionsArtifact(
       !eligible ||
       (!canCreate && Boolean(possibilityCreateBlocked(store, session))),
     start,
-    fail: () => setFailed(true),
+    fail,
   });
   // While an explicit generation settles, keep showing what was there before.
   const startReceipt = useRef<string | undefined>(undefined);
