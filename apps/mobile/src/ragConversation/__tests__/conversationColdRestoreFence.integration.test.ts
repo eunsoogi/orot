@@ -75,3 +75,40 @@ test.each(['inspect', 'adopt'] as const)(
     }
   },
 );
+
+/** The graph has really persisted a second pause, but display history fails
+ * before the returned result can be published to the current session. */
+test('a failed display read at a durable cold repause does not auto-retry', async () => {
+  const f = await fixture();
+  try {
+    f.authorize.mockImplementation(async () => {
+      f.pause();
+      return 'authorized';
+    });
+    const resume = f.cold.resume;
+    const result = jest
+      .spyOn(f.cold, 'resume')
+      .mockImplementation(async (...args) => {
+        const value = await resume(...args);
+        expect(value.status).toBe('paused');
+        f.updateSession({ restoreFailed: true });
+        return value;
+      });
+    await f.requests.resumeCold(1, 'request');
+    expect(result).toHaveBeenCalledTimes(1);
+    expect(f.session().busy).toBe(false);
+    expect(f.session().restoreFailed).toBe(true);
+    expect(f.retryFailedHistory).not.toHaveBeenCalled();
+    expect(f.generate).not.toHaveBeenCalled();
+    expect(f.createId).not.toHaveBeenCalled();
+    expect(
+      await f.cold.inspect(
+        { requestId: 'request', sessionId: 'session', sessionVersion: 0 },
+        new AbortController().signal,
+      ),
+    ).toMatchObject({ attempt: 1 });
+  } finally {
+    f.requests.dispose();
+    f.connection.close();
+  }
+});

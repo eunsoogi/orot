@@ -30,6 +30,7 @@ function dailyWidget(read: OverviewDailyReportState) {
       read={read}
       busy={false}
       disabled={false}
+      regeneration={() => true}
       onCreate={jest.fn()}
       dailyReportSources={undefined}
       canAct={() => true}

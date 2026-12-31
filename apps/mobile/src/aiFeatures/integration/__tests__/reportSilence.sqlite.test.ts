@@ -98,9 +98,16 @@ test.each(
   ({ run, route, replies }) => waitsForStop(run, route, replies),
 );
 test.each(
-  pairRows(reports, reportRoutes).map(
-    ([[kind, run], route]) => [kind, route, run] as const,
-  ),
+  [
+    ...pairRows(reports, reportRoutes),
+    // The requests of these rows differ from every other row.
+    ...reports.flatMap(report =>
+      (report[0] === 'Recap of a recording'
+        ? (['anthropic-api', 'private-cloud-compute'] as const)
+        : (['on-device'] as const)
+      ).map(route => [report, route] as const),
+    ),
+  ].map(([[kind, run], route]) => [kind, route, run] as const),
 )(
   '%s with %s completes when each reply is silent for ten minutes',
   (_kind, route, run) => completesThroughSilence(run, route),

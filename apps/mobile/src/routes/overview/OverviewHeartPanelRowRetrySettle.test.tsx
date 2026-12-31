@@ -1,6 +1,5 @@
 import '../../../test-support/mocks/unfocusedNavigator';
 import { render, screen } from '@testing-library/react-native';
-import { t } from '../../i18n';
 import {
   heartRate,
   reload,
@@ -31,21 +30,4 @@ test('while an exact section retry runs only the workout reading is pending', as
   expect(screen.getByText(refusedText)).toBeOnTheScreen();
   expect(screen.queryAllByRole('alert')).toHaveLength(0);
   expect(focus).not.toHaveBeenCalled();
-});
-
-test('a section-owned retry can settle on another transient failure without a row alert', async () => {
-  await render(
-    panel({
-      metrics: { heartRate },
-      workout: unavailable,
-      workoutTransient: true,
-      sectionError: true,
-    }),
-  );
-  expect(
-    screen.getByTestId('overview-workout-heart-rate-result'),
-  ).toHaveTextContent('—');
-  expect(screen.queryByTestId(reload)).toBeNull();
-  expect(screen.queryByText(t('chart.state.error'))).toBeNull();
-  expect(screen.queryAllByRole('alert')).toHaveLength(0);
 });

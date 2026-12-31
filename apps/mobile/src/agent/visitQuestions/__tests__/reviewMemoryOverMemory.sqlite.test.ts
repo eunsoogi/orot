@@ -5,6 +5,7 @@ import {
   launch,
 } from '../../../storage/testSupport/deletedMemoryText';
 import { ensureStatementMemoryJobs } from '../../../storage/userStatementMemoryJobs';
+import { providerVisibleAgentMemory } from '../../../memory/providerVisibleMemory';
 import { asBefore } from '../../../storage/testSupport/earlierMemoryBuild';
 import {
   citedMemories,
@@ -14,7 +15,10 @@ import {
 } from '../testSupport/questionOverMemory';
 import type { Results } from '../testSupport/refusedReferences';
 import { withReviewOverResults } from '../testSupport/reviewOverResults';
-import type { ReviewMemoryScene } from '../testSupport/reviewMemoryScene';
+import {
+  wording,
+  type ReviewMemoryScene,
+} from '../testSupport/reviewMemoryScene';
 
 /** Which questions of the visit AI reads. */
 const read = async (s: ReviewMemoryScene) => (await s.aiReads()).key;
@@ -89,3 +93,72 @@ test.each(losses)(
       expect(await read(s)).toEqual(['v0']);
     }),
 );
+
+/** Editing a record of a cited period withdraws the earlier memories, not the
+ * unaffected saved question. Earlier builds may have no explicit memory link. */
+test.each(links)(
+  'saving again after a cited health period changes keeps the unaffected question (%s)',
+  link =>
+    withReviewOverResults(async (s, f) => {
+      const cited = await saveQuestionOver(
+        s,
+        f,
+        'a review over a health period',
+        link,
+      );
+      const originalQuestions = await s.questionRows();
+      const earlier = await s.stored();
+      const review = earlier.find(row => row.text.includes(wording(2)));
+      expect(review).toBeDefined();
+      expect(await read(s)).toEqual(['v0,v2']);
+      const visible = providerVisibleAgentMemory(s.memory);
+      expect(await visible.getById(cited)).not.toBeNull();
+
+      await s.records.put('health_observation', {
+        ...s.observation,
+        value: { kind: 'quantity', amount: 99, unit: 'count/min' },
+      });
+      expect(await read(s)).toEqual([]);
+      expect(await visible.getById(cited)).toBeNull();
+      expect(await visible.getById(review!.id)).toBeNull();
+
+      const after = await saveAgain(s);
+      expect(after.memoryStatus).toBe('saved');
+      expect(await read(s)).toEqual(['v0']);
+      expect(await s.questionRows()).toEqual(originalQuestions);
+      expect(await visible.getById(cited)).toBeNull();
+      expect(await visible.getById(review!.id)).toBeNull();
+      const stored = await s.stored();
+      expect(stored).toEqual(expect.arrayContaining(earlier));
+      expect(
+        stored.some(
+          row =>
+            row.text.includes(wording(0)) &&
+            !row.text.includes(wording(2)) &&
+            !earlier.some(prior => prior.id === row.id),
+        ),
+      ).toBe(true);
+    }),
+);
+
+test('a legacy question keeps its inherited period after an unchanged record sync', () =>
+  withReviewOverResults(async (s, f) => {
+    const cited = await saveQuestionOver(
+      s,
+      f,
+      'a review over a health period',
+      'nowhere',
+    );
+    const originalQuestions = await s.questionRows();
+    const visible = providerVisibleAgentMemory(s.memory);
+    expect(await read(s)).toEqual(['v0,v2']);
+    await s.records.put('health_observation', {
+      ...s.observation,
+      ingestedAt: '2026-10-08T00:00:00Z',
+    });
+    expect(await visible.getById(cited)).not.toBeNull();
+    const after = await saveAgain(s);
+    expect(after.memoryStatus).toBe('saved');
+    expect(await read(s)).toEqual(['v0,v2']);
+    expect(await s.questionRows()).toEqual(originalQuestions);
+  }));

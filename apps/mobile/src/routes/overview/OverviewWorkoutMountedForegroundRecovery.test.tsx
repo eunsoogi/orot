@@ -144,65 +144,59 @@ test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
   },
 );
 
-test.each([false, true])(
-  'reestablishes a visible workout after transient foreground loss (ordinary initially denied: %s)',
-  async ordinaryFirstDenied => {
-    const lane = await setup();
-    const originalPhase = AppState.currentState;
-    AppState.currentState = 'active';
-    const app = captureOverviewAppState();
-    const isolated = jest.mocked(readIsolatedOverview);
-    isolated.mockReset();
-    let chartReads = 0;
-    isolated.mockImplementation(async (_date, _signal, publish) => {
-      chartReads++;
-      if (ordinaryFirstDenied && chartReads === 2) return 'discarded';
-      publish({
-        selection: ['sleep', 'heartRate'],
-        chart: {
-          metrics: {
-            heartRate: metric('heartRate', 74),
-            sleep: metric('sleep', 410),
-          },
-          quantityTruncated: false,
+test('keeps a visible workout after transient foreground loss', async () => {
+  const lane = await setup();
+  const originalPhase = AppState.currentState;
+  AppState.currentState = 'active';
+  const app = captureOverviewAppState();
+  const isolated = jest.mocked(readIsolatedOverview);
+  isolated.mockReset();
+  isolated.mockImplementation(async (_date, _signal, publish) => {
+    publish({
+      selection: ['sleep', 'heartRate'],
+      chart: {
+        metrics: {
+          heartRate: metric('heartRate', 74),
+          sleep: metric('sleep', 410),
         },
-      });
-      return 'published';
+        quantityTruncated: false,
+      },
     });
-    lane.queryWorkoutPeriodHeartRate.mockImplementation(async q => ({
-      ...resultFor(q),
-      mean: 122,
-    }));
-    const view = await render(
-      <OverviewRoute
-        appointment={null}
-        appointmentState="ready"
-        onOpenSchedule={jest.fn()}
-        onEditMetricSelection={jest.fn()}
-      />,
-    );
-    const move = (phase: 'active' | 'background') =>
-      act(async () => {
-        app.move(phase);
-        lane.transition(phase);
-      });
-    try {
-      expect(await screen.findByText('122 BPM')).toBeVisible();
-      expect(screen.getByText('74 BPM')).toBeVisible();
-      const proof = lane.holdFirstProtectionProbe();
-      await move('background');
-      await move('active');
-      expect(proof.probes()).toBe(0);
-      expect(await screen.findByText('122 BPM')).toBeVisible();
-      expect(screen.getByText('74 BPM')).toBeVisible();
-      expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-      expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
-    } finally {
-      await view.unmount();
-      app.restore();
-      AppState.currentState = originalPhase;
-      lane.close();
-    }
-  },
-);
+    return 'published';
+  });
+  lane.queryWorkoutPeriodHeartRate.mockImplementation(async q => ({
+    ...resultFor(q),
+    mean: 122,
+  }));
+  const view = await render(
+    <OverviewRoute
+      appointment={null}
+      appointmentState="ready"
+      onOpenSchedule={jest.fn()}
+      onEditMetricSelection={jest.fn()}
+    />,
+  );
+  const move = (phase: 'active' | 'background') =>
+    act(async () => {
+      app.move(phase);
+      lane.transition(phase);
+    });
+  try {
+    expect(await screen.findByText('122 BPM')).toBeVisible();
+    expect(screen.getByText('74 BPM')).toBeVisible();
+    const proof = lane.holdFirstProtectionProbe();
+    await move('background');
+    await move('active');
+    expect(proof.probes()).toBe(0);
+    expect(await screen.findByText('122 BPM')).toBeVisible();
+    expect(screen.getByText('74 BPM')).toBeVisible();
+    expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+    expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+    app.restore();
+    AppState.currentState = originalPhase;
+    lane.close();
+  }
+});

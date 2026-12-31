@@ -83,7 +83,13 @@ const attempt = (
 };
 
 /** Every report and every model once. The first test below has them all. */
-const paired = pairRows(reports, reportRoutes).map(([[kind, run], route]) => ({
+const paired = [
+  ...pairRows(reports, reportRoutes),
+  // The paired recap row ends with another failure than `output_length_limit`.
+  ...reports
+    .filter(([kind]) => kind === 'Recap of a recording')
+    .map(report => [report, 'chatgpt-plan'] as const),
+].map(([[kind, run], route]) => ({
   ...{ kind, run, route, at: 'output' as const },
 }));
 const outputCases = cases.filter(({ at }) => at === 'output');

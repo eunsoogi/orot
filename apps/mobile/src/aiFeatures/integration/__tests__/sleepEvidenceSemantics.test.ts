@@ -37,8 +37,14 @@ test('all personal evidence payloads explain step units without changing the sou
   expect(content).toContain('"unit":"걸음"');
   expect(snapshot.items[0]?.content).toContain('steps_not_occurrences');
   expect(snapshot.items[0]?.effectiveTime).toBe('2035-01-01T00:00:00Z');
-  expect(content).toContain('2035년 1월 1일 00:05');
-  expect(materialValues(content)).toContain('2035-01-01T00:05:00Z');
+  // Derive the local clock independently of the app's date formatter.
+  const end = new Date('2035-01-01T00:05:00Z');
+  const clock = [end.getHours(), end.getMinutes()]
+    .map(part => String(part).padStart(2, '0'))
+    .join(':');
+  const localEnd = `${end.getFullYear()}년 ${end.getMonth() + 1}월 ${end.getDate()}일 ${clock}`;
+  expect(content).toContain(`"endedAt":"${localEnd}"`);
+  expect(materialValues(content)).toContain('"endedAt":"2035-01-01T00:05:00Z"');
   expect(record.value).toEqual({
     kind: 'quantity',
     amount: 233,

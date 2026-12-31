@@ -54,6 +54,7 @@ export async function coldSessionFixture() {
     f.dependencies,
     async () => f.connection.database,
   );
+  const retryFailedHistory = jest.fn(async () => {});
   const requests = createConversationSessionRequests(
     () => session,
     (_id, change) => {
@@ -64,10 +65,14 @@ export async function coldSessionFixture() {
     execution,
     undefined,
     cold,
+    undefined,
+    () => 1,
+    retryFailedHistory,
   );
   return {
     ...f,
     requests,
+    retryFailedHistory,
     cold,
     retention,
     createId,

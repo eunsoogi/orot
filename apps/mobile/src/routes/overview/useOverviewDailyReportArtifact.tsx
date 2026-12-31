@@ -8,6 +8,7 @@ import {
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import type { OverviewDailyReportOwner } from './overviewDailyPublication';
 export type { OverviewDailyReportOwner } from './overviewDailyPublication';
+import { dailyRegenerationAdmission } from './dailyRegenerationAdmission';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import { useHeldDailyAnalysis } from './useHeldDailyAnalysis';
@@ -219,6 +220,11 @@ export function useOverviewDailyReportArtifact(
         disabled={!(canCreate || undecided)}
         blocked={
           canCreate ? undefined : overviewWidgetBlocked(store, session, canAct)
+        }
+        regeneration={
+          canCreate
+            ? (dailyRegenerationAdmission(store, session) ?? null)
+            : null
         }
         onCreate={canCreate ? create : hold}
         refused={refused}

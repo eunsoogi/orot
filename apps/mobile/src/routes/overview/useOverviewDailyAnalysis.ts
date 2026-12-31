@@ -4,6 +4,7 @@ import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIden
 import type { RetainedRouteActionAuthority } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { overviewChoiceOptions } from '../../ragConversation/selectConversationChoice';
+import type { DailyRegenerationPress } from './dailyRegenerationAdmission';
 import { startConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
 import {
   useDailyAnalysisPress,
@@ -43,7 +44,11 @@ export function useOverviewDailyAnalysis(input: {
   // Past midnight the card can still show the day before, and the records of
   // the new day are unchecked. The press moves the card on instead.
   const dayPassed = () => todayIdentity()?.key !== todayKey;
-  const start = (regenerate?: Regeneration) => {
+  const start = (
+    regenerate?: Regeneration,
+    action?: DailyRegenerationPress,
+  ) => {
+    if (action?.current() === false) return;
     if (dayPassed()) return refresh();
     const operation = startConversationReportTurn(
       store,
@@ -55,6 +60,7 @@ export function useOverviewDailyAnalysis(input: {
       regenerate,
     );
     if (!operation) return;
+    action?.settled();
     creating.current = operation;
     failedDate.current = undefined;
     setBusy(true);
@@ -73,15 +79,27 @@ export function useOverviewDailyAnalysis(input: {
       () => done(true),
     );
   };
-  const create = (regenerate?: Regeneration) => {
-    if (!input.canCreate || creating.current || !canAct()) return;
+  const create = (
+    regenerate?: Regeneration,
+    action?: DailyRegenerationPress,
+  ) => {
+    if (
+      !input.canCreate ||
+      creating.current ||
+      !canAct() ||
+      action?.current() === false
+    )
+      return;
     if (dayPassed()) return refresh();
     const stillOwned = () =>
-      canAct() && store.getSnapshot().activeId === session?.id;
+      canAct() &&
+      store.getSnapshot().activeId === session?.id &&
+      action?.current() !== false;
     press(
       stillOwned,
-      () => start(regenerate),
+      () => start(regenerate, action),
       () => {
+        if (stillOwned()) action?.settled();
         if (input.explained && !dayPassed()) return;
         // Read the day again without the failure of an earlier analysis.
         failedDate.current = undefined;

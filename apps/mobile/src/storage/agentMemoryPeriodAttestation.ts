@@ -14,7 +14,9 @@ export function reviewedMemoryRevision(record: PersistedMemoryRecord) {
     createdAt: record.createdAt,
   });
 }
-export function memoryPeriodIds(record: PersistedMemoryRecord): string[] {
+export function memoryPeriodIds(
+  record: Pick<PersistedMemoryRecord, 'meta'>,
+): string[] {
   const ids = (record.meta.provenance as { sourceIds?: unknown } | undefined)
     ?.sourceIds;
   return Array.isArray(ids)

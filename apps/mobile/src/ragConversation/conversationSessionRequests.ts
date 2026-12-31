@@ -2,7 +2,7 @@ import type { ReturnedInput } from './conversationReturnedInput';
 import { beginWarmDispatchTurn as beginTurn } from './conversationWarmDispatchReservation';
 import { hasShownUnsavedAnswer } from './conversationShownAnswerExpiry';
 import { reportFenceFailure } from './hasUncommittedTurn';
-import { finishConversationLiveRequest } from './finishConversationLiveRequest';
+import * as finish from './finishConversationLiveRequest';
 import { liveConversationObservers } from './conversationLiveObservers';
 import { createConversationFileTurnRetention as createFileTurn } from './conversationFileTurnRetention';
 import { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
@@ -36,9 +36,10 @@ export function createConversationSessionRequests(
   cold?: S.ConversationSessionOptions['coldResume'],
   memoryPort?: S.ConversationSessionOptions['ordinaryMemory'],
   activeSelection?: (id: number) => number | undefined,
+  retryFailedHistory?: (id: number) => Promise<void>,
 ) {
   const steering = createConversationSteeringOwner(find, update);
-  const app = { execution, activeSelection, find, update };
+  const app = { execution, activeSelection, find, update, retryFailedHistory };
   const ordinaryMemory = createConversationOrdinaryMemoryOwner(memoryPort, app);
   let messageId = 0;
   const saveRecovery = createConversationRequestSaveRecovery(update, find);
@@ -91,9 +92,7 @@ export function createConversationSessionRequests(
     async send(
       id: number,
       onSend: S.ConversationSender,
-      explicitQuestion?: Parameters<
-        typeof requestStart.prepareConversationRequest
-      >[2],
+      explicitQuestion?: requestStart.TurnPrompt,
       hasPhoto = false,
       onOwner?: (cancel: () => boolean) => void,
       visitRetryOf?: number,
@@ -122,7 +121,7 @@ export function createConversationSessionRequests(
           cancel,
           returnedInput,
         });
-      let memoryShown = false;
+      const completion = { memoryShown: false, ended: false };
       let activity: turnActivity.ConversationTurnActivity | undefined;
       let retained: Awaited<ReturnType<typeof beginTurn>>;
       let preview: ReturnType<typeof requestPreview> | undefined;
@@ -185,6 +184,7 @@ export function createConversationSessionRequests(
           !ownsOutcome(current(), controllers.get(id) === controller, request)
         )
           return;
+        completion.ended = finish.hasTerminalOutcome(outcome);
         lifetime.outcome(controller, outcome);
         if (outcome.status === 'failure' || outcome.status === 'unavailable') {
           const failure =
@@ -215,7 +215,7 @@ export function createConversationSessionRequests(
           update,
         });
         if (outcome.status === 'answer' && request.committed && memory) {
-          memoryShown = true;
+          completion.memoryShown = true;
           memory.show();
         }
       } catch {
@@ -225,9 +225,10 @@ export function createConversationSessionRequests(
             : undefined;
         if (current()) fail('unavailable', undefined, undefined, interrupted);
       } finally {
-        if (!memoryShown) memory?.discard();
-        await finishConversationLiveRequest(ownership, {
+        if (!completion.memoryShown) memory?.discard();
+        await finish.finishConversationLiveRequest(ownership, {
           id,
+          ended: completion.ended,
           controller,
           current,
           request,

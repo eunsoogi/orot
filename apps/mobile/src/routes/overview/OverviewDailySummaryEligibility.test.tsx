@@ -29,6 +29,7 @@ test('verified absence holds the Daily Summary slot and offers health settings, 
           read={{ status }}
           busy={false}
           disabled={false}
+          regeneration={() => true}
           onCreate={create}
           dailyReportSources={undefined}
           localRecords="none"
@@ -99,6 +100,7 @@ test('Daily shows only the inline takeaway and opens the saved A2UI details', as
       read={read}
       busy={busy}
       disabled={false}
+      regeneration={() => true}
       onCreate={jest.fn()}
       dailyReportSources={undefined}
       canAct={() => true}
@@ -175,6 +177,7 @@ test('completed generation failure explains the failure without offering a saved
       read={read}
       busy={false}
       disabled={false}
+      regeneration={() => true}
       onCreate={jest.fn()}
       dailyReportSources={undefined}
       canAct={() => true}

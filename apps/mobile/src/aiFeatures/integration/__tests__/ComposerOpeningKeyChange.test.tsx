@@ -16,8 +16,8 @@ const reply = {
   urgency: 'not-urgent',
 } as const;
 
-test.each(
-  pairRows(
+test.each([
+  ...pairRows(
     ['claude', 'gemini', 'openai'] as const,
     (['replaceKey', 'removeKey'] as const).flatMap(change =>
       (['duringChoice', 'beforeVerdict'] as const).map(
@@ -25,7 +25,8 @@ test.each(
       ),
     ),
   ).map(([route, row]) => [route, ...row] as const),
-)(
+  ['openai', 'replaceKey', 'duringChoice'] as const,
+])(
   'an API key changed in the middle of a turn shows nothing and keeps the next send working: %s %s %s',
   async (route, change, moment) => {
     const changed = jest.fn();
