@@ -18,15 +18,11 @@ xcodebuild -version
 # Release compilation conditions stay; optimizer, single-module Swift and dSYM work are dropped
 # because this check proves compilation, not the shipped binary. SKIP_BUNDLING skips Metro.
 extra_xcodebuild_args=()
-if [[ "${IOS_COMPILE_CACHE_MODE:-}" == 'xcode-cas' && -n "${IOS_COMPILE_CAS_PATH:-}" ]]; then
-  cas_path="$IOS_COMPILE_CAS_PATH"
-  if [[ "$cas_path" != /* ]]; then
-    cas_path="$PWD/$cas_path"
-  fi
-  mkdir -p "$cas_path"
+if [[ -n "${OROT_IOS_COMPILE_CACHE:-}" ]]; then
+  mkdir -p "$OROT_IOS_COMPILE_CACHE"
   extra_xcodebuild_args+=(
     COMPILATION_CACHE_ENABLE_CACHING=YES
-    "COMPILATION_CACHE_CAS_PATH=$cas_path"
+    "COMPILATION_CACHE_CAS_PATH=$(cd "$OROT_IOS_COMPILE_CACHE" && pwd)"
     COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES
   )
 fi

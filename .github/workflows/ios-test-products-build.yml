@@ -70,4 +70,4 @@ jobs:
           retention-days: 7
       # Last, so that neither the products nor the evidence wait for it.
       - if: ${{ always() && !cancelled() }}
-        uses: ./.github/actions/ios-test-compile-cache-save
+        uses: ./.github/actions/ios-compile-cache-save

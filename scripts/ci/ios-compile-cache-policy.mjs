@@ -1,4 +1,5 @@
-// Xcode compilation cache of the hosted Release test product. No device or distribution build reads it.
+// Xcode compilation cache of the hosted builds: the test products, the production check and the device
+// compile check. No build that is installed on a device or distributed reads it.
 // Xcode addresses every entry by the compiler, flags and file contents, so an older cache is safe to
 // start from: a changed file finds no entry and is compiled.
 import { execFileSync } from 'node:child_process';
@@ -9,36 +10,79 @@ import { finalizeCompileCache, prepareCompileCache } from './ios-compile-cache.m
 import { hashCurrentInputs } from './ios-cache-inputs.mjs';
 import { iosTestBuildSpec } from './ios-test-config.mjs';
 
-export const testCompileCachePath = 'artifacts/ios-test-compile-cache';
+/** GitHub finds a cache only under the path it was stored from, so a new path starts without any. */
+export const compileCachePath = 'artifacts/ios-test-compile-cache';
 
 /**
  * Saving starts at the latest this long after checkout. It took up to 20 seconds, the job then needed up to 12 more,
  * and GitHub counts from up to 5 seconds before checkout. A later save could end the job as cancelled.
  */
-export const saveDeadlineSeconds = 1160;
+const saveDeadlineSeconds = 1160;
 
-// These decide when a new cache is worth saving, not whether an entry matches. The app's own files and
-// project are left out, because every change to them would otherwise store another copy.
+/**
+ * Each build has caches of its own, because its flags give every entry another address. `inputs` are the files
+ * that set those flags.
+ */
+const cachedBuilds = {
+  'test-release': {
+    prefix: 'orot-ios-test-release-cas-v1',
+    sdk: 'iphonesimulator',
+    inputs: ['scripts/ci/build-ios-tests.mjs', 'scripts/ci/ios-test-config.mjs'],
+    saveDeadlineSeconds,
+  },
+  'test-debug': {
+    prefix: 'orot-ios-test-debug-cas-v1',
+    sdk: 'iphonesimulator',
+    inputs: ['scripts/ci/build-ios-tests.mjs', 'scripts/ci/ios-test-config.mjs'],
+    saveDeadlineSeconds,
+  },
+  production: {
+    prefix: 'orot-ios-production-cas-v1',
+    sdk: 'iphonesimulator',
+    inputs: ['scripts/ci/build-ios-simulator-app.sh'],
+    saveDeadlineSeconds,
+  },
+  device: {
+    prefix: 'orot-ios-device-cas-v1',
+    sdk: 'iphoneos',
+    // Pull requests wait for this build, so `main` also stores it again after a change of the project. That
+    // keeps the app's own entries recent.
+    inputs: [
+      'scripts/ci/compile-ios-app.sh',
+      'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj',
+    ],
+    // Its job may run for 40 minutes.
+    saveDeadlineSeconds: 2 * saveDeadlineSeconds,
+  },
+};
+
+/** `production`, `device`, or a test profile, which stands for the test product that it runs. */
+export function cachedBuild(name) {
+  const id = Object.hasOwn(cachedBuilds, name)
+    ? name
+    : 'test-' + iosTestBuildSpec(name).configuration.toLowerCase();
+  return cachedBuilds[id];
+}
+
+// These and the inputs of each build decide when a new cache is worth saving, not whether an entry matches.
+// The app's own files are left out, because every change to them would otherwise store another copy.
 const savedInputs = [
   'pnpm-lock.yaml',
   'apps/mobile/ios/Podfile.lock',
   'apps/mobile/ios/OrotMobile.xcworkspace/xcshareddata/swiftpm/Package.resolved',
   'vendor/patches',
   'vendor/onnxruntime-swift-package-manager',
-  'scripts/ci/build-ios-tests.mjs',
-  'scripts/ci/ios-test-config.mjs',
 ];
 
-/** The cache runs only for the Release test product, and `compile_cache=off` turns it off for one run. */
-export function testCompileCachePolicy(profile, requested = '') {
-  if (requested !== '' && requested !== 'on') return { enabled: false, reason: 'turned-off' };
-  if (iosTestBuildSpec(profile).configuration !== 'Release')
-    return { enabled: false, reason: 'not-release' };
-  return { enabled: true, reason: 'enabled' };
+/** Any value that is not known turns the cache off, because a build without it is always right. */
+export function compileCachePolicy(requested = '') {
+  return ['', 'on', 'xcode-cas'].includes(requested.trim().toLowerCase())
+    ? { enabled: true, reason: 'enabled' }
+    : { enabled: false, reason: 'turned-off' };
 }
 
 /** The toolchain is readable in the prefix, so a fallback can never select another Xcode or SDK. */
-export function testCompileCacheKeys(toolchain, repositoryRoot = process.cwd()) {
+export function compileCacheKeys(build, toolchain, repositoryRoot = process.cwd()) {
   const identity = [
     toolchain.runnerOs,
     toolchain.runnerArch,
@@ -47,21 +91,15 @@ export function testCompileCacheKeys(toolchain, repositoryRoot = process.cwd()) 
   ];
   if (!identity.every((part) => /^[A-Za-z0-9]+$/.test(part ?? '')))
     throw new Error('The compile cache needs a complete toolchain identity');
-  const prefix = `orot-ios-test-release-cas-v1-${identity.join('-')}-`;
-  const { fingerprint } = hashCurrentInputs(repositoryRoot, savedInputs);
+  const prefix = `${build.prefix}-${identity.join('-')}-`;
+  const { fingerprint } = hashCurrentInputs(repositoryRoot, [...savedInputs, ...build.inputs]);
   return { prefix, key: prefix + fingerprint.slice(0, 24) };
 }
 
-const expected = (toolchain) => ({
-  mode: 'xcode-cas',
-  toolchain,
-  dependencyFingerprint: 'content-addressed',
-  generatedInputFingerprint: 'content-addressed',
-  flagsFingerprint: 'content-addressed',
-});
+const expected = (toolchain) => ({ mode: 'xcode-cas', toolchain });
 
 /** Name what was restored: `exact`, `partial` from a stopped build, `older`, or `missing`. */
-export function prepareTestCompileCache(path, { key, matchedKey, toolchain }) {
+export function prepareRestoredCache(path, { key, matchedKey, toolchain }) {
   const result = prepareCompileCache(path, expected(toolchain));
   let classification = 'missing';
   if (result.hit) {
@@ -77,8 +115,9 @@ export function prepareTestCompileCache(path, { key, matchedKey, toolchain }) {
  * Branches store a complete cache only when they had none to start from. That limits copies in the
  * shared repository storage.
  */
-export function testCompileCacheSaveKey({
+export function compileCacheSaveKey({
   key,
+  build,
   classification,
   outcome,
   ref,
@@ -88,7 +127,7 @@ export function testCompileCacheSaveKey({
 }) {
   const skip = (reason) => ({ saveKey: '', reason });
   if (!['completed', 'timed-out'].includes(outcome)) return skip('build-' + (outcome ?? 'missing'));
-  if (secondsSinceCheckout > saveDeadlineSeconds) return skip('no-time-left');
+  if (secondsSinceCheckout > build.saveDeadlineSeconds) return skip('no-time-left');
   if (outcome === 'timed-out')
     return { saveKey: `${key}-partial-${runId}-${attempt}`, reason: 'stopped-build' };
   if (classification === 'exact') return skip('already-stored');
@@ -106,7 +145,7 @@ const validateStore = (store) =>
  * Check and close every store before it is measured. Xcode reserves up to 37 GiB of empty file space per
  * open store and gives it back only on a clean close, which a stopped build never reaches.
  */
-export function finalizeTestCompileCache(path, toolchain, validate = validateStore) {
+export function finalizeStoredCache(path, toolchain, validate = validateStore) {
   const indexes = existsSync(path)
     ? readdirSync(path, { recursive: true }).filter((name) => /(?:^|\/)v\d+\.index$/.test(name))
     : [];

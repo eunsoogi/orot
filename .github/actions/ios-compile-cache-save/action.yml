@@ -1,5 +1,9 @@
-name: Store the compile cache of the Release test product
+name: Store the compile cache of a hosted iOS build
 description: Store what this build compiled when no equal cache exists. A failure here never changes the build result.
+inputs:
+  derived_data:
+    description: DerivedData of the build, whose log holds the cache hits and misses.
+    default: artifacts/ios-focus/DerivedData
 runs:
   using: composite
   steps:
@@ -7,7 +11,8 @@ runs:
       id: cache
       continue-on-error: true
       shell: bash
-      run: node scripts/ci/ios-test-compile-cache-cli.mjs save-key
+      env: { DERIVED_DATA: '${{ inputs.derived_data }}' }
+      run: node scripts/ci/ios-compile-cache-cli.mjs save-key
     - name: Store the compile cache
       if: steps.cache.outputs.save_key != ''
       continue-on-error: true

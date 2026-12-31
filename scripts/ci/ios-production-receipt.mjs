@@ -27,11 +27,10 @@ if (command === 'write') {
   // This producer inspects only its own app and completed static guards. The Linux aggregate requires OAuth's separate executor receipt.
   const app = inspectCachedApp('production', getDerivedDataRoot(process.cwd(), 'production'));
   if (app.reason) throw new Error('Production app inspection failed: ' + app.reason);
-  const defaultsProducer = artifactEnvironment(process.env.OROT_IOS_DEFAULTS_ARTIFACT);
   const defaultsEvidence = verifyProductionDefaults(
     JSON.parse(readFileSync(extra[0], 'utf8')),
-    defaultsProducer,
-    productionDefaultsContext(defaultsProducer),
+    process.env,
+    productionDefaultsContext(),
   );
   const receipt = verifyProductionBuildReceipt(
     {

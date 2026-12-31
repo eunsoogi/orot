@@ -44,15 +44,8 @@ export function verifyProductionBuildReceipt(receipt, env) {
     !/^[a-f0-9]{64}$/.test(receipt.appArtifacts?.infoPlistSha256 ?? '')
   )
     throw new Error('Production receipt lacks inspected app artifacts');
-  // The defaults may come from an earlier attempt. The producer compared that attempt before writing.
-  const defaultsAttempt = receipt.defaultsEvidence?.context?.attempt;
-  verifyProductionDefaults(
-    receipt.defaultsEvidence,
-    Number(defaultsAttempt) <= Number(receipt.attempt)
-      ? { ...env, GITHUB_RUN_ATTEMPT: defaultsAttempt }
-      : env,
-    { inputDigest: receipt.inputDigest },
-  );
+  // The job that built the app also checked the defaults, so both belong to one attempt.
+  verifyProductionDefaults(receipt.defaultsEvidence, env, { inputDigest: receipt.inputDigest });
   return receipt;
 }
 
