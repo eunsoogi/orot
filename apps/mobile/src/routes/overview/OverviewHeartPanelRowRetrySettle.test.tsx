@@ -10,7 +10,12 @@ import {
   panel,
 } from './testSupport/overviewHeartPanelRetryFixture';
 
-beforeEach(() => focus.mockClear());
+// Exercise fast settlement independently of wall-clock host speed.
+beforeEach(() => {
+  jest.useFakeTimers();
+  focus.mockClear();
+});
+afterEach(() => jest.useRealTimers());
 
 test('while an exact section retry runs only the workout reading is pending', async () => {
   const ui = await render(

@@ -44,6 +44,10 @@ const panel = (ready: boolean, workout?: WorkoutPeriodResult) => (
   />
 );
 
+// Exercise fast settlement independently of wall-clock host speed.
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
 test.each([false, true])(
   'first valid focused text-layout is bounded, never inferred from available data (opt-in %s)',
   async enabled => {
