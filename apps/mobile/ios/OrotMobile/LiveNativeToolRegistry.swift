@@ -57,7 +57,14 @@ struct LiveNativeToolRegistry {
             let reported = [envelope["response_id"], event?["response_id"]].compactMap(\.self)
             guard reported.allSatisfy({ $0 as? String == retired.response }) else { return .malformed }
         }
-        return .identity(request(item, owner: owner, delegationID: scope.id, responseID: scope.response))
+        if let admitted = request(item, owner: owner, delegationID: scope.id, responseID: scope.response) {
+            return .identity(admitted)
+        }
+        // Keep replay identity for an unadmitted function call; its name and arguments never leave in the answer.
+        guard kind == "function_call", let id = item["call_id"] as? String, RealtimeVoiceToolLease.validID(id),
+              let bytes = try? JSONSerialization.data(withJSONObject: [scope.id, scope.response, item] as [Any], options: [.sortedKeys])
+        else { return .malformed }
+        return .tool(SHA256.hash(data: bytes))
     }
 
     func request(_ item: [String: Any], owner: LiveResponsesAdmission.Owner,
