@@ -31,6 +31,7 @@ enum ColdOverviewRecordHost {
         firstUsableFollowsTheAnswer()
         onlyClosedNamesAreAccepted()
         try fileHoldsOnlyClosedNamesAndNumbers(folder.appendingPathComponent("names"))
+        try aRecordOfAnEarlierVersionStays(folder.appendingPathComponent("earlier"))
         try fileKeepsTheLatestTwenty(folder.appendingPathComponent("limit"))
         try firstStartAfterAnInstallationOrRestart(folder.appendingPathComponent("first"))
         launchFacts(folder)
@@ -101,6 +102,26 @@ enum ColdOverviewRecordHost {
         }
         expect(!accepts(good, lane: "database"), "A lane that differs from its call was accepted")
         expect(ColdOverviewRecord(commit: "main of someone", launch: .cold).start.commit == "unknown", "Text was kept as a commit")
+    }
+
+    /// The starts written before the statement groups, the wait and the busy time had names.
+    private static func aRecordOfAnEarlierVersionStays(_ folder: URL) throws {
+        let history = ColdOverviewHistory(applicationSupport: folder)
+        try FileManager.default.createDirectory(at: history.directory, withIntermediateDirectories: true)
+        let earlier = #"{"format":1,"starts":[{"commit":"\#(commit)","launch":"cold","inMemoryBefore":false,"firstAfterInstall":false,"# +
+            #""firstAfterRestart":true,"momentsMs":{"firstDisplay":5417},"stages":[{"lane":"ordinary","stage":"projection","# +
+            #""outcome":"completed","attempt":4,"ms":5210.5}],"widgets":["steps"],"changes":[],"recorderMs":21.4}]}"#
+        try Data(earlier.utf8).write(to: history.directory.appendingPathComponent(ColdOverviewHistory.file))
+        var record = ColdOverviewRecord(commit: commit, launch: .cold)
+        for (lane, stage) in [("ordinary", "steps"), ("savedReports", "wait"), ("savedReports", "run"), ("entry", "blocked")] {
+            record.receive(mark(lane, stage, "completed", 10), at: 20)
+        }
+        try history.save(record.snapshot(), replacing: false)
+        let starts = history.read().starts
+        expect(starts.count == 2 && starts[0].momentsMs[.firstDisplay] == 5417, "The earlier start is lost")
+        expect(starts[0].stages.first?.ms == 5210.5 && starts[0].recorderMs == 21.4, "The earlier start has changed")
+        expect(starts[1].stages.map(\.stage) == ["steps", "wait", "run", "blocked"], "The new names are not kept")
+        expect(starts[1].momentsMs[.storedValuesRead] == nil, "A group is not the end of the stored read")
     }
 
     private static func fileHoldsOnlyClosedNamesAndNumbers(_ folder: URL) throws {

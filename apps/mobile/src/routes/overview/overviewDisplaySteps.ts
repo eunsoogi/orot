@@ -1,7 +1,7 @@
 import { bindOverviewComparisonSource } from './overviewComparisonSource';
 import {
+  captureObservationMember,
   combineObservationMembers,
-  overviewObservationMember,
   overviewObservationMemberSql,
   setObservationMembers,
 } from '../../healthEvidence/overviewObservationMembers';
@@ -14,6 +14,8 @@ import {
   healthContextCalendarParameter,
   healthContextCalendarSql,
 } from '../../healthEvidence/healthContext/calendarSql';
+import { healthObservationIntervals } from '../../healthEvidence/healthContext/healthContextCoveringIndexes';
+import { stepRowsByEnd } from '../../healthEvidence/healthContext/stepEndIndex';
 import { quantitySensorSourceSql } from '../../healthEvidence/healthContext/quantitySensorSourceSql';
 import type { OverviewStepReadPlan } from './overviewStepReadPlan';
 import {
@@ -56,15 +58,10 @@ export async function projectOverviewDisplaySteps(
   if (!report.days.length) return null;
   const end = `CASE WHEN typeof(${endedAt}) = 'text'
     THEN ${localQueryTimestampKeyExpression(endedAt)} ELSE ${start} END`;
-  const hasCoveringIndex =
-    (
-      await tx.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'health_context_heart_covering'",
-      )
-    ).rows.length === 1;
-  const priorSource = hasCoveringIndex
-    ? 'health_observations r INDEXED BY health_context_heart_covering'
-    : 'health_observations r';
+  // SQLite checks conditions in their written order. The start and end are in
+  // the index, so a packet of the drawn days is ruled out without its row.
+  const byEnd = await stepRowsByEnd(tx);
+  const priorSource = byEnd ?? (await healthObservationIntervals(tx));
   // Match the existing partial index predicate verbatim; the Steps equality
   // still excludes every other activity concept.
   const result = await tx.execute(
@@ -85,9 +82,13 @@ export async function projectOverviewDisplaySteps(
       prior_overlap AS MATERIALIZED (
       SELECT max(${localQueryTimestampKeyExpression(endedAt)}) AS latest_end
       FROM ${priorSource}
-      WHERE json_extract(r.payload_json, '$.concept') IN (SELECT value FROM json_each(?))
-        AND ${start} < (SELECT lower FROM bounds)
+      WHERE ${start} < (SELECT lower FROM bounds)
         AND ${localQueryTimestampKeyExpression(endedAt)} > (SELECT lower FROM bounds)
+        AND ${
+          byEnd
+            ? "lower(json_extract(r.payload_json, '$.concept')) = 'step_count'"
+            : "json_extract(r.payload_json, '$.concept') IN (SELECT value FROM json_each(?))"
+        }
         AND ${currentEvidenceCondition('health_observation')}
         AND json_extract(r.payload_json, '$.observationKind') = 'measurement'
         AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
@@ -100,7 +101,10 @@ export async function projectOverviewDisplaySteps(
       SELECT days.date, days.from_key, days.to_key, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
       FROM days JOIN prior_overlap p ON p.latest_end > days.from_key
     )`,
-    [healthContextCalendarParameter(report.days), acceptedStepConcepts],
+    [
+      healthContextCalendarParameter(report.days),
+      ...(byEnd ? [] : [acceptedStepConcepts]),
+    ],
   );
   const byDate = new Map<
     string,
@@ -145,10 +149,7 @@ export async function projectOverviewDisplaySteps(
           ? row.name
           : t('overview.sourceUnknown'),
     };
-    const member = overviewObservationMember(row.source_member);
-    group.packets.push(
-      member ? setObservationMembers(packet, [member]) : packet,
-    );
+    group.packets.push(captureObservationMember(packet, row.source_member));
   }
   const names = new Set<string>();
   const sensors = new Set<string>();

@@ -1,3 +1,4 @@
+import { sameSchemaCookie } from '../storage/addedIndexSchemaCookie';
 import type { SqlExecutor } from '@orot/storage';
 import {
   summaryCatalogRevisions,
@@ -95,7 +96,8 @@ export async function verifyRecentLegacySummaryRevision(
   if (!isLegacyCandidate(row)) return false;
   const current = (await readLegacyRevisions(tx, [row])).get(row.id);
   return (
-    current?.schema === expected.schema &&
+    current !== undefined &&
+    (await sameSchemaCookie(tx, expected.schema, current.schema)) &&
     (expected.daily === null
       ? current.daily === null
       : current.daily?.[0] === expected.daily[0] &&

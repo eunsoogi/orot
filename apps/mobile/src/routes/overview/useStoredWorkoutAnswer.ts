@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
+import { StartupOverviewContext } from './startupOverviewHandoff';
+import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 import {
   settleWorkoutAnswer,
@@ -44,5 +46,13 @@ export function useStoredWorkoutAnswer(
       current = false;
     };
   }, [answered, ready, same, settled, stale]);
-  return [shown === 'stale' ? undefined : shown, setShown] as const;
+  const stored = useContext(StartupOverviewContext)?.stored;
+  const show = useCallback(
+    (snapshot?: SelectedOverviewSnapshot) => {
+      setShown(snapshot?.workoutAnswer);
+      if (snapshot?.beside) stored?.offer(snapshot.beside);
+    },
+    [stored],
+  );
+  return [shown === 'stale' ? undefined : shown, show] as const;
 }
