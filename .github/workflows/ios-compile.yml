@@ -113,56 +113,20 @@ jobs:
         uses: ./.github/actions/ios-host-bootstrap
       - uses: ./.github/actions/ios-native-toolchain
       - uses: ./.github/actions/ios-platform-dependencies
-      - name: Resolve iOS compile cache key
-        id: compile_cache_key
-        env:
-          # Daily, manual and release compiles never restore earlier build products.
-          IOS_COMPILE_CACHE: ${{ !contains(fromJSON('["pull_request","push"]'), github.event_name) && 'off' || vars.IOS_COMPILE_CACHE }}
-        run: node scripts/ci/ios-compile-cache-cli.mjs fingerprint
-      - name: Restore iOS compile cache
-        id: compile_cache_restore
-        if: steps.compile_cache_key.outputs.cache_enabled == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      # Start from the newest cache of this Xcode and SDK. Xcode compiles every file that changed since.
+      - uses: ./.github/actions/ios-compile-cache-restore
+        id: cache
         with:
-          path: ${{ steps.compile_cache_key.outputs.cache_path }}
-          key: ${{ steps.compile_cache_key.outputs.cache_key }}
-          # Without an equal cache, start from the newest one of the same Xcode and SDK. Xcode finds entries
-          # by compiler, flags and file contents, so it compiles every file that changed since.
-          restore-keys: ${{ steps.compile_cache_key.outputs.cache_prefix }}
-      - name: Validate iOS compile cache
-        id: compile_cache_prepare
-        if: steps.compile_cache_key.outputs.cache_enabled == 'true'
-        env:
-          IOS_COMPILE_CACHE: ${{ steps.compile_cache_key.outputs.cache_mode }}
-          IOS_COMPILE_TOOLCHAIN_JSON: ${{ steps.compile_cache_key.outputs.toolchain_json }}
-          IOS_COMPILE_CACHE_KEY: ${{ steps.compile_cache_key.outputs.cache_key }}
-          IOS_COMPILE_CACHE_MATCHED_KEY: ${{ steps.compile_cache_restore.outputs.cache-matched-key }}
-        run: node scripts/ci/ios-compile-cache-cli.mjs prepare "${{ steps.compile_cache_key.outputs.cache_path }}"
+          build: device
+          # Daily, manual and release compiles never restore earlier build products.
+          compile_cache: ${{ !contains(fromJSON('["pull_request","push"]'), github.event_name) && 'off' || vars.IOS_COMPILE_CACHE }}
       - name: Compile the app target without signing
         env:
-          IOS_COMPILE_CACHE_MODE: ${{ steps.compile_cache_key.outputs.cache_mode }}
-          IOS_COMPILE_CAS_PATH: ${{ steps.compile_cache_key.outputs.cache_mode == 'xcode-cas' && steps.compile_cache_key.outputs.cache_path || '' }}
+          OROT_IOS_COMPILE_CACHE: ${{ steps.cache.outputs.path }}
         run: scripts/ci/run-command.sh ios-compile artifacts/ios-compile/compile.log -- scripts/ci/compile-ios-app.sh artifacts/ios-compile/DerivedData
-      - name: Report compile cache metrics
-        id: compile_cache_metrics
-        if: always()
-        run: node scripts/ci/ios-compile-cache-cli.mjs metrics artifacts/ios-compile/compile.log
-      - name: Finalize iOS compile cache
-        id: compile_cache_finalize
-        if: success() && steps.compile_cache_key.outputs.cache_enabled == 'true'
-        env:
-          IOS_COMPILE_CACHE: ${{ steps.compile_cache_key.outputs.cache_mode }}
-          IOS_COMPILE_TOOLCHAIN_JSON: ${{ steps.compile_cache_key.outputs.toolchain_json }}
-          IOS_COMPILE_CACHE_CLASSIFICATION: ${{ steps.compile_cache_prepare.outputs.cache_classification }}
-          IOS_COMPILE_CACHE_HIT_RATE: ${{ steps.compile_cache_metrics.outputs.hit_rate_pct }}
-        run: node scripts/ci/ios-compile-cache-cli.mjs finalize "${{ steps.compile_cache_key.outputs.cache_path }}"
-      - name: Save iOS compile cache
-        id: compile_cache_save
-        if: success() && steps.compile_cache_finalize.outputs.cache_saveable == 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ steps.compile_cache_key.outputs.cache_path }}
-          key: ${{ steps.compile_cache_key.outputs.cache_key }}
+      - run: node scripts/ci/ios-job-stages.mjs mark compile
+      - uses: ./.github/actions/ios-compile-cache-save
+        with: { derived_data: artifacts/ios-compile/DerivedData }
       - name: Identify device compiler
         id: identity
         run: |
@@ -196,6 +160,7 @@ jobs:
           path: |
             artifacts/ios-compile/*.log
             artifacts/ios-focus/*.log
+            artifacts/ios-focus/*.jsonl
           if-no-files-found: warn
           retention-days: 14
 

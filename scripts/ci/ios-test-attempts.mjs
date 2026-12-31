@@ -123,8 +123,11 @@ export async function describeTestAttempts({ scope, needs, cohorts, env, fetchIm
 }
 
 if (process.argv[1]?.endsWith('/ios-test-attempts.mjs')) {
-  const { OROT_TEST_JOBS, OROT_TEST_COHORTS, OROT_TEST_CANDIDATE } = process.env;
+  const { OROT_TEST_JOBS, OROT_TEST_COHORTS, OROT_TEST_CANDIDATE, OROT_TEST_PRODUCTS } =
+    process.env;
   const needs = JSON.parse(OROT_TEST_JOBS);
+  // The caller of a focused run can pass products that another job of the run built.
+  if (OROT_TEST_PRODUCTS) needs.products = { outputs: { artifact_name: OROT_TEST_PRODUCTS } };
   // Only the focused workflow has one build, and there its own selection names the cohorts.
   const focused = Object.hasOwn(needs, 'products');
   const cohorts = focused ? needs.selection?.outputs?.cohorts : OROT_TEST_COHORTS;

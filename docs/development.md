@@ -313,10 +313,11 @@ Simulator 테스트 작업도 제품 확인, Simulator 부팅, 앱 준비, 테�
 - 기록 단계만 `continue-on-error`를 사용합니다. 테스트 단계는 앞에서 실행되므로 그 종료 코드가 작업 결과를 정합니다. 작업의 마지막 단계가 `ios-progress.mjs finish`로 기록을 끝냅니다.
 - 단계별 시작·종료와 중단을 시작한 시각은 `stages.jsonl`에 바로 기록합니다. `stage-times.json`과 실행 요약은 checkout, 설정, 플랫폼 의존성, 컴파일, 패키징, 제품 업로드 시간을 보여 줍니다.
 - 빌드가 실패해도 로그, 단계별 시간, 자원 기록을 artifact로 올립니다. Xcode가 빌드 기록(`*.xcactivitylog`)을 남겼으면 함께 보존합니다.
-- Release 시험 제품만 Xcode 컴파일 캐시(`scripts/ci/ios-test-compile-cache.mjs`)를 읽습니다. 기기 설치용과 배포용 빌드는 읽지 않습니다. 정확히 맞는 캐시가 없으면 Xcode와 SDK 빌드가 같은 가장 최근 캐시에서 시작합니다. 항목은 컴파일러, 플래그, 파일 내용으로 찾으므로 바뀐 파일은 다시 컴파일됩니다.
-- 새 캐시는 작업의 마지막 단계에서 저장합니다. 마감에 멈춘 빌드도 컴파일한 것을 저장하므로 다음 시도가 이어서 시작합니다. 캐시 저장에 실패해도 빌드 결과는 바뀌지 않습니다.
+- hosted 빌드는 Xcode 컴파일 캐시(`scripts/ci/ios-compile-cache-policy.mjs`)를 읽습니다. Debug와 Release 시험 제품, Production 검사 빌드, `iOS Compile`이 각자 자기 캐시를 씁니다. 매일 도는 `iOS Compile`과 수동·release 실행의 `iOS Compile`, 기기 설치용과 배포용 빌드는 읽지 않습니다. 정확히 맞는 캐시가 없으면 Xcode와 SDK 빌드가 같은 가장 최근 캐시에서 시작합니다. 항목은 컴파일러, 플래그, 파일 내용으로 찾으므로 바뀐 파일은 다시 컴파일됩니다.
+- 새 캐시는 의존성이나 빌드 스크립트가 바뀐 `main` 실행이 저장합니다. `iOS Compile`은 Xcode 프로젝트가 바뀔 때도 저장합니다. 다른 브랜치와 PR은 쓸 수 있는 캐시가 하나도 없을 때만 저장합니다. 저장소 캐시 한도(10 GB)를 PR별 사본이 채우지 않게 하기 위해서입니다.
+- 시험 제품은 작업의 마지막 단계에서, Production과 `iOS Compile`은 컴파일 직후에 저장합니다. 마감에 멈춘 빌드도 컴파일한 것을 저장하므로 다음 시도가 이어서 시작합니다. 캐시 저장에 실패해도 빌드 결과는 바뀌지 않습니다.
 - `compile-cache.jsonl`과 실행 요약에 캐시 종류(`exact`, `partial`, `older`, `missing`), 크기, 적중 수, 컴파일 시간을 기록합니다.
-- 실패가 캐시 때문인지 의심되면 같은 실행을 `gh workflow run e2e-test.yml ... -f compile_cache=off`로 시작합니다. 이 실행은 캐시를 읽거나 저장하지 않습니다.
+- 실패가 캐시 때문인지 의심되면 같은 실행을 `gh workflow run e2e-test.yml ... -f compile_cache=off`로 시작합니다. `integration-test.yml`도 같은 입력을 받습니다. 이 실행은 캐시를 읽거나 저장하지 않습니다.
 - 멈춘 빌드의 캐시 파일에는 Xcode가 미리 잡아 둔 빈 공간이 남아 실제보다 훨씬 크게 보입니다. 그래서 저장하기 전에 `llvm-cas --validate`로 캐시를 검사하고 닫습니다. 검사에 실패한 캐시는 저장하지 않습니다.
 - 시험 작업의 명령과 제한은 바꾸지 않습니다. 시험 단계의 마감과 기록은 [#4579](https://github.com/eunsoogi/orot/issues/4579)에서 다룹니다.
 
@@ -408,7 +409,7 @@ Release 관측은 21개 기능 cohort에 배정됩니다. Debug의 28개와 Spee
 
 ## 전체 CI와 제품 재사용
 
-Production의 signing defaults 검증은 별도 20분 선행 작업에서 기존 Debug·Release 및 Simulator·iPhoneOS의 실제 workspace 설정을 확인합니다. 생성된 Pods 프로젝트와 xcconfig가 필요하므로 고정 의존성 준비는 두 호스트에서 수행하지만 앱 빌드는 반복하지 않습니다. source SHA·run·attempt·입력 digest·실제 생성된 signing 설정 fingerprint·실제 Xcode/SDK가 일치하는 검증 근거만 Production receipt에 결합하며, 누락·불일치·실패·취소·건너뛰기는 성공으로 처리하지 않습니다. 이는 암호학적 서명이 아닌 실행 출처 검증입니다. 두 작업 모두 20분 제한을 유지하며 전체 대기시간과 의존성 설치 비용은 늘어납니다. 관측된 cold build 자체가 약 19분 50초를 사용했으므로 분리만으로 이후 hosted 완료를 보장하지 않습니다.
+Production의 signing defaults 검증은 Production 작업 안에서 앱 빌드 뒤에 기존 Debug·Release 및 Simulator·iPhoneOS의 실제 workspace 설정을 확인합니다. 생성된 Pods 프로젝트와 xcconfig가 필요한데, 앱 빌드가 준비한 것을 그대로 씁니다. source SHA·run·attempt·입력 digest·실제 생성된 signing 설정 fingerprint·실제 Xcode/SDK가 일치하는 검증 근거만 Production receipt에 결합하며, 누락·불일치·실패·취소·건너뛰기는 성공으로 처리하지 않습니다. 이는 암호학적 서명이 아닌 실행 출처 검증입니다. 이전에는 별도 Mac 작업이 먼저 확인했습니다. 그 작업이 Mac을 받지 못하면 Production 빌드도 건너뛰었고, 의존성 준비를 두 번 했습니다.
 
 Full E2E graph의 각 독립 Mac 작업에는 최대 20분의 GitHub Actions 하드리밋을 적용합니다. Questions의 Conversation은 composer·화면 모드 전환 메서드를, Accessibility는 키보드·큰 글자 메서드를 완전한 단위로 나누어 실행합니다. 모든 28개 cohort를 실행하고 auth suite를 별도 job으로 마친 뒤 전체 receipt를 검증합니다. 빌드·Simulator 준비·테스트·정리를 포함한 작업 시간이며, 취소나 미실행은 통과로 집계하지 않습니다.
 
@@ -422,7 +423,7 @@ Full E2E의 cohort 및 build job들은 기존 concurrency 그룹 안에서 실�
 
 Production 빌드는 기본 entry·flags의 앱, 실제 Apple SDK 연결, 기본 Keychain 설정을 검증합니다. OAuth 빌드는 별도 DerivedData에서 Simulator harness와 macOS XCTest bundle을 컴파일하고 정확한 test inventory·내장 fixture·source·run·attempt·toolchain·digest를 함께 전달합니다. OAuth 실행은 이를 검증한 뒤 별도 VM에서 68개 package 테스트를 컴파일 없이 실행합니다. 실행 결과와 두 빌드 의무는 Linux의 Build 상태가 함께 검증합니다. Production과 OAuth는 Debug·Release producer의 선행 조건이 아니며 모두 최종 통과 조건으로 남습니다. 독립 iOS 컴파일이나 테스트 실패가 완료된 생산용 결과를 지우지 않습니다.
 
-production 캐시는 복원과 저장을 분리합니다. 캐시에 포함되는 기본 앱의 빌드·Apple SDK 연결·Keychain 의무와 manifest 검증이 성공하면 전용 빌드 작업에서 DerivedData·Pods를 저장합니다. 별도로 전달하는 OAuth 제품은 이 캐시에 포함하지 않으며 OAuth 실행 성공은 최종 Build와 전체 집계에서 요구합니다. 앞 단계가 실패하거나 production이 아닌 실행은 저장하지 않고, 정확한 cache key가 이미 있으면 중복 저장하지 않습니다. 이후 테스트 실패는 전체 검증을 실패로 유지합니다. 실제 재사용 여부는 다음 실행의 cache hit, 입력·제품 검증, `app_reusable`과 컴파일 생략을 확인하며 저장·복원 비용도 함께 측정합니다.
+Production 빌드는 완성된 앱을 재사용하지 않고 매번 새로 만듭니다. 바뀌지 않은 파일의 컴파일 결과만 Xcode 컴파일 캐시에서 가져옵니다. Apple SDK 연결, 입력 일치, signing defaults 검증은 매번 실행합니다.
 
 cohort의 한 단계나 독립 fixture 사례가 실패하면 원래 로그와 결과를 보존하고 소유한 자료를 정리한 뒤 후속 실행을 중단합니다. 실행하지 않은 cohort 단계는 `not-run`, fixture는 `notRun` 목록에 기록하며 성공으로 집계하지 않습니다. 한 `xcodebuild` 호출 내부에서 여러 사례가 실행되는 경계는 별도이며, 이 스케줄링 중단만으로 모든 사례가 첫 실패 순간에 중단됐다고 주장하지 않습니다. 실패·누락·skip·취소·오래된 결과가 있으면 전체 검증은 실패합니다. Backup restore와 local-model 재실행의 종속 단계는 전용 순서를 유지합니다. Provider 프로필의 8개 원래 테스트도 필수입니다. Foundation Models 관련 네 사례는 명시적인 mock 응답으로 앱·브리지·workflow를 검증합니다. mock 결과를 실제 Apple 모델 실행으로 표시하거나, 실패한 앱 동작을 skip으로 처리하지 않습니다. Speech와 다른 원래 검증의 실제 실행 요구는 유지합니다.
 
@@ -500,7 +501,7 @@ gh workflow run e2e-test.yml --ref <candidate-branch> \
 
 workflow나 `scripts/ci`가 비교 범위에 포함된 PR은 공유 영향이 불명확하므로 이 선택 검사에서 실패합니다. 이 경로 자체의 통과 실행을 merge 전에 검증하려면 구현 브랜치의 정확한 head를 base로 삼고, 그 위에 선택 가능한 테스트 변경만 둔 별도 Draft PR을 사용합니다. 그 PR의 head로 dispatch하며 구현 PR 자체의 변경을 테스트 전용 변경으로 취급하지 않습니다.
 
-완료 후 정확한 run과 attempt의 `ios-candidate-selection-*` 및 `ios-focused-result-*` artifact와 실행 로그, Simulator 정리 결과를 확인합니다. 결과에는 선택한 식별자, 제품 manifest digest와 실제 runtime 관측이 포함됩니다. 선택 실행은 기록된 사례만 증명하며 Full 또는 release 증거가 아닙니다. `ios-focused.yml`은 Full E2E와 매일 도는 `Integration Test`의 Keychain authentication에도 재사용됩니다.
+완료 후 정확한 run과 attempt의 `ios-candidate-selection-*` 및 `ios-focused-result-*` artifact와 실행 로그, Simulator 정리 결과를 확인합니다. 결과에는 선택한 식별자, 제품 manifest digest와 실제 runtime 관측이 포함됩니다. 선택 실행은 기록된 사례만 증명하며 Full 또는 release 증거가 아닙니다. `ios-focused.yml`은 Full E2E와 매일 도는 `Integration Test`의 Keychain authentication에도 재사용됩니다. 이때는 같은 실행이 이미 만든 Release 시험 제품을 받아 쓰고 앱을 다시 빌드하지 않습니다.
 
 화면 전환 시간은 `ios/fixtures`의 `ForegroundResponsivenessUITests` 한 사례로 측정합니다. 여섯 화면을 실제 라우터로 오가며 합성 운동 200건 쓰기를 끈 실행과 켠 실행을 같은 데이터로 비교하고, 첨부한 `route-responsiveness-summary`에 실행 뒤 첫 표시, 이동, 백그라운드 복귀를 나눠 적습니다. 한 실행은 화면을 한 바퀴만 돌아 재방문은 재지 않습니다. 시간은 손을 뗀 뒤 저장된 내용을 처음 누를 수 있는 프레임까지입니다. `writer` 열이 `overlapped`인 행만 쓰기와 겹친 표본이며 `missed`는 비교에 쓰지 않습니다. 측정 결과에는 시간 합격 기준이 없습니다. 관측기는 테스트 제품에서 `OROT_TEST_ROUTE_RESPONSIVENESS=YES`로 실행할 때만 켜집니다.
 

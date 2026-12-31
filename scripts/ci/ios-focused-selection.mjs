@@ -189,8 +189,11 @@ export function focusedIosTestCohorts(selection) {
   return cohorts.map((job) => job.cohort);
 }
 
-/** Exactly one execution route must pass; the alternate route must be explicitly skipped. */
-export function verifyFocusedIosJobResults(results, cohorts) {
+/**
+ * Exactly one execution route must pass; the alternate route must be explicitly skipped. The build is
+ * skipped only when the caller passed products that its own run built.
+ */
+export function verifyFocusedIosJobResults(results, cohorts, givenProducts = false) {
   if (
     !Array.isArray(cohorts) ||
     (cohorts.length && iosTestExecutionPlan(cohorts).some((job) => job.profile !== 'fixtures'))
@@ -198,7 +201,7 @@ export function verifyFocusedIosJobResults(results, cohorts) {
     throw new Error('Invalid focused fixture cohort selection');
   const expected = {
     selection: 'success',
-    products: 'success',
+    products: givenProducts ? 'skipped' : 'success',
     execution: cohorts.length ? 'skipped' : 'success',
     fixture_execution: cohorts.length ? 'success' : 'skipped',
   };

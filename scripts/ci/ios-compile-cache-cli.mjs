@@ -1,148 +1,113 @@
+// Workflow steps of the hosted compile caches: key, prepare, save-key.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { appendFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { finalizeCompileCache, prepareCompileCache } from './ios-compile-cache.mjs';
+import { iosXcodeVersion } from './ios-test-config.mjs';
+import { readStages, recordStage } from './ios-job-stages.mjs';
 import {
-  buildCompileCacheKeys,
-  compileCacheSaveDecision,
-  computeCompileCacheFingerprints,
-  isOutgrownCompileCache,
-  parseCompileLogMetrics,
-  resolveCompileCachePolicy,
-} from './ios-compile-cache-fingerprint.mjs';
+  cachedBuild,
+  compileCacheKeys,
+  compileCachePath,
+  compileCachePolicy,
+  compileCacheSaveKey,
+  countCacheNotes,
+  finalizeStoredCache,
+  prepareRestoredCache,
+} from './ios-compile-cache-policy.mjs';
 
-function runOutput(command, args) {
-  return execFileSync(command, args, { encoding: 'utf8' }).trim();
+const recordPath = 'artifacts/ios-focus/compile-cache.jsonl';
+const record = (entry) => {
+  recordStage(entry, { OROT_JOB_STAGES: recordPath });
+  console.log('IOS_COMPILE_CACHE ' + JSON.stringify(entry));
+};
+const recorded = (step) => readStages(recordPath).findLast((entry) => entry.step === step);
+
+function writeOutputs(entries) {
+  if (!process.env.GITHUB_OUTPUT) return;
+  const lines = Object.entries(entries).map(([name, value]) => `${name}=${value}\n`);
+  appendFileSync(process.env.GITHUB_OUTPUT, lines.join(''));
 }
 
-/** Observe the pinned Mac host toolchain so a cache is never used by another Xcode, SDK or architecture. */
-function observeToolchain() {
-  const xcodeRaw = runOutput('xcodebuild', ['-version']);
-  const xcodeBuild = xcodeRaw.match(/^Build version\s+([^\s]+)/m)?.[1] ?? '';
+function observeToolchain(env, sdk) {
+  const run = (command, args) => execFileSync(command, args, { encoding: 'utf8' }).trim();
+  const [, version, build] =
+    run('xcodebuild', ['-version']).match(/^Xcode (\S+)\nBuild version (\S+)$/) ?? [];
+  if (version !== iosXcodeVersion) throw new Error('The compile cache needs the pinned Xcode');
   return {
-    runnerOs: process.env.RUNNER_OS || process.platform,
-    runnerArch: process.env.RUNNER_ARCH || runOutput('uname', ['-m']),
-    developerDir: process.env.DEVELOPER_DIR || '',
-    xcodeBuild,
-    sdkBuild: runOutput('xcrun', ['--sdk', 'iphoneos', '--show-sdk-build-version']),
+    runnerOs: env.RUNNER_OS,
+    runnerArch: env.RUNNER_ARCH,
+    developerDir: env.DEVELOPER_DIR ?? '',
+    xcodeBuild: build,
+    sdkBuild: run('xcrun', ['--sdk', sdk, '--show-sdk-build-version']),
   };
 }
 
-function writeOutputs(entries) {
-  const outputPath = process.env.GITHUB_OUTPUT;
-  if (!outputPath) return;
-  const lines = Object.entries(entries).map(([k, v]) => `${k}=${v}`);
-  appendFileSync(outputPath, `${lines.join('\n')}\n`);
+function key(env) {
+  const build = cachedBuild(env.BUILD);
+  const policy = compileCachePolicy(env.COMPILE_CACHE);
+  if (!policy.enabled) {
+    record({ step: 'key', ...policy });
+    writeOutputs({ enabled: 'false' });
+    return;
+  }
+  const toolchain = observeToolchain(env, build.sdk);
+  const keys = compileCacheKeys(build, toolchain);
+  record({ step: 'key', build: env.BUILD, ...policy, ...keys, toolchain });
+  writeOutputs({ enabled: 'true', path: compileCachePath, ...keys });
 }
 
-const CACHE_PATH = 'artifacts/ios-compile/CompilationCache';
-
-function main() {
-  const [command, arg] = process.argv.slice(2);
-  if (command === 'metrics') {
-    const text = arg && existsSync(arg) ? readFileSync(arg, 'utf8') : '';
-    const metrics = parseCompileLogMetrics(text);
-    console.log(
-      `IOS_COMPILE_CACHE metrics cas_hits=${metrics.casHits} cas_misses=${metrics.casMisses} hit_rate_pct=${metrics.hitRatePct ?? 'n/a'} compile_c=${metrics.compileC} compile_swift=${metrics.compileSwift}`,
-    );
-    writeOutputs({
-      cas_hits: metrics.casHits,
-      cas_misses: metrics.casMisses,
-      hit_rate_pct: metrics.hitRatePct ?? 'n/a',
-      compile_c: metrics.compileC,
-      compile_swift: metrics.compileSwift,
-    });
-    return;
-  }
-
-  const policy = resolveCompileCachePolicy(process.env.IOS_COMPILE_CACHE);
-  if (command === 'fingerprint') {
-    if (!policy.enabled) {
-      console.log(`IOS_COMPILE_CACHE policy enabled=false mode=off reason=${policy.reason}`);
-      writeOutputs({
-        cache_enabled: 'false',
-        cache_mode: 'off',
-        cache_reason: policy.reason,
-        cache_key: '',
-        cache_path: '',
-      });
-      return;
-    }
-    const toolchain = observeToolchain();
-    const fingerprints = computeCompileCacheFingerprints();
-    const { prefix, key } = buildCompileCacheKeys(policy.mode, toolchain, fingerprints);
-    console.log(
-      `IOS_COMPILE_CACHE policy enabled=true mode=${policy.mode} key=${key} dep_inputs=${fingerprints.dependencyInputCount}`,
-    );
-    writeOutputs({
-      cache_enabled: 'true',
-      cache_mode: policy.mode,
-      cache_reason: policy.reason,
-      cache_key: key,
-      cache_prefix: prefix,
-      cache_path: CACHE_PATH,
-      toolchain_json: JSON.stringify(toolchain),
-    });
-    return;
-  }
-
-  if (command === 'prepare' || command === 'finalize') {
-    if (!policy.enabled) return;
-    const cachePath = arg || CACHE_PATH;
-    const expected = {
-      mode: policy.mode,
-      toolchain: JSON.parse(process.env.IOS_COMPILE_TOOLCHAIN_JSON || '{}'),
-    };
-    const started = Date.now();
-    if (command === 'prepare') {
-      const result = prepareCompileCache(cachePath, expected);
-      const matchedKey = process.env.IOS_COMPILE_CACHE_MATCHED_KEY || '';
-      const exact = matchedKey === process.env.IOS_COMPILE_CACHE_KEY;
-      if (result.hit) result.classification = exact ? 'exact' : 'older';
-      if (result.hit && isOutgrownCompileCache({ ...result, exact, ref: process.env.GITHUB_REF })) {
-        rmSync(cachePath, { recursive: true, force: true });
-        result.classification = 'invalidated';
-        result.reason = 'outgrown';
-        result.fallbackClean = true;
-      }
-      const elapsedMs = Date.now() - started;
-      console.log(
-        `IOS_COMPILE_CACHE prepare mode=${policy.mode} classification=${result.classification} reason=${result.reason} fallback_clean=${result.fallbackClean} matched_key=${matchedKey || 'none'} files=${result.fileCount ?? 0} bytes=${result.totalBytes ?? 0} validate_ms=${elapsedMs}`,
-      );
-      writeOutputs({
-        cache_classification: result.classification,
-        cache_reason: result.reason,
-        cache_bytes: result.totalBytes ?? 0,
-        cache_file_count: result.fileCount ?? 0,
-        validate_ms: elapsedMs,
-      });
-      return;
-    }
-    const hitRate = process.env.IOS_COMPILE_CACHE_HIT_RATE;
-    const decision = compileCacheSaveDecision({
-      classification: process.env.IOS_COMPILE_CACHE_CLASSIFICATION,
-      hitRatePct: hitRate ? Number(hitRate) : NaN,
-      ref: process.env.GITHUB_REF,
-    });
-    const result = decision.save
-      ? finalizeCompileCache(cachePath, expected)
-      : { saveable: false, reason: decision.reason };
-    const elapsedMs = Date.now() - started;
-    console.log(
-      `IOS_COMPILE_CACHE finalize mode=${policy.mode} saveable=${result.saveable} reason=${result.reason} files=${result.fileCount ?? 0} bytes=${result.totalBytes ?? 0} finalize_ms=${elapsedMs}`,
-    );
-    writeOutputs({
-      cache_saveable: String(result.saveable),
-      cache_save_reason: result.reason,
-      cache_bytes: result.totalBytes ?? 0,
-      cache_file_count: result.fileCount ?? 0,
-      finalize_ms: elapsedMs,
-    });
-    return;
-  }
-
-  throw new Error('Usage: ios-compile-cache-cli.mjs <fingerprint|prepare|finalize|metrics> [path]');
+function prepare(env) {
+  const { key: wanted, toolchain } = recorded('key');
+  const matchedKey = env.MATCHED_KEY || null;
+  record({
+    step: 'prepare',
+    matchedKey,
+    ...prepareRestoredCache(compileCachePath, { key: wanted, matchedKey, toolchain }),
+  });
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+function saveKey(env) {
+  const chosen = recorded('key');
+  const prepared = recorded('prepare');
+  const compile = readStages(env.OROT_JOB_STAGES).findLast(
+    (entry) => entry.stage === 'compile' && entry.event === 'finished',
+  );
+  const notes = countCacheNotes(join(env.DERIVED_DATA, 'Logs/Build'));
+  let saveable = { saveKey: '', reason: chosen?.enabled ? 'not-prepared' : 'cache-off' };
+  if (chosen?.enabled && prepared)
+    saveable = compileCacheSaveKey({
+      key: chosen.key,
+      build: cachedBuild(chosen.build),
+      classification: prepared.classification,
+      outcome: compile?.outcome,
+      ref: env.GITHUB_REF,
+      runId: env.GITHUB_RUN_ID,
+      attempt: env.GITHUB_RUN_ATTEMPT,
+      secondsSinceCheckout: (Date.now() - Number(env.OROT_JOB_STARTED_AT_MS)) / 1000,
+      notes,
+    });
+  if (saveable.saveKey) {
+    const written = finalizeStoredCache(compileCachePath, chosen.toolchain);
+    if (written.saveable) saveable.bytes = written.totalBytes;
+    else saveable = { saveKey: '', reason: written.reason, bytes: written.totalBytes };
+  }
+  const classification = prepared?.classification ?? 'off';
+  const compileSeconds = compile ? (compile.at - compile.startedAt) / 1000 : null;
+  record({ step: 'save-key', classification, compileSeconds, notes, ...saveable });
+  writeOutputs({ save_key: saveable.saveKey, path: compileCachePath });
+  if (env.GITHUB_STEP_SUMMARY)
+    appendFileSync(
+      env.GITHUB_STEP_SUMMARY,
+      `Compile cache: ${classification}. Compile: ${compileSeconds ?? 'unknown'} s. ` +
+        `Cache hits: ${notes?.hits ?? 'unknown'}, misses: ${notes?.misses ?? 'unknown'}. ` +
+        `Stored: ${saveable.saveKey || 'no'} (${saveable.reason}).\n`,
+    );
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const commands = { key, prepare, 'save-key': saveKey };
+  const command = commands[process.argv[2]];
+  if (!command) throw new Error('Usage: ios-compile-cache-cli.mjs <key|prepare|save-key>');
+  command(process.env);
+}

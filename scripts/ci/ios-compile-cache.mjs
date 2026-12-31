@@ -10,8 +10,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { COMPILE_CACHE_SCHEMA_VERSION } from './ios-compile-cache-fingerprint.mjs';
 
+const COMPILE_CACHE_SCHEMA_VERSION = 1;
 export const COMPILE_CACHE_MANIFEST = '.orot-ios-compile-cache.json';
 export const MAX_CACHE_BYTES = 2_500_000_000;
 
@@ -80,8 +80,12 @@ const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 function toolchainMatches(actual, expected) {
   if (!isRecord(actual) || !isRecord(expected)) return false;
-  const entries = Object.entries(expected);
-  return entries.length > 0 && entries.every(([name, value]) => actual[name] === value);
+  const expectedKeys = Object.keys(expected).sort();
+  const actualKeys = Object.keys(actual).sort();
+  return (
+    expectedKeys.join(',') === actualKeys.join(',') &&
+    expectedKeys.every((k) => actual[k] === expected[k])
+  );
 }
 
 function invalidate(root, reason) {

@@ -4,6 +4,8 @@ inputs:
   needs: { description: Results and outputs of the finished jobs as JSON., required: true }
   cohorts: { description: Selected cohorts of a complete run as JSON., required: false }
   candidate: { description: Whether a focused run belongs to a candidate., required: false }
+  products_artifact:
+    { description: Products that a focused run did not build itself., required: false }
 runs:
   using: composite
   steps:
@@ -13,4 +15,5 @@ runs:
         OROT_TEST_JOBS: ${{ inputs.needs }}
         OROT_TEST_COHORTS: ${{ inputs.cohorts }}
         OROT_TEST_CANDIDATE: ${{ inputs.candidate }}
+        OROT_TEST_PRODUCTS: ${{ inputs.products_artifact }}
       run: node scripts/ci/ios-test-attempts.mjs
