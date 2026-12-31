@@ -31,11 +31,13 @@ export function liveRagConversationCapture(
   const dialogueOf = ({
     history,
     reportReferences,
+    entryContext,
   }: ReturnType<typeof completion>) =>
     dialogueReads({
       historySources: history.sources,
       reportReferences,
       historicalDialogueParents: history.historicalDialogueParents,
+      entryContext: entryContext ?? null,
     });
   const capture: ConversationColdReconstruction = async input => {
     const saved = completion();

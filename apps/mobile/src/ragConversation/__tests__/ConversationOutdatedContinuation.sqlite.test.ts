@@ -91,6 +91,34 @@ describe.each([
       },
     );
 
+    test('ends with the saved report that it is about', async () => {
+      const f = await pausedConversationFixture(remoteProcessing, true);
+      try {
+        const before = await f.storedWork();
+        expect(before).not.toEqual([]);
+        const deleteReport = (commit: boolean) =>
+          f.database.transaction(async tx => {
+            await tx.execute('DELETE FROM symptom_summary_runs');
+            if (!commit) throw new Error('Synthetic failure.');
+          });
+        // The report and the stored work go together or not at all.
+        await expect(deleteReport(false)).rejects.toThrow('Synthetic failure.');
+        expect(await f.storedWork()).toEqual(before);
+        await deleteReport(true);
+        expect(await f.storedWork()).toEqual([]);
+        await f.resume();
+        expect(f.calls).toHaveLength(0);
+        expect(f.session().error).toBe(
+          t('ragConversation.failureReadRecordDeleted'),
+        );
+        expect(f.session().messages).toContainEqual(
+          expect.objectContaining({ role: 'user' }),
+        );
+      } finally {
+        f.close();
+      }
+    });
+
     test('goes on when a record that it had read is deleted after Continue', async () => {
       const f = await pausedConversationFixture(remoteProcessing);
       try {

@@ -11,6 +11,10 @@ export async function dailyReportQuestionFixture(
   const cited = async () =>
     JSON.stringify(await f.repository.get('health_observation', 'inside'));
   const reported = await cited();
+  await f.database.execute(
+    "INSERT INTO symptom_summary_runs (id, created_at, model_name, result_json) VALUES (?, '2035-01-01T00:00:00Z', 'synthetic', '{}')",
+    [runId],
+  );
   let replaced = false;
   const isCurrent = async () => {
     if (readsFail()) throw new Error('Synthetic storage read failure.');

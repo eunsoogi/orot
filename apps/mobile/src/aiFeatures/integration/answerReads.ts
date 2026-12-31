@@ -19,6 +19,8 @@ export interface AnswerReads {
 export interface DialogueReads {
   readonly references: readonly EvidenceReference[];
   readonly answers: readonly { readonly id: string }[];
+  /** The saved report that the question is about. */
+  readonly report?: { readonly runId: string };
 }
 
 /** The registry also lists search candidates that the answer never received, so
@@ -49,6 +51,9 @@ export function answerReads(
       ...dialogue.answers.map(
         ({ id }) => ['generated_conversation', id] as const,
       ),
+      ...(dialogue.report
+        ? [['generated_summary', dialogue.report.runId] as const]
+        : []),
     ],
     periods: sources
       .flatMap(source =>
