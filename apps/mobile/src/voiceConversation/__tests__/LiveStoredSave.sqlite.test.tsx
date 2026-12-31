@@ -14,6 +14,7 @@ test.each(tools)(
         expect(call.results()).toEqual([{ tool, status: 'saved' }]),
       );
       expect(await call.original.saved()).toEqual([call.original.id]);
+      expect(call.noted).toEqual(['kept']);
     });
   },
 );
@@ -62,5 +63,7 @@ test('a write without a receipt is reported as unknown and never repeated on the
       ]),
     );
     expect(write).toHaveBeenCalledTimes(1);
+    // It may be kept, so the text of the call does not say that it failed.
+    expect(call.noted).toEqual([]);
   });
 });

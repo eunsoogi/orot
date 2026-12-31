@@ -72,18 +72,40 @@ test('an answer just heard is kept while the app is away', () =>
     expect(await savedTexts(call)).toEqual([spoken]);
   }));
 
-test('a locked device ends the save, and nothing is kept', () =>
-  liveSpokenSaveCall(async call => {
-    await call.say(request);
-    await act(async () => call.lock());
-    await call.change({ from: statement }, 'first');
-    await act(async () => {});
-    expect(await call.saved()).toEqual([]);
-    expect(call.results()).not.toContainEqual({
-      tool: ids.changes,
-      status: 'saved',
-    });
-  }));
+test.each(['before it is asked', 'during the write'])(
+  'a device locked %s keeps nothing, and the call says so once it is unlocked',
+  when =>
+    liveSpokenSaveCall(async call => {
+      await call.say(request);
+      if (when === 'during the write') {
+        const write = heldWrite();
+        // iOS refuses every write of a locked device.
+        call.interruptNextWrite(() => async () => {
+          await write.hold();
+          throw new Error('Synthetic locked store');
+        });
+        await call.change({ from: statement }, 'first');
+        await write.started;
+        await act(async () => call.lock());
+        await act(async () => write.release());
+      } else {
+        await act(async () => call.lock());
+        await call.change({ from: statement }, 'first');
+      }
+      await act(async () => {});
+      expect(await call.saved()).toEqual([]);
+      expect(await call.lines()).toEqual([]);
+      await act(async () => call.unlock());
+      await waitFor(async () =>
+        expect(await call.lines()).toEqual(['memory save failed']),
+      );
+      expect(await call.saved()).toEqual([]);
+      expect(call.results()).not.toContainEqual({
+        tool: ids.changes,
+        status: 'saved',
+      });
+    }),
+);
 
 test.each(['lease', 'storage'] as const)(
   'words of a conversation whose session changed are not kept: %s',

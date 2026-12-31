@@ -12,10 +12,13 @@ export async function noteKeptOnCall(
   /** The list identity of a new save. An original that was kept before has none. */
   memoryId?: string,
 ) {
-  const lease = conversation?.store.treatment.lease(conversation.sessionId);
+  // The line belongs to the stored conversation, also when the call has ended.
+  const lease = conversation?.store.savedReportLease(conversation.sessionId);
   if (
     !lease ||
     outcome === 'nothing_to_save' ||
+    // Nobody knows whether it was kept, so the line must not say that it failed.
+    outcome === 'unknown' ||
     (outcome === 'saved' && !memoryId)
   )
     return;

@@ -1,5 +1,6 @@
 import type { LiveMutation } from './runLiveConversationTurn';
 import type { LiveOutsideConsent } from './liveOutsideConsentTurn';
+import type { LostLiveChange } from './liveChangeWatch';
 import type { LiveSave } from './runLiveSave';
 import type { SettlementResult } from './liveTurnResult';
 import type { OwnedLiveGraphToolOptions } from '@orot/agent-runtime';
@@ -31,7 +32,12 @@ export interface LiveCommonConversationPort {
   current(): boolean;
   cancelCurrent?(): void;
   protectedDataAvailable(): Promise<boolean>;
-  subscribe(callId: string, accept: (turn: LiveCommonTurn) => void): () => void;
+  subscribe(
+    callId: string,
+    accept: (turn: LiveCommonTurn) => void,
+    /** A change that ended before the store could decide about it. */
+    onLost?: (change: LostLiveChange) => void,
+  ): () => void;
   prepareSettlement(
     result: SettlementResult,
     signal: AbortSignal,

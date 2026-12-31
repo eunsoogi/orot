@@ -12,6 +12,7 @@ import {
   type GroundedRagAnswer,
 } from '../ragConversation/task';
 import { changeDeclaration } from '../conversationTools/changeDeclaration';
+import type { LiveChangeWatch } from './liveChangeWatch';
 import type { LiveSpokenRequests } from './liveSpokenRequests';
 import { ownedLiveTurnCatalog } from './ownedLiveConversationDeclarations';
 import type { LiveCommonTurn } from './liveCommonConversationRun';
@@ -39,6 +40,8 @@ export function liveSaveTurn(input: {
   readonly nativeRetirement: AbortSignal;
   readonly spoken?: Pick<LiveSpokenRequests, 'finalize'>;
   readonly owns: (call: LiveToolCall) => boolean;
+  /** Follows a change from the user's own words. */
+  readonly change?: LiveChangeWatch;
   readonly workflow: Pick<Workflow, 'execution' | 'provider' | 'consent'>;
 }): LiveCommonTurn | undefined {
   const { batch, call, data, native, nativeRetirement, registration } = input;
@@ -63,6 +66,7 @@ export function liveSaveTurn(input: {
     !native.attestTurn(call, ownedLiveTurnCatalog(registration.tools))
   )
     return;
+  input.change?.admitted();
   return {
     owner: spoken?.owner ?? batch.owner,
     nativeRetirement,
@@ -89,6 +93,7 @@ export function liveSaveTurn(input: {
       ...(saysWords && {
         lines: spoken?.lines ?? [],
         lookedUp: id => storedChangeTarget(id, input.registry),
+        change: input.change,
       }),
     },
   };

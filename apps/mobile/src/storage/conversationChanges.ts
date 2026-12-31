@@ -18,7 +18,8 @@ import {
 } from './conversationChangeLines';
 import { setupConversationChanges } from './conversationChangeSchema';
 import {
-  requireChangeSource,
+  callLost,
+  requireStoredSource,
   type ConversationChangeSource,
 } from './conversationChangeSources';
 import { insertConversationItem } from './conversationChangeWrites';
@@ -39,8 +40,10 @@ async function requireTables(database: SqlDatabase) {
   if (!rows.length) await database.transaction(setupConversationChanges);
 }
 
-/** What became of one proposal. `nothing` needs no status line. */
-export type ConversationChangeResult = 'done' | 'failed' | 'nothing';
+/** What became of one proposal. `nothing` needs no status line, and `unwritten`
+ * is a failure whose line could not be stored either. */
+export type ConversationChangeResult =
+  'done' | 'failed' | 'nothing' | 'unwritten';
 
 /** Carries out what the model proposed in a finished answer or on a call. It
  * sends nothing and never fails the answer: a change that cannot be stored
@@ -82,13 +85,16 @@ export async function applyConversationChanges(
       pointed ||= done!.pointed === true;
     } catch {
       // The transaction left the stored items as they were. Say so in the row.
-      results.push('failed');
-      await database
-        .transaction(async tx => {
-          await requireChangeSource(tx, source);
-          await writeChangeLine(tx, source, line.position, change);
-        })
-        .catch(() => undefined);
+      const noted = database.transaction(async tx => {
+        await requireStoredSource(tx, source);
+        await writeChangeLine(tx, source, line.position, change);
+      });
+      results.push(
+        await noted.then(
+          () => 'failed' as const,
+          () => 'unwritten' as const,
+        ),
+      );
     }
   }
   if (results.some(result => result !== 'nothing')) {
@@ -118,7 +124,7 @@ async function carryOut(
   removed?: ConversationChangeItem;
   pointed?: boolean;
 }> {
-  await requireChangeSource(tx, source);
+  await requireStoredSource(tx, source);
   const fixed =
     change.action === 'save' ? undefined : await fixedItem(tx, source, change);
   if (fixed) {
@@ -142,6 +148,10 @@ async function carryOut(
     const unclear = admitted.status === 'admitted' || admitted.unclear;
     const reason = unclear ? ({ reason: 'unclear' } as const) : undefined;
     await writeChangeLine(tx, source, position, change, reason);
+    return { result: 'failed' };
+  }
+  if (callLost(source)) {
+    await writeChangeLine(tx, source, position, change);
     return { result: 'failed' };
   }
   const { action, target, text, origin } = admitted;
@@ -172,7 +182,7 @@ async function carryOut(
     await write({ id: target.id, kind: target.kind, copy });
   }
   // Leave no gap between the last owner check of a call and the commit.
-  if (source.call) await requireChangeSource(tx, source);
+  if (callLost(source)) throw new Error('The call lost this change.');
   return {
     result: 'done',
     ...(target && { removed: target }),

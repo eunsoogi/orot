@@ -1,6 +1,7 @@
 import { liveSpokenSaveCall } from '../testSupport/liveSpokenSaveCall';
 import { act, waitFor } from '@testing-library/react-native';
 import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
+import { createConversationMemorySwitch } from '../../storage/conversationMemorySwitch';
 import { heldWrite, interruptWrite } from '../testSupport/aroundLiveSaveWrite';
 import {
   liveSaveInterruptions,
@@ -23,9 +24,32 @@ const interruptions: LiveSaveInterruptions<Call> = {
 
 test.each(
   Object.keys(interruptions).filter(reason => reason !== 'another run'),
-)('a write that the call no longer owns stores nothing: %s', async reason => {
-  const [interrupt] = interruptions[reason]!;
-  await liveSpokenSaveCall(async call => {
+)(
+  'a write that the call no longer owns stores nothing and says so: %s',
+  async reason => {
+    const [interrupt] = interruptions[reason]!;
+    await liveSpokenSaveCall(async call => {
+      const write = heldWrite();
+      call.interruptNextWrite(next =>
+        interruptWrite(next, 'before the commit', write.hold),
+      );
+      await call.say(request);
+      await call.change({ from: statement }, 'first');
+      await write.started;
+      await interrupt(call);
+      await act(async () => write.release());
+      await waitFor(() => expect(call.writes).toHaveLength(1));
+      await waitFor(async () =>
+        expect(await call.lines()).toEqual(['memory save failed']),
+      );
+      expect(await call.saved()).toEqual([]);
+      expect(call.results()).not.toContainEqual(saved);
+    });
+  },
+);
+
+test('a write whose conversation was deleted leaves no line', () =>
+  liveSpokenSaveCall(async call => {
     const write = heldWrite();
     call.interruptNextWrite(next =>
       interruptWrite(next, 'before the commit', write.hold),
@@ -33,24 +57,47 @@ test.each(
     await call.say(request);
     await call.change({ from: statement }, 'first');
     await write.started;
-    await interrupt(call);
+    await call.expireSession();
+    await press('voice-call-end');
     await act(async () => write.release());
-    await waitFor(() => expect(call.writes).toHaveLength(1));
     await act(async () => {});
     expect(await call.saved()).toEqual([]);
-    expect(call.results()).not.toContainEqual(saved);
-  });
-});
+    expect(await call.lines()).toEqual([]);
+  }));
 
-test('a run that native no longer owns writes nothing', () =>
+test.each(['a request to remember', 'a fact said in passing'])(
+  'with the switch off an interrupted call says only that it did not keep %s',
+  async what => {
+    await liveSpokenSaveCall(async call => {
+      const asked = what === 'a request to remember';
+      await createConversationMemorySwitch(call.database).revoke();
+      const write = heldWrite();
+      call.interruptNextWrite(next =>
+        interruptWrite(next, 'before the commit', write.hold),
+      );
+      await call.say(asked ? request : statement);
+      await call.change({ from: statement }, 'first');
+      await write.started;
+      await press('voice-call-mute');
+      await act(async () => write.release());
+      await act(async () => {});
+      expect(await call.saved()).toEqual([]);
+      expect(await call.lines()).toEqual(asked ? ['memory save failed'] : []);
+    });
+  },
+);
+
+test('a run that native no longer owns keeps nothing and says so', () =>
   liveSpokenSaveCall(async call => {
     call.native.isLiveCommonConversationToolCurrent.mockImplementation(
       () => false,
     );
     await call.say(request);
     await call.change({ from: statement }, 'first');
-    await act(async () => {});
-    expect(call.writes).toEqual([]);
+    await waitFor(async () =>
+      expect(await call.lines()).toEqual(['memory save failed']),
+    );
+    expect(await call.saved()).toEqual([]);
     expect(call.results()).not.toContainEqual(saved);
   }));
 

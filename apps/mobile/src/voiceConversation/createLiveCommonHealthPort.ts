@@ -23,6 +23,7 @@ import {
 import { liveOutsideConsentTurn } from './liveOutsideConsentTurn';
 import { liveCommonCallOwner } from './liveCommonCallOwner';
 import { isLiveSaveTool } from './liveSaveCatalog';
+import { followPreparation, watchLiveChanges } from './liveChangeWatch';
 import { liveSaveTurn } from './liveSaveTurn';
 import type { LiveSpokenRequests } from './liveSpokenRequests';
 import { prepareLiveSaveSettlement } from './prepareLiveSaveSettlement';
@@ -38,7 +39,6 @@ import {
 } from './prepareLiveCommonHealthSettlement';
 
 type Native = NonNullable<ReturnType<typeof nativeLiveCommonConversation>>;
-type Active = Extract<LiveResponsesSettings, { kind: 'active' }>;
 
 export { canonicalLiveCommonRegistration } from './ownedLiveConversationDeclarations';
 
@@ -46,7 +46,7 @@ export { canonicalLiveCommonRegistration } from './ownedLiveConversationDeclarat
 export function createLiveCommonHealthPort(input: {
   readonly native: Native;
   readonly registration: LiveCommonRegistration;
-  readonly settings: Active;
+  readonly settings: Extract<LiveResponsesSettings, { kind: 'active' }>;
   readonly search?: Awaited<ReturnType<typeof prepareLiveConversationSearch>>;
   readonly current: () => boolean;
   readonly toolOwnerCurrent: () => boolean;
@@ -67,7 +67,8 @@ export function createLiveCommonHealthPort(input: {
   const reads = registration.tools.filter(tool => !isLiveSaveTool(tool.name));
   // Keep evidence aliases across reads of the same call.
   const registry = new LocalEvidenceReferenceRegistry();
-  const heard = { registry, spoken: input.spoken };
+  const { spoken, openData } = input;
+  const heard = { registry, spoken, openData };
   // One delegation is one spoken request of the user.
   const recordingChoice = recordingChoiceByRequest();
   let retained: CommonHealthSource | undefined;
@@ -82,7 +83,8 @@ export function createLiveCommonHealthPort(input: {
     current,
     cancelCurrent: owner.clear,
     protectedDataAvailable: input.protectedDataAvailable,
-    subscribe(callId, accept) {
+    subscribe(callId, accept, onLost) {
+      const watch = watchLiveChanges(heard, onLost);
       const detach = native.subscribe(
         callId,
         registration,
@@ -90,6 +92,7 @@ export function createLiveCommonHealthPort(input: {
         (batch, refused) => {
           const call = batch.calls[0];
           const nativeRetirement = call && owner.observe(call);
+          const change = watch(batch, nativeRetirement);
           if (!call || !nativeRetirement) return;
           const boundary = registeredReadBoundary();
           retained = undefined;
@@ -111,11 +114,11 @@ export function createLiveCommonHealthPort(input: {
             if (liveReadOutsideConsent(registration.policy, call.name))
               return admit(liveOutsideConsentTurn(turn));
             const dataOpen = startLiveCommonHealthTiming('data_open');
-            const data = await input.openData();
+            const data = await openData();
             if (!owns(call)) return;
             dataOpen();
             if (isLiveSaveTool(call.name))
-              return admit(liveSaveTurn({ ...turn, ...heard, data }));
+              return admit(liveSaveTurn({ ...turn, ...heard, data, change }));
             const selection = liveReadSelection({
               call,
               registration,
@@ -207,7 +210,7 @@ export function createLiveCommonHealthPort(input: {
               },
             });
           };
-          (refused ? notRun() : connect()).catch(() => undefined);
+          followPreparation(refused ? notRun() : connect(), change);
         },
         id => {
           if (owner.call()?.challengeId === id) owner.clear();

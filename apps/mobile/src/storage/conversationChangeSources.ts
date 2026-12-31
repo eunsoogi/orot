@@ -77,7 +77,7 @@ export async function findChangeOrigins(
 }
 
 /** The answer may have been removed, or its conversation deleted, meanwhile. */
-export async function requireChangeSource(
+export async function requireStoredSource(
   tx: SqlExecutor,
   { requestId, sessionId, question, call }: ConversationChangeSource,
 ) {
@@ -93,6 +93,10 @@ export async function requireChangeSource(
            AND json_extract(a.result_json, '$.question') = ?`,
         [requestId, sessionId, question],
       );
-  if (!rows.length || call?.current() === false)
-    throw new Error('The message is no longer stored.');
+  if (!rows.length) throw new Error('The message is no longer stored.');
 }
+
+/** A call can end, or lose the request, while its change waits for the store.
+ * Then nothing is stored any more, but the conversation still says so. */
+export const callLost = ({ call }: ConversationChangeSource) =>
+  call?.current() === false;

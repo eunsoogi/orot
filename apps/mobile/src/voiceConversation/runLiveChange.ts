@@ -9,6 +9,8 @@ import {
   type ConversationChangeTarget,
 } from '../memory/conversationChangeText';
 import { refusesToKeep } from '../memory/statementMeaning';
+import type { LiveChangeWatch } from './liveChangeWatch';
+import { deviceUnlocked } from './unlockedDevice';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { admitConversationSave, callRequestId } from './liveSaveAdmission';
 import { runLiveSaveAction } from './runLiveSaveAction';
@@ -25,6 +27,7 @@ export type LiveChange = LiveStoredSave &
     lines: readonly string[];
     /** The stored item behind an evidence ID of an earlier result of the call. */
     lookedUp?: (evidenceId: string) => ConversationChangeTarget['evidence'];
+    change?: LiveChangeWatch;
   }>;
 
 type Input = Omit<Parameters<typeof runLiveStoredSave>[0], 'save'> & {
@@ -40,6 +43,7 @@ export async function runLiveChange(
   const { graph, conversation, saves } = input;
   const { call, data, lines, lookedUp } = input.save;
   const { utterance } = graph;
+  input.save.change?.reached();
   const settled = (outcome: LiveSaveOutcome) =>
     ({ status: 'stored_save', call, outcome }) as const;
   const fields = readProposedChange(JSON.parse(call.args));
@@ -64,7 +68,7 @@ export async function runLiveChange(
     protectedDataAvailable: input.protectedDataAvailable,
   });
   let outcome: LiveSaveOutcome = 'not_saved';
-  let writing: Promise<unknown> | undefined;
+  let writing: ReturnType<typeof write> | undefined;
   const action: LocalActionTool = {
     id: changeDeclaration.name,
     version: '1',
@@ -104,9 +108,9 @@ export async function runLiveChange(
       outcome =
         result === 'done'
           ? 'saved'
-          : result === 'failed'
-            ? 'not_saved'
-            : 'nothing_to_save';
+          : result === 'nothing'
+            ? 'nothing_to_save'
+            : 'not_saved';
       return { items: [], coverage: [], conflicts: [] };
     },
   };
@@ -118,6 +122,14 @@ export async function runLiveChange(
   });
   // A cancelled call ends the run while the store still works. What the store
   // did is known a moment later, so say that instead of "unknown".
-  await writing?.catch(() => undefined);
+  const result = await writing?.catch(() => undefined);
+  // The call ended before the store was asked, or the store could not even say
+  // that it failed. The line then follows as soon as the device lets it.
+  const undecided = writing
+    ? result
+      ? result[0] === 'unwritten'
+      : !(await deviceUnlocked())
+    : true;
+  if (undecided) input.save.change?.lost();
   return settled(outcome);
 }

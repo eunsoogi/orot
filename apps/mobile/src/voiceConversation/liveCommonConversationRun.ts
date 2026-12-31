@@ -1,6 +1,7 @@
 import { runLiveConversationTurn } from './runLiveConversationTurn';
 import { runLiveSave } from './runLiveSave';
 import type { LiveConversation } from './liveGeneratedTargets';
+import { noteLostLiveChange } from './liveChangeWatch';
 import { observeLiveCallSaves } from './liveCallSaves';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
@@ -133,7 +134,7 @@ export function liveCommonConversationRun(
         let outcome: LiveSaveOutcome = 'not_saved';
         const execute = async () => {
           if ((await port.protectedDataAvailable()) !== true || !current())
-            return;
+            return turn.save?.change?.lost();
           const graph = { ...turn, signal: operation.signal, current };
           const protectedDataAvailable = () => port.protectedDataAvailable();
           // From here a failure proves nothing; the save itself says the rest.
@@ -206,7 +207,11 @@ export function liveCommonConversationRun(
           () => complete(false),
         );
       };
-      fromNative = saves.closeWith(port.subscribe(callId, start));
+      fromNative = saves.closeWith(
+        port.subscribe(callId, start, change => {
+          noteLostLiveChange(change, conversation).catch(() => undefined);
+        }),
+      );
     },
   };
 }
