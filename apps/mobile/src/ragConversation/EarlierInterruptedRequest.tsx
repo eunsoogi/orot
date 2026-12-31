@@ -58,13 +58,17 @@ export function EarlierInterruptedRequest({
   useEffect(() => {
     if (!settled) return undefined;
     const owner = new AbortController();
-    const show = (value: boolean) => {
-      if (!owner.signal.aborted) setReady(value);
-    };
-    const check = () => {
-      store?.earlierRequestReady?.(request, owner.signal).then(show, () => {
-        show(false);
-      });
+    const check = async () => {
+      const value = await store
+        ?.earlierRequestReady?.(request, owner.signal)
+        .catch(() => false);
+      // The button never goes away for a deleted record without a word.
+      const ended = value
+        ? undefined
+        : await store?.earlierRequestFailure?.(request);
+      if (owner.signal.aborted) return;
+      setReady(Boolean(value));
+      if (ended?.recordDeleted) setError(ended.text);
     };
     // Nothing can be proved behind a locked screen; leaving hides no button.
     if (AppState.currentState !== 'background') check();
@@ -85,9 +89,10 @@ export function EarlierInterruptedRequest({
     store
       .continueEarlierRequest(request)
       .catch(() => false)
-      .then(started => {
+      .then(async started => {
+        if (!started)
+          setError((await store.earlierRequestFailure(request)).text);
         setStarting(false);
-        if (!started) setError(store.earlierRequestFailure);
       });
   };
   const alone = message.role === 'user';
@@ -102,7 +107,9 @@ export function EarlierInterruptedRequest({
     : undefined;
   const reply = streaming ?? (answered ? render(bubble) : undefined);
   const offered = settled && ready && !answered;
-  const failure = settled ? (shown ? '' : session?.error) || error : '';
+  // The shown conversation may already say the same.
+  const own = answered || (shown && session.error === error) ? '' : error;
+  const failure = settled ? (shown ? '' : session?.error) || own : '';
   const below = (
     <>
       {reply ?? (alone ? null : render(message))}
