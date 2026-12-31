@@ -13,7 +13,7 @@ import {
 } from './readOverviewDailyReport';
 
 /** The records of the day as far as they are known. `dropped` means that the
- * card moved on before the answer, so nobody waits for it any more. */
+ * card moved on before the answer, so that read can no longer answer a press. */
 export type DailyRecordAnswer = DailyRecordPresence | 'dropped' | undefined;
 
 type Refusal = { saved: string | undefined; times: number };
@@ -35,7 +35,8 @@ function sameRefusalRead(a?: DailyRefusalRead, b?: DailyRefusalRead) {
 /** Decide a press only after the records of the day are known: an analysis of
  * a day without records never starts. An answer that could not be established
  * holds nothing back. The wait shows nothing, a second press joins it, and a
- * press whose screen was left in the meantime is forgotten. `refused` counts the
+ * screen departure retires only this read. A caller that owns an accepted action
+ * can resume it with a fresh read. `refused` counts the
  * presses that a day without records refused for the saved summary `saved`; it
  * is zero again once an analysis starts, another summary is shown or a
  * committed change confirms that this exact day now has records. */
@@ -111,6 +112,7 @@ export function useDailyAnalysisPress(
     alive: () => boolean,
     start: () => void,
     withhold?: () => void,
+    dropped?: () => void,
   ) => {
     if (waiting.current?.alive()) return;
     const version = recordVersion.current;
@@ -125,7 +127,7 @@ export function useDailyAnalysisPress(
           !sameRefusalRead(readOwner, live.current.read) ||
           !readOwner.current())
       )
-        return;
+        return dropped?.();
       if (records === 'none' || records === 'other-day') {
         const last = currentRefusal.current;
         updateRefusal({
@@ -141,7 +143,7 @@ export function useDailyAnalysisPress(
       } else if (records !== 'dropped') {
         updateRefusal({ saved, times: 0 });
         start();
-      }
+      } else dropped?.();
     };
     const answer = ask();
     if (!(answer instanceof Promise)) {
@@ -155,6 +157,7 @@ export function useDailyAnalysisPress(
       if (waiting.current !== pending) return;
       waiting.current = undefined;
       if (alive()) decide(records);
+      else dropped?.();
     };
     answer.then(settle, () => settle(undefined));
   };
