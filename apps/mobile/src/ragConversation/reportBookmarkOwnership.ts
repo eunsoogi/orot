@@ -22,7 +22,8 @@ export function captureReportBookmarkOwner(input: {
   readonly allowOwnSend?: boolean;
   readonly parkDisplay?: () => boolean;
   /** The person already sent the request. It needs its screen only at that
-   * moment: another screen, another app or a new draft does not end it. */
+   * moment: another screen, another app, a new draft or the next message does
+   * not end it. */
   readonly sent?: boolean;
   readonly onLost?: () => void;
 }) {
@@ -35,10 +36,29 @@ export function captureReportBookmarkOwner(input: {
   let invalidated = false;
   let started = false;
   const cleanups: Array<() => void> = [];
+  /** The conversation is still the stored one, also after the request ended. */
+  const stored = () => {
+    const now = store.savedReportLease(sessionId);
+    return Boolean(
+      captured && now?.id === captured.id && now.version === captured.version,
+    );
+  };
+  /** Takes the sent command out of the input, but never what the person has
+   * written there since. */
+  const clearCommand = () => {
+    const session = store
+      .getSnapshot()
+      .sessions.find(row => row.id === sessionId);
+    if (
+      original &&
+      session?.draft === original.draft &&
+      session.draftEditRevision === original.draftEditRevision
+    )
+      store.setDraft(sessionId, '');
+  };
   const stillCurrent = () => {
     const { activeId, sessions } = store.getSnapshot();
     const session = sessions.find(row => row.id === sessionId);
-    const now = store.savedReportLease(sessionId);
     return Boolean(
       original &&
       captured &&
@@ -47,22 +67,23 @@ export function captureReportBookmarkOwner(input: {
       (started ||
         input.allowDraftChanges ||
         session.draftEditRevision === original.draftEditRevision) &&
-      (input.allowDraftChanges ||
+      (started ||
+        input.allowDraftChanges ||
         input.allowOwnSend ||
         session.draft === original.draft) &&
-      now?.id === captured.id &&
-      now.version === captured.version &&
+      stored() &&
       !session.quarantined &&
       !session.restoring &&
       // Own preflight may suspend selection while preserving this exact admitted
       // display lease. A withheld display still retires it permanently.
       (!session.modelSelectionPending ||
-        (input.allowOwnSend &&
+        ((started || input.allowOwnSend) &&
           session.preparingSend &&
           session.modelSelectionKeepsDisplay)) &&
       !session.modelSelectionFailed &&
       !session.leaseRefreshRequired &&
-      (input.allowDraftChanges ||
+      (started ||
+        input.allowDraftChanges ||
         input.allowOwnSend ||
         (!session.busy && !session.preparingSend)) &&
       (started || onScreen()),
@@ -94,10 +115,11 @@ export function captureReportBookmarkOwner(input: {
     if (invalidated) unsubscribe();
     else cleanups.push(unsubscribe);
   };
-  if (!check()) return { current: check, close };
+  const owner = { current: check, stored, clearCommand, close };
+  if (!check()) return owner;
   started = input.sent === true;
   track(store.subscribe(check));
-  if (started) return { current: check, close };
+  if (started) return owner;
   track(route?.subscribe(check));
   track(
     current?.subscribeRoot?.(visible => {
@@ -114,5 +136,5 @@ export function captureReportBookmarkOwner(input: {
     else revoke();
   });
   track(() => appState.remove());
-  return { current: check, close };
+  return owner;
 }

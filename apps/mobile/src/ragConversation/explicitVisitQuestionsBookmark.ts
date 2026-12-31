@@ -63,14 +63,13 @@ export function handleExplicitVisitQuestionsBookmark(
     : undefined;
   const original =
     marker && lease && archivedVisitBookmarkOriginal(marker, lease);
-  const receipt = marker && displayedArchivedVisitBookmark(marker);
   const target =
     marker &&
     original &&
-    receipt &&
+    displayedArchivedVisitBookmark(marker) &&
     original.id === tail?.voiceTimelineOrder?.id &&
     original.createdAt === tail?.voiceTimelineOrder?.createdAt
-      ? { kind: 'archive' as const, marker, receipt }
+      ? { kind: 'archive' as const, marker }
       : artifactId && displayed
         ? { kind: 'live' as const, artifactId, displayed }
         : undefined;
@@ -109,23 +108,18 @@ export function handleExplicitVisitQuestionsBookmark(
   let retired = false;
   const current = () => {
     const now = store.getSnapshot().sessions.find(row => row.id === id);
-    const latest = now && visibleTail(now);
+    // The writer proves the exact stored original. Its card may leave the
+    // screen meanwhile, but a live one must not turn into other questions.
     if (
       !now ||
-      now.draft !== draft ||
-      now.busy ||
-      now.preparingSend ||
-      store.photoDrafts.get(id).status !== 'empty' ||
       !capture.current() ||
-      !latest ||
-      latest.id !== tail.id ||
-      (target.kind === 'archive'
-        ? !latest.savedHistoryDisplayOnly ||
-          latest.archivedVisitBookmark !== target.marker ||
-          displayedArchivedVisitBookmark(target.marker) !== target.receipt
-        : latest.savedHistoryDisplayOnly ||
-          latest.retainedTurnId !== target.artifactId ||
-          displayedVisitQuestionsBookmarkTarget(latest) !== target.displayed)
+      (target.kind === 'live' &&
+        currentConversationMessages(now).some(
+          row =>
+            row.retainedTurnId === target.artifactId &&
+            (row.id !== tail.id ||
+              displayedVisitQuestionsBookmarkTarget(row) !== target.displayed),
+        ))
     )
       retired = true;
     // A replaced artifact cannot revive even if the same content reappears.
@@ -148,8 +142,9 @@ export function handleExplicitVisitQuestionsBookmark(
           current,
         });
       }
-      if (!current()) return;
-      if (saved) store.setDraft(id, '');
+      // A committed link gets its line whatever has changed since.
+      if (saved ? !capture.stored() : !current()) return;
+      if (saved) capture.clearCommand();
       // The save is settled, so a line that fails to write never denies it.
       await told(saved).catch(() => undefined);
     } catch {

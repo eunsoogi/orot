@@ -75,15 +75,6 @@ function candidates(session: NonNullable<ReturnType<typeof savableSession>>) {
   return [...targets.values()];
 }
 
-function matchesAdjacentReport(
-  expected: { readonly artifactId: string; readonly kind?: 'daily-report' },
-  actual: ReturnType<typeof latestReportArtifact>,
-) {
-  return (
-    actual?.artifactId === expected.artifactId && actual?.kind === expected.kind
-  );
-}
-
 /** Only an explicit, whole-message, local command is handled; never ask a model to find a bookmark.
  * The app saves the link itself whichever model is selected, so nothing is sent for the command. */
 export function handleExplicitDailyReportBookmark(
@@ -92,8 +83,7 @@ export function handleExplicitDailyReportBookmark(
   const { store, id } = owner;
   const draftOwner = store.getSnapshot().sessions.find(row => row.id === id);
   if (!draftOwner) return false;
-  const originalDraft = draftOwner.draft;
-  const command = explicitReportBookmarkCommand(originalDraft);
+  const command = explicitReportBookmarkCommand(draftOwner.draft);
   if (!command) return false;
   const { namedDaily } = command;
   if (store.photoDrafts.get(id).status !== 'empty') return false;
@@ -117,35 +107,10 @@ export function handleExplicitDailyReportBookmark(
   const save = async (target: {
     readonly artifactId: string;
     readonly kind?: 'daily-report' | 'conversation-possibility';
-    readonly runId?: string;
   }) => {
-    const current = () => {
-      const active = savableSession(owner);
-      const now = store.savedReportLease(id);
-      return Boolean(
-        capture.current() &&
-        lease &&
-        now?.id === lease.id &&
-        now.version === lease.version &&
-        active &&
-        !active.busy &&
-        !active.preparingSend &&
-        active.draft === originalDraft &&
-        (target.runId
-          ? candidates(active).some(
-              row =>
-                row.runId === target.runId &&
-                row.artifactId === target.artifactId,
-            )
-          : target.kind === 'conversation-possibility'
-            ? latestConversationPossibilityArtifact(store, id) ===
-              target.artifactId
-            : matchesAdjacentReport(
-                { artifactId: target.artifactId, kind: target.kind },
-                latestReportArtifact(store, id),
-              )),
-      );
-    };
+    // The command chose this report when it was sent, and the writer proves the
+    // stored original. What the person writes or attaches next changes neither.
+    const { current } = capture;
     const told = (saved = false) =>
       tellReportBookmark(
         target.kind === 'conversation-possibility'
@@ -184,8 +149,9 @@ export function handleExplicitDailyReportBookmark(
           : target.kind === 'conversation-possibility'
             ? await bookmarks.bookmarkConversationPossibility(parameters)
             : await bookmarks.bookmarkHealthSummary(parameters);
-      if (!current()) return;
-      if (saved) store.setDraft(id, '');
+      // A committed link gets its line whatever has changed since.
+      if (saved ? !capture.stored() : !current()) return;
+      if (saved) capture.clearCommand();
       // The save is settled, so a line that fails to write never denies it.
       await told(saved).catch(() => undefined);
     } catch {

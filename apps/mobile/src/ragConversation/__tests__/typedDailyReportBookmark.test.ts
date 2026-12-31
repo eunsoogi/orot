@@ -14,12 +14,12 @@ jest.mock('../conversationExecutionNative', () => ({
 }));
 
 test.each([
-  ['stays', 1],
-  ['leaves the app and returns', 1],
-  ['changes the draft at once', 0],
+  'stays',
+  'leaves the app and returns',
+  'changes the draft at once',
 ] as const)(
   'a typed command saves a Daily Summary link at once when the person %s',
-  async (moment, saves) => {
+  async moment => {
     const before = AppState.currentState;
     const phases = new Set<(state: AppStateStatus) => void>();
     const listen = jest
@@ -70,11 +70,11 @@ test.each([
           enter(state);
       if (moment.includes('draft')) store.setDraft(id, 'Something else.');
       await new Promise<void>(resolve => setImmediate(() => resolve()));
-      expect(save).toHaveBeenCalledTimes(saves);
-      // Only a finished save clears the typed command and reports success.
+      expect(save).toHaveBeenCalledTimes(1);
+      // The save clears the typed command, never what was written after it.
       const { draft } = actual().sessions.find(row => row.id === id)!;
-      expect(draft === '').toBe(saves === 1);
-      expect(told).toHaveBeenCalledTimes(saves);
+      expect(draft).toBe(moment.includes('draft') ? 'Something else.' : '');
+      expect(told).toHaveBeenCalledTimes(1);
       expect(alert).not.toHaveBeenCalled();
     } finally {
       store.dispose();
