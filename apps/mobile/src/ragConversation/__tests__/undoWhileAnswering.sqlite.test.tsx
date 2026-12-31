@@ -9,6 +9,11 @@ import {
 } from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { exerciseDisplayTransitions } from '../../../test-support/displayTransitions';
 import { conversationChangeUndoMs } from '../../storage/conversationChangeExpiry';
+import {
+  conversationChangeFixture,
+  forget,
+  save,
+} from '../../storage/testSupport/conversationChangeFixture';
 import { shownChangeLines } from '../testSupport/shownChangeLines';
 import { settle } from '../testSupport/leaveWhileRemembering';
 import { tellInApp } from '../testSupport/tellInApp';
@@ -152,3 +157,32 @@ test('a line drawn again after seven days offers no undo', async () => {
     await f.close();
   }
 });
+
+test.each([
+  ['no messages', false],
+  ['messages', true],
+])(
+  'a line drawn again after a conversation with %s offers no undo once its time is over',
+  async (_, filled) => {
+    const f = await conversationChangeFixture();
+    try {
+      await f.say(medicine, [save(medicine, medicine)]);
+      const { requestId } = await f.say(forgetting, [forget('혈압약')]);
+      const other = await f.say(allergy, [save(allergy, allergy)], {
+        sessionId: 'other',
+      });
+      const shown = await shownChangeLines(f.database, [requestId]);
+      expect(shown.lines()[0]).toContain(medicine);
+      const later = Date.now() + conversationChangeUndoMs + 1;
+      jest.spyOn(Date, 'now').mockReturnValue(later);
+      await shown.show(filled ? [other.requestId] : []);
+      expect(shown.lines()).toHaveLength(filled ? 1 : 0);
+      await shown.show([requestId]);
+      expect(shown.lines()).toEqual(['기억을 삭제했어요']);
+      await shown.close();
+    } finally {
+      jest.restoreAllMocks();
+      f.close();
+    }
+  },
+);

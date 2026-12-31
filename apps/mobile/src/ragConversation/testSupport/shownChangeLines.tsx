@@ -28,18 +28,24 @@ export async function shownChangeLines(
   jest
     .spyOn(secureDatabase, 'openLocalAgentMemoryDatabase')
     .mockResolvedValue(database);
-  const view = await render(
-    <ConversationChangesProvider requestIds={requestIds}>
-      {requestIds.map(id => (
+  const answers = (ids: readonly string[]) => (
+    <ConversationChangesProvider requestIds={ids}>
+      {ids.map(id => (
         <ConversationChangeRows key={id} requestId={id} />
       ))}
-    </ConversationChangesProvider>,
+    </ConversationChangesProvider>
   );
+  const view = await render(answers(requestIds));
   await settle();
   return {
     lines: shownLines,
     async press(name: string) {
       await fireEvent.press(view.getByRole('button', { name }));
+      await settle();
+    },
+    /** The person opens another conversation, with these answers. */
+    async show(ids: readonly string[]) {
+      await view.rerender(answers(ids));
       await settle();
     },
     close: () => view.unmount(),
