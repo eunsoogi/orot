@@ -143,6 +143,23 @@ test.each(retirements)(
   },
 );
 
+test('leaving the app while a photo is read still publishes the answer', async () => {
+  const f = await openPhotoAnalysis();
+  try {
+    await f.approve();
+    await f.add('1', [firstJPEG]);
+    f.read.mockImplementationOnce(async () => {
+      f.state.phase('background');
+      return [firstJPEG];
+    });
+    expect(await f.run()).toBe(true);
+    expect(f.photo.startPhotoResponse).toHaveBeenCalledTimes(1);
+    expect(f.publish).toHaveBeenCalledTimes(1);
+  } finally {
+    f.close();
+  }
+});
+
 test('account invalidation inside the adapter closes the final gap before native admission', async () => {
   const f = await openPhotoAnalysis({
     onSubscribe: () => {

@@ -89,7 +89,6 @@ test('the current report tool returns the visible saved report within the existi
       overviewDailyReport: f.services.dailyReport,
       preparationOwner: { operationRunId: 'owned', signal },
       captureOverviewDailyReportProtection: () => ({
-        isActive: () => true,
         protectedDataAvailable: async () => true,
       }),
     }).tools.find(candidate => candidate.id === 'local-generated-artifacts')!;

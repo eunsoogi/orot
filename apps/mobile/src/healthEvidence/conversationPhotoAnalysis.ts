@@ -63,16 +63,13 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
   const kind = newPhotoAnalysisKind(target);
   if (!kind || signal.aborted || !isCurrent()) return false;
   const protection = createNativeProtectedDataWitness();
-  if (!protection?.isForeground()) return false;
+  if (!protection) return false;
   const collected = collectConversationImages(input.budget);
   const controller = new AbortController();
   const stop = () => controller.abort();
   const stops: (() => void)[] = [];
   const current = () =>
-    !signal.aborted &&
-    !controller.signal.aborted &&
-    isCurrent() &&
-    protection.isForeground();
+    !signal.aborted && !controller.signal.aborted && isCurrent();
   const protectedNow = async () =>
     current() && (await protection.confirmAvailable()) && current();
   signal.addEventListener('abort', stop, { once: true });

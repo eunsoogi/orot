@@ -2,7 +2,6 @@ import { createComposerOverviewPossibilityReceipt } from './composerOverviewPoss
 import { createComposerPreparedVisitReceipt } from './composerPreparedVisitReceipt';
 import { archivedConversationAnswerTarget } from './archivedConversationAnswerTarget';
 import { stageDailyReportMemory } from './conversationDailyReportMemoryJobs';
-import { AppState } from 'react-native';
 import type { createConversationTurnActivity } from './conversationTurnActivity';
 import type { createConversationTurnRetention } from './conversationTurnRetention';
 import type { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
@@ -84,7 +83,6 @@ export function liveConversationObservers(
         current() &&
         !controller.signal.aborted &&
         ownsReportSelection() &&
-        AppState.currentState === 'active' &&
         Boolean(
           visible &&
           !visible.quarantined &&
@@ -141,7 +139,6 @@ export function liveConversationObservers(
                     jobCurrent() &&
                     ownsReportSelection() &&
                     !controller.signal.aborted &&
-                    AppState.currentState === 'active' &&
                     !!visible &&
                     !visible.quarantined &&
                     !visible.leaseRefreshRequired &&
