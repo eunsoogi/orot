@@ -29,7 +29,7 @@ case "$lane" in
       [[ -n "$planned" ]] || exit 1
       selected=()
       while IFS= read -r test_path; do selected+=("$test_path"); done <<<"$planned"
-      command=(pnpm --filter @orot/mobile test:unit --json "--outputFile=$PWD/$raw_jest_json" --runTestsByPath "${selected[@]}")
+      command=(pnpm --filter @orot/mobile test:unit "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json" --runTestsByPath "${selected[@]}")
     else
       command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/5" "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json")
     fi
