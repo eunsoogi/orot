@@ -27,6 +27,27 @@ const all = [allergy, medicine, milk].sort();
 const states = (lines: Awaited<ReturnType<Fixture['lines']>>) =>
   lines.map(({ action, state }) => `${action} ${state}`);
 
+test.each(['kept', 'deleted'])(
+  'the changes of a stored answer follow its conversation: %s',
+  async conversation => {
+    const fact = '천식이 있어요.';
+    const question = `저는 ${fact}`;
+    // The answer is stored, and its change is not carried out yet.
+    const { requestId } = await f.say(question);
+    if (conversation === 'deleted') await f.storage.deleteSession('session');
+    const before = await f.memories();
+    await applyConversationChanges(
+      f.database,
+      { requestId, sessionId: 'session', question },
+      [save(fact, question)],
+    ).catch(() => undefined);
+    expect(await f.memories()).toEqual(
+      conversation === 'kept' ? [...before, fact].sort() : before,
+    );
+    expect(before).not.toContain(fact);
+  },
+);
+
 test.each([
   ['a named item', '메트포르민 얘기는 잊어줘.'],
   ['a politely named item', '메트포르민 기억 좀 지워 줄래?'],
