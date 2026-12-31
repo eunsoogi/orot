@@ -2,7 +2,7 @@ import { bindPreparedTemplateOpening } from './bindPreparedTemplateOpening';
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
 import { namesStoredOriginal } from '../../conversationTools/generatedSaveRequest';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
-import { refusesToKeep } from '../../memory/conversationChangeText';
+import { refusesToKeep } from '../../memory/statementMeaning';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
 import { proposeOwnedComposerFeature } from './resolveComposerHealthPattern';
 import { createConversationDailyReport } from './conversationDailyReport';

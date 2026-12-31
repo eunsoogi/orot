@@ -4,11 +4,66 @@ import {
   conversationChangeFixture,
   forget,
 } from '../../storage/testSupport/conversationChangeFixture';
+import { markMealDeleted } from '@orot/storage';
+import {
+  addMeal,
+  localTime,
+} from '../../storage/testSupport/conversationRecords';
 import { createDietRepository } from '../dietRepository';
 import { mealIdsFor } from '../dietRegistration';
 import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
 
 const week = { from: '2026-12-07', to: '2026-12-13' };
+
+test.each([
+  ['its time is over', 'answer'],
+  ['the conversation is deleted', 'delete'],
+])('a removed meal leaves the database when %s', async (_, how) => {
+  const f = await conversationChangeFixture();
+  try {
+    const removed = await addMeal(
+      f.database,
+      ['김치찌개'],
+      localTime(-1, 12).at,
+    );
+    const kept = await addMeal(
+      f.database,
+      ['비빔밥'],
+      localTime(-1, 18).at,
+      'b',
+    );
+    // The person removed this one by hand, and its undo bar is still open.
+    const byHand = await addMeal(
+      f.database,
+      ['국수'],
+      localTime(-1, 8).at,
+      'c',
+    );
+    await markMealDeleted(f.database, byHand, new Date().toISOString());
+    const stored = async () =>
+      (
+        await f.database.execute(
+          'SELECT id, (SELECT count(*) FROM meal_photos p WHERE p.meal_id = m.id) AS photos FROM meal_entries m ORDER BY id',
+        )
+      ).rows.map(({ id, photos }) => `${String(id)} ${String(photos)}`);
+    await f.say('김치찌개 기록 지워 줘.', [forget('김치찌개', 'record')]);
+    expect(await stored()).toEqual([
+      `${removed} 1`,
+      `${kept} 1`,
+      `${byHand} 1`,
+    ]);
+    if (how === 'delete') await f.storage.deleteSession('session');
+    else {
+      const over = Date.now() + conversationChangeUndoMs + 1;
+      jest.spyOn(Date, 'now').mockReturnValue(over);
+      await f.say('안녕하세요.', [], { sessionId: 'elsewhere' });
+    }
+    expect(await stored()).toEqual([`${kept} 1`, `${byHand} 1`]);
+  } finally {
+    jest.restoreAllMocks();
+    f.close();
+  }
+});
 
 test('a meal that a conversation removed keeps its rows and photo while it can come back', async () => {
   const f = await conversationChangeFixture();

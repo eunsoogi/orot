@@ -154,7 +154,7 @@ test('a fact that is stored already gives no second memory and no line', async (
     save('당뇨가 있어요.', '저는 당뇨가 있어요'),
   ]);
   expect(again.lines).toEqual([]);
-  await f.say('과거 기록이에요: 저는 천식이 있어요.', [
+  await f.say('과거 기록이에요. 저는 천식이 있어요.', [
     save('천식이 있어요.', '저는 천식이 있어요', 'record'),
   ]);
   const held = await f.say('저는 천식이 있어요.', [

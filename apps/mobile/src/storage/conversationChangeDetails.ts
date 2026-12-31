@@ -15,7 +15,7 @@ import {
   removeMenuItem,
   renameMenuItem,
 } from '../diet/mealEdits';
-import { compact, content } from '../memory/conversationChangeText';
+import { compact, wordsOf, wordsSaid } from '../memory/statementWords';
 import { saysDate, saysTime, splitTime } from '../memory/saidTime';
 
 /** What a model proposes for an appointment or a meal, and the message of the
@@ -24,18 +24,13 @@ export type AskedDetails = { readonly text: string; readonly said: string };
 
 const unsaid = () => new Error('The person did not say this.');
 
-/** Words that only repeat what the item was, or say what the person said. */
+/** Each word is one that the item had or one that the person said, as a whole
+ * word, and at least one is new. */
 function requireSaid(words: string, said: string, previous: string) {
-  const own = content(words);
-  const all = compact(said);
-  if (
-    !own.every(
-      word => all.includes(word) || compact(previous).includes(word),
-    ) ||
-    !(own.length
-      ? own.some(word => all.includes(word))
-      : all.includes(compact(words)))
-  )
+  const own = wordsOf(words);
+  const now = wordsSaid(wordsOf(said), own);
+  const before = wordsSaid(wordsOf(previous), own);
+  if (!now.size || !own.every((_, at) => now.has(at) || before.has(at)))
     throw unsaid();
   return words;
 }
@@ -147,7 +142,8 @@ export function correctedMeal(
   const added = names
     .filter(name => !old.some(other => same(name, other)))
     .map(name => requireSaid(name, said, ''));
-  const says = (name: string) => compact(said).includes(compact(name));
+  const says = (name: string) =>
+    wordsSaid(wordsOf(said), wordsOf(name)).size === wordsOf(name).length;
   // A model may list only what changes. A dish that nobody spoke of stays when
   // the person named another one or only added to the meal.
   const partly = adds.test(said) || old.some(says);

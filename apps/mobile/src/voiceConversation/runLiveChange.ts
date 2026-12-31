@@ -6,9 +6,9 @@ import {
 import { asksToRemember } from '../manualHistory/asksToRemember';
 import {
   proposedConversationChange,
-  refusesToKeep,
   type ConversationChangeTarget,
 } from '../memory/conversationChangeText';
+import { refusesToKeep } from '../memory/statementMeaning';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { admitConversationSave, callRequestId } from './liveSaveAdmission';
 import { runLiveSaveAction } from './runLiveSaveAction';

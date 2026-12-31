@@ -104,6 +104,12 @@ describe('an appointment', () => {
     ['a time', '병원 예약을 오후 3시로 바꿔 줘.', localTime(3, 16).written],
     ['a day', '병원 예약을 내일로 옮겨 줘.', localTime(2, 10).written],
     ['a place', '병원 예약 이름을 고쳐 줘.', '한강내과'],
+    ['this place', '병원 예약 이름을 한강내과로 고쳐 줘.', '한강치과'],
+    [
+      'a week that far away',
+      '병원 예약을 다음 주 화요일로 바꿔 줘.',
+      localTime(((9 - new Date().getDay()) % 7) + 35, 10).written,
+    ],
   ])(
     'keeps its own when the person did not say %s',
     async (_, message, text) => {
@@ -165,8 +171,13 @@ describe('a meal', () => {
   });
 
   test('keeps its dishes when the person did not say the new one', async () => {
-    const { lines } = await ask('김치찌개 고쳐 줘.', '비빔밥');
-    expect(lines).toMatchObject([{ action: 'change', state: 'failed' }]);
+    for (const [asked, dish] of [
+      ['김치찌개 고쳐 줘.', '비빔밥'],
+      ['김치찌개를 된장찌개로 고쳐 줘.', '된장국'],
+    ]) {
+      const { lines } = await ask(asked, dish);
+      expect(lines).toMatchObject([{ action: 'change', state: 'failed' }]);
+    }
     expect(await dishes(id)).toEqual(['김치찌개 300', '밥 300']);
   });
 });

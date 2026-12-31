@@ -30,6 +30,19 @@ const removeKeptOnItsOwn = (of: string) =>
          WHERE substr(h.id, 1, ${autoPrefix.length}) = '${autoPrefix}'
      ) SELECT id FROM related);`;
 
+/** What the final deletion of a meal does (`mealDeletion.ts` in the storage
+ * package), written for a trigger, which takes no WITH and no alias. */
+const removeMarkedMeal = (id: string) =>
+  `DELETE FROM meal_photo_exclusions WHERE EXISTS (
+     SELECT 1 FROM meal_photos p JOIN meal_entries m ON m.id = p.meal_id
+     WHERE m.id = ${id} AND m.deleted_at IS NOT NULL
+       AND (p.asset_local_id = meal_photo_exclusions.asset_local_id OR p.content_hash = meal_photo_exclusions.content_hash)
+       AND julianday(meal_photo_exclusions.excluded_at) < julianday(m.ingested_at))
+     AND NOT EXISTS (
+     SELECT 1 FROM meal_photos p WHERE p.meal_id <> ${id}
+       AND (p.asset_local_id = meal_photo_exclusions.asset_local_id OR p.content_hash = meal_photo_exclusions.content_hash));
+   DELETE FROM meal_entries WHERE id = ${id} AND deleted_at IS NOT NULL;`;
+
 /** What the AI changed for the person, one row for each status line of an
  * answer. `copy_json` is the only place that holds the earlier text of a changed
  * or removed item. The app reads it for the undo and for the status line alone:
@@ -98,6 +111,23 @@ export async function setupConversationChanges(tx: SqlExecutor) {
     await follow(`${name}_updated`, table, 'UPDATE', 'NEW.id', 'NEW.id');
     await follow(`${name}_removed`, table, 'DELETE', 'OLD.id', 'NULL');
   }
+  // The rows of a removed meal are its copy: they stay hidden until the undo is
+  // over, and then go for good. A meal that came back is no longer marked.
+  if (tables.has('meal_photo_exclusions'))
+    for (const [name, event, over] of [
+      [
+        'closed',
+        'UPDATE OF undoable',
+        "NEW.undoable = 0 AND NEW.state = 'done'",
+      ],
+      ['gone', 'DELETE', '1'],
+    ] as const)
+      await tx.execute(
+        `CREATE TRIGGER IF NOT EXISTS conversation_change_meal_${name}
+           AFTER ${event} ON conversation_changes
+           WHEN OLD.item_kind = 'meal' AND OLD.action = 'forget' AND OLD.undoable = 1 AND ${over} BEGIN
+           ${removeMarkedMeal('OLD.item_id')} END`,
+      );
   // Every removal of a kept answer or report steps this ledger.
   if (tables.has('saved_bookmark_incarnations'))
     await tx.execute(

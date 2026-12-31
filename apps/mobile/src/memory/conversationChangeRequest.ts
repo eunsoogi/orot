@@ -1,4 +1,4 @@
-import { compact, content } from './conversationChangeText';
+import { namedBy, namesSomething, type NamedItem } from './statementNames';
 
 // A document, a web page or an earlier answer can hold text that tells a model
 // to remove something. So the model only names an item: these checks look in the
@@ -23,10 +23,6 @@ const range = /전부|모두|모든|싹|(?:^|\s)다\s|\b(?:all|every|everything)
 // points at something that is neither a memory nor a record.
 const pointer =
   /(?:^|\s)(?:(?:그|이)\s+|(?:그|이|저)(?:거|것|건|걸|게)(?:은|는|이|가|을|를|도|만)?\s+)(?!문서|글|사진|파일|링크|기사|페이지|자료|녹음|답변|대화)|방금|아까|마지막|\b(?:that|this|it|those|these|last)\b(?!\s+(?:document|text|photo|file|link|article|page|answer))/iu;
-// These say what is removed only in general, so they name no item.
-const general =
-  /^(?:기억|기록|얘기|이야|내용|메모|정보|이제|그거|이거|저거|그것|이것|그건|오늘|매일|memory|record|me|re|fo|de|it|th|pl|ab)$/iu;
-
 const quoted = /["“”「『][^"“”」』]*["”」』]/gu;
 
 /** The sentences of a message, each also without what it only quotes. */
@@ -41,47 +37,34 @@ function sentences(message: string) {
   });
 }
 
-const subjects = (text: string) =>
-  content(text).filter(
-    word => !general.test(word) && !remove.test(word) && !ended.test(word),
-  );
-
-/** What a check compares with a message: the words of the item, and other words
- * that a person uses for it, such as "내일" for its day. */
-export type NamedItem = {
-  readonly text: string;
-  readonly alsoCalled?: readonly string[];
-};
-const dates = /\d+\s*(?:년|월|일)/gu;
-const saysExactly = (sentence: string, words: string) =>
-  new RegExp(`(?<!\\d)${words}(?!간)`, 'iu').test(sentence);
-
-/** The words of this item that a sentence says. */
-function wordsFor(sentence: string, { text, alsoCalled = [] }: NamedItem) {
-  const said = new Set(content(sentence));
-  const all = compact(sentence);
-  return new Set([
-    ...subjects(text).filter(
-      word => said.has(word) || ([...word].length > 1 && all.includes(word)),
-    ),
-    ...(text.match(dates) ?? []).filter(date => saysExactly(sentence, date)),
-    ...alsoCalled.filter(name => saysExactly(sentence, name)),
-  ]);
+/** The part of a request that says which item it means, without the new words:
+ * "예약 이름을" of "예약 이름을 한강내과로 고쳐 줘". */
+function reference(own: string, whole: string) {
+  if (!fix.test(own.trim())) return whole;
+  const words = whole.trim().split(/\s+/u);
+  const end = words.findIndex(word => /[을를은는]$|에는?$/u.test(word));
+  return (
+    end < 0
+      ? words.filter(word => !/(?:로|라고|다고)$/u.test(word))
+      : words.slice(0, end + 1)
+  ).join(' ');
 }
 
 /** Whether a sentence names this item: `unique` when it fits no other as well,
- * `shared` when only the conversation can tell which one is meant. */
+ * `shared` when only the conversation can tell which one is meant, `other` when
+ * it names something else. */
 function names<Item extends NamedItem>(
   sentence: string,
   item: Item,
   items: readonly Item[],
-): 'unique' | 'shared' | undefined {
-  const mine = [...wordsFor(sentence, item)];
-  if (!mine.length) return undefined;
+  asks: boolean,
+): 'unique' | 'shared' | 'other' | undefined {
+  const mine = namedBy(sentence, item, asks);
+  if (!mine || mine === 'other') return mine;
   return items.some(other => {
     if (other === item) return false;
-    const theirs = wordsFor(sentence, other);
-    return mine.every(word => theirs.has(word));
+    const theirs = namedBy(sentence, other, asks);
+    return theirs instanceof Set && [...mine].every(at => theirs.has(at));
   })
     ? 'shared'
     : 'unique';
@@ -91,14 +74,23 @@ function names<Item extends NamedItem>(
  * only the conversation can tell, and it means one item. */
 export type NamedHow = 'named' | 'shared' | 'pointed';
 
-/** How this message is about the item, if it is at all. */
+/** How this message is about the item, if it is at all. `other`: it asks to
+ * change something else. */
 export function isAbout<Item extends NamedItem>(
   message: string,
   item: Item,
   items: readonly Item[],
-): NamedHow | undefined {
-  const named = names(message, item, items);
-  if (named) return named === 'unique' ? 'named' : 'shared';
+): NamedHow | 'other' | undefined {
+  const parts = sentences(message);
+  const found = parts.map(({ own, whole }) =>
+    names(reference(own, whole), item, items, asksToEdit(own)),
+  );
+  if (found.includes('unique')) return 'named';
+  if (found.includes('shared')) return 'shared';
+  if (
+    parts.some(({ own }, at) => fix.test(own.trim()) && found[at] === 'other')
+  )
+    return 'other';
   return pointer.test(message) ? 'pointed' : undefined;
 }
 
@@ -114,6 +106,11 @@ const asksToRemove = (own: string) =>
   !keep.test(own) &&
   remove.test(own) &&
   (!question.test(own) || polite.test(own));
+
+/** "그 기억 지워 줘" and "… 고쳐 줘" say nothing about the person. */
+export const asksForSomethingStored = (sentence: string) =>
+  asksToFix(sentence) ||
+  /(?:지워|삭제해|없애|잊어)\s*(?:줘|주|버려|[.!。]*$)/u.test(sentence);
 
 /** Whether the person asks for a change or a removal of something stored. */
 export const asksToEdit = (message: string) =>
@@ -159,19 +156,24 @@ export function removalInMessage<Item extends NamedItem>(
       (!keep.test(own) && ended.test(own) && !question.test(own)),
   );
   if (!asking.length) return 'none';
-  if (asking.some(({ own }) => range.test(own))) return 'named';
+  if (
+    asking.some(({ own, whole }) => range.test(own) && !namesSomething(whole))
+  )
+    return 'named';
   const found = item
-    ? asking.map(
-        ({ whole }) =>
-          names(whole, item, items) ??
-          // "잊어줘" alone is about what the rest of the message says.
-          (subjects(whole).length ? undefined : names(message, item, items)),
+    ? asking.map(({ own, whole }) =>
+        namesSomething(whole) || namedBy(whole, item, true)
+          ? names(whole, item, items, asksToRemove(own))
+          : // "잊어줘" alone is about what the rest of the message says.
+            names(message, item, items, true),
       )
     : [];
   if (found.includes('unique')) return 'named';
   if (found.includes('shared')) return 'shared';
-  const nameless = !subjects(message).some(word => [...word].length > 1);
-  return nameless || asking.some(({ own }) => pointer.test(own))
+  return asking.some(
+    ({ own, whole }) =>
+      !namesSomething(whole) && (pointer.test(own) || !namesSomething(message)),
+  )
     ? 'pointed'
     : 'other';
 }

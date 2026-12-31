@@ -111,6 +111,20 @@ describe.each([
     expect((await f.savedNotes()).sort()).toEqual([note, other].sort());
   });
 
+  test('a wrong sentence or name of the model changes no health fact', async () => {
+    await open(provider, spoken);
+    const said = '저는 고혈압은 있는데 당뇨는 없어요.';
+    await tell(said, () => [savedWords('당뇨', '당뇨가 있어요.')]);
+    expect(f.lines()).toEqual(['기억에 저장했어요 | 보기 | 실행 취소']);
+    const all = [note, other, said].sort();
+    expect((await f.savedNotes()).sort()).toEqual(all);
+    await tell('저혈압 기억 지워 줘.', () => [
+      entry({ item: 'memory', target: '고혈압' }),
+    ]);
+    expect(f.lines().at(-1)).toBe(unclear);
+    expect((await f.savedNotes()).sort()).toEqual(all);
+  });
+
   test('a question about which one is an ordinary answer', async () => {
     const question = '꽃가루 알레르기와 산책 중 어느 기록을 지울까요?';
     await open(provider, spoken, { reply: question });

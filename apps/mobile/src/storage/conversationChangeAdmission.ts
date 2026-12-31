@@ -10,12 +10,12 @@ import {
   type NamedHow,
 } from '../memory/conversationChangeRequest';
 import {
-  factKey,
   matchTarget,
   textToKeep,
   type ProposedConversationChange,
 } from '../memory/conversationChangeText';
 import { noteSubject } from '../memory/noteSubject';
+import { saysTheSame } from '../memory/statementMeaning';
 import {
   listConversationChangeItems,
   type ConversationChangeItem,
@@ -63,6 +63,10 @@ async function removedHere(
   return matchTarget(removed, change.target) !== undefined;
 }
 
+/** A request that only says to change something means the item it points at. */
+const toItem = (how: ReturnType<typeof isAbout>): NamedHow =>
+  how && how !== 'other' ? how : 'pointed';
+
 /** Decides about one proposal with what is stored now. */
 export async function admitConversationChange(
   tx: SqlExecutor,
@@ -87,13 +91,8 @@ export async function admitConversationChange(
     if (asked === 'none') return { status: 'nothing' };
     if (!item && found !== 'several' && (await removedHere(tx, source, change)))
       return { status: 'nothing' };
-    if (!item)
-      return {
-        status: 'refused',
-        unclear: found === 'several' || asked === 'pointed',
-      };
-    if (asked === 'other') return { status: 'refused' };
-    if (!(await settled(asked, item)))
+    // Nothing fits, or the person named something else.
+    if (!item || asked === 'other' || !(await settled(asked, item)))
       return { status: 'refused', unclear: true };
     return {
       status: 'admitted',
@@ -111,15 +110,19 @@ export async function admitConversationChange(
   // A changed fact that nothing holds yet is a new one.
   if (!found && !automaticAllowed) return { status: 'nothing' };
   const from = change.from?.trim() ?? '';
+  // The request itself names something that this item is not.
+  if (fixes && found && isAbout(source.question, found, items) === 'other')
+    return { status: 'refused', unclear: true };
   for (const origin of await findChangeOrigins(tx, source, from)) {
     // Words that are not about the item leave it alone and are a fact of their
     // own. Earlier words change something only when this message asks for it.
+    const about = found && isAbout(origin.question, found, items);
     const how =
-      found &&
-      (isAbout(origin.question, found, items) ??
-        (fixes
-          ? (isAbout(source.question, found, items) ?? 'pointed')
-          : undefined));
+      about && about !== 'other'
+        ? about
+        : found && fixes
+          ? toItem(isAbout(source.question, found, items))
+          : undefined;
     const target = how && found;
     if (
       target &&
@@ -152,14 +155,13 @@ export async function admitConversationChange(
       target?.text,
     );
     if (!text) continue;
-    const key = factKey(text);
-    if (target && key === factKey(target.text)) return { status: 'nothing' };
+    if (target && saysTheSame(text, target.text)) return { status: 'nothing' };
     const others =
       change.item === 'memory'
         ? [...items, ...(await listConversationChangeItems(tx, 'record'))]
         : items;
     // A fact that is stored already gives no second item and no status line.
-    if (others.some(item => item !== target && factKey(item.text) === key))
+    if (others.some(item => item !== target && saysTheSame(item.text, text)))
       return target
         ? { status: 'admitted', action: 'forget', target, text: '', origin }
         : { status: 'nothing' };

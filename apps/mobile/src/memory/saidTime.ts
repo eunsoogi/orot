@@ -46,6 +46,36 @@ const minuteOf = (time: string) => {
   return hour * 60 + minute;
 };
 
+const mondayOf = (at: number) =>
+  at - ((new Date(at * day * 60_000).getUTCDay() + 6) % 7);
+
+/** Whether a weekday that the person said can be this day: in the week that they
+ * name, or else close to today or to the day that is moved. */
+function inSaidWeek(
+  message: string,
+  next: number,
+  before: number,
+  now: number,
+) {
+  const weeks = [
+    ...(/다다음\s*주/u.test(message)
+      ? [2]
+      : /다음\s*주|\bnext week\b/iu.test(message)
+        ? [1]
+        : []),
+    ...(/이번\s*주|금주|\bthis week\b/iu.test(message) ? [0] : []),
+    ...(/지난\s*주|저번\s*주|\blast week\b/iu.test(message) ? [-1] : []),
+    ...amounts(message, '주(?=일?\\s*(?:뒤|후))'),
+    ...amounts(message, '주(?=일?\\s*전)').map(weeksAgo => -weeksAgo),
+  ];
+  if (weeks.length)
+    return weeks.some(week => mondayOf(next) - mondayOf(now) === week * 7);
+  return (
+    Math.abs(next - now) <= (/다음|\bnext\b/iu.test(message) ? 14 : 7) ||
+    mondayOf(next) === mondayOf(before)
+  );
+}
+
 /** The app cannot let a model invent a date. Whether the person said this one:
  * its number, its weekday, "내일", or how far it moves. */
 export function saysDate(
@@ -61,10 +91,14 @@ export function saysDate(
   )
     return true;
   const weekday = new Date(`${next}T00:00:00Z`).getUTCDay();
-  if (weekdays[weekday]!.test(message)) return true;
+  if (
+    weekdays[weekday]!.test(message) &&
+    inSaidWeek(message, dayNumber(next), dayNumber(previous), dayNumber(today))
+  )
+    return true;
   if (
     new RegExp(
-      `(?<![\\d:])0?${date}(?!\\d|\\s*(?:시|분|월|년|:|am|pm))`,
+      `(?<![\\d:])0?${date}(?!\\d|\\s*(?:시|분|월|년|주|:|am|pm)|일\\s*(?:뒤|후|전))`,
       'iu',
     ).test(message)
   ) {
@@ -76,9 +110,13 @@ export function saysDate(
     const years = [...message.matchAll(/(\d{4})\s*년/gu)].map(match =>
       Number(match[1]),
     );
+    // Without its month or year, a date is the nearest one.
+    const near = (days: number) =>
+      Math.abs(moved) <= days ||
+      Math.abs(dayNumber(next) - dayNumber(previous)) <= days;
     return (
-      (!months.length || months.includes(month!)) &&
-      (!years.length || years.includes(year!))
+      (months.length ? months.includes(month!) : near(31)) &&
+      (years.length ? years.includes(year!) : near(366))
     );
   }
   const steps = [
