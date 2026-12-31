@@ -19,8 +19,8 @@ afterEach(() => jest.restoreAllMocks());
 
 const bases = Object.keys(restingOn) as (keyof typeof restingOn)[];
 
-test.each(
-  pairRows(
+test.each([
+  ...pairRows(
     fileTurnModels,
     bases.flatMap(basis =>
       (['nothing', 'stop', 'finish'] as const).map(
@@ -28,7 +28,8 @@ test.each(
       ),
     ),
   ).map(([kind, row]) => [kind, ...row] as const),
-)(
+  ['on-device', 'an answer built on a document', 'stop'] as const,
+])(
   'the requests to a model (%s) and a question over %s, deletion: %s',
   async (kind, basis, change) => {
     const { requests, ...seen } = await askAfter(kind, basis, change);

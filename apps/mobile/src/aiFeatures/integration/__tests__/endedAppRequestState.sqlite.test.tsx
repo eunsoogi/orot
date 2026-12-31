@@ -130,10 +130,16 @@ const ends: readonly [
   ],
 ];
 
-const cases = pairRows(
-  places.flatMap(place => ends.map(end => [place, end] as const)),
-  fileTurnModels,
-).map(
+const cases = [
+  ...pairRows(
+    places.flatMap(place => ends.map(end => [place, end] as const)),
+    fileTurnModels,
+  ),
+  // This end of the app on the on-device model, which the pairs leave out.
+  ...ends
+    .filter(([name]) => name.startsWith('swiped away between two model'))
+    .map(end => [['current', end], 'on-device'] as const),
+].map(
   ([[place, [name, ...rest]], kind]) => [name, place, kind, ...rest] as const,
 );
 test.each(cases)(
