@@ -4,6 +4,9 @@ name: Integration Test
 on:
   schedule: [{ cron: '47 18 * * *' }]
   workflow_dispatch:
+    inputs:
+      # `off` makes every build of this run compile everything. Scheduled runs use the cache.
+      compile_cache: { type: choice, options: ['on', 'off'], default: 'on' }
 permissions:
   contents: read
 concurrency:

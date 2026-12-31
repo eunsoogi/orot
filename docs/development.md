@@ -317,7 +317,7 @@ Simulator 테스트 작업도 제품 확인, Simulator 부팅, 앱 준비, 테�
 - 새 캐시는 의존성이나 빌드 스크립트가 바뀐 `main` 실행이 저장합니다. `iOS Compile`은 Xcode 프로젝트가 바뀔 때도 저장합니다. 다른 브랜치와 PR은 쓸 수 있는 캐시가 하나도 없을 때만 저장합니다. 저장소 캐시 한도(10 GB)를 PR별 사본이 채우지 않게 하기 위해서입니다.
 - 시험 제품은 작업의 마지막 단계에서, Production과 `iOS Compile`은 컴파일 직후에 저장합니다. 마감에 멈춘 빌드도 컴파일한 것을 저장하므로 다음 시도가 이어서 시작합니다. 캐시 저장에 실패해도 빌드 결과는 바뀌지 않습니다.
 - `compile-cache.jsonl`과 실행 요약에 캐시 종류(`exact`, `partial`, `older`, `missing`), 크기, 적중 수, 컴파일 시간을 기록합니다.
-- 실패가 캐시 때문인지 의심되면 같은 실행을 `gh workflow run e2e-test.yml ... -f compile_cache=off`로 시작합니다. 이 실행은 캐시를 읽거나 저장하지 않습니다.
+- 실패가 캐시 때문인지 의심되면 같은 실행을 `gh workflow run e2e-test.yml ... -f compile_cache=off`로 시작합니다. `integration-test.yml`도 같은 입력을 받습니다. 이 실행은 캐시를 읽거나 저장하지 않습니다.
 - 멈춘 빌드의 캐시 파일에는 Xcode가 미리 잡아 둔 빈 공간이 남아 실제보다 훨씬 크게 보입니다. 그래서 저장하기 전에 `llvm-cas --validate`로 캐시를 검사하고 닫습니다. 검사에 실패한 캐시는 저장하지 않습니다.
 - 시험 작업의 명령과 제한은 바꾸지 않습니다. 시험 단계의 마감과 기록은 [#4579](https://github.com/eunsoogi/orot/issues/4579)에서 다룹니다.
 

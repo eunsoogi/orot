@@ -120,7 +120,7 @@ jobs:
           OROT_IOS_PRODUCT_ARTIFACT: ${{ inputs.products_artifact || needs.products.outputs.artifact_name }}
           OROT_FOCUSED_EVIDENCE_ARTIFACT: ${{ needs.execution.outputs.evidence_artifact }}
           OROT_FOCUSED_SELECTION_ARTIFACT: ${{ inputs.selection_artifact }}
-          OROT_FOCUSED_MANIFEST_DIGEST: ${{ needs.products.outputs.manifest_digest }}
+          OROT_FOCUSED_MANIFEST_DIGEST: ${{ inputs.manifest_digest || needs.products.outputs.manifest_digest }}
         run: |
           node scripts/ci/ios-focused-results.mjs "$PROFILE" "$SOURCE_FILE" "$TEST_ID" artifacts/ios-focus-results > artifacts/ios-focused-result.json
           cat artifacts/ios-focused-result.json

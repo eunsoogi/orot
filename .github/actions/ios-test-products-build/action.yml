@@ -35,7 +35,7 @@ runs:
       id: cache
       with:
         build: ${{ inputs.profile }}
-        # A manual E2E Test run can choose `off`. Every build of that run then compiles everything.
+        # A run that a person started can choose `off`. Every build of that run then compiles everything.
         compile_cache: ${{ github.event.inputs.compile_cache }}
     - name: Verify generated Xcode project metadata
       shell: bash
