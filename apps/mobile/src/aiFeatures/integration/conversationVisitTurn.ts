@@ -132,9 +132,6 @@ export function createConversationVisitTurn(deps: {
           : undefined;
       const kind =
         providerKind ??
-        ('readRecordDeleted' in result && result.readRecordDeleted
-          ? ('read_record_deleted' as const)
-          : undefined) ??
         ('recordsUnread' in result && result.recordsUnread
           ? ('retrieval_failed' as const)
           : undefined) ??

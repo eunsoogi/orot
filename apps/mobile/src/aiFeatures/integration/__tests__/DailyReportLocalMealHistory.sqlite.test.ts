@@ -1,4 +1,3 @@
-import { storedMeal } from '../testSupport/storedMeal';
 import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { mealNutritionTotals } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
@@ -30,6 +29,7 @@ import {
   reportProvider,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
+
 import {
   dailyPrivateReaderData,
   expectDailyReportPrivateModelReaders,
@@ -60,7 +60,6 @@ test('a real saved Daily local-nutrition line must not enter the next prompt', a
       'health_observation',
       calendarTestObservation,
     );
-    await storedMeal(database, 'synthetic-meal-only');
     const reports = createDailyReportStorage(database);
     const provider = reportProvider();
     const generate = jest.spyOn(provider, 'generate');

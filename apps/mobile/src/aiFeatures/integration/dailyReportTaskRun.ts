@@ -4,7 +4,6 @@ import {
   type EvidenceSearchTool,
   type ExecutionConsentPort,
   type WorkflowResultPublication,
-  type MultiAgentWorkflowOptions,
   type PrepareOwnedNativeReadContinuation,
   type EvidenceSourceKind,
 } from '@orot/agent-runtime';
@@ -40,7 +39,6 @@ export async function runDailyReportTask(
     extendedReadConsent?: boolean;
     evidence: NonNullable<ReturnType<typeof prepareDailyReportTaskEvidence>>;
     consent: ExecutionConsentPort;
-    confirmAfterConsent?: MultiAgentWorkflowOptions['confirmAfterConsent'];
     tools: readonly EvidenceSearchTool[];
     toolOrder?: readonly string[];
     declaredResultTools?: readonly DeclaredResultTool[];
@@ -105,7 +103,6 @@ export async function runDailyReportTask(
       }),
       provider,
       consent: input.consent,
-      confirmAfterConsent: input.confirmAfterConsent,
       tools: input.tools,
       toolOrder: input.toolOrder,
       declaredResultTools: input.declaredResultTools,

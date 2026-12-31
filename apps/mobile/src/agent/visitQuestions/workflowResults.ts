@@ -32,8 +32,6 @@ type VisitQuestionWorkflowResult =
         | 'unavailable'
         | 'budget_exceeded';
       readonly providerErrorCode?: import('@orot/model-runtime').ProviderErrorCode;
-      /** Something that the request read was deleted before the consent. */
-      readonly readRecordDeleted?: true;
       readonly message: string;
       readonly memoryStatus: ReadyContext['evidence']['memoryStatus'];
     }
@@ -49,15 +47,6 @@ const SAFE_FAILURE_MESSAGE_KEYS = {
   budget_exceeded: 'visitQuestions.workflowResults.failure.budgetExceeded',
   unavailable: 'visitQuestions.generation.unavailable',
 } as const;
-
-export const visitReadRecordDeleted = (
-  memoryStatus: ReadyContext['evidence']['memoryStatus'],
-) => ({
-  status: 'unavailable' as const,
-  readRecordDeleted: true as const,
-  message: t('ragConversation.failureReadRecordDeleted'),
-  memoryStatus,
-});
 
 /** Restores exact citations and maps runtime failures to app-owned localized copy. */
 export function mapVisitQuestionWorkflowResult(input: {

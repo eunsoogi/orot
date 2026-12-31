@@ -43,8 +43,6 @@ export interface AiFeatureServices extends VisitQuestionSourceService {
   >;
   generatedArtifactTools?(): Promise<{
     tools: readonly EvidenceSearchTool[];
-    /** The stored source behind what one of these tools found. */
-    resolveSource?(reference: EvidenceReference): EvidenceReference | undefined;
   }>;
   /** Configures the app-owned conversation store to durably save and revalidate turns. */
   conversationSessionOptions(): ConversationSessionOptions;

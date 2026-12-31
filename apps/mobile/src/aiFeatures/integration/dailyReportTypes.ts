@@ -17,7 +17,6 @@ export type DailyReportFailureCode =
   | 'busy'
   | 'source_read_failed'
   | 'source_unavailable'
-  | 'read_record_deleted'
   | 'report_read_failed'
   | 'provider_unavailable'
   | 'provider_catalog_refresh_required'

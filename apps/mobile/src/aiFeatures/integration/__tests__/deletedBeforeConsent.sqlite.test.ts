@@ -8,7 +8,7 @@ import {
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../../../i18n';
 import type { SelectableModel } from '../testSupport/closedAnswerRoutes';
-import { settingsApprove } from '../testSupport/settingsOnlyConsent';
+import { settingsApprove } from '../testSupport/settingsApprove';
 import { onceStored } from '../testSupport/onceStored';
 import {
   savedResultNames,
