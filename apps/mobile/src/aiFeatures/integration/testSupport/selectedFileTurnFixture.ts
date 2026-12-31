@@ -5,6 +5,7 @@ import {
   settingsPermissionsForFeature,
 } from '../../../agent/execution/settingsConsentCatalog';
 import type { SettingsConsentPermission } from '../../../agent/execution/settingsConsentGrant';
+import { markSettingsOnlyExecutionConsent } from '../../../agent/execution/settingsOnlyExecutionConsent';
 import { selectedFileTransfer } from '../../../agent/execution/selectedFileConsentScope';
 import { settingsConsentRecipient } from '../../../agent/execution/settingsConsentRecipient';
 import * as protection from '../../../encounterReview/localEncounterProtection';
@@ -186,8 +187,13 @@ export function selectedFileTurn(
     return receipt;
   };
 
+  const consent: ExecutionConsentPort = {
+    authorize: hooks.authorize ?? (async () => 'authorized'),
+  };
+  // The app takes the consent only from Settings.
+  markSettingsOnlyExecutionConsent(consent);
   const service = createRagConversationService({
-    consent: { authorize: hooks.authorize ?? (async () => 'authorized') },
+    consent,
     queryConsent: { authorize: async () => 'authorized' },
     externalEvidence: { search: jest.fn() },
     registry: hooks.registry ?? new LocalEvidenceReferenceRegistry(),
