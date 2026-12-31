@@ -66,7 +66,15 @@ export interface GeneratedReportDetail {
     readonly citations: readonly import('../ragConversation/savedArchivedCitations').SavedArchivedCitation[];
   };
   /** Bound only to the exact rendered committed standalone possibility snapshot. */
-  readonly bookmarkOriginal?: (current: () => boolean) => Promise<boolean>;
+  readonly bookmarkOriginal?: (
+    current: () => boolean,
+    onNewCommit?: () => void,
+  ) => Promise<boolean>;
+  /** Exact selected original receipt, retained with the displayed body. */
+  readonly bookmarkStored?: {
+    readonly getSnapshot: () => boolean;
+    readonly subscribe: (onChange: () => void) => () => void;
+  };
 }
 export type SavedDailySourceTarget = Readonly<{
   turnId: string;
