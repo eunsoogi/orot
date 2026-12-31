@@ -1,6 +1,9 @@
+import { withoutKeepRequest } from '../manualHistory/asksToRemember';
 import {
   isEligibleConversationMemorySource,
   isHistoryPointer,
+  isStatement,
+  statementToRemember,
 } from '../manualHistory/conversationHistoryIntent';
 import { declinesStatementRetention } from './userStatementMemory';
 import { peopleIn, speaksOfOneself, startsWithPerson } from './statementPeople';
@@ -9,13 +12,13 @@ import { plainEnding, wordCase, wordsOf } from './statementWords';
 const maxLength = 900;
 // The person asks or guesses; neither says something about them.
 const guess =
-  /혹시|[?？]|(?:인가|일까|을까|는지|건지|까요|던가|(?<![\s어만떠끝타겨열화땀혼겁억])나요)(?:요)?\s*[.!。]*$/u;
+  /혹시|[?？]|(?:인가|일까|을까|는지|건지|까요|던가|(?<![\s어만떠끝타겨열화땀혼겁억신])나요)(?:요)?\s*[.!。]*$/u;
 // Numbers that identify a person or an account.
 const identifier =
-  /\d{6}\s*-?\s*[1-8]\d{6}|(?:\d[ -]?){13,19}|주민\s*등록|여권\s*번호|면허\s*번호|계좌|카드\s*번호|\b(?:ssn|passport number|account number)\b/iu;
+  /\d{6}\s*-?\s*[1-8]\d{6}|(?:\d[ -]?){13,19}|주민\s*(?:등록|번호|뒷)|여권\s*번호|면허\s*번호|(?<![a-z\d])[a-z]{1,2}\d{7,8}(?!\d)|(?<![a-z\d])[a-z]\d{3}[a-z]\d{4}(?!\d)|(?<!\d)\d{2}-\d{2}-\d{6}-\d{2}(?!\d)|면허\D{0,8}\d{6}|계좌|카드\s*번호|\b(?:ssn|passport number|account number)\b/iu;
 // "Do not remember this", said about any part of the message.
 const refusal =
-  /(?:기억|저장|기록|메모)\s*하지\s*(?:는|도)?\s*(?:말|마)|\b(?:do\s+not|don['’]?t)\s+(?:save|store|keep)\s+(?:this|that|it)\b|\bplease\s+(?:do\s+not|don['’]?t)\s+remember\b/iu;
+  /(?:기억|저장|기록|메모)\s*하지\s*(?:는|도)?\s*(?:말|마)|비밀로\s*(?:해|하)|\b(?:do\s+not|don['’]?t)\s+(?:save|store|keep)\s+(?:this|that|it)\b|\bplease\s+(?:do\s+not|don['’]?t)\s+remember\b/iu;
 
 /** Whether the person asks not to keep what this message says. */
 export const refusesToKeep = (message: string) =>
@@ -33,16 +36,22 @@ export const mayKeep = (sentence: string) =>
 
 /** Drops the request itself, so "… 기억해 줘" is not part of what is kept. */
 export const withoutSaveRequest = (sentence: string) =>
-  sentence
-    .replace(
-      /[\s,]*(?:(?:이\s*내용|이거|이걸|꼭|좀)(?:을|를)?\s*)*(?:(?:기억|저장|기록)해\s*(?:줘|주세요|둬|놔)?)\s*[.!。]*$/u,
-      '',
-    )
+  withoutKeepRequest(sentence)
     .replace(
       /^(?:(?:기억|저장|기록)해\s*(?:줘|주세요)?|(?:please\s+)?remember(?:\s+that)?)\s*[:：]?\s*/iu,
       '',
     )
     .trim();
+
+/** What a request to remember says itself, when it says something. */
+export function statedInRequest(message: string): string | undefined {
+  const own = statementToRemember(message);
+  if (own) return own;
+  const said = withoutSaveRequest(message);
+  return said !== message.trim() && mayKeep(said) && isStatement(said)
+    ? said
+    : undefined;
+}
 
 /** The sentences of a message, with their spaces and marks. */
 export const sentencesOf = (message: string) =>

@@ -14,9 +14,12 @@ const payload = (question: string) => {
   )?.trim();
 };
 
+// "비밀인데 …" tells something private, and "비번이라 쉬어요" is a day off.
+const secretName =
+  /비밀\s*(?:번호|키|코드|문구|구문|질문|단어)|비번(?!\s*(?:인|날|때|이라(?!고)|이에요|이야|입니다))|비번[^.!?\n]*\d{3}|패스\s*워드|패스\s*코드|핀\s*(?:번호|코드)|암호(?!화)|복구\s*(?:코드|구문)|인증\s*(?:코드|번호)|토큰\s*값/u;
 /** A password, a credential or a code. It is neither kept nor sent for keeping. */
 export const holdsSecret = (text: string): boolean =>
-  /비밀|복구\s*(?:코드|구문)|인증\s*코드|토큰\s*값/u.test(text) ||
+  secretName.test(text) ||
   /\b(?:password|passphrase|api[ _-]*key|secret|credential|access[ _-]*token|refresh[ _-]*token|recovery[ _-]*(?:code|phrase)|otp|pin|sk-(?:proj-)?[\w-]{10,}|gh[pousr]_[\w]{10,})\b/iu.test(
     text,
   );
@@ -98,13 +101,15 @@ export function conversationHistoryIntent(
 }
 
 // A sentence with a verb, so that "내 병을 기억해" alone states nothing.
-const statement =
+const statementEnd =
   /(?:[다요죠네음함임지야어아해])\s*[.!。]?$|^(?:i|my|i['’]m)\b.+\s/iu;
+
+export const isStatement = (text: string) => statementEnd.test(text);
 
 /** What a request to remember states itself, when it states something. */
 export function statementToRemember(question: string): string | undefined {
   const own = conversationHistoryIntent(question);
-  return own && statement.test(own) ? own : undefined;
+  return own && isStatement(own) ? own : undefined;
 }
 
 /** A referential save command is not itself a user fact or report-save authority. */
