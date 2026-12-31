@@ -87,6 +87,7 @@ test('a section time-out shows only the section button and keeps the receipt ope
   expect(buttons()).toEqual({ section: true, row: false });
   // `receiptState` carries the open read past the display-only failure.
   expect(record).not.toHaveBeenCalledWith('workoutHeart', 'unavailable');
+  expect(record).not.toHaveBeenCalledWith('ordinary', 'unavailable');
 });
 
 test('a transient workout failure uses the section action without a chart read', async () => {

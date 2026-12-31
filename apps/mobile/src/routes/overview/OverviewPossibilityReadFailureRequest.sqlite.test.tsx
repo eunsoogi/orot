@@ -179,6 +179,8 @@ test('a conversation that cannot take a request says why and how to recover', as
       // recovery as the only secondary action.
       expect(screen.queryByText(readError)).toBeNull();
       expect(screen.queryByTestId('overview-possibility-reload')).toBeNull();
+      expect(screen.queryByText(/아직 저장된 질병 가능성/)).toBeNull();
+      expect(openDatabase).not.toHaveBeenCalled();
       expect(screen.getByTestId(create)).toBeDisabled();
       expect(screen.getByRole('alert')).toHaveTextContent(
         '사용할 모델을 확인하지 못해 지금은 만들 수 없어요.',
