@@ -65,7 +65,6 @@ test('AC10: when an earlier fact is removed for the model, the document quote st
         external: undefined,
       },
       snapshot,
-      selected,
     );
     const projected = await dailyReportGraphDocumentFacts({
       snapshot,

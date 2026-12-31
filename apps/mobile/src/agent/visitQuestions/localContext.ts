@@ -114,6 +114,7 @@ export async function prepareUpcomingVisitQuestionContext(input: {
   if (prepared.status !== 'ready') return prepared;
   return {
     ...prepared,
+    ...(localData.wereDeleted ? { wereDeleted: localData.wereDeleted } : {}),
     async saveReviewedQuestions(
       questions: readonly VisitQuestionCandidate[],
       expectedSavedQuestions: readonly SavedQuestionRevision[],

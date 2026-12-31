@@ -1,0 +1,34 @@
+import type { ModelAuthorizationResult } from './modelAuthorization';
+import type { RuntimeContext } from './runtimeContext';
+
+/** What a request read can be deleted until the person consents to sending it.
+ * The app decides, and then this run sends nothing more. */
+export function afterConsent<TResult>(context: RuntimeContext<TResult>) {
+  const { options, signal } = context;
+  return {
+    /** The run already ended because of a deletion. */
+    open() {
+      if (context.withheld) throw context.withheld.error;
+    },
+    /** A pause also ends the question, and the request would be asked for again. */
+    async confirm<T extends { readonly grant: ModelAuthorizationResult }>(
+      asked: AbortSignal,
+      approval: T,
+    ) {
+      const { grant } = approval;
+      const authorized = grant.status === 'authorized';
+      if (options.execution.remoteProcessing && (authorized || (asked.aborted && !signal.aborted)))
+        try {
+          await options.confirmAfterConsent?.(
+            context.currentEvidence,
+            signal,
+            authorized ? grant.request : undefined,
+          );
+        } catch (error) {
+          context.withheld = { error };
+          throw error;
+        }
+      return approval;
+    },
+  };
+}

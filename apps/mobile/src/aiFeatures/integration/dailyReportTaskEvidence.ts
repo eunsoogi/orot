@@ -115,6 +115,8 @@ export function prepareDailyReportTaskEvidence(input: {
     initialEvidence,
     facts,
     sourcesByAlias,
+    /** Every record behind a fact that this recipient gets. */
+    sources: [...sourcesByOrdinal.values()].flat(),
     /** A checked tool may register another redacted view of the same admitted
      * source; only graph-accepted items are projected into task messages. */
     registerProjection: register,

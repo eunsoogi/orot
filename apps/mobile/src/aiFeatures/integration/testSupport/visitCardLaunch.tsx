@@ -1,3 +1,4 @@
+import { settingsOnlyConsent } from './settingsOnlyConsent';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { EvidenceBatch } from '@orot/agent-runtime';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
@@ -127,6 +128,7 @@ export async function launchVisitCard(
         context,
         resolveSelectedAi: async () => selectedAi,
         confirmConsent: async () => true,
+        consent: settingsOnlyConsent(),
       });
       return outcome;
     },

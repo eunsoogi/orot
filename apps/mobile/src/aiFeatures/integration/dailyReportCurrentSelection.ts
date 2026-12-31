@@ -1,3 +1,6 @@
+import { ReadRecordDeletedError } from '../../storage/conversationWaitingReads';
+import { dailyReportReads } from './dailyReportReads';
+import { refuseDeletedReads } from './refuseDeletedReads';
 import { dailyGraphFailure } from './dailyReportFailureDiagnostics';
 import type { DailyReportSelectedFacts } from './dailyReportResult';
 import { prepareDailyReportGraphExecution } from './dailyReportGraphExecution';
@@ -50,6 +53,7 @@ export async function selectCurrentDailyReportFacts<
   );
   if (execution.status !== 'ready') return fail(execution.code);
   const { graph, native, links, documents, tools, owns } = execution;
+  const { wereDeleted } = input.data;
   let committed: T | undefined;
   let result: Awaited<ReturnType<typeof runDailyReportTask>>;
   try {
@@ -66,6 +70,12 @@ export async function selectCurrentDailyReportFacts<
       extendedReadConsent,
       evidence: graph.evidence,
       consent: reportConsent(input.consent, input.deadlineContext),
+      ...(wereDeleted &&
+        refuseDeletedReads(input.consent, () =>
+          wereDeleted(
+            dailyReportReads(snapshot.lineage, graph.evidence.sources),
+          ),
+        )),
       onConsent: () => {
         input.deadlineContext.stage = 'consent';
       },
@@ -100,6 +110,10 @@ export async function selectCurrentDailyReportFacts<
         return committed.status === 'completed' ? 'published' : 'unavailable';
       },
     });
+  } catch (error) {
+    if (error instanceof ReadRecordDeletedError)
+      return fail('read_record_deleted');
+    throw error;
   } finally {
     documents?.close();
     links?.close();

@@ -19,6 +19,7 @@ import {
   tmpdir,
 } from '../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { openSqliteTestDatabase } from '../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { markedDeletedIds } from '../../../../packages/storage/__tests__/markedDeletedIds';
 import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
@@ -145,9 +146,9 @@ describe('deletion-aware persisted graph resume', () => {
       await expect(
         repository.get('source_record', source.id),
       ).resolves.toBeNull();
-      await expect(
-        repository.listDeletedSourceReferenceIds([source.id]),
-      ).resolves.toContain(source.id);
+      await expect(markedDeletedIds(database, [source.id])).resolves.toContain(
+        source.id,
+      );
       await expect(
         new SqlCipherAgentMemoryStorage(database).listRecords(),
       ).resolves.toEqual([]);

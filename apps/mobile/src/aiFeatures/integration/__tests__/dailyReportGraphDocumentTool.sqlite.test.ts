@@ -55,7 +55,6 @@ test('the shared document tool releases only a one-use protected quote after the
     const prepared = await prepareDailyReportFacts(
       { input, request, calendar: day, external: undefined },
       snapshot,
-      selected,
     );
     const local = await dailyReportGraphDocumentFacts({
       snapshot,

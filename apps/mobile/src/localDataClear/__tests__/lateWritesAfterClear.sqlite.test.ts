@@ -7,6 +7,7 @@ import {
   hashA,
   sourceRecord,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { markedDeletedIds } from '../../../../../packages/storage/__tests__/markedDeletedIds';
 import { transcriptSegment } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { removeAllLocalDataWithMemory } from '../../memory/removeAllLocalDataWithMemory';
@@ -100,6 +101,6 @@ test('new records are saved as usual, and nothing on disk names an old one', () 
     );
     expect(rows).toEqual([]);
     await expect(
-      reopened.listDeletedSourceReferenceIds(['document']),
+      markedDeletedIds(fixture.database, ['document']),
     ).resolves.toEqual([]);
   }));

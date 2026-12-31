@@ -19,6 +19,8 @@ import { utf8ByteLength } from './protocol';
 /** A grant is a live capability, never a checkpoint value or a reusable approval decision. */
 export interface ModelAuthorizationGrant {
   readonly status: 'authorized';
+  /** The request that the consent port answered about. */
+  readonly request: OutboundProcessingRequest;
   readonly supportsLiveChecks?: true;
   /** Rechecks the live boundary after adapter awaits; never creates a second grant. */
   isCurrent(): boolean;
@@ -159,6 +161,7 @@ export async function authorizeModelCall(
   };
   return {
     status: 'authorized',
+    request: outbound,
     ...(!execution.remoteProcessing ||
     (consent.isAuthorizationCurrent && consent.subscribeAuthorizationInvalidation)
       ? { supportsLiveChecks: true as const }

@@ -1,4 +1,5 @@
 // First: it replaces native modules before anything loads them.
+import { markSettingsOnlyExecutionConsent } from '../../../agent/execution/settingsOnlyExecutionConsent';
 import {
   continueButton,
   healthLookupApp,
@@ -12,6 +13,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import type { SelectableModel } from '../testSupport/closedAnswerRoutes';
 import { lookupRecords } from '../testSupport/healthLookupRecords';
 import { lookupAnswer, type Lookup } from '../testSupport/healthLookupScript';
+import { onceStored, storedCopies } from '../testSupport/onceStored';
 import {
   savedResultNames,
   savedResults,
@@ -23,39 +25,14 @@ const models = ['apple', 'openai'] as const;
 const changed = () =>
   screen.queryByText(t('ragConversation.failureReadRecordDeleted'));
 
-/** Run this once, after the running question stored a result with the text. */
-function onceStored(f: HealthLookupApp, text: string, run: Write) {
-  const { db } = f;
-  const transaction = db.transaction.bind(db);
-  let done = false;
-  db.transaction = async work => {
-    const result = await transaction(work);
-    if (!done && (await copies(f)).includes(text)) {
-      done = true;
-      await run(f);
-    }
-    return result;
-  };
-  return () => expect(done).toBe(true);
-}
-/** All that is stored to continue a question. */
-const copies = async ({ db }: HealthLookupApp) => {
-  const stored = await Promise.all(
-    [
-      'SELECT input, result FROM conversation_operation_journal',
-      'SELECT * FROM conversation_cold_resumes',
-      'SELECT * FROM conversation_steering_bindings',
-    ].map(sql => db.execute(sql)),
-  );
-  return JSON.stringify(stored.map(({ rows }) => rows));
-};
-
 const opened = async (
   model: SelectableModel,
   lookup: Lookup,
   run: (f: HealthLookupApp) => Promise<void>,
 ) => {
   const f = await healthLookupApp(model, lookup);
+  // The app takes the consent only from Settings.
+  markSettingsOnlyExecutionConsent(f.consent);
   try {
     await run(f);
   } finally {
@@ -100,7 +77,7 @@ test.each(
       const read = deleted === 'symptoms';
       expect(f.sentSince(from)).toHaveLength(read ? 0 : 1);
       await waitFor(() => expect(Boolean(changed())).toBe(read));
-      expect(await copies(f)).not.toContain('Synthetic symptom');
+      expect(await storedCopies(f)).not.toContain('Synthetic symptom');
       await view.unmount();
       app.store.dispose();
     }),
@@ -119,7 +96,7 @@ test.each([
       const ran = onceStored(f, savedText, savedResults[name].remove);
       await f.askAndStop(app);
       ran();
-      expect(await copies(f)).not.toContain(savedText);
+      expect(await storedCopies(f)).not.toContain(savedText);
       app.store.dispose();
       const from = f.bodies.length;
       await reopened(f, async () => {
@@ -141,12 +118,12 @@ test.each([
       const ended = await f.launch();
       await savedResults[name].save(f);
       await f.askAndStop(ended);
-      expect(await copies(f)).toContain(savedText);
+      expect(await storedCopies(f)).toContain(savedText);
       ended.store.dispose();
       // That build did not store what the answer had read.
       await f.db.execute('DELETE FROM conversation_waiting_reads');
       await savedResults[name].remove(f);
-      expect(await copies(f)).not.toContain(savedText);
+      expect(await storedCopies(f)).not.toContain(savedText);
       await reopened(f, async () => {
         await waitFor(() => expect(changed()).toBeTruthy());
         expect(continueButton()).toBeNull();

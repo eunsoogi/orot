@@ -38,7 +38,12 @@ import {
 import { createVisitToolEventMapper } from './workflowToolEvents';
 import type { RetainedMaterial } from '../../aiFeatures/integration/retainedMaterial';
 import { createQuestionIdentity } from '../../nextVisitQuestions/questionIdentity';
-import { mapVisitQuestionWorkflowResult } from './workflowResults';
+import { ReadRecordDeletedError } from '../../storage/conversationWaitingReads';
+import { refuseDeletedReads } from '../../aiFeatures/integration/refuseDeletedReads';
+import {
+  mapVisitQuestionWorkflowResult,
+  visitReadRecordDeleted,
+} from './workflowResults';
 import {
   providerDiagnostic,
   reportProviderException,
@@ -62,6 +67,10 @@ export async function runVisitQuestionWorkflow(input: {
   readonly consent?: ExecutionConsentPort;
   readonly confirmConsent?: (
     request: OutboundProcessingRequest,
+  ) => Promise<boolean>;
+  /** Whether something behind this evidence was deleted since it was read. */
+  readonly readsDeleted?: (
+    items: readonly VisitQuestionEvidenceItem[],
   ) => Promise<boolean>;
   readonly signal?: AbortSignal;
   readonly observer?: AiWorkflowObserver;
@@ -142,6 +151,8 @@ export async function runVisitQuestionWorkflow(input: {
   const legacyConsent = createExecutionConsentRegistry(
     input.confirmConsent ?? (async () => false),
   );
+  const consent = input.consent ?? legacyConsent;
+  const { readsDeleted } = input;
   const options: MultiAgentWorkflowOptions<VisitQuestionTaskResult> = {
     execution: {
       operationRunId,
@@ -182,7 +193,11 @@ export async function runVisitQuestionWorkflow(input: {
     initialEvidence: aliases.batch,
     ...visitToolOptions(provider, buildTools(input.prepared.healthContextTool)),
     ...(input.prepared.store ? { store: input.prepared.store } : {}),
-    consent: input.consent ?? legacyConsent,
+    consent,
+    ...(readsDeleted &&
+      refuseDeletedReads(consent, ({ items }) =>
+        readsDeleted(items.flatMap(item => aliases.originalOf(item) ?? [])),
+      )),
   };
   const nativeReport =
     input.nativeReportContext ?? reportNativeContext(selectedOption);
@@ -224,6 +239,8 @@ export async function runVisitQuestionWorkflow(input: {
       })
     );
   } catch (error) {
+    if (error instanceof ReadRecordDeletedError)
+      return visitReadRecordDeleted(evidence.memoryStatus);
     reportProviderException('visit', error);
     throw error;
   } finally {

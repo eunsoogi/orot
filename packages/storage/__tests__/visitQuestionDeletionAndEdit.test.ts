@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createVisitQuestionRecordRepository } from '../src';
+import { markedDeletedIds } from './markedDeletedIds';
 import { openSqliteTestDatabase } from './sqliteTestDatabase';
 import { setupAutomatic } from './visitQuestionAutomaticSupport';
 import { evidenceSpan, sourceRecord } from './sourceEvidenceTestSupport';
@@ -81,7 +82,7 @@ test('deleting evidence for a prepared question fences its official records and 
     );
     expect(await x.official.history(record.id)).toEqual([record]);
     expect(await x.official.history(automatic.id)).toEqual([automatic]);
-    expect(await x.records.listDeletedSourceReferenceIds([record.id, automatic.id])).toEqual(
+    expect(await markedDeletedIds(x.database, [record.id, automatic.id])).toEqual(
       [automatic.id, record.id].sort(),
     );
   } finally {
@@ -160,7 +161,7 @@ test('keeps original question evidence dependencies after the prepared question 
     expect(await x.records.get('visit_question', question.id)).not.toBeNull();
     expect(await x.official.history(manual.id)).toEqual([manual]);
     expect(await x.official.history(automatic.id)).toEqual([automatic, reanalyzed]);
-    expect(await x.records.listDeletedSourceReferenceIds([manual.id, automatic.id])).toEqual(
+    expect(await markedDeletedIds(x.database, [manual.id, automatic.id])).toEqual(
       [manual.id, automatic.id].sort(),
     );
   } finally {

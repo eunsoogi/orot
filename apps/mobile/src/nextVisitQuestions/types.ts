@@ -188,6 +188,8 @@ export type GenerationOutcome<TReference extends NextVisitEvidenceReference> =
       readonly providerErrorCode?: import('@orot/model-runtime').ProviderErrorCode;
       /** The run ended because no record could be read, not because of its answer. */
       readonly recordsUnread?: true;
+      /** Something that the request read was deleted before the consent. */
+      readonly readRecordDeleted?: true;
       readonly message: string;
       readonly caveats?: readonly EvidenceCaveat[];
     }

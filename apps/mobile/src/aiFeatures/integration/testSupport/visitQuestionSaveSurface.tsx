@@ -47,7 +47,7 @@ export async function showGeneratedVisitQuestion(
     readonly services: CardServices;
     readonly access: Pick<
       Parameters<RunTurn>[0],
-      'resolveSelectedAi' | 'confirmConsent'
+      'resolveSelectedAi' | 'confirmConsent' | 'consent'
     >;
     readonly loadSaved: Parameters<typeof visitReplyCard>[1]['loadSaved'];
     readonly runTurn: RunTurn;

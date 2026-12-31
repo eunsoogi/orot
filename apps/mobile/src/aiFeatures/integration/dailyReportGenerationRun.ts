@@ -50,7 +50,6 @@ export async function generateDailyReportWithCalendar(
     if (request.signal.aborted || selected.status === 'cancelled')
       return fail('cancelled');
     if (selected.status !== 'ready') return fail(selected.code);
-    const preparedSelection = selected;
     let snapshot: Awaited<ReturnType<typeof readInitial>>;
     let prepared: Awaited<ReturnType<typeof prepareDailyReportFacts>>;
     input.deadlineContext.stage = 'source_read';
@@ -65,7 +64,7 @@ export async function generateDailyReportWithCalendar(
       prepared = await reportData.observeDailyReportData(
         'daily_report_data_projection',
         request.signal,
-        () => prepareDailyReportFacts(factsScope, snapshot, preparedSelection),
+        () => prepareDailyReportFacts(factsScope, snapshot),
       );
     } catch {
       if (request.signal.aborted) return fail('cancelled');

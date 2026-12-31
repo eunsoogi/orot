@@ -172,7 +172,7 @@ export async function runHealthPatternPresentation(input: {
     operationRunId: operationRunId(),
     consent,
     registry: aliases,
-    holdRecords: shared.holdRecords,
+    wereDeleted: shared.wereDeleted,
     tools: shared.tools,
     declaredResultTools: shared.declaredResultTools,
     consentPurpose: 'symptom_summary',

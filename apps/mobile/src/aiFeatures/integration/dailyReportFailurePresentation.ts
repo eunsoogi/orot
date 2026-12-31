@@ -11,6 +11,8 @@ export function dailyReportFailureMessage(
       return t('dailyReport.failure.sourceRead');
     case 'source_unavailable':
       return t('dailyReport.failure.sourceUnavailable');
+    case 'read_record_deleted':
+      return t('ragConversation.failureReadRecordDeleted');
     case 'report_read_failed':
       return t('dailyReport.lookupError');
     case 'day_changed':

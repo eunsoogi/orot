@@ -19,6 +19,7 @@ import {
   type VisitConversationEvidence,
 } from './visitConversationEvidenceRun';
 import { consentWithPhotoGrant } from '../../healthEvidence/conversationPhotoAnalysis';
+import { visitQuestionReads } from './visitQuestionReads';
 import { visitQuestionPublicSearch } from './visitQuestionPublicSearch';
 import { loadVisitQuestionAppointment } from './visitQuestionAppointment';
 import {
@@ -180,6 +181,15 @@ async function generate(
           value.maySend() && input.confirmConsent(request),
         consent:
           input.consent && consentWithPhotoGrant(input.consent, value.maySend),
+        readsDeleted: async items =>
+          (await context.wereDeleted?.(
+            visitQuestionReads({
+              appointmentId: context.appointment.id,
+              items,
+              retainedSource: context.retainedSource,
+              resolveSource: generated?.resolveSource,
+            }),
+          )) ?? false,
         reservedPublicSearchCall: publicSearch.spentModelCall,
         signal: input.signal,
         ...(input.observer ? { observer: input.observer } : {}),

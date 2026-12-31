@@ -7,6 +7,7 @@ import {
   hashA,
   hashB,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { markedDeletedIds } from '../../../../../packages/storage/__tests__/markedDeletedIds';
 import { createMedicalDocumentDeletion } from '../medicalDocumentDeletion';
 
 /** Real SQLite proves per-source cascading/isolation; native files and memory are separate adapter tests. */
@@ -53,7 +54,7 @@ test('deletes one imported document and its excerpts without deleting another so
     expect(await repository.sourceRecords.get(unrelated.id)).toEqual(unrelated);
     expect(await repository.evidenceSpans.get('unrelated-span')).not.toBeNull();
     expect(
-      await repository.listDeletedSourceReferenceIds([
+      await markedDeletedIds(database, [
         selected.id,
         'selected-span',
         unrelated.id,

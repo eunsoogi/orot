@@ -61,7 +61,6 @@ export async function dailyReportTaskToolsFixture(
   const prepared = await prepareDailyReportFacts(
     { input, request, calendar, external: undefined },
     snapshot,
-    selected,
   );
   const graph = prepareDailyReportGraphFacts({
     snapshot,

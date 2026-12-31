@@ -40,11 +40,6 @@ export function generatedSourceReads(
        AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id = a.id)
        AND NOT ${reportSourceEdited('generated_conversation', 'a.id', true)}`,
     ),
-    keptConversation: rowsByKey(
-      sql,
-      conversations,
-      `SELECT a.id AS key ${kept}`,
-    ),
   };
 }
 

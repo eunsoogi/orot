@@ -7,6 +7,10 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import type {
+  ExecutionConsentPort,
+  OutboundProcessingRequest,
+} from '@orot/agent-runtime';
 import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
@@ -81,7 +85,9 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
   let live = await start();
   let approved = true;
   const consent = {
-    authorize: async () =>
+    authorize: async (
+      _request: OutboundProcessingRequest,
+    ): ReturnType<ExecutionConsentPort['authorize']> =>
       approved ? ('authorized' as const) : ('renewal_required' as const),
     isAuthorizationCurrent: () => approved,
     subscribeAuthorizationInvalidation: () => () => {},

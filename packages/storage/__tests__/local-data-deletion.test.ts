@@ -13,6 +13,7 @@ import {
   audioSourceRecord,
 } from './sourceEvidenceTestSupport';
 import { transcriptSegment } from './localQueryTestSupport';
+import { markedDeletedIds } from './markedDeletedIds';
 
 describe('all-local-data deletion', () => {
   it('clears records, sync state, vectors, graph checkpoints and every trace of what was deleted', async () => {
@@ -92,7 +93,7 @@ describe('all-local-data deletion', () => {
       expect(vectors.rows[0]?.count).toBe(0);
       expect(tombstones.rows[0]?.count).toBe(0);
       await expect(
-        repository.listDeletedSourceReferenceIds([source.id, standaloneEncounter.id]),
+        markedDeletedIds(database, [source.id, standaloneEncounter.id]),
       ).resolves.toEqual([]);
 
       await database.closeAsync?.();

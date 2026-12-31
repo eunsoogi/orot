@@ -86,15 +86,12 @@ export class LocalEvidenceIdentifiers {
     ];
   }
 
-  redact(value: string, replacement?: string, noteMatch?: () => void): string {
+  redact(value: string, replacement?: string): string {
     // Replace long IDs first so a prefix ID cannot expose the rest of another identifier.
     let text = value;
     for (const length of this.lengths)
       for (const [identifier, alias] of this.byLength.get(length)!) {
         if (!text.includes(identifier)) continue;
-        // A raw identifier can equal its assigned alias even though the
-        // callback's replacement choice would change the text.
-        noteMatch?.();
         text = text.split(identifier).join(replacement ?? alias);
       }
     return text;

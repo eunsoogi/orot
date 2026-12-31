@@ -25,7 +25,6 @@ export function recordDatabaseMock(current: () => SqlDatabase | undefined) {
 export function sourcePresenceMock(has: (id: string) => boolean = () => true) {
   return {
     openLocalStorage: async () => ({
-      listDeletedSourceReferenceIds: async () => [],
       get: async () => null,
       hasStoredRecordId: async (id: string) => has(id),
     }),

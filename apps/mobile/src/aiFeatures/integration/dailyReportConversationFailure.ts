@@ -31,6 +31,8 @@ export function dailyReportConversationFailure(
     // Successful lookup without usable day/scope evidence is not a database read error.
     case 'source_unavailable':
       return { status: 'failure', kind: 'daily_report_sources_unavailable' };
+    case 'read_record_deleted':
+      return { status: 'failure', kind: code };
     case 'source_read_failed':
     case 'report_read_failed':
       return { status: 'failure', kind: 'retrieval_failed' };

@@ -202,7 +202,7 @@ export function createConversationToolBundle(input: {
         declaredResultTools,
         consentPurpose: 'record_conversation',
         registry: input.registry,
-        holdRecords: input.data.holdRecords,
+        wereDeleted: input.data.wereDeleted,
       });
     },
     generated,

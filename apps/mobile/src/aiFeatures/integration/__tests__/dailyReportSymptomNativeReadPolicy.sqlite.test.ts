@@ -8,7 +8,7 @@ import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/d
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { dailyReadAt, projectDailyRead } from '../dailyReportReadPolicy';
 import { collectDailyReadOffers } from '../dailyReportReadContinuation';
-import { dailyReportProviderProjection } from '../dailyReportProjection';
+import { dailyReportProviderFacts } from '../dailyReportProjection';
 import { dailyReportSensorFacts } from '../dailyReportSensorFacts';
 
 const calendar = createDailyReportCalendarWindow({
@@ -17,7 +17,7 @@ const calendar = createDailyReportCalendarWindow({
   requestedAt: '2035-01-01T12:00:00Z',
 });
 
-test('only an unchanged symptom text is verbatim, and its personal read stays offered', async () => {
+test('a symptom that the request holds is read without its text, and its read stays offered', async () => {
   if (calendar.status !== 'ready') throw new Error('Missing calendar.');
   const db = openSqliteTestDatabase(':memory:');
   try {
@@ -36,13 +36,11 @@ test('only an unchanged symptom text is verbatim, and its personal read stays of
         snapshot.sourceSnapshot.records,
         day.identity.timeZone,
       );
-      const [initial] = await dailyReportProviderProjection(
+      const [initial] = await dailyReportProviderFacts(
         data,
         snapshot.values,
         facts,
         signal,
-        undefined,
-        true,
       );
       const read = dailyReadAt(snapshot, sourceIndexes, day, 0);
       if (!initial || !read) throw new Error('Missing synthetic symptom.');
@@ -56,7 +54,7 @@ test('only an unchanged symptom text is verbatim, and its personal read stays of
         initial.text,
       );
       const offers = collectDailyReadOffers(snapshot, sourceIndexes, day);
-      return { offers, result, verbatim: initial.verbatim };
+      return { offers, result };
     };
     const original = await sample(fact.description);
     expect(original.result).toEqual({
@@ -65,11 +63,9 @@ test('only an unchanged symptom text is verbatim, and its personal read stays of
       sourceCount: 1,
       matchesInitialFact: true,
     });
-    expect(original.verbatim).toBe(true);
     expect(original.offers.admitted.get(0)?.name).toBe(appDataReads.personal);
 
     const changed = await sample(fact.description + ' ' + id);
-    expect(changed.verbatim).toBeFalsy();
     expect(changed.offers.available.get(appDataReads.personal)).toEqual([0]);
     expect(changed.result).toEqual({
       index: 0,

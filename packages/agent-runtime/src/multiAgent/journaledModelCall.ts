@@ -1,3 +1,4 @@
+import { afterConsent } from './afterConsent';
 import { currentConversationRequest } from './conversationHistorySizing';
 import { conversationWirePlan } from './conversationWireSizing';
 import { bindLiveScoutGrant, prepareModelToolOffers } from './modelToolOffers';
@@ -8,7 +9,6 @@ import { cutReplyRecord, recognizeReplyEnding, replyEnding } from './replyEnding
 import type { LanguageModelRequest, LanguageModelStreamEvent } from '@orot/model-runtime';
 import type { ExecutionConsentPort } from './contracts';
 import { referencesFromBatch } from './evidence';
-import { heldWhileAsked } from './heldWhileAsked';
 import { callModel, dispatchAuthorizedModelCall, type ModelCallOutcome } from './modelCall';
 import { canonicalJson } from './protocol';
 import type { RuntimeContext } from './runtimeContext';
@@ -84,11 +84,13 @@ export async function journaledModelCall<TResult>(
     return outcome;
   };
 
-  const held = heldWhileAsked(context);
-  const ready = (asked: AbortSignal) =>
-    held.before(() => (prepare ? prepare(asked, request) : 'ready'));
+  const consented = afterConsent(context);
+  const ready = async (asked: AbortSignal) => {
+    consented.open();
+    return prepare ? prepare(asked, request) : 'ready';
+  };
   const authorize = async (asked: AbortSignal) =>
-    held.after(asked, await size.authorize(request, consent, asked, providerOwnedReport));
+    consented.confirm(asked, await size.authorize(request, consent, asked, providerOwnedReport));
 
   if (!journal || !operation) {
     request = await size.plan(request);

@@ -54,6 +54,9 @@ export function visitRouteGenerationResult(
     message: result.message,
     caveats,
     ...('recordsUnread' in result ? { recordsUnread: true as const } : {}),
+    ...('readRecordDeleted' in result && result.readRecordDeleted
+      ? { readRecordDeleted: true as const }
+      : {}),
     ...('providerErrorCode' in result && result.providerErrorCode
       ? { providerErrorCode: result.providerErrorCode }
       : {}),

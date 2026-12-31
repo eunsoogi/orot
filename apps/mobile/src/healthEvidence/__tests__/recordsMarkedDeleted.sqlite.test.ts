@@ -11,6 +11,7 @@ import {
   medicationDefinition,
   transcriptSegment,
 } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
+import { markedDeletedIds } from '../../../../../packages/storage/__tests__/markedDeletedIds';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   appointment,
@@ -75,7 +76,7 @@ describe.each(deletionMarkTables)('a mark in %s', table => {
         );
         // An ID without a kind is gone only when no record with it is kept.
         const kept = documentKept || measurementKept;
-        expect(await records.listDeletedSourceReferenceIds(['shared'])).toEqual(
+        expect(await markedDeletedIds(database, ['shared'])).toEqual(
           kept ? [] : ['shared'],
         );
       }),

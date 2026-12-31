@@ -1,11 +1,8 @@
-import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import type { SqlExecutor } from '@orot/storage';
 import type { AnswerReads } from '../aiFeatures/integration/answerReads';
 import { readHealthContextGeneration } from '../healthEvidence/healthContext/generation';
 import { recordGone, tablesIn } from './deletableRecords';
 import { deletions, periodRecordDeleted } from './recentDeletions';
-
-const read =
-  "(SELECT json_extract(value, '$[0]') AS kind, json_extract(value, '$[1]') AS id FROM json_each(?)) read";
 
 /** The one check of what an answer read: whether one of these records, or a
  * record in one of these periods, was deleted since. An edit, an addition and
@@ -23,7 +20,8 @@ export async function readRecordsDeleted(
   const present = await tablesIn(tx);
   if (records.length) {
     const { rows } = await tx.execute(
-      `SELECT 1 FROM ${read} WHERE ${recordGone(present)} LIMIT 1`,
+      `SELECT 1 FROM (SELECT json_extract(value, '$[0]') AS kind, json_extract(value, '$[1]') AS id FROM json_each(?)) read
+        WHERE ${recordGone(present)} LIMIT 1`,
       [JSON.stringify(records)],
     );
     if (rows.length) return true;
@@ -37,26 +35,11 @@ export async function readRecordsDeleted(
     : 'unknown';
 }
 
-export type HoldRecords = (
-  reads: AnswerReads,
-) => Promise<() => Promise<boolean>>;
-
-/** The same check for what is stored now: a running answer goes on after an
- * earlier deletion. */
-export async function holdRecords(
-  database: SqlDatabase,
-  { records, periods }: AnswerReads,
-): ReturnType<HoldRecords> {
-  const { rows } = await database.execute(
-    `SELECT kind, id FROM ${read} WHERE NOT ${recordGone(await tablesIn(database))}`,
-    [JSON.stringify(records)],
-  );
-  const { deletionGeneration } = periods.length
-    ? await readHealthContextGeneration(database)
-    : { deletionGeneration: 0 };
-  const held = {
-    records: rows.map(({ kind, id }) => [String(kind), String(id)] as const),
-    periods: periods.map(period => ({ ...period, deletionGeneration })),
-  };
-  return async () => (await readRecordsDeleted(database, held)) !== false;
-}
+/** Whether something that these reads name was deleted after it was read, also
+ * when nobody can tell. What an earlier start of the app had settled counts as
+ * checked. */
+export type WereDeleted = (reads: AnswerReads) => Promise<boolean>;
+export const wereDeleted =
+  (tx: SqlExecutor): WereDeleted =>
+  async reads =>
+    (await readRecordsDeleted(tx, reads, '')) !== false;

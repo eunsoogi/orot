@@ -180,9 +180,7 @@ test.each(['current', 'deadline', 'selective', 'unreadable'] as const)(
       'drain:read-2',
       ...(mode === 'current' || selective ? ['writer'] : []),
     ]);
-    expect(result.status).toBe(
-      mode === 'current' || selective ? 'result' : mode === 'stale' ? 'unavailable' : 'unavailable',
-    );
+    expect(result.status).toBe(mode === 'current' || selective ? 'result' : 'unavailable');
     if (mode === 'current' || selective) expect(result.checkpoint.modelCalls).toBe(5);
     expect(leases.size).toBe(0);
   },

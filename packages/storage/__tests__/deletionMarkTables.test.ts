@@ -5,6 +5,7 @@ import {
   type SqlDatabase,
 } from '../src';
 import { healthObservation } from './localQueryTestSupport';
+import { markedDeletedIds } from './markedDeletedIds';
 import { openSqliteTestDatabase } from './sqliteTestDatabase';
 
 const schema = async (database: SqlDatabase) =>
@@ -62,9 +63,9 @@ test.each(['source_deletion_tombstones', 'agent_memory_removed_sources'])(
       });
       expect(found.map(({ id }) => id).sort()).toEqual(['kept', 'marked-as-dose']);
       // Work that names an ID without a kind stops only when no record of that ID is kept.
-      expect(
-        await records.listDeletedSourceReferenceIds(['marked', 'marked-as-dose', 'kept']),
-      ).toEqual(['marked']);
+      expect(await markedDeletedIds(database, ['marked', 'marked-as-dose', 'kept'])).toEqual([
+        'marked',
+      ]);
     } finally {
       close();
     }

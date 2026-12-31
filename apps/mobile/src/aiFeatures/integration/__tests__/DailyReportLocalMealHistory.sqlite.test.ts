@@ -60,6 +60,10 @@ test('a real saved Daily local-nutrition line must not enter the next prompt', a
       'health_observation',
       calendarTestObservation,
     );
+    await database.execute(
+      "INSERT INTO meal_entries (id, effective_at, local_date, ingested_at, payload_json) VALUES ('synthetic-meal-only', ?1, '2035-01-01', ?1, '{}')",
+      ['2035-01-01T08:00:00.000Z'],
+    );
     const reports = createDailyReportStorage(database);
     const provider = reportProvider();
     const generate = jest.spyOn(provider, 'generate');

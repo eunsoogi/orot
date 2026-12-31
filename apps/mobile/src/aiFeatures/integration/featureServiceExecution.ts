@@ -20,8 +20,8 @@ import { privateEvidenceRagForTurn } from './privateEvidenceRag';
 import { requireSelectedAi } from './provider';
 import { withNativeHealthDayMinimum } from '../../conversationTools/healthContextToolDefinition';
 import { bindHealthContextTool } from './bindHealthContextTool';
-import { isSettingsOnlyExecutionConsent } from '../../agent/execution/settingsOnlyExecutionConsent';
-import { deletedWhileAsked } from './deletedWhileAsked';
+import { conversationReadsDeleted } from './conversationReadsDeleted';
+import { refuseDeletedReads } from './refuseDeletedReads';
 import type { DialogueReads } from './answerReads';
 import { evidenceConsentScope } from './evidenceConsentScope';
 import { createConversationDocumentTool } from './conversationDocumentTool';
@@ -132,7 +132,7 @@ export function executionOptions(input: {
   /** The days of that range, for records that have a date and no time. */
   readonly localDays?: EvidenceLocalDays;
   /** From the app's own records. */
-  readonly holdRecords?: AiFeatureLocalData['holdRecords'];
+  readonly wereDeleted?: AiFeatureLocalData['wereDeleted'];
   /** The earlier answers and the report that the request also holds. */
   readonly dialogue?: () => DialogueReads;
 }) {
@@ -177,19 +177,15 @@ export function executionOptions(input: {
         : input.tools,
     declaredResultTools: input.declaredResultTools,
     consent: input.consent,
-    // Settings answer at once. Without a question the request goes on with
-    // what it read.
-    ...(input.holdRecords &&
-    input.selected.remoteProcessing &&
-    !isSettingsOnlyExecutionConsent(input.consent)
-      ? {
-          holdWhileAsked: deletedWhileAsked(
-            input.registry,
-            input.holdRecords,
-            input.dialogue,
-          ),
-        }
-      : {}),
+    ...(input.wereDeleted &&
+      refuseDeletedReads(
+        input.consent,
+        conversationReadsDeleted(
+          input.registry,
+          input.wereDeleted,
+          input.dialogue,
+        ),
+      )),
   };
   return { ...options, ...bindScopedAppReadsWithResults(options) };
 }
