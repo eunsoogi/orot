@@ -1,7 +1,6 @@
 import '../testSupport/mockReportReader';
 import { expectSelectedMaterial } from '../../ragConversation/testSupport/expectSelectedMaterial';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createRecordRepository } from '@orot/storage';
@@ -9,7 +8,6 @@ import { createHealthContextReader } from '../../healthEvidence/healthContext/re
 import { SavedMemoryDetail } from '../../memory/SavedMemoryDetail';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -23,45 +21,14 @@ import {
   openGeneratedReportReader,
 } from '../readers';
 
-const action = '원본 질병 가능성을 기억에 보관하기';
-const narrative = 'Synthetic comparison of supported possibilities.';
-const selectReport = async (key: string) =>
-  fireEvent.press(await screen.findByTestId(`generated-report-${key}`));
-function setForegroundFixture() {
-  const descriptor = Object.getOwnPropertyDescriptor(AppState, 'currentState');
-  Object.defineProperty(AppState, 'currentState', {
-    configurable: true,
-    value: 'active',
-  });
-  return () => {
-    if (descriptor) Object.defineProperty(AppState, 'currentState', descriptor);
-  };
-}
+import {
+  action,
+  narrative,
+  selectReport,
+  setForegroundFixture,
+  fixture,
+} from '../testSupport/standalonePossibilityBookmarkFixture';
 
-async function fixture(path: string) {
-  const f = await setup(path);
-  const analysis = {
-    hypotheses: f.saved.analysis.hypotheses.map(item => ({
-      ...item,
-      title: 'Synthetic possibility',
-      summary: narrative,
-      uncertainty: 'Synthetic uncertainty, not a diagnosis.',
-    })),
-  };
-  const original = { ...f.saved, id: 'original', analysis };
-  await f.summaryStorage.append(original);
-  await f.summaryStorage.append({ ...original, id: 'lookalike' });
-  await f.summaryStorage.append({ ...f.saved, id: 'different-kind' });
-  await f.save('same-looking-turn', {
-    answer: narrative,
-    entryIntent: 'possibilities',
-  });
-  const reader = createGeneratedReportReader(f.db, {
-    data: async () => ({ readHealthContext: f.read }) as AiFeatureLocalData,
-    records: async () => f.repository,
-  });
-  return { f, original, reader };
-}
 test('only the selected committed possibilities original is explicitly pinnable and reopens across SQLite connections', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'orot-possibility-bookmark-'));
   const path = join(directory, 'records.sqlite');
