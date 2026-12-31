@@ -2,7 +2,10 @@ import { localFileCitationFor } from '../../ragConversation/ephemeralLocalFileCi
 import { t } from '../../i18n';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
 import type { OverviewReportKind } from './OverviewReportNavigation';
-import { getRagConversationCopy } from '../../ragConversation/copy';
+import {
+  getRagConversationCopy,
+  getRagConversationFailureCopy,
+} from '../../ragConversation/copy';
 import { possibilityErrorKind } from '../../ragConversation/conversationError';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import {
@@ -58,7 +61,10 @@ export function overviewProfileReply(
           // Blank progress says nothing, so it never becomes an empty bubble.
           latest.activity?.trim() ||
           restoredConversationInterruptionCopy(latest.interruptionReason) ||
-          getRagConversationCopy().progressInterrupted,
+          // A failed answer is not told as an interruption.
+          (latest.interruptionReason === 'provider-failed'
+            ? getRagConversationFailureCopy('unavailable')
+            : getRagConversationCopy().progressInterrupted),
       };
     if (
       latest?.role === 'assistant' &&
