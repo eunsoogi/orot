@@ -201,9 +201,9 @@ describe.each(everyModel)('%s model', (_, providerId) => {
     });
   });
 
-  test('an edited request still retires the open choice', async () => {
+  test('an edit under the open choice keeps the chosen save and the new text', async () => {
     expect(
       await chooseReport(providerId, 'after an edit', leaveLockAndReturn),
-    ).toEqual({ ...chosen, told: [], saved: [], draft: command });
+    ).toEqual({ ...chosen, draft: command });
   });
 });
