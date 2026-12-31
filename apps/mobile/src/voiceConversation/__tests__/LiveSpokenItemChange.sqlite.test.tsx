@@ -82,6 +82,36 @@ test('it removes at once what the call looked up', () =>
     expect(await call.saved()).toEqual([]);
   }));
 
+test('a call keeps similar facts apart and removes none for another', () =>
+  liveSpokenSaveCall(async call => {
+    const facts = [
+      '로수바스타틴 5mg을 먹어요.',
+      '로바스타틴 5mg을 먹어요.',
+      '로바스타틴 5g을 먹어요.',
+      '당뇨는 없어요.',
+    ];
+    const statuses: string[] = [];
+    const settled = async (status: string) => {
+      statuses.push(status);
+      await settles(call, ...statuses);
+    };
+    for (const [index, fact] of facts.entries()) {
+      await call.say(`저는 ${fact}`, `observed-${index * 2 + 1}`);
+      // The first sentence is right. Then the model mistakes each for another.
+      const text = ['', facts[0], facts[1], '당뇨가 있어요.'][index] || fact;
+      await call.change({ from: fact, text }, `save-${index}`);
+      await settled('saved');
+    }
+    const kept = [facts[0]!, ...facts.slice(1).map(fact => `저는 ${fact}`)];
+    const texts = async () => (await call.saved()).map(({ text }) => text);
+    expect((await texts()).sort()).toEqual(kept.sort());
+    await call.say('심바스타틴 기억 지워 줘.', 'observed-9');
+    await call.change({ action: 'forget', target: '로수바스타틴' }, 'forget');
+    await settled('not_saved');
+    expect((await texts()).sort()).toEqual(kept);
+    expect((await call.lines()).at(-1)).toBe('memory forget failed unclear');
+  }));
+
 test('a call corrects an appointment and a meal at once', () =>
   liveSpokenSaveCall(async call => {
     const { database } = call;

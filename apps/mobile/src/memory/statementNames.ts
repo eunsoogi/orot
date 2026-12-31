@@ -5,10 +5,10 @@ import { sameWord, wordCase, wordsOf, wordsSaid } from './statementWords';
 const filler =
   /^(?:저|저는|나|나는|난|전|제|제가|내|내가|본인|사용자|i|i['’]m|am|my|me|have|the|a|an|is|and|take|user|please|about|of|from|to|for|that|this|it|(?:있|먹|앓|맞|받)(?:었|았)?(?:어|아|어요|아요|습니다|다|음|는|은|던|을|고|는데|잖아|잖아요|네요|거든요|지만|는다|는다는|는다고)|(?:복용|선호|원)?(?:하|해|해요|합니다|한다|하다|함|하는|한|하던|할|하고|했|했어|했어요|했습니다|했던|한다는|한다고|하는데))$/u;
 const general =
-  /^(?:기억|기록|얘기|이야기|내용|메모|정보|데이터|거|것|건|걸|게|그|이|그거|이거|저거|그것|이것|저것|그건|이건|그걸|이걸|그게|이게|방금|아까|마지막|이제|지금|좀|다|전부|모두|모든|싹|꼭|그냥|제발|다시|안|못|더|더이상|이상|수|줘|줘요|주세요|줄래|줄래요|주실래요|필요|때문에|대한|관한|관련|아니|아니라|말고|대신|말한|말했던|저장한|저장된|대로|거니까|돼|돼요|틀렸|틀렸어|틀렸어요|틀린|잘못|잘못된|잘못됐어|맞지|memory|record|last|those|these|can|could|you|no|not|longer|anymore)$/u;
+  /^(?:기억|기록|얘기|이야기|내용|메모|정보|데이터|거|것|건|걸|게|그|이|그거|이거|저거|그것|이것|저것|그건|이건|그걸|이걸|그게|이게|방금|아까|마지막|이제|지금|좀|다|전부|모두|모든|싹|꼭|그냥|제발|다시|안|못|더|더이상|이상|수|줘|줘요|주세요|줄래|줄래요|주실래요|필요|때문에|대한|관한|관련|아니|아니라|말고|대신|말한|말했던|저장한|저장된|대로|거니까|돼|돼요|틀렸|틀렸어|틀렸어요|틀린|잘못|잘못된|조금|많이|자주|가끔|거의|아주|너무|정말|계속|잘못됐어|맞지|memory|record|last|those|these|can|could|you|no|not|longer|anymore)$/u;
 // "그 약", "병원 예약": a kind of thing, and no name of one.
 const kindName =
-  /^(?:약|병|질환|증상|음식|병원|진료|예약|일정|식사|시간|용량|이름|날짜|제목|부분|appointment|meal|medicine)$/u;
+  /^(?:약|병|질환|증상|음식|병원|진료|예약|일정|식사|시간|용량|습관|취향|사실|이름|날짜|제목|부분|appointment|meal|medicine)$/u;
 const time =
   /마다$|요일$|^(?:매일|매주|매달|매년|아침|점심|저녁|밤|새벽|오전|오후|오늘|내일|어제|모레|그저께|작년|올해|내년|재작년|지난|지난주|이번|다음|주|주말|평일|하루|요즘|최근|봄|여름|가을|겨울|today|tomorrow|yesterday)$/u;
 const request =
@@ -20,7 +20,10 @@ const either = (word: string, words: RegExp) =>
   words.test(word) || words.test(wordCase(word).base);
 const isTime = (word: string) =>
   either(word, time) || time.test(word.replace(/(?:에는|에|부터|까지)$/u, ''));
-const isAmount = (word: string) => /^[+\-−±~<>≤≥]?\d/u.test(word);
+// "2형 당뇨" and "3기" are parts of a name, not amounts of something.
+const isAmount = (word: string) =>
+  (/^[+\-−±~<>≤≥]?\d/u.test(word) && !/^\d+(?:형|기|급|도|단계)/u.test(word)) ||
+  /^(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|번|잔|알|정|개|병)$/u.test(word);
 export const isGeneral = (word: string) =>
   either(word, filler) ||
   either(word, general) ||
@@ -75,6 +78,27 @@ export const otherNames = (words: readonly string[], item: NamedItem) => {
   return asked.filter((_, index) => !known.has(index));
 };
 
+/** Whether a word that the item does not have stands right beside its name:
+ * "임신성 당뇨" and "당뇨 전단계" are other things than "당뇨". */
+function hasLongerName(
+  words: readonly string[],
+  own: readonly string[],
+  others: readonly string[],
+) {
+  const bare = (word: string) =>
+    !wordCase(word).case &&
+    !/(?:에서|까지|부터|처럼|[도에의로와과랑만])$/u.test(word);
+  const named = (word: string | undefined) =>
+    word !== undefined && own.some(known => sameWord(known, word));
+  return words.some((word, at) => {
+    const before = words[at - 1];
+    return (
+      others.includes(word) &&
+      ((bare(word) && named(words[at + 1])) || (named(before) && bare(before!)))
+    );
+  });
+}
+
 /** Whether a sentence names this item, and by which of its words. `other`: it
  * names something else, such as another illness or the same one of a relative. */
 export function namedBy(
@@ -99,14 +123,16 @@ export function namedBy(
   const theirs = peopleIn(item.text);
   const sameDose = (word: string) =>
     wordsOf(item.text).some(known => sameWord(known, word));
+  const others = otherNames(words, item);
   if (
     [...people].some(person => !theirs.has(person)) ||
     (theirs.size > 0 && !people.size && (speaksOfOneself(sentence) || !asks)) ||
     (asks &&
       said.some(word => /^[\d.,]+[a-zµ㎎㎍]/u.test(word) && !sameDose(word))) ||
-    (otherNames(words, item).length > 0 && (!found.size || left))
+    (others.length > 0 &&
+      (!found.size || left || hasLongerName(words, own, others)))
   )
-    return found.size || otherNames(words, item).length ? 'other' : undefined;
+    return found.size || others.length ? 'other' : undefined;
   return found.size ? found : undefined;
 }
 
