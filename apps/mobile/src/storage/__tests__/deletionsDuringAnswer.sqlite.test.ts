@@ -1,0 +1,134 @@
+import '../../../test-support/mocks/conversationExecution';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
+import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
+import type { AnswerReads } from '../../aiFeatures/integration/answerReads';
+import { readHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
+import {
+  refuseSnapshotOfDeletedRecord,
+  saveWaitingReads,
+} from '../conversationWaitingReads';
+import { launch } from '../testSupport/deletedMemoryText';
+import { starts } from '../testSupport/freshStarts';
+import { owner, saveWork } from '../testSupport/recoveryOfMemory';
+
+const at = '2026-10-02T01:00:00Z';
+const symptom = (id: string, startedAt: string) => ({
+  id,
+  effectiveAt: startedAt,
+  recordedAt: at,
+  ingestedAt: at,
+  provenance: {
+    origin: 'user_reported' as const,
+    sourceRecordIds: [id],
+  },
+  reviewState: { status: 'unreviewed' as const },
+  description: 'Synthetic symptom',
+  status: 'active' as const,
+});
+const observation = (id: string, concept: string, effectiveAt = at) => ({
+  ...healthObservation(id, concept, effectiveAt),
+  recordedAt: at,
+  ingestedAt: at,
+});
+
+async function seeded(database: SqlDatabase) {
+  await launch(database);
+  const records = createRecordRepository(database);
+  for (const record of [
+    observation('read', 'heart_rate'),
+    observation('second', 'heart_rate'),
+    observation('other kind', 'body_mass'),
+    observation('outside', 'heart_rate', '2026-09-01T01:00:00Z'),
+  ])
+    await records.put('health_observation', record);
+  await records.put('symptom_entry', symptom('symptom', at));
+  await saveWork(database, 'running', 'active', 'Other', [
+    owner('running', 1, false),
+  ]);
+  const { deletionGeneration } = await readHealthContextGeneration(database);
+  const read = (topic: 'measurements' | 'symptoms'): AnswerReads => ({
+    records: [],
+    periods: [
+      {
+        scope: {
+          kind: 'health_context_period',
+          version: 1,
+          topic,
+          window: {
+            fromInclusive: '2026-10-01T00:00:00Z',
+            toExclusive: '2026-10-05T00:00:00Z',
+            timeZone: 'UTC',
+          },
+        },
+        ...(topic === 'measurements'
+          ? { measurementKinds: ['heart_rate'] }
+          : {}),
+        deletionGeneration,
+      },
+    ],
+  });
+  /** Whether a copy of the answer may be kept now. */
+  const kept = (topic: 'measurements' | 'symptoms') =>
+    database
+      .transaction(tx =>
+        refuseSnapshotOfDeletedRecord(tx, 'running', read(topic)),
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+  const status = (value: string) =>
+    database.execute(
+      "UPDATE conversation_requests SET status = ? WHERE id = 'running'",
+      [value],
+    );
+  const seen = async () =>
+    (await database.execute('SELECT * FROM conversation_running_deletions'))
+      .rows;
+  return { records, read, kept, status, seen };
+}
+
+test('only a deleted record of a period that the running answer read refuses its copy', () =>
+  starts(async database => {
+    const f = await seeded(database);
+    await f.records.delete('health_observation', 'outside');
+    await f.records.delete('health_observation', 'other kind');
+    expect(await f.kept('measurements')).toBe(true);
+    expect(await f.kept('symptoms')).toBe(true);
+    // The fence hides the symptom before its row goes.
+    await database.execute(
+      "INSERT INTO legacy_symptom_deleted (id) VALUES ('symptom')",
+    );
+    expect(await f.kept('symptoms')).toBe(false);
+    expect(await f.kept('measurements')).toBe(true);
+    await f.records.delete('health_observation', 'read');
+    expect(await f.kept('measurements')).toBe(false);
+    // What it needs to tell them apart holds no value and goes with the answer.
+    expect(JSON.stringify(await f.seen())).not.toMatch(
+      /Synthetic|"id"|provenance/u,
+    );
+    await f.status('interrupted');
+    expect(await f.seen()).toEqual([]);
+  }));
+
+test('an answer that waited and runs again is asked only about later deletions', () =>
+  starts(async database => {
+    const f = await seeded(database);
+    await database.transaction(tx =>
+      saveWaitingReads(tx, 'running', f.read('measurements')),
+    );
+    await f.status('interrupted');
+    await f.records.delete('health_observation', 'outside');
+    await f.status('active');
+    expect(await f.kept('measurements')).toBe(true);
+    await f.records.delete('health_observation', 'second');
+    expect(await f.kept('measurements')).toBe(false);
+  }));
+
+test('a deletion that nothing recorded refuses the copy', () =>
+  starts(async database => {
+    const f = await seeded(database);
+    await f.records.delete('health_observation', 'outside');
+    await database.execute('DELETE FROM conversation_running_deletions');
+    expect(await f.kept('measurements')).toBe(false);
+  }));

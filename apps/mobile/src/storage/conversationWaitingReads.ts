@@ -1,7 +1,11 @@
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import type { AnswerReads } from '../aiFeatures/integration/answerReads';
-import { readHealthContextGeneration } from '../healthEvidence/healthContext/generation';
 import { appendConversationPeriod } from './conversationPeriodCutoff';
+import {
+  checkedUntilNow,
+  readPeriodLostRecord,
+  setupDeletionsDuringAnswer,
+} from './deletionsDuringAnswer';
 import { setupPeriodRecordMarks } from './periodRecordMarks';
 import {
   hasPeriodRecordMarks,
@@ -118,6 +122,7 @@ export async function setupWaitingReads(tx: SqlExecutor) {
     "CREATE INDEX IF NOT EXISTS conversation_requests_open ON conversation_requests (status) WHERE status IN ('active', 'interrupted')",
   );
   await setupPeriodRecordMarks(tx, waiting);
+  await setupDeletionsDuringAnswer(tx, present);
   const deleted = (table: string, kinds: readonly string[], more: string) =>
     `CREATE TRIGGER waiting_answer_deleted_${table} AFTER DELETE ON ${table} BEGIN
       ${closeReaders(`s.record_id = ${storedId(table, 'OLD')} AND s.record_kind IN (${kinds.map(kind => `'${kind}'`).join(', ')})`)}
@@ -138,6 +143,7 @@ export async function setupWaitingReads(tx: SqlExecutor) {
       ${erase('NEW.id')} END`,
     `CREATE TRIGGER waiting_answer_continued AFTER UPDATE OF status ON conversation_requests
       WHEN NEW.status IS NOT 'interrupted' AND OLD.status IS NOT NEW.status BEGIN
+      ${checkedUntilNow(present, 'NEW.id', `NEW.status = 'active' AND NOT ${isClosed('NEW.id')} AND EXISTS (SELECT 1 FROM ${reads} known WHERE known.request_id = NEW.id)`)}
       ${forget('NEW.id')} END`,
     `CREATE TRIGGER waiting_answer_finished AFTER UPDATE OF status ON conversation_requests
       WHEN ${finished} BEGIN ${forgetLater('NEW.id')} END`,
@@ -193,9 +199,11 @@ export async function saveWaitingReads(
 
 /** Call in the transaction that saves a snapshot. A record can be deleted while
  * the answer runs. The answer goes on, but nothing that holds the record is
- * stored for a later start. */
+ * stored for a later start. The deletion of a record that it did not read
+ * changes nothing. */
 export async function refuseSnapshotOfDeletedRecord(
   tx: SqlExecutor,
+  requestId: string,
   answer: AnswerReads | undefined,
 ) {
   const present = await tablesIn(tx);
@@ -214,12 +222,9 @@ export async function refuseSnapshotOfDeletedRecord(
       WHERE CASE read.kind ${gone.join(' ')} ELSE 0 END LIMIT 1`,
     [JSON.stringify(answer.records)],
   );
-  const { deletionGeneration } = answer.periods.length
-    ? await readHealthContextGeneration(tx)
-    : { deletionGeneration: 0 };
   if (
     rows.length ||
-    answer.periods.some(read => read.deletionGeneration !== deletionGeneration)
+    (await readPeriodLostRecord(tx, requestId, answer.periods))
   )
     throw new Error('The snapshot holds a deleted record.');
 }
@@ -231,6 +236,7 @@ export class ReadRecordDeletedError extends Error {}
 export async function readRecordDeleted(tx: SqlExecutor, requestId: string) {
   const { rows } = await tx.execute(
     `SELECT 1 FROM conversation_operation_journal WHERE request_id = ?1 AND status = 'invalidated'
+       AND EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id = ?1 AND ${openAnswers})
      ${(await hasPeriodRecordMarks(tx)) ? `UNION ALL SELECT 1 WHERE ${isClosed('?1')}` : ''} LIMIT 1`,
     [requestId],
   );

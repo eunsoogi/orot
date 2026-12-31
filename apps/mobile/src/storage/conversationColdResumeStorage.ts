@@ -100,7 +100,7 @@ export function createConversationColdResumeStorage(database: SqlDatabase) {
         await refuseSnapshotOfUnusableMemory(sql, d.reconstruction);
         const reads = d.reconstruction.reads as unknown as
           AnswerReads | undefined;
-        await refuseSnapshotOfDeletedRecord(sql, reads);
+        await refuseSnapshotOfDeletedRecord(sql, d.manifest.requestId, reads);
         await saveWaitingReads(sql, d.manifest.requestId, reads);
         await sql.execute(
           `INSERT OR REPLACE INTO conversation_cold_resumes

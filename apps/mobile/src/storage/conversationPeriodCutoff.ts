@@ -12,7 +12,8 @@ interface PeriodCutoff {
   cutoff: string | null;
 }
 
-function periodsFor(
+/** The stored periods of one scope, one for each topic. */
+export function conversationPeriods(
   scope: HealthContextScope,
   measurementKinds?: readonly string[],
 ): PeriodCutoff[] {
@@ -40,7 +41,7 @@ export async function appendConversationPeriod(
     | 'conversation_waiting_periods' = 'conversation_artifact_periods',
   measurementKinds?: readonly string[],
 ): Promise<void> {
-  for (const p of periodsFor(scope, measurementKinds)) {
+  for (const p of conversationPeriods(scope, measurementKinds)) {
     await tx.execute(
       `INSERT INTO ${table}
         (artifact_id, topic, from_key, to_key, data_available_through_key)
@@ -74,7 +75,7 @@ function historicalPeriods(serialized: unknown): PeriodCutoff[] {
             (kind: unknown): kind is string => typeof kind === 'string',
           )
         : undefined;
-      for (const next of periodsFor(scope, kinds)) {
+      for (const next of conversationPeriods(scope, kinds)) {
         const key = JSON.stringify([next.topic, next.from, next.to]);
         const prior = groups.get(key);
         if (prior) {

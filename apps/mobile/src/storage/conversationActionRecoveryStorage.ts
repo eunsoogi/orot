@@ -166,7 +166,7 @@ export async function stageConversationActionRecovery(
       { readonly reads?: unknown } | undefined;
     await refuseSnapshotOfUnusableMemory(sql, reconstruction);
     const reads = reconstruction?.reads as AnswerReads | undefined;
-    await refuseSnapshotOfDeletedRecord(sql, reads);
+    await refuseSnapshotOfDeletedRecord(sql, d.manifest.requestId, reads);
     await saveWaitingReads(sql, d.manifest.requestId, reads);
     await sql.execute(
       "INSERT OR IGNORE INTO conversation_action_recovery VALUES (?, ?, 'staged', NULL)",
