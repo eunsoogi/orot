@@ -12,7 +12,9 @@ final class LiveResponsesToolBridge {
     let sendBatch: (@MainActor (LiveNativeResultBatch) -> Bool)?
     var owner: Owner?
     var delegation: (id: String, response: String, offset: Int, timestamp: DispatchTime?)?
-    private(set) var pending: [Request] = [], indexed: LiveCompletedFunctionSet?
+    var pending: [Request] = []
+    private(set) var indexed: LiveCompletedFunctionSet?
+    var responseFault: LiveFaultAnswer?
     private var received: [String: ManagedToolEventReceipt] = [:]
     private var skippedResponses = Set<String>()
     var interruptions = LiveInterruptedRounds()
@@ -25,7 +27,7 @@ final class LiveResponsesToolBridge {
     private var created = false
     private(set) var spent = false
     private var progress = 0
-    private var cycle: UUID?
+    private(set) var cycle: UUID?
     var issuedContinuation: String?
     var declaredResults = LiveDeclaredResultTurn()
     let sendControl: ([String: Any]) -> Bool
@@ -65,7 +67,9 @@ final class LiveResponsesToolBridge {
         if envelope["type"] as? String == "session.delegation.created", let next = Self.openedDelegation(envelope), declaredResults.abandoned.contains(next.id) {
             return
         }
-        if envelope["type"] as? String == "response.event", let old = envelope["delegation_id"] as? String, declaredResults.abandoned.contains(old) {
+        if envelope["type"] as? String == "response.event", let old = envelope["delegation_id"] as? String,
+           declaredResults.abandoned.contains(old) || interruptions.quietlyEnded.contains(old)
+        {
             return
         }
         if holdsDeclaredResultEvent(envelope, replay: { [weak self] in self?.receive(envelope, owner: owner, current: current, send: send) }) {
@@ -158,21 +162,19 @@ final class LiveResponsesToolBridge {
             if item["type"] as? String == "message" || item["type"] as? String == "reasoning" {
                 return
             }
-            guard let request = registry.request(item, owner: owner, delegationID: delegation.id, responseID: delegation.response)
-            else { retire(); return }
-            if let previous = pending.first(where: { $0.functionID == request.functionID }) {
-                return previous == request ? () : retire()
-            }
-            guard pending.isEmpty || ((admission.canQueueProofBatch || admission.serialV3 != nil) && sendBatch != nil && pending.count < 8),
-                  admission.serialV3?.rememberFunction(request.functionID) != false else { retire(); return }
-            pending.append(request)
+            collectCall(item, owner: owner, delegation: (delegation.id, delegation.response), registry: registry)
             return
         }
         guard let response = event["response"] as? [String: Any], response["id"] as? String == delegation.response
         else { return }
         switch (type, response["status"] as? String) {
         case ("response.failed", "failed"), ("response.incomplete", "incomplete"):
-            retire(); return
+            if settlesInterruptions {
+                endFaultyQuestion()
+            } else {
+                retire()
+            }
+            return
         case ("response.completed", "completed") where !pending.isEmpty:
             guard let owned = indexed == nil ? pending : indexed?.completedRequests(pending) else { retire(); return }
             pending = owned
@@ -184,6 +186,9 @@ final class LiveResponsesToolBridge {
         }
         spent = true
         LiveManagedToolLatency.finish(.delegationToToolTerminal, since: delegation.timestamp)
+        if let responseFault {
+            answerFault(responseFault, current: current); return
+        }
         guard pending.allSatisfy(admission.mayRun), current(), admission.backendAllowed() else { retire(); return }
         if answersNotRun {
             answerNotRun(current: current, send: send); return
@@ -199,7 +204,7 @@ final class LiveResponsesToolBridge {
     }
 
     func resetRound() {
-        interruptions.round = .init(); pending.removeAll(); indexed = indexed.map { _ in LiveCompletedFunctionSet() }
+        interruptions.round = .init(); pending.removeAll(); responseFault = nil; indexed = indexed.map { _ in LiveCompletedFunctionSet() }
         issuedContinuation = nil; cycle = UUID()
         created = false; spent = false; approvalSettled = false; emptyTerminal = false; progress = 0
     }

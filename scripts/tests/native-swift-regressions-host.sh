@@ -181,7 +181,7 @@ for source in LiveCanonicalContextV3Transport LiveCommonSaveCatalog LiveCommonTo
   VoiceSystemCallMute AudioSessionOwnership; do
   live_call_sources+=("$live_native_sources/$source.swift")
 done
-for calls in ParallelCalls Interrupt; do
+for calls in ParallelCalls Interrupt FaultyResponses; do
   xcrun swiftc -parse-as-library -D OROT_TESTS -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
     -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
     -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \

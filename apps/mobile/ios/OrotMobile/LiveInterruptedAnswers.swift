@@ -44,8 +44,7 @@ extension LiveResponsesToolBridge {
         }
         guard cancelLaunched() else { retire(); return false }
         let repeated = pending
-        interruptions.setAside.insert(delegation.id)
-        closeRound()
+        endFaultyQuestion()
         owe(repeated, answer: LiveCommonToolCatalog.argumentsNotRun)
         return false
     }
@@ -103,6 +102,95 @@ extension LiveResponsesToolBridge {
         interruptions.owed = unsent.map(\.owed) + interruptions.owed
         if let answers = interruptions.round.answers, MainActor.assumeIsolated({ answers.withdraw() }) {
             interruptions.round.answers = nil
+        }
+    }
+}
+
+extension LiveResponsesToolBridge {
+    /// The acquired call mode chooses fault-aware collection or the original proof port.
+    func collectCall(_ item: [String: Any], owner: Owner, delegation: (id: String, response: String),
+                     registry: LiveNativeToolRegistry)
+    {
+        let request = registry.request(item, owner: owner, delegationID: delegation.id, responseID: delegation.response)
+        if settlesInterruptions {
+            collectFaultAwareCall(item, request: request, owner: owner, delegation: delegation, registry: registry)
+        } else {
+            collectStrictCall(request)
+        }
+    }
+
+    /// The independent proof port retains its stricter original admission and eight-proof bound.
+    func collectStrictCall(_ request: Request?) {
+        guard let request else { retire(); return }
+        if let previous = pending.first(where: { $0.functionID == request.functionID }) {
+            return previous == request ? () : retire()
+        }
+        guard pending.isEmpty || ((admission.canQueueProofBatch || admission.serialV3 != nil) && sendBatch != nil && pending.count < 8),
+              admission.serialV3?.rememberFunction(request.functionID) != false else { retire(); return }
+        pending.append(request)
+    }
+
+    /// Collect all usable IDs before deciding on the *completed* response. An unadmitted call
+    /// has identity only: it does not acquire any tool or data authority. Reused IDs from an
+    /// earlier response remain terminal rather than sending a duplicate result.
+    func collectFaultAwareCall(_ item: [String: Any], request: Request?, owner: Owner,
+                               delegation: (id: String, response: String), registry: LiveNativeToolRegistry)
+    {
+        guard item["type"] as? String == "function_call", let id = item["call_id"] as? String,
+              RealtimeVoiceToolLease.validID(id) else { retire(); return }
+        let identity = Request(owner: owner, delegationID: delegation.id, responseID: delegation.response, functionID: id, name: "")
+        if let previous = pending.first(where: { $0.functionID == id }) {
+            if previous != (request ?? identity) {
+                responseFault = .conflictingCallID
+            }
+            return
+        }
+        // The existing interruption ledger already reserves 64 unanswered tool identities.
+        // Only fixed no-data answers may use that bound, never the ordinary proof port.
+        guard pending.count < LiveInterruptedRounds.owedLimit,
+              admission.serialV3?.rememberFunction(id) == true else { retire(); return }
+        if request == nil, responseFault == nil {
+            responseFault = (item["name"] as? String).map(registry.allows) == true ? .invalidArguments : .toolNotOffered
+        }
+        pending.append(request ?? identity)
+        if pending.count > 8, responseFault == nil {
+            responseFault = .multipleCalls
+        }
+    }
+
+    /// Failed or incomplete responses have no completed call output obligation under the
+    /// selected protocol. Their future events must not borrow the next question's authority.
+    func endFaultyQuestion() {
+        guard let delegation else { return }
+        interruptions.quietlyEnded.insert(delegation.id)
+        closeRound()
+    }
+
+    /// One automatic correction belongs to a spoken delegation, not to a response. Ordinary
+    /// declared/tool results keep their own receipt and are not charged to this correction.
+    func answerFault(_ reason: LiveFaultAnswer, current: @escaping () -> Bool) {
+        guard !retired, let delegation, current(), admission.backendAllowed() else { retire(); return }
+        if waitsForSaves({ [weak self] in self?.answerFault(reason, current: current) }) {
+            return
+        }
+        if interruptions.continued == delegation.id {
+            let requests = pending
+            endFaultyQuestion()
+            owe(requests, answer: reason.wire)
+            return
+        }
+        interruptions.continued = delegation.id
+        let expected = pending, expectedCycle = cycle, continuation = UUID().uuidString
+        issuedContinuation = continuation
+        let permitted = { [weak self] in
+            guard let self else { return false }
+            return !retired && current() && admission.backendAllowed() && cycle == expectedCycle && pending == expected
+        }
+        attribution?.beginContinuationIfPresent(delegationID: delegation.id, continuationID: continuation)
+        interruptions.round.answers = admission.queueAnswers(expected.map { ($0, reason.wire) }, continuation: continuation,
+                                                             current: permitted, send: sendBatch, extendedFaultAnswers: expected.count > 8)
+        if interruptions.round.answers == nil {
+            retire()
         }
     }
 }
