@@ -12,6 +12,9 @@ import { createGithubFetcher } from './main-run-history.mjs';
 export const MAX_ATTEMPTS = 4;
 export const NOT_ACQUIRED =
   'The job was not acquired by Runner of type hosted even after multiple attempts';
+/** GitHub adds `The operation was canceled.` to many of these jobs, so that line alone says nothing. */
+const TIME_LIMIT = /^The job has exceeded the maximum execution time of /;
+const STOPPED_BY_OTHERS = /^(?:The run was canceled by |Canceling since )/;
 /** The most that GitHub returns at once. This list has no total, so a full page may be incomplete. */
 const ANNOTATION_PAGE = 50;
 const MAC_LABEL = 'xcode-27';
@@ -99,51 +102,104 @@ async function outdatedPullRequest(run, read) {
     : 'newer-commit';
 }
 
-/** The annotation tells a missing Mac from a cancellation by a person or by a newer push. */
-async function unassignedProblem(jobs, read) {
-  for (const { id } of jobs) {
+const onlyMissedMac = (messages) =>
+  messages.length > 0 && messages.every((message) => message === NOT_ACQUIRED);
+const reachedTimeLimit = (messages) =>
+  messages.some((message) => TIME_LIMIT.test(message)) &&
+  !messages.some((message) => STOPPED_BY_OTHERS.test(message));
+
+/** The annotation tells a missing Mac or a time limit from a stop by a person or by a newer push. */
+async function annotationProblem(ids, expected, read) {
+  for (const id of ids) {
+    if (!posInt(id)) return 'cancelled-for-another-reason';
     const annotations = await read(`check-runs/${id}/annotations?per_page=${ANNOTATION_PAGE}`);
     if (!Array.isArray(annotations) || annotations.length >= ANNOTATION_PAGE)
       return 'annotation-list-incomplete';
-    if (!annotations.length || annotations.some(({ message }) => message !== NOT_ACQUIRED))
-      return 'cancelled-for-another-reason';
+    if (!expected(annotations.map(({ message }) => message))) return 'cancelled-for-another-reason';
   }
   return null;
 }
 
-/** Decide from fresh API records whether one finished attempt lost only its Mac. */
+async function readJobs(runId, attempt, read) {
+  const { total_count: total, jobs } = await read(
+    `actions/runs/${runId}/attempts/${attempt}/jobs?per_page=100`,
+  );
+  return Array.isArray(jobs) && total === jobs.length ? jobs : null;
+}
+
+/**
+ * GitHub lists a job that an attempt did not repeat again in that attempt, with a new id and without
+ * its annotations. They stay with the attempt in which the job ended. A repeated job has the same name
+ * but other times. A copy whose origin is not found keeps its own id, has no annotation and is refused.
+ */
+function idWhereItEnded(job, earlierAttempts) {
+  const same = (other) =>
+    ['name', 'conclusion', 'runner_id', 'started_at', 'completed_at'].every(
+      (key) => other[key] === job[key],
+    );
+  const [origins] = earlierAttempts.map((jobs) => jobs.filter(same)).filter(({ length }) => length);
+  if (!origins) return job.id;
+  return origins.length === 1 ? origins[0].id : null;
+}
+
+async function readEarlierAttempts(run, read) {
+  const attempts = [];
+  for (let attempt = 1; attempt < run.run_attempt; attempt += 1) {
+    const jobs = await readJobs(run.id, attempt, read);
+    if (!jobs) return null;
+    attempts.push(jobs);
+  }
+  return attempts;
+}
+
+/** Decide from fresh API records which jobs of one finished attempt lost only their Mac. */
 export async function selectUnassignedMacJob({ runId, attempt }, read) {
   if (!posInt(runId) || !posInt(attempt)) return skip('invalid-event');
   const run = await read(`actions/runs/${runId}`);
   const unsuitable = runProblem(run, { runId, attempt });
   if (unsuitable) return skip(unsuitable);
 
-  const { total_count: total, jobs } = await read(
-    `actions/runs/${runId}/attempts/${attempt}/jobs?per_page=100`,
-  );
-  if (!Array.isArray(jobs) || total !== jobs.length) return skip('job-list-incomplete');
-  const missed = jobs.filter((job) => job.conclusion === 'cancelled' || neverStarted(job));
-  if (!missed.length) return skip('no-unassigned-mac-job');
-  // Another cancelled job means a time limit, or that a person or a newer run stopped this one.
-  if (!missed.every((job) => maybeMissed(job, run))) return skip('cancelled-for-another-reason');
+  const jobs = await readJobs(runId, attempt, read);
+  if (!jobs) return skip('job-list-incomplete');
+  const stopped = jobs.filter((job) => job.conclusion === 'cancelled' || neverStarted(job));
+  if (!stopped.length) return skip('no-unassigned-mac-job');
+  const missed = stopped.filter((job) => maybeMissed(job, run));
+  const others = stopped.filter((job) => !missed.includes(job));
+  const integration = run.path === INTEGRATION_WORKFLOW;
+  // Only Integration Test has several Mac jobs, so only there may others have reached a time limit.
+  // Otherwise another cancelled job means that a person or a newer run may have stopped this one.
+  if (!missed.length || others.some((job) => !integration || !job.runner_id))
+    return skip('cancelled-for-another-reason');
   // GitHub accepts one request for a run, and for several jobs that request repeats every failure.
   const kept = ({ conclusion, name }) =>
     ['success', 'skipped'].includes(conclusion) || VERDICT.test(name);
-  if (missed.length > 1 && !jobs.every((job) => missed.includes(job) || kept(job)))
+  const together = jobs.every((job) => missed.includes(job) || kept(job));
+  if (missed.length > 1 && !together && !integration)
     return skip('several-missed-beside-a-failure');
-  const problem = await unassignedProblem(missed, read);
+  const earlierAttempts = integration ? await readEarlierAttempts(run, read) : [];
+  if (!earlierAttempts) return skip('job-list-incomplete');
+  const ids = (list) => list.map((job) => idWhereItEnded(job, earlierAttempts));
+  const problem =
+    (await annotationProblem(ids(missed), onlyMissedMac, read)) ??
+    (await annotationProblem(ids(others), reachedTimeLimit, read));
   if (problem) return skip(problem);
 
   const reason = await outdated(run, read);
   if (reason) return skip(reason);
-  const [{ id: jobId, name: job }, ...others] = missed;
-  const alsoMissed = others.map(({ name }) => name);
-  return { rerun: true, reason: 'mac-not-acquired', jobId, job, alsoMissed, path: run.path };
+  // Beside a time limit or a failure, one job is repeated per attempt, and the end of that attempt
+  // decides about the next one. The job queued first goes first, so all share the limit of the run.
+  if (!together) missed.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+  const [{ id: jobId, name: job }, ...rest] = missed;
+  const names = rest.map(({ name }) => name);
+  const decision = { rerun: true, reason: 'mac-not-acquired', jobId, job, path: run.path };
+  if (together || !names.length) return { ...decision, alsoMissed: names };
+  return { ...decision, alsoMissed: [], stillMissed: names };
 }
 
 /**
  * Rerun one job, or all missed jobs of a run that holds no other failure. GitHub also repeats the jobs
- * that depend on them. It keeps every other result, the commit and the inputs of the run.
+ * that depend on them, also those that passed or reached their time limit. So no test job may wait for
+ * a job whose result it does not use. It keeps every other result, the commit and the inputs of the run.
  */
 export async function requestRerun({ runId, jobId, alsoMissed }, token, fetchImpl = fetch) {
   const target = alsoMissed.length ? `runs/${runId}/rerun-failed-jobs` : `jobs/${jobId}/rerun`;
