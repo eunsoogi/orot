@@ -29,7 +29,7 @@ case "$lane" in
       [[ -n "$planned" ]] || exit 1
       selected=()
       while IFS= read -r test_path; do selected+=("$test_path"); done <<<"$planned"
-      command=(pnpm --filter @orot/mobile test:unit --json "--outputFile=$PWD/$raw_jest_json" --runTestsByPath "${selected[@]}")
+      command=(pnpm --filter @orot/mobile test:unit "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json" --runTestsByPath "${selected[@]}")
     else
       command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/5" "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json")
     fi
@@ -43,6 +43,13 @@ esac
 
 if [[ "$is_mobile_shard" == true && -n "${OROT_JEST_CACHE_DIR:-}" ]]; then
   command+=("--cacheDirectory=$OROT_JEST_CACHE_DIR")
+fi
+
+if [[ "$is_mobile_shard" == true ]]; then
+  # Three workers share 16 GB. Without a limit, Node lets each one grow to about 4 GB before it collects (#5096).
+  # The daily, manual and release runs need more than 1536 MB: docs/ci-performance.md has the values.
+  heap_limit=--max-old-space-size=3072
+  command=(env "NODE_OPTIONS=${NODE_OPTIONS:+$NODE_OPTIONS }$heap_limit" scripts/ci/with-memory-watch.sh "${command[@]}")
 fi
 
 log_path="$artifact_dir/unit-test.log"

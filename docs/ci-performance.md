@@ -310,6 +310,35 @@ The daily runs add about 16 Linux hours and 6 Mac hours in 30 days. For comparis
 
 **Removed reuse-only overhead (#4923).** The independently checked historical sample contained 538 comparisons from 236 PRs; only 15 runs could match earlier inputs and one proposed reuse under a superseded version. In six recent PR jobs, the reuse observation and pass-artifact upload used 15.096–20.239 s of timestamped job-log intervals (median 17.447 s), all proposed zero, and uploaded 143,193–238,113 bytes per pass artifact. [Report and run links](https://github.com/eunsoogi/orot/issues/4923#issuecomment-8213763795). These are existing step costs, not measured end-to-end savings. The selector version, qualification record, map, and main rollback evidence remain unchanged; validation still counts actual selected execution, not earlier passes.
 
+## Memory of the mobile test jobs (#5096)
+
+Some mobile test jobs stopped without any output until the job limit, and their log was lost. A mobile job runs three Jest workers on a runner with 16 GB.
+
+**Measured.** Run [52914709364](https://github.com/eunsoogi/orot/actions/runs/52914709364) was the first with a record of the available memory. Its lowest values were 464, 2936, 548, 1126 and 375 MB for the shards 1 to 5, near the end of each shard. The three workers held about 14 GB together. The run contained #5077 and used the longer deletion sweep, so an ordinary pull request can need less.
+
+**Why at the end.** A worker holds more memory with every file it has run. The largest files only call a shared suite, so they are small, and Jest's order by file size put them together at the end. On a Mac, one worker with 170 short files and two of these large ones reached 5.5 and 5.6 GB with the large ones last, and 4.0 and 3.8 GB with them first. The [fixed list](../scripts/jest/fixed-mobile-shards.cjs) therefore runs first in its shard. The files of each shard do not change.
+
+**The order was not enough.** Run [52919913162](https://github.com/eunsoogi/orot/actions/runs/52919913162), with the same conditions and the new order, passed with 1189, 869, 3183, 868 and 3167 MB. The memory still fell after the large files had ended, because Node lets a heap grow to about 4 GB before it collects thoroughly.
+
+**Heap limit.** The mobile jobs therefore start Node with `--max-old-space-size=3072`, and each Jest worker inherits it. One value serves every setting of the deletion sweep. It was chosen with the setting that needs the most memory, `full-repeat`, which the daily, manual and release runs use. On a Mac, the listed files of each shard ran with three workers, in the order above:
+
+| Shard | Tests passed | Most heap left after a full collection | Largest worker, all memory | Peaks of all processes added |
+| --- | --- | --- | --- | --- |
+| 1 | 24 of 24 | 2205 MB | 5104 MB | 12.3 GB |
+| 2 | 43 of 43 | 715 MB | 3370 MB | 8.1 GB |
+| 3 | 12 of 12 | 1343 MB | 4141 MB | 10.8 GB |
+| 4 | 9 of 9 | 1224 MB | 3602 MB | 8.8 GB |
+| 5 | 10 of 10 | 1430 MB | 3919 MB | 9.1 GB |
+
+- 1536 MB is not enough for `full-repeat`: a listed file of shard 1 ended without heap in the same local setting. Hosted run [52927030794](https://github.com/eunsoogi/orot/actions/runs/52927030794) passed with 1536 MB, but it used `full-reuse`, the setting of a pull request that changes the test tools.
+- The limit covers the JavaScript heap only. A worker held up to about 3 GB outside it on the Mac, so the limit alone does not keep three workers below 16 GB. The watch stays necessary.
+- The table is local and covers the listed files only, not a whole shard and not a hosted `full-repeat` run. Hosted values with this limit are in the pull request of #5096.
+- A worker that needs more heap ends with `Last few GCs` in the log, and mostly also with `JavaScript heap out of memory`.
+
+**The watch.** [`with-memory-watch.sh`](../scripts/ci/with-memory-watch.sh) writes `Lowest available memory` to the log of every mobile job, also while the tests run. Below 1000 MB it lists the memory of each process once. Below 500 MB twice in a row, 5 seconds apart, it ends the tests as failed.
+
+**Limits.** A job that the watch ends might still have passed: shard 3 above went down to 548 MB and passed. A faster rise than two readings can show still stops the runner. That memory caused the earlier silent stops is likely and not proven, because those jobs left no log.
+
 ## Mobile shard workers and transform cache (#4468)
 
 The mobile unit tests now run in five shards instead of three, and pull requests start from saved transformed code. The slowest shard job took a median of 12.8 minutes before. The first two pull request runs with five shards took 8.3 and 7.2. More workers and duration-balanced shards were measured again with five shards and rejected.
