@@ -80,12 +80,8 @@ const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 function toolchainMatches(actual, expected) {
   if (!isRecord(actual) || !isRecord(expected)) return false;
-  const expectedKeys = Object.keys(expected).sort();
-  const actualKeys = Object.keys(actual).sort();
-  return (
-    expectedKeys.join(',') === actualKeys.join(',') &&
-    expectedKeys.every((k) => actual[k] === expected[k])
-  );
+  const entries = Object.entries(expected);
+  return entries.length > 0 && entries.every(([name, value]) => actual[name] === value);
 }
 
 function invalidate(root, reason) {
@@ -127,9 +123,6 @@ export function prepareCompileCache(cacheRoot, expected) {
     manifest.schemaVersion === COMPILE_CACHE_SCHEMA_VERSION &&
     manifest.mode === expected.mode &&
     toolchainMatches(manifest.toolchain, expected.toolchain) &&
-    manifest.dependencyFingerprint === expected.dependencyFingerprint &&
-    manifest.generatedInputFingerprint === expected.generatedInputFingerprint &&
-    manifest.flagsFingerprint === expected.flagsFingerprint &&
     isRecord(manifest.payload) &&
     SHA256_RE.test(manifest.payload.integritySha256 ?? '') &&
     Number.isSafeInteger(manifest.payload.fileCount) &&
@@ -173,9 +166,6 @@ export function finalizeCompileCache(cacheRoot, expected, { maxBytes = MAX_CACHE
     schemaVersion: COMPILE_CACHE_SCHEMA_VERSION,
     mode: expected.mode,
     toolchain: expected.toolchain,
-    dependencyFingerprint: expected.dependencyFingerprint,
-    generatedInputFingerprint: expected.generatedInputFingerprint,
-    flagsFingerprint: expected.flagsFingerprint,
     payload: {
       fileCount: scan.fileCount,
       totalBytes: scan.totalBytes,

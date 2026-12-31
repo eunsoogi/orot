@@ -126,15 +126,17 @@ jobs:
         with:
           path: ${{ steps.compile_cache_key.outputs.cache_path }}
           key: ${{ steps.compile_cache_key.outputs.cache_key }}
+          # Without an equal cache, start from the newest one of the same Xcode and SDK. Xcode finds entries
+          # by compiler, flags and file contents, so it compiles every file that changed since.
+          restore-keys: ${{ steps.compile_cache_key.outputs.cache_prefix }}
       - name: Validate iOS compile cache
         id: compile_cache_prepare
         if: steps.compile_cache_key.outputs.cache_enabled == 'true'
         env:
           IOS_COMPILE_CACHE: ${{ steps.compile_cache_key.outputs.cache_mode }}
           IOS_COMPILE_TOOLCHAIN_JSON: ${{ steps.compile_cache_key.outputs.toolchain_json }}
-          IOS_COMPILE_DEP_FINGERPRINT: ${{ steps.compile_cache_key.outputs.dependency_fingerprint }}
-          IOS_COMPILE_GEN_FINGERPRINT: ${{ steps.compile_cache_key.outputs.generated_fingerprint }}
-          IOS_COMPILE_FLAGS_FINGERPRINT: ${{ steps.compile_cache_key.outputs.flags_fingerprint }}
+          IOS_COMPILE_CACHE_KEY: ${{ steps.compile_cache_key.outputs.cache_key }}
+          IOS_COMPILE_CACHE_MATCHED_KEY: ${{ steps.compile_cache_restore.outputs.cache-matched-key }}
         run: node scripts/ci/ios-compile-cache-cli.mjs prepare "${{ steps.compile_cache_key.outputs.cache_path }}"
       - name: Compile the app target without signing
         env:
@@ -142,17 +144,17 @@ jobs:
           IOS_COMPILE_CAS_PATH: ${{ steps.compile_cache_key.outputs.cache_mode == 'xcode-cas' && steps.compile_cache_key.outputs.cache_path || '' }}
         run: scripts/ci/run-command.sh ios-compile artifacts/ios-compile/compile.log -- scripts/ci/compile-ios-app.sh artifacts/ios-compile/DerivedData
       - name: Report compile cache metrics
+        id: compile_cache_metrics
         if: always()
         run: node scripts/ci/ios-compile-cache-cli.mjs metrics artifacts/ios-compile/compile.log
       - name: Finalize iOS compile cache
         id: compile_cache_finalize
-        if: success() && steps.compile_cache_key.outputs.cache_enabled == 'true' && steps.compile_cache_prepare.outputs.cache_hit != 'true'
+        if: success() && steps.compile_cache_key.outputs.cache_enabled == 'true'
         env:
           IOS_COMPILE_CACHE: ${{ steps.compile_cache_key.outputs.cache_mode }}
           IOS_COMPILE_TOOLCHAIN_JSON: ${{ steps.compile_cache_key.outputs.toolchain_json }}
-          IOS_COMPILE_DEP_FINGERPRINT: ${{ steps.compile_cache_key.outputs.dependency_fingerprint }}
-          IOS_COMPILE_GEN_FINGERPRINT: ${{ steps.compile_cache_key.outputs.generated_fingerprint }}
-          IOS_COMPILE_FLAGS_FINGERPRINT: ${{ steps.compile_cache_key.outputs.flags_fingerprint }}
+          IOS_COMPILE_CACHE_CLASSIFICATION: ${{ steps.compile_cache_prepare.outputs.cache_classification }}
+          IOS_COMPILE_CACHE_HIT_RATE: ${{ steps.compile_cache_metrics.outputs.hit_rate_pct }}
         run: node scripts/ci/ios-compile-cache-cli.mjs finalize "${{ steps.compile_cache_key.outputs.cache_path }}"
       - name: Save iOS compile cache
         id: compile_cache_save

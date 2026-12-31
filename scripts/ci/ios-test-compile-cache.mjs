@@ -52,13 +52,7 @@ export function testCompileCacheKeys(toolchain, repositoryRoot = process.cwd()) 
   return { prefix, key: prefix + fingerprint.slice(0, 24) };
 }
 
-const expected = (toolchain) => ({
-  mode: 'xcode-cas',
-  toolchain,
-  dependencyFingerprint: 'content-addressed',
-  generatedInputFingerprint: 'content-addressed',
-  flagsFingerprint: 'content-addressed',
-});
+const expected = (toolchain) => ({ mode: 'xcode-cas', toolchain });
 
 /** Name what was restored: `exact`, `partial` from a stopped build, `older`, or `missing`. */
 export function prepareTestCompileCache(path, { key, matchedKey, toolchain }) {

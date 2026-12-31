@@ -107,8 +107,11 @@ export function computeCompileCacheFingerprints(
   };
 }
 
-/** Build the cache key from toolchain, mode, and hashed dependency/flag/generated inputs. */
-export function buildCompileCacheKey(mode, toolchain, fingerprints) {
+/**
+ * Build the cache key from toolchain, mode, and hashed dependency/flag/generated inputs.
+ * The prefix names the exact Xcode and SDK, so an older cache found by it is always of the same compiler.
+ */
+export function buildCompileCacheKeys(mode, toolchain, fingerprints) {
   const identity = createHash('sha256')
     .update(
       JSON.stringify({
@@ -121,7 +124,40 @@ export function buildCompileCacheKey(mode, toolchain, fingerprints) {
       }),
     )
     .digest('hex');
-  return `orot-ios-compile-${mode}-v${COMPILE_CACHE_SCHEMA_VERSION}-${toolchain.runnerOs}-${toolchain.runnerArch}-${toolchain.xcodeBuild}-${toolchain.sdkBuild}-${identity.slice(0, 24)}`;
+  const parts = [
+    toolchain.runnerOs,
+    toolchain.runnerArch,
+    toolchain.xcodeBuild,
+    toolchain.sdkBuild,
+  ];
+  if (!parts.every((part) => /^[A-Za-z0-9]+$/.test(part ?? '')))
+    throw new Error('The compile cache needs a complete toolchain identity');
+  const prefix = `orot-ios-compile-${mode}-v${COMPILE_CACHE_SCHEMA_VERSION}-${parts.join('-')}-`;
+  return { prefix, key: prefix + identity.slice(0, 24) };
+}
+
+// A cache made from an older one also keeps entries that no build needs any more. Past this size `main`
+// starts without one, so the next stored cache holds one build again and stays under the size budget.
+const MAX_OLDER_CACHE_BYTES = 1_600_000_000;
+// Under this share of hits a pull request changed a dependency that many files use. It then stores a cache
+// of its own, so that its next push does not compile all of that again.
+const SUFFICIENT_HIT_RATE_PCT = 90;
+
+/** An outgrown older cache is replaced on `main` only. Pull requests keep using it until then. */
+export function isOutgrownCompileCache({ exact, totalBytes, ref }) {
+  return !exact && ref === 'refs/heads/main' && totalBytes > MAX_OLDER_CACHE_BYTES;
+}
+
+/** `main` stores every new key. A pull request stores one only when no stored cache served it well. */
+export function compileCacheSaveDecision({ classification, hitRatePct, ref }) {
+  if (classification === 'exact') return { save: false, reason: 'already_stored' };
+  if (
+    classification === 'older' &&
+    ref !== 'refs/heads/main' &&
+    hitRatePct >= SUFFICIENT_HIT_RATE_PCT
+  )
+    return { save: false, reason: 'older_cache_sufficed' };
+  return { save: true, reason: 'new_cache' };
 }
 
 /** Extract cache hit/miss remarks and compile task counts from an xcodebuild log. */

@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { finalizeCompileCache, prepareCompileCache } from './ios-compile-cache.mjs';
 import {
-  buildCompileCacheKey,
+  buildCompileCacheKeys,
+  compileCacheSaveDecision,
   computeCompileCacheFingerprints,
+  isOutgrownCompileCache,
   parseCompileLogMetrics,
   resolveCompileCachePolicy,
 } from './ios-compile-cache-fingerprint.mjs';
@@ -14,24 +16,16 @@ function runOutput(command, args) {
   return execFileSync(command, args, { encoding: 'utf8' }).trim();
 }
 
-/** Observe the pinned Mac host toolchain so cache entries never cross Xcode, SDK, OS, or tool versions. */
+/** Observe the pinned Mac host toolchain so a cache is never used by another Xcode, SDK or architecture. */
 function observeToolchain() {
   const xcodeRaw = runOutput('xcodebuild', ['-version']);
-  const xcodeVersion = xcodeRaw.match(/^Xcode\s+([^\s]+)/m)?.[1] ?? '';
   const xcodeBuild = xcodeRaw.match(/^Build version\s+([^\s]+)/m)?.[1] ?? '';
   return {
     runnerOs: process.env.RUNNER_OS || process.platform,
     runnerArch: process.env.RUNNER_ARCH || runOutput('uname', ['-m']),
-    macosVersion: runOutput('sw_vers', ['-productVersion']),
     developerDir: process.env.DEVELOPER_DIR || '',
-    xcodeVersion,
     xcodeBuild,
-    sdk: 'iphoneos',
     sdkBuild: runOutput('xcrun', ['--sdk', 'iphoneos', '--show-sdk-build-version']),
-    nodeVersion: process.versions.node,
-    pnpmVersion: runOutput('pnpm', ['--version']),
-    rubyVersion: runOutput('ruby', ['-e', 'print RUBY_VERSION']),
-    cocoaPodsVersion: runOutput('pod', ['--version']),
   };
 }
 
@@ -77,7 +71,7 @@ function main() {
     }
     const toolchain = observeToolchain();
     const fingerprints = computeCompileCacheFingerprints();
-    const key = buildCompileCacheKey(policy.mode, toolchain, fingerprints);
+    const { prefix, key } = buildCompileCacheKeys(policy.mode, toolchain, fingerprints);
     console.log(
       `IOS_COMPILE_CACHE policy enabled=true mode=${policy.mode} key=${key} dep_inputs=${fingerprints.dependencyInputCount}`,
     );
@@ -86,11 +80,9 @@ function main() {
       cache_mode: policy.mode,
       cache_reason: policy.reason,
       cache_key: key,
+      cache_prefix: prefix,
       cache_path: CACHE_PATH,
       toolchain_json: JSON.stringify(toolchain),
-      dependency_fingerprint: fingerprints.dependencyFingerprint,
-      generated_fingerprint: fingerprints.generatedInputFingerprint,
-      flags_fingerprint: fingerprints.flagsFingerprint,
     });
     return;
   }
@@ -101,19 +93,24 @@ function main() {
     const expected = {
       mode: policy.mode,
       toolchain: JSON.parse(process.env.IOS_COMPILE_TOOLCHAIN_JSON || '{}'),
-      dependencyFingerprint: process.env.IOS_COMPILE_DEP_FINGERPRINT || '',
-      generatedInputFingerprint: process.env.IOS_COMPILE_GEN_FINGERPRINT || '',
-      flagsFingerprint: process.env.IOS_COMPILE_FLAGS_FINGERPRINT || '',
     };
     const started = Date.now();
     if (command === 'prepare') {
       const result = prepareCompileCache(cachePath, expected);
+      const matchedKey = process.env.IOS_COMPILE_CACHE_MATCHED_KEY || '';
+      const exact = matchedKey === process.env.IOS_COMPILE_CACHE_KEY;
+      if (result.hit) result.classification = exact ? 'exact' : 'older';
+      if (result.hit && isOutgrownCompileCache({ ...result, exact, ref: process.env.GITHUB_REF })) {
+        rmSync(cachePath, { recursive: true, force: true });
+        result.classification = 'invalidated';
+        result.reason = 'outgrown';
+        result.fallbackClean = true;
+      }
       const elapsedMs = Date.now() - started;
       console.log(
-        `IOS_COMPILE_CACHE prepare mode=${policy.mode} classification=${result.classification} reason=${result.reason} fallback_clean=${result.fallbackClean} files=${result.fileCount ?? 0} bytes=${result.totalBytes ?? 0} validate_ms=${elapsedMs}`,
+        `IOS_COMPILE_CACHE prepare mode=${policy.mode} classification=${result.classification} reason=${result.reason} fallback_clean=${result.fallbackClean} matched_key=${matchedKey || 'none'} files=${result.fileCount ?? 0} bytes=${result.totalBytes ?? 0} validate_ms=${elapsedMs}`,
       );
       writeOutputs({
-        cache_hit: String(result.hit),
         cache_classification: result.classification,
         cache_reason: result.reason,
         cache_bytes: result.totalBytes ?? 0,
@@ -122,7 +119,15 @@ function main() {
       });
       return;
     }
-    const result = finalizeCompileCache(cachePath, expected);
+    const hitRate = process.env.IOS_COMPILE_CACHE_HIT_RATE;
+    const decision = compileCacheSaveDecision({
+      classification: process.env.IOS_COMPILE_CACHE_CLASSIFICATION,
+      hitRatePct: hitRate ? Number(hitRate) : NaN,
+      ref: process.env.GITHUB_REF,
+    });
+    const result = decision.save
+      ? finalizeCompileCache(cachePath, expected)
+      : { saveable: false, reason: decision.reason };
     const elapsedMs = Date.now() - started;
     console.log(
       `IOS_COMPILE_CACHE finalize mode=${policy.mode} saveable=${result.saveable} reason=${result.reason} files=${result.fileCount ?? 0} bytes=${result.totalBytes ?? 0} finalize_ms=${elapsedMs}`,
