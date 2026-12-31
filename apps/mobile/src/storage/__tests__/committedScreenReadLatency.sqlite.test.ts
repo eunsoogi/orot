@@ -4,13 +4,13 @@ import {
 } from '../testSupport/screenReadsDuringHealthKitCommit';
 import {
   commitWorkoutPage,
-  holdWorkoutPage,
   median,
   round,
   sleep,
   time,
   screenReaderStorePerTest,
 } from '../testSupport/screenReadWorkload';
+import { readDuringHeldWorkoutPage } from '../testSupport/screenReadHeldPage';
 
 jest.mock('@op-engineering/op-sqlite', () => ({}));
 const { loadavg } = require('node:os') as { loadavg(): number[] };
@@ -52,18 +52,18 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
         afterCommit.push((await time(() => screen.read(context.store))).ms);
       }
       const during: number[] = [];
+      const heldDurations: number[] = [];
       let waitedForCommit = 0;
+      let receiptsAfterMinimum = 0;
       for (let i = 0; i < rounds; i++) {
-        const page = holdWorkoutPage(context.store, holdMs);
-        await page.held;
-        context.served.length = 0;
-        let timed: Awaited<ReturnType<typeof time<number>>>;
-        try {
-          timed = await time(() => screen.read(context.store));
-        } finally {
-          await page.done;
-        }
-        const { value, ms, end } = timed;
+        const { page, result: read } = readDuringHeldWorkoutPage(
+          context,
+          holdMs,
+          () => screen.read(context.store),
+        );
+        const { value, ms, end } = await read;
+        heldDurations.push(page.heldMs());
+        if (end >= page.minimumEndedAt()) receiptsAfterMinimum++;
         // Every connection that answered this screen was the reader.
         expect({
           screen: screen.name,
@@ -85,6 +85,8 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
         items: expected,
         idleMedianMs: round(idleMs),
         duringHeldPageMedianMs: round(duringMs),
+        actualHeldPageMedianMs: round(median(heldDurations)),
+        readReceiptsAfterMinimum: `${receiptsAfterMinimum}/${rounds}`,
         idleAfterCommitMedianMs: round(afterCommitMs),
         aboveIdleAfterCommitMs: round(duringMs - afterCommitMs),
         aboveIdleMs: round(duringMs - idleMs),
@@ -104,6 +106,7 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
       journal,
       rounds,
       holdMs,
+      holdMode: 'minimum-and-read-receipt',
       threaded,
       load: loadavg().map(round),
       result,

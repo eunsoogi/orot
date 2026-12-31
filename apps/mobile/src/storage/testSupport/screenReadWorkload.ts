@@ -1,11 +1,9 @@
 declare const process: { hrtime: { bigint(): bigint } };
 declare const require: (name: string) => any;
 const { setImmediate: nextTurn } = require('node:timers');
-import { syncCommonObservationChanges } from '../../healthkit/commonObservations/sync';
-import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
-import { page } from '../../healthkit/commonObservations/testSupport/sync';
-import type { HealthKitNativeModule } from '../../healthkit/types';
+import { commitWorkoutPage } from './screenReadWorkoutPage';
 import { readonlyOpen } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
+import { gate } from '../../../test-support/deferred';
 import { openSqliteThreadConnection } from '../../../test-support/sqliteThreadConnection';
 import { localDatabaseCommitWaitSql } from '../localDatabaseCommitWait';
 import {
@@ -22,43 +20,10 @@ import {
   syntheticTurn,
 } from './toolAppendAttributionFixture';
 
-/** #4065 workload on the screen-read store: HealthKit pages, Conversation
- * turns, a held page, timing helpers and the production screen reader. */
-let workoutOffset = 0;
-function workoutPage(count: number) {
-  const offset = workoutOffset;
-  workoutOffset += count;
-  return Array.from({ length: count }, (_, index) => {
-    const seq = offset + index;
-    const startMs = Date.UTC(2025, 0) + seq * 3_600_000;
-    return healthKitSample('workouts', {
-      id: '00000000-0000-4000-8000-' + seq.toString(16).padStart(12, '0'),
-      startDate: new Date(startMs).toISOString(),
-      endDate: new Date(startMs + 30 * 60_000).toISOString(),
-      value: 30,
-    });
-  });
-}
+export { commitWorkoutPage };
 
-/** Commits one page of new HealthKit workouts through the production sync. */
-export function commitWorkoutPage(store: ScreenReadStore, count = 200) {
-  const samples = workoutPage(count);
-  return syncCommonObservationChanges({
-    feature: 'workouts',
-    repository: store.repository,
-    healthKit: {
-      querySampleChanges: (async () =>
-        page({
-          addedSamples: samples,
-          cursor: `page-${workoutOffset}`,
-          hasMore: false,
-        })) as HealthKitNativeModule['querySampleChanges'],
-    },
-    permissionPreviouslyRequested: true,
-    now: () => new Date(Date.UTC(2026, 11, 2) + workoutOffset).toISOString(),
-  });
-}
-
+/** #4065 workload on the screen-read store: Conversation turns, held pages,
+ * timing helpers and the production screen reader. */
 let turnOrder = 0;
 /** One Conversation write: a tool event appended to the synthetic session. */
 export function appendConversationTurn(store: ScreenReadStore) {
@@ -81,13 +46,21 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
  * Holds a 200-workout page open: its second write statement on the native
- * worker waits `holdMs` before running. While held, the page owns the
+ * worker waits at least `holdMs`; an optional receipt gate keeps it held
+ * until the screen read settles. The numeric-only baseline stays timed.
+ * While held, the page owns the
  * writer connection inside its transaction, as a slow device commit does.
  * Resolves `held` when the hold starts and records the COMMIT time.
  */
-export function holdWorkoutPage(store: ScreenReadStore, holdMs: number) {
-  let started!: () => void;
-  const held = new Promise<void>(resolve => (started = resolve));
+export function holdWorkoutPage(
+  store: ScreenReadStore,
+  holdMs: number,
+  receipt?: Promise<void>,
+) {
+  const { wait: held, release: started } = gate();
+  const minimum = gate();
+  let duration = 0;
+  let minimumEndedAt = 0;
   let holding = true;
   let writes = 0;
   let committedAt: number | undefined;
@@ -96,8 +69,13 @@ export function holdWorkoutPage(store: ScreenReadStore, holdMs: number) {
   store.f.delayWorker(async query => {
     if (!holding || !isWrite(query) || ++writes < 2) return;
     holding = false;
+    const beganAt = now();
     started();
     await sleep(holdMs);
+    minimumEndedAt = now();
+    minimum.release();
+    if (receipt) await receipt;
+    duration = now() - beganAt;
   });
   const onControl = (query: string) => {
     if (/^COMMIT/i.test(query) && committedAt === undefined)
@@ -110,7 +88,14 @@ export function holdWorkoutPage(store: ScreenReadStore, holdMs: number) {
     store.f.observeControl(undefined);
     store.f.observeSubmit(undefined);
   });
-  return { held, done, committedAt: () => committedAt };
+  return {
+    held,
+    minimumElapsed: minimum.wait,
+    minimumEndedAt: () => minimumEndedAt,
+    done,
+    committedAt: () => committedAt,
+    heldMs: () => duration,
+  };
 }
 
 export const median = (values: readonly number[]) => {
@@ -130,7 +115,12 @@ export { sleep };
  */
 export function installScreenReader(
   store: ScreenReadStore,
-  options: { failOpen?: () => boolean; threaded?: boolean } = {},
+  options: {
+    failOpen?: () => boolean;
+    threaded?: boolean;
+    afterThreadRead?: (sql: string) => Promise<void>;
+    onInterrupt?: () => void;
+  } = {},
 ) {
   const counts = { opened: 0, closed: 0, open: 0 };
   // node:sqlite runs reader SQL on this JS thread (native runs it on the
@@ -152,8 +142,17 @@ export function installScreenReader(
           setup: [localDatabaseCommitWaitSql],
         });
         return {
-          execute: (sql, bindings) => thread.execute(sql, bindings),
-          interrupt: () => {},
+          execute: (sql, bindings) => {
+            const result = thread.execute(sql, bindings);
+            const after = options.afterThreadRead;
+            return after
+              ? result.then(async value => {
+                  await after(sql);
+                  return value;
+                })
+              : result;
+          },
+          interrupt: options.onInterrupt ?? (() => {}),
           close: async () => {
             counts.closed++;
             counts.open--;
@@ -208,6 +207,7 @@ export function screenReaderStorePerTest() {
     store: undefined as unknown as ScreenReadStore,
     reader: undefined as unknown as ReturnType<typeof installScreenReader>,
     served: [] as string[],
+    onServed: undefined as ((served: 'reader' | 'writer') => void) | undefined,
     async open(
       journal: JournalMode = 'DELETE',
       options?: Parameters<typeof installScreenReader>[1],
@@ -217,7 +217,10 @@ export function screenReaderStorePerTest() {
       });
       context.reader = installScreenReader(context.store, options);
       context.served.length = 0;
-      observeScreenReads(by => context.served.push(by));
+      observeScreenReads(by => {
+        context.served.push(by);
+        context.onServed?.(by);
+      });
     },
   };
   afterEach(async () => {
