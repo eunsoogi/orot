@@ -85,10 +85,8 @@ export async function journaledModelCall<TResult>(
   };
 
   const consented = afterConsent(context);
-  const ready = async (asked: AbortSignal) => {
-    consented.open();
-    return prepare ? prepare(asked, request) : 'ready';
-  };
+  const ready = (asked: AbortSignal) =>
+    consented.before(() => (prepare ? prepare(asked, request) : 'ready'));
   const authorize = async (asked: AbortSignal) =>
     consented.confirm(asked, await size.authorize(request, consent, asked, providerOwnedReport));
 

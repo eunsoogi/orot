@@ -29,7 +29,6 @@ import {
   reportProvider,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
-
 import {
   dailyPrivateReaderData,
   expectDailyReportPrivateModelReaders,
