@@ -128,6 +128,7 @@ export function GeneratedReportDetailPresentation({
               <GeneratedReportBookmarkAction
                 key={`${row.key}:${state.generation}`}
                 bookmark={state.detail.bookmarkOriginal}
+                stored={state.detail.bookmarkStored}
                 current={isCurrent}
                 blocked={controlsDisabled}
               />

@@ -1,5 +1,6 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
+import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
 
 // Fixed, app-owned reference tables only. Never interpret a route string as a SQL identifier.
 const references = {
@@ -196,5 +197,7 @@ export async function unlinkSavedBookmark(
     if (error !== revoked) throw error;
     return false;
   }
+  if (removed)
+    notifyCommittedAgentMemoryVisibility(database, { removed: stamp });
   return removed;
 }

@@ -20,7 +20,7 @@ import { readSavedPossibilityDisplay } from './savedPossibilityDisplay';
 import type { SqlDatabase } from '@orot/storage';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
-import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
+import { selectedPossibilityBookmark } from './selectedPossibilityBookmark';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
 import type { SelectedPossibilityAdmission } from './selectedPossibilityAdmission';
 import type { GeneratedReportRow, GeneratedReportDetail } from './types';
@@ -186,26 +186,28 @@ export async function readSelected(
   const original = saved.analysis.savedSummary;
   // A same-looking Conversation answer or a preview never supplies a pin
   // capability. Saving the bookmark runs the full check.
-  const bookmarkOriginal =
+  const pinnable =
     row.origin === 'summary' &&
     row.kind === 'possibilities' &&
     row.key === `summary:${row.id}` &&
     !row.unavailable &&
     saved.analysis.presentation === undefined &&
     original?.status === 'saved' &&
-    original.id === row.id
-      ? (selectionCurrent: () => boolean) =>
-          createConversationArtifactStorage(
-            database,
-          ).bookmarkDiseasePossibilities({
-            id: row.id,
-            revision: saved.revision,
-            current: () => !signal.aborted && selectionCurrent(),
-          })
-      : undefined;
+    original.id === row.id;
+  const bookmark = pinnable
+    ? await selectedPossibilityBookmark(
+        database,
+        row.id,
+        saved,
+        signal,
+        current,
+      )
+    : undefined;
+  if (!current()) return null;
+
   return {
     ...projectGeneratedSummaryDetail(saved.analysis),
-    ...(bookmarkOriginal ? { bookmarkOriginal } : {}),
+    ...bookmark,
   };
 }
 export function openSummaryReader(
