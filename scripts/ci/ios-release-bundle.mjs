@@ -112,6 +112,12 @@ const describeFiles = (directory) =>
     return { path, size: bytes.length, sha256: sha256(bytes) };
   });
 
+/** Both jobs print this, so the logs of one commit can be compared line by line. */
+function printDigests(files) {
+  for (const { path, sha256: digest } of files)
+    console.log(`IOS_RELEASE_BUNDLE_FILE ${digest} ${path}`);
+}
+
 /** Bundle on Linux with the script of the Xcode phase, then keep the files with their manifest. */
 function create(output) {
   const { entry } = iosTestBuildSpec('core');
@@ -142,7 +148,8 @@ function create(output) {
   rmSync(output, { recursive: true, force: true });
   cpSync(app, join(output, appName), { recursive: true });
   writeFileSync(join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  console.log(JSON.stringify(manifest, null, 2));
+  console.log(JSON.stringify({ ...manifest, files: undefined }, null, 2));
+  printDigests(manifest.files);
 }
 
 /** Refuse a bundle of another commit, run, entry, path, flag, tool or lockfile, or with other files. */
@@ -198,11 +205,16 @@ function phase(env = process.env) {
     const script = join(bundleTools().reactNative.directory, 'scripts/react-native-xcode.sh');
     execFileSync(script, { stdio: 'inherit' });
   }
+  // The app holds more than the bundle by now. The script writes only `assets` and this file.
+  const files = [
+    ...describeFiles(join(app, 'assets')).map((file) => ({ ...file, path: 'assets/' + file.path })),
+    { path: 'main.jsbundle', sha256: sha256(readFileSync(join(app, 'main.jsbundle'))) },
+  ];
   const result = {
     path: directory ? 'linux' : 'mac',
     reason: env.OROT_IOS_RELEASE_BUNDLE_REASON,
     seconds: (Date.now() - started) / 1000,
-    sha256: sha256(readFileSync(join(app, 'main.jsbundle'))),
+    files,
   };
   appendFileSync(env.OROT_IOS_RELEASE_BUNDLE_RECORD, JSON.stringify(result) + '\n');
 }
@@ -210,9 +222,11 @@ function phase(env = process.env) {
 /** Xcode hides the output of a phase, so the build prints which way it took. */
 export function reportReleaseBundle({ OROT_IOS_RELEASE_BUNDLE_RECORD: record }, env = process.env) {
   if (!record) return;
-  const { path, reason, seconds, sha256: digest } = JSON.parse(readFileSync(record, 'utf8'));
+  const { path, reason, seconds, files } = JSON.parse(readFileSync(record, 'utf8'));
+  const digest = files.find((file) => file.path === 'main.jsbundle').sha256;
   const line = `IOS_RELEASE_BUNDLE path=${path} reason=${reason} seconds=${seconds} sha256=${digest}`;
   console.log(line);
+  printDigests(files);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `\`${line}\`\n\n`);
 }
 

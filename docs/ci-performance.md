@@ -186,7 +186,9 @@ The Mac looks once, just before it compiles, and never waits. Its log and summar
 
 A bundle that is there but does not match fails the build. Nothing is kept for another run. Every other build bundles as before.
 
-No check compares the two systems by itself. The Production check cannot, because it builds Debug for the Simulator, where React Native skips bundling. When a run took the path `mac` and the Linux job finished later, compare the `sha256` of the record with `main.jsbundle` in the manifest that the Linux job prints. Do this after a new version of Node, React Native, Metro or Hermes.
+No check compares the two systems by itself. The Production check cannot, because it builds Debug for the Simulator, where React Native skips bundling. Both jobs print the digest of the bundle and of every asset as `IOS_RELEASE_BUNDLE_FILE` lines. When a run took the path `mac` and the Linux job finished later, compare these lines.
+
+A pull request that changes the version of Node, React Native, Metro or Hermes, or the lockfile, compares the digests of both sides once and writes the result into its description. A difference is reported on #4646, and the Linux bundle is corrected or taken out again on the same day.
 
 ## Mac time without the nightly UI tests (#5031)
 
