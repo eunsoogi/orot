@@ -20,7 +20,6 @@ import {
   type ComposerPhotoAccessoryInput,
 } from './conversationPhotoAccessory';
 import { appSpacing } from '../layout/appSpacing';
-
 import {
   ConversationAttachmentTray,
   ConversationAttachmentTile,
@@ -37,6 +36,7 @@ export interface ConversationPhotoAttachmentProps extends ComposerPhotoAccessory
   readonly disabled?: boolean;
   readonly compact?: boolean;
   readonly pickerDisabled?: boolean;
+  readonly pickerHolds?: boolean; // Takes a press and opens it when ready.
   readonly pickerAnchor?: React.ComponentProps<
     typeof ComposerInlineAction
   >['anchorRef'];
@@ -69,6 +69,7 @@ export function ConversationPhotoAttachment({
   disabled = false,
   compact = false,
   pickerDisabled = false,
+  pickerHolds,
   pickerAnchor,
   pickerCopy = {
     label: t('ragConversation.photo.select'),
@@ -108,10 +109,9 @@ export function ConversationPhotoAttachment({
   const closeViewer = () =>
     setOpened(current => (current === opened ? undefined : current));
   const selectDisabled =
-    disabled ||
+    (disabled && !pickerHolds) ||
     pickerDisabled ||
-    status === 'preparing' ||
-    status === 'transferring';
+    ['preparing', 'transferring'].includes(status);
   const notice = composerPhotoAccessory({
     status,
     errorReason,

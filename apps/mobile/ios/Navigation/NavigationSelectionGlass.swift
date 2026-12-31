@@ -113,7 +113,10 @@ final class NavigationSelectionHistory: NSObject {
         self.id = id
     }
 
+    /// Only a journey between two tabs continues in the next bar. A resting droplet may stand where an unfinished layout
+    /// left it, and starting there would slide the selection in from outside the bar.
     func capture(_ indicator: NavigationSelectionGlass, vertical: Bool) {
+        guard indicator.layer.animation(forKey: "navigation-droplet") != nil else { return }
         presentationFrame = indicator.layer.presentation()?.frame ?? indicator.frame
         wasVertical = vertical
     }
@@ -121,6 +124,12 @@ final class NavigationSelectionHistory: NSObject {
     func origin(fallback: CGRect, vertical: Bool) -> CGRect {
         guard wasVertical == vertical, let presentationFrame, !presentationFrame.isEmpty else { return fallback }
         return presentationFrame
+    }
+}
+
+extension [NavigationActionDescriptor] {
+    var selectedID: String? {
+        first(where: \.selected)?.id
     }
 }
 

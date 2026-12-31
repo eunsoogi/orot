@@ -60,6 +60,9 @@ test('the encrypted saved report settles without waiting for provider Keychain',
         expect.arrayContaining([
           'savedReports:writer:completed',
           'savedReports:projection:completed',
+          // How long it waited for the connection, and how long it read.
+          'savedReports:wait:completed',
+          'savedReports:run:completed',
           'savedReports:admission:completed',
           'possibility:read:ready',
         ]),

@@ -30,6 +30,7 @@ export function healthQuantityDailySql(
   presentation?: 'overviewCharts' | 'overview-display',
   mode: 'raw' | 'read' | 'fill' = 'raw',
   selectedParameter?: number,
+  rows = 'health_observations r',
 ) {
   if (
     selectedParameter !== undefined &&
@@ -169,7 +170,7 @@ export function healthQuantityDailySql(
         SELECT d.date, r.id, r.effective_at AS at, ${at} AS at_key,
           ${normalizedConcept} AS concept, ${unit} AS unit, ${amount} AS amount,
           ${sensor} AS sensor${filling ? `, ${ingestion} AS ingested_key` : ''}${captureMembers ? `, CASE WHEN ${comparisonQuantity} THEN ${overviewObservationMemberSql} END AS source_member` : ''}
-        FROM ${reading ? 'missing_days' : 'days'} d CROSS JOIN health_observations r
+        FROM ${reading ? 'missing_days' : 'days'} d CROSS JOIN ${rows}
         WHERE ${at} >= d.from_key AND ${at} < d.to_key
           AND ${at} >= ?2 AND ${at} < ?3 AND ${admitted} ${ingestionFilter}${pointFilter ? ` ${pointFilter}` : ''}
       ), ${indexedLatest ? indexedDaily : rankedDaily}`;

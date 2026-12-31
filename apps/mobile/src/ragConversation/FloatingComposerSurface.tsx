@@ -12,7 +12,14 @@ import {
 } from './HostedConversationJumpToLatest';
 import { ConversationJumpToLatest } from './ConversationJumpToLatest';
 import { StyleSheet, View } from 'react-native';
+import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { NativeGlassBackdrop } from '../layout/NativeGlassBackdrop';
 import { focusedContentColumn } from '../layout/reportReadingLayout';
+
+/** The notice material fades out over this much of the field above it, which is
+ * less than the field's 44pt minimum height. */
+const noticeMaterialReach = appSpacing.xxxl;
 
 const ComposerInset = createContext({ height: 0, passiveTop: 0 });
 export const useFloatingComposerInset = () => useContext(ComposerInset).height;
@@ -37,9 +44,10 @@ export function FloatingComposerSurface({
   const [frameTop, setFrameTop] = useState<number | null>(null);
   const [fieldTop, setFieldTop] = useState<number | null>(null);
   const [occupied, setOccupied] = useState(false);
+  const [noticeBand, setNoticeBand] = useState(0);
   const [jump, setJump] = useState<ConversationJumpControl | null>(null);
   const geometry = useMemo(
-    () => ({ setFrameTop, setFieldTop, setOccupied }),
+    () => ({ setFrameTop, setFieldTop, setOccupied, setNoticeBand }),
     [],
   );
   // A preceding native sibling (e.g. selected recording) consumes real space.
@@ -82,6 +90,30 @@ export function FloatingComposerSurface({
           onDockLayout?.(nextHeight);
         }}
       >
+        {composer != null && noticeBand > 0 ? (
+          // Messages span the whole pane, wider than the composer column, so the
+          // material does too. It is painted before the composer: the field's own
+          // glass and the notice stay in front. Over the empty canvas it adds no
+          // color, and Reduce Transparency fills only below the field.
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.noticeMaterial,
+              { height: noticeBand + noticeMaterialReach },
+            ]}
+            testID="conversation-notice-material-frame"
+          >
+            <NativeGlassBackdrop
+              taperedMaterialHeight={noticeMaterialReach}
+              solidTaperBottomInset={noticeMaterialReach}
+              tapersUpward
+              canvasColor={appColors.background}
+              testID="conversation-notice-material"
+            />
+          </View>
+        ) : null}
         <ComposerFieldGeometry.Provider value={geometry}>
           {composer != null ? (
             // The dock already belongs to the route's content or transcript lane.
@@ -112,4 +144,5 @@ const styles = StyleSheet.create({
   surface: { flex: 1, minHeight: 0, minWidth: 0 },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   docked: { flexShrink: 0 },
+  noticeMaterial: { position: 'absolute', left: 0, right: 0, bottom: 0 },
 });
