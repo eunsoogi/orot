@@ -81,6 +81,14 @@ final class ConversationComposerDockUITests: OrotFailFastTestCase {
         XCTAssertTrue(input.isHittable && app.frame.height > app.frame.width)
     }
 
+    /// The whole notice stays in place below the field while messages scroll behind it, at either text size.
+    @MainActor
+    func testNoticeStaysReadableOverScrolledMessages() {
+        for largestText in [false, true] {
+            ConversationNoticeUITestConditions.verify(largestText: largestText)
+        }
+    }
+
     @MainActor
     func testDockRemainsReachableAcrossConversationStates() throws {
         let app = XCUIApplication()

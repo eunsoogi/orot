@@ -1,4 +1,5 @@
 import { captureObservationMembers } from '../overviewObservationMembers';
+import { healthObservationDays } from './healthContextCoveringIndexes';
 import { healthContextCalendarParameter } from './calendarSql';
 import {
   isIncompleteQuantityDayCatalog,
@@ -90,6 +91,10 @@ export async function readHealthQuantityContext(
     typeof mode === 'string' ? mode : undefined,
     stored ? 'read' : 'raw',
     selectedParameter,
+    // Another caller's plan stays as it is; the cold first display reads this.
+    mode === 'overview-display'
+      ? await healthObservationDays(executor)
+      : undefined,
   );
   const firstAt = stored
     ? 'd.first_at'

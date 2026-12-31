@@ -6,11 +6,17 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     private let maximumCornerRadius: CGFloat?
     private let scheduleMask = UIView()
     private let taperedMask = HeaderMaterialMask()
-    private var installedTaper: (start: CGFloat, end: CGFloat, solid: Bool) = (0, 0, false)
+    private var installedTaper: (start: CGFloat, end: CGFloat, solid: Bool, upward: Bool) = (0, 0, false, false)
     private var titleBlurInstalled = false
     private var appliedBoxCorners: CGFloat?
     private var appRenderedBlur: AppRenderedTitleBlurView?
     @objc var solidTaperBottomInset: CGFloat = 0 {
+        didSet { setNeedsLayout() }
+    }
+
+    /// Text at the bottom of a screen is covered from below, so its taper fades out
+    /// at the top edge; the solid inset then counts from that edge too.
+    @objc var tapersUpward = false {
         didSet { setNeedsLayout() }
     }
 
@@ -170,10 +176,10 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
             let solid = effect == nil
             // Keep the original solid fallback clear of the photo row even as blur extends into it.
             let inset = solid && solidTaperBottomInset.isFinite ? max(0, solidTaperBottomInset) : 0
-            let taper = (start: max(0, 1 - taperedMaterialHeight / frame.height), end: max(0, 1 - inset / frame.height), solid: solid)
+            let taper = (start: max(0, 1 - taperedMaterialHeight / frame.height), end: max(0, 1 - inset / frame.height), solid: solid, upward: tapersUpward)
             guard mask !== taperedMask || taperedMask.frame != frame || installedTaper != taper else { return }
             taperedMask.frame = frame
-            taperedMask.setTaper(start: min(taper.start, taper.end), end: taper.end, solid: solid)
+            taperedMask.setTaper(start: min(taper.start, taper.end), end: taper.end, solid: solid, upward: tapersUpward)
             installedTaper = taper
             // Apply to UIVisualEffectView itself; UIKit copies to its internal backdrop views.
             mask = taperedMask

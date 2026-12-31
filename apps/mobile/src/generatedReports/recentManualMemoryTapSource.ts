@@ -1,3 +1,4 @@
+import { sameSchemaCookie } from '../storage/addedIndexSchemaCookie';
 import {
   localConversationMemoryIdPrefix,
   type SqlExecutor,
@@ -44,7 +45,11 @@ export async function verifyRecentManualMemory(
   if (
     !id ||
     !current() ||
-    (await readRecentManualNoteTapCookie(tx)) !== input.cookie ||
+    !(await sameSchemaCookie(
+      tx,
+      input.cookie,
+      await readRecentManualNoteTapCookie(tx),
+    )) ||
     !current()
   )
     return false;
@@ -67,7 +72,11 @@ export async function readRecentManualCorrection(
     !successor ||
     original === successor ||
     !current() ||
-    (await readRecentManualNoteTapCookie(tx)) !== before.cookie ||
+    !(await sameSchemaCookie(
+      tx,
+      before.cookie,
+      await readRecentManualNoteTapCookie(tx),
+    )) ||
     !current()
   )
     return;

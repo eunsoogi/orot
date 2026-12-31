@@ -3,6 +3,7 @@ import {
   createRecordRepository,
 } from '@orot/storage';
 import { NativeModules } from 'react-native';
+import { ensureStepEndIndex } from '../../healthEvidence/healthContext/stepEndIndex';
 import { openRecentSavedRow } from '../../routes/openRecentSavedRow';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
@@ -69,6 +70,11 @@ test.each([
   [
     'the first interrupted turn',
     registerResume,
+    { memory: true, note: true, legacySummary: true, visit: true },
+  ],
+  [
+    'the step index after the first display',
+    (database: SqlDatabase) => ensureStepEndIndex(database, () => true),
     { memory: true, note: true, legacySummary: true, visit: true },
   ],
   [

@@ -136,6 +136,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$repository_root/scripts/tests/TitleBlurMaterialHostRegression.swift" \
   "$repository_root/scripts/tests/TitleBlurFallbackHostRegression.swift" \
   "$repository_root/scripts/tests/TitleBlurReduceTransparencyHostRegression.swift" \
+  "$repository_root/scripts/tests/ComposerNoticeMaterialHostRegression.swift" \
   -o "$orot_host_root/title-blur-material"
 "$orot_host_root/title-blur-material"
 
