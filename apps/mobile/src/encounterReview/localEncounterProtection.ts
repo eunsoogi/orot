@@ -1,5 +1,6 @@
 import { optionalConversationExecutionModule } from '../ragConversation/conversationExecutionNativeModule';
 import type { ConversationExecutionAdapter } from '../ragConversation/conversationExecutionLease';
+import { AppState } from 'react-native';
 
 const nativeGeneration = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 
@@ -20,7 +21,8 @@ export const bindLocalProtectedDataGeneration = () => bindGeneration(false);
 
 /** The same witness for a request that the person already sent. iOS names its
  * generation only in front, so behind the app the unlocked device is the proof.
- * A locked device and another generation still end it for good. */
+ * In front, a missing generation is a refusal. A locked device and another
+ * generation still end it for good. */
 export const bindSentRequestProtection = () => bindGeneration(true);
 
 function bindGeneration(sent: boolean) {
@@ -36,6 +38,7 @@ function bindGeneration(sent: boolean) {
     if (retired || !isCurrent()) return false;
     try {
       const sample = await read();
+      const inFront = AppState.currentState === 'active';
       if (!isCurrent()) return false;
       if (
         optionalConversationExecutionModule() === owner &&
@@ -49,6 +52,7 @@ function bindGeneration(sent: boolean) {
       }
       if (
         sent &&
+        !inFront &&
         sample === null &&
         (await owner.protectedDataAvailable()) === true &&
         !retired
