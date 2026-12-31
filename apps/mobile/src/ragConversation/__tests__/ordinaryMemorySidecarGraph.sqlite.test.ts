@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readManualHistoryEntry } from '@orot/storage';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
@@ -24,20 +23,16 @@ import {
 
 const preference = 'For future replies, I prefer concise answers.';
 const at = '2026-11-26T00:00:00.000Z';
-const modes = [
-  'nominated',
-  'omitted',
-  'not the user’s words',
-  'retired',
-  'opted out',
-  'revoked before commit',
-] as const;
-
 test.each([
-  ...pairRows(['ordinary', 'possibilities'] as const, modes),
+  ['ordinary', 'nominated'],
+  ['possibilities', 'omitted'],
+  ['possibilities', 'not the user’s words'],
+  ['ordinary', 'retired'],
+  ['ordinary', 'opted out'],
+  ['possibilities', 'revoked before commit'],
   // The only saved note that carries the entry of the request.
-  ['possibilities', 'nominated'] as const,
-])(
+  ['possibilities', 'nominated'],
+] as const)(
   'the stock graph and retained SQLite note honor %s nomination: %s',
   async (route, mode) => {
     const f = openSqliteTestDatabase(':memory:');
