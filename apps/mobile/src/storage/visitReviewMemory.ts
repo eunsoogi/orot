@@ -17,7 +17,10 @@ import {
 } from './agentMemoryPeriodAttestation';
 import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
 import { deletedSymptomIds } from './agentMemorySymptomQuarantine';
-import { citedMemoryPeriods } from './citedMemoryPeriods';
+import {
+  citedMemoryPeriods,
+  inheritedVisitMemoryPeriodsAvailable,
+} from './citedMemoryPeriods';
 import { readClosedToModelUse } from './closedToModelUse';
 import { legacyVisitPeriodAvailable } from './legacyVisitPeriodQuarantine';
 import { listQuestionsOnDeletedRecord } from './restsOnDeletedRecord';
@@ -108,7 +111,9 @@ export async function questionsLeftOutOfMemory(
         meta: { provenance: { sourceIds } },
       })) ||
       (saved.has(question.id) &&
-        (await questionSourcesOutOfUse(tx, [question])).length > 0) ||
+        ((await questionSourcesOutOfUse(tx, [question])).length > 0 ||
+          (!citedMemories(question).length &&
+            !(await inheritedVisitMemoryPeriodsAvailable(tx, question))))) ||
       (await listQuestionsOnDeletedRecord(tx, [question])).size > 0
     )
       leftOut.add(question.id);
