@@ -4,11 +4,11 @@ import { iosTestBuildSpec } from './ios-test-config.mjs';
 
 /** Cohorts with the same job name run one after the other in one job. Each keeps its own cases, results and report. */
 const names = [
-  ['core-integration', 'Core'],
+  ['core-integration', 'Core and encounter review'],
   ['core-ui', 'UI'],
   ['recording-evidence', 'Recording evidence'],
   ['persistence', 'Persistence and local model'],
-  ['encounter-review-persistence', 'Recordings / Encounter review persistence'],
+  ['encounter-review-persistence', 'Core and encounter review'],
   ['backup', 'Backup'],
   ['local-model', 'Persistence and local model'],
   ['navigation-features', 'Navigation / Features'],

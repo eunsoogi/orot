@@ -16,9 +16,10 @@ env:
   EXPECTED_NODE_VERSION: '22.23.2'
 jobs:
   # Cohort conditions avoid Mac allocations while each selected job retains its complete stateful driver.
-  core_integration:
-    name: Core
-    if: ${{ contains(fromJSON(inputs.cohorts), 'core-integration') }}
+  # Two short cohorts share one Mac: the wait for it, the download and the Simulator boot happen once.
+  core_and_encounter_review:
+    name: Core and encounter review
+    if: ${{ contains(fromJSON(inputs.cohorts), 'core-integration') || contains(fromJSON(inputs.cohorts), 'encounter-review-persistence') }}
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -31,6 +32,9 @@ jobs:
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: core-integration
+          next_cohort: encounter-review-persistence
+          next_profile: core
+          cohorts: ${{ inputs.cohorts }}
           artifact_name: ${{ inputs.artifact_name }}
           profile: core
           archive_digest: ${{ inputs.archive_digest }}
@@ -38,7 +42,7 @@ jobs:
       - name: Preserve setup diagnostics
         if: always()
         uses: ./.github/actions/ios-test-cohort-diagnostics
-        with: { cohort: core-integration }
+        with: { cohort: core-and-encounter-review }
   core_ui:
     name: UI
     if: ${{ contains(fromJSON(inputs.cohorts), 'core-ui') }}
@@ -85,7 +89,6 @@ jobs:
         if: always()
         uses: ./.github/actions/ios-test-cohort-diagnostics
         with: { cohort: recording-evidence }
-  # Two short cohorts share one Mac: the wait for it, the download and the Simulator boot happen once.
   persistence_and_local_model:
     name: Persistence and local model
     if: ${{ contains(fromJSON(inputs.cohorts), 'persistence') || contains(fromJSON(inputs.cohorts), 'local-model') }}
@@ -146,7 +149,7 @@ jobs:
       cohorts: ${{ inputs.cohorts }}
   recordings:
     name: Recordings
-    if: ${{ contains(inputs.cohorts, 'recordings-') || contains(fromJSON(inputs.cohorts), 'encounter-review-persistence') }}
+    if: ${{ contains(inputs.cohorts, 'recordings-') }}
     uses: ./.github/workflows/ios-recording-tests.yml
     with:
       artifact_name: ${{ inputs.artifact_name }}

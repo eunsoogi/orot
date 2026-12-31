@@ -243,14 +243,21 @@ A job that the deadline stops names it as the reason: an error annotation, the j
 
 ### Two test groups in one job (#5107)
 
-Persistence and Local model run one after the other on one Mac, so the wait for a Mac, the product download and the Simulator boot happen once. Cases, results, reports and the final check of each group are the same as before.
+Persistence and Local model run one after the other on one Mac, and so do Core and Encounter review persistence. So the wait for a Mac, the product download and the Simulator boot happen once. Cases, results, reports and the final check of each group are the same as before.
 
 - The second group also runs after the first one failed. When every test of the first group passed, it takes over the booted Simulator; otherwise that Simulator is deleted and a new one is booted.
 - The second group removes the app, empties the Keychain and installs the app again before its first test, as it did in its own job. Nothing is reset inside a group.
-- The first group is stopped 660 seconds after checkout, so that a stall leaves the second one about 440 seconds to boot a Simulator and give its result. Before, the group could use the job until second 1,100. In six nightly runs the whole Persistence job took 8.0 to 11.0 minutes.
+- The first group is stopped 660 seconds after checkout, so that a stall leaves the second one about 440 seconds to boot a Simulator and give its result. Before, the group could use the job until second 1,100. In six nightly runs the whole Persistence job took 8.0 to 11.0 minutes and the Core job 8.3 to 15.7. Two of the six Core jobs would have reached this stop.
 - The job is failed when either group failed or gave no result, and a rerun repeats both.
 
-Times from nightly runs up to 2026-12-29, when each group had its own job (jobs that got no Mac or reached their limit are left out): adding every Persistence time to every Local model time without the shared start gives a median of 14.0 minutes and at most 20.0, and one of 42 sums is over the 19.3 minutes that tests may use. This is an estimate: no pair has run on a hosted Mac yet.
+Times from nightly runs up to 2026-12-29, when each group had its own job (jobs that got no Mac or reached their limit are left out): adding every time of the first group to every time of the second one, without the shared start.
+
+| Pair | Median | Longest | Sums over the 19.3 minutes that tests may use |
+| --- | ---: | ---: | ---: |
+| Persistence, Local model | 14.0 min | 20.0 min | 1 of 42 |
+| Core, Encounter review persistence | 18.2 min | 26.7 min | 14 of 42 |
+
+These are estimates: no pair has run on a hosted Mac yet.
 
 ### App preparation stop (#4671)
 
