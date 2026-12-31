@@ -4,6 +4,9 @@ inputs:
   profile:
     description: Validated integration execution profile selecting its compatible build specification.
     required: true
+  linux_js:
+    description: Whether a Linux job of this run makes the JavaScript bundle of this product.
+    default: 'false'
 outputs:
   archive_digest:
     description: SHA-256 of the portable integration product archive.
@@ -48,11 +51,22 @@ runs:
     - name: Remove unavailable Simulator devices before build
       shell: bash
       run: scripts/ci/run-command.sh ios-simulator-cleanup-before-build artifacts/ios-focus/simulator-cleanup-before-build.log -- node scripts/ci/fail-on-warning.mjs -- xcrun simctl delete unavailable
+    # One look, without waiting. A name that does not exist yet is no error for `pattern`.
+    - name: Look for the JavaScript bundle from Linux
+      id: bundle
+      if: inputs.linux_js == 'true'
+      continue-on-error: true
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        pattern: ios-release-bundle-${{ github.run_id }}
+        path: artifacts/ios-release-bundle
+        merge-multiple: true
     - name: Build without booting a Simulator
       shell: bash
       env:
         PROFILE: ${{ inputs.profile }}
         OROT_IOS_COMPILE_CACHE: ${{ steps.cache.outputs.path }}
+        OROT_IOS_RELEASE_BUNDLE_DOWNLOAD: ${{ steps.bundle.outcome }}
       run: exec node scripts/ci/run-ios-stage.mjs compile -- scripts/ci/run-command.sh ios-focus-build artifacts/ios-focus/build.log -- node scripts/ci/build-ios-tests.mjs "$PROFILE" artifacts/ios-focus/DerivedData
     - name: Verify test products contain only the mock model call boundary
       shell: bash

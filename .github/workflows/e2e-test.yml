@@ -11,8 +11,7 @@ on: # Only a person starts this. The daily run of the suites without a UI is int
       source_run_id: { type: string, required: false }
       source_attempt: { type: string, required: false }
       compile_cache: { type: choice, options: ['on', 'off'], default: 'on' }
-permissions:
-  contents: read
+permissions: { contents: read }
 concurrency:
   # Full and candidate runs retain the Mac reservation; report mode uses an independent Linux-only group.
   group: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'report' && format('ios-ci-report-{0}', github.run_id) || format('ios-ci-macos-{0}', github.repository) }}
@@ -140,12 +139,13 @@ jobs:
     if: ${{ needs.plan.outputs.has_debug == 'true' }}
     uses: ./.github/workflows/ios-test-products-build.yml
     with: { name: Debug, profile: provider-data, artifact_name: ios-test-debug-products }
+  release_bundle: { name: Build, needs: plan, uses: ./.github/workflows/ios-release-bundle.yml }
   release_products:
     name: Build
     needs: plan
     if: ${{ needs.plan.outputs.has_release == 'true' }}
     uses: ./.github/workflows/ios-test-products-build.yml
-    with: { name: Release, profile: core, artifact_name: ios-test-release-products }
+    with: { name: Release, profile: core, artifact_name: ios-test-release-products, linux_js: true }
   debug_execution:
     name: Test
     needs: [plan, debug_products]

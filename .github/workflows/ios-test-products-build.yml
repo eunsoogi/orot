@@ -6,6 +6,8 @@ on:
       name: { required: true, type: string }
       profile: { required: true, type: string }
       artifact_name: { required: true, type: string }
+      # Set when ios-release-bundle.yml runs beside this build and may have the JavaScript bundle ready.
+      linux_js: { type: boolean, default: false }
     outputs:
       artifact_name:
         value: ${{ jobs.validation.outputs.artifact_name }}
@@ -43,6 +45,7 @@ jobs:
         id: build
         with:
           profile: ${{ inputs.profile }}
+          linux_js: ${{ inputs.linux_js }}
       - name: Publish verified products before allocating consumers
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:

@@ -1,0 +1,58 @@
+name: iOS Release bundle
+
+# Makes the JavaScript bundle of the Release test product on Linux, beside the Mac build of the same run.
+# No job waits for this one. When a step fails or is late, the Mac makes the bundle itself, so the steps
+# warn instead of failing: a failed job would fail a run whose tests all passed.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CI: 'true'
+  TZ: UTC
+
+jobs:
+  bundle:
+    name: JavaScript bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        continue-on-error: true
+        timeout-minutes: 3
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        continue-on-error: true
+        timeout-minutes: 1
+        with: { version: 12.3.4, run_install: false }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        continue-on-error: true
+        timeout-minutes: 1
+        with: { node-version-file: .nvmrc }
+      - name: Bundle at the path of the hosted Mac build
+        id: bundle
+        continue-on-error: true
+        timeout-minutes: 7
+        run: |
+          pnpm install --frozen-lockfile
+          sudo install -d -o "$USER" /Users/runner
+          node scripts/ci/ios-release-bundle.mjs create artifacts/ios-release-bundle
+      - name: Publish the bundle for the Mac build of this run
+        id: publish
+        if: steps.bundle.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ios-release-bundle-${{ github.run_id }}
+          path: artifacts/ios-release-bundle
+          # Asset paths contain `.pnpm`, which counts as hidden.
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - name: Warn when there is no bundle
+        if: ${{ !cancelled() && steps.publish.outcome != 'success' }}
+        run: echo "::warning title=No JavaScript bundle from Linux::The Mac build makes the bundle itself."

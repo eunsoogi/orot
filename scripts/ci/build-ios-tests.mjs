@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { resolve } from 'node:path';
+import { releaseBundleEnvironment, reportReleaseBundle } from './ios-release-bundle.mjs';
 import { iosTestBuildSpec } from './ios-test-config.mjs';
 import { productContext } from './ios-test-product-context.mjs';
 import { iosTestResourceSampler } from './ios-test-resources.mjs';
@@ -12,6 +13,8 @@ const [profile, directory] = process.argv.slice(2);
 if (!directory) throw new Error('Usage: build-ios-tests.mjs <profile> <derived-data>');
 const spec = iosTestBuildSpec(profile);
 if (process.env.GITHUB_ACTIONS === 'true') productContext(process.cwd(), profile);
+// Only the hosted Release test product looks for a bundle from Linux. Every other build bundles as before.
+const releaseBundle = releaseBundleEnvironment(spec, resolve(directory));
 // Generic build products have no simulator dependency. Consumers boot only after verification.
 mkdirSync(dirname(resolve(directory)), { recursive: true });
 const stopSampling = await iosTestResourceSampler(resolve(directory) + '.resources.jsonl');
@@ -65,7 +68,10 @@ const result = spawn(
         ]
       : []),
   ],
-  { stdio: 'inherit', env: { ...process.env, FORCE_BUNDLING: '1', ENTRY_FILE: spec.entry } },
+  {
+    stdio: 'inherit',
+    env: { ...process.env, ...releaseBundle, FORCE_BUNDLING: '1', ENTRY_FILE: spec.entry },
+  },
 );
 let status = 1;
 try {
@@ -77,6 +83,7 @@ try {
   if (xcodeStatus === 0) {
     verifyIosEagerModules();
     verifyIosFabricProvider();
+    reportReleaseBundle(releaseBundle);
   }
   status = xcodeStatus;
 } catch (error) {

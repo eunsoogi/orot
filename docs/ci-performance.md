@@ -170,6 +170,24 @@ Expected, not measured: Debug about 11.4 minutes, Production with the defaults a
 
 Not reached: the limit of 20 minutes for a run. Builds of about 12 minutes, tests of 14 to 20 and two rounds of waiting for a Mac leave the daily run at about 45 to 60 minutes (estimate). That is about as long as before this change, and holds only when no Simulator host stalls (#4671).
 
+## JavaScript bundle of the Release test product (#4646)
+
+A Linux job of the same run ([`ios-release-bundle.yml`](../.github/workflows/ios-release-bundle.yml)) makes this bundle beside the Mac build. In run [52967188519](https://github.com/eunsoogi/orot/actions/runs/52967188519) the bundle phase took 96 s on the Mac, and the test targets started only after it.
+
+For commit `8c56d6cb5`, all 16 files from Linux were byte-identical to those of that Mac build. Hermes writes the output path into the bundle, so Linux bundles at the path of the hosted Mac.
+
+The Mac looks once, just before it compiles, and never waits. Its log and summary then say `IOS_RELEASE_BUNDLE path=… reason=…`:
+
+| Path | Reason | Meaning |
+| --- | --- | --- |
+| `linux` | `verified` | Commit, run, entry, path, flags, tool versions, lockfile and every file digest matched. The phase checks again and copies the files before the app is signed. |
+| `mac` | `not-there` | Linux was not finished or had failed. The Mac bundled. |
+| `mac` | `download-failed` | The download itself failed. The Mac bundled. |
+
+A bundle that is there but does not match fails the build. Nothing is kept for another run. Every other build bundles as before.
+
+No check compares the two systems by itself. The Production check cannot, because it builds Debug for the Simulator, where React Native skips bundling. When a run took the path `mac` and the Linux job finished later, compare the `sha256` of the record with `main.jsbundle` in the manifest that the Linux job prints. Do this after a new version of Node, React Native, Metro or Hermes.
+
 ## Mac time without the nightly UI tests (#5031)
 
 `E2E Test` no longer starts by itself. The figures come from the GitHub job records of its 14 completed scheduled runs from 2026-12-16 to 2026-12-29. Many of those runs were cut short because jobs got no Mac or a build failed.

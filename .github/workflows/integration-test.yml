@@ -56,11 +56,13 @@ jobs:
     needs: plan
     uses: ./.github/workflows/ios-test-products-build.yml
     with: { name: Debug, profile: provider-data, artifact_name: ios-test-debug-products }
+  # The Release build looks for this bundle once and never waits for it, so nothing here needs this job.
+  release_bundle: { name: Build, needs: plan, uses: ./.github/workflows/ios-release-bundle.yml }
   release_products:
     name: Build
     needs: plan
     uses: ./.github/workflows/ios-test-products-build.yml
-    with: { name: Release, profile: core, artifact_name: ios-test-release-products }
+    with: { name: Release, profile: core, artifact_name: ios-test-release-products, linux_js: true }
   debug_execution:
     name: Test
     needs: [plan, debug_products]
