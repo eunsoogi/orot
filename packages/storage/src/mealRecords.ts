@@ -139,8 +139,12 @@ export async function setMealMenuRecognition(
  * cleared too, so an undo never brings back a stale `running` state.
  */
 export async function clearInterruptedMealMenuRecognitions(executor: SqlExecutor): Promise<number> {
+  const interrupted = "json_extract(menu_recognition_json, '$.status') = 'running'";
+  // Launch reads run beside this. A write that changes no row still retires them.
+  const found = await executor.execute(`SELECT 1 FROM meal_entries WHERE ${interrupted} LIMIT 1`);
+  if (!found.rows.length) return 0;
   const result = await executor.execute(
-    "UPDATE meal_entries SET menu_recognition_json = NULL WHERE json_extract(menu_recognition_json, '$.status') = 'running'",
+    `UPDATE meal_entries SET menu_recognition_json = NULL WHERE ${interrupted}`,
   );
   return result.rowsAffected ?? 0;
 }

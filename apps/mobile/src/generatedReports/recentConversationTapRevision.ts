@@ -1,5 +1,6 @@
 import type { SqlExecutor } from '@orot/storage';
 import { conversationParentMutationTriggers } from '../storage/conversationParentMutationTriggers';
+import { sameSchemaCookie } from '../storage/addedIndexSchemaCookie';
 import { savedReportAccessWithdrawn } from '../storage/savedReportDisplayAccess';
 import {
   conversationMaterialKind,
@@ -148,7 +149,7 @@ export async function verifyRecentConversationTapRevision(
     stamp.session === expected.session &&
     stamp.version === expected.version &&
     stamp.generation === expected.generation &&
-    stamp.schema === expected.schema &&
+    (await sameSchemaCookie(tx, expected.schema, stamp.schema)) &&
     current() &&
     !(await savedReportAccessWithdrawn(tx, row.id)) &&
     current(),

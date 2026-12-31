@@ -33,6 +33,11 @@ export const reviewedStatements: Readonly<Record<string, ReviewedStatements>> =
       reason: 'The whole definition comes from a constant object.',
       installs: ['health_context_heart_covering'],
     },
+    [mobile + 'healthEvidence/healthContext/stepEndIndexSql.ts']: {
+      count: 1,
+      reason:
+        'Created once after the first display. addedIndexSchemaCookie.ts keeps listed reports open.',
+    },
     [mobile + 'storage/ordinaryConversationMemoryEnrollment.ts']: {
       count: 3,
       reason: 'One definition is filled in for each memory choice.',

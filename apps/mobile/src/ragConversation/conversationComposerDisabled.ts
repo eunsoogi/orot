@@ -15,3 +15,17 @@ export function conversationComposerDisabled(
     (session.restoreAfterRetry && Boolean(session.unsavedCount)),
   );
 }
+
+/** Nothing but the running model check keeps this composer from sending. */
+export function onlyChecksModel(
+  session: ConversationSession,
+  retryPreflight = false,
+) {
+  return Boolean(
+    session.modelSelectionPending &&
+    !conversationComposerDisabled(
+      { ...session, modelSelectionPending: false },
+      retryPreflight,
+    ),
+  );
+}

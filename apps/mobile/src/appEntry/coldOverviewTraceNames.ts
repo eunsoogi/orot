@@ -23,7 +23,22 @@ export type ColdOverviewStage =
   | 'publication'
   | 'commit'
   | 'reveal'
-  | 'answer';
+  | 'answer'
+  // Parts of the `ordinary` projection, in the order of its statements.
+  | 'dailyTotals'
+  | 'sleep'
+  | 'sources'
+  | 'heartRate'
+  | 'bloodPressure'
+  | 'clocks'
+  | 'steps'
+  | 'workoutAnswer'
+  | 'besideCharts'
+  // Waiting for the shared connection, and the statements after that.
+  | 'wait'
+  | 'run'
+  // JavaScript was busy and could answer nothing.
+  | 'blocked';
 export type ColdOverviewOutcome =
   | 'started'
   | 'completed'
