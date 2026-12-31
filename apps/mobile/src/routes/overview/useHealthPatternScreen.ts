@@ -27,29 +27,26 @@ export function useHealthPatternScreen(owner: HealthPatternScreenOwner) {
   });
   const [view, setView] = useState(initial);
   const displayed = view.owner === owner ? view : initial();
-  const pending = useRef<AbortController | undefined>(undefined);
+  const pending = useRef<object | undefined>(undefined);
   const mountedOwner = useRef<HealthPatternScreenOwner | undefined>(undefined);
   useLayoutEffect(() => {
     mountedOwner.current = owner;
-    const cancel = () => {
-      pending.current?.abort();
-      pending.current = undefined;
-    };
     const stop = owner.subscribe(() => {
       if (owner.ownsData() && owner.canAct()) return;
+      // An old press may not act after the return. A request that already
+      // started goes on, also while this screen is covered or gone.
       activation.current++;
-      cancel();
       setView(previous =>
         previous.owner !== owner
           ? previous
           : owner.ownsData()
-            ? { ...previous, busy: false }
+            ? { ...previous }
             : { owner, busy: false },
       );
     });
     return () => {
       mountedOwner.current = undefined;
-      cancel();
+      pending.current = undefined;
       stop();
     };
   }, [owner]);
@@ -66,9 +63,9 @@ export function useHealthPatternScreen(owner: HealthPatternScreenOwner) {
     const cancelled = { status: 'cancelled' } as const;
     if (
       mountedOwner.current !== owner ||
-      activation.current !== captured ||
       !owner.ownsData() ||
-      !owner.canAct() ||
+      // A press needs the open screen. A sent message was already admitted.
+      (!parent && (activation.current !== captured || !owner.canAct())) ||
       pending.current ||
       parent?.signal.aborted ||
       parent?.isCurrent() === false ||
@@ -77,45 +74,31 @@ export function useHealthPatternScreen(owner: HealthPatternScreenOwner) {
       )
     )
       return cancelled;
-    const operation = new AbortController();
+    const signal = parent?.signal ?? new AbortController().signal;
+    const operation = {};
     pending.current = operation;
-    const abort = () => operation.abort();
-    parent?.signal.addEventListener('abort', abort, { once: true });
-    const current = () =>
-      mountedOwner.current === owner &&
-      pending.current === operation &&
-      !operation.signal.aborted &&
-      owner.ownsData() &&
-      owner.canAct() &&
-      parent?.isCurrent() !== false;
     setView({ owner, latest: displayed.latest, busy: true });
     let outcome: HealthPatternScreenOutcome;
     try {
-      await Promise.resolve();
-      outcome = current()
-        ? await owner.launchSelected(selected, {
-            weeks,
-            signal: operation.signal,
-            isCurrent: current,
-            composerOrigin: parent?.origin,
-          })
-        : cancelled;
+      outcome = await owner.launchSelected(selected, {
+        weeks,
+        signal,
+        isCurrent: () => !signal.aborted,
+        composerOrigin: parent?.origin,
+      });
     } catch {
       outcome = { status: 'failed' };
-    } finally {
-      parent?.signal.removeEventListener('abort', abort);
     }
-    if (!current()) {
-      if (pending.current === operation) {
-        pending.current = undefined;
-        setView(previous =>
-          previous.owner === owner ? { ...previous, busy: false } : previous,
-        );
-      }
-      return cancelled;
-    }
+    if (pending.current !== operation) return outcome;
     pending.current = undefined;
-    if ('references' in outcome)
+    if (
+      !owner.ownsData() ||
+      (outcome.status === 'cancelled' && !owner.canAct())
+    )
+      setView(previous =>
+        previous.owner === owner ? { ...previous, busy: false } : previous,
+      );
+    else if ('references' in outcome)
       setView({ owner, latest: outcome, busy: false });
     else
       setView({

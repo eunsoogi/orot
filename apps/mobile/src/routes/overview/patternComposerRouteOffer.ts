@@ -40,6 +40,7 @@ export function capturePatternComposerTurn(input: {
     planIds: Object.freeze(questions.map(q => q.plan.id)),
     async select(id, signal, isCurrent, origin) {
       const selected = questions.find(q => q.plan.id === id);
+      // The screen offers the question. Once started, only a stop ends it.
       const active = () =>
         !signal.aborted &&
         input.isCurrent() &&
@@ -51,10 +52,10 @@ export function capturePatternComposerTurn(input: {
         return { status: 'failure', kind: 'cancelled' };
       const outcome = await input.launch(selected, input.window.weeks, {
         signal,
-        isCurrent: active,
+        isCurrent: () => !signal.aborted,
         origin,
       });
-      if (!active() || outcome.status === 'cancelled')
+      if (signal.aborted || outcome.status === 'cancelled')
         return { status: 'failure', kind: 'cancelled' };
       if (outcome.status === 'denied')
         return { status: 'failure', kind: 'consent_required' };

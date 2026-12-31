@@ -11,7 +11,7 @@ import { t } from '../../i18n';
 
 /** A proposal is only advice. Reprove this exact composer and original plan offer before any detail.
  * Resolves to undefined when the comparison lost its screen before it asked a model: the question
- * then gets the ordinary answer. After a request, nothing is asked a second time. */
+ * then gets the ordinary answer. Once it started, no screen can end it. */
 async function resolveComposerHealthPattern(
   intent: string,
   input: {
@@ -38,18 +38,13 @@ async function resolveComposerHealthPattern(
       },
     },
   };
+  const owned = () =>
+    !signal.aborted && admission.current() && owner?.current() === true;
   const retired = () =>
-    !asked &&
-    !signal.aborted &&
-    admission.current() &&
-    (owner?.routing ?? owner)?.current()
+    !asked && owned()
       ? undefined
       : ({ status: 'failure', kind: 'cancelled' } as const);
-  const current = () =>
-    !signal.aborted &&
-    admission.current() &&
-    owner?.current() === true &&
-    turn?.isCurrent() === true;
+  const current = () => owned() && turn?.isCurrent() === true;
   if (
     !turn ||
     !owner ||
@@ -70,7 +65,9 @@ async function resolveComposerHealthPattern(
   if (!turn.planIds.includes(planId))
     return { status: 'failure', kind: 'validation_failed' };
   const outcome = await turn.select(planId, signal, current, origin);
-  return current() ? outcome : retired();
+  return outcome.status === 'failure' && outcome.kind === 'cancelled'
+    ? retired()
+    : outcome;
 }
 
 /** Offer patterns to the existing proposal only on a current text composer send. */

@@ -188,7 +188,11 @@ export function useOverviewHealthPatternRouteOwner({
       },
       launchSelected(question, scope) {
         const current = live.current;
-        return active() &&
+        // A tap needs the open screen. A sent message was already admitted.
+        const admitted = scope.composerOrigin
+          ? ownsRoute() && ownsAdmittedPattern(owned?.read)
+          : active();
+        return admitted &&
           current.window &&
           scope.weeks === current.weeks &&
           current.options.some(
