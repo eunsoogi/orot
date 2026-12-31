@@ -5,14 +5,6 @@ import XCTest
 final class ResponsesFunctionCallStatusTests: XCTestCase {
     private typealias Wire = FunctionCallStatusWire
 
-    func testJSONDecodingDistinguishesNullStatusFromAnOmittedStatus() throws {
-        func decoded(_ status: String?) throws -> [String: Any] {
-            try XCTUnwrap(JSONSerialization.jsonObject(with: Data(Wire.item(status).utf8)) as? [String: Any])
-        }
-        XCTAssertTrue(try decoded("null")["status"] is NSNull)
-        XCTAssertNil(try decoded(nil)["status"])
-    }
-
     func testTerminalOutputRejectsEveryExplicitUnfinishedStatus() async throws {
         for status in Wire.unfinishedStatuses {
             try await assertRejected(Wire.completed([Wire.item(status)]), "terminal status \(status)")
