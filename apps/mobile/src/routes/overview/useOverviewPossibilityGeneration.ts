@@ -2,7 +2,6 @@ import { ownOverviewPossibilityShortcut } from '../../aiFeatures/integration/ove
 import { retryOwnedInitialPossibility } from './retryOwnedInitialPossibility';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
-import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { AppState } from 'react-native';
 import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -55,22 +54,26 @@ export function useOverviewPossibilityGeneration({
     session?.id,
     'possibilities',
   );
-  const current = () => {
+  /** What a started request needs: its conversation, on any screen. */
+  const owned = () => {
     if (!session || !lease) return false;
     const attached = store.savedReportLease(session.id);
     return (
-      isCurrent() &&
-      actionsCurrent?.() !== false &&
-      AppState.currentState === 'active' &&
-      store.ownsActiveSession(session.id) &&
       attached?.id === lease.id &&
       attached.version === lease.version &&
       !store.getSnapshot().sessions.find(row => row.id === session.id)
         ?.dailyReport
     );
   };
+  /** What a press needs: this screen, in front. */
+  const current = () =>
+    owned() &&
+    isCurrent() &&
+    actionsCurrent?.() !== false &&
+    AppState.currentState === 'active' &&
+    !!session &&
+    store.ownsActiveSession(session.id);
   const pending = useRef<AbortController | undefined>(undefined);
-  useLayoutEffect(() => () => pending.current?.abort(), [store, ownership]);
   const surfaceAvailable = Boolean(
     admitted &&
     !generation.busy &&
@@ -99,8 +102,7 @@ export function useOverviewPossibilityGeneration({
     const route = ownership.subscribe(() => {
       if (!ownership.isCurrent()) retire();
     });
-    // Only route or session replacement retires the offered retry. A retry
-    // that the user starts has its own shorter foreground lease below.
+    // Only route or session replacement retires the offered retry.
     return () => {
       route();
       retire();
@@ -119,14 +121,7 @@ export function useOverviewPossibilityGeneration({
             return;
           const controller = new AbortController();
           pending.current = controller;
-          const owns = () =>
-            !controller.signal.aborted && ownership.isCurrent() && current();
-          const route = ownership.subscribe(() => {
-            if (!owns()) controller.abort();
-          });
-          const phase = subscribeToAppStateChanges(next => {
-            if (next !== 'active') controller.abort();
-          });
+          const owns = () => !controller.signal.aborted && owned();
           rollback
             .takeOverviewRetry(session.id, lease, controller.signal, owns)
             .then(stamp => {
@@ -135,8 +130,6 @@ export function useOverviewPossibilityGeneration({
             })
             .catch(() => {})
             .finally(() => {
-              route();
-              phase.remove();
               if (pending.current === controller) pending.current = undefined;
             });
         }
@@ -159,6 +152,7 @@ export function useOverviewPossibilityGeneration({
             exactRetryId,
             ownership,
             current,
+            owned,
             pending,
           )
       : undefined;
@@ -188,7 +182,7 @@ export function useOverviewPossibilityGeneration({
           });
         },
       },
-      ownOverviewPossibilityShortcut(send, session.id, lease, current),
+      ownOverviewPossibilityShortcut(send, session.id, lease, owned),
       undefined,
       current,
       operation => generation.observe(session.id, operation),
