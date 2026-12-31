@@ -130,16 +130,23 @@ async function readJobs(runId, attempt, read) {
 /**
  * GitHub lists a job that an attempt did not repeat again in that attempt, with a new id and without
  * its annotations. They stay with the attempt in which the job ended. A repeated job has the same name
- * but other times. A copy whose origin is not found keeps its own id, has no annotation and is refused.
+ * but other times. The copy of a job that never started gets the start of the new attempt and `null` as
+ * its runner instead of 0, so only its end is compared. A copy whose origin is not found stands for
+ * itself, has no annotation and is refused. So is one with several possible origins.
  */
-function idWhereItEnded(job, earlierAttempts) {
+function whereItEnded(job, earlierAttempts) {
+  const missing = neverStarted(job);
+  const keys = [
+    'name',
+    'conclusion',
+    'completed_at',
+    ...(missing ? [] : ['runner_id', 'started_at']),
+  ];
   const same = (other) =>
-    ['name', 'conclusion', 'runner_id', 'started_at', 'completed_at'].every(
-      (key) => other[key] === job[key],
-    );
+    neverStarted(other) === missing && keys.every((key) => other[key] === job[key]);
   const [origins] = earlierAttempts.map((jobs) => jobs.filter(same)).filter(({ length }) => length);
-  if (!origins) return job.id;
-  return origins.length === 1 ? origins[0].id : null;
+  if (!origins) return job;
+  return origins.length === 1 ? origins[0] : null;
 }
 
 async function readEarlierAttempts(run, read) {
@@ -178,7 +185,7 @@ export async function selectUnassignedMacJob({ runId, attempt }, read) {
     return skip('several-missed-beside-a-failure');
   const earlierAttempts = integration ? await readEarlierAttempts(run, read) : [];
   if (!earlierAttempts) return skip('job-list-incomplete');
-  const ids = (list) => list.map((job) => idWhereItEnded(job, earlierAttempts));
+  const ids = (list) => list.map((job) => whereItEnded(job, earlierAttempts)?.id);
   const problem =
     (await annotationProblem(ids(missed), onlyMissedMac, read)) ??
     (await annotationProblem(ids(others), reachedTimeLimit, read));
@@ -188,7 +195,8 @@ export async function selectUnassignedMacJob({ runId, attempt }, read) {
   if (reason) return skip(reason);
   // Beside a time limit or a failure, one job is repeated per attempt, and the end of that attempt
   // decides about the next one. The job queued first goes first, so all share the limit of the run.
-  if (!together) missed.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+  const queuedAt = (job) => Date.parse(whereItEnded(job, earlierAttempts).started_at);
+  if (!together) missed.sort((a, b) => queuedAt(a) - queuedAt(b));
   const [{ id: jobId, name: job }, ...rest] = missed;
   const names = rest.map(({ name }) => name);
   const decision = { rerun: true, reason: 'mac-not-acquired', jobId, job, path: run.path };

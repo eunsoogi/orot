@@ -138,7 +138,7 @@ The first daily `Integration Test`, [52867400859](https://github.com/eunsoogi/or
 - When another job reached its time limit or failed, only one job without a Mac is repeated per attempt. The next one is decided when that attempt has finished. The job that was queued first goes first, and all of them share the four attempts of the run.
 - A time limit, a failure or a missing result is not repeated and not turned into a pass, so the run still fails.
 - One cancellation by a person or a newer run, or one that cannot be explained, stops the rerun as before.
-- GitHub copies a job that was not repeated into the next attempt with a new id and without its annotations. The script reads them from the attempt in which the job ended.
+- GitHub copies a job that was not repeated into the next attempt with a new id and without its annotations. The script reads them from the attempt in which the job ended. The copy of a job that got no Mac also has another start time and no runner number, so its end time identifies it.
 
 A rerun also repeats every job that depends on the repeated one, whatever its result was. `Test / Keychain authentication` waited for nearly all Mac jobs only to limit the Macs in use, so any rerun would have repeated it. It now waits for the plan alone, and the run asks for five Macs at its start instead of four. The job records of GitHub do not name dependencies, so the script cannot check this: do not add a job to the `needs` of a test job unless the test uses its result.
 
