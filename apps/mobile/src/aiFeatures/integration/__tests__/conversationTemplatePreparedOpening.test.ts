@@ -10,7 +10,11 @@ import {
 import { pairRows } from '../../../../test-support/pairRows';
 
 const adapters = ['chatgpt', 'claude', 'gemini', 'apple', 'pcc'] as const;
-test.each(pairRows(adapters, ['ALLOW', 'DENY'] as const))(
+test.each([
+  ...pairRows(adapters, ['ALLOW', 'DENY'] as const),
+  // A refused opening on the device model, which has its own review path.
+  ['apple', 'DENY'] as const,
+])(
   'the %s selection uses one owned proposal and an independently reviewed opening: %s',
   async (route, verdict) => {
     const f = fixture(

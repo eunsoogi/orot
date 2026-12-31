@@ -24,7 +24,11 @@ import { pairRows } from '../../../../test-support/pairRows';
 afterEach(() => jest.restoreAllMocks());
 
 const live = () => new AbortController().signal;
-const cases = pairRows(['pdf', 'txt'] as const, fileTurnModels);
+const cases = [
+  ...pairRows(['pdf', 'txt'] as const, fileTurnModels),
+  // Only this model receives the document itself.
+  ['pdf', 'cloud taking documents'] as const,
+];
 
 test.each(cases)(
   'a %s question and its answer are shown again after the app is reopened: %s',
