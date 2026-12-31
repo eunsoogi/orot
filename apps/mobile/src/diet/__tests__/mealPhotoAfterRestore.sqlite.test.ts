@@ -1,6 +1,10 @@
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 import { withDatabasePath } from '../../../test-support/withMigratedDatabase';
 import { restoreFromBackup } from '../../backup/testSupport/plainSqliteBackup';
+import {
+  verifyFailedPhotoWithdrawalRelaunch,
+  verifyKeptPhotoConsentRelaunch,
+} from '../testSupport/verifyPhotoWithdrawalRelaunch';
 
 // One device keeps its Keychain across launches; `mock` lets the factory use it.
 let mockKeychain:
@@ -194,4 +198,19 @@ test('a Private Cloud Compute consent, which names no device, does not come back
     expect(await requests(placed, false)).toBe(0);
     expect(await requests(placed, true)).toBe(1);
   });
+});
+
+test.each(['receipts', 'all-database-writes'] as const)(
+  'a failed withdrawal (%s) stays refused across actual relaunch and feature-specific reapproval',
+  async failure => {
+    await withDatabasePath(true, filename =>
+      verifyFailedPhotoWithdrawalRelaunch(filename, running, failure),
+    );
+  },
+);
+
+test('an unwithdrawn photo consent survives a relaunch and an unreadable withdrawal marker grants nothing', async () => {
+  await withDatabasePath(true, filename =>
+    verifyKeptPhotoConsentRelaunch(filename, running),
+  );
 });
