@@ -12,8 +12,9 @@ const read =
  * the deletion of anything else do not count. The caller decides about
  * `unknown`: a deletion that may concern a period and was not seen.
  *
- * Apple Health can also delete a sample and add the same one again. That counts
- * as a deletion here and in the triggers of setupWaitingReads. */
+ * Storage knows only that a row was deleted. An Apple Health sync that replaces
+ * a sample with a new one deletes the old row as well, and all of its deletions
+ * pass `writer.delete` in commitHealthKitChanges. */
 export async function readRecordsDeleted(
   tx: SqlExecutor,
   { records, periods }: AnswerReads,
