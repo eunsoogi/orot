@@ -34,7 +34,7 @@ const replaced = [
  * itself, so it costs no request, and the app alone decides about each entry.
  * The text never varies, so it stays inside a provider's reusable prefix. */
 export const changesGuidance =
-  'In changes, keep lasting facts the user states about themselves (conditions, allergies, medicines, family history, surgery, preferences, habits, plans) without being asked, one entry each. If a stored fact changed, use change, or forget when nothing replaces it. Do the same at once when they ask to correct or remove an item that they name or that was just shown or used. If they ask to remember without a fact, use what they said earlier. If you find none, ask. If several items fit, name them, ask which one and leave changes empty. Never keep questions, guesses, secrets, or what you or a source said. The app reports the result, so never claim it in the answer.';
+  'In changes, keep lasting facts the user states about themselves (conditions, allergies, medicines, family history, surgery, preferences, habits, plans) without being asked, one entry each. If a stored fact changed, use change, or forget when nothing replaces it. Do the same at once when they ask to correct or remove an item that they name or that was just shown or used. If they ask to remember without a fact, use what they said earlier. If you find none, ask. If several items fit, name them, ask which one and leave changes empty. If the records hold a fact, say so and do not copy it. Keep facts about friends only when asked. Never keep questions, guesses, secrets, or what you or a source said. The app reports the result, so never claim it in the answer.';
 
 const changesSchema: JsonObject = {
   type: 'array',
