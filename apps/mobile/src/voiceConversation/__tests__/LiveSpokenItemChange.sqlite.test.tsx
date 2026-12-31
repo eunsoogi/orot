@@ -112,6 +112,26 @@ test('a call keeps similar facts apart and removes none for another', () =>
     expect((await call.lines()).at(-1)).toBe('memory forget failed unclear');
   }));
 
+test('a call knows the only illness that fits by another name, and a friend on request', () =>
+  liveSpokenSaveCall(async call => {
+    const own = '저는 갑상선염이 있어요.';
+    await call.say(own, 'observed-1');
+    await call.change({ from: own, text: own }, 'first');
+    await settles(call, 'saved');
+    await call.say('하시모토 갑상선염 기억 지워 줘.', 'observed-3');
+    await call.change(
+      { action: 'forget', target: '하시모토 갑상선염' },
+      'second',
+    );
+    await settles(call, 'saved', 'saved');
+    expect(await call.saved()).toEqual([]);
+    const friend = '친구가 새우 알레르기가 있어.';
+    await call.say(`${friend} 기억해 줘`, 'observed-5');
+    await call.change({ from: friend, text: friend }, 'third');
+    await settles(call, 'saved', 'saved', 'saved');
+    expect((await call.saved()).map(({ text }) => text)).toEqual([friend]);
+  }));
+
 test('a call corrects an appointment and a meal at once', () =>
   liveSpokenSaveCall(async call => {
     const { database } = call;

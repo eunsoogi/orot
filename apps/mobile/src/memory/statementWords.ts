@@ -68,6 +68,18 @@ export function wordCase(word: string) {
     : { base: word, case: undefined };
 }
 
+const caseEndings = {
+  subject: ['이', '가'],
+  topic: ['은', '는'],
+  object: ['을', '를'],
+} as const;
+export type WordCase = keyof typeof caseEndings;
+/** This word with the particle of another one. */
+export const inCase = (word: string, name: WordCase | undefined) =>
+  name
+    ? word + caseEndings[name][syllable(word.at(-1))?.end === 0 ? 1 : 0]
+    : word;
+
 const units =
   'mg|mcg|µg|㎍|㎎|kg|g|ml|dl|l|cm|mm|km|m|iu|%|번|회|시간|시|분|일|월|년|정|알|개|잔|병|살|세|주|주일|개월|끼|봉|포';
 const unitGap = new RegExp(`(\\d)\\s+(?=(?:${units})(?![a-z]))`, 'giu');

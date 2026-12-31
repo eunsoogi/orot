@@ -5,7 +5,7 @@ import { sameWord, wordCase, wordsOf, wordsSaid } from './statementWords';
 const filler =
   /^(?:저|저는|나|나는|난|전|제|제가|내|내가|본인|사용자|i|i['’]m|am|my|me|have|the|a|an|is|and|take|user|please|about|of|from|to|for|that|this|it|(?:있|먹|앓|맞|받)(?:었|았)?(?:어|아|어요|아요|습니다|다|음|는|은|던|을|고|는데|잖아|잖아요|네요|거든요|지만|는다|는다는|는다고)|(?:복용|선호|원)?(?:하|해|해요|합니다|한다|하다|함|하는|한|하던|할|하고|했|했어|했어요|했습니다|했던|한다는|한다고|하는데))$/u;
 const general =
-  /^(?:기억|기록|얘기|이야기|내용|메모|정보|데이터|거|것|건|걸|게|그|이|그거|이거|저거|그것|이것|저것|그건|이건|그걸|이걸|그게|이게|방금|아까|마지막|이제|지금|좀|다|전부|모두|모든|싹|꼭|그냥|제발|다시|안|못|더|더이상|이상|수|줘|줘요|주세요|줄래|줄래요|주실래요|필요|때문에|대한|관한|관련|아니|아니라|말고|대신|말한|말했던|저장한|저장된|대로|거니까|돼|돼요|틀렸|틀렸어|틀렸어요|틀린|잘못|잘못된|조금|많이|자주|가끔|거의|아주|너무|정말|계속|잘못됐어|맞지|memory|record|last|those|these|can|could|you|no|not|longer|anymore)$/u;
+  /^(?:기억|기록|얘기|이야기|내용|메모|정보|데이터|거|것|건|걸|게|그|이|그거|이거|저거|그것|이것|저것|그건|이건|그걸|이걸|그게|이게|방금|아까|마지막|이제|지금|좀|다|전부|모두|모든|싹|꼭|그냥|제발|다시|안|못|더|더이상|이상|수|줘|줘요|주세요|줄래|줄래요|주실래요|필요|때문에|대한|관한|관련|아니|아니라|말고|대신|말한|말했던|저장한|저장된|보관한|보관된|남긴|남겨|대로|거니까|돼|돼요|틀렸|틀렸어|틀렸어요|틀린|잘못|잘못된|조금|많이|자주|가끔|거의|아주|너무|정말|계속|잘못됐어|맞지|memory|record|last|those|these|can|could|you|no|not|longer|anymore)$/u;
 // "그 약", "병원 예약": a kind of thing, and no name of one.
 const kindName =
   /^(?:약|병|질환|증상|음식|병원|진료|예약|일정|식사|시간|용량|습관|취향|사실|이름|날짜|제목|부분|appointment|meal|medicine)$/u;
@@ -37,7 +37,7 @@ export const namingWords = (text: string) =>
 
 /** The words that name a thing in a sentence. A word that the app does not know
  * counts as a name, so it can only stop a change and never allow one. */
-const names = (words: readonly string[]) =>
+export const namesIn = (words: readonly string[]) =>
   words.filter(
     (word, index) =>
       !isGeneral(word) &&
@@ -63,14 +63,14 @@ export type NamedItem = {
 /** The words that name an item. "운동해요" names it when nothing else does. */
 function namesOf({ text }: NamedItem) {
   const words = wordsOf(text);
-  const found = names(words);
+  const found = namesIn(words);
   return found.length ? found : namingWords(text).filter(word => !isTime(word));
 }
 const dates = /^\d+(?:년|월|일)$/u;
 
 /** The words of a sentence that name something this item does not have. */
 export const otherNames = (words: readonly string[], item: NamedItem) => {
-  const asked = names(words).filter(word => !isKindName(word));
+  const asked = namesIn(words).filter(word => !isKindName(word));
   const known = wordsSaid(
     [...wordsOf(item.text), ...wordsOf((item.alsoCalled ?? []).join(' '))],
     asked,
@@ -138,7 +138,7 @@ export function namedBy(
 
 /** Whether a text names anything at all. "그 약 기억 지워 줘" does not. */
 export const namesSomething = (text: string) =>
-  names(wordsOf(text)).some(word => !isKindName(word)) ||
+  namesIn(wordsOf(text)).some(word => !isKindName(word)) ||
   peopleIn(text).size > 0;
 
 /** The things that a stored sentence is about, each with all its words:

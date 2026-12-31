@@ -8,7 +8,19 @@ class ListedMemoryStorage extends PersistentMemoryStorage {
   }
 }
 
-describe('a row that is deleted past an open engine', () => {
+describe('a row that is changed past an open engine', () => {
+  it('is recalled once it is back', async () => {
+    const storage = new ListedMemoryStorage();
+    const memory = await createAgentMemory({ embedder, storage });
+    const id = await memory.remember(preference);
+    const [record] = await storage.listRecords();
+    await storage.tombstone(id);
+    await expect(memory.recall(preference.text)).resolves.toEqual([]);
+    await storage.append({ ...record!, id: 'restored' });
+    await expect(memory.recall(preference.text)).resolves.toMatchObject([{ id: 'restored' }]);
+    await memory.close();
+  });
+
   it('is no longer recalled and takes no place in a limited result', async () => {
     const storage = new ListedMemoryStorage();
     const memory = await createAgentMemory({ embedder, storage });

@@ -1,7 +1,5 @@
 import {
-  AppointmentSchema,
   ManualHistoryEntrySchema,
-  cancelAppointment,
   createManualHistoryEntry,
   type ManualHistoryEntry,
 } from '@orot/domain';
@@ -12,24 +10,13 @@ import {
   isAutoLocalConversationMemoryId,
   isLocalConversationMemoryId,
   localConversationMemoryIdPrefix,
-  markMealDeleted,
-  readMeal,
-  updateMeal,
   type SqlExecutor,
   type SqlTransaction,
 } from '@orot/storage';
 import { chunkStructuredRecord } from '@orot/rag';
-import {
-  correctedAppointment,
-  correctedMeal,
-  type AskedDetails,
-} from './conversationChangeDetails';
-import {
-  readPayload,
-  writePayload,
-  type ConversationChangeCopy,
-  type ConversationChangeItem,
-  type ConversationChangeItemSource as Source,
+import type {
+  ConversationChangeCopy,
+  ConversationChangeItemSource as Source,
 } from './conversationChangeItems';
 import { sourceOfNote } from './conversationNoteSources';
 import { SqlCipherRagEmbeddingStorage } from './ragEmbeddingStorage';
@@ -143,102 +130,4 @@ export async function takeNote(tx: SqlTransaction, id: string) {
     rows.map(row => String(row.id)),
   );
   return { versions, entry: ManualHistoryEntrySchema.parse(last.payload) };
-}
-
-/** Changes one appointment or meal. Undefined when it says this already. */
-async function changeDetails(
-  tx: SqlTransaction,
-  target: ConversationChangeItem & { readonly kind: 'appointment' | 'meal' },
-  asked: AskedDetails,
-  at: string,
-) {
-  if (target.kind === 'meal') {
-    const { meal } = (await readMeal(tx, target.id)) ?? {};
-    if (!meal) throw new Error('The item is no longer stored.');
-    const next = correctedMeal(meal, asked, at);
-    if (next) await updateMeal(tx, next);
-    return next && meal;
-  }
-  const previous = AppointmentSchema.parse(await readPayload(tx, target));
-  const next = correctedAppointment(previous, asked, at);
-  if (next) await writePayload(tx, 'appointment', next);
-  return next && previous;
-}
-
-/** Changes the text of one item. The earlier text is only in the copy. */
-export async function changeConversationItem(
-  tx: SqlTransaction,
-  target: ConversationChangeItem,
-  { text, said }: AskedDetails,
-  source: Source,
-  at: string,
-): Promise<{ id: string; copy: ConversationChangeCopy } | undefined> {
-  if (target.kind === 'manual_history') {
-    const { versions, entry } = await takeNote(tx, target.id);
-    const id = await insertConversationItem(tx, {
-      item: target.item,
-      text,
-      source,
-      at,
-      automatic: isAutoLocalConversationMemoryId(entry.id),
-      previous: entry,
-    });
-    return { id, copy: { text: target.text, rows: versions } };
-  }
-  const { id, kind } = target;
-  if (kind !== 'symptom_entry') {
-    const earlier = await changeDetails(
-      tx,
-      { ...target, kind },
-      { text, said },
-      at,
-    );
-    return (
-      earlier && {
-        id,
-        copy: { text: target.text, rows: [{ payload: earlier }] },
-      }
-    );
-  }
-  const previous = await readPayload(tx, target);
-  await writePayload(tx, 'symptom_entry', {
-    ...SymptomEntrySchema.parse(previous),
-    description: text,
-  });
-  await forgetSearchText(tx, [], [previous]);
-  return { id, copy: { text: target.text, rows: [{ payload: previous }] } };
-}
-
-/** Removes one item, for the person's request or because it is no longer true. */
-export async function removeConversationItem(
-  tx: SqlTransaction,
-  target: ConversationChangeItem,
-  at: string,
-): Promise<ConversationChangeCopy> {
-  if (target.kind === 'manual_history') {
-    const { versions } = await takeNote(tx, target.id);
-    return { text: target.text, rows: versions };
-  }
-  if (target.kind === 'meal') {
-    // The rows and photo files stay until the copy is gone; no list reads them.
-    await markMealDeleted(tx, target.id, at);
-    return { text: target.text, rows: [] };
-  }
-  const previous = await readPayload(tx, target);
-  if (target.kind === 'appointment')
-    await writePayload(
-      tx,
-      'appointment',
-      cancelAppointment(AppointmentSchema.parse(previous), at),
-    );
-  else {
-    // The same mark that the Records screen leaves, so nothing derived returns.
-    await tx.execute(
-      'INSERT OR IGNORE INTO legacy_symptom_deleted (id) VALUES (?)',
-      [target.id],
-    );
-    await tx.execute('DELETE FROM symptom_entries WHERE id = ?', [target.id]);
-    await forgetSearchText(tx, [], [previous]);
-  }
-  return { text: target.text, rows: [{ payload: previous }] };
 }

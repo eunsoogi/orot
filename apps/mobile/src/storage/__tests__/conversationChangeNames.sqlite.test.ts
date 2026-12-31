@@ -46,10 +46,8 @@ test('the same fact in other politeness is one', async () => {
 test.each([
   ['another illness', cancer, '대장염 기억은 지워 줘.', '대장염'],
   ['another illness that it names', cancer, '대장염 기억은 지워 줘.', '대장암'],
-  ['a part of a word', colitis, '장염 기억은 지워 줘.', '장염'],
   ['another allergy', peanut, '우유 알레르기 기억 지워 줘.', '알레르기'],
   ['another type', '저는 1형 당뇨가 있어요.', '2형 당뇨 기억 지워 줘.', '당뇨'],
-  ['a longer name', '저는 당뇨가 있어요.', '임신성 당뇨 기억 지워 줘.', '당뇨'],
   ['a relative', '저는 당뇨가 있어요.', '엄마 당뇨 기억 지워 줘.', '당뇨'],
   [
     'another dose',

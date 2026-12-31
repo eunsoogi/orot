@@ -21,11 +21,11 @@ import {
   requireChangeSource,
   type ConversationChangeSource,
 } from './conversationChangeSources';
+import { insertConversationItem } from './conversationChangeWrites';
 import {
   changeConversationItem,
-  insertConversationItem,
   removeConversationItem,
-} from './conversationChangeWrites';
+} from './conversationItemWrites';
 import { readsConversationMemorySwitch } from './conversationMemorySwitch';
 
 const maxChanges = 8;
@@ -166,7 +166,7 @@ async function carryOut(
     const next = await changeConversationItem(tx, target, asks, origin, at);
     if (!next) return { result: 'nothing' };
     await pointLines(tx, earlier, next.id);
-    await write({ ...next, kind: target.kind });
+    await write(next);
   } else {
     const copy = await removeConversationItem(tx, target, at);
     await write({ id: target.id, kind: target.kind, copy });

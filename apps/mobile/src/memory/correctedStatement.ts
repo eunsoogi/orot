@@ -7,7 +7,13 @@ import {
   otherNames,
   phrasesOf,
 } from './statementNames';
-import { sameWord, wordCase, wordsOf } from './statementWords';
+import {
+  inCase,
+  sameWord,
+  wordCase,
+  wordsOf,
+  type WordCase as Case,
+} from './statementWords';
 
 type Words = readonly string[];
 const sentence = (text: string): Words => withoutOpening(wordsOf(text));
@@ -16,19 +22,6 @@ const sentence = (text: string): Words => withoutOpening(wordsOf(text));
 export const namesPart = (said: string, previous: string) =>
   namedBy(said, { text: previous }, false) instanceof Set;
 
-const particles = {
-  subject: ['이', '가'],
-  topic: ['은', '는'],
-  object: ['을', '를'],
-} as const;
-type Case = keyof typeof particles;
-/** This word with the particle of another one. */
-function inCase(word: string, name: Case | undefined) {
-  if (!name) return word;
-  const code = word.charCodeAt(word.length - 1) - 0xac00;
-  const open = code >= 0 && code < 11_172 && code % 28 === 0;
-  return word + particles[name][open ? 1 : 0];
-}
 const withCase = (words: Words, name: Case | undefined): Words => [
   ...words.slice(0, -1),
   inCase(wordCase(words.at(-1)!).base, name),

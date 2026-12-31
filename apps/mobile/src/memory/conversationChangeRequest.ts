@@ -23,6 +23,8 @@ const range = /전부|모두|모든|싹|(?:^|\s)다\s|\b(?:all|every|everything)
 // points at something that is neither a memory nor a record.
 const pointer =
   /(?:^|\s)(?:(?:그|이)\s+|(?:그|이|저)(?:거|것|건|걸|게)(?:은|는|이|가|을|를|도|만)?\s+)(?!문서|글|사진|파일|링크|기사|페이지|자료|녹음|답변|대화)|방금|아까|마지막|\b(?:that|this|it|those|these|last)\b(?!\s+(?:document|text|photo|file|link|article|page|answer))/iu;
+/** "그거 지워 줘" can only mean what the conversation has shown. */
+export const pointsBack = (message: string) => pointer.test(message);
 const quoted = /["“”「『][^"“”」』]*["”」』]/gu;
 
 /** The sentences of a message, each also without what it only quotes. */
@@ -115,6 +117,12 @@ export const asksForSomethingStored = (sentence: string) =>
 /** Whether the person asks for a change or a removal of something stored. */
 export const asksToEdit = (message: string) =>
   asksToFix(message) || sentences(message).some(({ own }) => asksToRemove(own));
+
+/** Each request of a message, only with the words that say which item it means. */
+export const requestsIn = (message: string) =>
+  sentences(message)
+    .filter(({ own }) => asksToFix(own) || asksToRemove(own))
+    .map(({ own, whole }) => reference(own, whole));
 
 /** What a conversation can show but not change. */
 export type FixedKind = 'recording' | 'document' | 'health';

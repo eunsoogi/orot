@@ -2,6 +2,16 @@ import type { SqlExecutor } from '@orot/storage';
 import type { ConversationChangeSource } from './conversationChangeSources';
 import { hasStorageTable } from './storageTableExists';
 
+/** The item of the newest status line here, for "방금 저장한 거". */
+export async function lastLineItem(tx: SqlExecutor, sessionId: string) {
+  const { rows } = await tx.execute(
+    `SELECT item_id FROM conversation_changes WHERE session_id = ? AND state = 'done' AND item_id IS NOT NULL
+     ORDER BY changed_at DESC, rowid DESC LIMIT 1`,
+    [sessionId],
+  );
+  return rows[0] ? String(rows[0].item_id) : undefined;
+}
+
 /** The identities that this conversation has shown or used: its status lines,
  * and everything that an answer or a call of it was read from, also the answer
  * or the call that asks for a change now. A request that names nothing can only

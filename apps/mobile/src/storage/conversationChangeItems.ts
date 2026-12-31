@@ -8,9 +8,22 @@ import {
   isLocalConversationMemoryId,
   type SqlExecutor,
 } from '@orot/storage';
+import { listOtherMemories } from './conversationMemoryItems';
+import type { KeptMaterial, KeptMaterialCopy } from './keptMaterialItems';
+import type { StatementCopies } from './statementCopies';
+import type { StoredMemoryCopy } from './storedMemoryUndo';
 
 export type ConversationChangeItemKind =
-  'manual_history' | 'symptom_entry' | 'appointment' | 'meal';
+  | 'manual_history'
+  | 'symptom_entry'
+  | 'appointment'
+  | 'meal'
+  /** A kept answer or report. */
+  | 'bookmark'
+  /** A message that an earlier version of the app kept as a memory. */
+  | 'statement'
+  /** The questions that the person reviewed for an appointment. */
+  | 'review';
 
 /** Something that a conversation can change or remove. */
 export type ConversationChangeItem = {
@@ -19,8 +32,15 @@ export type ConversationChangeItem = {
   readonly kind: ConversationChangeItemKind;
   /** The words of the item as the person reads them. */
   readonly text: string;
+  /** What a removal shows, when `text` is only its name. */
+  readonly title?: string;
   /** Other words for it, such as "내일" for the day of an appointment. */
   readonly alsoCalled?: readonly string[];
+  /** Other identities under which an answer can have read it. */
+  readonly sources?: readonly string[];
+  readonly kept?: KeptMaterial;
+  /** AI cannot use it any more, so it does not stand for the same fact. */
+  readonly closed?: boolean;
 };
 
 export type ConversationChangeItemSource = {
@@ -34,6 +54,9 @@ export type ConversationChangeCopy = {
     readonly payload: unknown;
     readonly source?: ConversationChangeItemSource;
   }[];
+  readonly statements?: StatementCopies;
+  readonly kept?: KeptMaterialCopy;
+  readonly review?: StoredMemoryCopy;
 };
 
 const kindTables = {
@@ -57,7 +80,7 @@ const localDay = (at: string) => {
 };
 const nearDays = ['어제', '오늘', '내일', '모레'];
 /** How a person calls this time today. */
-function calledDay(at: string) {
+export function calledDay(at: string) {
   const midnight = (value: Date) => new Date(value).setHours(0, 0, 0, 0);
   const day = new Date(at);
   const days = Math.round(
@@ -85,6 +108,8 @@ const slots = {
 export async function listConversationChangeItems(
   tx: SqlExecutor,
   item: 'memory' | 'record',
+  /** The request, which decides whether kept answers and reports can be meant. */
+  message = '',
 ): Promise<ConversationChangeItem[]> {
   const { rows } = await tx.execute(
     `SELECT payload_json FROM manual_history_entries e WHERE NOT EXISTS (
@@ -98,7 +123,8 @@ export async function listConversationChangeItems(
       { id: entry.id, item, kind: 'manual_history', text: entry.details },
     ];
   });
-  if (item === 'memory') return notes;
+  if (item === 'memory')
+    return [...notes, ...(await listOtherMemories(tx, notes, message))];
   const present = await tables(tx);
   const read = async (table: string, where = '') =>
     present.has(table)

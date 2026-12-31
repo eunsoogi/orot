@@ -69,4 +69,28 @@ describe.each([
     await tell('폐렴 기억 지워 줘.', { ...about, action: 'forget' });
     expect(await f.savedNotes()).toEqual([]);
   });
+
+  test('another name of the only illness that fits means it', async () => {
+    const own = '저는 갑상선염이 있어요.';
+    await tell(own, savedWords(own));
+    await tell('하시모토 갑상선염 기억 지워 줘.', {
+      action: 'forget',
+      item: 'memory',
+      target: '하시모토 갑상선염',
+      from: '',
+      text: '',
+    });
+    expect(f.lines().at(-1)).toBe(`기억을 삭제했어요 · ${own} | 실행 취소`);
+    expect(await f.savedNotes()).toEqual([]);
+  });
+
+  test('a fact about a friend is kept only when the person asks for it', async () => {
+    const own = '친구가 새우 알레르기가 있어.';
+    await tell(own, savedWords(own));
+    expect(await f.savedNotes()).toEqual([]);
+    expect(f.lines()).toEqual([]);
+    await tell(`${own} 기억해 줘`, savedWords(own, '새우 알레르기가 있어요.'));
+    expect(await f.savedNotes()).toEqual([own]);
+    expect(f.lines()).toEqual(['기억에 저장했어요 | 보기 | 실행 취소']);
+  });
 });

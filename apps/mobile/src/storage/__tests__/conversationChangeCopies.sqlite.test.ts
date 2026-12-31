@@ -145,5 +145,14 @@ describe('the kept copy', () => {
     const [entry] = await f.history.list();
     for (const { requestId } of [added, first, second])
       expect((await f.lines(requestId))[0].opens?.id).toBe(entry.id);
+    // A press that comes from an older screen takes nothing back and says so.
+    const [older] = await f.lines(first.requestId);
+    const now = await f.memories();
+    expect(await undoConversationChange(f.database, older.id)).toBe(false);
+    expect(await f.memories()).toEqual(now);
+    expect((await f.lines(first.requestId))[0]).toMatchObject({
+      undoable: false,
+      undoFailed: true,
+    });
   });
 });

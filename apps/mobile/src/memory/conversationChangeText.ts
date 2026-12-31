@@ -67,6 +67,8 @@ export function textToKeep(
   change: ProposedConversationChange,
   message: string,
   previous = '',
+  /** The person asks to keep it, so it may also be about a friend. */
+  asked = false,
 ): string | undefined {
   if (refusesToKeep(message)) return undefined;
   const from = change.from?.trim() ?? '';
@@ -74,10 +76,14 @@ export function textToKeep(
   const usable = Boolean(written) && mayKeep(written);
   let own: string | undefined;
   for (const sentence of sentencesAround(message, from)) {
-    if (!mayKeep(sentence)) continue;
     // "… 고쳐 줘" is a request. What it asks for is not a statement.
     if (asksToFix(sentence)) {
-      if (usable && previous && correctedText(written, sentence, previous))
+      if (
+        usable &&
+        previous &&
+        mayKeep(sentence.replace(/[?？]\s*$/u, '')) &&
+        correctedText(written, sentence, previous)
+      )
         return written;
       continue;
     }
@@ -85,7 +91,7 @@ export function textToKeep(
     if (
       !mayKeep(said) ||
       asksForSomethingStored(said) ||
-      isAboutSomebodyElse(sentencesOf(said))
+      (!asked && isAboutSomebodyElse(sentencesOf(said)))
     )
       continue;
     const facts = separateFacts(said);
@@ -123,34 +129,52 @@ function quotes(text: string, sentence: string) {
   );
 }
 
-/** The one item that a change is about, or 'several' when more than one fits:
- * the app never picks between them. Names are compared as whole words. */
-export function matchTarget<
-  Item extends { id: string; text: string; alsoCalled?: readonly string[] },
+/** The items that a change can be about. Names are compared as whole words. */
+export function matchTargets<
+  Item extends {
+    id: string;
+    text: string;
+    alsoCalled?: readonly string[];
+    sources?: readonly string[];
+  },
 >(
   items: readonly Item[],
   target: ConversationChangeTarget | undefined,
-): Item | 'several' | undefined {
-  if (!target) return undefined;
-  const only = (found: readonly Item[]) =>
-    found.length > 1 ? 'several' : found[0];
+): readonly Item[] {
+  if (!target) return [];
   if (target.evidence) {
     const { ids, content } = target.evidence;
-    return (
-      only(items.filter(item => ids.includes(item.id))) ??
-      only(items.filter(item => item.text && quotes(content, item.text)))
+    const found = items.filter(item =>
+      [item.id, ...(item.sources ?? [])].some(id => ids.includes(id)),
     );
+    return found.length
+      ? found
+      : items.filter(item => item.text && quotes(content, item.text));
   }
   const exact = items.filter(
     item => compact(item.text) === compact(target.words),
   );
-  if (target.words && exact.length) return only(exact);
+  if (target.words && exact.length) return exact;
   const wanted = namingWords(dateWords(target.words));
-  if (!wanted.length) return undefined;
-  return only(
-    items.filter(item => {
-      const words = wordsOf([item.text, ...(item.alsoCalled ?? [])].join(' '));
-      return wordsSaid(words, wanted).size === wanted.length;
-    }),
-  );
+  if (!wanted.length) return [];
+  return items.filter(item => {
+    const words = wordsOf([item.text, ...(item.alsoCalled ?? [])].join(' '));
+    return wordsSaid(words, wanted).size === wanted.length;
+  });
+}
+
+/** Whether a change says nothing about which item it means. */
+export const namesNoTarget = (target: ConversationChangeTarget | undefined) =>
+  !target?.evidence && !namingWords(target?.words ?? '').length;
+
+/** The one item that a change is about, or 'several' when more than one fits:
+ * the app never picks between them. */
+export function matchTarget<
+  Item extends Parameters<typeof matchTargets>[0][number],
+>(
+  items: readonly Item[],
+  target: ConversationChangeTarget | undefined,
+): Item | 'several' | undefined {
+  const found = matchTargets(items, target);
+  return found.length > 1 ? 'several' : found[0];
 }

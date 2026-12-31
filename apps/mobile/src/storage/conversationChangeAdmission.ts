@@ -1,5 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
-import { statementToRemember } from '../manualHistory/conversationHistoryIntent';
+import { asksToRemember } from '../manualHistory/asksToRemember';
 import {
   asksToCorrect,
   asksToFix,
@@ -15,7 +15,7 @@ import {
   type ProposedConversationChange,
 } from '../memory/conversationChangeText';
 import { noteSubject } from '../memory/noteSubject';
-import { saysTheSame } from '../memory/statementMeaning';
+import { saysTheSame, statedInRequest } from '../memory/statementMeaning';
 import {
   listConversationChangeItems,
   type ConversationChangeItem,
@@ -25,6 +25,7 @@ import {
   findChangeOrigins,
   type ConversationChangeSource,
 } from './conversationChangeSources';
+import { findChangeTarget, isShown } from './conversationChangeTarget';
 
 type Admitted =
   | { readonly status: 'nothing' }
@@ -63,6 +64,10 @@ async function removedHere(
   return matchTarget(removed, change.target) !== undefined;
 }
 
+/** Whether the person wrote this item, so that they can correct it. */
+const hasOwnText = ({ kind }: ConversationChangeItem) =>
+  kind !== 'bookmark' && kind !== 'review';
+
 /** A request that only says to change something means the item it points at. */
 const toItem = (how: ReturnType<typeof isAbout>): NamedHow =>
   how && how !== 'other' ? how : 'pointed';
@@ -74,46 +79,68 @@ export async function admitConversationChange(
   change: ProposedConversationChange,
   automaticAllowed: boolean,
 ): Promise<Admitted> {
-  const items = await listConversationChangeItems(tx, change.item);
+  const items = await listConversationChangeItems(
+    tx,
+    change.item,
+    source.question,
+  );
   // The app checks this for every model: a request that does not settle the
   // item itself means one that this conversation has shown or used. On a call
   // the app found the evidence in the lookups of that same call.
   const settled = async (how: NamedHow, item: ConversationChangeItem) =>
     how === 'named' ||
     Boolean(source.call && change.target?.evidence) ||
-    (await shownInConversation(tx, source)).has(item.id);
-  const found =
-    change.action === 'save' ? undefined : matchTarget(items, change.target);
+    isShown(await shownInConversation(tx, source), item);
+  const { item: proposed, inItsWords } =
+    change.action === 'save'
+      ? { item: undefined, inItsWords: (text: string) => text }
+      : await findChangeTarget(tx, source, change, items);
+  const request = inItsWords(source.question);
+  const several = proposed === 'several';
+  let found = several ? undefined : proposed;
   if (change.action === 'forget') {
-    const item = typeof found === 'object' ? found : undefined;
-    const asked = removalInMessage(source.question, item, items);
+    const asked = removalInMessage(request, found, items);
     // Only the model, or a text that it read, wants this removal.
     if (asked === 'none') return { status: 'nothing' };
-    if (!item && found !== 'several' && (await removedHere(tx, source, change)))
+    if (!found && !several && (await removedHere(tx, source, change)))
       return { status: 'nothing' };
     // Nothing fits, or the person named something else.
-    if (!item || asked === 'other' || !(await settled(asked, item)))
+    if (!found || asked === 'other' || !(await settled(asked, found)))
       return { status: 'refused', unclear: true };
     return {
       status: 'admitted',
       action: 'forget',
-      target: item,
+      target: found,
       text: '',
       pointed: asked === 'pointed',
       origin: source,
     };
   }
-  if (found === 'several') return { status: 'refused', unclear: true };
+  if (several) return { status: 'refused', unclear: true };
   const fixes = change.action === 'change' && asksToFix(source.question);
   // A request to change something is not a fact of its own.
   if (fixes && !found) return { status: 'refused', unclear: true };
+  // The request itself names something that this item is not.
+  if (fixes && found && isAbout(request, found, items) === 'other')
+    return { status: 'refused', unclear: true };
+  // An answer that the person kept, or a list that they reviewed, has no text of
+  // theirs to correct. What they say about it otherwise is a fact of its own.
+  if (found && !hasOwnText(found)) {
+    if (fixes) return { status: 'refused' };
+    found = undefined;
+  }
   // A changed fact that nothing holds yet is a new one.
   if (!found && !automaticAllowed) return { status: 'nothing' };
   const from = change.from?.trim() ?? '';
-  // The request itself names something that this item is not.
-  if (fixes && found && isAbout(source.question, found, items) === 'other')
-    return { status: 'refused', unclear: true };
-  for (const origin of await findChangeOrigins(tx, source, from)) {
+  for (const place of await findChangeOrigins(tx, source, from)) {
+    const origin =
+      place.requestId === source.requestId
+        ? {
+            ...place,
+            question: inItsWords(place.question),
+            from: inItsWords(place.from),
+          }
+        : place;
     // Words that are not about the item leave it alone and are a fact of their
     // own. Earlier words change something only when this message asks for it.
     const about = found && isAbout(origin.question, found, items);
@@ -121,7 +148,7 @@ export async function admitConversationChange(
       about && about !== 'other'
         ? about
         : found && fixes
-          ? toItem(isAbout(source.question, found, items))
+          ? toItem(isAbout(request, found, items))
           : undefined;
     const target = how && found;
     if (
@@ -153,6 +180,7 @@ export async function admitConversationChange(
       { ...change, from: origin.from },
       origin.question,
       target?.text,
+      asksToRemember(source.question),
     );
     if (!text) continue;
     if (target && saysTheSame(text, target.text)) return { status: 'nothing' };
@@ -161,7 +189,11 @@ export async function admitConversationChange(
         ? [...items, ...(await listConversationChangeItems(tx, 'record'))]
         : items;
     // A fact that is stored already gives no second item and no status line.
-    if (others.some(item => item !== target && saysTheSame(item.text, text)))
+    if (
+      others.some(
+        item => item !== target && !item.closed && saysTheSame(item.text, text),
+      )
+    )
       return target
         ? { status: 'admitted', action: 'forget', target, text: '', origin }
         : { status: 'nothing' };
@@ -170,7 +202,12 @@ export async function admitConversationChange(
     const older =
       target ??
       (change.item === 'memory' && !subject.startsWith('sentence:')
-        ? items.find(item => noteSubject(item.text) === subject)
+        ? items.find(
+            item =>
+              hasOwnText(item) &&
+              !item.closed &&
+              noteSubject(item.text) === subject,
+          )
         : undefined);
     return {
       status: 'admitted',
@@ -200,7 +237,7 @@ export function withAskedStatement(
   question: string,
   proposed: readonly ProposedConversationChange[],
 ): readonly ProposedConversationChange[] {
-  const own = proposed.length ? undefined : statementToRemember(question);
+  const own = proposed.length ? undefined : statedInRequest(question);
   return own
     ? [{ item: 'memory', action: 'save', from: own, text: own }]
     : proposed;

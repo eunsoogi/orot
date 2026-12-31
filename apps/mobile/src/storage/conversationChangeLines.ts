@@ -160,7 +160,7 @@ export async function undoConversationChange(
   const removed: string[] = [];
   try {
     const { rows } = await database.execute(
-      `SELECT request_id, item_kind, item_id,
+      `SELECT request_id, action, item_kind, item_id,
          (undoable = 1 AND changed_at > ?) AS open
        FROM conversation_changes WHERE id = ?`,
       [expired(now()), id],
@@ -169,7 +169,7 @@ export async function undoConversationChange(
     if (!row) return false;
     requestId = String(row.request_id);
     removed.push(String(row.item_id));
-    if (row.item_kind === 'bookmark') {
+    if (row.item_kind === 'bookmark' && row.action === 'save') {
       if (row.open !== 1 || !(await removeBookmark?.(String(row.item_id))))
         throw new Error('The kept answer could not be removed.');
       await settleUndo(database, id);
