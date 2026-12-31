@@ -8,6 +8,7 @@ import {
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { unifiedConsentChoicesStore } from '../../storage/unifiedConsentChoices';
 import { mealMenuAutoAnalysisStore } from '../mealMenuAutoAnalysisSetting';
+import { mealRecordSharingStore } from '../../storage/mealRecordSharingStorage';
 import { agreeToMealPhotos } from '../testSupport/agreeToMealPhotos';
 
 // The gate reads its real store here, not the shared "already selected" setup.
@@ -28,6 +29,7 @@ const failing = {
   tombstone: () => once(settingsConsentAuthority('conversation'), 'revoke'),
   grants: () => once(f.grants, 'clear'),
   switch: () => once(mealMenuAutoAnalysisStore, 'write'),
+  sharing: () => once(mealRecordSharingStore, 'write'),
   receipts: () => once(inferenceConsentReceipts, 'clear'),
 };
 type Step = keyof typeof failing;
@@ -41,6 +43,7 @@ const cases: readonly (readonly Step[])[] = [
   ['tombstone'],
   ['grants'],
   ['switch'],
+  ['sharing'],
   ['receipts'],
   ['tombstone', 'grants'],
 ];
