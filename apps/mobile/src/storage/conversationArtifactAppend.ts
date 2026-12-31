@@ -10,6 +10,7 @@ import { assertDialogueOfSession } from './conversationHistoricalDialogue';
 import { appendConversationSourceRows } from './conversationArtifactSourceRows';
 import { enqueueStatementMemory } from './userStatementMemoryJobs';
 import { assertTreatmentAttribution } from '../treatmentContext/attribution';
+import { assertVisitKept } from './keptVisit';
 import { appendTreatmentTaskCard } from './conversationTaskCards';
 import { assertConversationNotCancelled } from './conversationArtifactCancellation';
 import { commitConversationRequest } from './conversationRequestStorage';
@@ -28,7 +29,8 @@ function isCommitBusy(error: unknown) {
 
 /** Keep the conversation's own removal checks, dependency indexes and completion
  * in the same transaction. The answer states what its request read at the start,
- * so records that changed or were deleted since then never refuse it.
+ * so records that changed or were deleted since then never refuse it. Questions
+ * for a visit that the person removed are the one exception.
  * The diagnostic brackets only the existing work and never admits or repairs it. */
 export function createConversationArtifactAppend(
   database: SqlDatabase,
@@ -104,6 +106,8 @@ export function createConversationArtifactAppend(
             }
             return;
           }
+          if (decoded.visitQuestions)
+            await assertVisitKept(tx, decoded.visitQuestions.appointmentId);
           // Who made a diagnosis or a plan is a statement of the saved text, so
           // it still has to match the record that it names.
           if (decoded.treatmentContext)

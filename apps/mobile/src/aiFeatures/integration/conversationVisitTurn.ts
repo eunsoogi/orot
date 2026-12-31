@@ -17,6 +17,7 @@ import { defaultVisitQuestionRouteOperations } from './visitQuestionsRouteOperat
 import { operationRunId } from './featureRunIdentity';
 import { createConversationVisitToolSource } from './conversationVisitToolSource';
 import { prepareConversationVisitRetention } from './prepareConversationVisitRetention';
+import { RemovedVisitError } from '../../storage/keptVisit';
 import { t } from '../../i18n';
 import { providerFailureKind } from '../../ragConversation/outcome';
 import { withUnreadSourceNotice } from '../../ragConversation/unreadSourceNotice';
@@ -186,9 +187,11 @@ export function createConversationVisitTurn(deps: {
         const candidate = await prepare(input.signal);
         writing = true;
         await input.observer.onRetentionCandidate(candidate, input.signal);
-      } catch {
+      } catch (error) {
         if (input.signal.aborted)
           return { status: 'failure', kind: 'cancelled' };
+        if (error instanceof RemovedVisitError)
+          return { status: 'failure', kind: 'visit_no_appointment' };
         input.observer.onRetentionFailure?.(writing ? undefined : prepare);
       }
     }
