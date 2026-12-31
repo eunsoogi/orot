@@ -61,7 +61,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     needs: selection
-    if: ${{ always() }}
+    # A run that a newer main commit replaced ends without a result, so it cannot hold the newer run.
+    # A pull request always gets a result: a cancelled run must not leave this check skipped.
+    if: ${{ always() && !(github.event_name == 'push' && cancelled()) }}
     steps:
       - name: Require a valid typecheck selection
         env:
@@ -173,7 +175,8 @@ jobs:
         mobile_shard_5,
         unit_packages,
       ]
-    if: ${{ always() }}
+    # Same rule as the typecheck job.
+    if: ${{ always() && !(github.event_name == 'push' && cancelled()) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -215,7 +218,7 @@ jobs:
   mobile_shadow_pilot:
     needs:
       [selection, mobile_shard_1, mobile_shard_2, mobile_shard_3, mobile_shard_4, mobile_shard_5]
-    if: ${{ always() && needs.selection.result == 'success' && needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
+    if: ${{ !cancelled() && needs.selection.result == 'success' && needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
     permissions: { contents: read, actions: read }
     uses: ./.github/workflows/mobile-shadow-pilot.yml
     with:
