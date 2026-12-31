@@ -36,6 +36,11 @@ const workout: WorkoutPeriodResult = {
 const row = (metric: (typeof readings)[number]) =>
   within(screen.getByTestId(`overview-metric-${metric}`));
 
+// Keep the fast-settlement path independent of host time. The loading-delay
+// and minimum-visible paths are exercised explicitly in the timing suite.
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
 test('a failed shared read and a completed empty read each collapse to one sentence', async () => {
   const ui = await render(
     <OverviewHeartPanel
