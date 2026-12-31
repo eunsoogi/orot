@@ -114,20 +114,23 @@ test.each([
   },
 );
 
-test('cleared data says that the kept photos cannot be used', async () => {
-  const f = await refused('album');
-  try {
-    await act(async () => notifyLocalDataCleared());
-    expect(await screen.findByText(photosUnusable)).toBeVisible();
-    expect(screen.queryByText(message)).toBeNull();
-    await waitFor(() =>
-      expect(f.native.discardPhotos).toHaveBeenCalledTimes(1),
-    );
-  } finally {
-    await f.view.unmount();
-    f.close();
-  }
-});
+test.each(flows)(
+  'cleared data says that the kept %s photos cannot be used',
+  async flow => {
+    const f = await refused(flow);
+    try {
+      await act(async () => notifyLocalDataCleared());
+      expect(await screen.findByText(photosUnusable)).toBeVisible();
+      expect(screen.queryByText(message)).toBeNull();
+      await waitFor(() =>
+        expect(f.native.discardPhotos).toHaveBeenCalledTimes(1),
+      );
+    } finally {
+      await f.view.unmount();
+      f.close();
+    }
+  },
+);
 
 test.each(['local data', 'repository'] as const)(
   'losing the %s before the first photo is stored says nothing about prepared photos',
