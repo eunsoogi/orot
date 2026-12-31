@@ -70,6 +70,16 @@ export function createColdConversationServices(
       return false;
     }
   }
+  /** A read of a conversation that was hidden since is left out. The answer goes on. */
+  const usableTurns = async ({
+    sessionId,
+    sessionVersion,
+  }: Pick<ColdConversationSourceOwner, 'sessionId' | 'sessionVersion'>) =>
+    (
+      await createConversationArtifactStorage(
+        await openDatabase(),
+      ).readToolTurnsSnapshot(sessionId, sessionVersion)
+    ).items;
   async function entry(
     event: ConversationToolEvent,
     sessionId: string,
@@ -108,9 +118,7 @@ export function createColdConversationServices(
         },
         origin: await savedOrigin(saved),
         events: coldConversationToolEvents(
-          await createConversationArtifactStorage(
-            await openDatabase(),
-          ).readToolTurns(identity.sessionId, identity.sessionVersion),
+          await usableTurns(identity),
           { ...identity, operationRunId: saved.manifest.operationRunId },
           saved.reconstruction.registry as unknown as EvidenceRegistrySnapshot,
           coldSnapshotResearchTarget(
@@ -168,9 +176,7 @@ export function createColdConversationServices(
               if (readSignal.aborted || !(await current(owner, readSignal)))
                 return false;
               const events = coldConversationToolEvents(
-                await createConversationArtifactStorage(
-                  await openDatabase(),
-                ).readToolTurns(owner.sessionId, owner.sessionVersion),
+                await usableTurns(owner),
                 owner,
                 registry.snapshot(),
                 (source, callId) => {

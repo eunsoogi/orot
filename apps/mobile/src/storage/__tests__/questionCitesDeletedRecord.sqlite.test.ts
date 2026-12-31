@@ -1,6 +1,8 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/localAndMemoryStorage';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
+import { tablesIn } from '../deletableRecords';
+import { setupRecentDeletions } from '../recentDeletions';
 import { citedRecords } from '../testSupport/recordsForVisitQuestions';
 import { withSavedReports } from '../testSupport/savedReportsOverOneRecord';
 import {
@@ -30,8 +32,12 @@ test.each(
   ]),
 )('a question that cites %s: %s', (name, how, change, closes) =>
   withSavedReports(
-    // The app's setup makes this table before the triggers that use it.
-    f => f.db.transaction(setupVisitQuestionPeriods),
+    // The app's setup makes these tables before the triggers that use them.
+    f =>
+      f.db.transaction(async tx => {
+        await setupVisitQuestionPeriods(tx);
+        await setupRecentDeletions(tx, await tablesIn(tx));
+      }),
     async opened => {
       const { repository, database, data } = opened;
       Object.assign(data, createLocalEvidenceData(database));
@@ -50,6 +56,10 @@ test.each(
       });
       const later = await saveQuestion(opened, { id: 'later', source });
       expect([during, later]).toEqual(['saved', 'saved']);
+      if (closes)
+        for (const id of ['during', 'later'])
+          expect(await readersOf(opened, id)).toEqual([]);
+      else expect(await readersOf(opened, 'later')).toContain(everyReader[0]);
       expect(await readersOf(opened, 'earlier')).toEqual(
         closes
           ? []

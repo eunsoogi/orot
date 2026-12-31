@@ -1,6 +1,6 @@
 import type { EvidenceBatch, EvidenceReference } from '@orot/agent-runtime';
 import { ReadRecordDeletedError } from '../../storage/conversationWaitingReads';
-import type { HoldRecords } from '../../storage/heldRecords';
+import type { HoldRecords } from '../../storage/readRecordsDeleted';
 import { storedReads, type DialogueReads } from './answerReads';
 import { captureConversationSources } from './captureConversationSources';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';

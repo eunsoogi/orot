@@ -1,4 +1,5 @@
 import { runContinuableConversationWorkflow } from '../conversationWorkflowContinuation';
+import { ReadRecordDeletedError } from '../../storage/conversationWaitingReads';
 import { secondPartitionApprovalFixture } from '../testSupport/secondPartitionApprovalFixture';
 
 test('second partition approval resumes the real graph without replaying first partition', async () => {
@@ -38,7 +39,7 @@ test('second partition approval resumes the real graph without replaying first p
   }
 });
 
-test('source removal during approval pause finishes the answer from what it read', async () => {
+test('a source deleted while the answer waits for approval ends the answer without another request', async () => {
   const f = await secondPartitionApprovalFixture();
   try {
     const running = runContinuableConversationWorkflow(
@@ -56,11 +57,8 @@ test('source removal during approval pause finishes the answer from what it read
         },
       },
     );
-    await expect(running).resolves.toMatchObject({
-      status: 'result',
-      value: { sections: ['evidence-0', 'evidence-1'] },
-    });
-    expect(f.requests).toHaveLength(2);
+    await expect(running).rejects.toBeInstanceOf(ReadRecordDeletedError);
+    expect(f.requests).toHaveLength(1);
   } finally {
     f.connection.close();
   }

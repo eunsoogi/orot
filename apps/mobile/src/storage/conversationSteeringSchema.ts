@@ -1,6 +1,7 @@
 import type { SqlExecutor } from '@orot/storage';
 import {
   steeringRequestCompletedSql,
+  steeringRequestFinishedSql,
   steeringTableSql,
   steeringBindingsSql,
   liveSteeringTableSql,
@@ -36,6 +37,10 @@ export async function installConversationSteering(sql: SqlExecutor) {
   ])
     await sql.execute(steeringRequestRemovedSql(table, key));
   await replaceTriggerDefinition(sql, steeringCompletedTrigger);
+  await replaceTriggerDefinition(sql, steeringRequestFinishedSql);
+  // Earlier builds kept these for finished requests.
+  await sql.execute(`DELETE FROM conversation_steering_bindings WHERE request_id NOT IN (
+    SELECT id FROM conversation_requests WHERE status IN ('active', 'interrupted'))`);
 }
 
 export const setupConversationSteering = cachedSchemaInstaller(
@@ -51,6 +56,7 @@ export const setupConversationSteering = cachedSchemaInstaller(
       'steering_conversation_requests_removed',
       'steering_conversation_workflow_resumes_removed',
       'steering_request_completed',
+      'steering_request_finished',
     ],
     verify: definitions =>
       normalizeSql(definitions.get('steering_request_completed') ?? '') ===

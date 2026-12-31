@@ -40,6 +40,7 @@ import {
 } from './saveRefusal';
 import { visitAppointmentRevision } from './visitAppointmentRevision';
 import { notifyReviewedQuestionCommit } from './reviewedQuestionCommits';
+import { closeNewQuestions } from '../../storage/closeForDeletedRecord';
 import { appendVisitQuestionPeriod } from '../../storage/visitQuestionPeriods';
 import { withoutMarkedRecords } from '../../storage/unmarkedRecord';
 import { beginReviewMemory } from '../../storage/visitReviewMemory';
@@ -74,7 +75,8 @@ export interface SaveReviewedVisitQuestionsResult {
  * The same transaction takes the memory of the list before out of AI use, whether
  * or not the new one can be written afterwards.
  * A question keeps the sources it was written from: records that changed or were
- * deleted since neither block it nor rewrite them. A new question with a date or
+ * deleted since neither block it nor rewrite them. No model reads a question over
+ * a deleted record. A new question with a date or
  * value that its sources do not have is refused alone; the others are saved. */
 export async function saveReviewedVisitQuestions(
   input: SaveReviewedVisitQuestionsInput,
@@ -166,6 +168,7 @@ export async function saveReviewedVisitQuestions(
           });
       }
     }
+    await closeNewQuestions(sql, reviewed, existing);
     const review = await beginReviewMemory(
       ...([sql, input.appointmentId, reviewed, existing] as const),
     );

@@ -2,23 +2,19 @@ import type { SqlExecutor } from '@orot/storage';
 import type { AnswerReads } from '../aiFeatures/integration/answerReads';
 import { appendConversationPeriod } from './conversationPeriodCutoff';
 import {
-  recordGone,
   recordTables,
   resultTables,
   storedId,
   tablesIn,
 } from './deletableRecords';
-import {
-  checkedUntilNow,
-  readPeriodLostRecord,
-  setupDeletionsDuringAnswer,
-} from './deletionsDuringAnswer';
 import { setupPeriodRecordMarks } from './periodRecordMarks';
 import {
   hasPeriodRecordMarks,
   periodRecordMarks,
   usedPeriodRecordChanged,
 } from './periodRecordOwners';
+import { readRecordsDeleted } from './readRecordsDeleted';
+import { checkedUntilNow, setupRecentDeletions } from './recentDeletions';
 import {
   emptiedAtStart,
   eraseRecovery,
@@ -99,7 +95,7 @@ export async function setupWaitingReads(tx: SqlExecutor) {
     "CREATE INDEX IF NOT EXISTS conversation_requests_open ON conversation_requests (status) WHERE status IN ('active', 'interrupted')",
   );
   await setupPeriodRecordMarks(tx, waiting);
-  await setupDeletionsDuringAnswer(tx, present);
+  await setupRecentDeletions(tx, present);
   const deleted = (table: string, kinds: readonly string[], more: string) =>
     `CREATE TRIGGER waiting_answer_deleted_${table} AFTER DELETE ON ${table} BEGIN
       ${closeReaders(`s.record_id = ${storedId(table, 'OLD')} AND s.record_kind IN (${kinds.map(kind => `'${kind}'`).join(', ')})`)}
@@ -132,7 +128,14 @@ export async function setupWaitingReads(tx: SqlExecutor) {
       .map(([table, kinds]) => deleted(table, kinds, recordDeleted)),
     ...Object.entries(resultTables)
       .filter(([table]) => present.has(table))
-      .map(([table, kinds]) => deleted(table, kinds, '')),
+      .map(([table, kinds]) =>
+        // The deletion of a memory decides itself about unknown readers.
+        deleted(
+          table,
+          kinds,
+          table === 'agent_memory_records' ? '' : recordDeleted,
+        ),
+      ),
     // A deleted source hides its records before, or without, their deletion.
     ...(present.has('source_deletion_tombstones')
       ? [
@@ -183,20 +186,31 @@ export async function refuseSnapshotOfDeletedRecord(
   requestId: string,
   answer: AnswerReads | undefined,
 ) {
-  const present = await tablesIn(tx);
-  if (!answer || !present.has(reads)) return;
-  // Dialogue can also name a voice call, which has no row of its own here.
-  present.delete('conversation_artifacts');
-  const { rows } = await tx.execute(
-    `SELECT 1 FROM (SELECT json_extract(value, '$[0]') AS kind, json_extract(value, '$[1]') AS id FROM json_each(?)) read
-      WHERE ${recordGone(present)} LIMIT 1`,
-    [JSON.stringify(answer.records)],
-  );
-  if (
-    rows.length ||
-    (await readPeriodLostRecord(tx, requestId, answer.periods))
-  )
+  if (!answer || !(await installed(tx))) return;
+  if (await readRecordsDeleted(tx, answer, requestId))
     throw new Error('The snapshot holds a deleted record.');
+}
+
+/** Call when an answer stops to wait, before its request does. An answer that
+ * read a record which was deleted while it ran cannot continue, also not in the
+ * same run of the app. When nothing says what it read, any deletion while it
+ * ran counts. */
+export async function closeAnswerOverDeletedRecord(
+  tx: SqlExecutor,
+  requestId: string,
+  answer: AnswerReads | undefined,
+) {
+  if (!(await installed(tx))) return;
+  const closes = answer
+    ? (await readRecordsDeleted(tx, answer, requestId)) === true
+    : (
+        await tx.execute(
+          `SELECT 1 FROM typed_deletion_markers WHERE marker_table = '${emptiedAtStart}' AND source_id = ?`,
+          [requestId],
+        )
+      ).rows.length > 0;
+  if (closes)
+    await tx.execute(close('SELECT ? AS id').replace(/;$/u, ''), [requestId]);
 }
 
 /** The person deleted a record that a waiting answer had read. */

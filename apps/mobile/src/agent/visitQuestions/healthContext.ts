@@ -22,6 +22,7 @@ import type {
   VisitQuestionEvidence,
   VisitQuestionEvidenceMetadata,
 } from './evidence';
+import type { PeriodRead } from './citedSource';
 import { visitQuestionCitationKey } from './evidence';
 import type { VisitQuestionEvidenceItem } from './taskContract';
 
@@ -123,6 +124,7 @@ export function createVisitHealthContext(
      * generated; what it holds now also counts as text of the source. */
     async loadCited(
       reference: VisitQuestionEvidenceItem,
+      asRead?: PeriodRead,
     ): Promise<VisitQuestionEvidence> {
       const scope = parseHealthContextScope(reference.locator);
       if (!scope || reference.sourceRevision !== reference.evidenceRevision)
@@ -131,7 +133,7 @@ export function createVisitHealthContext(
       return {
         item: reference,
         metadata: {
-          ...visitPeriodMetadata(scope, report, reference),
+          ...visitPeriodMetadata(scope, report, reference, asRead),
           shownContents: [completeVisitHealthContextFacts(scope, report)],
         },
       };
@@ -143,16 +145,26 @@ function visitPeriodMetadata(
   scope: HealthContextScope,
   report: HealthContextReport,
   cited?: EvidenceReference,
+  asRead: PeriodRead = { deletionGeneration: 0 },
 ): VisitQuestionEvidenceMetadata {
-  const measurementKinds = measurementKindsFromReport(scope, report);
+  const now = healthContextRevision(scope, report);
+  // Which records are gone since is asked from the count at that read. Without
+  // it, every known deletion in the period counts.
+  const { deletionGeneration, measurementKinds } =
+    cited && cited.evidenceRevision !== now
+      ? asRead
+      : {
+          deletionGeneration: report.deletionGeneration,
+          measurementKinds: measurementKindsFromReport(scope, report),
+        };
   return {
     sourceRecordIds: [],
     sourceRecordRevisions: [],
     sourceDates: [],
     healthContextSource: {
       scope,
-      revision: cited?.evidenceRevision ?? healthContextRevision(scope, report),
-      deletionGeneration: report.deletionGeneration,
+      revision: cited?.evidenceRevision ?? now,
+      deletionGeneration,
       ...(measurementKinds !== undefined ? { measurementKinds } : {}),
     },
   };

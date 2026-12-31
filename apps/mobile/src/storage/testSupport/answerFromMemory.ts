@@ -10,7 +10,7 @@ import {
 } from '../../aiFeatures/integration/testSupport/coldRagFactoryFixture';
 import { runContinuableConversationWorkflow } from '../../ragConversation/conversationWorkflowContinuation';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
-import { holdRecords } from '../heldRecords';
+import { holdRecords } from '../readRecordsDeleted';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import type { Flow } from './lateMemoryWrites';
 

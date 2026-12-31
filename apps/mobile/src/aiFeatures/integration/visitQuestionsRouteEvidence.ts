@@ -1,4 +1,5 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
+import { periodReadFor } from './retainedMaterial';
 import { visitQuestionCitationKey } from '../../agent/visitQuestions/evidence';
 import type { VisitQuestionEvidenceMetadata } from '../../agent/visitQuestions/evidence';
 import type {
@@ -53,6 +54,7 @@ export function createCurrentVisitCitations(input: {
   ) => EvidenceReference | undefined;
   readonly loadCitedSource: (
     item: VisitQuestionEvidenceItem,
+    period?: ReturnType<typeof periodReadFor>,
   ) => Promise<VisitQuestionEvidenceItem>;
 }) {
   const { metadata } = input;
@@ -105,7 +107,12 @@ export function createCurrentVisitCitations(input: {
         else {
           const reference = original(citation);
           const cited = visitQuestionCitationKey(reference);
-          item = loaded.get(cited) ?? (await input.loadCitedSource(reference));
+          item =
+            loaded.get(cited) ??
+            (await input.loadCitedSource(
+              reference,
+              periodReadFor(input.resolveSource(citation)),
+            ));
           loaded.set(cited, item);
         }
         const key = visitQuestionCitationKey(item);

@@ -1,39 +1,44 @@
 import {
   localQueryTimestampKeyExpression,
   STORAGE_TABLES,
+  type SqlDatabase,
   type SqlExecutor,
 } from '@orot/storage';
 import type { AnswerReads } from '../aiFeatures/integration/answerReads';
-import { readHealthContextGeneration } from '../healthEvidence/healthContext/generation';
 import { conversationPeriods } from './conversationPeriodCutoff';
+import { tablesIn } from './deletableRecords';
 import { healthPeriodDeletionGuards } from './healthPeriodContributorGuards';
+import { markedPeriodRecord } from './markerPeriodContributors';
 import { periodRecordMarks } from './periodRecordOwners';
+import { periodRecordKinds } from './periodRemovalIndexes';
 import { replaceTriggerDefinitions } from './triggerDefinition';
+import { deletionMarks } from './typedDeletionMarkers';
 
-const deletions = 'conversation_running_deletions';
+export const deletions = 'recent_record_deletions';
+/** More than one sync removes. A read before the oldest row is not known. */
+const kept = 20_000;
 const generation = 'health_context_generation';
-// The first condition lets SQLite use the index of the open requests.
-const running =
-  "SELECT 1 FROM conversation_requests WHERE status IN ('active', 'interrupted') AND status = 'active'";
 const guards = Object.entries(healthPeriodDeletionGuards());
 const next = `(SELECT deletions + 1 FROM ${generation} WHERE singleton = 1)`;
 
-/** Only what decides which period a record belongs to: no value and no text. */
+/** Only what decides which period a record belongs to: no value and no text.
+ * A diagnosis, an allergy or a procedure belongs to none. */
 const placed = (row: string) => {
   const at = (path: string) => `${row}.payload_json, '$.${path}'`;
   const same = (path: string) => `json_extract(${at(path)})`;
-  return `json_object('observationKind', ${same('observationKind')}, 'concept', ${same('concept')},
+  return `CASE WHEN ${same('observationKind')} IN ('diagnosis', 'allergy', 'procedure') THEN '{}' ELSE json_object('observationKind', ${same('observationKind')}, 'concept', ${same('concept')},
         'startedAt', ${same('startedAt')}, 'endedAt', ${same('endedAt')},
         'value', json_object('kind', ${same('value.kind')},
           'amount', CASE WHEN json_type(${at('value.amount')}) IN ('integer', 'real') THEN 0 END,
-          'unit', CASE json_type(${at('value.unit')}) WHEN 'text' THEN '' END))`;
+          'unit', CASE json_type(${at('value.unit')}) WHEN 'text' THEN '' END)) END`;
 };
 const columns = 'generation, record_table, effective_at, ingested_at, place';
 
-/** Every step of the shared deletion count while an answer runs, with the place
- * of the record. The rows go as soon as no answer runs. A trigger before the
- * event reads the count before the event raises it. */
-export async function setupDeletionsDuringAnswer(
+/** Every step of the shared deletion count since this start of the app, with
+ * the place of the record. So an answer or a question can tell whether a record
+ * that it read is gone, and a deletion of any other record changes nothing. A
+ * trigger before the event reads the count before the event raises it. */
+export async function setupRecentDeletions(
   tx: SqlExecutor,
   present: ReadonlySet<string>,
 ) {
@@ -41,8 +46,8 @@ export async function setupDeletionsDuringAnswer(
     `CREATE TABLE IF NOT EXISTS ${deletions} (generation INTEGER NOT NULL, record_table TEXT, effective_at TEXT, ingested_at TEXT, place TEXT, request_id TEXT)`,
   );
   if (!present.has(generation)) return;
-  const watch = (name: string, event: string, body: string) =>
-    `CREATE TRIGGER running_answer_${name} BEFORE ${event} WHEN EXISTS (${running}) BEGIN
+  const watch = (name: string, event: string, body: string, when = '') =>
+    `CREATE TRIGGER recent_deletion_${name} BEFORE ${event}${when && ` WHEN ${when}`} BEGIN
       INSERT INTO ${deletions} (${columns}) ${body}; END`;
   // A mark hides the record that it names before its row is deleted.
   const marked = (id: string, kind?: string) =>
@@ -61,11 +66,13 @@ export async function setupDeletionsDuringAnswer(
       )
       .join(' UNION ALL ')}) h`;
   await replaceTriggerDefinitions(tx, [
+    `CREATE TRIGGER recent_deletions_kept AFTER INSERT ON ${deletions} WHEN NEW.rowid % 1000 = 0 BEGIN
+      DELETE FROM ${deletions} WHERE rowid <= NEW.rowid - ${kept}; END`,
     ...guards
       .filter(([table]) => present.has(table))
       .map(([table]) =>
         watch(
-          `deleted_${table}`,
+          table,
           `DELETE ON ${table}`,
           `VALUES (${next}, '${table}', OLD.effective_at, OLD.ingested_at, ${placed('OLD')})`,
         ),
@@ -74,7 +81,7 @@ export async function setupDeletionsDuringAnswer(
     ...(present.has('appointments')
       ? [
           watch(
-            'deleted_appointments',
+            'appointments',
             'DELETE ON appointments',
             `VALUES (${next}, 'appointments', NULL, NULL, NULL)`,
           ),
@@ -98,12 +105,39 @@ export async function setupDeletionsDuringAnswer(
           ),
         )
       : []),
-    ...['UPDATE OF status', 'DELETE'].map(
-      event => `CREATE TRIGGER running_answers_ended_${event.slice(0, 6).toLowerCase()} AFTER ${event} ON conversation_requests
-      WHEN OLD.status = 'active' AND NOT EXISTS (${running}) BEGIN
-      DELETE FROM ${deletions}; END`,
-    ),
+    // A deleted source hides the records that name it. Which ones is looked up
+    // by its mark, until their rows go one by one.
+    ...deletionMarks
+      .filter(table => present.has(table))
+      .map(table =>
+        watch(
+          `marked_${table}`,
+          `INSERT ON ${table}`,
+          `VALUES (${next}, '${table}', NULL, NULL, NEW.source_id)`,
+          "NEW.source_id NOT GLOB 'generated-artifact:*'",
+        ),
+      ),
   ]);
+}
+
+/** Every answer before this start of the app is settled: it ended, was closed,
+ * or waits with a list of what it read. So the rows go, and one that has no
+ * record says up to where that holds. Without a deletion this writes nothing. */
+export async function forgetRecentDeletions(database: SqlDatabase) {
+  const present = await tablesIn(database);
+  if (!present.has(deletions) || !present.has(generation)) return;
+  const settled = `SELECT deletions, '' FROM ${generation} WHERE deletions > 0`;
+  const { rows } = await database.execute(
+    `SELECT 1 FROM (SELECT generation, request_id FROM ${deletions} EXCEPT ${settled})
+      UNION ALL SELECT 1 FROM (${settled} EXCEPT SELECT generation, request_id FROM ${deletions}) LIMIT 1`,
+  );
+  if (!rows.length) return;
+  await database.transaction(async tx => {
+    await tx.execute(`DELETE FROM ${deletions}`);
+    await tx.execute(
+      `INSERT INTO ${deletions} (generation, request_id) ${settled}`,
+    );
+  });
 }
 const isSymptom = (table: string) => table === 'symptom_entries';
 const kindOf = (table: string) =>
@@ -126,20 +160,21 @@ export const readBefore = (record: string) =>
   `(p.cutoff IS NULL OR ${localQueryTimestampKeyExpression(`${record}.ingested_at`)} <= max(p.cutoff, coalesce(
             (SELECT saved_key FROM ${periodRecordMarks} WHERE report_kind = 'rewritten'), '')))`;
 
-/** Whether a record in a period that the running answer read was deleted since
- * it read the period. A deletion that was not seen here counts as one. */
-export async function readPeriodLostRecord(
+/** Whether a record in one of these periods was deleted after it was read:
+ * `unknown` when a deletion was not seen here and may have been one of them. An
+ * answer is asked only about what came after this start of the app, or after it
+ * waited and ran again. */
+export async function periodRecordDeleted(
   tx: SqlExecutor,
-  requestId: string,
   periods: AnswerReads['periods'],
-): Promise<boolean> {
-  if (!periods.length) return false;
-  const { deletionGeneration: now } = await readHealthContextGeneration(tx);
+  now: number,
+  requestId?: string,
+): Promise<boolean | 'unknown'> {
   const checked = Number(
     (
       await tx.execute(
-        `SELECT coalesce(max(generation), 0) AS checked FROM ${deletions} WHERE request_id = ?`,
-        [requestId],
+        `SELECT coalesce(max(generation), 0) AS checked FROM ${deletions} WHERE ?1 IS NOT NULL AND request_id IN ('', ?1)`,
+        [requestId ?? null],
       )
     ).rows[0]!.checked,
   );
@@ -152,12 +187,15 @@ export async function readPeriodLostRecord(
   );
   const first = Math.min(...read.map(({ since }) => since));
   if (first === now) return false;
+  const period = `(SELECT json_extract(value, '$.topic') AS topic, json_extract(value, '$.from') AS from_key,
+          json_extract(value, '$.to') AS to_key, json_extract(value, '$.cutoff') AS cutoff,
+          json_extract(value, '$.since') AS since FROM json_each(?1)) p`;
   const { rows } = await tx.execute(
     `SELECT (SELECT count(DISTINCT generation) FROM ${deletions}
         WHERE request_id IS NULL AND generation > ?2 AND generation <= ?3) AS seen,
-      EXISTS (SELECT 1 FROM (SELECT json_extract(value, '$.topic') AS topic, json_extract(value, '$.from') AS from_key,
-          json_extract(value, '$.to') AS to_key, json_extract(value, '$.cutoff') AS cutoff,
-          json_extract(value, '$.since') AS since FROM json_each(?1)) p
+      (SELECT json_group_array(DISTINCT record_table) FROM ${deletions}
+        WHERE generation > ?2 AND record_table IN (${deletionMarks.map(table => `'${table}'`).join(', ')})) AS marks,
+      EXISTS (SELECT 1 FROM ${period}
         JOIN (SELECT generation, record_table, effective_at, ingested_at, place AS payload_json
           FROM ${deletions} WHERE request_id IS NULL) d ON d.generation > p.since
         WHERE ${readBefore('d')}
@@ -169,5 +207,20 @@ export async function readPeriodLostRecord(
             .join(' OR ')})) AS lost`,
     [JSON.stringify(read), first, now],
   );
-  return rows[0]!.lost === 1 || rows[0]!.seen !== now - first;
+  if (rows[0]!.lost === 1) return true;
+  for (const mark of JSON.parse(String(rows[0]!.marks)) as string[])
+    for (const [table, guard] of guards) {
+      const hidden = await tx.execute(
+        `SELECT 1 FROM ${period} JOIN ${deletions} d ON d.record_table = '${mark}' AND d.generation > p.since
+          WHERE ${markedPeriodRecord(
+            ...([table, 'd.place', mark] as const),
+            periodRecordKinds[table as keyof typeof periodRecordKinds],
+            `(${guard.replaceAll('OLD.', 'h.')}) AND ${readBefore('h')}`,
+            false,
+          )} LIMIT 1`,
+        [JSON.stringify(read)],
+      );
+      if (hidden.rows.length) return true;
+    }
+  return rows[0]!.seen === now - first ? false : 'unknown';
 }

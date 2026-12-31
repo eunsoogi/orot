@@ -30,7 +30,7 @@ import {
   type FindSavedRecordings,
 } from './savedRecordingCatalog';
 import { readMealTimeSource } from './mealTimeSource';
-import { holdRecords, type HoldRecords } from '../storage/heldRecords';
+import { holdRecords, type HoldRecords } from '../storage/readRecordsDeleted';
 import { t } from '../i18n';
 import {
   createHealthContextReader,

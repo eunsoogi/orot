@@ -46,6 +46,12 @@ async function seeded(database: SqlDatabase) {
     owner('running', 1, false),
   ]);
   const { deletionGeneration } = await readHealthContextGeneration(database);
+  return inspect(database, deletionGeneration);
+}
+
+/** What the check says about an answer that read the periods at this count. */
+function inspect(database: SqlDatabase, deletionGeneration: number) {
+  const records = createRecordRepository(database);
   const read = (topic: 'measurements' | 'symptoms'): AnswerReads => ({
     records: [],
     periods: [
@@ -83,9 +89,15 @@ async function seeded(database: SqlDatabase) {
       [value],
     );
   const seen = async () =>
-    (await database.execute('SELECT * FROM conversation_running_deletions'))
-      .rows;
-  return { records, read, kept, status, seen };
+    (
+      await database.execute(
+        'SELECT * FROM recent_record_deletions WHERE request_id IS NULL',
+      )
+    ).rows;
+  return {
+    ...{ records, read, kept, status, seen },
+    generation: deletionGeneration,
+  };
 }
 
 test('only a deleted record of a period that the running answer read refuses its copy', () =>
@@ -103,12 +115,10 @@ test('only a deleted record of a period that the running answer read refuses its
     expect(await f.kept('measurements')).toBe(true);
     await f.records.delete('health_observation', 'read');
     expect(await f.kept('measurements')).toBe(false);
-    // What it needs to tell them apart holds no value and goes with the answer.
+    // What it needs to tell them apart holds no value.
     expect(JSON.stringify(await f.seen())).not.toMatch(
       /Synthetic|"id"|provenance/u,
     );
-    await f.status('interrupted');
-    expect(await f.seen()).toEqual([]);
   }));
 
 test('an answer that waited and runs again is asked only about later deletions', () =>
@@ -129,6 +139,25 @@ test('a deletion that nothing recorded refuses the copy', () =>
   starts(async database => {
     const f = await seeded(database);
     await f.records.delete('health_observation', 'outside');
-    await database.execute('DELETE FROM conversation_running_deletions');
+    await database.execute('DELETE FROM recent_record_deletions');
     expect(await f.kept('measurements')).toBe(false);
   }));
+
+test('a period of an earlier answer is asked only about deletions since the app started', () => {
+  let f: Awaited<ReturnType<typeof seeded>>;
+  return starts(
+    async database => {
+      f = await seeded(database);
+      await f.records.delete('health_observation', 'outside');
+      expect(await f.seen()).toHaveLength(1);
+    },
+    async database => {
+      await launch(database);
+      f = inspect(database, f.generation);
+      expect(await f.seen()).toEqual([]);
+      expect(await f.kept('measurements')).toBe(true);
+      await f.records.delete('health_observation', 'read');
+      expect(await f.kept('measurements')).toBe(false);
+    },
+  );
+});

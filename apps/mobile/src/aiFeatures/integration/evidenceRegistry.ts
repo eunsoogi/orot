@@ -1,5 +1,5 @@
 import { readRegistrySource } from './readRegistrySource';
-import type { RetainedMaterial } from './retainedMaterial';
+import { resolvedReference, type RetainedMaterial } from './retainedMaterial';
 import {
   captureRegistry,
   restoreRegistry,
@@ -182,7 +182,7 @@ export class LocalEvidenceReferenceRegistry {
   }
   resolve(reference: EvidenceReference): EvidenceReference | undefined {
     const entry = this.entries.get(stableReference(reference));
-    return entry ? { ...entry.original } : undefined;
+    return entry && resolvedReference(entry.original, entry.retained);
   }
   /** What an answer keeps of this source when it is saved. */
   retained(reference: EvidenceReference): RetainedMaterial | undefined {

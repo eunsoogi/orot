@@ -159,6 +159,14 @@ export const citedRecords: Readonly<Record<string, Cites>> = {
     harmless: {
       nothing,
       'another kind marked': recordChanges['another kind marked'],
+      async 'a record outside it deleted'({ repository }) {
+        const inside = (await repository.get('health_observation', 'inside'))!;
+        const effectiveAt = '2020-01-01T00:00:00.000Z';
+        const outside = { ...inside, id: 'outside', effectiveAt };
+        delete outside.endedAt;
+        await repository.put('health_observation', outside);
+        await repository.delete('health_observation', 'outside');
+      },
     },
   },
 };

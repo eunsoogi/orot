@@ -230,3 +230,20 @@ test('a tool absent from the wire cannot dispatch even when its consent returns 
   expect(f.web.search).not.toHaveBeenCalled();
   expect(f.medical.search).not.toHaveBeenCalled();
 });
+
+test.each([false, true])(
+  'an offered tool that the model asks for runs only while its grant stands (withdrawn=%s)',
+  async withdrawn => {
+    const f = offerFixture();
+    f.generate
+      .mockImplementationOnce(async () => f.read(LOCAL))
+      .mockImplementationOnce(async () => {
+        if (withdrawn) f.retired.add(WEB);
+        return f.read(WEB);
+      });
+    await f.run();
+    const offered = f.generate.mock.calls[1]![0].tools?.map(tool => tool.name);
+    expect(offered).toContain(WEB);
+    expect(f.web.search).toHaveBeenCalledTimes(withdrawn ? 0 : 1);
+  },
+);

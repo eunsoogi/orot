@@ -1,4 +1,5 @@
 import { conversationWorkflowContinuationFixture } from '../testSupport/conversationWorkflowContinuationFixture';
+import { setupConversationSteering } from '../conversationSteeringSchema';
 import { createConversationOperationJournal } from '../conversationOperationJournal';
 const owner = {
   requestId: 'request',
@@ -99,6 +100,32 @@ test.each(['stop', 'delete'] as const)(
           (await f.connection.database.execute(`SELECT * FROM ${table}`)).rows,
         ).toEqual([]);
       expect(await f.steering.acknowledge('model-1:call-1')).toBe(false);
+    } finally {
+      f.connection.close();
+    }
+  },
+);
+
+test.each(['this build', 'an earlier build'])(
+  'a request that finished with %s keeps no model input of its instructions',
+  async build => {
+    const f = await fixture();
+    try {
+      const { database } = f.connection;
+      const left = async () =>
+        (await database.execute('SELECT * FROM conversation_steering_bindings'))
+          .rows.length;
+      await f.steering.enqueue('a', 'Synthetic private instruction');
+      await f.steering.bind('model-1:call-1', request);
+      expect(await left()).toBe(1);
+      if (build === 'an earlier build')
+        await database.execute('DROP TRIGGER steering_request_finished');
+      await database.execute(
+        "UPDATE conversation_requests SET status = 'completed' WHERE id = 'request'",
+      );
+      // The next start of this build removes what the earlier one left.
+      await setupConversationSteering(database);
+      expect(await left()).toBe(0);
     } finally {
       f.connection.close();
     }

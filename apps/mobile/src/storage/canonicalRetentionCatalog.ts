@@ -88,6 +88,7 @@ const workflowTriggers = new Map([
   ],
   ['journal_request_finished', 'conversation_requests'],
   ['steering_request_completed', 'conversation_requests'],
+  ['steering_request_finished', 'conversation_requests'],
 ]);
 
 // SQLite omits the optional creation clause from stored schema text.

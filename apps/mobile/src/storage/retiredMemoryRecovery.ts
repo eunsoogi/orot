@@ -5,6 +5,7 @@ import {
   mayContinueHere,
   readableJson as json,
 } from './conversationRequestContinuation';
+import { forgetRecentDeletions } from './recentDeletions';
 import { replaceTriggerDefinition } from './triggerDefinition';
 
 /** The reviewed memories in the evidence that a private snapshot holds. Its
@@ -215,6 +216,7 @@ export async function endWaitingRequests(tx: SqlExecutor) {
 
 /** Without such a request this writes nothing. */
 export async function eraseStoppedWaitingRequests(database: SqlDatabase) {
+  await forgetRecentDeletions(database);
   const { rows } = await database.execute(
     `${stoppedWaiting} UNION ALL SELECT id FROM conversation_requests WHERE ${running}`,
   );

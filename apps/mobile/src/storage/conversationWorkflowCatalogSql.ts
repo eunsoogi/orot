@@ -24,6 +24,13 @@ export const steeringRequestCompletedSql = `CREATE TRIGGER IF NOT EXISTS steerin
       UPDATE conversation_steering SET status = 'not_applied'
       WHERE request_id = NEW.id AND status NOT IN ('applied', 'delivery_pending'); END`;
 
+/** What the person typed stays. The model input that it was bound to can hold the
+ * text of any record, and nothing reads it once the request ended. */
+export const steeringRequestFinishedSql = `CREATE TRIGGER IF NOT EXISTS steering_request_finished
+      AFTER UPDATE OF status ON conversation_requests
+      WHEN NEW.status NOT IN ('active', 'interrupted') BEGIN
+      DELETE FROM conversation_steering_bindings WHERE request_id = NEW.id; END`;
+
 export const steeringTableSql = `CREATE TABLE IF NOT EXISTS conversation_steering (
       request_id TEXT NOT NULL, run_id TEXT NOT NULL, id TEXT NOT NULL,
       sequence INTEGER NOT NULL, text TEXT NOT NULL, status TEXT NOT NULL,
@@ -84,6 +91,7 @@ export const fixedWorkflowDefinitions = [
   journalRequestRemovedSql('conversation_workflow_resumes', 'request_id'),
   journalRequestFinishedSql,
   steeringRequestCompletedSql,
+  steeringRequestFinishedSql,
   steeringTableSql,
   steeringBindingsSql,
   liveSteeringTableSql,

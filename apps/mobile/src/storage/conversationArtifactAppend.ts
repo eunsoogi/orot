@@ -5,6 +5,7 @@ import {
   serializeConversationArtifact,
   type ConversationArtifact,
 } from './conversationArtifactCodec';
+import { closeSavedAnswer } from './closeForDeletedRecord';
 import { assertDialogueOfSession } from './conversationHistoricalDialogue';
 import { appendConversationSourceRows } from './conversationArtifactSourceRows';
 import { enqueueStatementMemory } from './userStatementMemoryJobs';
@@ -126,6 +127,7 @@ export function createConversationArtifactAppend(
           await appendConversationSourceRows(tx, decoded, serialized);
           assertConversationNotCancelled(signal);
           await commitConversationRequest(tx, decoded, expectedSessionVersion);
+          await closeSavedAnswer(tx, decoded);
           await enqueueStatementMemory(tx, decoded);
           // The save's own writes must leave its conversation and request in place.
           if (decoded.status === 'complete') {

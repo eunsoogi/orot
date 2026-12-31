@@ -9,7 +9,10 @@ import {
   type ConversationContinuationIdentity,
 } from './conversationWorkflowContinuationIdentity';
 import { memoriesInSnapshot } from './memoriesInSnapshot';
-import { saveWaitingReads } from './conversationWaitingReads';
+import {
+  closeAnswerOverDeletedRecord,
+  saveWaitingReads,
+} from './conversationWaitingReads';
 import { createConversationColdResumeStorage } from './conversationColdResumeStorage';
 
 /** Capture private application state, never with a stored grant. */
@@ -74,6 +77,11 @@ export function saveConversationColdBoundary(
             ],
           );
         await saveWaitingReads(tx, identity.requestId, known?.reads);
+        await closeAnswerOverDeletedRecord(
+          tx,
+          identity.requestId,
+          known?.reads,
+        );
       });
       throw error;
     }

@@ -1,3 +1,4 @@
+import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
 import { loadCitedMemory, type CitedMemoryPort } from './citedMemory';
 import {
@@ -23,12 +24,19 @@ import { reloadPersonalVisitEvidence } from './reloadPersonalEvidence';
 import { savedSpanId } from './savedSpanReference';
 import type { VisitQuestionEvidenceItem } from './taskContract';
 
+/** A cited period as it was when the question was written. */
+export type PeriodRead = Pick<
+  VisitQuestionHealthContextSource,
+  'deletionGeneration' | 'measurementKinds'
+>;
+
 export interface CitedSourcePorts {
   readonly repository: VisitQuestionEvidenceRepository;
   readonly buildChunks: VisitQuestionChunkBuilder;
   readonly memory?: CitedMemoryPort;
   readonly loadPeriod?: (
     item: VisitQuestionEvidenceItem,
+    read?: PeriodRead,
   ) => Promise<VisitQuestionEvidence>;
 }
 
@@ -38,13 +46,14 @@ export interface CitedSourcePorts {
 export async function loadCitedSource(
   ports: CitedSourcePorts,
   item: VisitQuestionEvidenceItem,
+  period?: PeriodRead,
 ): Promise<VisitQuestionEvidence> {
   if (item.sourceKind === 'reviewed_memory')
     return loadCitedMemory(ports.memory, item);
   if (parseHealthContextScope(item.locator)) {
     if (!ports.loadPeriod)
       throw new Error('The cited health period could not be read.');
-    return ports.loadPeriod(item);
+    return ports.loadPeriod(item, period);
   }
   const conversation = parseConversationLocator(item.locator);
   if (conversation)
@@ -87,8 +96,9 @@ export function createCitedSources(
   return {
     async loadCitedSource(
       item: VisitQuestionEvidenceItem,
+      period?: PeriodRead,
     ): Promise<VisitQuestionEvidenceItem> {
-      const loaded = await loadCitedSource(ports, item);
+      const loaded = await loadCitedSource(ports, item, period);
       metadata.set(visitQuestionCitationKey(loaded.item), loaded.metadata);
       return loaded.item;
     },

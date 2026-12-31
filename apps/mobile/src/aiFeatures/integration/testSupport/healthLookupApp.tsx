@@ -166,8 +166,8 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
     /** The model requests after a point, without the names of this one run. */
     sentSince: (from: number) => bodies.slice(from).map(withoutRunNames),
     /** The app pauses the question after its lookup, before the next request,
-     * and never hears from the person again. */
-    async askAndStop(app: App) {
+     * and never hears from the person again, unless the person goes on at once. */
+    async askAndStop(app: App, onPaused = () => false) {
       let pause = () => {};
       script.beforeLookup(() => pause());
       await app.ask(lookupQuestion, {
@@ -175,7 +175,7 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
           pause = request;
         },
         openWorkflowContinuation: live.storage.openWorkflowContinuation,
-        onWorkflowPaused: async () => false,
+        onWorkflowPaused: async () => onPaused(),
       });
       expect(script.looked()).toBe(true);
     },

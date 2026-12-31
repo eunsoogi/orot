@@ -24,6 +24,22 @@ export type RetainedMaterial =
   /** An older generated summary does not name all of its inputs. */
   | { readonly incompleteLineage: true };
 
+const resolvedFrom = new WeakMap<EvidenceReference, RetainedMaterial>();
+/** A resolved reference still knows what was read for it. */
+export function resolvedReference(
+  original: EvidenceReference,
+  retained: RetainedMaterial | undefined,
+): EvidenceReference {
+  const reference = { ...original };
+  if (retained) resolvedFrom.set(reference, retained);
+  return reference;
+}
+/** The period as it was read for this resolved reference. */
+export function periodReadFor(reference: EvidenceReference | undefined) {
+  const retained = reference && resolvedFrom.get(reference);
+  return retained && 'period' in retained ? retained.period : undefined;
+}
+
 export const retainedRecords = (
   entries: readonly LocalHealthEvidenceRecord[],
 ): RetainedMaterial => ({

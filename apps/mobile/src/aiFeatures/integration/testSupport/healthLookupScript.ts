@@ -14,6 +14,10 @@ export type Lookup = {
   readonly heartRate?: HealthContextHeartRateCategory;
   /** One medication by its name. */
   readonly medicationName?: string;
+  /** Another tool that it asks instead. */
+  readonly tool?: Pick<ToolCall, 'name' | 'arguments'>;
+  /** The answer points to a saved result. */
+  readonly saved?: boolean;
 };
 
 /** The same text for two runs of one case: no random name and no time of now. */
@@ -52,9 +56,10 @@ export function lookupScript(first: Lookup) {
       answering = run;
     },
     reply(body: string) {
-      if (!looked && body.includes(healthTool)) {
+      if (!looked && body.includes(lookup.tool?.name ?? healthTool)) {
         looked = true;
         before();
+        if (lookup.tool) return { id: 'call_1', ...lookup.tool } as ToolCall;
         return {
           id: 'call_1',
           name: healthTool,
@@ -82,10 +87,11 @@ export function lookupScript(first: Lookup) {
       answering();
       const cited =
         cites && body.match(/\\*"evidenceId\\*":\\*"(e\d+)\\*"/u)?.[1];
+      const overCited = lookup.saved ? 'prior_output' : 'grounded';
       return JSON.stringify({
         type: 'result',
         value: {
-          answerKind: cited ? 'grounded' : 'conversation',
+          answerKind: cited ? overCited : 'conversation',
           answer: lookupAnswer,
           a2uiFrames: [],
         },
