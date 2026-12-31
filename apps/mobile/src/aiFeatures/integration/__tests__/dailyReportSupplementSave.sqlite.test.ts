@@ -1,3 +1,4 @@
+import { storedMeal } from '../testSupport/storedMeal';
 import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { mealNutritionTotals } from '@orot/domain';
 import { food } from '../../../../../../packages/storage/__tests__/mealStorageSupport';
@@ -33,6 +34,7 @@ test.each([false, true])(
         'health_observation',
         calendarTestObservation,
       );
+      await storedMeal(database, 'synthetic-nutrition-citation');
       const storage = createDailyReportStorage(database);
       const provider = reportProvider();
       const generate = jest.spyOn(provider, 'generate');

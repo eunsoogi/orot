@@ -23,7 +23,7 @@ export function afterConsent<TResult>(context: RuntimeContext<TResult>) {
           await options.confirmAfterConsent?.(
             context.currentEvidence,
             signal,
-            authorized ? grant.request : undefined,
+            authorized ? grant.approvedRequest() : undefined,
           );
         } catch (error) {
           context.withheld = { error };
