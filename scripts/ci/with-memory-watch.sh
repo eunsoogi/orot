@@ -8,8 +8,8 @@ meminfo=/proc/meminfo
 # There is nothing to read on macOS.
 [[ -r "$meminfo" ]] || exec "$@"
 
-readonly interval=5 low_mb=1000 stop_mb=500
-available='' total='' lowest='' lowest_at=0 listed='' below=0 stopped='' status=''
+readonly interval=5 low_mb=1000 stop_mb=500 step_mb=512
+available='' total='' lowest='' lowest_at=0 step='' listed='' below=0 stopped='' status=''
 
 read_memory() {
   local key value _
@@ -42,6 +42,11 @@ end_command() { kill "-$1" -- "-$command_pid" 2>/dev/null; }
 check_memory() {
   read_memory || return
   if [[ -z "$lowest" ]] || ((available < lowest)); then lowest=$available lowest_at=$SECONDS; fi
+  # A runner that is shut down never writes the last line. One line for each step keeps this short.
+  if [[ -z "$step" ]] || ((lowest / step_mb < step)); then
+    step=$((lowest / step_mb))
+    printf 'Lowest available memory so far: %s MB, %s s after the start\n' "$lowest" "$lowest_at"
+  fi
   if [[ -z "$listed" ]] && ((available < low_mb)); then
     listed=1
     list_processes
