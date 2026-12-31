@@ -13,9 +13,10 @@ type AfterConsent = Pick<
 >;
 
 /** A consent covers what exists when it is given. So a request is not sent when
- * something that it read was deleted before the person consented. Edits, additions and deletions of anything else change nothing.
- * Settings answer without a question, and then the answer never stops and goes
- * on with what it read. */
+ * something that it read was deleted before the person consented. Edits,
+ * additions and deletions of anything else change nothing. Settings answer
+ * without a question, and then the answer never stops and goes on with what it
+ * read. */
 export function refuseDeletedReads(
   consent: ExecutionConsentPort,
   readsDeleted: (
