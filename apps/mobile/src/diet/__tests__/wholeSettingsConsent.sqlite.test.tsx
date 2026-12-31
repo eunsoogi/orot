@@ -93,7 +93,7 @@ test('one save asks for every missing consent on one sheet, and no other save as
         'SELECT notice_version, overseas_transfer FROM unified_consent_choices',
       )
     ).rows,
-  ).toEqual([{ notice_version: '2026-12-29-draft-3', overseas_transfer: 1 }]);
+  ).toEqual([{ notice_version: '2026-12-31-draft-4', overseas_transfer: 1 }]);
 
   const day = await f.choosePanel('diet', claude);
   await f.confirm();
