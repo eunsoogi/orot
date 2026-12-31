@@ -16,7 +16,6 @@ import { useOverviewDailyAnalysis } from './useOverviewDailyAnalysis';
 import { dailyRefusalRead } from './useDailyAnalysisPress';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
-  savedSummaryKey,
   shownToday,
   startOverviewDailyPresentation,
   type OverviewDailyReportState as State,
@@ -180,7 +179,7 @@ export function useOverviewDailyReportArtifact(
     canCreate,
     canAct,
     ask,
-    saved: savedSummaryKey(read),
+    read,
     refusalRead: dailyRefusalRead(
       read.status === 'saved' || read.status === 'unavailable'
         ? read

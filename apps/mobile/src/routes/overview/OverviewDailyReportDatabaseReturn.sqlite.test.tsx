@@ -1,5 +1,18 @@
 import '../../../test-support/mocks/conversationExecution';
-import { act, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { deferred } from '../../../test-support/deferred';
+import {
+  dailyCard,
+  dailyCreate,
+  dailyDayChangeFixture,
+  observationAt,
+} from './testSupport/dailyDayChangeFixture';
 import { AppState } from 'react-native';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { t } from '../../i18n';
@@ -86,5 +99,59 @@ test('an admitted empty day stays visible on an inconclusive return and yields t
     AppState.currentState = phase;
     savedDatabase.close();
     emptyDatabase.close();
+  }
+});
+
+test('a newly displayed same-day saved head settles an earlier empty-card press without another send', async () => {
+  const f = await dailyDayChangeFixture({
+    zone: 'UTC',
+    day: '2035-01-01',
+    now: '2035-01-01T12:00:00.000Z',
+  });
+  const gate = deferred<void>();
+  const completed = deferred<void>();
+  const read = f.check.getMockImplementation()!;
+  f.check.mockImplementation(async (...args) => {
+    const result = await read(...args);
+    expect(result).toBe('today');
+    completed.resolve();
+    await gate.promise;
+    return result;
+  });
+  try {
+    await f.repository.put(
+      'health_observation',
+      observationAt('2035-01-01T10:00:00.000Z'),
+    );
+    await f.open();
+    await waitFor(() => expect(f.check).toHaveBeenCalledTimes(1));
+    await completed.promise;
+    await fireEvent.press(screen.getByTestId(dailyCreate));
+    expect(f.services.sendRagMessage).not.toHaveBeenCalled();
+    // The same database now really contains a saved report. Returning to
+    // the card opens that head while the older completed receipt is held.
+    await f.closeCard();
+    const other = f.services.dailyReport.start(identity, {
+      kind: 'reuse_or_generate',
+    });
+    if (other.status !== 'started')
+      throw new Error('Cannot seed new saved head');
+    await other.result;
+    expect((await f.reportStorage.lookup(identity)).status).toBe('saved');
+    await f.open();
+    expect(await screen.findByTestId(`${dailyCard}-body`)).toBeVisible();
+    const modelCalls = f.generate.mock.calls.length;
+    expect(modelCalls).toBeGreaterThan(0);
+    expect(f.services.sendRagMessage).not.toHaveBeenCalled();
+    await act(async () => {
+      gate.resolve();
+      await f.check.mock.results[0]!.value;
+    });
+    expect(screen.getByTestId(`${dailyCard}-body`)).toBeVisible();
+    expect(f.services.sendRagMessage).not.toHaveBeenCalled();
+    expect(f.generate).toHaveBeenCalledTimes(modelCalls);
+  } finally {
+    gate.resolve();
+    await f.close();
   }
 });
