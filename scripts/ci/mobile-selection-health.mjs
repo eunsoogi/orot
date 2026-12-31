@@ -103,7 +103,8 @@ export function mainRunObservation(run, jobs) {
   const mobile = jobs.filter((job) => MAIN_JOB.test(job.name) && job.conclusion !== 'skipped');
   const shards = mobile.filter((job) => job.name.startsWith('mobile_shard_'));
   if (!shards.length) {
-    const notNeeded = jobs.some((job) => /^mobile_shard_1\b/.test(job.name)) && !mobile.length;
+    // A skipped matrix job is listed once, without the number of a shard.
+    const notNeeded = jobs.some((job) => job.name.startsWith('mobile_shard_')) && !mobile.length;
     const selected = jobs.some((job) => job.name === SELECTION_JOB && job.conclusion === 'success');
     // A run that stopped before it started its shards may hide a failure.
     return run.conclusion === 'success' || (notNeeded && selected)

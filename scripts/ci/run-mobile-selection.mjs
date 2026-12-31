@@ -17,7 +17,11 @@ import {
   MOBILE_SHARD_COUNT,
   PLAN_SCHEMA_VERSION,
 } from './mobile-selection-plan.mjs';
-import { createSelectedDispatch, MOBILE_LANES } from './mobile-selected-dispatch.mjs';
+import {
+  createSelectedDispatch,
+  MOBILE_LANES,
+  requirePlannedShards,
+} from './mobile-selected-dispatch.mjs';
 import { createSelectedCommands, identityFor } from './mobile-selected-commands.mjs';
 import { readQualification } from './mobile-selection-qualification.mjs';
 import { mergeAuthoritativeShardResults } from './mobile-shadow-compare.mjs';
@@ -52,6 +56,7 @@ async function plan(env, [directory]) {
   const record = {
     schemaVersion: PLAN_SCHEMA_VERSION,
     revision: env.GITHUB_SHA,
+    shardCount: MOBILE_SHARD_COUNT,
     counts,
     ...decided,
   };
@@ -63,10 +68,26 @@ async function plan(env, [directory]) {
     `Dispositions: run=${counts.run} skip=${counts.skip}`,
   ]);
   appendFileSync(env.GITHUB_OUTPUT, `mobile_mode=${decided.mode}\n`);
-  const lanes = MOBILE_LANES.filter(
-    (lane) => record.mode === 'full' || record.dispatch.lanes[lane].length > 0,
+  const shards = MOBILE_LANES.flatMap((lane, i) =>
+    record.mode === 'full' || record.dispatch.lanes[lane].length > 0 ? [i + 1] : [],
   );
-  appendFileSync(env.GITHUB_OUTPUT, `mobile_lanes=${lanes.join(' ')}\n`);
+  appendFileSync(env.GITHUB_OUTPUT, `mobile_shards=${JSON.stringify(shards)}\n`);
+}
+
+/** Print Jest's --shard value of a lane, so that the number of shards is written in one place. */
+function shard(env, [lane]) {
+  const index = MOBILE_LANES.indexOf(lane);
+  if (index < 0) throw new Error(`unknown mobile lane ${lane}`);
+  process.stdout.write(`${index + 1}/${MOBILE_SHARD_COUNT}\n`);
+}
+
+/** Print every shard number as JSON for a run that never selects. */
+function shards() {
+  process.stdout.write(`${JSON.stringify(MOBILE_LANES.map((_, i) => i + 1))}\n`);
+}
+
+function requireShards(env, [mode, json]) {
+  requirePlannedShards(mode, json);
 }
 
 function readLanes(directory, file) {
@@ -135,6 +156,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const commands = {
     plan,
     ...selectedCommands,
+    shard,
+    shards,
+    'require-shards': requireShards,
     audit,
   };
   const [name, ...args] = process.argv.slice(2);

@@ -3,9 +3,13 @@ import { computeShadowSelection } from './mobile-shadow-selector.mjs';
 
 export const PLAN_SCHEMA_VERSION = 1;
 /** Every complete run splits the suite into this many jobs; fewer results are never complete. */
-export const MOBILE_SHARD_COUNT = 5;
-// Preserve the qualified selection threshold of one full shard's share.
-const MAX_SELECTED_FRACTION = 1 / MOBILE_SHARD_COUNT;
+export const MOBILE_SHARD_COUNT = 14;
+// The qualified selection threshold. It does not follow the number of shards.
+const MAX_SELECTED_FRACTION = 1 / 5;
+
+/** Runs before #4721 had this many shards, and their plans do not record the number. */
+export const FEWEST_SHARDS = 5;
+export const plannedShardCount = (plan) => plan?.shardCount ?? FEWEST_SHARDS;
 
 /** Explain why this event must run every mobile test before any evidence is considered. */
 export function completeRunReason({ eventName, payload, runAttempt, force }) {

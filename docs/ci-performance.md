@@ -339,9 +339,31 @@ Some mobile test jobs stopped without any output until the job limit, and their 
 
 **Limits.** A job that the watch ends might still have passed: shard 3 above went down to 548 MB and passed. A faster rise than two readings can show still stops the runner. That memory caused the earlier silent stops is likely and not proven, because those jobs left no log.
 
+## Fourteen mobile shards (#4721)
+
+The mobile unit tests run in 14 shards instead of five, because no CI run may take more than 20 minutes (owner decision, 2026-12-31). With five shards, 34 of 35 successful pull request runs and all nine successful pushes to `main` took longer, without counting the wait for a runner.
+
+**Calculated before the change.** File times come from 203 finished shard jobs of 2026-12-26 to 2026-12-31, corrected for the speed of the machine. "Slow" is a machine 1.6 times slower than normal. A run contains the scope selection, the slowest shard and the jobs after it, without waiting. Values are minutes: shard / run / slow run. `Release` uses the daily setting.
+
+| Shards | Pull request, shorter sweep | Pull request, every position | Push to `main` | Daily, manual, `Release` | All shards together |
+| ---: | --- | --- | --- | --- | --- |
+| 5 | 24.7 / 25.8 / 41.1 | 24.2 / 25.3 / 40.4 | 28.9 / 30.7 / 49.0 | 25.6 / 27.4 / 43.7 | 97 to 117 |
+| 10 | 11.7 / 12.8 / 20.3 | 12.1 / 13.2 / 21.0 | 12.7 / 14.5 / 23.0 | 12.7 / 14.5 / 23.1 | 102 to 122 |
+| 12 | 9.8 / 10.9 / 17.3 | 10.3 / 11.4 / 18.2 | 10.8 / 12.6 / 20.1 | 10.6 / 12.4 / 19.7 | 103 to 124 |
+| **14** | 8.9 / 10.0 / 15.9 | 8.6 / 9.7 / 15.5 | 9.1 / 10.9 / 17.3 | 9.3 / 11.0 / 17.5 | 105 to 125 |
+| 16 | 7.8 / 8.9 / 14.1 | 7.9 / 9.0 / 14.2 | 8.4 / 10.2 / 16.2 | 8.5 / 10.2 / 16.3 | 107 to 127 |
+
+**Why not more.** At most 20 Linux jobs of this repository ran at once. In a replay of 14 busy hours, the jobs of other workflows wait 1.4 minutes on average with five shards, 2.9 with 14 and 3.3 with 16. The replay waits less than the real runs did, so it compares the numbers and does not predict the wait. The [report on #4721](https://github.com/eunsoogi/orot/issues/4721#issuecomment-8252394456) has the method and its limits.
+
+**Fixed files.** The list grew from 20 to 30 files, because a smaller shard depends more on a single long file.
+
+**Transform cache.** Each shard keeps its own entry. The first pull requests after the change start shards 6 to 14 without one, until the next daily run saves them.
+
+**Selected runs.** A selected run may still hold at most a fifth of the test files. That limit was qualified as such and no longer follows the number of shards.
+
 ## Mobile shard workers and transform cache (#4468)
 
-The mobile unit tests now run in five shards instead of three, and pull requests start from saved transformed code. The slowest shard job took a median of 12.8 minutes before. The first two pull request runs with five shards took 8.3 and 7.2. More workers and duration-balanced shards were measured again with five shards and rejected.
+#4468 changed the mobile unit tests from three to five shards (since #4721 there are [14](#fourteen-mobile-shards-4721)), and pull requests start from saved transformed code. The slowest shard job took a median of 12.8 minutes before. The first two pull request runs with five shards took 8.3 and 7.2. More workers and duration-balanced shards were measured again with five shards and rejected.
 
 **Baseline.** In 61 successful pull request runs with three shards from 2026-12-22T17:22Z to 2026-12-23T04:52Z, the slowest shard job had a median of 12.8 minutes and a p90 of 13.9. Its test step had a median of 12.3 minutes. Setup used about 25 seconds.
 

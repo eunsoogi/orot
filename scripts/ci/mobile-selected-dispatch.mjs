@@ -10,6 +10,18 @@ import {
 } from './mobile-selection-plan.mjs';
 
 export const MOBILE_LANES = Array.from({ length: MOBILE_SHARD_COUNT }, (_, i) => `mobile-${i + 1}`);
+
+/** Require the shard numbers that the planner handed to the matrix: all of them unless tests were selected. */
+export function requirePlannedShards(mode, json) {
+  const shards = JSON.parse(json);
+  const all = MOBILE_LANES.map((_, i) => i + 1);
+  const known = all.filter((shard) => Array.isArray(shards) && shards.includes(shard));
+  if (!known.length || !isDeepStrictEqual(shards, known))
+    throw new Error(`invalid mobile shards: ${json}`);
+  if (mode !== 'selected' && (mode !== 'full' || known.length !== all.length))
+    throw new Error(`incomplete mobile shards for mode ${mode || 'none'}: ${json}`);
+}
+
 const sha = (value) => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 const positive = (value) =>
   typeof value === 'string' && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value));
@@ -172,8 +184,8 @@ export function selectedDispatchProblems(input) {
 
 /** Only a real full-mode run with every current suite exactly once can qualify a shadow comparison.
  * Failed suites still count as observed: the shadow selector must be compared against real misses. */
-export function fullCoverageComplete(mode, tests, shards) {
-  if (mode !== 'full' || shards.length !== MOBILE_SHARD_COUNT) return false;
+export function fullCoverageComplete(mode, tests, shards, shardCount = MOBILE_SHARD_COUNT) {
+  if (mode !== 'full' || shards.length !== shardCount) return false;
   const observed = [];
   for (const shard of shards) {
     if (

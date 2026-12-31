@@ -35,6 +35,7 @@ jobs:
       contents: read
     outputs:
       publication_allowed: ${{ steps.validate.outputs.publication_allowed }}
+      mobile_shards: ${{ steps.shards.outputs.mobile_shards }}
     steps:
       - name: Check out the selected main candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -56,6 +57,12 @@ jobs:
           OROT_VERSION: ${{ inputs.version }}
         run: node scripts/release/check.mjs
 
+      - name: List every mobile shard
+        id: shards
+        run: |
+          shards="$(node scripts/ci/run-mobile-selection.mjs shards)"
+          printf 'mobile_shards=%s\n' "$shards" >> "$GITHUB_OUTPUT"
+
   host_regressions:
     name: Release
     needs: verify
@@ -73,10 +80,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [mobile-1, mobile-2, mobile-3, mobile-4, mobile-5, packages]
+        shard: ${{ fromJSON(needs.verify.outputs.mobile_shards || '[0]') }}
     uses: ./.github/workflows/unit-test-lane.yml
     with:
-      lane: ${{ matrix.lane }}
+      lane: mobile-${{ matrix.shard }}
+
+  unit_packages:
+    name: Release
+    needs: verify
+    permissions:
+      contents: read
+    uses: ./.github/workflows/unit-test-lane.yml
+    with:
+      lane: packages
 
   ios_compile:
     name: Release
@@ -88,7 +104,7 @@ jobs:
 
   publish:
     name: Release / Publish
-    needs: [verify, host_regressions, unit_suite, ios_compile]
+    needs: [verify, host_regressions, unit_suite, unit_packages, ios_compile]
     if: ${{ inputs.mode == 'publish' && needs.verify.outputs.publication_allowed == 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20

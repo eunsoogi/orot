@@ -29,7 +29,7 @@ async function api(path, filter) {
  * of setup time, so mixing them would distort the cost comparison between main and pull requests.
  */
 export function completeRunSeconds(jobs) {
-  const shards = new Set(jobs.map(([name]) => /^mobile_shard_([1-5]) \//.exec(name)?.[1]));
+  const shards = new Set(jobs.map(([name]) => /^mobile_shard_(\d+) \//.exec(name)?.[1]));
   if (jobs.length !== MOBILE_SHARD_COUNT || shards.size !== jobs.length || shards.has(undefined))
     return null;
   if (jobs.some(([, conclusion]) => conclusion !== 'success')) return null;

@@ -29,9 +29,9 @@ outputs:
   mobile_mode:
     description: Selected mobile mode.
     value: ${{ steps.mobile.outputs.mobile_mode }}
-  mobile_lanes:
-    description: Selected mobile lanes.
-    value: ${{ steps.mobile.outputs.mobile_lanes }}
+  mobile_shards:
+    description: Numbers of the mobile shards to run, as a JSON array.
+    value: ${{ steps.mobile.outputs.mobile_shards }}
 runs:
   using: composite
   steps:

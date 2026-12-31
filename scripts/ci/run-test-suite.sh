@@ -2,7 +2,7 @@
 set -uo pipefail
 
 if [[ $# -ne 2 ]]; then
-  printf 'Usage: %s <unit|packages|mobile-1..mobile-5> <artifact-directory>\n' "$0" >&2
+  printf 'Usage: %s <unit|packages|mobile-NUMBER> <artifact-directory>\n' "$0" >&2
   exit 2
 fi
 
@@ -20,8 +20,10 @@ case "$lane" in
     command=(pnpm test:unit:packages)
     expected_runs=9
     ;;
-  mobile-[1-5])
+  mobile-*)
     is_mobile_shard=true
+    # Fails for a lane that does not exist.
+    shard="$(node scripts/ci/run-mobile-selection.mjs shard "$lane")" || exit 2
     raw_jest_json="$artifact_dir/jest-raw.json"
     if [[ -n "${OROT_MOBILE_PLAN:-}" ]]; then
       # Only the exact assigned paths run in a selected lane. Missing or empty is an error.
@@ -31,7 +33,7 @@ case "$lane" in
       while IFS= read -r test_path; do selected+=("$test_path"); done <<<"$planned"
       command=(pnpm --filter @orot/mobile test:unit "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json" --runTestsByPath "${selected[@]}")
     else
-      command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/5" "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json")
+      command=(pnpm --filter @orot/mobile test:unit "--shard=$shard" "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json")
     fi
     expected_runs=1
     ;;

@@ -17,10 +17,6 @@ on:
         required: false
         type: string
         default: full-repeat
-    outputs:
-      results:
-        description: Artifact that holds this lane's results.
-        value: ${{ jobs.test.outputs.results }}
 
 permissions:
   contents: read
@@ -36,8 +32,6 @@ jobs:
     name: ${{ inputs.lane }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
-    outputs:
-      results: ci-unit-component-${{ inputs.lane }}-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

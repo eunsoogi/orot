@@ -61,15 +61,15 @@ failure boundary.
 
 ## Linux unit CI
 
-The protected `Unit and component tests` check requires five mobile Jest
-shards and the shared-package lane when Unit Tests are selected. Mobile
+The protected `Unit and component tests` check requires every mobile Jest
+shard and the shared-package lane when Unit Tests are selected. Mobile
 shards run in band and partition the default suite inventory. The package
 lane retains the installed native-cache checks. Each lane must report
 nonempty passing Jest summaries without skips, and a missing, failed,
 or cancelled selected lane fails the protected check. An explicit no-op
 requires successful path selection; missing selection is not a no-op.
 
-Five shards are the default. A selected run may use only the nonempty lanes of that partition under the
+A complete run uses every shard. A selected run may use only the nonempty lanes of that partition under the
 [selected mobile test rules](docs/development.md#선택된-모바일-테스트), and
 it must account for every test. Results from selected runs or reused passes
 are not evidence for a release.

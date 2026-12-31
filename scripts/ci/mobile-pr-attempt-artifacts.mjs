@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
-  MOBILE_SHARD_COUNT,
   PLAN_SCHEMA_VERSION,
   countDispositions,
+  plannedShardCount,
   selectedPlanProblems,
 } from './mobile-selection-plan.mjs';
 import { readAllPrEvidencePages } from './mobile-pr-run-inventory.mjs';
@@ -143,13 +143,13 @@ export function createPrAttemptArtifacts({ repository, readJson, download }) {
 
 /** Only a positively canceled/skipped or inherited lane explains an absent current
  * attempt result. A successful/failed current job with missing evidence is unknown. */
-export async function readPrAttemptShards(run, number, jobs, incomplete, mode, get, tests) {
-  if (mode === 'selected' && incomplete) return [];
+export async function readPrAttemptShards(run, number, jobs, incomplete, plan, get, tests) {
+  if (plan.mode === 'selected' && incomplete) return [];
   const shards = [];
   const inventory = new Set(tests);
   const seen = new Set();
   let positivelyIncomplete = false;
-  for (let lane = 1; lane <= MOBILE_SHARD_COUNT; lane += 1) {
+  for (let lane = 1; lane <= plannedShardCount(plan); lane += 1) {
     const producers = jobs.filter((job) => job.name.startsWith(`mobile_shard_${lane} / `));
     const current = producers.filter((job) => job.run_attempt === number);
     if (current.length > 1) invalid('ambiguous shard producer');

@@ -8,6 +8,21 @@ import {
   selectedLaneTests,
 } from './mobile-selected-dispatch.mjs';
 
+/**
+ * A retry of failed jobs leaves the artifact of the earlier attempt behind. The newest one of a lane
+ * belongs to its last job, and the caller requires that every last job passed.
+ */
+export function latestLaneArtifacts(names, runId) {
+  const latest = new Map();
+  for (const name of names) {
+    const [, lane, run, attempt] = /^ci-unit-component-(mobile-\d+)-(\d+)-(\d+)$/.exec(name) ?? [];
+    if (!lane || run !== runId) throw new Error(`unexpected selected lane artifact ${name}`);
+    if (!(latest.get(lane)?.attempt >= Number(attempt)))
+      latest.set(lane, { name, attempt: Number(attempt) });
+  }
+  return [...latest.values()].map(({ name }) => name);
+}
+
 export const identityFor = (env) => ({
   revision: env.GITHUB_SHA,
   runId: env.GITHUB_RUN_ID,
@@ -43,8 +58,8 @@ export function createSelectedCommands({ ROOT, readJson, writeJson, report, read
 
   function verify(env, [planPath, lanes]) {
     const input = selectedInput(env, planPath);
-    // The download step places each exact reusable-workflow output in its own named directory.
-    const artifacts = readdirSync(lanes).map((name) => ({
+    // The download step places each artifact in a directory with its name.
+    const artifacts = latestLaneArtifacts(readdirSync(lanes), input.runId).map((name) => ({
       name,
       receipt: readJson(join(lanes, name, 'selected-lane.json')),
       results: readJson(join(lanes, name, 'jest-sanitized.json')),

@@ -23,7 +23,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const results = JSON.parse(readFileSync(process.argv[2], 'utf8'));
     for (const { name, seconds } of longUnlistedTests(results))
       console.log(
-        `::warning title=Long mobile test file::${name} took ${seconds} s and has no fixed shard. Consider adding it to scripts/jest/shard-sequencer.cjs.`,
+        `::warning title=Long mobile test file::${name} took ${seconds} s and has no fixed shard. Consider adding it to scripts/jest/fixed-mobile-shards.cjs.`,
       );
   } catch (error) {
     console.log(`Long test files were not checked: ${error.message}`);

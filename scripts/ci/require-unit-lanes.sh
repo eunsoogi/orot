@@ -15,36 +15,15 @@ case "${UNIT_SELECTED:-}" in
     ;;
 esac
 
-# An active selected lane must pass, while explicitly empty lanes must be skipped.
-if [[ "$expected" == success && "${MOBILE_MODE:-}" != full && "${MOBILE_MODE:-}" != selected ]]; then
-  printf 'Mobile test mode must be full or selected.\n' >&2
-  exit 1
+# The matrix runs exactly these shards. A complete run needs every one, a selected run at least one.
+if [[ "$expected" == success ]]; then
+  node scripts/ci/run-mobile-selection.mjs require-shards "${MOBILE_MODE:-}" "${MOBILE_SHARDS:-}"
 fi
 
-# Validate the planner's explicit active-lane roster. Unknown or repeated names fail closed.
-active_lanes=()
-if [[ "$expected" == success && "${MOBILE_MODE:-}" == selected ]]; then
-  read -r -a active_lanes <<<"${MOBILE_LANES:-}"
-  if [[ "${#active_lanes[@]}" -eq 0 ]]; then
-    printf 'No selected mobile lane was planned.\n' >&2
-    exit 1
-  fi
-  seen=' '
-  for lane in "${active_lanes[@]}"; do
-    if [[ "$lane" != mobile-[1-5] || "$seen" == *" $lane "* ]]; then
-      printf 'Invalid selected mobile lane: %s.\n' "$lane" >&2
-      exit 1
-    fi
-    seen+="$lane "
-  done
-fi
-for lane in MOBILE_SHARD_{1..5} UNIT_PACKAGES; do
-  required="$expected"
-  if [[ "$expected" == success && "${MOBILE_MODE:-}" == selected && "$lane" == MOBILE_SHARD_* ]]; then
-    [[ "$seen" == *" mobile-${lane#MOBILE_SHARD_} "* ]] || required=skipped
-  fi
-  if [[ "${!lane:-}" != "$required" ]]; then
-    printf 'Unit test lane %s did not report the required %s result.\n' "$lane" "$required" >&2
+# The result of the matrix is only a success when each of its shards passed.
+for lane in MOBILE_SHARD UNIT_PACKAGES; do
+  if [[ "${!lane:-}" != "$expected" ]]; then
+    printf 'Unit test lane %s did not report the required %s result.\n' "$lane" "$expected" >&2
     exit 1
   fi
 done

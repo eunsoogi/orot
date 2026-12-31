@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { MOBILE_SHARD_COUNT, PLAN_SCHEMA_VERSION } from './mobile-selection-plan.mjs';
+import { FEWEST_SHARDS, PLAN_SCHEMA_VERSION, plannedShardCount } from './mobile-selection-plan.mjs';
 import { fullCoverageComplete } from './mobile-selected-dispatch.mjs';
 import {
   compareShadowWithAuthoritative,
@@ -113,7 +113,7 @@ function checkedPlan(plan, shadow, report) {
 }
 
 const shadowJob = (job) => /\/ Mobile shadow selection pilot$/.test(job.name);
-const mobileJob = (job) => /^mobile_shard_[1-5] \/ /.test(job.name);
+const mobileJob = (job) => /^mobile_shard_\d+ \/ /.test(job.name);
 export function createPrAttemptReader({ repository, readJson, download }) {
   const { get, jobsFor, fullPlan } = createPrAttemptArtifacts({ repository, readJson, download });
 
@@ -124,13 +124,13 @@ export function createPrAttemptReader({ repository, readJson, download }) {
     if (!report) {
       if (attempt.status !== 'completed') return null;
       const jobs = await jobsFor(run, number);
-      if (
-        jobs.some((job) => shadowJob(job) && job.conclusion === 'success') ||
-        jobs.filter((job) => mobileJob(job) && ['success', 'failure'].includes(job.conclusion))
-          .length === MOBILE_SHARD_COUNT
-      ) {
-        // An actual selected plan cannot qualify even if all five lanes ran.
-        const plan = await fullPlan(run, number, jobs);
+      const compared = jobs.some((job) => shadowJob(job) && job.conclusion === 'success');
+      const settled = jobs.filter(
+        (job) => mobileJob(job) && ['success', 'failure'].includes(job.conclusion),
+      ).length;
+      const plan = (compared || settled >= FEWEST_SHARDS) && (await fullPlan(run, number, jobs));
+      if (plan && (compared || settled === plannedShardCount(plan))) {
+        // An actual selected plan cannot qualify even if every lane ran.
         if (plan.mode !== 'selected') invalid('authoritative comparison missing');
         archivedPrPlanTests(plan);
         await checkedPrMerge(readJson, repository, plan.revision, run.head_sha);
@@ -171,13 +171,13 @@ export function createPrAttemptReader({ repository, readJson, download }) {
     const pull = matchingPull(run, identity);
     const tests = checkedPlan(plan, shadow, identity);
     await checkedPrMerge(readJson, repository, plan.revision, run.head_sha, identity.baseSha);
-    const shards = await readShards(run, number, jobs, incomplete, plan.mode, get, tests);
-    const complete = fullCoverageComplete(plan.mode, tests, shards);
+    const shards = await readShards(run, number, jobs, incomplete, plan, get, tests);
+    const complete = fullCoverageComplete(plan.mode, tests, shards, plannedShardCount(plan));
     if (!incomplete && !complete) invalid('authoritative coverage');
     const actual = compareShadowWithAuthoritative({
       shadowPlan: shadow,
       authoritativeResult: complete
-        ? mergeAuthoritativeShardResults(shards, MOBILE_SHARD_COUNT)
+        ? mergeAuthoritativeShardResults(shards, plannedShardCount(plan))
         : { complete: false },
       prNumber: pull.number,
       headSha: run.head_sha,
