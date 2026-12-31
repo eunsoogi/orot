@@ -1,6 +1,10 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { ProposedConversationChange } from '../memory/conversationChangeText';
-import { conversationChangeUndoMs } from './conversationChangeExpiry';
+import {
+  conversationChangeUndoMs,
+  undoTimeOver,
+} from './conversationChangeExpiry';
+import { removedMeals } from './conversationChangeMeals';
 import {
   publishChangedRecord,
   publishConversationChanges,
@@ -111,10 +115,12 @@ export async function readConversationChanges(
      WHERE request_id IN (SELECT value FROM json_each(?)) ORDER BY position`,
     [expired(at), JSON.stringify(requestIds)],
   );
+  const gone = await removedMeals(sql, rows);
   const shown = new Map<string, ConversationChange[]>();
   for (const row of rows) {
-    const over = Number(row.changed_at) <= expired(at);
-    const undoable = row.undoable === 1 && !over;
+    const late = Number(row.changed_at) <= expired(at);
+    const over = row.undoable === undoTimeOver || (row.undoable === 1 && late);
+    const undoable = row.undoable === 1 && !late;
     const tooLate = row.undo_failed === failedForGood;
     const reason = row.reason as NonNullable<ConversationChange['reason']>;
     const request = String(row.request_id);
@@ -138,7 +144,8 @@ export async function readConversationChanges(
       ...(row.state === 'done' &&
         !tooLate &&
         row.action !== 'forget' &&
-        row.item_id !== null && {
+        row.item_id !== null &&
+        !gone.has(row.item_id) && {
           opens: { kind: String(row.item_kind), id: String(row.item_id) },
         }),
       ...(undoable &&

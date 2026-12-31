@@ -118,7 +118,7 @@ export async function setupConversationChanges(tx: SqlExecutor) {
       [
         'closed',
         'UPDATE OF undoable',
-        "NEW.undoable = 0 AND NEW.state = 'done'",
+        "NEW.undoable <> 1 AND NEW.state = 'done'",
       ],
       ['gone', 'DELETE', '1'],
     ] as const)

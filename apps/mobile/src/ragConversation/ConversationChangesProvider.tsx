@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { subscribeConversationChanges } from '../storage/conversationChangeEvents';
+import { subscribeChangedItems } from './changedItemEvents';
 import type { ConversationChange } from '../storage/conversationChangeLines';
 
 type ShownChanges = {
@@ -17,6 +18,11 @@ type ShownChanges = {
   readonly undo: (id: string) => Promise<void>;
 };
 const ShownChangesContext = createContext<ShownChanges | null>(null);
+
+const sameItem = (one: ConversationChange, other: ConversationChange) =>
+  one.state === other.state &&
+  one.opens?.kind === other.opens?.kind &&
+  one.opens?.id === other.opens?.id;
 
 /** An undo ends after its time, but not on an answer that is on the screen: a
  * line that the person sees changes only for a change of the item itself, or when
@@ -32,7 +38,10 @@ const whileShown = (
         requestId,
         lines.map(line => {
           const seen = before?.find(({ id }) => id === line.id);
-          return line.expired && !line.undoFailed && seen?.state === line.state
+          return line.expired &&
+            !line.undoFailed &&
+            seen &&
+            sameItem(seen, line)
             ? seen
             : line;
         }),
@@ -96,6 +105,11 @@ export function ConversationChangesProvider({
     const changed = subscribeConversationChanges(requestId => {
       if (shown.has(requestId)) read().catch(() => undefined);
     });
+    // The lines follow what the person changes by hand on another screen, and
+    // what is shown stays until the new lines are read.
+    const items = subscribeChangedItems(() => {
+      read().catch(() => undefined);
+    });
     // Coming back can follow a failed read.
     const app = subscribeToAppStateChanges(state => {
       if (state === 'active') read().catch(() => undefined);
@@ -103,6 +117,7 @@ export function ConversationChangesProvider({
     return () => {
       reads.current++;
       changed();
+      items();
       app.remove();
     };
   }, [key, read]);

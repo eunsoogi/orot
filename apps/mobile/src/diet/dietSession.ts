@@ -137,6 +137,18 @@ subscribeChangedRecords(kind => {
   if (kind === 'meal') defaultSession.changed();
 });
 
+/** The person or a conversation changed a stored meal. Choosing another day or
+ * meal is not such a change. */
+export function subscribeMealChanges(listener: () => void) {
+  let { revision } = defaultSession.getState();
+  return defaultSession.subscribe(() => {
+    const now = defaultSession.getState().revision;
+    if (now === revision) return;
+    revision = now;
+    listener();
+  });
+}
+
 export const DietSessionContext = createContext<DietSession>(defaultSession);
 
 export function useDietSession(): [DietSessionState, DietSession] {

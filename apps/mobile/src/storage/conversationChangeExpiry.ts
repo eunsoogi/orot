@@ -4,6 +4,10 @@ import { hasStorageTable } from './storageTableExists';
 /** How long the app can take back what the AI changed. */
 export const conversationChangeUndoMs = 7 * 24 * 60 * 60 * 1000;
 
+/** `undoable` of a change whose time is over. It is 0 when the item changed
+ * again or the change was taken back. */
+export const undoTimeOver = 2;
+
 /** Removes the earlier texts whose time is over. Without one it writes nothing,
  * so the app can call it at every start. */
 export async function expireConversationChanges(
@@ -19,7 +23,7 @@ export async function expireConversationChanges(
   );
   if (rows.length)
     await sql.execute(
-      `UPDATE conversation_changes SET undoable = 0, copy_json = NULL WHERE ${over}`,
+      `UPDATE conversation_changes SET undoable = ${undoTimeOver}, copy_json = NULL WHERE ${over}`,
       last,
     );
 }

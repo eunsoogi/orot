@@ -6,7 +6,10 @@ import {
   within,
 } from '@testing-library/react-native';
 import * as secureDatabase from '../../storage/secureDatabase';
-import { ConversationChangeRows } from '../ConversationChangeRows';
+import {
+  ConversationChangeRows,
+  OpenChangedItemContext,
+} from '../ConversationChangeRows';
 import { ConversationChangesProvider } from '../ConversationChangesProvider';
 import { settle } from './leaveWhileRemembering';
 
@@ -24,16 +27,20 @@ export const shownLines = () =>
 export async function shownChangeLines(
   database: SqlDatabase,
   requestIds: readonly string[],
+  /** Opens the item of a line, on a screen that can. */
+  open?: jest.Mock,
 ) {
   jest
     .spyOn(secureDatabase, 'openLocalAgentMemoryDatabase')
     .mockResolvedValue(database);
   const answers = (ids: readonly string[]) => (
-    <ConversationChangesProvider requestIds={ids}>
-      {ids.map(id => (
-        <ConversationChangeRows key={id} requestId={id} />
-      ))}
-    </ConversationChangesProvider>
+    <OpenChangedItemContext.Provider value={open}>
+      <ConversationChangesProvider requestIds={ids}>
+        {ids.map(id => (
+          <ConversationChangeRows key={id} requestId={id} />
+        ))}
+      </ConversationChangesProvider>
+    </OpenChangedItemContext.Provider>
   );
   const view = await render(answers(requestIds));
   await settle();

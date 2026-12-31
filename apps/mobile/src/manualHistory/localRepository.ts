@@ -7,6 +7,7 @@ import {
   openLocalStorage,
 } from '../storage/secureDatabase';
 import { notifyCommittedAgentMemoryVisibility } from '../storage/agentMemoryVisibilityEvents';
+import { publishChangedRecord } from '../storage/conversationChangeEvents';
 import { notifyLocalSourceDeleted } from '../storage/localDataClearEvents';
 import { selectedSavedMemoryExecutor } from '../storage/savedMemoryReadScope';
 import { SqlCipherRagEmbeddingStorage } from '../storage/ragEmbeddingStorage';
@@ -145,8 +146,11 @@ async function openHistoryActions(
           ? { correctionNote: input.correctionNote }
           : {}),
       };
-      if (!captureInserted && !admitOriginal)
-        return toScreenRecord(await repository.correct(id, draft));
+      if (!captureInserted && !admitOriginal) {
+        const corrected = await repository.correct(id, draft);
+        publishChangedRecord('manual_history');
+        return toScreenRecord(corrected);
+      }
       const entry = await repository.correct(
         id,
         draft,
@@ -160,6 +164,7 @@ async function openHistoryActions(
             (await admitOriginal(transaction)) &&
             currentOwner()),
       );
+      publishChangedRecord('manual_history');
       return toScreenRecord(entry);
     },
     async history(id, selected) {
