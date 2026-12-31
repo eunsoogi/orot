@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
+import { stepEndIndexSql } from '../healthEvidence/healthContext/stepEndIndexSql';
 import { readCompleteCatalog } from './triggerDefinition';
 import {
   conversationReadingPositionTable,
@@ -157,6 +158,7 @@ function isKnownAddition(
       added.type === 'table' || previous.get(added.table)?.type === 'table'
     );
   }
+  if (added.sql === stepEndIndexSql) return true;
   const exact = added.sql !== null && workflowDefinitions.has(added.sql);
   if (added.type === 'table')
     return exact && added.name === added.table && workflowTable.has(added.name);
@@ -218,7 +220,7 @@ export function preservesRetentionCatalog(
     )
       return false;
     // SQLite creates implicit primary-key indexes together with their tables.
-    if (added.type !== 'index') additions += 1;
+    if (added.sql !== null) additions += 1;
   }
   return additions > 0 && additions === cookieDelta;
 }

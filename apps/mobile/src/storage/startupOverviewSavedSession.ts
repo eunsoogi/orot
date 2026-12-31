@@ -1,5 +1,8 @@
 import { reportOverviewRead } from './overviewReadDiagnostics';
-import { observeColdOverview } from '../appEntry/coldOverviewTrace';
+import {
+  beginColdOverviewSpan,
+  observeColdOverview,
+} from '../appEntry/coldOverviewTrace';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { awaitIndependentReadSettlementResult } from './protectedReadEpoch';
@@ -195,7 +198,15 @@ export async function readStartupOverviewSavedSession({
     const lease = await observeColdOverview(
       'savedReports',
       'projection',
-      () => read(executor => exactSession(executor, current)),
+      () => {
+        const admitted = beginColdOverviewSpan('savedReports', 'wait');
+        return read(executor => {
+          admitted?.('completed');
+          return observeColdOverview('savedReports', 'run', () =>
+            exactSession(executor, current),
+          );
+        });
+      },
       value =>
         value === undefined
           ? 'unavailable'
