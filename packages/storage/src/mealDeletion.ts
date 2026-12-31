@@ -38,6 +38,12 @@ async function commit(database: SqlDatabase, where: string, parameters: string[]
       parameters,
     );
     photoIds = photos.rows.map((row) => String(row.id));
+    // Launch reads run beside this. A write that changes no row still retires them.
+    const marked = await transaction.execute(
+      `SELECT 1 FROM meal_entries m WHERE m.deleted_at IS NOT NULL AND ${where} LIMIT 1`,
+      parameters,
+    );
+    if (!marked.rows.length) return;
     // An older classification exclusion can survive a later manual registration.
     // Release it only with the final deletion, never while Undo can still restore a meal.
     await transaction.execute(

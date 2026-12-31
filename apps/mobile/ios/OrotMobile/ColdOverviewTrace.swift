@@ -24,6 +24,8 @@ struct ColdOverviewReceipt: Codable {
     static let stages: Set<String> = [
         "owner", "foreground", "key", "protection", "writer", "admission",
         "read", "projection", "publication", "commit", "reveal", "answer",
+        "dailyTotals", "sleep", "sources", "heartRate", "bloodPressure", "clocks", "steps", "workoutAnswer",
+        "besideCharts", "wait", "run", "blocked",
     ]
     static let outcomes: Set<String> = [
         "started", "completed", "failed", "discarded", "unavailable",

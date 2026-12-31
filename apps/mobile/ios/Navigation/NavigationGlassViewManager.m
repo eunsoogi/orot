@@ -152,6 +152,7 @@ RCT_EXPORT_VIEW_PROPERTY(rectangularMaterial, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(roundedBoxCornerRadius, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(taperedMaterialHeight, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(solidTaperBottomInset, CGFloat)
+RCT_EXPORT_VIEW_PROPERTY(tapersUpward, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(canvasColor, UIColor)
 @end
 // Inner section selection is independent of composer input and the app navigation rail.

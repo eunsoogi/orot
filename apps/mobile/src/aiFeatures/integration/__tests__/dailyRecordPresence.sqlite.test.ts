@@ -23,7 +23,7 @@ const common = {
 
 async function presence(
   seed: (records: RecordRepository) => Promise<unknown>,
-  options: { now?: string; failOn?: RegExp } = {},
+  options: { now?: string; failOn?: RegExp; seen?: string[] } = {},
 ) {
   const { database, close, hooks } = openFinalSaveSqlite(true);
   try {
@@ -32,6 +32,7 @@ async function presence(
     await completeCanonicalLocalStorageSetup(database, records, () => true);
     await seed(records);
     hooks.beforeStatement = query => {
+      options.seen?.push(query);
       if (options.failOn?.test(query)) throw new Error('synthetic failure');
     };
     return await readDailyOverviewEligibility({
@@ -139,4 +140,26 @@ test('a failed look at other days claims nothing', async () => {
       failOn: /^SELECT 1 FROM health/,
     }),
   ).toBeUndefined();
+});
+
+test('a day full of records is told by opening one of them', async () => {
+  const seen: string[] = [];
+  const now = '2035-01-01T12:00:00.000Z';
+  expect(
+    await presence(
+      async records => {
+        for (let hour = 1; hour < 10; hour += 1)
+          await records.put('health_observation', {
+            ...reportObservation,
+            ...common,
+            id: `synthetic-today-${hour}`,
+            effectiveAt: `2035-01-01T0${hour}:00:00Z`,
+            ingestedAt: `2035-01-01T0${hour}:00:00Z`,
+          });
+      },
+      { now, seen },
+    ),
+  ).toBe('today');
+  const opened = seen.filter(query => query.includes('payload_bytes'));
+  expect(opened).toEqual([expect.stringMatching(/ LIMIT 1$/)]);
 });

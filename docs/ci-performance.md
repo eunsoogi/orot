@@ -131,6 +131,19 @@ A refusal took at least 15 minutes and 22 minutes in the median. Of the 297 refu
 
 `E2E Test` was included until #5031; since then only a person repeats it, and the daily `Integration Test` takes its place. Its test jobs can also use the build of an earlier attempt. The rule was replayed for E2E on 11 unsuccessful runs that a person started on December 25, with 19 attempts. It selects seven attempts, and in each of them exactly one build or test job got no Mac. It leaves alone real failures, every attempt from the fourth on, and attempts that also hold a time limit or a cancellation by a person. The state of the pull request at that time is not on record, so the replay assumes that its commit was still the newest.
 
+### A missed Mac beside a time limit (#5086)
+
+The first daily `Integration Test`, [52867400859](https://github.com/eunsoogi/orot/actions/runs/52867400859), held two jobs without a Mac and four that reached their time limit, and nothing was repeated. For `Integration Test` the rule is now:
+
+- When another job reached its time limit or failed, only one job without a Mac is repeated per attempt. The next one is decided when that attempt has finished. The job that was queued first goes first, and all of them share the four attempts of the run.
+- A time limit, a failure or a missing result is not repeated and not turned into a pass, so the run still fails.
+- One cancellation by a person or a newer run, or one that cannot be explained, stops the rerun as before.
+- GitHub copies a job that was not repeated into the next attempt with a new id and without its annotations. The script reads them from the attempt in which the job ended.
+
+A rerun also repeats every job that depends on the repeated one, whatever its result was. `Test / Keychain authentication` waited for nearly all Mac jobs only to limit the Macs in use, so any rerun would have repeated it. It now waits for the plan alone, and the run asks for five Macs at its start instead of four. The job records of GitHub do not name dependencies, so the script cannot check this: do not add a job to the `needs` of a test job unless the test uses its result.
+
+To check in the next daily runs: how many jobs get no Mac, whether GitHub accepts a rerun request for the copy of a job (if not, the rerun workflow fails with the status of the answer), and whether a repeated `Test / OAuth` uses the build of the earlier attempt.
+
 ## Mac time without the nightly UI tests (#5031)
 
 `E2E Test` no longer starts by itself. The figures come from the GitHub job records of its 14 completed scheduled runs from 2026-12-16 to 2026-12-29. Many of those runs were cut short because jobs got no Mac or a build failed.

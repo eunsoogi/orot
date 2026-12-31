@@ -36,6 +36,11 @@ const workout: WorkoutPeriodResult = {
 const row = (metric: (typeof readings)[number]) =>
   within(screen.getByTestId(`overview-metric-${metric}`));
 
+// Keep the fast-settlement path independent of host time. The loading-delay
+// and minimum-visible paths are exercised explicitly in the timing suite.
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
 test('a failed shared read and a completed empty read each collapse to one sentence', async () => {
   const ui = await render(
     <OverviewHeartPanel
@@ -62,6 +67,9 @@ test('a failed shared read and a completed empty read each collapse to one sente
   );
   const panel = within(screen.getByTestId('overview-heart-panel'));
   expect(panel.getAllByText('– BPM')).toHaveLength(4);
+  expect(panel.getAllByLabelText(/기록이 없어요\./u)).toHaveLength(4);
+  expect(panel.queryByText('120 BPM')).toBeNull();
+  expect(panel.queryByText('최근 심박수 기록이 없어요.')).toBeNull();
   expect(panel.getByTestId('overview-heart-empty-readings')).toBeTruthy();
   expect(panel.queryByText(t('overview.metricEmpty'))).toBeNull();
   expect(panel.queryByTestId('overview-heart-subrows')).toBeNull();

@@ -12,10 +12,13 @@ export function prepareConversationSend(input: {
     allowWarm?: boolean,
     report?: boolean,
   ) => Promise<boolean | WarmConversationPreparation>;
-  context: (
-    id: number,
-    signal: AbortSignal,
-  ) => Promise<boolean | PlainHistoryPlan>;
+  history: {
+    prepareContext: (
+      id: number,
+      signal: AbortSignal,
+    ) => Promise<boolean | PlainHistoryPlan>;
+    retry: (id: number, signal: AbortSignal) => Promise<void>;
+  };
   protectedPromptHistory?: boolean;
   find: (id: number) => ConversationSession | undefined;
   current: (id: number) => boolean;
@@ -47,15 +50,23 @@ export function prepareConversationSend(input: {
       'history',
       async () => {
         if (input.protectedPromptHistory) {
+          // Protected prompt preparation does not read the display history.
+          // An explicit Send still owns one recovery of a failed initial read.
+          if (input.find(id)?.restoreFailed)
+            await input.history.retry(id, signal);
           const session = input.find(id);
           return (prepared = Boolean(
             session &&
             !signal.aborted &&
             !session.quarantined &&
+            !session.restoreFailed &&
+            !session.restoring &&
             !session.leaseRefreshRequired,
           ));
         }
-        return Boolean((prepared = await input.context(id, signal)));
+        return Boolean(
+          (prepared = await input.history.prepareContext(id, signal)),
+        );
       },
       signal,
     );

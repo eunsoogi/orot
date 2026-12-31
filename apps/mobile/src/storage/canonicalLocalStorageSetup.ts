@@ -12,6 +12,7 @@ import {
   type SqlDatabase,
 } from '@orot/storage';
 import { completeSavedMemorySources } from './savedMemorySourceSetup';
+import { skipInstalledDefinitions } from './schemaCatalogCache';
 import {
   carryTriggerDefinitions,
   preloadSchemaCatalog,
@@ -77,8 +78,9 @@ export async function completeCanonicalLocalStorageSetup(
   };
   assertCurrent();
   let carryTriggers = () => {};
-  await database.transaction(async transaction => {
+  await database.transaction(async native => {
     assertCurrent();
+    const transaction = skipInstalledDefinitions(native);
     await preloadSchemaCatalog(transaction);
     await installAgentMemorySchema(transaction);
     // The common stopped-deletion scan needs this table before any owner is published.
@@ -112,8 +114,9 @@ export async function completeCanonicalLocalStorageSetup(
     // Install Visit and note metadata before capturing any protected tap cookie.
     // Source rows themselves are backfilled only after owner publication.
     let carryAfterRecent = () => {};
-    await database.transaction(async tx => {
+    await database.transaction(async native => {
       assertCurrent();
+      const tx = skipInstalledDefinitions(native);
       resumeTriggerDefinitions(database, tx);
       await installRecentVisitStampIndex(tx);
       await installRecentVisitIndex(tx);

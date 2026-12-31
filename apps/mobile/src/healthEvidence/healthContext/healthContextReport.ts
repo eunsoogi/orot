@@ -10,6 +10,7 @@ import {
   readHealthContextParts,
   type ReportInputs,
 } from './healthContextReportParts';
+import type { HealthContextTrace } from './trace';
 type ChartQuantitySeries = Omit<HealthQuantitySeries, 'days'> & {
   readonly days: readonly Omit<HealthQuantityDay, 'activityContext'>[];
 };
@@ -26,12 +27,12 @@ export function readOverviewChartHealthContext(
   window: HealthContextWindow,
   presentation?: 'overview-display',
   sleepOnly = false,
+  trace?: HealthContextTrace,
 ): Promise<OverviewChartHealthContext> {
-  const purpose = presentation ?? 'overviewCharts';
-  const topics: HealthContextTopic[] = sleepOnly
-    ? ['sleep']
-    : ['measurements', 'activity', 'sleep'];
-  return readHealthContext(purpose, executor, window, topics);
+  const topics: HealthContextTopic[] = ['sleep'];
+  if (!sleepOnly) topics.unshift('measurements', 'activity');
+  const inputs: ReportInputs = [executor, window, topics, undefined, trace];
+  return readHealthContext(presentation ?? 'overviewCharts', ...inputs);
 }
 
 /** Reusable inside an existing transaction: no nested transactions, raw history transfer or implicit native reads. */

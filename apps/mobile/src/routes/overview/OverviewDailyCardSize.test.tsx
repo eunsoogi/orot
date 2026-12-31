@@ -8,6 +8,10 @@ import { savedDailyOverviewReport } from './testSupport/savedDailyOverviewReport
 const frame = (width: number) => ({ x: 0, y: 0, width, height: 800 });
 const card = () => screen.getByTestId('overview-artifact-daily-report');
 
+// Exercise fast settlement independently of wall-clock host speed.
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
 test.each([
   [362, 184],
   [824, 222],
@@ -29,6 +33,7 @@ test.each([
           read={read}
           busy={busy}
           disabled={false}
+          regeneration={() => true}
           onCreate={jest.fn()}
           dailyReportSources={undefined}
           canAct={() => true}

@@ -1,4 +1,4 @@
-import { stopSettlement } from './conversationStopSettlement';
+import * as finish from './finishConversationLiveRequest';
 import { observeConversationFinalization as finalize } from './conversationFinalizationDiagnostics';
 import { hasUncommittedTurn } from './hasUncommittedTurn';
 import type { PendingTurn } from './conversationSessionTypes';
@@ -76,7 +76,8 @@ export function createConversationColdRequest(
       continued.isReadable(input.find(id));
     let turn: Turn | undefined;
     let activity: turnActivity.ConversationTurnActivity | undefined;
-    let paused = false;
+    let paused = false,
+      ended = false;
     const snapshot = createConversationActivity(id, bubble.id, user.id);
     // A protected-storage wait must acknowledge Stop before its durable fence settles.
     input.snapshots.set(id, snapshot);
@@ -153,6 +154,8 @@ export function createConversationColdRequest(
         )
       )
         return;
+      ended =
+        result.status !== 'paused' && finish.hasTerminalOutcome(result.outcome);
       const latest = input.find(id);
       if (result.status === 'paused') {
         paused = true;
@@ -218,22 +221,17 @@ export function createConversationColdRequest(
         input.controllers.get(id) === controller
       )
         input.cancel(id, true);
+      ended &&= !controller.signal.aborted;
       controller.abort();
       if (turn) retention.releaseAdoptedTurn(id, turn);
-      if (input.activities.get(id) === activity) input.activities.delete(id);
-      if (input.snapshots.get(id) === snapshot) input.snapshots.delete(id);
-      if (input.controllers.get(id) === controller) {
-        input.controllers.delete(id);
-        input.pendingTurns.delete(id);
-        snapshot.settle();
-        input.update(id, {
-          busy: false,
-          pendingMessage: null,
-          requestActivity: null,
-          continueWorkflow: undefined,
-        });
-        stopSettlement.finish(controller);
-      }
+      finish.finishConversationColdReply(
+        input,
+        id,
+        controller,
+        ended,
+        snapshot,
+        activity,
+      );
     }
   };
 }

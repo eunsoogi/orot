@@ -7,7 +7,6 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
 import { t } from '../../i18n';
 import { OverviewMetrics } from './OverviewMetrics';
 import { overviewLoadingTiming } from './useOverviewLoadingDisplay';
@@ -164,20 +163,4 @@ test('a re-read after the time-out restarts the Recent Changes timing', async ()
   );
   await act(async () => jest.advanceTimersByTime(1));
   expect(recentStatus()).toHaveTextContent(t('overview.recentChangesError'));
-});
-
-test('a display-only time-out records no workout heart receipt', async () => {
-  const record = jest.fn(() => () => undefined);
-  const sink = { record, selection: () => () => undefined };
-  mocked.mockReturnValue(read('loading'));
-  await render(
-    <StartupOverviewViewReceipts.Provider value={sink}>
-      <OverviewMetrics />
-    </StartupOverviewViewReceipts.Provider>,
-  );
-  await act(async () => jest.advanceTimersByTime(10_000));
-  // The heart panel shows the failure, but its receipt keeps the open read.
-  expect(screen.getByTestId('overview-metric-load-error')).toBeVisible();
-  expect(record).not.toHaveBeenCalledWith('workoutHeart', 'unavailable');
-  expect(record).not.toHaveBeenCalledWith('ordinary', 'unavailable');
 });

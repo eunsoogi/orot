@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { setupPhotoSend } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
@@ -228,8 +229,9 @@ export async function earlierConversationFixture(
         ),
       };
     },
-    renderScreen: () => (
+    renderScreen: (overviewContent?: ReactNode) => (
       <ConversationScreen
+        overviewContent={overviewContent}
         onBack={jest.fn()}
         onOpenSource={jest.fn()}
         onSend={selection ? allowWarmConversationSender(send) : send}

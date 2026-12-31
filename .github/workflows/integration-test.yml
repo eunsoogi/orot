@@ -87,17 +87,10 @@ jobs:
       manifest_digest: ${{ needs.release_products.outputs.manifest_digest }}
   authentication:
     name: Test / Keychain authentication
-    # It waits only to limit the Macs in use. It builds its own app, so another failure must not skip it.
-    needs:
-      [
-        plan,
-        production_validation,
-        oauth_execution,
-        debug_execution,
-        release_execution,
-        speech_integration,
-      ]
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    # It builds its own app, so it waits for no other Mac job. A rerun repeats every job that depends on
+    # the repeated one: with more needs, a job that got no Mac would repeat these tests after a time
+    # limit or a pass. See "Jobs that got no hosted Mac" in docs/ci-performance.md.
+    needs: plan
     uses: ./.github/workflows/ios-focused.yml
     with:
       profile: ios/core

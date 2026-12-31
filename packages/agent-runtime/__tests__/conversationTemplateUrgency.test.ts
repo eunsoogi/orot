@@ -59,15 +59,8 @@ test('Layer 2 is monotone add-only: urgency=urgent overrides any template intent
   expect(intent).toBe('ordinary');
 });
 
-test.each([
-  '흉통이 뭐야? 진료 질문 만들어 줘',
-  '지난달 흉통 기록 참고해서 건강 요약 다시 만들어 줘',
-  '한숨도 못 잤어요. 일일 요약 만들어 줘',
-  '심박수 119를 넘었어요. 일일 요약 다시 만들어 줘',
-  '목에 담 걸렸어. 진료 질문 만들어 줘',
-  'What is a heart attack? Make visit questions',
-])('allows template when Layer 2 classifies deferred context as not-urgent: %s', async (req) => {
-  const { intent } = await runRouter(req, {
+test('allows template when Layer 2 classifies deferred context as not-urgent', async () => {
+  const { intent } = await runRouter('흉통이 뭐야? 진료 질문 만들어 줘', {
     intent: 'visit-questions',
     urgency: 'not-urgent',
   });

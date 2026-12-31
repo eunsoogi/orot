@@ -6,6 +6,7 @@ import {
   dailyReportSourceAvailability,
 } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import type { DailyRegenerationPress } from './dailyRegenerationAdmission';
 import type { DailyReportRegeneration } from '../../aiFeatures/integration/conversationIntent';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
@@ -41,6 +42,7 @@ export function OverviewRetainedDailyWidget({
   disabled,
   blocked,
   onCreate,
+  regeneration,
   refused = 0,
   openDetail,
   dailyReportSources,
@@ -54,7 +56,11 @@ export function OverviewRetainedDailyWidget({
   busy: boolean;
   disabled: boolean;
   blocked?: OverviewWidgetBlockedState;
-  onCreate: (regenerate?: DailyReportRegeneration) => void;
+  onCreate: (
+    regenerate?: DailyReportRegeneration,
+    press?: DailyRegenerationPress,
+  ) => void;
+  regeneration: (() => boolean) | null;
   refused?: number;
   openDetail?: OpenDailyReportDetail;
   dailyReportSources: AiFeatureServices['dailyReportSources'];
@@ -226,11 +232,12 @@ export function OverviewRetainedDailyWidget({
         }
         onClose={closeDetails}
         onRegenerate={
-          disabled || busy || !saved
+          disabled || busy || !saved || regeneration === null
             ? undefined
             : () => {
-                closeDetails();
-                onCreate(saved);
+                const current = () => canAct() && regeneration();
+                if (current())
+                  onCreate(saved, { current, settled: closeDetails });
               }
         }
         onDismiss={didDismiss}

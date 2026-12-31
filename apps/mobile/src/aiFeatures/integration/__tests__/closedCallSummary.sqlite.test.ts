@@ -21,7 +21,11 @@ import { pairRows } from '../../../../test-support/pairRows';
 /** The call is the oldest turn, so every model's summary covers it. */
 const beforeOtherTurns = '2026-10-05T00:00:30.000Z';
 
-test.each(pairRows(modelsWithSummary, exchanges))(
+test.each([
+  ...pairRows(modelsWithSummary, exchanges),
+  // The first exchange on the Apple model, which the pairs leave out.
+  ['apple', 1] as const,
+])(
   '%s: a stored summary of a call that received a closed answer in exchange %i',
   async (model, exchange) => {
     let marker = '';

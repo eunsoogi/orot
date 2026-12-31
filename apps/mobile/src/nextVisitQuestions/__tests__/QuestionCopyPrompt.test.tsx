@@ -38,6 +38,10 @@ describe('removalBody Korean copy variants', () => {
       `${recordsIntro}\n\n${reworded}\n\n기억 3개에도 같은 문장이 있어요. 기억에서 삭제할 수 있어요.`,
     );
 
+    expect(removalBody(true, { ...emptyQuestionCopies(), calls: 2 })).toBe(
+      `${recordsIntro}\n\n${reworded}\n\n음성 통화 자막 2개에도 같은 문장이 있어요. 대화에서 그 통화를 삭제하면 자막도 삭제돼요.`,
+    );
+
     expect(
       removalBody(false, {
         answers: [
@@ -57,7 +61,7 @@ describe('removalBody Korean copy variants', () => {
         reviewIntro,
         reworded,
         '보고서 2개와 기억 4개에도 같은 문장이 있어요. 기록과 기억에서 삭제할 수 있어요.',
-        '음성 통화 자막 1개에도 같은 문장이 있어요. 통화 자막은 아직 따로 삭제할 수 없어요.',
+        '음성 통화 자막 1개에도 같은 문장이 있어요. 대화에서 그 통화를 삭제하면 자막도 삭제돼요.',
         '이 질문의 문장이 그대로 들어 있는 답변이 1개 있어요. 함께 삭제할 답변을 선택할 수 있어요.',
       ].join('\n\n'),
     );
@@ -82,7 +86,7 @@ describe('QuestionCopyPrompt interaction, accessibility, and theme', () => {
     ],
     reports: 1,
     memories: 0,
-    calls: 0,
+    calls: 2,
   };
 
   test('starts with nothing preselected, toggles checkbox accessibility state, and updates confirm label', async () => {
@@ -97,6 +101,12 @@ describe('QuestionCopyPrompt interaction, accessibility, and theme', () => {
         finish={finish}
       />,
     );
+
+    expect(
+      screen.getByText(
+        /음성 통화 자막 2개에도 같은 문장이 있어요. 대화에서 그 통화를 삭제하면 자막도 삭제돼요./,
+      ),
+    ).toBeTruthy();
 
     const opt1 = screen.getByTestId('question-copy-option-ans-1');
     const opt2 = screen.getByTestId('question-copy-option-ans-2');
@@ -133,6 +143,7 @@ describe('QuestionCopyPrompt interaction, accessibility, and theme', () => {
     const choice = finish.mock.calls[0][0];
     expect([...choice.selected]).toEqual(['ans-1']);
     expect(choice.skipped).toBe(0);
+    expect(choice.notice.calls).toBe(2);
   });
 
   test('uses dark-mode compatible palette tokens and keeps Dynamic Type enabled', () => {

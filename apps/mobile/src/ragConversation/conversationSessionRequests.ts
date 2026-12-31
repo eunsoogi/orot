@@ -2,7 +2,7 @@ import { endedOnItsOwn, type ReturnedInput } from './conversationReturnedInput';
 import { beginWarmDispatchTurn as beginTurn } from './conversationWarmDispatchReservation';
 import { hasShownUnsavedAnswer } from './conversationShownAnswerExpiry';
 import { reportFenceFailure } from './hasUncommittedTurn';
-import { finishConversationLiveRequest } from './finishConversationLiveRequest';
+import * as finish from './finishConversationLiveRequest';
 import { liveConversationObservers } from './conversationLiveObservers';
 import { createConversationFileTurnRetention as createFileTurn } from './conversationFileTurnRetention';
 import { createConversationSteeringOwner } from './conversationSteeringOwner';
@@ -34,9 +34,10 @@ export function createConversationSessionRequests(
   photo?: Parameters<typeof startRetainedRequest>[0]['photo'],
   cold?: S.ConversationSessionOptions['coldResume'],
   activeSelection?: (id: number) => number | undefined,
+  retryFailedHistory?: (id: number) => Promise<void>,
 ) {
   const steering = createConversationSteeringOwner(find, update);
-  const app = { execution, activeSelection, find, update };
+  const app = { execution, activeSelection, find, update, retryFailedHistory };
   let messageId = 0;
   const saveRecovery = createConversationRequestSaveRecovery(update, find);
   const controllers = new Map<number, AbortController>();
@@ -81,9 +82,7 @@ export function createConversationSessionRequests(
     async send(
       id: number,
       onSend: S.ConversationSender,
-      explicitQuestion?: Parameters<
-        typeof requestStart.prepareConversationRequest
-      >[2],
+      explicitQuestion?: requestStart.TurnPrompt,
       hasPhoto = false,
       onOwner?: (cancel: () => boolean) => void,
       visitRetryOf?: number,
@@ -112,6 +111,7 @@ export function createConversationSessionRequests(
           cancel,
           returnedInput,
         });
+      let ended = false;
       let activity: turnActivity.ConversationTurnActivity | undefined;
       let retained: Awaited<ReturnType<typeof beginTurn>>;
       let preview: ReturnType<typeof requestPreview> | undefined;
@@ -174,6 +174,7 @@ export function createConversationSessionRequests(
         )
           return;
         if (!acceptMedia(outcome, id, cancel)) return;
+        ended = finish.hasTerminalOutcome(outcome);
         lifetime.outcome(controller, outcome);
         if (outcome.status === 'failure' || outcome.status === 'unavailable') {
           const failure =
@@ -211,8 +212,9 @@ export function createConversationSessionRequests(
             : undefined;
         if (current()) fail('unavailable', undefined, undefined, interrupted);
       } finally {
-        await finishConversationLiveRequest(ownership, {
+        await finish.finishConversationLiveRequest(ownership, {
           id,
+          ended,
           controller,
           current,
           request,
