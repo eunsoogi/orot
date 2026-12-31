@@ -15,7 +15,6 @@ import {
   photosUnusable,
   selectAgain,
 } from '../testSupport/retainedDietDayPhotos';
-import { pairRows } from '../../../test-support/pairRows';
 
 jest.mock('../AppConversationScene', () => ({ isAppAiRoute: () => false }));
 jest.mock('../../storage/nativeProtectedData');
@@ -47,11 +46,8 @@ async function refused(flow: 'classification' | 'album') {
   return { ...f, view };
 }
 
-const flows = ['classification', 'album'] as const;
-
-test.each(flows)(
-  'a refused %s review keeps its photos through interruptions and opens from its action',
-  async flow => {
+describe.each(['classification', 'album'] as const)('%s', flow => {
+  test('a refused review keeps its photos through interruptions and opens from its action', async () => {
     const f = await refused(flow);
     try {
       expect(f.session.getState().review).toBeNull();
@@ -76,47 +72,40 @@ test.each(flows)(
       await f.view.unmount();
       f.close();
     }
-  },
-);
+  });
 
-test.each([
-  ...pairRows(['tab', 'screen', 'date'] as const, flows),
-  // Only an album review asks the tab's own visit whether it was left.
-  ['tab', 'album'] as const,
-])(
-  'leaving by %s discards the kept %s photos once and removes the action',
-  async (exit, flow) => {
-    const f = await refused(flow);
-    try {
-      if (exit === 'tab') await f.view.rerender(f.root('settings'));
-      if (exit === 'screen')
-        await act(async () => {
-          f.controller.push('settings-diet');
-        });
-      if (exit === 'date')
-        await act(async () => f.session.update({ date: '2026-12-08' }));
-      await waitFor(() =>
-        expect(f.native.discardPhotos).toHaveBeenCalledTimes(1),
-      );
-      expect(
-        [...jest.mocked(f.native.discardPhotos).mock.calls[0]![0]].sort(),
-      ).toEqual([...f.stored].sort());
-      if (exit === 'tab') await f.view.rerender(f.root('diet'));
-      expect(screen.queryByText(message)).toBeNull();
-      expect(screen.queryByText(action)).toBeNull();
-      expect(screen.queryByText(photosUnusable)).toBeNull();
-      expect(f.actions.push).toHaveBeenCalledTimes(1);
-    } finally {
-      await f.view.unmount();
-      f.close();
-    }
-    expect(f.native.discardPhotos).toHaveBeenCalledTimes(1);
-  },
-);
+  test.each(['tab', 'screen', 'date'] as const)(
+    'leaving by %s discards the kept photos once and removes the action',
+    async exit => {
+      const f = await refused(flow);
+      try {
+        if (exit === 'tab') await f.view.rerender(f.root('settings'));
+        if (exit === 'screen')
+          await act(async () => {
+            f.controller.push('settings-diet');
+          });
+        if (exit === 'date')
+          await act(async () => f.session.update({ date: '2026-12-08' }));
+        await waitFor(() =>
+          expect(f.native.discardPhotos).toHaveBeenCalledTimes(1),
+        );
+        expect(
+          [...jest.mocked(f.native.discardPhotos).mock.calls[0]![0]].sort(),
+        ).toEqual([...f.stored].sort());
+        if (exit === 'tab') await f.view.rerender(f.root('diet'));
+        expect(screen.queryByText(message)).toBeNull();
+        expect(screen.queryByText(action)).toBeNull();
+        expect(screen.queryByText(photosUnusable)).toBeNull();
+        expect(f.actions.push).toHaveBeenCalledTimes(1);
+      } finally {
+        await f.view.unmount();
+        f.close();
+      }
+      expect(f.native.discardPhotos).toHaveBeenCalledTimes(1);
+    },
+  );
 
-test.each(flows)(
-  'cleared data says that the kept %s photos cannot be used',
-  async flow => {
+  test('cleared data says that the kept photos cannot be used', async () => {
     const f = await refused(flow);
     try {
       await act(async () => notifyLocalDataCleared());
@@ -129,8 +118,8 @@ test.each(flows)(
       await f.view.unmount();
       f.close();
     }
-  },
-);
+  });
+});
 
 test.each(['local data', 'repository'] as const)(
   'losing the %s before the first photo is stored says nothing about prepared photos',

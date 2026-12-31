@@ -84,18 +84,36 @@ const shownAsSaved = async (f: Fixture) => {
   ).toBeNull();
 };
 
-test('after an edit of the cited record, At a Glance shows the saved question as saved', () =>
-  renderAfterHealthKitChange(
-    f =>
-      commitHealthKitChanges(f.records, async writer => {
-        await writer.put('health_observation', {
-          ...f.observation,
-          value: { kind: 'quantity', amount: 91, unit: 'count/min' },
-        });
-        return 0;
-      }).then(() => undefined),
-    shownAsSaved,
-  ));
+test.each([
+  ['an addition inside the cited period', 'synthetic-in-period-addition'],
+  ['an edit of the cited record', undefined],
+] as const)(
+  'after %s, At a Glance shows the saved question as saved',
+  (_label, addedId) =>
+    renderAfterHealthKitChange(
+      f =>
+        commitHealthKitChanges(f.records, async writer => {
+          await writer.put(
+            'health_observation',
+            addedId
+              ? {
+                  ...f.observation,
+                  id: addedId,
+                  effectiveAt: '2026-10-02T01:00:00Z',
+                }
+              : {
+                  ...f.observation,
+                  value: { kind: 'quantity', amount: 91, unit: 'count/min' },
+                },
+          );
+          return 0;
+        }).then(() => undefined),
+      shownAsSaved,
+    ),
+);
+
+test('an unchanged saved list keeps informational provenance off At a Glance', () =>
+  renderAfterHealthKitChange(async () => {}, shownAsSaved));
 
 test('a changed period after an unrelated deletion still shows the saved question', () =>
   renderAfterHealthKitChange(async f => {

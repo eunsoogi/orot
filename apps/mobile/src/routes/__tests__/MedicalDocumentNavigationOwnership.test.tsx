@@ -94,8 +94,10 @@ async function pressShortRail(id: string, order: number) {
 test.each([
   ['left', 330, 2],
   ['right', 330, 2],
+  ['left', 265, 1],
   ['right', 265, 1],
   ['left', 200, 0],
+  ['right', 200, 0],
 ] as const)(
   'keeps one staged review decision with the measured %s rail (%ip, capacity %i)',
   async (side, height, capacity) => {

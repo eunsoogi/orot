@@ -18,10 +18,18 @@ const earlier = observationAt('2034-12-31T10:00:00.000Z');
 const todays = observationAt('2035-01-01T10:00:00.000Z');
 const later = observationAt('2035-01-01T11:00:00.000Z');
 
-test.each([
-  ['records of other days', 'tab return', [earlier]],
-  ['no record at all', 'first new record', []],
-] as const)(
+test.each(
+  (
+    [
+      ['records of other days', [earlier]],
+      ['no record at all', []],
+    ] as const
+  ).flatMap(([name, rows]) =>
+    (['tab return', 'first new record'] as const).map(
+      transition => [name, transition, rows] as const,
+    ),
+  ),
+)(
   'analyzing a saved summary again with %s left preserves its notice through %s',
   async (_name, transition, left) => {
     const f = await dailyDayChangeFixture({

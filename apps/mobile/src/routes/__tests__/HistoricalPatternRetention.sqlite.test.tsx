@@ -61,6 +61,8 @@ const same = {
 
 test.each([
   ['recent', false, false],
+  ['catalog', false, false],
+  ['recent', true, false],
   ['catalog', true, false],
   ['recent', false, true],
   ['catalog', true, true],

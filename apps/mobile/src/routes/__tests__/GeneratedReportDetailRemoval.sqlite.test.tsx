@@ -27,7 +27,6 @@ import {
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
-import { pairRows } from '../../../test-support/pairRows';
 
 jest.mock('../../ragConversation/conversationExecutionNative', () =>
   require('../../../test-support/conversationExecutionNativeMock').conversationExecutionNativeMock(),
@@ -54,15 +53,10 @@ describe.each(['Summary', 'Possibility', 'Pattern'])('%s', kind => {
   const outcomes = ['commit', 'retire', 'lock', 'foreign', 'stale'];
   if (kind === 'Pattern') outcomes.push('append');
   test.each([
-    // Every outcome once per kind; Possibility starts from the other list.
-    ...pairRows(
-      kind === 'Possibility'
-        ? (['catalog', 'recent'] as const)
-        : (['recent', 'catalog'] as const),
-      outcomes,
-    ),
-    // The only report in the catalog is deleted, so its list becomes empty.
-    ...(kind === 'Summary' ? ([['catalog', 'commit']] as const) : []),
+    ...outcomes.flatMap(outcome => [
+      ['catalog', outcome] as const,
+      ['recent', outcome] as const,
+    ]),
     ...(kind === 'Possibility'
       ? ([
           ['recent', 'linked'],

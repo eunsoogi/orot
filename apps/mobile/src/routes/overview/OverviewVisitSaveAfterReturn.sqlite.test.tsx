@@ -146,51 +146,55 @@ const saved = async (texts: readonly string[]) => {
   expect(await screen.findByText(t('nextVisit.review.saved'))).toBeVisible();
 };
 
-test('left before the questions were made, the save works', () =>
-  scene(async f => {
-    await leaveAndReturn(f, false);
-    await pressCreate();
-    await fireEvent.press(await screen.findByTestId('inline-visit-select-0'));
-    await save();
-    await saved([first!.questionText]);
-  }));
+describe.each([false, true])('left, with the phone locked: %s', locked => {
+  test('before the questions were made, the save works', () =>
+    scene(async f => {
+      await leaveAndReturn(f, locked);
+      await pressCreate();
+      await fireEvent.press(await screen.findByTestId('inline-visit-select-0'));
+      await save();
+      await saved([first!.questionText]);
+    }));
 
-test('left and locked while the questions were made, the save works', () =>
-  scene(async f => {
-    let finish = () => {};
-    const answer = f.prepare.getMockImplementation()!;
-    f.prepare.mockImplementation(async (...input) => {
-      await new Promise<void>(resolve => {
-        finish = resolve;
+  test('while the questions were made, the save works', () =>
+    scene(async f => {
+      let finish = () => {};
+      const answer = f.prepare.getMockImplementation()!;
+      f.prepare.mockImplementation(async (...input) => {
+        await new Promise<void>(resolve => {
+          finish = resolve;
+        });
+        return answer(...input);
       });
-      return answer(...input);
-    });
-    await pressCreate();
-    await waitFor(() => expect(f.prepare).toHaveBeenCalledTimes(1));
-    await leaveAndReturn(f, true);
-    await act(async () => finish());
-    if (!screen.queryByTestId('inline-visit-select-0')) await pressCreate();
-    await fireEvent.press(await screen.findByTestId('inline-visit-select-0'));
-    await save();
-    await saved([first!.questionText]);
-  }));
+      await pressCreate();
+      await waitFor(() => expect(f.prepare).toHaveBeenCalledTimes(1));
+      await leaveAndReturn(f, locked);
+      await act(async () => finish());
+      if (!screen.queryByTestId('inline-visit-select-0')) await pressCreate();
+      await fireEvent.press(await screen.findByTestId('inline-visit-select-0'));
+      await save();
+      await saved([first!.questionText]);
+    }));
 
-test('left and locked after the draft appeared, the same draft is saved', () =>
-  scene(async f => {
-    await pressCreate();
-    await fireEvent.press(await screen.findByTestId('inline-visit-select-0'));
-    await fireEvent.press(screen.getByTestId('next-visit-question-details-0'));
-    await fireEvent.changeText(
-      await screen.findByTestId('next-visit-question-text-0'),
-      edited,
-    );
-    const shown = JSON.stringify(screen.toJSON());
-    await leaveAndReturn(f, true);
-    expect(JSON.stringify(screen.toJSON())).toBe(shown);
-    expect(await stored()).toEqual([]);
-    await save();
-    await saved([edited]);
-  }));
+  test('after the draft appeared, the same draft is saved', () =>
+    scene(async f => {
+      await pressCreate();
+      await fireEvent.press(await screen.findByTestId('inline-visit-select-0'));
+      await fireEvent.press(
+        screen.getByTestId('next-visit-question-details-0'),
+      );
+      await fireEvent.changeText(
+        await screen.findByTestId('next-visit-question-text-0'),
+        edited,
+      );
+      const shown = JSON.stringify(screen.toJSON());
+      await leaveAndReturn(f, locked);
+      expect(JSON.stringify(screen.toJSON())).toBe(shown);
+      expect(await stored()).toEqual([]);
+      await save();
+      await saved([edited]);
+    }));
+});
 
 test('a save on a locked phone stores and reads nothing, and the next one stores each question once', () =>
   scene(async f => {
