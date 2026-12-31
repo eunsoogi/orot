@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { t } from '../../i18n';
 import { withScopedConversationPresentation } from '../../ragConversation/scopedConversationRetention';
 import type { Appointment } from '@orot/domain';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
@@ -92,6 +91,7 @@ export function useOverviewVisitAction({
     let cause: string | undefined = getRagConversationFailureCopy(
       'visit_no_appointment',
     );
+    let answered = false;
     const outcome = captureOverviewVisitFailure(store, session.id);
     const acceptedCurrent = () => settlement?.current() ?? owned(appointment);
     try {
@@ -105,7 +105,6 @@ export function useOverviewVisitAction({
       if (snapshot.activeId !== session.id) return;
       const observed: {
         scope?: TerminalScope;
-        answered?: boolean;
       } = {};
       await startOverviewVisitQuestions({
         store,
@@ -119,7 +118,7 @@ export function useOverviewVisitAction({
             () => prepare(...args),
           );
           cause = visitOutcomeCopy(result);
-          observed.answered = result.status === 'answer';
+          answered = result.status === 'answer';
           observed.scope =
             result.status === 'no_evidence'
               ? (result.visitEmptyScope ?? 'generic')
@@ -148,13 +147,17 @@ export function useOverviewVisitAction({
         if (acceptedCurrent())
           setTerminalResult({ appointment, scope: observed.scope });
       } else {
-        if (observed.answered)
-          cause = t('overview.widget.visit.answerUnverified');
         const verified = await settlement?.settle();
-        if (!verified && acceptedCurrent()) fail(cause, outcome);
+        if (!verified && acceptedCurrent()) {
+          // The recheck of an answer names no cause; only the card tells it.
+          if (answered) failed();
+          else fail(cause, outcome);
+        }
       }
     } catch {
-      if (acceptedCurrent()) fail(cause, outcome);
+      if (!acceptedCurrent()) return;
+      if (answered) failed();
+      else fail(cause, outcome);
     } finally {
       settlement?.close();
       starting.current = false;

@@ -76,7 +76,7 @@ describe.each(visitModelKinds)('%s', model => {
           expectInConversation(store, f.question.questionText);
           await visitCard.generated(generated);
           expect(screen.getByText(f.question.questionText)).toBeVisible();
-          expect(screen.queryByRole('alert')).toBeNull();
+          expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
           await expectVisitAfterRestart(scene, {
             home: [f.question.questionText],
             conversation: [generated],
@@ -109,7 +109,7 @@ describe.each(visitModelKinds)('%s', model => {
           if (savedQuestion) await expectSavedEvidenceChanged(f);
         },
         async afterCreate({ f }) {
-          await visitCard.failedGeneration(savedQuestion, 'answerUnverified');
+          await visitCard.failedGeneration(savedQuestion);
           expect(screen.queryByText(generated)).toBeNull();
           expect(await f.records.list('visit_question')).toEqual(before);
         },
