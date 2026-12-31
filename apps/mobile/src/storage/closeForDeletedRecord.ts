@@ -2,7 +2,10 @@ import type { VisitQuestionCreate } from '@orot/domain';
 import type { SqlExecutor } from '@orot/storage';
 import type { AnswerReads } from '../aiFeatures/integration/answerReads';
 import type { ConversationArtifact } from './conversationArtifactCodec';
-import { citingReportStatements } from './conversationSourceWithdrawals';
+import {
+  citingReportStatements,
+  savedAnswer,
+} from './conversationSourceWithdrawals';
 import { recordGone, tablesIn } from './deletableRecords';
 import { hasPeriodRecordMarks, periodRecordMarks } from './periodRecordOwners';
 import { readRecordsDeleted } from './readRecordsDeleted';
@@ -31,6 +34,7 @@ export async function closeSavedAnswer(
   tx: SqlExecutor,
   { id, sources }: ConversationArtifact,
 ) {
+  if (!sources.length) return;
   const periods = sources.flatMap(source =>
     'kind' in source && source.kind === 'health_context_period' ? [source] : [],
   );
@@ -39,11 +43,12 @@ export async function closeSavedAnswer(
       'generated_conversation',
       'deleted:generated_conversation',
     ]);
+  // These statements remove an answer that did not finish. That one stays.
   const { rows } = await tx.execute(
     `SELECT kind, id FROM (SELECT record_kind AS kind, record_id AS id
-      FROM conversation_artifact_sources WHERE artifact_id = ?) read
+      FROM conversation_artifact_sources WHERE artifact_id = ?1) read
       WHERE kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research')
-        AND ${recordGone(await tablesIn(tx))}`,
+        AND ${savedAnswer('?1')} AND ${recordGone(await tablesIn(tx))}`,
     [id],
   );
   if (!rows.length) return;

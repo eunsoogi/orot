@@ -84,7 +84,10 @@ test('reloads an exact cited identity without ranking the record library again',
     },
     () => syntheticContextModule(context),
   );
-  expect(context.loadCitedSource).toHaveBeenCalledWith(reviewedCitation);
+  expect(context.loadCitedSource).toHaveBeenCalledWith(
+    reviewedCitation,
+    undefined,
+  );
   expect(context.searchEvidence).not.toHaveBeenCalled();
   expect(context.saveReviewedQuestions).toHaveBeenCalledTimes(1);
 });
