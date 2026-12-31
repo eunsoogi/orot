@@ -1,5 +1,4 @@
 import '../../../test-support/mocks/conversationExecution';
-import { rowsOf } from '../../../test-support/rowsOf';
 import { localQueryTimestampKey } from '@orot/storage';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { createResearchArtifactStorage } from '../../storage/researchArtifactStorage';
@@ -147,20 +146,18 @@ describe.each(routeNames)('%s', route => {
     ['', false],
     [' after its Daily Summary was made again', true],
   ] as const)('a turn%s', (_when, again) => {
-    test.each(rowsOf(routeNames, route, cases))(
-      'the summary goes when %s',
-      (_name, rest, close) =>
-        withCarriedSummary(routes[route], async f => {
-          await summaryOfBuilt(f, rest, again);
-          await close(f);
-          // In the step of the change, before anything reads the summary.
-          expect(await kept(f)).toBe(0);
-          expect(f.inFile('Zaubernuss')).toBe(false);
-          await f.visitQuestions('next', later(20));
-          await settle();
-          expect(f.requests.at(-1)).toBeDefined();
-          expect(JSON.stringify(f.requests.at(-1))).not.toContain('Zaubernuss');
-        }),
+    test.each(cases)('the summary goes when %s', (_name, rest, close) =>
+      withCarriedSummary(routes[route], async f => {
+        await summaryOfBuilt(f, rest, again);
+        await close(f);
+        // In the step of the change, before anything reads the summary.
+        expect(await kept(f)).toBe(0);
+        expect(f.inFile('Zaubernuss')).toBe(false);
+        await f.visitQuestions('next', later(20));
+        await settle();
+        expect(f.requests.at(-1)).toBeDefined();
+        expect(JSON.stringify(f.requests.at(-1))).not.toContain('Zaubernuss');
+      }),
     );
   });
 

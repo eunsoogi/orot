@@ -1,4 +1,3 @@
-import { pairRows } from '../../../../test-support/pairRows';
 import { createHealthContextReader } from '../reader';
 import { readHealthContextTopics } from '../topicReader';
 import {
@@ -27,10 +26,13 @@ const damage = [
   ),
 ];
 
-describe('reads after a partial restore', () => {
-  test.each(pairRows(damage, ['single', 'shared'] as const))(
-    'fall back to raw rows and recover after a refill: %s (%s topic reads)',
-    async (statement, path) => {
+describe.each([
+  ['single topic reads', 'single'],
+  ['one shared topic read', 'shared'],
+] as const)('%s after a partial restore', (_, path) => {
+  test.each(damage)(
+    'fall back to raw rows and recover after a refill: %s',
+    async statement => {
       const f = await heartActivityFixture();
       try {
         const read = createHealthContextReader(f.database);

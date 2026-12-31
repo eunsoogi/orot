@@ -1,6 +1,5 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/localAndMemoryStorage';
-import { pairRows } from '../../../../test-support/pairRows';
 import {
   deleteMemory,
   launch,
@@ -32,10 +31,9 @@ const saveAgain = async (s: ReviewMemoryScene) => s.save(await s.reopen());
 const kinds = Object.keys(citedMemories) as CitedMemory[];
 const steps = { 'an upgrade': upgrade, 'another save': saveAgain };
 test.each(
-  pairRows(
-    Object.entries(steps),
-    kinds.flatMap(kind => links.map(link => [kind, link] as const)),
-  ).map(([[name, step], [kind, link]]) => [name, kind, link, step] as const),
+  Object.entries(steps).flatMap(([name, step]) =>
+    kinds.flatMap(kind => links.map(link => [name, kind, link, step] as const)),
+  ),
 )(
   'after %s, a question over %s, named %s, stays with AI',
   (_name, kind, link, step) =>

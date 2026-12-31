@@ -1,7 +1,6 @@
 import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
-import { rowsOf } from '../../../test-support/rowsOf';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import {
@@ -33,23 +32,16 @@ jest.mock('../../agent/execution/settingsConsentOwner', () => ({
   resolveSettingsConsentTarget: jest.fn(),
 }));
 
-const otherModes = [
-  'far',
-  'revoked',
-  'denied',
-  'invalid',
-  'late-owner',
-  'stopped',
-] as const;
-const sharedLanes = ['pcc', 'api-0', 'api-1'] as const;
-
-// Every lane saves. The plan sends pages through its own bridge, so it runs
-// every mode; the other lanes share one path and split the modes.
-describe.each([...sharedLanes, 'plan'] as const)('%s', lane => {
+describe.each(['pcc', 'plan', 'api-0', 'api-1'] as const)('%s', lane => {
   test.each([
-    'save' as const,
-    ...(lane === 'plan' ? otherModes : rowsOf(sharedLanes, lane, otherModes)),
-  ])(
+    'save',
+    'far',
+    'revoked',
+    'denied',
+    'invalid',
+    'late-owner',
+    'stopped',
+  ] as const)(
     'mounted long remote review preserves exact separate authorization and %s',
     async mode => {
       const fixtureRun = await harness(

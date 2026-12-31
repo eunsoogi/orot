@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import {
   away,
   connected,
@@ -34,14 +33,11 @@ const endings: Record<string, Step> = {
     await call.rerender();
   },
 };
-const rows = [
-  ...pairRows(
-    Object.keys(endings),
-    away.flatMap(phase => [true, false].map(isMuted => ({ phase, isMuted }))),
-  ).map(([name, row]) => ({ name, ...row })),
-  // Only this row shows that the end of the system call reaches a muted call.
-  { name: 'its system call is gone', phase: 'background', isMuted: true },
-] as const;
+const rows = Object.keys(endings).flatMap(name =>
+  away.flatMap(phase =>
+    [true, false].map(isMuted => ({ name, phase, isMuted })),
+  ),
+);
 
 test.each(rows)(
   'a call that ends while the app is $phase: $name, muted $isMuted',

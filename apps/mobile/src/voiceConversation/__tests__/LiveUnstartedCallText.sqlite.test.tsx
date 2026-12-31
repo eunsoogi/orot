@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import {
   away,
   connected,
@@ -57,14 +56,16 @@ const byThePerson: Record<string, Step> = {
   'local data is cleared': () => act(async () => notifyLocalDataCleared()),
 };
 
-test.each(pairRows(Object.keys(byThePerson), [true, false]))(
-  'the call screen closes without a text: %s, muted %s',
-  (name, isMuted) =>
-    connected(isMuted, async call => {
-      await byThePerson[name]!(call);
-      await call.rerender();
-      expect(callScreen()).toEqual(closedCall);
-    }),
+test.each(
+  Object.keys(byThePerson).flatMap(name =>
+    [true, false].map(isMuted => [name, isMuted] as const),
+  ),
+)('the call screen closes without a text: %s, muted %s', (name, isMuted) =>
+  connected(isMuted, async call => {
+    await byThePerson[name]!(call);
+    await call.rerender();
+    expect(callScreen()).toEqual(closedCall);
+  }),
 );
 
 test('a start without the consent asks for it', () =>

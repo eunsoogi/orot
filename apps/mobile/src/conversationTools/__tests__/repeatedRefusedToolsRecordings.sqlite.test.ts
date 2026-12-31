@@ -1,4 +1,3 @@
-import { pairRows } from '../../../test-support/pairRows';
 import type { ToolCall } from '@orot/model-runtime';
 import {
   chosen,
@@ -42,8 +41,8 @@ afterEach(() => jest.restoreAllMocks());
 
 const plan = [{ kind: 'plan', speaker: 'unknown' }];
 const found = () => candidates('Synthetic').text;
-const files = pairRows(endlessInputs, fileTurnModels).map(
-  ([[input, calls], kind]) => [input, kind, calls] as const,
+const files = endlessInputs.flatMap(([input, calls]) =>
+  fileTurnModels.map(kind => [input, kind, calls] as const),
 );
 
 /** Another record's read, with arguments every adapter accepts. */

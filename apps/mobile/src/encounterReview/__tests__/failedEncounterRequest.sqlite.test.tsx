@@ -2,7 +2,6 @@ import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../testSupport/mockReviewPermission';
 import '../../../test-support/mocks/conversationExecution';
-import { rowsOf } from '../../../test-support/rowsOf';
 import { screen } from '@testing-library/react-native';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
@@ -25,26 +24,16 @@ const startAndRestore = [
   ['encounter-restore', false],
 ];
 
-const failures = lengths.flatMap(count => [
-  [count, 'a failed request', requestFails] as const,
-  [count, 'an unreadable answer', unreadable] as const,
-  [
-    count,
-    'an adapter that throws',
-    () => Promise.reject(new Error('Synthetic adapter failure.')),
-  ] as const,
-]);
-
 describe.each(lanes)('a failed AI request with %s', lane => {
-  test.each([
-    ...rowsOf(lanes, lane, failures),
-    // Only a long local review holds a native receipt and a revision lease.
-    ...(lane === 'local'
-      ? ([[9, 'a failed request', requestFails]] as const)
-      : []),
-  ])(
-    '%i segments: %s has its own text and one press starts again',
-    async (count, _, reply) => {
+  describe.each(lengths)('%i segments', count => {
+    test.each([
+      ['a failed request', requestFails],
+      ['an unreadable answer', unreadable],
+      [
+        'an adapter that throws',
+        () => Promise.reject(new Error('Synthetic adapter failure.')),
+      ],
+    ])('%s has its own text and one press starts again', async (_, reply) => {
       const panel = await openReviewPanel(lane, count);
       const saveSelection = jest.spyOn(providerSelectionStore, 'save');
       try {
@@ -75,8 +64,8 @@ describe.each(lanes)('a failed AI request with %s', lane => {
       } finally {
         await panel.close();
       }
-    },
-  );
+    });
+  });
 
   test('a failed second page shows no candidate of the first page', async () => {
     const panel = await openReviewPanel(lane, 17);

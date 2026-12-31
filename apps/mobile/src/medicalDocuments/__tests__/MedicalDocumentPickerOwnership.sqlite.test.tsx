@@ -1,6 +1,5 @@
 import '../../../test-support/mocks/localAndMemoryStorage';
 import '../../../test-support/mocks/navigationLeaveRegistration';
-import { pairRows } from '../../../test-support/pairRows';
 import { act, renderHook } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
@@ -33,11 +32,9 @@ const scenarios = [
   'settled retired save',
   'failed late cleanup',
 ] as const;
-const cases = [
-  ...pairRows(sources, scenarios),
-  // Only a saved document shows the title of its source.
-  ['files', 'successful save'],
-] as const;
+const cases = sources.flatMap(source =>
+  scenarios.map(scenario => [source, scenario] as const),
+);
 
 test.each(cases)(
   '%s keeps medical import inside its owner (%s)',

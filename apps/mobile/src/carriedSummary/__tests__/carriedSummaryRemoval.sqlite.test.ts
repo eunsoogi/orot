@@ -1,5 +1,4 @@
 import '../../../test-support/mocks/conversationExecution';
-import { rowsOf } from '../../../test-support/rowsOf';
 import { sweepLocalData } from '../../../../../packages/storage/src/localDataSweep';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { syntheticCall } from '../testSupport/syntheticCall';
@@ -121,25 +120,23 @@ const cases: readonly [string, Step, Step][] = [
 ];
 
 describe.each(routeNames)('%s', route => {
-  test.each(rowsOf(routeNames, route, cases))(
-    'the summary goes when %s',
-    (_name, make, remove) =>
-      withCarriedSummary(routes[route], async f => {
-        f.respond(() => summaryAnswer(text));
-        await make(f);
-        await settle();
-        expect(await f.summary()).toEqual([text]);
-        expect(f.inFile('Zaubernuss')).toBe(true);
-        await remove(f);
-        const { rows } = await f.database.execute(
-          "SELECT count(*) AS n FROM carried_summary WHERE trim(body) <> ''",
-        );
-        expect(rows[0]!.n).toBe(0);
-        expect(await f.summary()).toBeUndefined();
-        // The app vacuums the file after deleting all data (finishLocalDataClear).
-        if (_name === 'all data is deleted') await f.database.execute('VACUUM');
-        expect(f.inFile('Zaubernuss')).toBe(false);
-      }),
+  test.each(cases)('the summary goes when %s', (_name, make, remove) =>
+    withCarriedSummary(routes[route], async f => {
+      f.respond(() => summaryAnswer(text));
+      await make(f);
+      await settle();
+      expect(await f.summary()).toEqual([text]);
+      expect(f.inFile('Zaubernuss')).toBe(true);
+      await remove(f);
+      const { rows } = await f.database.execute(
+        "SELECT count(*) AS n FROM carried_summary WHERE trim(body) <> ''",
+      );
+      expect(rows[0]!.n).toBe(0);
+      expect(await f.summary()).toBeUndefined();
+      // The app vacuums the file after deleting all data (finishLocalDataClear).
+      if (_name === 'all data is deleted') await f.database.execute('VACUUM');
+      expect(f.inFile('Zaubernuss')).toBe(false);
+    }),
   );
 
   test('making a report again writes the summary again and does not remove it', () =>

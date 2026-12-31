@@ -2,7 +2,6 @@ import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../testSupport/mockReviewPermission';
 import '../../../test-support/mocks/conversationExecution';
-import { rowsOf } from '../../../test-support/rowsOf';
 import * as conflicts from '../../agent/encounter/conflicts';
 import * as sessions from '../../agent/encounter/reviewSession';
 import { createCredentialMutationOwner } from '../../agent/execution/credentialMutation';
@@ -98,41 +97,38 @@ const checkpoints = async () =>
       )
   ).rows.length;
 
-const losses = remoteLanes.flatMap(lane =>
-  (
-    [
-      ['selection', 'permission'],
-      ['permission', 'selection'],
-      ['selection', 'credential'],
-      ['credential', 'selection'],
-    ] as const
-  ).map(changes => [lane, ...changes] as const),
-);
-
 describe.each(names)('a short search, %s', step => {
-  test.each(rowsOf(names, step, losses))(
-    '%s: a changed %s and %s drop the answer',
-    async (lane, ...changes) => {
-      const panel = await openReviewPanel(lane, 8);
-      try {
-        await startAndLose(panel, step, changes);
-        expectStatus('unavailable');
-        expect(buttons().map(([id]) => id)).not.toContain('encounter-save');
-        expect(await checkpoints()).toBe(0);
+  test.each(
+    remoteLanes.flatMap(lane =>
+      (
+        [
+          ['selection', 'permission'],
+          ['permission', 'selection'],
+          ['selection', 'credential'],
+          ['credential', 'selection'],
+        ] as const
+      ).map(changes => [lane, ...changes] as const),
+    ),
+  )('%s: a changed %s and %s drop the answer', async (lane, ...changes) => {
+    const panel = await openReviewPanel(lane, 8);
+    try {
+      await startAndLose(panel, step, changes);
+      expectStatus('unavailable');
+      expect(buttons().map(([id]) => id)).not.toContain('encounter-save');
+      expect(await checkpoints()).toBe(0);
 
-        await panel.reopen();
-        expectStatus('unavailable');
-        expect(buttons().map(([id]) => id)).not.toContain('encounter-save');
-        expect(panel.sends()).toBe(1);
-        expect(await fixture.rows()).toEqual([]);
-      } finally {
-        await panel.close();
-      }
-    },
-  );
+      await panel.reopen();
+      expectStatus('unavailable');
+      expect(buttons().map(([id]) => id)).not.toContain('encounter-save');
+      expect(panel.sends()).toBe(1);
+      expect(await fixture.rows()).toEqual([]);
+    } finally {
+      await panel.close();
+    }
+  });
 
   // What a changed selection alone does is #4546 and stays as it is.
-  test.each(rowsOf(names, step, remoteLanes))(
+  test.each(remoteLanes)(
     '%s: a changed selection alone keeps the candidates',
     async lane => {
       const panel = await openReviewPanel(lane, 8);

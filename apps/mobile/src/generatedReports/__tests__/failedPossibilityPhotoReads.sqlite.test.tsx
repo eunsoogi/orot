@@ -1,5 +1,4 @@
 import '../../../test-support/mocks/safeArea';
-import { pairRows } from '../../../test-support/pairRows';
 import {
   act,
   fireEvent,
@@ -98,7 +97,11 @@ async function openDisplay(
 
 /** Non-lock SQLite attestation and archive failures on records, overview, and summary
  * possibility reports must return unavailable + retry (not missing or reject) across models. */
-test.each(pairRows(reports, ['on-device', 'cloud'] as const))(
+test.each(
+  reports.flatMap(report =>
+    (['on-device', 'cloud'] as const).map(model => [report, model] as const),
+  ),
+)(
   'a failed %s possibility report photo read shows unavailable with retry and recovers: %s',
   (report, model) =>
     withReopenableDatabase(async ({ filename, disconnect }) => {

@@ -1,4 +1,3 @@
-import { rowsOf } from '../../../test-support/rowsOf';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import {
   cleanJpeg,
@@ -49,10 +48,8 @@ async function runWith(
   return { status, requests: adapter.submitted().length };
 }
 
-const names = Object.keys(mealPhotoAdapters);
-const triggers = ['registration', 'manual', undefined] as const;
-describe.each(names)('%s', name => {
-  test.each(rowsOf(names, name, triggers))(
+describe.each(Object.keys(mealPhotoAdapters))('%s', name => {
+  test.each(['registration', 'manual', undefined] as const)(
     'turned off before the first request of a %s run: nothing is sent',
     async trigger => {
       expect(await runWith(name, trigger, 'before the first request')).toEqual({

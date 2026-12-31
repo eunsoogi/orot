@@ -1,5 +1,4 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
-import { rowsOf } from '../../../test-support/rowsOf';
 import { act, waitFor } from '@testing-library/react-native';
 import { mealMenuPauseFixture } from '../testSupport/mealMenuPauseFixture';
 import {
@@ -42,8 +41,7 @@ async function pausedBeforeSecond(adapter: MealPhotoAdapter, automatic = true) {
   return { ports, model, sent };
 }
 
-const names = Object.keys(mealPhotoAdapters);
-describe.each(names)('%s', name => {
+describe.each(Object.keys(mealPhotoAdapters))('%s', name => {
   test('goes on with the remaining photos after the return', async () => {
     const { sent } = await pausedBeforeSecond(mealPhotoAdapters[name]!());
     expect(sent()).toEqual([[0, 1, 2]]);
@@ -54,11 +52,10 @@ describe.each(names)('%s', name => {
   });
 
   // Photos that stay on the device have no consent to withdraw.
-  const remote = names.filter(one => !/on-device/.test(one));
-  test.each([
-    ...rowsOf(names, name, ['setting', 'model'] as const),
-    ...(remote.includes(name) ? (['consent'] as const) : []),
-  ])('sends nothing when the %s changed meanwhile', async change => {
+  const changes = ['setting', 'consent', 'model'] as const;
+  test.each(
+    changes.filter(change => change !== 'consent' || !/on-device/.test(name)),
+  )('sends nothing when the %s changed meanwhile', async change => {
     const { ports, model, sent } = await pausedBeforeSecond(
       mealPhotoAdapters[name]!(),
     );

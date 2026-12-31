@@ -1,6 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/deviceKeychain';
-import { pairRows } from '../../../test-support/pairRows';
 import type { SqlDatabase } from '@orot/storage';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { createDailyReportStorage } from '../../storage/dailyReportStorage';
@@ -189,19 +188,11 @@ describe.each(['current', 'older'] as const)('legacy Daily %s', version => {
   );
 });
 
-const families = [
+describe.each([
   ['health-summary', healthText],
   ['standalone-possibility', 'Saved possibility text'],
-] as const;
-describe.each(families)('legacy %s', (source, originalText) => {
-  const own = pairRows(families, states).filter(([[id]]) => id === source);
-  // Each family opens a report whose time is exact and refuses it once marked.
-  const rows = new Set<State>([
-    'exact',
-    'exact-marked',
-    ...own.map(([, state]) => state),
-  ]);
-  test.each([...rows])('original persisted timestamp %s', state => {
+] as const)('legacy %s', (source, originalText) => {
+  test.each(states)('original persisted timestamp %s', state => {
     const id = 'legacy-original-' + source;
     let before: Awaited<ReturnType<typeof savedBodies>>;
     let proof: Awaited<ReturnType<typeof evidence>>;

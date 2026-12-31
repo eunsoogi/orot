@@ -1,7 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/focusedNavigator';
 import '../../../test-support/mocks/ownedMemoryDatabase';
-import { pairRows } from '../../../test-support/pairRows';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { OverviewMetrics } from '../../routes/overview/OverviewMetrics';
 import { saveOverviewMetricSelection } from '../../routes/overview/metricSelection';
@@ -13,9 +12,8 @@ import { openReturnedWorkoutSync } from '../testSupport/returnedWorkoutSyncFixtu
 import { healthKit, page } from '../commonObservations/testSupport/sync';
 import { commonObservationFeatures } from '../commonObservations/types';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
-const cases = pairRows(
-  ['Records', 'Overview'] as const,
-  commonObservationFeatures,
+const cases = (['Records', 'Overview'] as const).flatMap(surface =>
+  commonObservationFeatures.map(feature => [surface, feature] as const),
 );
 
 test.each(cases)(
