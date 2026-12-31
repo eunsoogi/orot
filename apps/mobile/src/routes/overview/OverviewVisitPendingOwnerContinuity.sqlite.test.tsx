@@ -135,8 +135,9 @@ test.each([
   'session ABA',
   'local clear',
 ] as const)(
-  'retiring a pending generation by %s never publishes its unchecked turn over a settled card',
+  'a pending generation after %s is shown only while its visit and data are still there',
   async exit => {
+    const kept = exit !== 'visit ABA' && exit !== 'local clear';
     const f = await fixture();
     let selected = true;
     const listeners = new Set<() => void>();
@@ -204,11 +205,12 @@ test.each([
           f.store.invalidateAll();
         });
       }
-      expect(f.sourceValid.mock.calls.at(-1)?.[1].aborted).toBe(true);
+      expect(f.sourceValid.mock.calls.at(-1)?.[1].aborted).toBe(!kept);
       await act(async () => release(true));
       await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
-      expect(screen.queryByText(nextQuestion)).toBeNull();
-      if (exit === 'local clear')
+      if (kept) expect(await screen.findByText(nextQuestion)).toBeVisible();
+      else expect(screen.queryByText(nextQuestion)).toBeNull();
+      if (kept || exit === 'local clear')
         expect(screen.queryByText(originalQuestion)).toBeNull();
       else expect(screen.getByText(originalQuestion)).toBeVisible();
       expect(f.sourceValid).toHaveBeenCalledTimes(firstChecks + 1);
