@@ -46,6 +46,13 @@ export class SqlCipherRagFullTextSearchStore implements LocalFullTextSearchStore
 
   constructor(private readonly database: SqlDatabase) {}
 
+  /** Establish the connection-owned private TEMP policy before sibling reads. */
+  prepare(query: string): Promise<void> {
+    return buildMatchExpression(query)
+      ? this.ensureMemoryTempStore()
+      : Promise.resolve();
+  }
+
   async search(
     query: string,
     chunks: readonly EvidenceChunk[],
