@@ -214,7 +214,9 @@ export function buildIosTestRunSummary({
         selected: fullTierSelected && oauthRequired,
         status:
           fullTierSelected && oauthRequired
-            ? jobStatus(executionResults?.oauth_execution?.result)
+            ? jobStatus(
+                (executionResults?.oauth_execution ?? executionResults?.oauth_products)?.result,
+              )
             : 'not-selected',
         productsStatus:
           fullTierSelected && oauthRequired

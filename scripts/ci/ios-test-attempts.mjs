@@ -20,8 +20,7 @@ export function builtTestJobs(scope, needs, cohorts, env = process.env) {
   const producer = ({ configuration }) =>
     scope === 'full' ? `${configuration.toLowerCase()}_products` : 'products';
   const jobs = plan.map((entry) => ['Test / ' + entry.name, producer(entry)]);
-  if (scope === 'full') jobs.push(['Test / OAuth', 'oauth_products']);
-  else if (!cohorts.length) jobs.push(['Test / Selection', 'products']);
+  if (scope !== 'full' && !cohorts.length) jobs.push(['Test / Selection', 'products']);
   return jobs.flatMap(([name, job]) => {
     const artifact = needs[job]?.outputs?.artifact_name;
     return artifact ? [{ name: prefix + name, build: Number(artifactAttempt(artifact, env)) }] : [];

@@ -125,15 +125,6 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.oauth_required == 'true' }}
     uses: ./.github/workflows/ios-oauth-build.yml
-  oauth_execution:
-    name: Test
-    needs: [plan, oauth_products]
-    if: ${{ needs.plan.outputs.oauth_required == 'true' }}
-    uses: ./.github/workflows/ios-oauth-execution.yml
-    with:
-      artifact_name: ${{ needs.oauth_products.outputs.artifact_name }}
-      archive_digest: ${{ needs.oauth_products.outputs.archive_digest }}
-      manifest_digest: ${{ needs.oauth_products.outputs.manifest_digest }}
   debug_products:
     name: Build
     needs: plan
@@ -174,7 +165,6 @@ jobs:
       - plan
       - production_validation
       - oauth_products
-      - oauth_execution
       - debug_products
       - release_products
       - debug_execution
@@ -195,7 +185,6 @@ jobs:
       - plan
       - production_validation
       - oauth_products
-      - oauth_execution
       - debug_products
       - release_products
       - debug_execution
@@ -215,7 +204,7 @@ jobs:
   ios_simulator_build:
     name: Validate / Build
     needs:
-      [selection, plan, production_validation, oauth_execution, completeness, reuse_ready_evidence]
+      [selection, plan, production_validation, oauth_products, completeness, reuse_ready_evidence]
     if: ${{ always() && needs.selection.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -232,8 +221,8 @@ jobs:
           reuse_result: ${{ needs.reuse_ready_evidence.result }}
           oauth_required: ${{ needs.plan.outputs.oauth_required }}
           production_artifact: ${{ needs.production_validation.outputs.receipt_artifact }}
-          oauth_artifact: ${{ needs.oauth_execution.outputs.receipt_artifact }}
-          oauth_product_artifact: ${{ needs.oauth_execution.outputs.products_artifact }}
+          oauth_artifact: ${{ needs.oauth_products.outputs.receipt_artifact }}
+          oauth_product_artifact: ${{ needs.oauth_products.outputs.products_artifact }}
   required_statuses:
     # Keep the Full run's validation name stable for release evidence.
     name: Validate

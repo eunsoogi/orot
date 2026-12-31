@@ -43,14 +43,6 @@ jobs:
     name: Build
     needs: plan
     uses: ./.github/workflows/ios-oauth-build.yml
-  oauth_execution:
-    name: Test
-    needs: oauth_products
-    uses: ./.github/workflows/ios-oauth-execution.yml
-    with:
-      artifact_name: ${{ needs.oauth_products.outputs.artifact_name }}
-      archive_digest: ${{ needs.oauth_products.outputs.archive_digest }}
-      manifest_digest: ${{ needs.oauth_products.outputs.manifest_digest }}
   debug_products:
     name: Build
     needs: plan
@@ -107,7 +99,6 @@ jobs:
       - plan
       - production_validation
       - oauth_products
-      - oauth_execution
       - debug_products
       - release_products
       - debug_execution

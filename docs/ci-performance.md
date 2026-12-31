@@ -142,7 +142,7 @@ The first daily `Integration Test`, [52867400859](https://github.com/eunsoogi/or
 
 A rerun also repeats every job that depends on the repeated one, whatever its result was. `Test / Keychain authentication` waited for nearly all Mac jobs only to limit the Macs in use, so any rerun would have repeated it. It then waited for the plan alone and built its own app, so the run asked for five Macs at its start instead of four. Since #5107 it waits for the Release build alone and tests that product. The job records of GitHub do not name dependencies, so the script cannot check this: do not add a job to the `needs` of a test job unless the test uses its result.
 
-To check in the next daily runs: how many jobs get no Mac, whether GitHub accepts a rerun request for the copy of a job (if not, the rerun workflow fails with the status of the answer), and whether a repeated `Test / OAuth` uses the build of the earlier attempt.
+To check in the next daily runs: how many jobs get no Mac, and whether GitHub accepts a rerun request for the copy of a job (if not, the rerun workflow fails with the status of the answer). The OAuth tests are no longer a job of their own: since #5107 they are the last step of `Build / OAuth`, so a run asks for one Mac less.
 
 ## Compile time of the Mac builds (#5107)
 

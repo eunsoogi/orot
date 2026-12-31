@@ -181,7 +181,7 @@
     },
     "packages/provider-openai/ios-spike/ChatGPTOAuthSpike.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": {
       "reason": "Swift Package Manager resolution snapshot, not hand-authored source.",
-      "validation": "E2E / Build / OAuth resolves the standalone package; E2E / Validate / Build requires its separate execution receipt."
+      "validation": "E2E / Build / OAuth resolves the standalone package and runs its tests; E2E / Validate / Build requires their receipt."
     },
     "scripts/quality/Gemfile.lock": {
       "reason": "Generated Ruby gem resolution data, pinned by Bundler rather than a formatter.",

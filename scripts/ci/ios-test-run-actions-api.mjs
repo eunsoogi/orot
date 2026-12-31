@@ -98,6 +98,7 @@ export function iosWorkflowExecutionResults(
     cohorts,
     authentication: resultForName('Test / Keychain authentication'),
     oauth_products: resultForName('Build / OAuth'),
+    // Only runs from before #5107 have this job. Later ones test in the build job.
     oauth_execution: resultForName('Test / OAuth'),
     production_validation: resultForName('Build / Production'),
   };

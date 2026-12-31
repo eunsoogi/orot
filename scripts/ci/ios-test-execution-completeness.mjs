@@ -33,7 +33,6 @@ export function validateIosTestExecutionResults(
     plan: 'success',
     production_validation: 'success',
     oauth_products: oauthRequired ? 'success' : 'skipped',
-    oauth_execution: oauthRequired ? 'success' : 'skipped',
     debug_products: hasDebug ? 'success' : 'skipped',
     release_products: hasRelease ? 'success' : 'skipped',
     debug_execution: hasDebug ? 'success' : 'skipped',
@@ -51,6 +50,9 @@ export function validateIosTestExecutionResults(
         `${name} expected ${expectedResult}, received ${results[name]?.result ?? 'missing'}`,
       );
   }
+  // Build and tests share one job, so its result alone would also accept a job without the tests.
+  if (oauthRequired && !results.oauth_products.outputs?.receipt_artifact)
+    throw new Error('oauth_products passed without the receipt of its tests');
   const unexpected = Object.keys(results).filter((name) => !Object.hasOwn(expected, name));
   if (unexpected.length)
     throw new Error(`Unexpected integration job results: ${unexpected.join(', ')}`);

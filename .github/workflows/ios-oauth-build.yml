@@ -1,13 +1,14 @@
-name: OAuth build
+name: OAuth build and tests
+# The tests run on the Mac that built them. They need no Simulator and take one to two seconds, so a job of
+# their own mostly waited for a Mac (#5107).
 on:
   workflow_call:
     outputs:
-      artifact_name:
-        value: ${{ jobs.build.outputs.artifact_name }}
-      archive_digest:
-        value: ${{ jobs.build.outputs.archive_digest }}
-      manifest_digest:
-        value: ${{ jobs.build.outputs.manifest_digest }}
+      products_artifact:
+        value: ${{ jobs.build.outputs.products_artifact }}
+      # Empty unless every discovered test passed. The final check of the run requires it.
+      receipt_artifact:
+        value: ${{ jobs.build.outputs.receipt_artifact }}
 permissions: { contents: read }
 env:
   CI: 'true'
@@ -20,9 +21,8 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 20
     outputs:
-      artifact_name: ios-oauth-products-${{ github.run_id }}-${{ github.run_attempt }}
-      archive_digest: ${{ steps.products.outputs.archive_digest }}
-      manifest_digest: ${{ steps.products.outputs.manifest_digest }}
+      products_artifact: ios-oauth-products-${{ github.run_id }}-${{ github.run_attempt }}
+      receipt_artifact: ${{ steps.receipt.outcome == 'success' && format('ios-oauth-execution-{0}-{1}', github.run_id, github.run_attempt) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
@@ -65,7 +65,26 @@ jobs:
           path: artifacts/ios-oauth/products
           if-no-files-found: error
           retention-days: 7
-      - name: Preserve build diagnostics
+      - name: Verify products and execute every discovered XCTest without compilation
+        id: tests
+        env:
+          OROT_OAUTH_PRODUCT_ARTIFACT: ios-oauth-products-${{ github.run_id }}-${{ github.run_attempt }}
+          ARCHIVE_DIGEST: ${{ steps.products.outputs.archive_digest }}
+          MANIFEST_DIGEST: ${{ steps.products.outputs.manifest_digest }}
+        run: scripts/ci/run-command.sh oauth-test-execution artifacts/ios-oauth/execution.log -- node scripts/ci/oauth-test-products.mjs execute artifacts/ios-oauth/products "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST"
+      - name: Preserve the receipt of the passed tests
+        id: receipt
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ios-oauth-execution-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            artifacts/ios-oauth/execution.log
+            artifacts/ios-oauth/products/tests.log
+            artifacts/ios-oauth/products/receipt.json
+            artifacts/ios-oauth/products/manifest.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Preserve build and test diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -73,5 +92,6 @@ jobs:
           path: |
             artifacts/ios-oauth/*.log
             artifacts/ios-oauth/inventory.txt
+            artifacts/ios-oauth/products/tests.log
           if-no-files-found: warn
           retention-days: 7
