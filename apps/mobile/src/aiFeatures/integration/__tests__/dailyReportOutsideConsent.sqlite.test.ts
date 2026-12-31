@@ -1,3 +1,4 @@
+import { markSettingsOnlyExecutionConsent } from '../../../agent/execution/settingsOnlyExecutionConsent';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   InMemoryFakeLanguageModelProvider,
@@ -36,6 +37,9 @@ async function report(
   const requests: LanguageModelRequest[] = [];
   const statements: string[] = [];
   let outcome: unknown;
+  // The app takes the consent only from Settings.
+  const consent = dailyTestConsent();
+  markSettingsOnlyExecutionConsent(consent);
   await withReopenableDatabase(async ({ database }) => {
     await prepareReportDatabase(database);
     const provider = new InMemoryFakeLanguageModelProvider({
@@ -77,7 +81,7 @@ async function report(
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'synthetic-outside-consent',
       resolveSelected: async () => selectedReportProvider(provider, true),
-      consent: dailyTestConsent(),
+      consent,
     })(reportRequest());
   });
   return { outcome, requests, statements };
