@@ -8,6 +8,7 @@ import { confirmIosBootStatus, observeIosBootMigrationMarker } from './ios-test-
 import { iosTestResourceSampler } from './ios-test-resources.mjs';
 import { recordSimulatorCommand, runIosSimulatorCommand } from './ios-simulator-commands.mjs';
 import { readRuntimeMount } from './ios-simulator-runtime-mount.mjs';
+import { stopUnusedSimulatorServices } from './ios-simulator-services.mjs';
 import { verifyIosCleanupInventory } from './ios-test-cleanup-evidence.mjs';
 import {
   iosPreparationFailure,
@@ -16,6 +17,9 @@ import {
 } from './ios-test-preparation-diagnostics.mjs';
 
 export { runIosSimulatorCommand };
+const hostedRunner =
+  process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted';
+
 function simctl(...args) {
   return runIosSimulatorCommand(args).trim();
 }
@@ -31,6 +35,8 @@ async function bootOwnedSimulator(owner, profile, ownerPath) {
   let failure;
   try {
     simctl('boot', owner.udid);
+    // Before the readiness wait, because a first boot starts the widgets early. A local machine keeps every service.
+    if (hostedRunner) stopUnusedSimulatorServices(owner.udid, ownerPath + '.preparation.jsonl');
     stage = 'bootstatus';
     const args = ['bootstatus', owner.udid, '-b'];
     const operation = { operation: 'simctl', arguments: args };
@@ -176,10 +182,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       )
     )
       throw new Error('Approved integration test runtime is unavailable');
-    if (
-      process.env.GITHUB_ACTIONS === 'true' &&
-      process.env.RUNNER_ENVIRONMENT === 'github-hosted'
-    ) {
+    if (hostedRunner) {
       // Apple documents this public command as the readiness barrier for runtime caches.
       // Complete the selected cache before boot so its compiler cannot compete with the new Simulator.
       // Never force regeneration, touch another runtime, or change a local/self-hosted machine.

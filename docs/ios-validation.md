@@ -285,6 +285,21 @@ UI input replacement now selects the existing text and pastes once through the n
 
 Full and focused CI no longer attach a deployment environment. PR updates, including draft PR updates, and `main` pushes retain automatic selection, coverage planning and every required production/test gate. Run `38763157416/1` started its first Mac jobs 32–35 seconds after creation without approval. This observes automatic allocation for that revision; the new split graph and renamed protected checks still require authenticated hosted readback.
 
+### Simulator services
+
+A hosted Mac has three cores and 7 GB of memory, and a new Simulator starts all of iOS on it. In the daily `Integration Test` run [52867400859](https://github.com/eunsoogi/orot/actions/runs/52867400859), the widget processes alone used 4 to 15% of the CPU time after the Simulator start, as far as the records name them, and 33% while one `simctl` command of the Persistence job took 384 seconds.
+
+Hosted jobs therefore stop the services below right after `simctl boot`, in their own Simulator only. A Simulator on a local machine keeps them.
+
+| Service | What it does | What uses it here |
+| --- | --- | --- |
+| `com.apple.chronod` | Home screen widgets, Control Center controls, Live Activities | Nothing: the app has no extension and imports none of these frameworks, and no test opens one |
+
+- `scripts/ci/ios-simulator-services.mjs` holds the list. A service that a test or the app uses is not added.
+- The `simulator-services` record in `simulator-owner.json.preparation.jsonl` says `stopped`, `still-loaded` or `unknown`. A failure to stop a service does not fail the job. Its tests then run with the service, as before.
+- The commands share a limit of 60 seconds.
+- The boot option `--disabledJob` is not used. In an earlier local trial `chronod` and widgets went on running with it ("Remaining process and preparation costs" above).
+
 ### Latest observed run and feature-job follow-up
 
 [Automatic run 38763157416](https://github.com/eunsoogi/orot/actions/runs/38763157416), attempt 1, tested candidate `399135dc1f29cd2bbc900fe94b9416a05504ad81` at merge checkout `16ad66c2d809b5a9e96c54594cd37bc3eb65cfd0`. The Release producer finished in 9m44s and its consumers started while Production was still running. Production finished in 16m35s with all five obligations passed. Independent raw-result reads matched Debug's 17, Release UI's 17 and Speech's nine successful observations. Core retained 21 passes, one failed audio-export UI case and four skipped cases; its later 13 observations did not run. The complete gate failed and this attempt remains recorded.
