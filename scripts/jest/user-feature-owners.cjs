@@ -1,6 +1,8 @@
 'use strict';
 
 const MAX_OWNERS = 40;
+const originOf = new WeakMap();
+const fixtureOrigins = new WeakMap();
 /** Properties that make an element a control. */
 const ACTION_HANDLER =
   /^on(?:Press|Click|Change|ChangeText|EndEditing|ValueChange|AccessibilityAction|Refresh|\w+(?:Press|Choice|Action|Select|Toggle|Pick))$/;
@@ -17,17 +19,22 @@ const componentName = ({ type }) => {
  * React records where JSX or createElement was called. The first app frame distinguishes a
  * product control from a button supplied by a test callback running inside a product component.
  */
-function fixtureAction(fiber, props, labels) {
-  if (!labels.length || !Object.keys(props).some((key) => ACTION_HANDLER.test(key))) return false;
-  for (const frame of fiber._debugStack?.stack?.split('\n') ?? []) {
+function fixtureAction(stack) {
+  if (!stack) return false;
+  if (fixtureOrigins.has(stack)) return fixtureOrigins.get(stack);
+  let fixture = false;
+  for (const frame of stack.stack?.split('\n') ?? []) {
     const source = /\/apps\/mobile\/([^():]+):\d+:\d+\)?$/.exec(frame.trim())?.[1];
     if (source && !source.startsWith('node_modules/')) {
-      return /(?:^|\/)(?:__tests__|__mocks__|test-support|testSupport)\/|\.test\.[cm]?[jt]sx?$/.test(
-        source,
-      );
+      fixture =
+        /(?:^|\/)(?:__tests__|__mocks__|test-support|testSupport)\/|\.test\.[cm]?[jt]sx?$/.test(
+          source,
+        );
+      break;
     }
   }
-  return false;
+  fixtureOrigins.set(stack, fixture);
+  return fixture;
 }
 
 /**
@@ -41,8 +48,11 @@ function ownersOf(fiber) {
     const props = node.memoizedProps ?? node.pendingProps ?? {};
     const labels = LABELS.filter((key) => props[key]).map((key) => [key, String(props[key])]);
     const owner = componentName(node._debugOwner);
-    const frame = [owner ?? '', type ?? '', Object.keys(props).sort(), labels];
-    if (fixtureAction(node, props, labels)) frame.push(true);
+    const keys = Object.keys(props).sort();
+    const frame = [owner ?? '', type ?? '', keys, labels];
+    // Keep stack objects out of the deduplication key and resolve them only for unnamed actions.
+    if (node._debugStack && labels.length && keys.some((key) => ACTION_HANDLER.test(key)))
+      originOf.set(frame, node._debugStack);
     owners.push(frame);
   }
   return owners;
@@ -50,9 +60,10 @@ function ownersOf(fiber) {
 
 /** Keep of the labels only which are texts of the catalog, because the others hold records. */
 const withoutValues = (owners, isText) =>
-  owners.map(([owner, type, props, labels, fixture]) => {
+  owners.map((entry) => {
+    const [owner, type, props, labels] = entry;
     const frame = [owner, type, props, labels.flatMap(([key, text]) => (isText(text) ? key : []))];
-    if (fixture) frame.push(true);
+    if (fixtureAction(originOf.get(entry))) frame.push(true);
     return frame;
   });
 
