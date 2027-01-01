@@ -120,8 +120,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › adjustable › #health-record-chart-values-*-plot` | `apps/mobile/src/healthkit/__tests__/HealthRecordsDerivedMonthChart.test.tsx` |
 | `any screen › adjustable › #health-records-workout-heart-rate-chart-plot` | `apps/mobile/src/healthkit/__tests__/HealthRecordsWorkoutRemovalRecovery.sqlite.test.tsx` |
 | `any screen › adjustable › <ChartPointSelection accessibilityLabel>` | `apps/mobile/src/ui/charts/__tests__/BloodPressureNeutralChart.test.tsx` |
-| `any screen › adjustable › {category} 기록` | `apps/mobile/src/ui/charts/__tests__/DailyHeartRateRanges.test.tsx` |
-| `any screen › adjustable › {date} 기록 없음` | `apps/mobile/src/routes/overview/OverviewBloodPressureAxis.test.tsx` |
 | `any screen › adjustable › {date}, 수축기 평균 {systolic} ({systolicMinimum}–{systolicMaximum}), 이완기 평균 {diastolic} ({diastolicMinimum}–{diastolicMaximum}) mmHg, 측정 {count}회` | `apps/mobile/src/routes/overview/OverviewWidgetChartHold.test.tsx` |
 | `any screen › adjustable › {date}, 수축기 평균 {systolic}, 이완기 평균 {diastolic} mmHg, 측정 {count}회` | `apps/mobile/src/routes/overview/OverviewWidgetChartHold.test.tsx` |
 | `any screen › adjustable › {hours}시간` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UILocalSlider.integration.test.tsx` |
@@ -130,7 +128,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › adjustable › {value} kg` | `apps/mobile/src/ui/charts/__tests__/ChartBarTooltip.test.tsx` |
 | `any screen › adjustable › {value}걸음` | `apps/mobile/src/ui/charts/__tests__/ChartPlotDailyTicks.test.tsx` |
 | `any screen › adjustable › 재생 위치` | `apps/mobile/src/recording/__tests__/RecordingPlaybackSeek.test.tsx` |
-| `any screen › adjustable › 혈압` | `apps/mobile/src/routes/overview/OverviewBloodPressureTile.test.tsx` |
 | `any screen › button › #*-section-*-citation-*` | `apps/mobile/src/ragConversation/__tests__/HealthSummarySourceWrapping.test.tsx` |
 | `any screen › button › #ai-feature-*` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
 | `any screen › button › #anthropic-api-account-details` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeySelectionChoices.test.tsx` |
@@ -151,7 +148,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › #diet-export` | `apps/mobile/src/navigation/__tests__/NavigationActionBarInsets.test.tsx` |
 | `any screen › button › #diet-meal-card-*` | `apps/mobile/src/diet/__tests__/mealCardNutritionAccessibility.sqlite.test.tsx` |
 | `any screen › button › #diet-meal-menu-serving-*` | `apps/mobile/src/diet/__tests__/MealMenuItemLayout.test.tsx` |
-| `any screen › button › #diet-meal-party` | `apps/mobile/src/diet/__tests__/MealPartyPicker.test.tsx` |
 | `any screen › button › #diet-meal-party-custom` | `apps/mobile/src/diet/__tests__/MealDetailRoute.test.tsx` |
 | `any screen › button › #disease-conversation-photo-open-*` | `apps/mobile/src/generatedReports/__tests__/ArchivedPossibilityPhotoSource.sqlite.test.tsx` |
 | `any screen › button › #external-evidence-search` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
@@ -180,10 +176,16 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › #voice-account-details` | `apps/mobile/src/providers/selection/__tests__/CatalogAccountAlignment.test.tsx` |
 | `any screen › button › 1시간 전 알림` | `apps/mobile/src/appointmentReminders/__tests__/reminderControlsLayout.test.tsx` |
 | `any screen › button › <ArchivedPairedDetailsSurface trigger.text>` | `apps/mobile/src/ragConversation/__tests__/ArchivedPairedDetails.sqlite.test.tsx` |
+| `any screen › button › <ConversationA2UILocalDraftControls localA2UIDraftResetLabel>` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UIDraftPreview.integration.test.tsx` |
+| `any screen › button › <ConversationA2UIScopedActionButton spec.label>` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UIScopedAction.integration.test.tsx` |
+| `any screen › button › <ConversationA2UITemporaryDateTime label, shown>` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UICombinedDateTime.integration.test.tsx` |
+| `any screen › button › <ConversationBackButton navigationText.back.accessibilityLabel, navigationText.back.label>` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
+| `any screen › button › <ConversationPhotoAttachment pickerCopy.label>` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
 | `any screen › button › <ConversationToolEventSources ragConversation.tool.openSource, sourceKindLabel>` | `apps/mobile/src/ragConversation/__tests__/PublicToolSourceSheet.test.tsx` |
 | `any screen › button › <DailyReportCoverageCard name, detailTitle>` | `apps/mobile/src/aiFeatures/integration/__tests__/DailyReportTranscriptCoverage.test.tsx` |
-| `any screen › button › <SavedSummaryHistoryRows formatLocaleDateTime, row.modelName>` | `apps/mobile/src/diseaseHypotheses/__tests__/SavedSummaryQuarantine.test.tsx` |
+| `any screen › button › <ExternalMedicalEvidencePresentation navigationText.back.accessibilityLabel, navigationText.back.label>` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
 | `any screen › button › <SurfaceNode resetLabel>` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UITabSlider.integration.test.tsx` |
+| `any screen › button › <TemporaryTime label, shown>` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UILocalDate.integration.test.tsx` |
 | `any screen › button › <TreatmentConversationAction treatmentSafety.saved, formatDateTime, treatmentSafety.open>` | `apps/mobile/src/ragConversation/__tests__/ConversationTreatmentHistory.sqlite.test.tsx` |
 | `any screen › button › <TreatmentLibraryChoices treatmentSafety.reopen, formatDateTime>` | `apps/mobile/src/ragConversation/__tests__/ConversationTreatmentOwnership.sqlite.test.tsx` |
 | `any screen › button › <TreatmentSafetyForm treatmentSafety.symptoms, key>` | `apps/mobile/src/treatmentContext/__tests__/TreatmentSafetyForm.test.tsx` |
@@ -253,11 +255,13 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › 말하기 어려움` | `apps/mobile/src/treatmentContext/__tests__/TreatmentSafetyForm.test.tsx` |
 | `any screen › button › 모델 바꾸기` | `apps/mobile/src/diet/__tests__/MealDetailPhotoModelSwitch.test.tsx` |
 | `any screen › button › 모델 새로고침` | `apps/mobile/src/providers/selection/__tests__/CatalogAccountAlignment.test.tsx` |
+| `any screen › button › 모델 설정 열기` | `apps/mobile/src/diet/__tests__/mealMenuFindWithoutConsent.test.tsx` |
 | `any screen › button › 모델이 사진 분류에 응답하지 않았어요.` | `apps/mobile/src/diet/__tests__/DayClassificationInline.test.tsx` |
 | `any screen › button › 모두 거절` | `apps/mobile/src/encounterReview/__tests__/EncounterReviewRouteActions.test.tsx` |
 | `any screen › button › 모르겠어요` | `apps/mobile/src/treatmentContext/__tests__/TreatmentSafetyForm.test.tsx` |
 | `any screen › button › 백업 중…` | `apps/mobile/src/routes/__tests__/SettingsBackupRouteActions.test.tsx` |
 | `any screen › button › 변경된 일정으로 다시 확인` | `apps/mobile/src/calendar/__tests__/CalendarLinkingScreen.test.tsx` |
+| `any screen › button › 보고서 링크를 기억에 보관했어요.` | `apps/mobile/src/generatedReports/__tests__/PossibilityBookmarkKeptState.sqlite.test.tsx` |
 | `any screen › button › 복원하지 않고 새로 시작` | `apps/mobile/src/appEntry/__tests__/FirstRunRestoreStartFresh.test.tsx` |
 | `any screen › button › 분류 모델 설정에서 모델을 다시 선택해 저장해 주세요. 전송 동의가 필요하면 저장할 때 확인해요.` | `apps/mobile/src/diet/__tests__/DayClassification.test.tsx` |
 | `any screen › button › 분류 모델과 전송 동의를 다시 확인해 주세요.` | `apps/mobile/src/diet/__tests__/dayClassificationInterruption.test.tsx` |
@@ -399,7 +403,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › 확인 중…` | `apps/mobile/src/ragConversation/__tests__/ConversationInterruptionRecovery.test.tsx` |
 | `any screen › button › 확인하고 설명 저장` | `apps/mobile/src/treatmentContext/__tests__/TreatmentSafetyForm.test.tsx` |
 | `any screen › button › 힘이 빠짐` | `apps/mobile/src/treatmentContext/__tests__/TreatmentSafetyForm.test.tsx` |
-| `any screen › checkbox › #unified-consent-transfer-checkbox` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentWithdrawal.test.tsx` |
 | `any screen › checkbox › #unified-import-toggle-*` | `apps/mobile/src/healthkit/unifiedImport/__tests__/HealthKitImportRouteActions.test.tsx` |
 | `any screen › checkbox › #unified-import-toggle-eventKit` | `apps/mobile/src/healthkit/unifiedImport/__tests__/HealthKitImportRouteActions.test.tsx` |
 | `any screen › checkbox › <ConversationA2UIComposedChoice option.label>` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UIChoiceShape.test.tsx` |
@@ -407,7 +410,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › checkbox › 중요 질문으로 표시` | `apps/mobile/src/nextVisitQuestions/__tests__/shortQuestionList.test.tsx` |
 | `any screen › checkbox › 질문 {number}` | `apps/mobile/src/nextVisitQuestions/__tests__/documentCaveatRender.sqlite.test.tsx` |
 | `any screen › checkbox › 캘린더 일정` | `apps/mobile/src/onboarding/__tests__/RecordSyncProgressFlow.test.tsx` |
-| `any screen › control › #conversation-a2ui-local-datetime-time-picker` | `apps/mobile/src/dateSelection/__tests__/DateSelectionConversationCallers.test.tsx` |
 | `any screen › control › #diet-review-photo-pager-*` | `apps/mobile/src/diet/__tests__/MealReviewResponsiveGrid.test.tsx` |
 | `any screen › control › #health-record-chart-*` | `apps/mobile/src/healthkit/__tests__/bloodPressureMixedConcepts.test.tsx` |
 | `any screen › control › #medical-document-photo-open-fullscreen` | `apps/mobile/src/medicalDocuments/__tests__/MedicalDocumentOriginalPhoto.test.tsx` |
@@ -417,10 +419,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › control › <ClassificationPagedStage medicalAppointments.expandReader, medicalAppointments.readerTooSmall, actionLabel>` | none |
 | `any screen › control › <ConversationA2UILocalChoice localA2UIChoiceClearLabel>` | none |
 | `any screen › control › <ConversationA2UILocalDraftControls labels.choice>` | none |
-| `any screen › control › <ConversationA2UILocalDraftControls localA2UIDraftFieldLabel>` | none |
-| `any screen › control › <ConversationA2UILocalDraftControls localA2UIDraftResetLabel>` | none |
-| `any screen › control › <ConversationA2UIScopedActionButton spec.label>` | none |
-| `any screen › control › <ConversationA2UITemporaryDateTime label, shown>` | none |
 | `any screen › control › <ConversationPhotoAttachment ConversationAttachmentTile photoLabel>` | none |
 | `any screen › control › <ConversationPhotoAttachment Pressable photoLabel>` | none |
 | `any screen › control › <DailyReportSourceGroups sourceLinkCopy>` | none |
@@ -430,13 +428,10 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › control › <OverviewArtifactCreateAction overview.analysis.busy, overview.analysis.create, title>` | none |
 | `any screen › control › <RootTabActions item.accessibilityLabel>` | none |
 | `any screen › control › <ScheduleAgendaSelectAction accessibleLabel>` | none |
-| `any screen › control › <ScheduleEventSheetBody titleFor, formatCalendarEventRange>` | none |
 | `any screen › control › <ScheduleMonthGrid calendarDayAccessibilityLabel>` | none |
 | `any screen › control › <ScheduleTimelineBridge Host>` | none |
 | `any screen › control › <ScheduleTimelineReactHost NativeHost>` | none |
-| `any screen › control › <TemporaryTime label, shown>` | none |
 | `any screen › control › <TreatmentLibraryChoices choice.label, treatmentSourceLabel>` | none |
-| `any screen › control › {hours}시간` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UICombinedDateTime.integration.test.tsx` |
 | `any screen › control › 연결 관리` | `apps/mobile/src/calendarModelSettings/__tests__/calendarModelSelection.test.tsx` |
 | `any screen › control › 저장` | `apps/mobile/src/providers/apiKey/__tests__/apiKeyCalendarCapability.test.tsx` |
 | `any screen › control › 저장된 원본 사진` | `apps/mobile/src/medicalDocuments/__tests__/MedicalDocumentOriginalPhoto.test.tsx` |
@@ -445,6 +440,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › field › #external-evidence-query` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
 | `any screen › field › #openai-api-key` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `any screen › field › #rag-conversation-input` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
+| `any screen › field › <ConversationA2UILocalDraftControls localA2UIDraftFieldLabel>` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UIDraftPreview.integration.test.tsx` |
 | `any screen › field › <MountedControl PillTextInput control.label>` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UIMultiline.integration.test.tsx` |
 | `any screen › field › {label} 검색` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UIChoiceChips.integration.test.tsx` |
 | `any screen › field › 메뉴 이름 수정` | `apps/mobile/src/diet/__tests__/MealMenuListRow.test.tsx` |
@@ -579,6 +575,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `generated-report-source › tab › #ai-feature-source-section-*` | `apps/mobile/src/generatedReports/__tests__/StandaloneHealthSummarySource.sqlite.test.tsx` |
 | `generated-report-source › tab › {label} 측정 출처 {index}` | `apps/mobile/src/generatedReports/__tests__/StandaloneHealthSummarySource.sqlite.test.tsx` |
 | `generated-reports › button › #generated-report-*` | `apps/mobile/src/routes/__tests__/RecentConversationPossibility.sqlite.test.tsx` |
+| `generated-reports › button › <GeneratedReportRows copy.moreLoading, copy.moreRetry, copy.more>` | `apps/mobile/src/routes/__tests__/GeneratedReportStackRetention.test.tsx` |
 | `generated-reports › button › 더 보기` | `apps/mobile/src/routes/__tests__/GeneratedReportStackRetention.test.tsx` |
 | `generated-reports › control › #generated-report-swipe-*` | `apps/mobile/src/routes/__tests__/RecentConversationPossibility.sqlite.test.tsx` |
 | `health-records › button › 건강 데이터 설정 열기` | `apps/mobile/src/navigation/__tests__/HealthRecordsHeadingRailTransition.test.tsx` |
@@ -642,6 +639,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `overview-daily-summary › field › 기록에 관해 물어보세요` | `apps/mobile/src/routes/overview/OverviewDailySharedRoute.sqlite.test.tsx` |
 | `overview-disease-possibilities › button › #assistant-floating-identity` | `apps/mobile/src/routes/overview/OverviewPushedReportChrome.test.tsx` |
 | `overview-disease-possibilities › button › 건강 기록` | `apps/mobile/src/routes/overview/OverviewLiveResearchPossibility.sqlite.test.tsx` |
+| `overview-disease-possibilities › button › 다시 불러오기` | `apps/mobile/src/routes/overview/OverviewDailyReturnDiagnostic.sqlite.test.tsx` |
 | `overview-disease-possibilities › button › 다시 시도` | `apps/mobile/__tests__/AppOverviewEmptyReportWidgets.sqlite.test.tsx` |
 | `overview-disease-possibilities › button › 대화 목록` | `apps/mobile/src/routes/overview/OverviewPushedReportChrome.test.tsx` |
 | `overview-disease-possibilities › button › 분석 중` | `apps/mobile/src/routes/overview/OverviewLiveResearchPossibility.sqlite.test.tsx` |
@@ -731,16 +729,18 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `root diet › button › {slot}, {time}{menu}{energy}{party}, 사진 {count}장` | `apps/mobile/e2e/__tests__/pageActionPlacesProbe.test.tsx` |
 | `root diet › button › {year}년 {month}월` | `apps/mobile/e2e/__tests__/pageActionPlacesProbe.test.tsx` |
 | `root diet › button › 다음 날` | `apps/mobile/e2e/__tests__/pageActionPlacesProbe.test.tsx` |
-| `root diet › button › 식사를 지웠어요. 실행 취소` | `apps/mobile/e2e/__tests__/pageActionPlacesProbe.test.tsx` |
 | `root diet › button › 오늘 사진 분류` | `apps/mobile/e2e/__tests__/pageActionPlacesProbe.test.tsx` |
 | `root diet › button › 이전 날` | `apps/mobile/e2e/__tests__/pageActionPlacesProbe.test.tsx` |
 | `root overview › adjustable › #overview-metric-summary-*` | `apps/mobile/__tests__/AppStartupStepsContinuation.sqlite.test.tsx` |
+| `root overview › adjustable › {category} 기록` | `apps/mobile/__tests__/AppStartupLayout.sqlite.test.tsx` |
+| `root overview › adjustable › {date} 기록 없음` | `apps/mobile/__tests__/AppStartupLayout.sqlite.test.tsx` |
 | `root overview › adjustable › {title}. {date} 마지막 측정. {reading}. {time}.` | `apps/mobile/__tests__/AppOverviewBloodPressureClockRefocus.sqlite.test.tsx` |
 | `root overview › adjustable › 걸음수` | `apps/mobile/src/routes/__tests__/OverviewMetricSelectionNavigation.test.tsx` |
 | `root overview › adjustable › 수면` | `apps/mobile/__tests__/AppConversationEntry.test.tsx` |
 | `root overview › adjustable › 운동` | `apps/mobile/src/routes/__tests__/OverviewMetricSelectionNavigation.test.tsx` |
 | `root overview › adjustable › 체중` | `apps/mobile/src/routes/__tests__/OverviewMetricSelectionNavigation.test.tsx` |
 | `root overview › adjustable › 평균 심박수` | `apps/mobile/__tests__/AppConversationEntry.test.tsx` |
+| `root overview › adjustable › 혈압` | `apps/mobile/__tests__/AppStartupFirstFrame.sqlite.test.tsx` |
 | `root overview › button › #assistant-floating-identity` | `apps/mobile/__tests__/AppConversationEntry.test.tsx` |
 | `root overview › button › #conversation-message-body` | `apps/mobile/__tests__/OverviewGeneratorSession.test.tsx` |
 | `root overview › button › 건강 데이터 연결` | `apps/mobile/src/routes/__tests__/OverviewMetricSelectionNavigation.test.tsx` |
@@ -751,6 +751,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `root overview › button › 다시 시도` | `apps/mobile/__tests__/OverviewSavedVisitPresentation.test.tsx` |
 | `root overview › button › 대화 목록` | `apps/mobile/src/routes/overview/OverviewRootKeyboardGap.test.tsx` |
 | `root overview › button › 만드는 중` | `apps/mobile/__tests__/AppOverviewVisitPeriodScope.sqlite.test.tsx` |
+| `root overview › button › 분석 중` | `apps/mobile/src/routes/overview/OverviewDailySavedReturn.sqlite.test.tsx` |
 | `root overview › button › 분석하기` | `apps/mobile/__tests__/AppConversationEntry.test.tsx` |
 | `root overview › button › 선택한 질문 저장` | `apps/mobile/__tests__/AppOverviewVisitPeriodScope.sqlite.test.tsx` |
 | `root overview › button › 식단 보기` | `apps/mobile/__tests__/AppConversationEntry.test.tsx` |
@@ -840,7 +841,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `settings-accounts › button › #settings-external-provider-*` | `apps/mobile/src/routes/__tests__/SettingsExternalProvidersRail.test.tsx` |
 | `settings-delete-data › button › 모두 지우기` | `apps/mobile/__tests__/AppDeleteAllData.sqlite.test.tsx` |
 | `settings-diet › button › {title} 정보` | `apps/mobile/src/routes/__tests__/SettingsDietRoute.sqlite.test.tsx` |
-| `settings-diet › button › 모델 설정 열기` | `apps/mobile/src/routes/__tests__/SettingsDietRoute.sqlite.test.tsx` |
 | `settings-diet › button › 식사를 등록할 때 메뉴 자동 분석` | `apps/mobile/src/routes/__tests__/SettingsDietRoute.sqlite.test.tsx` |
 | `settings-diet › switch › 식사를 등록할 때 메뉴 자동 분석` | `apps/mobile/src/routes/__tests__/SettingsDietRoute.sqlite.test.tsx` |
 | `settings-display-mode › radio › 다크 모드` | `apps/mobile/__tests__/AppDisplayMode.test.tsx` |
@@ -884,6 +884,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `settings-privacy › switch › 자동 백업` | `apps/mobile/src/routes/__tests__/SettingsBackupRouteAdaptive.test.tsx` |
 | `settings-privacy-policy › button › {item} 전체 보기` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
 | `settings-privacy-policy › checkbox › #unified-consent-overseas-transfer-checkbox` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
+| `settings-privacy-policy › checkbox › #unified-consent-transfer-checkbox` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
 | `settings-privacy-policy › link › #privacy-notice-link-*` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
 | `settings-provider › button › {provider} 모델 새로고침` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-provider › button › 도구 호출 모델` | `apps/mobile/src/routes/__tests__/OwnedRecentMemory.test.tsx` |
@@ -1002,7 +1003,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `sheet MealPartyPicker › button › 취소` | `apps/mobile/src/diet/__tests__/MealPartyPicker.test.tsx` |
 | `sheet MealTimeSection › button › 이 시각으로 저장` | `apps/mobile/src/diet/__tests__/MealTimeCompactActions.test.tsx` |
 | `sheet MealTimeSection › button › 취소` | `apps/mobile/src/diet/__tests__/MealTimeCompactActions.test.tsx` |
-| `sheet MealTimeSection › control › #diet-meal-time-picker` | `apps/mobile/src/diet/__tests__/MealTimeCompactActions.test.tsx` |
 | `sheet OverviewDailyReportDetail › button › ‹ 한눈에` | `apps/mobile/src/routes/overview/OverviewDailyRegenerationAction.test.tsx` |
 | `sheet OverviewDailyReportDetail › button › 기록 출처 확인` | `apps/mobile/src/routes/overview/OverviewDailyReportRefreshKeep.sqlite.test.tsx` |
 | `sheet OverviewDailyReportDetail › button › 다시 분석하기` | `apps/mobile/src/routes/overview/OverviewDailyRegenerationAction.test.tsx` |
@@ -1021,6 +1021,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `sheet ScheduleEventSheet › button › #calendar-candidate-*` | `apps/mobile/src/calendar/__tests__/ScheduleEventOpeningAuthority.test.tsx` |
 | `sheet ScheduleEventSheet › button › #calendar-candidate-*-row` | `apps/mobile/src/calendar/__tests__/ScheduleTimelineDenialOrder.test.tsx` |
 | `sheet ScheduleEventSheet › button › #schedule-event-sheet-close` | `apps/mobile/src/calendar/__tests__/ScheduleEventMeasuredRail.test.tsx` |
+| `sheet ScheduleEventSheet › button › <ScheduleEventSheetBody titleFor, formatCalendarEventRange>` | `apps/mobile/src/calendar/__tests__/ScheduleOverflowOwnership.test.tsx` |
 | `sheet ScheduleEventSheet › button › {hours}시간` | `apps/mobile/src/layout/__tests__/ModalTopActionLine.test.tsx` |
 | `sheet SettingsDailyReminderTimePicker › button › 시간 저장` | `apps/mobile/src/routes/__tests__/SettingsDailyReminderSection.test.tsx` |
 | `sheet SettingsDailyReminderTimePicker › button › 시간을 저장하고 알림 켜기` | `apps/mobile/src/routes/__tests__/SettingsDailyReminderSection.test.tsx` |
@@ -1061,6 +1062,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `source-detail › field › 질문 {number}` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
 | `source-detail › tab › #ai-feature-source-section-*` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlowSourceReturn.test.tsx` |
 | `summary-history › button › #rag-tool-event-*-toggle` | `apps/mobile/src/aiFeatures/integration/__tests__/PersonalToolSourceRoute.test.tsx` |
+| `summary-history › button › <SavedSummaryHistoryRows formatLocaleDateTime, row.modelName>` | `apps/mobile/src/diseaseHypotheses/__tests__/DiseaseHypothesesProductionRouteLayout.test.tsx` |
 | `visit-questions › button › #ai-feature-select-provider` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlowEntry.test.tsx` |
 | `visit-questions › button › #conversation-open-possibilities` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlowEntry.test.tsx` |
 | `visit-questions › button › #daily-report-request` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlowEntry.test.tsx` |
@@ -1898,7 +1900,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `diet.day.unselected` | none |
 | `diet.day.unsupported` | `apps/mobile/src/diet/__tests__/DayClassificationInline.test.tsx` |
 | `diet.day.unsure` | none |
-| `diet.deleted` | `apps/mobile/src/diet/__tests__/DietHomeDuoSidebar.test.tsx` |
+| `diet.deleted` | none |
 | `diet.detail.addPhoto` | `apps/mobile/src/diet/__tests__/MealDetailPhotoOverlay.sqlite.test.tsx` |
 | `diet.detail.delete` | `apps/mobile/src/navigation/__tests__/NavigationRegisteredHeaderLane.test.tsx` |
 | `diet.detail.deleteAction` | `apps/mobile/src/diet/__tests__/MealDetailPhotoOverlay.sqlite.test.tsx` |
@@ -2059,7 +2061,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `diet.menu.more` | none |
 | `diet.menuFind.action` | none |
 | `diet.menuFind.consentMissing` | `apps/mobile/src/diet/__tests__/mealMenuFindWithoutConsent.test.tsx` |
-| `diet.menuFind.openModelSettings` | `apps/mobile/src/routes/__tests__/SettingsDietMenuAutoAnalysisSection.test.tsx` |
+| `diet.menuFind.openModelSettings` | `apps/mobile/src/diet/__tests__/mealMenuFindWithoutConsent.test.tsx` |
 | `diet.menuFind.unselected` | none |
 | `diet.menuFind.unsupported` | none |
 | `diet.menuResult.auth` | `apps/mobile/src/diet/__tests__/DietMenuPhotoProgress.test.tsx` |
@@ -2966,11 +2968,11 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `medicalAppointments.failure.validation` | none |
 | `medicalAppointments.incompleteCalendar` | `apps/mobile/__tests__/AppMedicalAppointmentNavigation.test.tsx` |
 | `medicalAppointments.inferenceDisclosure.cancel` | `apps/mobile/src/voiceSettings/__tests__/RestoredVoiceConsentPresentation.sqlite.test.tsx` |
-| `medicalAppointments.inferenceDisclosure.clearCancelAction` | `apps/mobile/src/routes/__tests__/SettingsPrivacyPolicyRoute.sqlite.test.tsx` |
-| `medicalAppointments.inferenceDisclosure.clearConfirmAction` | `apps/mobile/src/routes/__tests__/SettingsPrivacyPolicyRoute.sqlite.test.tsx` |
-| `medicalAppointments.inferenceDisclosure.clearFailed` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
-| `medicalAppointments.inferenceDisclosure.cleared` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
-| `medicalAppointments.inferenceDisclosure.clearing` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentManagement.test.tsx` |
+| `medicalAppointments.inferenceDisclosure.clearCancelAction` | `apps/mobile/src/routes/__tests__/SettingsPrivacyWithdrawal.sqlite.test.tsx` |
+| `medicalAppointments.inferenceDisclosure.clearConfirmAction` | `apps/mobile/src/routes/__tests__/SettingsPrivacyWithdrawal.sqlite.test.tsx` |
+| `medicalAppointments.inferenceDisclosure.clearFailed` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentWithdrawal.test.tsx` |
+| `medicalAppointments.inferenceDisclosure.cleared` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentWithdrawal.test.tsx` |
+| `medicalAppointments.inferenceDisclosure.clearing` | `apps/mobile/src/agent/execution/__tests__/UnifiedConsentWithdrawal.test.tsx` |
 | `medicalAppointments.inferenceDisclosure.information` | `apps/mobile/src/voiceSettings/__tests__/LiveToolsConsentRequired.sqlite.test.tsx` |
 | `medicalAppointments.inferenceDisclosure.recipient` | `apps/mobile/src/voiceSettings/__tests__/RestoredVoiceConsentPresentation.sqlite.test.tsx` |
 | `medicalAppointments.inferenceDisclosure.selectedModel` | `apps/mobile/src/voiceSettings/__tests__/LiveToolsConsentRequired.sqlite.test.tsx` |
@@ -3123,7 +3125,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `medicalDocument.source.untitled` | none |
 | `modelSettings.accessError` | `apps/mobile/src/voiceSettings/__tests__/VoiceSettingsPanel.test.tsx` |
 | `modelSettings.accountChanged` | none |
-| `modelSettings.accountReadFailed` | `apps/mobile/src/providers/selection/__tests__/ModelSelectionTabs.test.tsx` |
+| `modelSettings.accountReadFailed` | `apps/mobile/src/voiceSettings/__tests__/VoiceSettingsNavigation.test.tsx` |
 | `modelSettings.apiCatalogFailed` | `apps/mobile/src/providers/selection/__tests__/NoProviderLogoCallSites.test.tsx` |
 | `modelSettings.apiCatalogReconnect` | `apps/mobile/src/providers/selection/__tests__/NoProviderLogoCallSites.test.tsx` |
 | `modelSettings.apiCatalogSavedUnavailable` | `apps/mobile/src/providers/apiKey/__tests__/apiKeyCalendarSavedChoice.test.tsx` |
@@ -3552,7 +3554,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `overview.widget.daily.empty` | `apps/mobile/src/routes/overview/OverviewDailyTombstoneColdLookup.sqlite.test.tsx` |
 | `overview.widget.daily.error` | `apps/mobile/src/routes/overview/OverviewWidgetLoadingTiming.test.tsx` |
 | `overview.widget.daily.loading` | `apps/mobile/src/routes/overview/OverviewWidgetStatusLine.test.tsx` |
-| `overview.widget.possibility.conversationHidden` | `apps/mobile/src/routes/overview/OverviewModelIndependentReports.sqlite.test.tsx` |
+| `overview.widget.possibility.conversationHidden` | `apps/mobile/src/routes/overview/OverviewPredecessorPossibility.sqlite.test.tsx` |
 | `overview.widget.possibility.create` | `apps/mobile/src/routes/overview/OverviewPossibilityRemoval.sqlite.test.tsx` |
 | `overview.widget.possibility.empty` | `apps/mobile/src/routes/overview/OverviewReportLateOwnership.sqlite.test.tsx` |
 | `overview.widget.possibility.error` | `apps/mobile/src/routes/overview/StartupReportLiveAdoption.test.tsx` |
@@ -3678,7 +3680,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `provider.selection.noDeclaredCapabilities` | none |
 | `provider.selection.onDeviceHeading` | `apps/mobile/src/providers/selection/__tests__/PrivateCloudComputeDisclosure.test.tsx` |
 | `provider.selection.onDevicePrivacy` | `apps/mobile/src/providers/selection/__tests__/ProviderSelectionRouteActions.test.tsx` |
-| `provider.selection.photoConsentSaveError` | none |
+| `provider.selection.photoConsentSaveError` | `apps/mobile/src/diet/__tests__/photoModelPartialSaveNotice.sqlite.test.tsx` |
 | `provider.selection.remoteHeading` | none |
 | `provider.selection.remotePrivacy` | `apps/mobile/src/providers/selection/__tests__/ProviderSelectionAdaptiveLayout.test.tsx` |
 | `provider.selection.rowHint` | `apps/mobile/src/aiFeatures/integration/__tests__/modelChatGPTForegroundTitle.test.tsx` |
@@ -3731,16 +3733,16 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `provider.usage.reportedTitle` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
 | `provider.usage.reportedUnavailable` | `apps/mobile/src/routes/__tests__/SettingsProviderUsageDetails.test.tsx` |
 | `provider.usage.reset` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.spendLimitChecking` | none |
-| `provider.usage.spendLimitFailed` | none |
-| `provider.usage.spendLimitNone` | none |
-| `provider.usage.spendLimitNotChecked` | none |
+| `provider.usage.spendLimitChecking` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
+| `provider.usage.spendLimitFailed` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicMonthlySpendLimit.test.tsx` |
+| `provider.usage.spendLimitNone` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicMonthlySpendLimit.test.tsx` |
+| `provider.usage.spendLimitNotChecked` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
 | `provider.usage.spendLimitUnavailable` | `apps/mobile/src/routes/__tests__/SettingsProviderUsageDetails.test.tsx` |
-| `provider.usage.spendLimitUnknown` | none |
+| `provider.usage.spendLimitUnknown` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
 | `provider.usage.title` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
 | `provider.usage.unavailable` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
 | `provider.usage.weekly` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.workspaceSpendScope` | none |
+| `provider.usage.workspaceSpendScope` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
 | `publicWeb.check` | `apps/mobile/src/externalMedicalEvidence/__tests__/PublicWebSourceLinks.test.tsx` |
 | `publicWeb.generatedHint` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UICitedReopen.sqlite.test.tsx` |
 | `publicWeb.open` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UICitedReopen.sqlite.test.tsx` |
@@ -4477,7 +4479,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `settings.dailyReminder.changeTime` | `apps/mobile/src/routes/__tests__/SettingsDailyReminderForeground.test.tsx` |
 | `settings.dailyReminder.changeTimeAccessibility` | `apps/mobile/src/routes/__tests__/SettingsDailyReminderForeground.test.tsx` |
 | `settings.dailyReminder.chooseTime` | `apps/mobile/src/routes/__tests__/SettingsNotificationDividers.test.tsx` |
-| `settings.dailyReminder.deliveryNote` | `apps/mobile/src/routes/__tests__/SettingsDailyReminderForeground.test.tsx` |
+| `settings.dailyReminder.deliveryNote` | none |
 | `settings.dailyReminder.denied` | `apps/mobile/src/routes/__tests__/SettingsDailyReminderForeground.test.tsx` |
 | `settings.dailyReminder.description` | none |
 | `settings.dailyReminder.disabled` | none |
@@ -4520,12 +4522,12 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `settings.dietMenuAuto.info` | none |
 | `settings.dietMenuAuto.offFailed` | `apps/mobile/src/routes/__tests__/SettingsDietMenuAutoAnalysisSection.test.tsx` |
 | `settings.dietMenuAuto.onFailed` | none |
-| `settings.dietMenuAuto.onWithoutConsent` | `apps/mobile/src/routes/__tests__/SettingsDietMenuAutoAnalysisSection.test.tsx` |
+| `settings.dietMenuAuto.onWithoutConsent` | none |
 | `settings.dietMenuAuto.title` | `apps/mobile/src/diet/__tests__/mealMenuSwitchInterruption.sqlite.test.tsx` |
 | `settings.dietMenuAuto.unavailable` | none |
 | `settings.dietMenuAuto.unsupported` | none |
 | `settings.dietRecordSharing.checking` | none |
-| `settings.dietRecordSharing.needsConsent` | `apps/mobile/src/routes/__tests__/SettingsDietRecordSharingSection.test.tsx` |
+| `settings.dietRecordSharing.needsConsent` | none |
 | `settings.dietRecordSharing.onDevice` | none |
 | `settings.dietRecordSharing.saveFailed` | `apps/mobile/src/routes/__tests__/SettingsDietRecordSharingSection.test.tsx` |
 | `settings.dietRecordSharing.unavailable` | `apps/mobile/src/routes/__tests__/SettingsDietRecordSharingSection.test.tsx` |
@@ -4534,7 +4536,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `settings.displayMode.light` | `apps/mobile/__tests__/AppDisplayMode.test.tsx` |
 | `settings.displayMode.system` | `apps/mobile/__tests__/AppDisplayMode.test.tsx` |
 | `settings.externalProviders` | `apps/mobile/src/routes/__tests__/SettingsRoute.test.tsx` |
-| `settings.externalTransferPrivacy` | `apps/mobile/src/privacy/__tests__/PrivacyNoticeAndNeutralSummary.test.tsx` |
+| `settings.externalTransferPrivacy` | `apps/mobile/src/privacy/__tests__/NeutralProviderSummary.test.tsx` |
 | `settings.featureModels` | `apps/mobile/src/routes/__tests__/SettingsRoute.test.tsx` |
 | `settings.healthData` | none |
 | `settings.healthData.authorizationDiagnostic` | `apps/mobile/src/routes/__tests__/HealthDataIntegrationRouteRecovery.test.tsx` |
@@ -4926,7 +4928,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `visitQuestions.removeSaved.answers` | `apps/mobile/src/nextVisitQuestions/__tests__/QuestionCopyPrompt.test.tsx` |
 | `visitQuestions.removeSaved.body` | `apps/mobile/src/nextVisitQuestions/__tests__/QuestionCopyPrompt.test.tsx` |
 | `visitQuestions.removeSaved.both` | none |
-| `visitQuestions.removeSaved.calls` | none |
+| `visitQuestions.removeSaved.calls` | `apps/mobile/src/nextVisitQuestions/__tests__/QuestionCopyPrompt.test.tsx` |
 | `visitQuestions.removeSaved.confirm` | none |
 | `visitQuestions.removeSaved.memories` | none |
 | `visitQuestions.removeSaved.mine` | `apps/mobile/src/nextVisitQuestions/__tests__/QuestionCopyPrompt.test.tsx` |

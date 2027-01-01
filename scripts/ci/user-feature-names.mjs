@@ -44,7 +44,7 @@ function nameActions({ owned = [], ...record }, resolveAction, nameControl) {
   for (const [action, owners] of owned) {
     const name = nameControl(owners);
     if (name) names.push(`${action} › ${name}`);
-    else if (name === undefined)
+    else if (name === undefined && !owners.some((frame) => frame[4] === true))
       unnamed.push(`${action} in ${[...new Set(owners.map(([owner]) => owner))].join(' < ')}`);
   }
   return { ...record, actions: [...new Set(names)].filter(Boolean), unnamed };
