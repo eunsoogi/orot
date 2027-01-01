@@ -107,7 +107,6 @@ settings:
 
 patchedDependencies:
   '@op-engineering/op-sqlite@18.2.5': 813f15207e2613ab778b8130b3a63e47a11783850056e2c6e5c675471498ce88
-  '@react-native-community/datetimepicker@9.2.2': 6726e947391651aa07ae94ede13f0c46ea8c9a1a9343cbe151742ccce67bcebc
   '@react-native/codegen@0.87.1': cde811a3eac5b68d52071dbd54d492f7f714b86235a4a13437474013c938521e
   '@react-navigation/elements@2.9.44': 086b8ef3b43e7088d7f0c30ecab4a976cb654d48f04cf976e3fa7d8cf0fd686a
   '@react-navigation/native@7.5.0': 2cb711c756c424a25b2dcc5ac4f447ad091d8f86bbe240294c610047cd055195
@@ -181,9 +180,6 @@ importers:
       '@orot/storage':
         specifier: workspace:*
         version: link:../../packages/storage
-      '@react-native-community/datetimepicker':
-        specifier: 9.2.2
-        version: 9.2.2(patch_hash=6726e947391651aa07ae94ede13f0c46ea8c9a1a9343cbe151742ccce67bcebc)(react-native@0.87.1(patch_hash=0136978edf916625a8d3f9932b8952191c477b3d64a1d7c5354facce85b487a0)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.2.3)(supports-color@8.1.1))(react@19.2.3)
       '@react-navigation/native':
         specifier: 7.5.0
         version: 7.5.0(patch_hash=2cb711c756c424a25b2dcc5ac4f447ad091d8f86bbe240294c610047cd055195)(react-native@0.87.1(patch_hash=0136978edf916625a8d3f9932b8952191c477b3d64a1d7c5354facce85b487a0)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.2.3)(supports-color@8.1.1))(react@19.2.3)
@@ -1295,19 +1291,6 @@ packages:
     resolution: {integrity: sha512-5RZKkBeUFC4hhrzySzxWmRJwXBTc2PE3L6QUgvnJk3QDxNYMY7aGuI8Gr9eZRS1DbiY10IPWqpJfqSIplzVG6A==}
     engines: {node: '>=20.19.4'}
     hasBin: true
-
-  '@react-native-community/datetimepicker@9.2.2':
-    resolution: {integrity: sha512-0cZGrK61UZ8VxpKKV/lun/L/b5wKus55IhvqqdewUayHwIc73lrLI0l5CIlHw8tA0/yQEzHEMEdtHQglAD+hKA==}
-    peerDependencies:
-      expo: '>=52.0.0'
-      react: '*'
-      react-native: '*'
-      react-native-windows: '*'
-    peerDependenciesMeta:
-      expo:
-        optional: true
-      react-native-windows:
-        optional: true
 
   '@react-native/asset-utils@0.87.1':
     resolution: {integrity: sha512-FeFnbn9ENPs7IVBzZt1bBWfiRGvT4q+CsWwXGFyKVW/1ol3ylBRuTtXBGHIAmcNN4fUR60nSXsCN19pzNHkPgA==}
@@ -5479,12 +5462,6 @@ snapshots:
       - supports-color
       - typescript
       - utf-8-validate
-
-  '@react-native-community/datetimepicker@9.2.2(patch_hash=6726e947391651aa07ae94ede13f0c46ea8c9a1a9343cbe151742ccce67bcebc)(react-native@0.87.1(patch_hash=0136978edf916625a8d3f9932b8952191c477b3d64a1d7c5354facce85b487a0)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.2.3)(supports-color@8.1.1))(react@19.2.3)':
-    dependencies:
-      invariant: 2.2.4
-      react: 19.2.3
-      react-native: 0.87.1(patch_hash=0136978edf916625a8d3f9932b8952191c477b3d64a1d7c5354facce85b487a0)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.2.3)(supports-color@8.1.1)
 
   '@react-native/asset-utils@0.87.1': {}
 

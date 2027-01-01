@@ -1,4 +1,4 @@
-import '../testSupport/dailyReminderPickerMock';
+import { selectDailyReminderTime } from '../testSupport/dailyReminderPickerMock';
 import { native } from '../testSupport/settingsDailyReminderNativeFixture';
 import {
   fireEvent,
@@ -107,7 +107,7 @@ test('requires an explicit time confirmation before first enablement', async () 
   ).toBeTruthy();
   expect(native.save).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByTestId('mock-daily-reminder-time-change'));
+  await selectDailyReminderTime();
   await fireEvent.press(
     screen.getByTestId('settings-daily-reminder-save-time'),
   );
@@ -131,7 +131,7 @@ test('canceling the time picker leaves the saved setting unchanged', async () =>
   await render(<SettingsDailyReminderSection />);
   const timeButton = await screen.findByTestId('settings-daily-reminder-time');
   await fireEvent.press(timeButton);
-  await fireEvent.press(screen.getByTestId('mock-daily-reminder-time-change'));
+  await selectDailyReminderTime();
   await fireEvent.press(screen.getByTestId('settings-daily-reminder-cancel'));
 
   expect(native.save).not.toHaveBeenCalled();
@@ -172,7 +172,7 @@ test('changing the time while reminders are off keeps them disabled', async () =
   await fireEvent.press(
     await screen.findByTestId('settings-daily-reminder-time'),
   );
-  await fireEvent.press(screen.getByTestId('mock-daily-reminder-time-change'));
+  await selectDailyReminderTime();
   await fireEvent.press(
     screen.getByTestId('settings-daily-reminder-save-time'),
   );

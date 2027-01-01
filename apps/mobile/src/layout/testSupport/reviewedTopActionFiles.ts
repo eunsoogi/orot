@@ -187,6 +187,7 @@ export const nativeViews: Record<string, readonly string[]> = {
     'OrotScheduleAnchorCommit',
   ],
   'calendar/OrotScheduleTimelineNativeComponent.ts': ['OrotScheduleTimeline'],
+  'dateSelection/AppDateTimePicker.tsx': ['AppDateTimePicker'],
   'dateSelection/DateSelectionSheet.tsx': ['DateSelectionSheetAnchor'],
   'diet/MealPhotoCardImage.tsx': ['MealPhotoCardImage'],
   'diet/NativeDietWheel.ts': ['DietPartyWheel'],
