@@ -14,20 +14,32 @@ final class MealPhotoImportRun {
 
     func onCancel(_ action: @escaping () -> Void) {
         let now = lock.withLock {
-            if retired { return true }
-            if !finished { cancellation = action }
+            if retired {
+                return true
+            }
+            if !finished {
+                cancellation = action
+            }
             return false
         }
-        if now { action() }
+        if now {
+            action()
+        }
     }
 
     func track(_ progress: Progress?) {
         let cancel = lock.withLock {
-            if retired { return true }
-            if !finished { self.progress = progress }
+            if retired {
+                return true
+            }
+            if !finished {
+                self.progress = progress
+            }
             return false
         }
-        if cancel { requestCancellation(progress) }
+        if cancel {
+            requestCancellation(progress)
+        }
     }
 
     func cancel() {

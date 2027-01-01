@@ -2,9 +2,9 @@ import Foundation
 import React
 import UIKit
 
-extension MealPhotoModule {
+public extension MealPhotoModule {
     @objc(pickPhotos:resolver:rejecter:)
-    public func pickPhotos(_ id: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+    func pickPhotos(_ id: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         guard let operation = albumImports.begin(id) else { resolve([Any]()); return }
         present(reject: { [weak self] code, message, error in
             self?.albumImports.end(id)
@@ -26,7 +26,7 @@ extension MealPhotoModule {
     }
 
     @objc(retryPickedPhotos:operation:resolver:rejecter:)
-    public func retryPickedPhotos(_ ids: [String], operation id: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
+    func retryPickedPhotos(_ ids: [String], operation id: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
         guard let operation = albumImports.begin(id) else { resolve([Any]()); return }
         work.async { [weak self] in
             guard let self else { return resolve([Any]()) }
@@ -44,14 +44,14 @@ extension MealPhotoModule {
     }
 
     @objc(cancelAlbumImport:resolver:rejecter:)
-    public func cancelAlbumImport(_ id: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
+    func cancelAlbumImport(_ id: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
         albumImports.cancel(id)
         resolve(NSNull())
     }
 
     /// A cancelled add restores only its originating, still visible, accessible action.
     @objc(restoreAlbumImportFocus:)
-    public func restoreAlbumImportFocus(_ identifier: String) {
+    func restoreAlbumImportFocus(_ identifier: String) {
         DispatchQueue.main.async {
             guard UIAccessibility.isVoiceOverRunning,
                   UIApplication.shared.applicationState == .active,
@@ -68,7 +68,7 @@ extension MealPhotoModule {
     }
 
     @objc(releasePickedPhotos:resolver:rejecter:)
-    public func releasePickedPhotos(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
+    func releasePickedPhotos(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
         work.async { [weak self] in
             self?.albumRetries.release(ids)
             resolve(NSNull())

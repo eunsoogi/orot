@@ -57,7 +57,7 @@ final class MealPhotoImportCancellationTests: XCTestCase {
         }
     }
 
-    func testCancellationWakesOnlyItsProtectedWaitWithoutUnlockingOtherWaiters() throws {
+    func testCancellationWakesOnlyItsProtectedWaitWithoutUnlockingOtherWaiters() {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("meal-photo-cancel-lock-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let lock = MealPhotoLockWait()

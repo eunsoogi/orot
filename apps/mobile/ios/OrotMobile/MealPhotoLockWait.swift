@@ -54,15 +54,21 @@ final class MealPhotoLockWait: @unchecked Sendable {
     }
 
     /// Keep only exact unowned cleanup actions; never hold an import waiting for a lock.
-    var unlockCount: Int { condition.withLock { unlocks } }
+    var unlockCount: Int {
+        condition.withLock { unlocks }
+    }
 
     func afterUnlock(since count: Int, _ action: @escaping () -> Void) {
         let now = condition.withLock {
-            if !locked, unlocks != count { return true }
+            if !locked, unlocks != count {
+                return true
+            }
             pendingUnlock.append(action)
             return false
         }
-        if now { action() }
+        if now {
+            action()
+        }
     }
 
     func wake() {
