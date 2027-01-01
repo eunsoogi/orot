@@ -10,8 +10,8 @@ import { drawn, startupArchive, step } from '../test-support/startupArchiveApp';
 import {
   eatToday,
   forgetAll,
-  meal,
-  photos,
+  startupMealClock,
+  startupMealFixture,
 } from '../test-support/startupRecords';
 
 // The own reads beside the charts do not answer, or fail; what is drawn comes
@@ -69,12 +69,16 @@ test.each(['value', 'empty', 'error'] as const)(
     const meals = jest
       .spyOn(openLocalDietRepository(), 'loadDay')
       .mockImplementation(mockOwnRead);
+    const clock = startupMealClock();
     const app = await startupArchive({
       widgets: overviewWidgetChoices,
       visits: state === 'empty' ? [] : [appointment],
-      prepare: state === 'empty' ? forgetAll : eatToday,
+      prepare:
+        state === 'empty'
+          ? forgetAll
+          : database => eatToday(database, startupMealFixture(clock)),
     });
-    jest.useFakeTimers();
+    jest.useFakeTimers({ now: clock });
     try {
       const { view, pass } = await app.start(undefined);
       states[state === 'empty' ? 'empty' : 'value']();
@@ -97,20 +101,33 @@ test.each(['value', 'empty', 'error'] as const)(
 
 test('an own read with another answer replaces the stored one in one step', async () => {
   const answered = gate();
-  const own = meal();
-  own.menuItems.push(food());
+  const clock = startupMealClock();
+  const fixture = startupMealFixture(clock);
+  const own = {
+    ...fixture.meal,
+    menuItems: [...fixture.meal.menuItems, food()],
+  };
   const meals = jest
     .spyOn(openLocalDietRepository(), 'loadDay')
     .mockImplementation(async () => {
       await answered.wait;
       return {
-        meals: [{ meal: own, photos, menuRecognition: null, deletedAt: null }],
+        meals: [
+          {
+            meal: own,
+            photos: fixture.photos,
+            menuRecognition: null,
+            deletedAt: null,
+          },
+        ],
         hasAnyMeal: true,
         datesWithMeals: [],
       };
     });
-  const app = await startupArchive({ prepare: eatToday });
-  jest.useFakeTimers();
+  const app = await startupArchive({
+    prepare: database => eatToday(database, fixture),
+  });
+  jest.useFakeTimers({ now: clock });
   try {
     const { view, pass } = await app.start(undefined);
     const energy = () =>
