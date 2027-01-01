@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { createConversationListeners } from '../../ragConversation/conversationListeners';
 import { AccessibilityInfo } from 'react-native';
 import type { DailyReportIdentity } from '@orot/domain';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
@@ -7,16 +8,25 @@ import { pendingPresentationRead } from '../../storage/pendingPresentationRead';
 import { subscribeDailyRecordChanges } from './subscribeDailyRecordChanges';
 import type { DailyRecordPresence } from '../../aiFeatures/integration/dailyReportOverviewEligibility';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
-import {
-  savedSummaryKey,
-  type OverviewDailyReportState,
-} from './readOverviewDailyReport';
+import { type OverviewDailyReportState } from './readOverviewDailyReport';
 
 /** The records of the day as far as they are known. `dropped` means that the
  * card moved on before the answer, so that read can no longer answer a press. */
 export type DailyRecordAnswer = DailyRecordPresence | 'dropped' | undefined;
 
 type Refusal = { saved: string | undefined; times: number };
+export function createDailyRefusal() {
+  const changes = createConversationListeners();
+  let value: Refusal = { saved: undefined, times: 0 };
+  return {
+    subscribe: changes.subscribe,
+    read: () => value,
+    write(next: Refusal) {
+      value = next;
+      changes.emit();
+    },
+  };
+}
 export type DailyRefusalRead = {
   readonly owner: object;
   readonly identity: DailyReportIdentity;
@@ -44,32 +54,36 @@ export function useDailyAnalysisPress(
   ask: () => DailyRecordAnswer | Promise<DailyRecordAnswer>,
   saved: string | undefined,
   read?: DailyRefusalRead,
+  shared?: ReturnType<typeof createDailyRefusal>,
 ) {
-  const [refusal, setRefusal] = useState<Refusal>({ saved, times: 0 });
-  const currentRefusal = useRef(refusal);
-  const updateRefusal = useCallback((next: Refusal) => {
-    currentRefusal.current = next;
-    setRefusal(next);
-  }, []);
+  const local = useRef<ReturnType<typeof createDailyRefusal> | undefined>(
+    undefined,
+  );
+  const owner = shared ?? (local.current ??= createDailyRefusal());
+  const refusal = useSyncExternalStore(owner.subscribe, owner.read);
+  const updateRefusal = useCallback(
+    (next: Refusal) => owner.write(next),
+    [owner],
+  );
   const live = useRef({ saved, read });
   live.current = { saved, read };
   const recordVersion = useRef(0);
   const refreshNotice = useRef<(() => void) | undefined>(undefined);
 
   useEffect(() => {
-    if (!saved) return;
     let stopRead: (() => void) | undefined;
     const ownsRefusal = () =>
+      Boolean(saved) &&
       live.current.saved === saved &&
-      currentRefusal.current.saved === saved &&
-      currentRefusal.current.times > 0;
+      owner.read().saved === saved &&
+      owner.read().times > 0;
     const refresh = () => {
       const subject = live.current.read;
-      const expected = currentRefusal.current;
+      const expected = owner.read();
       if (!ownsRefusal() || !subject?.current()) return;
       const current = () =>
         ownsRefusal() &&
-        currentRefusal.current === expected &&
+        owner.read() === expected &&
         sameRefusalRead(subject, live.current.read) &&
         subject.current();
       stopRead?.();
@@ -98,7 +112,7 @@ export function useDailyAnalysisPress(
       unsubscribe();
       stopRead?.();
     };
-  }, [saved, read?.owner, read?.check, updateRefusal]);
+  }, [saved, read?.owner, read?.check, updateRefusal, owner]);
   const waiting = useRef<{ readonly alive: () => boolean } | undefined>(
     undefined,
   );
@@ -110,7 +124,7 @@ export function useDailyAnalysisPress(
   );
   const press = (
     alive: () => boolean,
-    start: () => void,
+    start: (readCurrent: () => boolean) => void,
     withhold?: () => void,
     dropped?: () => void,
   ) => {
@@ -129,7 +143,7 @@ export function useDailyAnalysisPress(
       )
         return dropped?.();
       if (records === 'none' || records === 'other-day') {
-        const last = currentRefusal.current;
+        const last = owner.read();
         updateRefusal({
           saved,
           times: last.saved === saved ? last.times + 1 : 1,
@@ -142,7 +156,13 @@ export function useDailyAnalysisPress(
         withhold?.();
       } else if (records !== 'dropped') {
         updateRefusal({ saved, times: 0 });
-        start();
+        start(
+          () =>
+            version === recordVersion.current &&
+            live.current.saved === saved &&
+            sameRefusalRead(readOwner, live.current.read) &&
+            readOwner?.current() !== false,
+        );
       } else dropped?.();
     };
     const answer = ask();
@@ -167,7 +187,6 @@ export function useDailyAnalysisPress(
   };
 }
 
-type SavedReport = Extract<OverviewDailyReportState, { status: 'saved' }>;
 type EligibilityCheck = AiFeatureServices['overviewDailyEligibility'];
 
 /** Both the dashboard and the pushed detail use the saved report's civil day
@@ -190,22 +209,4 @@ export function dailyRefusalRead(
       saved.presentationOwner?.() !== false &&
       todayIdentity()?.key === identity.key,
   };
-}
-
-/** Preserve the detail route's admitted press read and give its refusal the
- * same committed-record observer used by the dashboard. */
-export function useSavedDailyAnalysisPress(
-  saved: SavedReport | undefined,
-  actionStamp: AbortController | undefined,
-  check: EligibilityCheck,
-  current: () => boolean,
-) {
-  return useDailyAnalysisPress(
-    () =>
-      saved && actionStamp
-        ? check?.(saved.value.context.identity, actionStamp.signal)
-        : undefined,
-    savedSummaryKey(saved),
-    dailyRefusalRead(saved, check, current),
-  );
 }
