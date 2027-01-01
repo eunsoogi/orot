@@ -1,30 +1,20 @@
 /** Applies LangGraph's namespace label rules and matching semantics to persisted items. */
 import type { MatchCondition } from '@langchain/langgraph';
 
-export class InvalidNamespaceError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidNamespaceError';
-  }
-}
+// Reuse the exact upstream store validation instead of duplicating separator rules.
+import {
+  InvalidNamespaceError,
+  validateNamespace as validateStoreNamespace,
+} from '@langchain/langgraph-checkpoint';
 
 export function validateNamespace(
   namespace: unknown,
   allowEmpty = false,
 ): asserts namespace is string[] {
-  if (!Array.isArray(namespace) || (!allowEmpty && namespace.length === 0)) {
-    throw new InvalidNamespaceError('Namespace must be a non-empty array of strings.');
+  if (!Array.isArray(namespace)) {
+    throw new InvalidNamespaceError('Namespace must be an array of strings.');
   }
-  namespace.forEach((part, index) => {
-    if (
-      typeof part !== 'string' ||
-      part.length === 0 ||
-      part.includes('.') ||
-      (index === 0 && part === 'langgraph')
-    ) {
-      throw new InvalidNamespaceError(`Invalid namespace label: ${String(part)}.`);
-    }
-  });
+  validateStoreNamespace(namespace, { allowEmpty });
 }
 
 export function validateMatchConditions(conditions: MatchCondition[] | undefined): void {
@@ -34,17 +24,14 @@ export function validateMatchConditions(conditions: MatchCondition[] | undefined
     if (condition.matchType !== 'prefix' && condition.matchType !== 'suffix') {
       throw new Error(`Unsupported namespace match type: ${String(condition.matchType)}.`);
     }
-    if (
-      !Array.isArray(condition.path) ||
-      condition.path.some(
-        (part) =>
-          part !== '*' && (typeof part !== 'string' || part.length === 0 || part.includes('.')),
-      )
-    ) {
+    if (!Array.isArray(condition.path)) {
       throw new InvalidNamespaceError(
         'Namespace match paths must contain valid labels or wildcards.',
       );
     }
+    // Match paths can contain '*' and may be empty; the official validator
+    // preserves these forms while checking the upgraded separator contract.
+    validateStoreNamespace(condition.path, { allowEmpty: true, allowReservedRoot: true });
   }
 }
 

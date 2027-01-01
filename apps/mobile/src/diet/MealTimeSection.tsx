@@ -8,7 +8,7 @@ import {
   type MealEntry,
 } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import { AppDateTimePicker } from '../dateSelection/AppDateTimePicker';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { appLocaleTag, t } from '../i18n';
@@ -124,12 +124,12 @@ export function MealTimeSection({
             </View>
           ) : null}
           {value ? (
-            <DateTimePicker
+            <AppDateTimePicker
               display="inline"
               locale={appLocaleTag()}
               maximumDate={maximum}
               mode="datetime"
-              onChange={(_, selected) => selected && setValue(selected)}
+              onValueChange={setValue}
               testID="diet-meal-time-picker"
               value={value}
             />

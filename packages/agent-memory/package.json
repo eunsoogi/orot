@@ -18,10 +18,11 @@
     "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/agent-memory/jest.config.js"
   },
   "dependencies": {
-    "@langchain/core": "1.2.14",
-    "@langchain/langgraph": "1.4.18",
+    "@langchain/core": "1.5.7",
+    "@langchain/langgraph": "1.8.2",
+    "@langchain/langgraph-checkpoint": "1.2.3",
     "@orot/model-runtime": "workspace:*",
     "rememori": "0.7.0",
-    "zod": "4.6.5"
+    "zod": "4.6.7"
   }
 }

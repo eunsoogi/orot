@@ -18,7 +18,7 @@
     "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/rag/jest.config.js"
   },
   "dependencies": {
-    "@langchain/core": "1.2.14",
+    "@langchain/core": "1.5.7",
     "@orot/domain": "workspace:*",
     "@orot/storage": "workspace:*"
   }

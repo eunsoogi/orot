@@ -1,4 +1,4 @@
-import '../testSupport/dailyReminderPickerMock';
+import { selectDailyReminderTime } from '../testSupport/dailyReminderPickerMock';
 import { native } from '../testSupport/settingsDailyReminderNativeFixture';
 import { Alert, Linking, StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -64,7 +64,7 @@ test('keeps a scheduling failure visible and allows an explicit retry', async ()
   await fireEvent.press(
     await screen.findByTestId('settings-daily-reminder-time'),
   );
-  await fireEvent.press(screen.getByTestId('mock-daily-reminder-time-change'));
+  await selectDailyReminderTime();
   await fireEvent.press(
     screen.getByTestId('settings-daily-reminder-save-time'),
   );
