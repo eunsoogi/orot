@@ -199,10 +199,10 @@ final class RecordingCaptureFiles: @unchecked Sendable {
     }
 
     private func captureDirectory() throws -> URL {
-        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+        guard let directory = LocalDataFolders.Folder.recordingCaptures.location() else {
             throw RecordingFileSecurityError.directoryUnavailable
         }
-        return support.appendingPathComponent("RecordingCaptures", isDirectory: true)
+        return directory
     }
 
     private func claim(_ url: URL, as owner: Ownership) -> Bool {

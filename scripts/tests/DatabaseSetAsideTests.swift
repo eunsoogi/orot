@@ -241,7 +241,7 @@ final class DatabaseSetAsideTests: XCTestCase {
         XCTAssertTrue(try setAside())
         let support = device.appendingPathComponent("Support")
         let roots: [LocalDataFolders.Base: URL] = [.support: support, .caches: root, .temporary: root]
-        XCTAssertEqual(try LocalDataFiles(roots: roots).removeAll(), [])
+        XCTAssertEqual(try LocalDataFiles(roots: roots, prepareQuarantine: { try FileManager.default.createDirectory(at: $0, withIntermediateDirectories: true) }).removeAll(), [])
         XCTAssertEqual(try files(device), [:])
     }
 }

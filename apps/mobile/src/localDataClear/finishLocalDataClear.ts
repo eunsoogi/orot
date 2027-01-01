@@ -1,6 +1,7 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { getNativeRecordingModule } from '../recording/recordingNativeModule';
 import { exclusiveDatabaseSection } from '../storage/exclusiveDatabaseSection';
+import { notePendingAllFiles } from './localDataClearActivity';
 import {
   readUnfinishedClear,
   writeUnfinishedClear,
@@ -43,14 +44,19 @@ export async function finishLocalDataClear(
   removeFiles: RemoveLocalDataFiles = removeNativeFiles,
 ): Promise<boolean> {
   const unfinished = await readUnfinishedClear(database);
-  if (!unfinished) return false;
+  if (!unfinished) {
+    notePendingAllFiles(false);
+    return false;
+  }
   let allPending = unfinished.files === 'all';
+  notePendingAllFiles(allPending);
   // Never admit new records against an on-disk 'all' marker. A write may
   // have committed even when its answer is lost; prove the narrowing if needed.
   const remember = async (next: UnfinishedClear | undefined) => {
     try {
       await writeUnfinishedClear(database, next);
       allPending = next?.files === 'all';
+      notePendingAllFiles(allPending);
       return true;
     } catch (error) {
       if (allPending) {
@@ -59,6 +65,7 @@ export async function finishLocalDataClear(
         );
         if (durable?.files === 'all') throw error;
         allPending = false;
+        notePendingAllFiles(false);
       }
       return false;
     }
