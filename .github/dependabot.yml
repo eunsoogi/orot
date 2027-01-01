@@ -1,0 +1,46 @@
+version: 2
+
+multi-ecosystem-groups:
+  libraries:
+    schedule:
+      interval: weekly
+      day: monday
+      time: '02:00'
+      timezone: Etc/UTC
+    assignees:
+      - eunsoogi
+    labels:
+      - type/ci
+      - area/ci
+      - priority/p1
+    commit-message:
+      prefix: 'chore(deps)'
+
+updates:
+  # One root owns the pnpm workspace and its shared lockfile (including nested packages).
+  - package-ecosystem: npm
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: libraries
+
+  # The host package and two Xcode projects have independent resolved files.
+  - package-ecosystem: swift
+    directories:
+      - /packages/provider-openai
+      - /packages/provider-openai/ios-spike
+      - /apps/mobile/ios
+    patterns: ['*']
+    multi-ecosystem-group: libraries
+
+  - package-ecosystem: bundler
+    directory: /scripts/quality
+    allow:
+      - dependency-type: all
+    patterns: ['*']
+    multi-ecosystem-group: libraries
+
+  # Keep actions pinned to reviewed commit SHAs, not mutable tags.
+  - package-ecosystem: github-actions
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: libraries

@@ -104,6 +104,27 @@ async function ensureAsset(name, spec, runtimeEnv) {
   }
 }
 
+// The quality bundle is updated by Dependabot. Match the exact declared pin,
+// resolved version and checksum entry before installing a frozen bundle.
+function lockedRubocopVersion(gemfile, lockfile) {
+  const pins = [...gemfile.matchAll(/^gem 'rubocop', '= (\d+(?:\.\d+)+)'$/gm)];
+  const specs = [...lockfile.matchAll(/^ {4}rubocop \((\d+(?:\.\d+)+)\)$/gm)];
+  const dependencies = [...lockfile.matchAll(/^ {2}rubocop \(= (\d+(?:\.\d+)+)\)$/gm)];
+  const checksums = [
+    ...lockfile.matchAll(/^ {2}rubocop \((\d+(?:\.\d+)+)\) sha256=[a-f0-9]{64}$/gm),
+  ];
+  const version = pins[0]?.[1];
+  if (
+    !version ||
+    [pins, specs, dependencies, checksums].some(
+      (matches) => matches.length !== 1 || matches[0][1] !== version,
+    )
+  ) {
+    throw new Error('RuboCop exact pin and checksum-bearing lock do not match');
+  }
+  return version;
+}
+
 async function main() {
   const { platform: requestedPlatform, remaining } = parsePlatformArgument(process.argv.slice(2));
   if (remaining.length > 0) throw new Error('Use only --platform all or --platform linux');
@@ -114,11 +135,19 @@ async function main() {
     await ensureAsset(name, spec, process.env);
   }
   // Podfile and Gemfile remain iOS quality surfaces and use their own locked Ruby toolchain.
-  const env = { ...process.env, BUNDLE_GEMFILE: join(root, 'scripts/quality/Gemfile') };
+  const env = {
+    ...process.env,
+    BUNDLE_GEMFILE: join(root, 'scripts/quality/Gemfile'),
+    BUNDLE_FROZEN: 'true',
+  };
+  const expectedRubocop = lockedRubocopVersion(
+    await readFile(env.BUNDLE_GEMFILE, 'utf8'),
+    await readFile(`${env.BUNDLE_GEMFILE}.lock`, 'utf8'),
+  );
   run('bundle', ['install', '--jobs', '4', '--retry', '3'], { env });
   const rubocop = run('bundle', ['exec', 'rubocop', '--version'], { env });
-  if (!rubocop.includes('1.91.0')) {
-    throw new Error(`RuboCop reports ${rubocop}; expected 1.91.0`);
+  if (rubocop !== expectedRubocop) {
+    throw new Error(`RuboCop reports ${rubocop}; expected ${expectedRubocop}`);
   }
   console.log(`Ruby tools are locked by ${env.BUNDLE_GEMFILE}.`);
 

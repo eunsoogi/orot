@@ -37,15 +37,15 @@ node scripts/ci/check-duplication.mjs --all
 
 ## 언어별 도구
 
-| 파일                         | 린트 또는 정적 검사                                                                                                     | 포맷                                     |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| JavaScript, TypeScript       | ESLint 8.57.1. 앱·패키지는 기존 React Native 규칙을 사용하고, 나머지 스크립트는 `eslint:recommended` 규칙을 사용합니다. | Prettier 3.9.9                           |
-| Swift                        | SwiftFormat 0.62.1의 lint 모드                                                                                          | SwiftFormat 0.62.1                       |
-| Objective-C, C, C++          | `clang-format --dry-run --Werror`; Objective-C·Swift 컴파일 검사는 필수 `iOS app compile`에서 수행합니다.               | LLVM clang-format 21.1.8                 |
-| Shell                        | ShellCheck 0.11.0                                                                                                       | shfmt 3.13.1, 들여쓰기 2칸               |
-| Ruby, Podfile, Gemfile       | RuboCop 1.91.0 `Lint` 규칙                                                                                              | RuboCop 1.91.0 `Layout` 규칙             |
-| GitHub Actions YAML          | actionlint 1.7.12; YAML 파싱은 Prettier로 확인합니다.                                                                   | Prettier 3.9.9                           |
-| JSON, XML, plist, Properties | Prettier 파서로 문법을 확인합니다.                                                                                      | Prettier 3.9.9와 XML·Properties 플러그인 |
+| 파일                         | 린트 또는 정적 검사                                                                                                                              | 포맷                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| JavaScript, TypeScript       | ESLint (루트 `package.json` 고정 버전). 앱·패키지는 기존 React Native 규칙을 사용하고, 나머지 스크립트는 `eslint:recommended` 규칙을 사용합니다. | Prettier (루트 `package.json` 고정 버전)                           |
+| Swift                        | SwiftFormat 0.62.1의 lint 모드                                                                                                                   | SwiftFormat 0.62.1                                                 |
+| Objective-C, C, C++          | `clang-format --dry-run --Werror`; Objective-C·Swift 컴파일 검사는 필수 `iOS app compile`에서 수행합니다.                                        | LLVM clang-format 21.1.8                                           |
+| Shell                        | ShellCheck 0.11.0                                                                                                                                | shfmt 3.13.1, 들여쓰기 2칸                                         |
+| Ruby, Podfile, Gemfile       | RuboCop (`scripts/quality/Gemfile.lock` 고정 버전) `Lint` 규칙                                                                                   | RuboCop (`scripts/quality/Gemfile.lock` 고정 버전) `Layout` 규칙   |
+| GitHub Actions YAML          | actionlint 1.7.12; YAML 파싱은 Prettier로 확인합니다.                                                                                            | Prettier (루트 `package.json` 고정 버전)                           |
+| JSON, XML, plist, Properties | Prettier 파서로 문법을 확인합니다.                                                                                                               | Prettier (루트 `package.json` 고정 버전)와 XML·Properties 플러그인 |
 
 SwiftFormat, ShellCheck, shfmt, actionlint와 clang-format은 공식 릴리스 아카이브의 SHA-256을 `scripts/quality/tool-versions.json`에 고정합니다. Prettier, ESLint와 플러그인은 `pnpm-lock.yaml`, RuboCop은 `scripts/quality/Gemfile.lock`으로 고정합니다. 품질 도구 설치는 Linux x64와 macOS ARM64 자산을 지원하며, 각 아카이브는 설치 전에 고정 SHA-256과 버전을 검사합니다. LLVM clang-format 아카이브는 전체 SDK 대신 실행 파일과 Linux 실행에 필요한 공유 라이브러리만 추출합니다. Linux CI는 핀 버전과 아카이브 해시로 도구 캐시를 재사용합니다.
 
