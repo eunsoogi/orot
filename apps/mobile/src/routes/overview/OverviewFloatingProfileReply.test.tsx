@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Platform, StyleSheet, UIManager } from 'react-native';
+import { Platform, StyleSheet, UIManager, View } from 'react-native';
 import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
+import { layoutScreen } from '../../layout/testSupport/measuredLayout';
 import { OverviewFloatingProfileReply } from './OverviewFloatingProfileReply';
 
 test.each([false, undefined])(
@@ -71,3 +72,20 @@ test('a floating error shows its reason, reads it aloud and goes away on a tap',
   await fireEvent.press(bubble);
   expect(onDismiss).toHaveBeenCalledTimes(1);
 });
+
+test.each([320, 393, 744])(
+  'a failure text has room in the bubble of a window %s wide',
+  async width => {
+    const text = '답변을 만들지 못했어요. 잠시 후 다시 시도해 주세요.';
+    await render(
+      // As under the avatar: the bubble takes only the width that it needs.
+      <View style={{ alignItems: 'center' }}>
+        <OverviewFloatingProfileReply text={text} error onDismiss={jest.fn()} />
+      </View>,
+    );
+    const drawn = layoutScreen({ width, height: 852, fontScale: 1 }).find(
+      node => node.text === text,
+    )!;
+    expect(drawn.width).toBeGreaterThan(200);
+  },
+);
