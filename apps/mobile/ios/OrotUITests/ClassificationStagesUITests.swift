@@ -42,7 +42,7 @@ extension AppointmentConsentUITests {
         guard ClassificationConsentUITestSupport.assertSettingsControls(app) else { return }
         tap(app, "provider-selection-confirm")
         ExternalConsentUITestConditions.approve(app)
-        XCTAssertTrue(node(app, "calendar-current-model").waitForAppearance())
+        ClassificationConsentUITestSupport.assertSavedSettingsChoice(app)
         tap(app, "classification-close-settings")
         assertStageActions(app)
         try captureStageLayout(app, stage: "confirmation", anchor: anchor)

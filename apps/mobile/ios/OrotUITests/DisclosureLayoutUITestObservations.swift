@@ -87,6 +87,25 @@ enum ClassificationConsentUITestSupport {
         XCTAssertTrue(testCase.node(app, "provider-selection-confirmation").waitForAppearance())
     }
 
+    /// The legacy calendar catalog presents the committed model on its actual selected row.
+    /// A pending choice also appears selected, so require the completed confirmation and enabled Back action.
+    static func assertSavedSettingsChoice(_ app: XCUIApplication) {
+        guard let (_, scroll) = settingsScroll(app) else { return }
+        let rows = scroll.descendants(matching: .any).matching(identifier: "provider-option-0")
+        let model = rows.firstMatch
+        let confirmation = UITestConditions.element(app, "provider-selection-confirmation")
+        let confirm = UITestConditions.element(app, "provider-selection-confirm")
+        let disclosure = UITestConditions.element(app, "inference-disclosure-sheet")
+        let close = UITestConditions.element(app, "classification-close-settings")
+        let saved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            rows.count == 1 && model.exists && model.isSelected
+                && model.label.contains("GPT-6 Luna")
+                && !confirmation.exists && !confirm.exists && !disclosure.exists
+                && close.exists && close.isEnabled
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [saved], on: [model, confirmation, confirm, disclosure, close]), .completed)
+    }
+
     static func settingsScroll(_ app: XCUIApplication) -> (XCUIElement, XCUIElement)? {
         // The tagged React Native wrapper owns the AX window; its native child owns scrolling.
         let pages = app.descendants(matching: .any).matching(identifier: "classification-consent-scroll")
