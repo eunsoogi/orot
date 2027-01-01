@@ -1,3 +1,4 @@
+import { answerNotice } from '../answerNotices';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { conversationGeneratedTools } from '../../aiFeatures/integration/conversationGeneratedTools';
@@ -6,7 +7,6 @@ import { publicSearchNotice } from '../../aiFeatures/integration/defaultPublicSe
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { finishConversationWorkflow } from '../../aiFeatures/integration/finishConversationWorkflow';
-import { t } from '../../i18n';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
 import { conversationA2UICatalog } from '../conversationA2UI';
@@ -22,7 +22,9 @@ import { syntheticPublicLayoutPlan } from '../testSupport/syntheticPublicLayoutP
 import { useConversationPresentationSnapshot } from '../useConversationPresentationSnapshot';
 
 const answer = '실내\n물병\n야외\n모자';
-const previousOmitted = t('ragConversation.conversation.priorDialogueOmitted');
+const previousOmitted = answerNotice(
+  'ragConversation.conversation.priorDialogueOmitted',
+);
 const unavailable = publicSearchNotice('unavailable');
 const frames = [
   {

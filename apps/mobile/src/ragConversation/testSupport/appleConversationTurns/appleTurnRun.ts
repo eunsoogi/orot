@@ -18,10 +18,16 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import type { RagConversationObserver } from '../../conversationObserver';
+import {
+  takeAcceptedAnswerKind,
+  type AcceptedAnswerKind,
+} from './appleTurnAcceptedAnswer';
 import type { AppleTurnScenario } from './appleTurnScenarios';
 
 export interface AppleTurnOutcome {
   readonly status: string;
+  /** The kind of the answer that the app finally accepted. */
+  readonly validatedAnswerKind?: AcceptedAnswerKind;
   readonly startedAt: number;
   /** First reviewed opening or first answer text the observer received. */
   readonly firstVisibleAt?: number;
@@ -72,7 +78,8 @@ export async function appleTurnServices(raw: SqlDatabase) {
       externalQueryConsent: { authorize: async () => 'denied' },
     },
   );
-  return { sendRagMessage, storage };
+  const live: { session?: Session } = {};
+  return { sendRagMessage, storage, live };
 }
 
 /** Restore a separate snapshot of the same invented dialogue before timing.
@@ -83,10 +90,7 @@ async function priorSession(
   id: string,
 ) {
   if (!history.length) return undefined;
-  const version = await storage.createSession(
-    id,
-    await storage.currentGeneration(),
-  );
+  const session = await openSession(storage, id);
   for (let i = 0; i < history.length; i += 2) {
     const question = history[i];
     const answer = history[i + 1];
@@ -94,25 +98,49 @@ async function priorSession(
       throw new TypeError(
         'Each prior exchange needs a question and an answer.',
       );
-    const row = {
-      id: `${id}-turn-${i / 2 + 1}`,
-      sessionId: id,
-      createdAt: new Date(
-        Date.parse(SYNTHETIC_HEALTH_END_AT) + i * 60_000,
-      ).toISOString(),
-      question: question.content,
-    };
-    await storage.startRequest({ ...row, sessionVersion: version });
-    await storage.append({
-      ...row,
-      providerId: APPLE_PROVIDER_ID,
-      modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
-      status: 'complete',
-      answer: answer.content,
-      sources: [],
-    });
+    await saveExchange(
+      storage,
+      session,
+      i / 2 + 1,
+      question.content,
+      answer.content,
+    );
   }
-  return { id, version };
+  return session;
+}
+
+type Storage = ReturnType<typeof createConversationArtifactStorage>;
+type Session = NonNullable<RagConversationObserver['retentionSession']>;
+
+async function openSession(storage: Storage, id: string): Promise<Session> {
+  const generation = await storage.currentGeneration();
+  return { id, version: await storage.createSession(id, generation) };
+}
+
+async function saveExchange(
+  storage: Storage,
+  session: Session,
+  turn: number,
+  question: string,
+  answer: string,
+) {
+  const row = {
+    id: `${session.id}-turn-${turn}`,
+    sessionId: session.id,
+    createdAt: new Date(
+      Date.parse(SYNTHETIC_HEALTH_END_AT) + turn * 120_000,
+    ).toISOString(),
+    question,
+  };
+  await storage.startRequest({ ...row, sessionVersion: session.version });
+  await storage.append({
+    ...row,
+    providerId: APPLE_PROVIDER_ID,
+    modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
+    status: 'complete',
+    answer,
+    sources: [],
+  });
 }
 
 /** One composer turn with model template choice and a streamed answer, as the
@@ -124,16 +152,18 @@ export async function runAppleTurn(
 ): Promise<AppleTurnOutcome> {
   const current = () => true;
   const requestId = `apple-turn-${scenario.id}-${index}`;
+  const { storage } = services;
+  if (scenario.liveTurn === 1)
+    services.live.session = await openSession(storage, `${requestId}-session`);
+  const session = scenario.liveTurn
+    ? services.live.session
+    : await priorSession(storage, scenario.history, `${requestId}-session`);
   let firstVisibleAt: number | undefined;
   let firstVisibleKind: AppleTurnOutcome['firstVisibleKind'];
   const observer: RagConversationObserver = {
     inputOrigin: 'composer',
     retentionRequestId: requestId,
-    retentionSession: await priorSession(
-      services.storage,
-      scenario.history,
-      `${requestId}-session`,
-    ),
+    retentionSession: session,
     templateProposalOwner: {
       providerId: APPLE_PROVIDER_ID,
       modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
@@ -156,6 +186,7 @@ export async function runAppleTurn(
       }
     },
   };
+  takeAcceptedAnswerKind();
   const startedAt = now();
   const result = await services.sendRagMessage(
     scenario.question,
@@ -164,6 +195,15 @@ export async function runAppleTurn(
     observer,
   );
   const finishedAt = now();
+  // As the app does, only a validated answer becomes saved dialogue.
+  if (scenario.liveTurn && session && result.status === 'answer')
+    await saveExchange(
+      storage,
+      session,
+      scenario.liveTurn,
+      scenario.question,
+      result.answer,
+    );
   const status =
     result.status === 'failure'
       ? `failure:${'kind' in result ? result.kind : 'unknown'}`
@@ -173,5 +213,13 @@ export async function runAppleTurn(
     firstVisibleAt = finishedAt;
     firstVisibleKind = 'final';
   }
-  return { status, startedAt, firstVisibleAt, firstVisibleKind, finishedAt };
+  const kind = takeAcceptedAnswerKind();
+  return {
+    status,
+    ...(result.status === 'answer' && kind && { validatedAnswerKind: kind }),
+    startedAt,
+    firstVisibleAt,
+    firstVisibleKind,
+    finishedAt,
+  };
 }

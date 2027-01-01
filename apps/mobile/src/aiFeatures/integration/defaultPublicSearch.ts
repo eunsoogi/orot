@@ -1,4 +1,7 @@
-import { t } from '../../i18n';
+import {
+  answerNotice,
+  type AnswerNotice,
+} from '../../ragConversation/answerNotices';
 import type {
   EvidenceBatch,
   EvidenceSearchTool,
@@ -12,6 +15,12 @@ export type DefaultPublicSearchResult =
       readonly status: 'empty' | 'consent_required' | 'cancelled';
     }
   | { readonly status: 'unavailable'; readonly reason?: 'offline' };
+
+/** A finished search and whether its provider call counts against this turn. */
+export interface PublicSearchCharge {
+  readonly eager: DefaultPublicSearchResult;
+  readonly chargeEagerSearch: boolean;
+}
 
 /** Reserve the preflight provider call inside the feature's existing budget. */
 export function budgetAfterPublicSearch(
@@ -35,14 +44,16 @@ export function publicSearchNotice(
     | 'later_unavailable'
     | 'consent_required'
     | 'cancelled',
-): string {
+): AnswerNotice {
   if (status === 'later_unavailable')
-    return t('externalMedicalEvidence.publicSearchLaterFailedNotice');
+    return answerNotice(
+      'externalMedicalEvidence.publicSearchLaterFailedNotice',
+    );
   return status === 'empty'
-    ? t('externalMedicalEvidence.publicSearchEmptyNotice')
+    ? answerNotice('externalMedicalEvidence.publicSearchEmptyNotice')
     : status === 'consent_required'
-      ? t('externalMedicalEvidence.publicSearchConsentNotice')
-      : t('externalMedicalEvidence.publicSearchUnavailableNotice');
+      ? answerNotice('externalMedicalEvidence.publicSearchConsentNotice')
+      : answerNotice('externalMedicalEvidence.publicSearchUnavailableNotice');
 }
 
 // The local classifier selects only fixed public concepts. It never copies a

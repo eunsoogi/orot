@@ -176,3 +176,50 @@ test('ordinary summary unavailability closes the read; a real owner failure stay
   ).rejects.toBe(ownerLost);
   expect(finalAnswer).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+  ['a summary that fits', 6500, 'compacted'],
+  ['no fitting summary', 7100, 'unchanged'],
+] as const)(
+  'history beyond the share declared for it is compacted in a fitting request: %s',
+  async (_, compacted, kind) => {
+    const f = fixture(true, true);
+    const withinTurnRoom = jest.fn(async () => false);
+    const closed = jest.fn(() => f.final);
+    const prepare = jest.fn(async () => f.compacted);
+    const counts = new Map([
+      [f.original, 6900],
+      [f.minimum, 6000],
+      [f.compacted, compacted],
+    ]);
+    const result = await planConversationRequestSize({
+      request: f.original,
+      window: 8192,
+      count: async (request) => counts.get(request),
+      compaction: { withinTurnRoom, minimum: async () => f.minimum, prepare },
+      finalAnswer: closed,
+    });
+    expect(result.kind).toBe(kind);
+    expect(result.request).toBe(kind === 'compacted' ? f.compacted : f.original);
+    expect(prepare).toHaveBeenCalledWith(912);
+    // The request itself fits, so its tools are never closed for size.
+    expect(closed).not.toHaveBeenCalled();
+  },
+);
+
+test.each([true, undefined])('history inside its share is sent whole (%s)', async (within) => {
+  const f = fixture(false, true);
+  const prepare = jest.fn(async () => f.compacted);
+  const result = await planConversationRequestSize({
+    request: f.original,
+    window: 8192,
+    count: async () => 6900,
+    compaction: {
+      withinTurnRoom: async () => within,
+      minimum: async () => f.minimum,
+      prepare,
+    },
+  });
+  expect(result).toEqual({ kind: 'unchanged', request: f.original });
+  expect(prepare).not.toHaveBeenCalled();
+});

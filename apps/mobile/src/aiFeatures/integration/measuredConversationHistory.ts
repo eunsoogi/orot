@@ -1,4 +1,9 @@
-import { MIN_VERBATIM_TAIL_TURNS, nativeTokenMeter } from '@orot/agent-runtime';
+import {
+  MIN_VERBATIM_TAIL_TURNS,
+  nativeTokenMeter,
+  type ConversationContextTurn,
+} from '@orot/agent-runtime';
+import { declaredHistoryShare } from './onDeviceNativeHistory';
 import { ConversationHistoryFailure } from './conversationHistoryFailure';
 import {
   projectPromptTurns,
@@ -14,6 +19,9 @@ type Owner = Parameters<typeof remoteConversationDialogue>[4];
 
 export type MeasuredHistoryOwner = {
   current(): FreshConversationHistory;
+  /** False when a summary would bring history back into the share the adapter
+   * declared for it; undefined when none is declared or none could. */
+  withinTurnRoom(): Promise<boolean | undefined>;
   minimum(): Promise<FreshConversationHistory | undefined>;
   prepare(
     room: number,
@@ -37,10 +45,18 @@ export function createMeasuredConversationHistoryOwner(input: {
   execution: Execution;
   owner: Owner;
   window: number;
+  /** What the block with earlier sessions takes from the history share. */
+  reserved?: number;
   current(): FreshConversationHistory;
   accept(history: FreshConversationHistory): void;
 }): MeasuredHistoryOwner {
   const { request, selected, execution, owner, window } = input;
+  const share = declaredHistoryShare(
+    execution.provider,
+    selected.option ?? {},
+    window,
+    input.reserved ?? 0,
+  );
   let floor:
     | {
         history: FreshConversationHistory;
@@ -85,6 +101,15 @@ export function createMeasuredConversationHistoryOwner(input: {
     (await history.dialogueOwnerIsCurrent?.()) === true;
   return {
     current: input.current,
+    async withinTurnRoom() {
+      const { priorTurns, priorDialogueSummary: summary } = input.current();
+      const turns = priorTurns as readonly ConversationContextTurn[];
+      if (!share || turns.length <= MIN_VERBATIM_TAIL_TURNS) return undefined;
+      if (await share.fits({ summary, turns })) return true;
+      return (await share.summaryTokens(turns)) === undefined
+        ? undefined
+        : false;
+    },
     async minimum() {
       floor = undefined;
       const original = input.current();
@@ -132,6 +157,8 @@ export function createMeasuredConversationHistoryOwner(input: {
       if (!proof) return;
       if (!(await current(original)))
         throw new ConversationHistoryFailure('history_sources_stale');
+      const shared = await share?.summaryTokens(rows);
+      const summaryRoom = Math.min(room, shared ?? room);
       const byId = new Map(rows.map(row => [row.id, row]));
       const candidate = await remoteConversationDialogue(
         request,
@@ -144,7 +171,7 @@ export function createMeasuredConversationHistoryOwner(input: {
           measured: {
             budget: room,
             window,
-            summaryRoom: room,
+            summaryRoom,
             nativeCount: Boolean(nativeTokenMeter(execution.provider)),
           },
           pinned: {
@@ -154,6 +181,8 @@ export function createMeasuredConversationHistoryOwner(input: {
           async fits(history) {
             const raw = history.turns.map(turn => byId.get(turn.id));
             if (raw.some(row => !row)) return false;
+            if (shared !== undefined && !(await share!.fits(history)))
+              return false;
             return fits(
               project(original, raw as EligiblePromptTurn[], history.summary),
             );

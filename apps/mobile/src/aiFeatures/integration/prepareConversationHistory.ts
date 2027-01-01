@@ -193,6 +193,7 @@ export async function prepareConversationHistory(
               execution,
               owner,
               window: window!,
+              reserved: block ? sessionBlockCost(block) : 0,
               current: () => history,
               accept: value => {
                 history = value;

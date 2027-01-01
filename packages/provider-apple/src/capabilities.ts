@@ -20,6 +20,11 @@ export const APPLE_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
   ...sharedCapabilities,
   processing: 'on-device',
   compactConversationPrompt: true,
+  toolChoiceNone: true,
+  // Instructions, tools, response format and small-task instructions took 5,884 tokens
+  // on the host with 6 tools. With the shared list of 20 tools they are estimated, not
+  // yet counted, at about 6,330. The question, its evidence and the reply need the rest.
+  conversationTurnReserveTokens: 6_800,
 };
 
 /** Private Cloud Compute runs the same native interface but processes the

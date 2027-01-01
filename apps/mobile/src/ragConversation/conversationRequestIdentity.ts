@@ -1,3 +1,4 @@
+import { liveContextWitness } from '../providers/liveConversation';
 import { confirmHistorySave } from './confirmHistorySave';
 import type { ConversationSessionOptions } from './conversationSessionTypes';
 import type { createConversationTurnRetention } from './conversationTurnRetention';
@@ -12,6 +13,7 @@ export function requestIdentityObserver(
   return session && turn
     ? {
         retentionSession: session,
+        liveContextCurrent: liveContextWitness(),
         retentionRequestId: turn.toolMessageId,
         retentionRequestCreatedAt: turn.requestCreatedAt,
         openWorkflowContinuation: turn.openWorkflowContinuation,

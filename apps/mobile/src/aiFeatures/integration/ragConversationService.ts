@@ -195,7 +195,10 @@ export function createRagConversationService(
                     mutation.execution,
                   historyIsCurrent,
                   guardHistory,
-                  searchPlan,
+                  {
+                    ...searchPlan,
+                    ...run.liveConversationTurn(observer, request),
+                  },
                 ),
                 initialSearch: searchPlan.initialSearch,
               },

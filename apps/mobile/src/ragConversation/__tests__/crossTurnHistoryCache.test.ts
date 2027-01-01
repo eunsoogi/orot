@@ -221,7 +221,9 @@ describe.each(['Apple Intelligence', 'Private Cloud Compute'] as const)(
       for (const count of [1, 2]) {
         const wires = await turn(route, exchanges[count]![0], context(count));
         const sent = wires.map(wire => String(wire.prompt));
-        const lines = sent[0]!.split('\n').map(line => line.slice(6));
+        const lines = sent[0]!
+          .split('\n')
+          .map(line => line.replace(/^(?:app|user): /u, ''));
         const history = lines.slice(
           0,
           lines.findIndex(line => !isHistory(line)),

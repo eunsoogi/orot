@@ -25,7 +25,12 @@ final class LanguageModelSession: @unchecked Sendable {
             var reasoningTokenCount: Int
         }
 
+        struct Input {
+            var cachedTokenCount = 0
+        }
+
         var output: Output
+        var input = Input()
     }
 
     struct Reply<Content> {
@@ -48,7 +53,7 @@ final class LanguageModelSession: @unchecked Sendable {
 
     private(set) var usage = Usage(output: .init(totalTokenCount: 0, reasoningTokenCount: 0))
     let isResponding = false
-    let transcript = Transcript()
+    var transcript = Transcript()
 
     init(instructions _: String) {}
     init(model _: some LanguageModel, instructions _: String) {}
@@ -77,7 +82,7 @@ final class LanguageModelSession: @unchecked Sendable {
         Reply(content: Self.text, rawContent: Self.plainContent ?? GeneratedContent(Self.text))
     }
 
-    func respond(to _: String, schema _: GenerationSchema, options: GenerationOptions) async throws -> Reply<GeneratedContent> {
+    func respond(to _: String, schema _: GenerationSchema, includeSchemaInPrompt _: Bool = true, options: GenerationOptions) async throws -> Reply<GeneratedContent> {
         generate(options)
         let content = try GeneratedContent(json: Self.text)
         return Reply(content: content, rawContent: content)
@@ -88,7 +93,7 @@ final class LanguageModelSession: @unchecked Sendable {
         return AsyncThrowingStream { $0.yield(self.plainReply()); $0.finish() }
     }
 
-    func streamResponse(to _: String, schema _: GenerationSchema, options: GenerationOptions) -> AsyncThrowingStream<GuidedSnapshot, Error> {
+    func streamResponse(to _: String, schema _: GenerationSchema, includeSchemaInPrompt _: Bool = true, options: GenerationOptions) -> AsyncThrowingStream<GuidedSnapshot, Error> {
         generate(options)
         return AsyncThrowingStream { continuation in
             do {
@@ -130,9 +135,18 @@ enum AppleReplyTokenCountHostRegression {
             throw Failure(message: "limits: \(LanguageModelSession.limits)")
         }
         print("Apple reply token count: 6 paths passed")
+        let kept = tools.merging([
+            "kept": ["session": "synthetic", "base": "Synthetic format.", "examples": [[String]](), "history": ["Synthetic."]],
+        ]) { $1 }
+        try await checkKept(kept)
+        let guidedRequests = if #available(macOS 27.0, *) {
+            requests.dropFirst() + [("kept", kept)]
+        } else {
+            requests.dropFirst()
+        }
         for (reply, text) in cutReplies {
             LanguageModelSession.text = text
-            for (name, request) in requests.dropFirst() {
+            for (name, request) in guidedRequests {
                 try await refuses("\(reply), \(name) generate") {
                     _ = try await AppleFoundationModelsSession.generate(request as NSDictionary, requestId: UUID().uuidString)
                 }
@@ -141,8 +155,22 @@ enum AppleReplyTokenCountHostRegression {
                 }
             }
         }
-        print("Apple reply completeness: \(cutReplies.count) cut replies refused on 4 paths")
+        print("Apple reply completeness: \(cutReplies.count) cut replies refused on \(guidedRequests.count * 2) paths")
         try await checkPlainText(plain, tools: tools, recap: base)
+    }
+
+    /// Two turns of one kept session. The session first reads its fixed part with a reply of one
+    /// token; each turn gets its own limit and reports its own reply alone.
+    @available(macOS 26.0, *)
+    static func checkKept(_ kept: [String: Any]) async throws {
+        guard #available(macOS 27.0, *) else { return }
+        LanguageModelSession.limits = []
+        try await check(AppleFoundationModelsSession.generate(kept as NSDictionary, requestId: "generate-kept"), "kept generate")
+        try await check(AppleFoundationModelsSession.stream(kept as NSDictionary, requestId: "stream-kept") { _ in true } ?? [:], "kept stream")
+        guard LanguageModelSession.limits == [1, 1024, 1, 1024] else {
+            throw Failure(message: "kept limits: \(LanguageModelSession.limits)")
+        }
+        print("Apple reply token count: 2 kept session paths passed")
     }
 
     /// Plain text on every path that returns it, with and without registered tools.

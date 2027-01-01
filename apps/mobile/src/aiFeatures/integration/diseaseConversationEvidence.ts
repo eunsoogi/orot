@@ -1,4 +1,8 @@
 import {
+  answerNotice,
+  type AnswerNotice,
+} from '../../ragConversation/answerNotices';
+import {
   capturePossibilityPhotoSources,
   type PossibilityPhotoSources,
 } from '../../diseaseHypotheses/possibilityPhotoSources';
@@ -63,7 +67,7 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
   readonly now?: () => string;
   readonly run: (
     photos: readonly string[],
-    notices: readonly string[],
+    notices: readonly AnswerNotice[],
     usedPhotos: readonly string[],
   ) => Promise<T>;
   readonly stale: (value: T) => T;
@@ -79,7 +83,7 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
   );
   const meals = await mealsInPeriod(period);
   const mealLine = meals
-    ? [t('evidenceSource.mealNotUsed', { count: meals })]
+    ? [answerNotice('evidenceSource.mealNotUsed', { count: meals })]
     : [];
   let made: { value: T; used: boolean; live: () => boolean } | undefined;
   let published = false;
@@ -157,7 +161,7 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
   // The optional image step retired or failed before generation: continue with text records
   // and surface a concise app-written limitation notice when photo reading failed.
   const notices = photoStepFailed
-    ? [...mealLine, t('ragConversation.possibilityPhotoUnavailable')]
+    ? [...mealLine, answerNotice('ragConversation.possibilityPhotoUnavailable')]
     : mealLine;
   return input.run([], notices, []);
 }

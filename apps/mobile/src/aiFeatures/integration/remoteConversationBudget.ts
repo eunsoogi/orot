@@ -42,12 +42,17 @@ export function boundedSummaryWindow(option: BudgetOption) {
 }
 
 /** Earlier turns may use the history budget less `reserved`, the block that
- * carries earlier sessions. In a small window a summary may use half of that, so
- * it can travel with a verbatim tail, and one summary request stays within the
- * window (`conversationSummaryFits`). */
+ * carries earlier sessions. When a bounded model declares what one turn needs
+ * beside history (`turnReserveTokens`), history gets at most the rest of the
+ * window so it is summarized before a turn could overflow; a window smaller
+ * than that reserve is not the one the declaration describes. `measured` is the
+ * room that the exact request left instead. In a small window a summary may use
+ * half of the budget, so it can travel with a verbatim tail, and one summary
+ * request stays within the window (`conversationSummaryFits`). */
 export function conversationHistorySizes(
   option: BudgetOption,
   reserved = 0,
+  turnReserveTokens = 0,
   measured?: {
     budget: number;
     window: number;
@@ -55,9 +60,14 @@ export function conversationHistorySizes(
     nativeCount: boolean;
   },
 ) {
-  const budget =
-    measured?.budget ?? remoteConversationHistoryBudget(option) - reserved;
   const window = measured?.window ?? boundedSummaryWindow(option);
+  const rest =
+    window !== undefined && turnReserveTokens > 0
+      ? window - turnReserveTokens
+      : 0;
+  const half = remoteConversationHistoryBudget(option);
+  const budget =
+    measured?.budget ?? (rest > 0 ? Math.min(half, rest) : half) - reserved;
   return {
     budget,
     bounded:

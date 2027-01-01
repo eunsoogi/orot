@@ -66,8 +66,15 @@ export interface AppleTurnTransport {
     onPacket: (packet: AppleNativeStreamPacket) => void,
   ): void;
   cancel(requestId: string): void;
-  /** Wait for open SDK generations, then return and forget their measurements. */
-  drain(timeoutMs?: number): Promise<readonly HostGeneration[]>;
+  /** The conversation closed. */
+  release(): void;
+  /** Wait for open SDK generations, then return and forget their measurements.
+   * A token count evicts the model state, so live turns leave it for the end. */
+  drain(countLater?: boolean): Promise<readonly HostGeneration[]>;
+  /** Native token counts of generations that `drain(true)` returned without them. */
+  countInputs(): Promise<
+    readonly Pick<HostGeneration, 'index' | 'nativeTokens'>[]
+  >;
   close(): Promise<void>;
 }
 
@@ -173,10 +180,20 @@ export function spawnAppleTurnHost(executable: string): AppleTurnTransport {
       if (!exited)
         child.stdin.write(JSON.stringify({ op: 'cancel', requestId }) + '\n');
     },
-    async drain(timeoutMs = 120_000) {
+    release() {
+      if (!exited) child.stdin.write('{"op":"releaseKeptConversation"}\n');
+    },
+    async drain(countLater = false) {
       const result = await call<{ requests: HostGeneration[] }>({
         op: 'drain',
-        timeoutMs,
+        timeoutMs: 120_000,
+        countLater,
+      });
+      return result.requests;
+    },
+    async countInputs() {
+      const result = await call<{ requests: HostGeneration[] }>({
+        op: 'countInputs',
       });
       return result.requests;
     },

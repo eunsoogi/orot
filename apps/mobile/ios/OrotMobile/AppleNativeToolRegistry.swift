@@ -154,6 +154,18 @@ struct AppleNativeToolHandoff: Sendable {
 final class AppleNativeToolCallback: @unchecked Sendable {
     private let lock = NSLock()
     private weak var owner: AppleNativeToolGeneration?
+    private var callsPermitted = true
+
+    /// A kept session keeps its tools declared while one request may not call them.
+    var permitsCalls: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return callsPermitted
+    }
+
+    func permitCalls(_ permitted: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        callsPermitted = permitted
+    }
 
     var generation: AppleNativeToolGeneration? {
         lock.lock(); defer { lock.unlock() }

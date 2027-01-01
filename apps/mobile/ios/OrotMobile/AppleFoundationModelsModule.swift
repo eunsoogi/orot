@@ -124,7 +124,17 @@ public final class AppleFoundationModelsModule: RCTEventEmitter {
         slot.event?(["type": "cancelled"] as NSDictionary)
     }
 
+    @objc(releaseKeptConversation)
+    public func releaseKeptConversation() {
+        #if canImport(FoundationModels) && !(OROT_TESTS && targetEnvironment(simulator))
+            if #available(iOS 27.0, *) {
+                AppleKeptConversation.slot.release()
+            }
+        #endif
+    }
+
     override public func invalidate() {
+        releaseKeptConversation()
         AppleNativeToolRegistry.shared.cancelAll()
         lock.lock(); let activeIds = Array(requests.keys); lock.unlock()
         for id in activeIds {

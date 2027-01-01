@@ -21,12 +21,13 @@ final class LanguageModelSession: @unchecked Sendable {
         base.isResponding
     }
 
-    var transcript: Transcript {
-        base.transcript
-    }
-
     var usage: SDKSession.Usage {
         base.usage
+    }
+
+    var transcript: Transcript {
+        get { base.transcript }
+        set { base.transcript = newValue }
     }
 
     init(instructions: String) {
@@ -59,35 +60,35 @@ final class LanguageModelSession: @unchecked Sendable {
     }
 
     func respond(to prompt: String, options: GenerationOptions) async throws -> HostReply<String> {
-        var last: String?
+        var last: HostReply<String>?
         for try await value in streamResponse(to: prompt, options: options) {
-            last = value.content
+            last = HostReply(content: value.content, rawContent: value.rawContent)
         }
         guard let last else { throw HostProbe.emptyResponse }
-        return HostReply(content: last)
+        return last
     }
 
-    func respond(to prompt: String, schema: GenerationSchema, options: GenerationOptions) async throws -> HostReply<GeneratedContent> {
+    func respond(to prompt: String, schema: GenerationSchema, includeSchemaInPrompt: Bool = true, options: GenerationOptions) async throws -> HostReply<GeneratedContent> {
         var last: GeneratedContent?
-        for try await value in streamResponse(to: prompt, schema: schema, options: options) {
+        for try await value in streamResponse(to: prompt, schema: schema, includeSchemaInPrompt: includeSchemaInPrompt, options: options) {
             last = value.rawContent
         }
         guard let last else { throw HostProbe.emptyResponse }
-        return HostReply(content: last)
+        return HostReply(content: last, rawContent: last)
     }
 
     func streamResponse(to prompt: String, options: GenerationOptions)
         -> AsyncThrowingStream<SDKSession.ResponseStream<String>.Snapshot, Error>
     {
-        let record = HostProbe.open(session: inputs, prompt: prompt, schema: nil, prior: base.usage)
+        let record = HostProbe.open(session: inputs, prompt: prompt, schema: nil, schemaInPrompt: false, prior: base.usage)
         return relay(base.streamResponse(to: prompt, options: options), record: record)
     }
 
-    func streamResponse(to prompt: String, schema: GenerationSchema, options: GenerationOptions)
+    func streamResponse(to prompt: String, schema: GenerationSchema, includeSchemaInPrompt: Bool = true, options: GenerationOptions)
         -> AsyncThrowingStream<SDKSession.ResponseStream<GeneratedContent>.Snapshot, Error>
     {
-        let record = HostProbe.open(session: inputs, prompt: prompt, schema: schema, prior: base.usage)
-        return relay(base.streamResponse(to: prompt, schema: schema, options: options), record: record)
+        let record = HostProbe.open(session: inputs, prompt: prompt, schema: schema, schemaInPrompt: includeSchemaInPrompt, prior: base.usage)
+        return relay(base.streamResponse(to: prompt, schema: schema, includeSchemaInPrompt: includeSchemaInPrompt, options: options), record: record)
     }
 
     private func relay<Content: Generable>(_ stream: sending SDKSession.ResponseStream<Content>, record: HostRequestRecord)
@@ -122,8 +123,10 @@ final class LanguageModelSession: @unchecked Sendable {
     }
 }
 
+/// `rawContent` carries the SDK's own mark of a complete reply, which the bridge checks.
 struct HostReply<Content> {
     let content: Content
+    let rawContent: GeneratedContent
 }
 
 @available(macOS 27.0, *)

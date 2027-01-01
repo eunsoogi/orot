@@ -30,6 +30,13 @@ test('the fixed scenario set is synthetic composer text and history only', () =>
     'answer-before-evidence',
     'follow-up-2',
     'follow-up-6',
+    'long-conversation',
+    'live-1',
+    'live-2',
+    'live-3',
+    'live-4',
+    'live-5',
+    'live-6',
   ]);
   const followUps = APPLE_TURN_SCENARIOS.filter(scenario =>
     scenario.id.startsWith('follow-up-'),
@@ -135,9 +142,10 @@ test('the serialized combined opening requires independent review', async () => 
       // Admission counts the complete shipping answer wire, not isolated
       // history fragments. Keep the original ordered dialogue and count the
       // exact serialized prompt once, without double-counting its exchanges.
+      // No session is kept here; a kept one is never counted (appleKeptConversationTurns).
       const count = jest.spyOn(transport, 'countTokens');
       for (const followUp of APPLE_TURN_SCENARIOS.filter(
-        s => s.history.length,
+        s => s.history.length && s.id !== 'long-conversation',
       )) {
         payloads.splice(0);
         expect((await runAppleTurn(services, followUp, 1)).status).toBe(
@@ -156,8 +164,8 @@ test('the serialized combined opening requires independent review', async () => 
         expect(prompts.filter(text => text === prompt)).toEqual([prompt]);
         const exchanges = prompt
           .split('\n')
-          .filter(line => line.startsWith('user: {"previousConversation":'))
-          .map(line => JSON.parse(line.slice('user: '.length)) as unknown);
+          .filter(line => line.startsWith('app: {"previousConversation":'))
+          .map(line => JSON.parse(line.slice('app: '.length)) as unknown);
         const expected = followUp.history.flatMap((turn, i, history) =>
           turn.role === 'user'
             ? [

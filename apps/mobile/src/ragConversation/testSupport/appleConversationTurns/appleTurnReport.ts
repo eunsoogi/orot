@@ -5,6 +5,7 @@ import type {
   BridgeRequestRecord,
 } from './appleTurnNativeModule';
 import type { HostGeneration, MeasuredGeneration } from './appleTurnTransport';
+import { answerStatus } from './appleTurnAcceptedAnswer';
 import { median } from './appleTurnMedian';
 
 export interface MachineLoad {
@@ -34,6 +35,7 @@ export interface MeasuredTurn {
   readonly scenario: string;
   readonly round: number;
   readonly status: string;
+  readonly validatedAnswerKind?: AppleTurnOutcome['validatedAnswerKind'];
   readonly modelRequests: number;
   readonly bridgeRequests: number;
   readonly inputTokens: number;
@@ -103,6 +105,7 @@ export function measureTurn(input: {
     scenario: input.scenario,
     round: input.round,
     status: outcome.status,
+    validatedAnswerKind: outcome.validatedAnswerKind,
     modelRequests: generations.length,
     bridgeRequests: bridge.length,
     inputTokens,
@@ -226,7 +229,7 @@ export function summarize(
       scenario: id,
       title: titles[id] ?? id,
       rounds: own.length,
-      statuses: own.map(turn => turn.status),
+      statuses: own.map(answerStatus),
       firstVisibleKinds: own.map(turn => turn.firstVisibleKind ?? 'none'),
       paths,
       median: {

@@ -13,6 +13,7 @@ import {
 } from './analysisContextBudget';
 import type { MultiAgentExecutionIdentity } from './contracts';
 import { nativeReportContext } from './nativeReportContext';
+import { utf8ByteLength } from './protocol';
 
 /** Matches the fixed framing room the native send-time check adds. */
 export const NATIVE_ENVELOPE_RESERVE = 256;
@@ -23,6 +24,15 @@ function pieceKey(piece: ContextTokenPiece) {
   return (
     piece.kind + '\u0000' + ('text' in piece ? piece.text : (JSON.stringify(piece.value) ?? ''))
   );
+}
+
+/** Most tokens the on-device tokenizer uses for ordinary conversation text.
+ * Measured on the host: one per digit, 0.6 per character of Korean prose, less
+ * than one per other ASCII character. The shared estimate charges Hangul three.
+ * Letters outside ASCII and Hangul syllables keep their UTF-8 byte cost. */
+function proseTokenCeiling(text: string) {
+  const other = text.replace(/[ -~가-힣]/g, '');
+  return text.length - other.length + utf8ByteLength(other);
 }
 
 /** Counts each distinct piece once per provider, across turns. Pieces are
@@ -65,6 +75,22 @@ export class NativeContextTokenMeter {
     }
     // Cached values are read now, before any other count can evict them.
     return Promise.all(keys.map((key) => this.read(key) ?? this.pending.get(key)!));
+  }
+
+  /** No fewer tokens than these pieces take, without asking the model: known counts,
+   * plus a ceiling for new prompt text. Undefined when another piece has no count. */
+  ceiling(pieces: readonly ContextTokenPiece[]): number | undefined {
+    let total = 0;
+    for (const piece of pieces) {
+      const known = this.read(pieceKey(piece));
+      if (known === undefined && piece.kind !== 'prompt') return undefined;
+      total += known ?? proseTokenCeiling(piece.kind === 'prompt' ? piece.text : '');
+    }
+    return total;
+  }
+
+  requestCeiling(request: LanguageModelRequest): number | undefined {
+    return this.ceiling(this.counter.requestPieces(request));
   }
 
   /** The same sum of prompt, instructions, tools and schema as the send-time check. */

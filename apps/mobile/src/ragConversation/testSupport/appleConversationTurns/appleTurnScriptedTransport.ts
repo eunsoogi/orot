@@ -8,18 +8,29 @@ const complete = (text: string): LanguageModelResponse => ({
   finishReason: 'complete',
 });
 
-/** Native descriptor fields only, never a guessed synthetic request. */
-function serializedProposalFields(payload: AppleNativeRequest) {
-  const descriptor = payload.nativeTools.find(
-    tool => tool.name === 'propose_conversation_template',
-  )?.parameters;
+const choice = { intent: 'ordinary', urgency: 'not-urgent' };
+const opening = { opening: '함께 살펴볼게요.', openingLayout: 'plain' };
+
+/** The fields that a request asks for, never a guessed synthetic request. */
+function proposalFields(payload: AppleNativeRequest) {
+  const descriptor = payload.keptAside
+    ? payload.schema
+    : payload.nativeTools.find(
+        tool => tool.name === 'propose_conversation_template',
+      )?.parameters;
   return descriptor?.kind === 'object'
     ? descriptor.properties.map(field => field.name)
     : [];
 }
 
+/** A split proposal cannot return an opening it wasn't asked to supply. */
+const proposed = (payload: AppleNativeRequest) => ({
+  ...choice,
+  ...(proposalFields(payload).includes('openingLayout') && opening),
+});
+
 /** A scripted stand-in for the host process; it never sees a real model. */
-export function scriptedTransport() {
+export function scriptedTransport(keepsConversationSession = false) {
   let reviewVerdict: 'ALLOW' | 'DENY' = 'ALLOW';
   const payloads: AppleNativeRequest[] = [];
   const generations: HostGeneration[] = [];
@@ -49,6 +60,7 @@ export function scriptedTransport() {
       status: 'available',
       contextWindowTokens: 8192,
       nativeContextAdmission: true,
+      keepsConversationSession,
     }),
     async generate(payload, requestId) {
       payloads.push(payload);
@@ -56,14 +68,13 @@ export function scriptedTransport() {
         requestId,
         payload.nativeTools.length ? 'native_required' : 'plain',
       );
-      const proposal = payload.nativeTools.find(
-        tool => tool.name === 'propose_conversation_template',
-      );
-      if (proposal) {
-        const fields = serializedProposalFields(payload);
-        // A split proposal cannot return an opening it wasn't asked to supply.
-        const combined =
-          fields.includes('opening') && fields.includes('openingLayout');
+      if (payload.keptAside)
+        return {
+          ...complete(''),
+          structuredOutput:
+            payload.schema?.kind === 'enum' ? reviewVerdict : proposed(payload),
+        };
+      if (proposalFields(payload).length)
         return {
           text: '',
           finishReason: 'tool_calls',
@@ -71,18 +82,10 @@ export function scriptedTransport() {
             {
               id: `${requestId}-template`,
               name: 'propose_conversation_template',
-              arguments: {
-                intent: 'ordinary',
-                urgency: 'not-urgent',
-                ...(combined && {
-                  opening: '함께 살펴볼게요.',
-                  openingLayout: 'plain',
-                }),
-              },
+              arguments: proposed(payload),
             },
           ],
         };
-      }
       return complete('');
     },
     stream(payload, requestId, onPacket) {
@@ -104,7 +107,7 @@ export function scriptedTransport() {
         ? reviewVerdict
         : payload.nativeResponseSchema
           ? JSON.stringify(answer)
-          : JSON.stringify({ text: '합성 첫 답변이에요.', layout: 'plain' });
+          : '합성 첫 답변이에요.';
       const response = payload.nativeResponseSchema
         ? { ...complete(text), structuredOutput: answer }
         : complete(text);
@@ -114,9 +117,11 @@ export function scriptedTransport() {
       }, 0);
     },
     cancel() {},
+    release() {},
     async drain() {
       return generations.splice(0);
     },
+    countInputs: async () => [],
     async close() {},
   };
   return {
@@ -142,7 +147,7 @@ export function serializedOpeningExchange(
   )
     return;
   return {
-    fields: serializedProposalFields(proposal),
+    fields: proposalFields(proposal),
     candidate: JSON.parse(review.prompt.slice('user: '.length)) as unknown,
   };
 }

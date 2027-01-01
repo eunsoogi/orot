@@ -225,3 +225,20 @@ test('refuses a natively overflowing request before dispatch, and defers to main
     expect(authorize).not.toHaveBeenCalled();
   }
 });
+
+test('bounds the size of new prompt text without asking the model', async () => {
+  const counter = nativeCounter();
+  const meter = new NativeContextTokenMeter(counter);
+  const [known, added] = nativeFixtures.map(({ text }): ContextTokenPiece => ({
+    kind: 'prompt',
+    text,
+  }));
+  await meter.count([known!]);
+  expect(meter.ceiling([known!])).toBe(nativeFixtures[0].native);
+  expect(meter.ceiling([known!, added!])).toBeGreaterThanOrEqual(
+    nativeFixtures[0].native + nativeFixtures[1].native,
+  );
+  // The size of new instructions or declarations is not known from their text.
+  expect(meter.ceiling([known!, { kind: 'instructions', text: 'new' }])).toBeUndefined();
+  expect(counter.countPieces).toHaveBeenCalledTimes(1);
+});

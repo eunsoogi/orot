@@ -3,7 +3,10 @@ import {
   routedPossibilityPhotos,
 } from './routedPossibilityPhotoAttestation';
 import { appendConversationAppNotice } from '../../ragConversation/conversationA2UIAppNotices';
-import { t } from '../../i18n';
+import {
+  answerNotice,
+  withAnswerNotice,
+} from '../../ragConversation/answerNotices';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import type { EvidenceRefusal } from './evidenceRefusal';
 import type { createConversationRetentionBridge } from './conversationRetentionBridge';
@@ -42,7 +45,7 @@ export async function finishRagConversation(input: {
           input.outcome,
           input.publicSearch.status === 'unavailable' &&
             input.publicSearch.keySearchUnavailable
-            ? t('externalMedicalEvidence.publicSearchKeyUnavailable')
+            ? answerNotice('externalMedicalEvidence.publicSearchKeyUnavailable')
             : publicSearchNotice(input.publicSearch.status),
         )
       : input.outcome;
@@ -83,7 +86,10 @@ export async function finishRagConversation(input: {
   )
     return {
       ...finished.outcome,
-      answer: `${finished.outcome.answer}\n\n${t('ragConversation.conversation.continuationAvailable')}`,
+      answer: withAnswerNotice(
+        finished.outcome.answer,
+        answerNotice('ragConversation.conversation.continuationAvailable'),
+      ),
     };
   return finished.outcome;
 }

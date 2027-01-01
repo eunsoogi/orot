@@ -1,3 +1,4 @@
+import { answerNotice } from '../../ragConversation/answerNotices';
 import { rememberRoutedPossibilityPhotos } from './routedPossibilityPhotoAttestation';
 import type { PhotoSelection } from '../../agent/execution/analysisPhotoAuthorization';
 import { appendConversationAppNotice } from '../../ragConversation/conversationA2UIAppNotices';
@@ -6,7 +7,6 @@ import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import type { runRagConversationTurn } from '../../ragConversation/service';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { runWithDiseaseConversationPhotos } from './diseaseConversationEvidence';
-import { t } from '../../i18n';
 
 type Runner = typeof runRagConversationTurn;
 
@@ -52,7 +52,7 @@ export function routedDiseaseConversationPhotos(
         return outcome.status === 'answer'
           ? [
               ...usedPhotos.map(line =>
-                t('evidenceSource.usedConversationPhotos', { line }),
+                answerNotice('evidenceSource.usedConversationPhotos', { line }),
               ),
               ...notices,
             ].reduce(appendConversationAppNotice, outcome)

@@ -12,6 +12,8 @@ xcrun swiftc -parse-as-library -emit-module -emit-library -static -module-name R
 xcrun swiftc -parse-as-library -module-name AppleReplyTokenCount -I "$orot_test_root" -L "$orot_test_root" -lReact \
   "$bridge/AppleFoundationModelsSession.swift" \
   "$bridge/AppleNativeToolSession.swift" \
+  "$bridge/AppleKeptConversation.swift" \
+  "$bridge/AppleKeptSessionSlot.swift" \
   "$bridge/AppleNativeToolGeneration.swift" \
   "$bridge/AppleNativeToolRegistry.swift" \
   "$bridge/AppleNativeToolTrace.swift" \

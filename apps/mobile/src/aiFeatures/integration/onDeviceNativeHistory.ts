@@ -1,5 +1,7 @@
 import {
   conversationSummaryFits,
+  MIN_CONVERSATION_SUMMARY_ROOM_TOKENS,
+  MIN_VERBATIM_TAIL_TURNS,
   nativeConversationSummaryFits,
   nativeTokenMeter,
   type ConversationContextPorts,
@@ -11,6 +13,7 @@ import type {
   LanguageModelProvider,
 } from '@orot/model-runtime';
 import {
+  conversationHistorySizes,
   fitsRemoteConversationHistory,
   type BoundedSummary,
 } from './remoteConversationBudget';
@@ -21,7 +24,7 @@ import {
 function historyPieces({
   summary,
   turns,
-}: ConversationPromptContext): ContextTokenPiece[] {
+}: ConversationPromptContext): Extract<ContextTokenPiece, { text: string }>[] {
   return [
     ...(summary === undefined
       ? []
@@ -56,6 +59,11 @@ export function nativeHistoryPorts(
     (await meter.count(historyPieces(context))).reduce((a, b) => a + b, 0);
   return {
     async fits(context) {
+      // A model count takes the model away from the open conversation, whose
+      // next answer then rereads everything. History that fits by known counts
+      // plus a ceiling for the rest needs no new count.
+      const ceiling = meter.ceiling(historyPieces(context));
+      if (ceiling !== undefined && ceiling <= local.budget) return true;
       try {
         return (await tokens(context)) <= local.budget;
       } catch {
@@ -78,6 +86,42 @@ export function nativeHistoryPorts(
       } catch {
         return local.summaryRoom(latest);
       }
+    },
+  };
+}
+
+/** The share of the selected window that the adapter leaves for history beside one
+ * turn (`conversationTurnReserveTokens`), for decisions on the exact request.
+ * Undefined without a declaration or when the window is no larger than it. */
+export function declaredHistoryShare(
+  provider: LanguageModelProvider,
+  option: Parameters<typeof conversationHistorySizes>[0],
+  window: number,
+  reserved: number,
+) {
+  const turn = provider.capabilities.conversationTurnReserveTokens;
+  if (!turn || window <= turn) return undefined;
+  const { bounded } = conversationHistorySizes(
+    { ...option, contextWindowTokens: window },
+    reserved,
+    turn,
+  );
+  if (!bounded) return undefined;
+  const { fits, summaryRoom } = nativeHistoryPorts(provider, bounded) ?? {
+    fits: (context: ConversationPromptContext) =>
+      fitsRemoteConversationHistory(context, bounded.budget),
+    summaryRoom: bounded.summaryRoom,
+  };
+  return {
+    fits,
+    /** What a summary beside the latest turns may use; undefined when they leave
+     * too little for one. */
+    async summaryTokens(turns: readonly ConversationContextTurn[]) {
+      const left = await summaryRoom(turns.slice(-MIN_VERBATIM_TAIL_TURNS));
+      return left.room >= MIN_CONVERSATION_SUMMARY_ROOM_TOKENS &&
+        left.summaryTokens > 0
+        ? left.summaryTokens
+        : undefined;
     },
   };
 }

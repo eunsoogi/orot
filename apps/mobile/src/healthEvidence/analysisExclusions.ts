@@ -1,3 +1,4 @@
+import { answerNotice } from '../ragConversation/answerNotices';
 import type { PeriodMeal } from '@orot/storage';
 import { formatMealTimestamp, slotLabel } from '../diet/dietFormat';
 import type { GeneratedReportKind } from '../generatedReports/types';
@@ -39,7 +40,7 @@ export async function conversationPhotoExclusion(
   if (!newPhotoAnalysisKind(target) || !reasons.length) return undefined;
   const presence = await readOmitted();
   if (!presence.count || !presence.attachmentDates.length) return undefined;
-  return t(
+  return answerNotice(
     presence.unit === 'photos'
       ? 'evidenceSource.conversationPhotos'
       : 'evidenceSource.conversationAttachments',

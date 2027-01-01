@@ -8,6 +8,8 @@ type RequestSizingInput = {
   readonly window: number | undefined;
   readonly count: (request: LanguageModelRequest) => Promise<number | undefined>;
   readonly compaction?: {
+    /** False when history takes room that the adapter declared for one turn. */
+    withinTurnRoom?(): Promise<boolean | undefined>;
     /** Same request with only the original verbatim tail, no summary. The
      * history owner builds this lower bound without changing protected state. */
     minimum(): Promise<LanguageModelRequest | undefined>;
@@ -50,9 +52,10 @@ export async function planConversationRequestSize(
 
   const room = window - ANALYSIS_RESPONSE_RESERVE - NATIVE_ENVELOPE_RESERVE;
   const full = await measured(input, request);
-  if (full === undefined || full <= room) return unchanged;
-
   const compaction = input.compaction;
+  if (full === undefined) return unchanged;
+  if (full <= room && (await compaction?.withinTurnRoom?.()) !== false) return unchanged;
+
   if (compaction) {
     const floor = await compaction.minimum();
     const minimum = floor && (await measured(input, floor));
@@ -67,7 +70,7 @@ export async function planConversationRequestSize(
     }
   }
 
-  if (!input.finalAnswer) return unchanged;
+  if (full <= room || !input.finalAnswer) return unchanged;
   // With a completed read, the existing final-answer step needs no tool list.
   // Keep every message supplied by the owner, even if the model refuses this
   // final step for size: never cut evidence or substitute an app-generated reply.

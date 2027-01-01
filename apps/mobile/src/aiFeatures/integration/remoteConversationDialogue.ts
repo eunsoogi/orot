@@ -75,6 +75,7 @@ export async function remoteConversationDialogue(
   const { budget: limit, bounded: local } = conversationHistorySizes(
     selected.option ?? {},
     reserved,
+    execution.provider.capabilities.conversationTurnReserveTokens,
     sizing?.measured,
   );
   // The selected model's own count sizes a small window where it has one;

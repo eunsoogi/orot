@@ -3,10 +3,28 @@ import type { ExecutionConsentPort, MultiAgentExecutionIdentity } from './contra
 import { authorizeModelCall } from './modelAuthorization';
 import { callModel, dispatchAuthorizedModelCall } from './modelCall';
 
+/** Tell the adapter the closed set of replies without changing the request. */
+function expecting(
+  provider: LanguageModelProvider,
+  expectedReplies: readonly string[],
+): LanguageModelProvider {
+  return {
+    ...provider,
+    generate: (request, options) => provider.generate(request, { ...options, expectedReplies }),
+    ...(provider.stream
+      ? {
+          stream: (request, options) => provider.stream!(request, { ...options, expectedReplies }),
+        }
+      : {}),
+  };
+}
+
 /** Already-proposed ordinary text still needs a separately authorized, live review.
  * Report previews stay on the standard model path with their established output policy. */
 export async function dispatchContextualOpening(input: {
   provider: LanguageModelProvider;
+  /** The replies of a review, when they are a closed set. */
+  expectedReplies?: readonly string[];
   request: LanguageModelRequest;
   execution: MultiAgentExecutionIdentity;
   consent: ExecutionConsentPort;
@@ -14,7 +32,8 @@ export async function dispatchContextualOpening(input: {
   providerOwnedReport: boolean;
   prepared?: { isCurrent: () => Promise<boolean> };
 }) {
-  const { provider, request, execution, consent, signal, prepared } = input;
+  const { expectedReplies, request, execution, consent, signal, prepared } = input;
+  const provider = expectedReplies ? expecting(input.provider, expectedReplies) : input.provider;
   if (!prepared)
     return callModel(
       provider,

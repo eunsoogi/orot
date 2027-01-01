@@ -101,7 +101,7 @@ export function createMeasuredSleepTransport(
       ) {
         const { appleRequestPieces } =
           require('../../../providers/apple/contextTokenCounter') as typeof import('../../../providers/apple/contextTokenCounter');
-        const source = native.source(requestId);
+        const source = native.source(requestId)?.request;
         if (!source) throw new Error('No exact serialized source');
         const pieces = appleRequestPieces(source);
         const counts = host

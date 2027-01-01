@@ -1,3 +1,4 @@
+import type { AnswerNotice } from '../ragConversation/answerNotices';
 import type { AnalysisPhotoKind } from '../agent/execution/analysisPhotoScope';
 import { containsDefinitiveClinicalClaim } from '../diseaseHypotheses/clinicalClaimGuard';
 import { t } from '../i18n';
@@ -76,7 +77,7 @@ export type PhotoSource = Readonly<{
 }>;
 export type PhotoPresentation = {
   readonly sources: readonly PhotoSource[];
-  readonly omission?: string;
+  readonly omission?: AnswerNotice;
 };
 
 /** Preserve the attachment order. Each model reference is local to this

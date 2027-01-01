@@ -1,16 +1,13 @@
 import type { AppleRequestSession } from '@orot/provider-apple';
 import { isRecapTransformation } from './recapRequest';
-import type {
-  LanguageModelInputPart,
-  LanguageModelRequest,
-} from '@orot/model-runtime';
+import type { LanguageModelRequest } from '@orot/model-runtime';
 import {
   compileNativeToolSchema,
   compileResponseSchema,
   type AppleNativeRequest,
 } from './schema';
-import { readCanonicalHealthPromptWitness } from '../canonicalHealthPromptWitness';
-import { compactAppleEvidenceMessage } from './compactEvidenceMessage';
+import { codedError } from './schema-helpers';
+import { appleConversationLines, appleTextContent } from './conversationLines';
 import { createCompactSchemaNames } from './compactSchemaNames';
 
 const safetyInstructions = [
@@ -56,44 +53,19 @@ export function serializeAppleRequest(
     request.messages.every(
       message => message.role === 'system' || message.role === 'user',
     );
+  // A separate session needs no stable declarations. Without them no tool can run.
+  if (request.toolChoice === 'none')
+    request = { ...request, tools: undefined, toolChoice: undefined };
   const instructions = [
     [
       ...safetyInstructions,
       sourcedByApplication ? preserveProtocolEnums : preserveSourceProtocol,
     ].join(' '),
   ];
-  const conversation: string[] = [];
-  for (const message of request.messages) {
-    if (message.role === 'tool') {
-      conversation.push(
-        'Tool result ' +
-          message.toolCallId +
-          ': ' +
-          JSON.stringify(message.result),
-      );
-      continue;
-    }
-    const content = textContent(message.content);
-    if (message.role === 'system') {
-      instructions.push(content);
-      continue;
-    }
-    conversation.push(
-      message.role +
-        ': ' +
-        (message.role === 'user'
-          ? compactAppleEvidenceMessage(
-              content,
-              readCanonicalHealthPromptWitness(message),
-            )
-          : content),
-    );
-    if (message.role === 'assistant' && message.toolCalls?.length) {
-      conversation.push(
-        'Requested tools: ' + JSON.stringify(message.toolCalls),
-      );
-    }
-  }
+  for (const message of request.messages)
+    if (message.role === 'system')
+      instructions.push(appleTextContent(message.content));
+  const conversation = appleConversationLines(request).map(line => line.text);
   if (!conversation.length) {
     throw codedError(
       'INVALID_REQUEST',
@@ -188,27 +160,6 @@ export function serializeAppleRequest(
         : [],
     ),
   };
-}
-
-function textContent(
-  content: string | readonly LanguageModelInputPart[],
-): string {
-  if (typeof content === 'string') return content;
-  return content
-    .map(part => {
-      if (part.type !== 'text') {
-        throw codedError(
-          'UNSUPPORTED_INPUT',
-          'Apple Foundation Models accepts text input only.',
-        );
-      }
-      return part.text;
-    })
-    .join('\n');
-}
-
-function codedError(code: string, message: string): Error {
-  return Object.assign(new Error(message), { code });
 }
 
 /** Keep the verified page projection separate from the SDK callback. */

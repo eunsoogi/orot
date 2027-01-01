@@ -1,3 +1,4 @@
+import { answerNotice } from '../../../ragConversation/answerNotices';
 import { createDailyReportContext } from '../../../healthEvidence/healthContext/dailyReportContext';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { parseDailyReportLineage } from '../../../storage/dailyReportLineage';
@@ -48,7 +49,11 @@ const supplement = dailyReportSupplement({
         submittedAt: '2035-01-01T03:00:00.000Z',
       },
     ],
-    omission: '사진 1장(첨부 날짜 2035-01-01)을 반영하지 못했어요. 권한이 없음',
+    omission: answerNotice('evidenceSource.conversationPhotos', {
+      count: 1,
+      dates: '2035-01-01',
+      reason: '권한이 없음',
+    }),
   },
   meals,
   day,

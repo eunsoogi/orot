@@ -1,5 +1,5 @@
 import type { LanguageModelDeclarations } from './languageModelGuidance';
-import type { LanguageModelExecutionOptions } from './execution-options';
+import type { LanguageModelExecutionOptions, LiveConversationOwner } from './execution-options';
 export type { LanguageModelExecutionOptions, NativeRequestHandoffFence } from './execution-options';
 import type { PublicWebSearch } from './publicWebSearch';
 export type ProviderId = string;
@@ -139,7 +139,7 @@ export type LanguageModelStreamEvent =
   | { readonly type: 'text_snapshot'; readonly text: string }
   | { readonly type: 'tool_call'; readonly toolCall: ToolCall }
   | { readonly type: 'completed'; readonly response: LanguageModelResponse };
-export interface LanguageModelProvider {
+export interface LanguageModelProvider extends LiveConversationOwner {
   readonly kind: 'language-model';
   readonly id: ProviderId;
   readonly displayName: string;
