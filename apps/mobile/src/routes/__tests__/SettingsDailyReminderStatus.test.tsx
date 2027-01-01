@@ -1,6 +1,6 @@
 import '../testSupport/dailyReminderPickerMock';
 import { native } from '../testSupport/settingsDailyReminderNativeFixture';
-import { Linking, StyleSheet } from 'react-native';
+import { Alert, Linking, StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
@@ -84,6 +84,22 @@ test('keeps a scheduling failure visible and allows an explicit retry', async ()
     ),
   ).toBeTruthy();
   expect(native.save).toHaveBeenCalledTimes(2);
+  expect(
+    screen.queryByText(t('settings.dailyReminder.deliveryNote')),
+  ).toBeNull();
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await fireEvent.press(screen.getByTestId('settings-daily-reminder-info'));
+    expect(alert).toHaveBeenCalledWith(
+      t('settings.dailyReminder.title'),
+      [
+        t('settings.dailyReminder.description'),
+        t('settings.dailyReminder.deliveryNote'),
+      ].join('\n\n'),
+    );
+  } finally {
+    alert.mockRestore();
+  }
 });
 
 test('uses accessible controls and keeps reminder card spacing', async () => {

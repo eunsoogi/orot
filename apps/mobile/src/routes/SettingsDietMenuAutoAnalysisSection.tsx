@@ -1,20 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
 import { useDietMenuAnalysis } from '../diet/dietMenuAnalysisPorts';
 import type { MealMenuRecognitionGate } from '../diet/mealMenuRecognitionGate';
 import { SettingsMemoryControl } from './SettingsMemoryControl';
 
 /**
  * "식사를 등록할 때 메뉴 자동 분석" (DESIGN_SPEC 7, SPEC 6.2): a plain preference. Changing
- * it asks for no consent; without one the section points to the model settings.
+ * it asks for no consent; prerequisites are available through the existing information button.
  */
-export function SettingsDietMenuAutoAnalysisSection({
-  onOpenModelSettings,
-}: {
-  readonly onOpenModelSettings: () => void;
-}) {
+export function SettingsDietMenuAutoAnalysisSection() {
   const ports = useDietMenuAnalysis();
   const focused = useIsFocused();
   // Unknown until the first readable answer; a failed read never shows as off.
@@ -69,35 +64,22 @@ export function SettingsDietMenuAutoAnalysisSection({
     }
   };
 
-  // The native switch conveys the settled preference; only actionable consent and write errors need inline copy.
   const needsConsent = on && gate?.status === 'consent_required';
   return (
-    <>
-      <SettingsMemoryControl
-        title={t('settings.dietMenuAuto.title')}
-        description={[t('settings.dietMenuAuto.info')]}
-        testID="settings-diet-menu-auto"
-        value={on}
-        disabled={changing || on === undefined}
-        error={Boolean(error)}
-        status={
-          error ??
-          (needsConsent
-            ? t('settings.dietMenuAuto.onWithoutConsent')
-            : undefined)
-        }
-        onValueChange={next => {
-          change(next).catch(() => undefined);
-        }}
-      />
-      {needsConsent ? (
-        <AppButton
-          variant="neutral"
-          title={t('diet.menuFind.openModelSettings')}
-          onPress={onOpenModelSettings}
-          testID="settings-diet-menu-auto-open-model"
-        />
-      ) : null}
-    </>
+    <SettingsMemoryControl
+      title={t('settings.dietMenuAuto.title')}
+      description={[
+        t('settings.dietMenuAuto.info'),
+        ...(needsConsent ? [t('settings.dietMenuAuto.onWithoutConsent')] : []),
+      ]}
+      testID="settings-diet-menu-auto"
+      value={on}
+      disabled={changing || on === undefined}
+      error={Boolean(error)}
+      status={error ?? undefined}
+      onValueChange={next => {
+        change(next).catch(() => undefined);
+      }}
+    />
   );
 }
