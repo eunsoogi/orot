@@ -128,13 +128,12 @@ test.each(erasedInPlace)(
             { chunk_id: reviewedMemoryChunkId('memory') },
           ],
         });
-        // The closed answer stays, without a link to the deleted memory.
+        // The closed answer retains its original link, without model reuse.
         const closed = 'conversation memory-chat';
         expect(await shown(opened)).toEqual({
           ...before,
           [closed]: {
             ...(before[closed] as object),
-            savedCitations: undefined,
             savedCitationSourceCount: 0,
           },
         });

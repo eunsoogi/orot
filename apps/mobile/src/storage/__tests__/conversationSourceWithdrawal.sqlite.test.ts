@@ -4,7 +4,7 @@ import type { ConversationHistoryPresentation } from '../conversationArchivePres
 
 /** Deleting a directly cited source keeps the saved answer and withdraws
  * only the evidence that cited it; an unrelated deletion changes nothing. */
-test('a deleted cited record withdraws its citation but keeps the saved answer', async () => {
+test('a deleted cited record closes reuse but keeps all original displayed citations', async () => {
   const f = await setup();
   try {
     await f.save('cited', {
@@ -56,14 +56,14 @@ test('a deleted cited record withdraws its citation but keeps the saved answer',
     expect(await dialogue()).toEqual([]);
     const after = (await f.display(['cited']))[0] as typeof before;
     expect(stopped).toEqual(after);
-    // The answer stays as saved; the deleted record's citation and the
-    // evidence count are withdrawn, the other citation remains.
+    // The answer and original citation ordinals stay as saved; only the
+    // evidence count is withdrawn.
     expect(after).toMatchObject({
       id: 'cited',
       answer: 'Synthetic cited answer',
       savedCitationSourceCount: 0,
     });
-    expect(after.savedCitations).toEqual([before.savedCitations![1]]);
+    expect(after.savedCitations).toEqual(before.savedCitations);
     // Tools, bookmarks and new answers still reject it as not current.
     const strict = await f.storage
       .readManyWithAncestry(['cited'])
@@ -102,7 +102,15 @@ test('a Daily Summary section loses only its own count when its record is withdr
   const tx = {
     execute: jest.fn(async (query: string) =>
       query.includes('conversation_artifact_withdrawn_sources')
-        ? { rows: [{ artifact_id: 'daily', record_id: 'b' }] }
+        ? {
+            rows: [
+              {
+                artifact_id: 'daily',
+                record_kind: 'health_observation',
+                record_id: 'b',
+              },
+            ],
+          }
         : { rows: [{ id: 'daily', result_json: '{}' }] },
     ),
   };
