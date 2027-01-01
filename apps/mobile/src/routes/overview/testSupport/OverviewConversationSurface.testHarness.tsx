@@ -1,4 +1,7 @@
-import { Dimensions, View as MockView } from 'react-native';
+import { act } from '@testing-library/react-native';
+import { Dimensions, StyleSheet, View as MockView } from 'react-native';
+
+const mockStyles = StyleSheet.create({ reply: { alignItems: 'center' } });
 
 jest.mock('../../../assistantAppearance/FloatingAssistantSurface', () => ({
   FloatingAssistantSurface: ({
@@ -15,7 +18,8 @@ jest.mock('../../../assistantAppearance/FloatingAssistantSurface', () => ({
       onLayout={event => onReplyViewport?.(event.nativeEvent.layout.height)}
     >
       {children}
-      {reply}
+      {/* As in the app: the bubble is as wide as its text asks for. */}
+      <MockView style={mockStyles.reply}>{reply}</MockView>
     </MockView>
   ),
 }));
@@ -51,4 +55,6 @@ const originalWindow = Dimensions.get('window');
 beforeEach(() =>
   Dimensions.set({ window: { ...originalWindow, fontScale: 1 } }),
 );
-afterEach(() => Dimensions.set({ window: originalWindow }));
+afterEach(() => {
+  act(() => Dimensions.set({ window: originalWindow }));
+});

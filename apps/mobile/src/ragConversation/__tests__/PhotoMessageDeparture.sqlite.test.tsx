@@ -3,6 +3,7 @@ import '../testSupport/mockSessionsContext';
 import '../testSupport/mockDirectPhotoPorts';
 import '../../../test-support/mocks/conversationExecution';
 import { pressSend, typed } from '../testSupport/unsentMessageScreen';
+import { visitAnotherScreen } from '../testSupport/visitAnotherScreen';
 import {
   interrupted,
   photoMessageDeparture,
@@ -69,6 +70,14 @@ const returned: readonly (readonly [PhotoSendStage, Stop, number])[] = [
   ['transfer', 'left, then the background time ended', 1],
   ['transfer', 'suspended until the background time was gone', 1],
 ];
+/** The person is back on the conversation before the wait ends. */
+const roundTrips = (
+  ['consent check', 'permission request', 'transfer'] as const
+).flatMap(stage =>
+  (['closed', 'covered'] as const).flatMap(screenOf =>
+    [true, false].map(permission => [stage, screenOf, permission] as const),
+  ),
+);
 
 describe.each(everyMessage)('$model, $count photo(s)', message => {
   test.each(goingOn)(
@@ -79,6 +88,33 @@ describe.each(everyMessage)('$model, $count photo(s)', message => {
       await end();
       await sent.comeBack();
       expect(sent.shown()).toMatchObject({ sending: 1, text: '', photos: [] });
+      await sent.proceed();
+      await sent.settle();
+      expect(sent.shown()).toEqual({
+        sending: 0,
+        answers: 1,
+        questions: 1,
+        text: '',
+        photos: [],
+        notices: [],
+      });
+      expect(await sent.savedRows()).toHaveLength(1);
+      expect(sent.requests()).toBe(1);
+    },
+  );
+
+  test.each(roundTrips)(
+    'waiting for the %s, %s and back first, background time %s: the message is answered once',
+    async (stage, screenOf, permission) => {
+      sent = await photoMessageDeparture({ ...message, stage, permission });
+      await visitAnotherScreen(sent, screenOf);
+      expect(sent.shown()).toMatchObject({
+        sending: 1,
+        questions: 1,
+        text: '',
+        photos: [],
+        notices: [],
+      });
       await sent.proceed();
       await sent.settle();
       expect(sent.shown()).toEqual({

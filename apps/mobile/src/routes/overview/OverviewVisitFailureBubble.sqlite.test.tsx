@@ -4,6 +4,7 @@ import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
 import './testSupport/mockBlankProgress';
 import { t } from '../../i18n';
+import { layoutScreen } from '../../layout/testSupport/measuredLayout';
 import { installOverviewVisitReplyLifecycle } from './testSupport/overviewVisitReplyLifecycle';
 import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene';
 import { shownVisitFailure } from './testSupport/overviewVisitReplySurface';
@@ -36,6 +37,7 @@ describe.each(visitModelKinds)('%s', model => {
     },
   ])('the bubble tells $end', async ({ replies, interrupted, text }) => {
     let shown: ReturnType<typeof shownVisitFailure> | undefined;
+    let bubbleText: ReturnType<typeof layoutScreen>[number] | undefined;
     await pressCreateVisitQuestions({
       model,
       replies,
@@ -43,8 +45,21 @@ describe.each(visitModelKinds)('%s', model => {
       withBubble: true,
       async afterCreate() {
         shown = shownVisitFailure();
+        bubbleText = layoutScreen({
+          width: 393,
+          height: 852,
+          fontScale: 1,
+        }).find(
+          node =>
+            node.text === text &&
+            node.parents.some(
+              ({ testID }) => testID === 'overview-assistant-reply-bubble',
+            ),
+        );
       },
     });
     expect(shown).toEqual({ card: text, bubble: text });
+    // The text has room for whole words, not a column beside a control.
+    expect(bubbleText!.width).toBeGreaterThan(200);
   });
 });

@@ -86,7 +86,8 @@ export async function performDirectPhotoSend(input: {
   );
   // A locally accepted Send can be interrupted before a UIKit lease exists.
   // Record only its identity; the registry cannot admit or restart transport.
-  const stopObservingUnleased = publish && owner.observeUnleased(controller);
+  const stopObservingUnleased =
+    publish && owner.observeUnleased(controller, sessionId);
   const stop = () => {
     if (!retain.current() || (!transfer && !action.answered() && !ownsPrompt()))
       controller.abort();

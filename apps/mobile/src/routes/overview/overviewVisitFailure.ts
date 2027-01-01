@@ -25,7 +25,7 @@ export function visitOutcomeCopy(result: RagConversationOutcome) {
 }
 
 /** One failed press has one cause. The card and the reply bubble both read the
- * text that this returns, so neither is blank and neither names another cause. */
+ * text that this returns, so neither is blank and neither names another cause. A Stop has no cause. */
 export function captureOverviewVisitFailure(
   store: ConversationSessions,
   sessionId: number,
@@ -41,21 +41,26 @@ export function captureOverviewVisitFailure(
     },
     tell(cause: string | undefined) {
       const session = read();
+      const latest = session?.messages.at(-1);
+      // Only the person's own Stop leaves an unfinished turn that has neither
+      // an error nor the reason of an interruption. It is not a failure.
+      if (
+        session &&
+        !session.error.trim() &&
+        ended !== last &&
+        latest === ended &&
+        latest?.role === 'assistant' &&
+        latest.incomplete &&
+        (latest.interruptionReason ?? 'user-stopped') === 'user-stopped'
+      )
+        return undefined;
       const shown =
         session && !session.busy && (session.error.trim() || ended !== last)
           ? overviewProfileReply(session, true)?.text
           : undefined;
       const text =
         cause ?? shown ?? getRagConversationFailureCopy('unavailable');
-      const latest = session?.messages.at(-1);
-      if (
-        session &&
-        !session.busy &&
-        latest === ended &&
-        // The person's own Stop needs no notice.
-        !(ended !== last && latest?.interruptionReason === 'user-stopped') &&
-        shown !== text
-      )
+      if (session && !session.busy && latest === ended && shown !== text)
         store.setError(sessionId, text);
       return text;
     },

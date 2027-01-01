@@ -13,7 +13,8 @@ const byOwner = new WeakMap<
 >();
 function createAcceptedPhotoPresentation() {
   let entry: Entry | null = null;
-  let unleased: AbortController | null = null;
+  let unleased: Readonly<{ token: AbortController; sessionId: number }> | null =
+    null;
   let interruption: number | null = null;
   const listeners = new Set<() => void>();
   const notify = () => {
@@ -38,12 +39,17 @@ function createAcceptedPhotoPresentation() {
     },
     // Remember only the exact started unleased request identity, so that a data
     // clear can end it. It never owns a sending row or pixels outside its scene.
-    observeUnleased(token: AbortController) {
-      unleased = token;
+    observeUnleased(token: AbortController, sessionId: number) {
+      unleased = { token, sessionId };
+      notify();
       return () => {
-        if (unleased === token) unleased = null;
+        if (unleased?.token !== token) return;
+        unleased = null;
+        notify();
       };
     },
+    /** The conversation whose photo message is under way, with a lease or not. */
+    getRunning: () => entry?.photo.sessionId ?? unleased?.sessionId ?? null,
     getSnapshot: () => entry?.photo ?? null,
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -78,7 +84,7 @@ function createAcceptedPhotoPresentation() {
       const local = unleased;
       unleased = null;
       interruption = null;
-      local?.abort();
+      local?.token.abort();
       if (current) current.token.abort();
       else notify();
     },

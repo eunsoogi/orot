@@ -1,5 +1,6 @@
 import { useAppRuntimeActive } from '../appEntry/AppRuntimeActivation';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { acceptedPhotoPresentation } from './acceptedPhotoPresentation';
 import type {
   ConversationSession,
   ConversationSessions,
@@ -32,7 +33,10 @@ export function useContinuousConversationEntry(
   >(undefined);
   /** A return whose model check waits for the request that is under way. */
   const waiting = useRef(false);
-  const occupied = occupiedConversation(session);
+  const photo = acceptedPhotoPresentation(store.directPhotoDrafts);
+  // A photo message runs beside the session: neither busy nor preparing.
+  const photoSession = useSyncExternalStore(photo.subscribe, photo.getRunning);
+  const occupied = occupiedConversation(session) || photoSession === session.id;
   useEffect(() => {
     if (selection.current.revision !== revision)
       selection.current = { revision, changed: true };
@@ -57,7 +61,8 @@ export function useContinuousConversationEntry(
     // of the model checks at once; a return checks when nothing is open.
     if (
       !selection.current.changed &&
-      occupiedConversation(active) &&
+      (occupiedConversation(active) ||
+        (active && photo.getRunning() === active.id)) &&
       store.selectionUnchanged?.() !== false
     ) {
       waiting.current = true;
@@ -76,6 +81,7 @@ export function useContinuousConversationEntry(
     revision,
     current,
     ownsPresentation,
+    photo,
     runtimeActive,
     reuseSessionPresentation,
   ]);

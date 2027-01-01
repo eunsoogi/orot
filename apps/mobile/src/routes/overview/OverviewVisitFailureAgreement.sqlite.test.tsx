@@ -153,3 +153,33 @@ test('the next request puts the bubble away before it ends', async () => {
     getRagConversationFailureCopy('provider_internal'),
   );
 });
+
+test.each([
+  ['the run ends', { status: 'failure', kind: 'cancelled' }],
+  ['the model fails', { status: 'failure', kind: 'provider_internal' }],
+] as const)(
+  "the person's own Stop is told nowhere as a failure, also when %s after it",
+  async (_after, result) => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => (release = resolve));
+    scene.f.prepare.mockImplementationOnce(async () => {
+      await held;
+      return result;
+    });
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId(create));
+      await waitFor(() => expect(scene.f.prepare).toHaveBeenCalledTimes(1));
+    });
+    const { store } = scene.f.props;
+    await act(async () => {
+      store.cancel(store.getSnapshot().activeId);
+      release();
+    });
+    await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    expect(scene.shown()).toEqual({
+      card: t('overview.artifact.error'),
+      bubble: undefined,
+    });
+    expect(screen.getByText(previousQuestion)).toBeVisible();
+  },
+);

@@ -110,7 +110,6 @@ export function createConversationSessionRequests(
       );
       if (!start) return;
       const { request, responseId, copy } = start;
-      const currentFile = Boolean(request.localFileDraft);
       const { question, userMessageId } = request;
       const fail = failureReporter(find, update, request, retainPartial, id);
       const history = conversationHistoryPayload(session.messages, question);
@@ -129,7 +128,7 @@ export function createConversationSessionRequests(
       let photoInput: Awaited<ReturnType<typeof startRetainedRequest>>;
       try {
         retained =
-          retention && !currentFile
+          retention && !request.localFileDraft
             ? await beginTurn(retention, id, controller.signal, onSend)
             : undefined;
         returnedInput?.attach(retained);
