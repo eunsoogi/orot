@@ -35,8 +35,8 @@ const joinAll = (lists) =>
     .reduce((heads, list) => heads.flatMap((head) => list.map((form) => join(head, form))), [[]]);
 
 /**
- * Read source files, given as `{ path, text }`. The result has the `forms` of the identifiers, the
- * `names` that are written anywhere in the code, the `sheets`, the `elements`, and the expressions
+ * Read source files, given as `{ path, text }`. The result has the `forms` of the identifiers, test-only
+ * fallback `names`, the `sheets`, the `elements`, and the expressions
  * that are `unreadable`. The latter must fail a check, or their controls would be missing without a word.
  */
 export function readAppSource(files, { strict = false, handed = [] } = {}) {
@@ -169,10 +169,10 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
   for (const file of parsed) {
     const aliases = new Map();
     const written = [];
-    handsOn = !strict;
+    handsOn = false;
     const walk = (node) => {
       const name = node.name?.text ?? '';
-      if (ts.isStringLiteralLike(node) && WORDS.test(node.text)) written.push(node.text);
+      if (strict && ts.isStringLiteralLike(node) && WORDS.test(node.text)) written.push(node.text);
       if (
         ts.isJsxAttribute(node) ||
         ts.isPropertyAssignment(node) ||
@@ -191,7 +191,7 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
     };
     walk(file);
     // A single word is also ordinary text of the app, so it must be written as an identifier there.
-    if (handsOn) for (const word of written) if (strict || /\W/.test(word)) names.add(word);
+    if (handsOn) for (const word of written) names.add(word);
   }
   const readPassed = (node) => {
     const isGiven = ts.isJsxAttribute(node) || ts.isPropertyAssignment(node);
@@ -204,7 +204,7 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
       for (const form of formsOf(contentOf(node.initializer), scope))
         if (
           typeof form[0] === 'string' &&
-          (strict || (form.length > 1 && /\w[-_.:]$/.test(form[0])))
+          (strict || form.length === 1 || /\w[-_.:]$/.test(form[0]))
         )
           keep(form);
     ts.forEachChild(node, readPassed);

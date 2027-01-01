@@ -4,7 +4,7 @@ Every screen of the app, the actions a person can take on it, and every text key
 
 - **Screens**: the routes of `appNavigationRoute.ts`, the root tabs of `rootTabs.ts` as `root <tab>`, and each component that opens a modal as `sheet <component>`.
 - **Actions**: `<screen> › <kind> › <name>`. The name is the catalog text that a person reads or hears, or `#<testID>` when the label holds only personal data; `*` stands for a record key. The identifier is read from the syntax of the source, however the code joins it. A control with neither is named `<component label>` by what the source calls its label, such as `<ConversationA2UIComposedChoice option.label>`; the type of the element and then its action join the name only when the label does not tell two controls apart. Moving lines changes no name. `any screen` marks an action shown outside its route or sheet. A data-labelled control found only in source uses `any screen` and `control` until a test supplies its screen and role.
-- **Texts**: the keys of `apps/mobile/src/i18n`. A text counts as shown when a test puts it on the screen or in an accessibility label. A part that the test keeps hidden from people (`accessibilityElementsHidden`) does not count, except inside an element with a label of its own: that part is drawn, and the label speaks for it. System alerts, notifications and text drawn by native code are not visible to these tests, so `none` does not mean that a text is unused. Two keys with the same words count together.
+- **Texts**: the keys of `apps/mobile/src/i18n`. A text counts as shown when a test puts it on the screen or in an accessibility label. The recorder checks the element and its ancestors for renderer and layout hiding. A part with `display: 'none'` does not count. Accessible labels can speak for text that remains drawn inside an accessibility-hidden part. Revealed content is recorded when it becomes visible. System alerts, notifications and text drawn by native code are not visible to these tests, so `none` does not mean that a text is unused. Two keys with the same words count together.
 
 ## How it is checked
 
@@ -138,14 +138,12 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › #conversation-a2ui-open-modal` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UIModal.test.tsx` |
 | `any screen › button › #conversation-call-delete-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionControls.test.tsx` |
 | `any screen › button › #conversation-call-session-delete-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionControls.test.tsx` |
-| `any screen › button › #conversation-history` | `apps/mobile/src/navigation/__tests__/NavigationOpenRailOrdering.test.tsx` |
 | `any screen › button › #conversation-local-file-source` | `apps/mobile/src/ragConversation/__tests__/ConversationSavedFileSource.test.tsx` |
 | `any screen › button › #conversation-session-start-delete-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionIntegration.sqlite.test.tsx` |
 | `any screen › button › #conversation-voice-control` | `apps/mobile/src/ragConversation/__tests__/DisabledGlassActions.test.tsx` |
-| `any screen › button › #daily-report-*` | `apps/mobile/__tests__/dailyReportVisualProbe.test.tsx` |
 | `any screen › button › #diet-add` | `apps/mobile/src/navigation/__tests__/NavigationActionBarInsets.test.tsx` |
+| `any screen › button › #diet-album-retry-*` | `apps/mobile/src/diet/__tests__/albumImportRetry.test.tsx` |
 | `any screen › button › #diet-date-heading` | `apps/mobile/src/diet/__tests__/DietDateHeaderCentering.test.tsx` |
-| `any screen › button › #diet-export` | `apps/mobile/src/navigation/__tests__/NavigationActionBarInsets.test.tsx` |
 | `any screen › button › #diet-meal-card-*` | `apps/mobile/src/diet/__tests__/mealCardNutritionAccessibility.sqlite.test.tsx` |
 | `any screen › button › #diet-meal-menu-serving-*` | `apps/mobile/src/diet/__tests__/MealMenuItemLayout.test.tsx` |
 | `any screen › button › #diet-meal-party-custom` | `apps/mobile/src/diet/__tests__/MealDetailRoute.test.tsx` |
@@ -169,9 +167,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › #saved-research-detail-delete-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionFocusAndGuards.sqlite.test.tsx` |
 | `any screen › button › #saved-research-open-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionFocusAndGuards.sqlite.test.tsx` |
 | `any screen › button › #schedule-date-event-overflow` | `apps/mobile/src/calendar/__tests__/ScheduleMonthGestures.test.tsx` |
-| `any screen › button › #settings-provider-row` | `apps/mobile/src/layout/__tests__/AppButton.test.tsx` |
 | `any screen › button › #tab-*` | `apps/mobile/src/navigation/__tests__/NavigationMenuReflow.test.tsx` |
-| `any screen › button › #tab-settings` | `apps/mobile/src/navigation/__tests__/NavigationMenuReflow.test.tsx` |
 | `any screen › button › #unified-import-start` | `apps/mobile/src/healthkit/unifiedImport/__tests__/HealthKitImportScreenConcurrency.test.tsx` |
 | `any screen › button › #voice-account-details` | `apps/mobile/src/providers/selection/__tests__/CatalogAccountAlignment.test.tsx` |
 | `any screen › button › 1시간 전 알림` | `apps/mobile/src/appointmentReminders/__tests__/reminderControlsLayout.test.tsx` |
@@ -194,6 +190,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › Apple 복원 안내 열기` | `apps/mobile/src/appEntry/__tests__/StoredRecordsSeenLine.test.tsx` |
 | `any screen › button › ChatGPT 계정 {accountNumber} 로그아웃 중…` | `apps/mobile/src/providers/selection/__tests__/SettingsAccountsPanels.test.tsx` |
 | `any screen › button › ChatGPT 다시 로그인` | `apps/mobile/src/providers/selection/__tests__/ProviderCatalogAccount.test.tsx` |
+| `any screen › button › Europe PMC 문헌` | `apps/mobile/src/ragConversation/__tests__/ConversationArchivedCitationReopen.sqlite.test.tsx` |
 | `any screen › button › OpenAI API 연결 해제` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `any screen › button › PDF 파일` | `apps/mobile/src/ragConversation/__tests__/ConversationLocalFileSourceShortRail.test.tsx` |
 | `any screen › button › TXT 파일` | `apps/mobile/src/routes/overview/OverviewConversationPlainReply.test.tsx` |
@@ -720,7 +717,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `recording-review › button › 재생 중지` | `apps/mobile/src/routes/__tests__/RecentRecordingDetailRefresh.test.tsx` |
 | `recording-review › button › 전사` | `apps/mobile/src/routes/__tests__/RecentRecordsRightRailLifecycle.test.tsx` |
 | `recording-review › control › #navigation-route-refresh` | `apps/mobile/src/routes/__tests__/RecentRecordingDetailRefresh.test.tsx` |
-| `recording-review › control › #recording-review-*` | `apps/mobile/src/routes/__tests__/SavedRecordingsRouteAdaptive.test.tsx` |
 | `recording-review › field › 약물 언급 설명` | `apps/mobile/src/encounterReview/__tests__/RecordingReviewRoute.test.tsx` |
 | `recording-review › field › 후보 내용` | `apps/mobile/src/encounterReview/__tests__/RecordingReviewRoute.test.tsx` |
 | `root diet › button › #diet-week-day-*` | `apps/mobile/e2e/__tests__/pageActionPlacesProbe.test.tsx` |
@@ -1949,7 +1945,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `diet.error.storageFull` | `apps/mobile/src/diet/__tests__/mealDetailPhotoRetryScreen.test.tsx` |
 | `diet.error.tooLarge` | `apps/mobile/src/diet/__tests__/MealReviewRoute.test.tsx` |
 | `diet.error.unavailable` | none |
-| `diet.error.unsupported` | none |
+| `diet.error.unsupported` | `apps/mobile/src/diet/__tests__/albumImportRetry.test.tsx` |
 | `diet.export.activityFailed` | `apps/mobile/src/diet/__tests__/MealDetailNoticeSlot.test.tsx` |
 | `diet.export.allMissing` | `apps/mobile/src/diet/__tests__/dietExportAnnouncement.test.tsx` |
 | `diet.export.cancelHint` | `apps/mobile/src/diet/__tests__/DietDeletePlace.test.tsx` |

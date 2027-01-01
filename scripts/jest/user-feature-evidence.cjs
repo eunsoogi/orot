@@ -9,6 +9,7 @@ const {
   withoutValues,
 } = require('./user-feature-owners.cjs');
 const { maskIdentifier } = require('./user-feature-identifier.cjs');
+const { isHidden, visibleText } = require('./user-feature-visibility.cjs');
 
 // Jest setup file that records what one test file puts on the screen: the screens, the actions a
 // person can take on them and the catalog texts. It is active only when OROT_USER_FEATURE_DIR is
@@ -100,20 +101,6 @@ function createActionNamer(catalog) {
   };
 }
 
-/**
- * Check whether the element is in a part that is hidden from people, such as a root tab that stays
- * mounted behind another one. Host elements always carry their latest properties; React parents may not.
- * With `isDrawn`, for text that is drawn, a part inside a labelled element is only silent: the label
- * speaks for it.
- */
-function isHidden(instance, isDrawn) {
-  let hidden = false;
-  for (let node = instance; node?.props; node = node.parent)
-    if (node.props.accessibilityElementsHidden === true) hidden = true;
-    else if (isDrawn && node.props.accessibilityLabel) hidden = false;
-  return hidden;
-}
-
 /** Find the sheet or route that contains a host element by walking up its React parents. */
 function screenOf(fiber) {
   let body = false;
@@ -137,12 +124,6 @@ function screenOf(fiber) {
     }
   }
   return null;
-}
-
-function visibleText(instance) {
-  return instance.children
-    .map((child) => (typeof child.text === 'string' ? child.text : visibleText(child)))
-    .join('');
 }
 
 function collectStrings(value, add, depth = 0) {

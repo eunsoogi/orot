@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { checkoutFiles } from './repository-files.mjs';
 import { createControlNamer, nameControls } from './user-feature-control-names.mjs';
-import { GIVEN, readAppSource } from './user-feature-source.mjs';
+import { DATA, GIVEN, readAppSource } from './user-feature-source.mjs';
 
 // Gives the actions in the records of a test run the names that the feature list uses.
 
@@ -81,6 +81,16 @@ export function nameRecords(root, directory) {
   }
 }
 
+/** A masked identifier can collapse adjacent record fields with punctuation between them. */
+function collapseFields(form) {
+  const parts = [];
+  for (const part of form) {
+    if (part === DATA && parts.at(-2) === DATA && /^[-_.:/\s]$/.test(parts.at(-1))) parts.pop();
+    else parts.push(part);
+  }
+  return parts;
+}
+
 /** A form of an identifier as a pattern. A given identifier is read back, because it names the row. */
 function patternOf(form) {
   const escaped = (text) => maskIdentifier(text).replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
@@ -93,18 +103,15 @@ function patternOf(form) {
 function identifierNamer({ forms, names }) {
   const words = new Set(names);
   for (const form of forms) if (form.length === 1 && form[0] !== GIVEN) words.add(form[0]);
-  const exact = new Map();
-  for (const word of words) {
-    const seen = maskIdentifier(word);
-    exact.set(seen, exact.has(seen) ? seen : word);
-  }
+  const exact = new Set([...words].map(maskIdentifier));
   const patterns = forms
     .filter((form) => form.length > 1)
+    .map(collapseFields)
     .map((form) => ({ form, pattern: patternOf(form) }));
   const size = (name) => name.replace(/\*/g, '').length;
   const found = new Map();
   const nameOf = (id) => {
-    if (exact.has(id)) return exact.get(id);
+    if (exact.has(id)) return id;
     let best = null;
     // The name with the most text tells apart the most controls.
     for (const { form, pattern } of patterns) {
@@ -115,6 +122,19 @@ function identifierNamer({ forms, names }) {
     return best;
   };
   const fill = (form, values) => {
+    // A forwarded prefix with no static suffix tells us nothing about an arbitrary word after it.
+    // A masked record field can still match that form.
+    const suffix = form
+      .slice(1)
+      .filter((part) => typeof part === 'string')
+      .join('');
+    if (
+      form[0] === GIVEN &&
+      form.includes(DATA) &&
+      !/\w/.test(suffix) &&
+      !values.slice(1).some((value) => value.includes('*'))
+    )
+      return false;
     let isKnown = true;
     const parts = form.map((part, at) => {
       if (typeof part === 'string') return part;
@@ -125,7 +145,7 @@ function identifierNamer({ forms, names }) {
         return name;
       }
       // Without a text before it, the value is the name of the row when the source writes it.
-      return at === 0 && exact.has(value) ? exact.get(value) : '*';
+      return at === 0 && exact.has(value) ? value : '*';
     });
     return isKnown && parts.join('');
   };

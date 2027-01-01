@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { hidesDescendants } = require('./user-feature-visibility.cjs');
 
 // Stands in for react-reconciler while user-visible features are recorded. It forwards to the real
 // module and reports each host element once its commit is complete, with its children attached.
@@ -39,11 +40,20 @@ module.exports = function createObservedReconciler(host) {
       return instance;
     },
     commitUpdate(instance, ...args) {
-      const wasHidden = instance.props.accessibilityElementsHidden === true;
+      const wasHidden = hidesDescendants(instance);
       host.commitUpdate(instance, ...args);
       changed.add(instance);
       // Revealing a part shows everything in it, although React updates only the part itself.
-      if (wasHidden && instance.props.accessibilityElementsHidden !== true) addInside(instance);
+      if (wasHidden && !hidesDescendants(instance)) addInside(instance);
+    },
+    unhideInstance(instance, ...args) {
+      host.unhideInstance(instance, ...args);
+      changed.add(instance);
+      addInside(instance);
+    },
+    unhideTextInstance(instance, ...args) {
+      host.unhideTextInstance(instance, ...args);
+      changed.add(instance);
     },
     commitTextUpdate(instance, ...args) {
       host.commitTextUpdate(instance, ...args);
@@ -57,7 +67,7 @@ module.exports = function createObservedReconciler(host) {
         // A later commit may still attach an element of an interrupted or suspended render.
         if (!attached(instance)) changed.add(instance);
         else if (typeof instance.text === 'string') {
-          globalThis.__OROT_USER_FEATURES__?.text(instance.text, instance.parent);
+          globalThis.__OROT_USER_FEATURES__?.text(instance.text, instance);
           // A button is named by its text, which sits up to three elements below it.
           let owner = instance.parent;
           for (let level = 0; level < 3 && owner.unstable_fiber; level += 1, owner = owner.parent)

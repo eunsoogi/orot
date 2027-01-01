@@ -120,20 +120,47 @@ export function sourceProblems(list, source, exists) {
 const placedActions = (actions) =>
   new Set(actions.filter((item) => item !== anywhere(item)).map(anywhere));
 
+function actionGroups(actions) {
+  const groups = new Map();
+  for (const [item, test] of actions) {
+    const key = anywhere(item);
+    groups.set(key, [...(groups.get(key) ?? []), [item, test]]);
+  }
+  return groups;
+}
+
 /** The items that a change of the list drops, as `removed`, or leaves without a test, as `none`. */
 export function listEdits(before, after) {
   const edits = new Map();
   if (!before || !after) return edits;
-  const placed = placedActions([...after.actions.keys()]);
+  // Carry the obligation through a generic-to-screen move or an unambiguous screen rename.
+  const placements = actionGroups(after.actions);
+  const previous = actionGroups(before.actions);
   const named = new Set([...after.actions.keys()].filter(sourceNamed).map(actionName));
   for (const { kind } of TABLES)
     for (const [item, test] of before[kind]) {
-      const isListed = after[kind].has(item);
-      const stillNamed =
-        kind === 'actions' &&
-        (placed.has(item) || (!test && sourceNamed(item) && named.has(actionName(item))));
-      if (!isListed && !stillNamed) edits.set(`${kind}: ${item}`, 'removed');
-      else if (isListed && test && !after[kind].get(item)) edits.set(`${kind}: ${item}`, 'none');
+      const next = after[kind];
+      const key = anywhere(item);
+      const candidates = kind === 'actions' && !next.has(item) ? placements.get(key) : undefined;
+      const replacements =
+        candidates &&
+        (item === key ||
+          (previous.get(key)?.length === 1 &&
+            candidates.length === 1 &&
+            !before.actions.has(candidates[0][0])))
+          ? candidates
+          : undefined;
+      if (
+        (next.has(item) && test && !next.get(item)) ||
+        (test && replacements?.some(([, nextTest]) => !nextTest))
+      )
+        edits.set(`${kind}: ${item}`, 'none');
+      else if (
+        !next.has(item) &&
+        !replacements &&
+        !(kind === 'actions' && !test && sourceNamed(item) && named.has(actionName(item)))
+      )
+        edits.set(`${kind}: ${item}`, 'removed');
     }
   return edits;
 }
