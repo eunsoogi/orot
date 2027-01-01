@@ -13,11 +13,15 @@ of resolved, current, and failed updates. A lockfile-only npm transitive library
 may remain at a compatible version; the supported options do not promise
 independent latest-version bumps for every transitive npm dependency.
 
-The npm React Native group matches the runtime, renderer, native bridges and
-related development tools before the catch-all library group. This keeps their
-proposals together for review, but Dependabot can still produce a partial group
-when an update fails. Verify actual peer constraints and the full resolved
-cohort before approving a proposal.
+The npm proposals are grouped by the React Native runtime, renderer, matching
+presets and native bridges; the Babel and Jest toolchain; the ESLint toolchain;
+the TypeScript compiler; and all remaining libraries. GitHub selects the first
+matching group, so lint-specific Babel and TypeScript packages are matched with
+ESLint first. Separate groups let Dependabot propose unrelated toolchain
+updates separately. This is not a guarantee of resolution or compatibility:
+Dependabot can still produce a partial group when an update fails. Review peer
+constraints and the full React Native cohort across the proposals before merging,
+and record each incompatible upgrade rather than treating it as an update success.
 
 ## Review all dependencies
 
