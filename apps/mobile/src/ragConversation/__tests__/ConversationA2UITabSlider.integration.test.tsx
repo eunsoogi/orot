@@ -8,11 +8,6 @@ import { restoreConversationTask } from '../conversationTaskVersions';
 import { ragConversationTask } from '../task';
 import { frame } from '../testSupport/a2uiLocalFormFixtures';
 
-jest.mock('@react-native-community/slider', () => {
-  const { View } = jest.requireActual('react-native');
-  return { __esModule: true, default: View };
-});
-
 const answer =
   '준비\n시간을 조절해요.\n참고\n원하면 처음부터 시작해요.\n선택 초기화';
 const input = {
@@ -105,32 +100,32 @@ test.each([true, false])(
         max: 10,
         now,
       });
-    const stale: unknown = slider().props.onValueChange;
+    const stale: unknown = slider().props.onRangeChange;
     if (typeof stale !== 'function')
       throw new Error('Expected native callback');
-    await fireEvent(slider(), 'valueChange', 4);
+    await fireEvent(slider(), 'rangeChange', { nativeEvent: { position: 4 } });
     await tab('참고');
     expect(screen.queryByRole('adjustable')).toBeNull();
-    await act(() => stale(9));
+    await act(() => stale({ nativeEvent: { position: 9 } }));
     await tab('준비');
     value(current ? 4 : 0);
-    await fireEvent(slider(), 'valueChange', 5);
+    await fireEvent(slider(), 'rangeChange', { nativeEvent: { position: 5 } });
     await tab('참고');
     await fireEvent.press(screen.getByRole('button', { name: '선택 초기화' }));
-    await act(() => stale(9));
+    await act(() => stale({ nativeEvent: { position: 9 } }));
     await tab('준비');
     value(0);
-    const retired: unknown = slider().props.onValueChange;
+    const retired: unknown = slider().props.onRangeChange;
     if (typeof retired !== 'function')
       throw new Error('Expected native callback');
-    await fireEvent(slider(), 'valueChange', 6);
+    await fireEvent(slider(), 'rangeChange', { nativeEvent: { position: 6 } });
     if (current) {
       await act(() => {
         active = false;
         notify();
         active = true;
         notify();
-        retired(7);
+        retired({ nativeEvent: { position: 7 } });
       });
     } else {
       await act(() => {
@@ -141,7 +136,7 @@ test.each([true, false])(
       await act(() => {
         active = true;
         notify();
-        retired(7);
+        retired({ nativeEvent: { position: 7 } });
       });
     }
     value(0);
