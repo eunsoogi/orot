@@ -26,6 +26,7 @@ import {
 import {
   prepareVectorRevisions,
   readVectorRevisions,
+  retireLegacyE5Vectors,
   saveVectorRevision,
   vectorDocumentFingerprint,
 } from './ragVectorStoreRevision';
@@ -155,6 +156,7 @@ export class SqlCipherVectorStore extends VectorStore {
           fingerprints[index],
         );
       }
+      if (chunks.length) await retireLegacyE5Vectors(transaction, this.model);
     });
     return chunks.map(chunk => chunk.id);
   }

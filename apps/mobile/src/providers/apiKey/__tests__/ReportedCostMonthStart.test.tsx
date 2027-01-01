@@ -76,14 +76,29 @@ test.each([
 
     clock.mockReturnValue(first + hour);
     transport.mockImplementation(async request =>
-      request.url.includes('/models?') ? identityReply : emptyReply,
+      request.url.includes('/models?')
+        ? identityReply
+        : request.url.includes('/spend_limits?')
+          ? {
+              status: 200,
+              accountIdentity: identityReply.accountIdentity
+                ? {
+                    organizationId:
+                      identityReply.accountIdentity.organizationId,
+                  }
+                : undefined,
+              json: { data: [], next_page: null },
+            }
+          : emptyReply,
     );
     await fireEvent.press(action());
     await waitFor(() =>
       expect(action()).toHaveAccessibleName('실제 비용 다시 확인'),
     );
-    expect(transport).toHaveBeenCalledTimes(3);
-    for (const [request] of transport.mock.calls.slice(1)) {
+    expect(transport).toHaveBeenCalledTimes(4);
+    for (const [request] of transport.mock.calls.filter(([call]) =>
+      call.url.includes('/analytics/'),
+    )) {
       const query = new URL(request.url).searchParams;
       expect(query.get('starting_at')).toBe('2027-01-01T00:00:00.000Z');
       expect(query.get('ending_at')).toBe('2027-01-01T01:00:00.000Z');
@@ -109,7 +124,7 @@ test('the visible month notice is not a new check and keeps the last verified co
   await waitFor(() => expect(panelTexts()).toEqual([...settled, message]));
   expect(action()).toHaveAccessibleName('실제 비용 다시 확인');
   expect(state().props.accessibilityRole).toBeUndefined();
-  expect(transport).toHaveBeenCalledTimes(3);
+  expect(transport).toHaveBeenCalledTimes(4);
   await transitions(() => expect(panelTexts()).toEqual([...settled, message]));
 });
 
@@ -129,7 +144,7 @@ test.each([
       status === 400 ? 'alert' : undefined,
     );
     expect(action()).toHaveAccessibleName('실제 비용 다시 확인');
-    expect(transport).toHaveBeenCalledTimes(3);
+    expect(transport).toHaveBeenCalledTimes(4);
   },
 );
 

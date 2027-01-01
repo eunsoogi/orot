@@ -1,3 +1,4 @@
+import { isAnthropicWorkspaceId } from './anthropicWorkspaceScope';
 import type { ProviderError } from '@orot/model-runtime';
 import { modelCatalogResponseSignals } from '../modelCatalogResponseSignals';
 import type {
@@ -7,6 +8,28 @@ import type {
   ApiHttpTransport,
   ApiKeyWireFormat,
 } from './apiKeyProviderTypes';
+
+/** The new spend-limit read must never turn into an organization-wide list.
+ * Keep its exact filter and opaque pagination cursor on the allowed origin. */
+function validSpendLimitRequest(url: string) {
+  const prefix = 'https://api.anthropic.com/v1/organizations/spend_limits?';
+  if (!url.startsWith(prefix)) return false;
+  const query = new URLSearchParams(url.slice(prefix.length));
+  const types = query.getAll('scope_type[]');
+  const workspaces = query.getAll('workspace_id');
+  const pages = query.getAll('page');
+  return (
+    types.length === 1 &&
+    types[0] === 'workspace' &&
+    workspaces.length === 1 &&
+    isAnthropicWorkspaceId(workspaces[0]) &&
+    (pages.length === 0 || (pages.length === 1 && !!pages[0])) &&
+    [...query.keys()].every(key =>
+      ['scope_type[]', 'workspace_id', 'page'].includes(key),
+    ) &&
+    !url.includes('#')
+  );
+}
 
 /** Production transport over React Native `fetch`. Redirects are refused because a
  * redirect could forward the credential header to a host the user never chose. Any
@@ -29,7 +52,7 @@ async function fetchApiHttp(
           )
         : /^https:\/\/api\.anthropic\.com\/v1\/organizations\/(?:workspaces|analytics\/(?:usage|cost))\?[^#]+$/.test(
             request.url,
-          )))
+          ) || validSpendLimitRequest(request.url)))
   )
     throw new ApiConnectionError('invalid-request');
   let response: Response;

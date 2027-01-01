@@ -1,6 +1,24 @@
 {
-  "originHash" : "e2f64c52bbeb7d11b55f66bd0f919858ab1681b53970c2d01d5caa987971cca6",
+  "originHash" : "a765d882fc8c50594dd10bd023d99f38c46892302478235bce218f8e00d477af",
   "pins" : [
+    {
+      "identity" : "eventsource",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/mattt/EventSource.git",
+      "state" : {
+        "revision" : "c3c9534a38895f13a6fd929ea18619c97f889631",
+        "version" : "1.6.1"
+      }
+    },
+    {
+      "identity" : "imglyonnxruntime-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/imgly/IMGLYONNXRuntime-swift.git",
+      "state" : {
+        "revision" : "94f5d0dc0ded55400f604cfab616493cd89a6e9f",
+        "version" : "1.0.0"
+      }
+    },
     {
       "identity" : "jwt-kit",
       "kind" : "remoteSourceControl",
@@ -29,12 +47,39 @@
       }
     },
     {
+      "identity" : "swift-collections",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-collections.git",
+      "state" : {
+        "revision" : "c423e344e9d88520855da70b8e51c38624895e8b",
+        "version" : "1.7.8"
+      }
+    },
+    {
       "identity" : "swift-crypto",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-crypto.git",
       "state" : {
         "revision" : "df01f95c89b1e93435419ed15ffd51c9d98293db",
         "version" : "5.4.0"
+      }
+    },
+    {
+      "identity" : "swift-huggingface",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/huggingface/swift-huggingface.git",
+      "state" : {
+        "revision" : "e0bd24cc1f9ea189dd345a6aaf597926b1460d11",
+        "version" : "1.0.4"
+      }
+    },
+    {
+      "identity" : "swift-jinja",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/huggingface/swift-jinja.git",
+      "state" : {
+        "revision" : "81ca063d3717d3d0394b8763c5c8aaa3a429242c",
+        "version" : "3.6.0"
       }
     },
     {
@@ -47,11 +92,21 @@
       }
     },
     {
-      "identity" : "swift-package-support-sentencepiece",
+      "identity" : "swift-transformers",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/liuliu/swift-package-support-sentencepiece.git",
+      "location" : "https://github.com/huggingface/swift-transformers.git",
       "state" : {
-        "revision" : "48f1241971c19dc79c314e5a9c5b9c38cbf25a53"
+        "revision" : "5d8d5079ebe2b032dca892239d9b76201e5f9751",
+        "version" : "1.4.1"
+      }
+    },
+    {
+      "identity" : "yyjson",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ibireme/yyjson.git",
+      "state" : {
+        "revision" : "6447536015f3d600f3d65323b10976103b337ca7",
+        "version" : "0.13.0"
       }
     }
   ],

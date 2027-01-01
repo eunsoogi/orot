@@ -109,3 +109,45 @@ test('dedicated Admin reporting and workspace-list metadata use only allowlisted
   ).rejects.toThrow('invalid-request');
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+test('monthly spend transport allows only an exact workspace GET on the official host', async () => {
+  const url =
+    'https://api.anthropic.com/v1/organizations/spend_limits?scope_type%5B%5D=workspace&workspace_id=wrkspc_default';
+  const allowed = { ...request, url };
+  const fetcher = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+    mockResponse({
+      url,
+      headers: {
+        get: (name: string) =>
+          name === 'anthropic-organization-id' ? 'synthetic-org' : null,
+      } as Headers,
+    }),
+  );
+  expect(await fetchAnthropicOrganizationTransport(allowed)).toMatchObject({
+    status: 200,
+    accountIdentity: { organizationId: 'synthetic-org' },
+  });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  for (const invalid of [
+    { ...allowed, method: 'POST' as const },
+    { ...allowed, url: url.replace('scope_type%5B%5D=workspace&', '') },
+    {
+      ...allowed,
+      url: url.replace('workspace_id=wrkspc_default', 'workspace_id=all'),
+    },
+    { ...allowed, url: url + '&workspace_id=wrkspc_other' },
+    { ...allowed, url: url + '&scope_type%5B%5D=organization' },
+    { ...allowed, url: url + '&organization_id=foreign' },
+    {
+      ...allowed,
+      url: url.replace(
+        'https://api.anthropic.com/',
+        'https://foreign.invalid/',
+      ),
+    },
+  ])
+    await expect(fetchAnthropicOrganizationTransport(invalid)).rejects.toThrow(
+      'invalid-request',
+    );
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});

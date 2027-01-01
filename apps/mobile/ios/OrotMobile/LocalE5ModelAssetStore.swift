@@ -3,7 +3,7 @@ import Foundation
 
 struct LocalE5ModelFiles {
     let model: URL
-    let tokenizer: URL
+    let tokenizerFolder: URL
 }
 
 struct LocalE5ModelAsset {
@@ -13,20 +13,32 @@ struct LocalE5ModelAsset {
 }
 
 enum LocalE5ModelAssets {
-    static let identifier = "intfloat/multilingual-e5-small"
-    static let revision = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
+    static let identifier = "ibm-granite/granite-embedding-97m-multilingual-r2"
+    static let revision = "c61e626a6255c490879d0af885078b61929d51f6"
     static let dimension = 384
+    static let maximumTokens = 32768
     static let model = LocalE5ModelAsset(
-        path: "onnx/model.onnx",
-        byteCount: 470_268_510,
-        sha256: "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
+        path: "onnx/model_quint8_avx2.onnx",
+        byteCount: 98_247_878,
+        sha256: "a6022dd8220ea6f6595562a1328ee216f4a94faa55362f2f4747c80f1e78772e",
     )
     static let tokenizer = LocalE5ModelAsset(
-        path: "onnx/sentencepiece.bpe.model",
-        byteCount: 5_069_051,
-        sha256: "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+        path: "tokenizer.json",
+        byteCount: 25_301_672,
+        sha256: "4f2842d568e2724370aec203652a42ac783c7937f8347a1a2cc7506d71f1582f",
     )
-    static let totalByteCount = model.byteCount + tokenizer.byteCount
+    static let tokenizerConfig = LocalE5ModelAsset(
+        path: "tokenizer_config.json",
+        byteCount: 12860,
+        sha256: "6ed69389e30a8ecabfce2f9ebcdf0c908b34056f24d994340f2f216521c057d5",
+    )
+    static let modelConfig = LocalE5ModelAsset(
+        path: "config.json",
+        byteCount: 1216,
+        sha256: "8591162ffb34ce71fdb1233ee511787e7cdbbc83f65822b2752c5153ee13e6a7",
+    )
+    static let tokenizerAssets = [tokenizer, tokenizerConfig, modelConfig]
+    static let totalByteCount = model.byteCount + tokenizerAssets.reduce(Int64(0)) { $0 + $1.byteCount }
 }
 
 /// Keeps model files in the purgeable cache and accepts them only when both size and digest match the pinned revision.
@@ -39,13 +51,24 @@ final class LocalE5ModelAssetStore {
         let root = try cacheDirectory()
         try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
         let modelURL = try await ensure(LocalE5ModelAssets.model, root: root, completedBefore: 0, onProgress: onProgress)
-        let tokenizerURL = try await ensure(
-            LocalE5ModelAssets.tokenizer,
-            root: root,
-            completedBefore: LocalE5ModelAssets.model.byteCount,
-            onProgress: onProgress,
-        )
-        return LocalE5ModelFiles(model: modelURL, tokenizer: tokenizerURL)
+        // The official tokenizer JSON and configuration must all come from the
+        // same pinned checkpoint. They are loaded as local files, never remotely.
+        var completed = LocalE5ModelAssets.model.byteCount
+        for asset in LocalE5ModelAssets.tokenizerAssets {
+            try Task.checkCancellation()
+            _ = try await ensure(asset, root: root, completedBefore: completed, onProgress: onProgress)
+            completed += asset.byteCount
+        }
+        return LocalE5ModelFiles(model: modelURL, tokenizerFolder: root)
+    }
+
+    /// Previous E5 weights are public, reproducible cache files, not user records.
+    /// Retire them only after the replacement tokenizer and ONNX session are ready.
+    func retireLegacyModelCache() {
+        guard let current = try? cacheDirectory() else { return }
+        let legacy = current.deletingLastPathComponent()
+            .appendingPathComponent("614241f622f53c4eeff9890bdc4f31cfecc418b3", isDirectory: true)
+        try? fileManager.removeItem(at: legacy)
     }
 
     private func cacheDirectory() throws -> URL {

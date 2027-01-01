@@ -42,6 +42,12 @@ export const makeTransport = (costReply?: ApiHttpResponse) =>
           json: { data: [], has_more: false },
           accountIdentity: { organizationId, workspaceId },
         };
+      if (request.url.includes('/spend_limits?'))
+        return {
+          status: 200,
+          accountIdentity: { organizationId },
+          json: { data: [], next_page: null },
+        };
       return request.url.includes('/usage?')
         ? response([{ ...row, usage: { total_tokens: 321, requests: 4 } }])
         : (costReply ??

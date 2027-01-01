@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
-import Slider from '@react-native-community/slider';
+import { useLayoutEffect, useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
+import { NativeAppSlider } from '../layout/NativeAppSlider';
 import { appColors } from '../layout/appColors';
 import { formatRecordingDuration } from './recordingTypes';
 
@@ -16,8 +16,6 @@ export function RecordingPlaybackSeekSlider({
   readonly seek: (positionMs: number) => void;
 }) {
   const current = useRef(false);
-  const dragging = useRef(false);
-  const [preview, setPreview] = useState<number>();
   useLayoutEffect(() => {
     current.current = true;
     return () => {
@@ -25,7 +23,7 @@ export function RecordingPlaybackSeekSlider({
     };
   }, []);
   const clamp = (value: number) => Math.max(0, Math.min(value, maximum));
-  const value = clamp(preview ?? position);
+  const value = clamp(position);
   const commit = (next: number) => {
     if (current.current && Number.isFinite(next)) seek(clamp(next));
   };
@@ -47,53 +45,25 @@ export function RecordingPlaybackSeekSlider({
         commit(value + (action === 'increment' ? 5000 : -5000));
     },
   };
-  const range = {
-    style: styles.slider,
-    minimumValue: 0,
-    maximumValue: maximum,
-    minimumTrackTintColor: appColors.primaryAction,
-    tapToSeek: true,
-    value,
-  };
-
-  if (Platform.OS === 'ios') {
-    return (
-      <View {...adjustable} testID="recording-playback-seek">
-        {/* Native owns the thumb until touch ends. React gets no per-frame
-            changes, and the separate adjustable element avoids double actions. */}
-        <Slider
-          {...range}
-          accessible={false}
-          accessibilityElementsHidden
-          commitOnRelease
-          onSlidingComplete={commit}
-          testID="recording-playback-thumb"
-        />
-      </View>
-    );
-  }
+  if (!NativeAppSlider) return null;
   return (
-    <Slider
-      testID="recording-playback-seek"
-      {...adjustable}
-      {...range}
-      onSlidingStart={() => {
-        if (!current.current) return;
-        dragging.current = true;
-        setPreview(clamp(position));
-      }}
-      onValueChange={next => {
-        if (!current.current || !Number.isFinite(next)) return;
-        if (dragging.current) setPreview(clamp(next));
-        else commit(next); // UISlider can emit a change without a touch gesture for VoiceOver.
-      }}
-      onSlidingComplete={next => {
-        if (!current.current || !dragging.current) return;
-        dragging.current = false;
-        setPreview(undefined);
-        commit(next);
-      }}
-    />
+    <View {...adjustable} testID="recording-playback-seek">
+      {/* Native owns the thumb until touch ends. React gets no per-frame
+          changes, and the separate adjustable element avoids double actions. */}
+      <NativeAppSlider
+        style={styles.slider}
+        minimum={0}
+        maximum={maximum}
+        step={0}
+        releaseOnly
+        value={value}
+        minimumTrackTintColor={appColors.primaryAction}
+        accessible={false}
+        accessibilityElementsHidden
+        onSeekComplete={event => commit(event.nativeEvent.position)}
+        testID="recording-playback-thumb"
+      />
+    </View>
   );
 }
 

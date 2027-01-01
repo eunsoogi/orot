@@ -107,7 +107,7 @@ async function ensureAsset(name, spec, runtimeEnv) {
 // The quality bundle is updated by Dependabot. Match the exact declared pin,
 // resolved version and checksum entry before installing a frozen bundle.
 function lockedRubocopVersion(gemfile, lockfile) {
-  const pins = [...gemfile.matchAll(/^gem 'rubocop', '= (\d+(?:\.\d+)+)'$/gm)];
+  const pins = [...gemfile.matchAll(/^gem 'rubocop', '(?:= )?(\d+(?:\.\d+)+)'$/gm)];
   const specs = [...lockfile.matchAll(/^ {4}rubocop \((\d+(?:\.\d+)+)\)$/gm)];
   const dependencies = [...lockfile.matchAll(/^ {2}rubocop \(= (\d+(?:\.\d+)+)\)$/gm)];
   const checksums = [
