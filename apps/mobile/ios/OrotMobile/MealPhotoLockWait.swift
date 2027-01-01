@@ -14,6 +14,8 @@ final class MealPhotoLockWait: @unchecked Sendable {
     private let condition = NSCondition()
     private var locked = false
     private var locks = 0
+    private var pendingUnlock: [() -> Void] = []
+    private var unlocks = 0
 
     init(followsDevice: Bool = false) {
         #if canImport(UIKit)
@@ -30,23 +32,41 @@ final class MealPhotoLockWait: @unchecked Sendable {
 
     /// Returns false at once when no lock came since the count was taken. Otherwise waits for the
     /// unlock and returns true: the step that failed meanwhile can run again.
-    func waitOut(since count: Int) -> Bool {
+    func waitOut(since count: Int, cancelled: () -> Bool = { false }) -> Bool {
         condition.withLock {
             guard locked || locks != count else { return false }
-            while locked {
+            while locked, !cancelled() {
                 condition.wait()
             }
-            return true
+            return !cancelled()
         }
     }
 
     /// Runs a step, and repeats it after the unlock when a lock came while it ran and broke it.
-    func run<Value>(_ step: () -> Value, isBroken: (Value) -> Bool) -> Value {
-        while true {
-            let before = lockCount
-            let value = step()
-            guard isBroken(value), waitOut(since: before) else { return value }
+    func run<Value>(_ step: () -> Value, cancelled: () -> Bool = { false }, isBroken: (Value) -> Bool) -> Value {
+        var before = lockCount
+        var value = step()
+        while isBroken(value), waitOut(since: before, cancelled: cancelled), !cancelled() {
+            before = lockCount
+            value = step()
         }
+        return value
+    }
+
+    /// Keep only exact unowned cleanup actions; never hold an import waiting for a lock.
+    var unlockCount: Int { condition.withLock { unlocks } }
+
+    func afterUnlock(since count: Int, _ action: @escaping () -> Void) {
+        let now = condition.withLock {
+            if !locked, unlocks != count { return true }
+            pendingUnlock.append(action)
+            return false
+        }
+        if now { action() }
+    }
+
+    func wake() {
+        condition.withLock { condition.broadcast() }
     }
 
     func deviceLocked() {
@@ -57,10 +77,15 @@ final class MealPhotoLockWait: @unchecked Sendable {
     }
 
     func deviceUnlocked() {
-        condition.withLock {
+        let cleanup = condition.withLock {
             locked = false
+            unlocks += 1
             condition.broadcast()
+            let actions = pendingUnlock
+            pendingUnlock = []
+            return actions
         }
+        cleanup.forEach { $0() }
     }
 
     #if canImport(UIKit)

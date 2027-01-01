@@ -19,9 +19,12 @@ RCT_EXTERN_METHOD(cameraStatus : (RCTPromiseResolveBlock)resolve rejecter : (RCT
                       reject)
 RCT_EXTERN_METHOD(requestCameraAccess : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(pickPhotos : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)
-                      reject)
-RCT_EXTERN_METHOD(retryPickedPhotos : (NSArray<NSString *> *)ids resolver : (RCTPromiseResolveBlock)
+RCT_EXTERN_METHOD(pickPhotos : (NSString *)operationId resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(retryPickedPhotos : (NSArray<NSString *> *)ids operation : (NSString *)operationId
+                      resolver : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(restoreAlbumImportFocus : (NSString *)identifier)
+RCT_EXTERN_METHOD(cancelAlbumImport : (NSString *)operationId resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(releasePickedPhotos : (NSArray<NSString *> *)ids resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)

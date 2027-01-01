@@ -26,7 +26,7 @@ export function openDietReview(
 export function reviewNotOpenedNotice(
   review: DietReview,
   onOpen: () => void,
-  onRetry?: (ids: readonly string[]) => void,
+  onRetry?: (ids: readonly string[], origin: string) => void,
 ): DietNoticeContent {
   const count = review.drafts.reduce((sum, d) => sum + d.photos.length, 0);
   return {

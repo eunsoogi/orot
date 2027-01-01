@@ -53,7 +53,7 @@ const failed: MealPhotoImportResult = {
   retryId: 'synthetic-failed-3',
   position: 3,
 };
-
+const retryArguments = [[failed.retryId], expect.any(String)] as const;
 function selection() {
   const stored = ['a', 'b', 'd', 'e'].map(digit => storedResult(digit));
   const retried = storedResult('c');
@@ -85,7 +85,7 @@ test('home album selection retries the third photo in its registration review', 
   expect(screen.getByText(/사진을 받지 못했어요/)).toBeVisible();
   await fireEvent.press(await screen.findByTestId('diet-album-retry-3'));
   await waitFor(() =>
-    expect(retryPickedPhotos).toHaveBeenCalledWith(['synthetic-failed-3']),
+    expect(retryPickedPhotos).toHaveBeenCalledWith(...retryArguments),
   );
   await waitFor(() =>
     expect(screen.queryByTestId('diet-album-retry-3')).toBeNull(),
@@ -113,7 +113,7 @@ test('meal detail retries only the failed third photo without another picker', a
   });
   await fireEvent.press(await screen.findByTestId('diet-album-retry-3'));
   await waitFor(() =>
-    expect(retryPickedPhotos).toHaveBeenCalledWith(['synthetic-failed-3']),
+    expect(retryPickedPhotos).toHaveBeenCalledWith(...retryArguments),
   );
   await waitFor(() =>
     expect(screen.getByTestId('diet-album-retry-3')).toBeEnabled(),

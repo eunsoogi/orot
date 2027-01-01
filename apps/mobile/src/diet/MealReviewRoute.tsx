@@ -6,6 +6,7 @@ import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice, type DietNoticeContent } from './DietNotice';
+import { MealReviewAlbumNotice } from './MealReviewAlbumNotice';
 import { useDietMenuAnalysis } from './dietMenuAnalysisPorts';
 import {
   checkThroughInterruptions,
@@ -191,16 +192,11 @@ export function MealReviewRoute({
       <PageHeading testID="diet-review-title">
         {t('diet.review.title')}
       </PageHeading>
-      {review.registered > 0 ? (
-        <DietNotice
-          notice={{
-            message: t('diet.review.registered', { count: review.registered }),
-          }}
-        />
-      ) : null}
-      {failed ? (
-        <DietNotice notice={{ message: failed, retryActions: retry.actions }} />
-      ) : null}
+      <MealReviewAlbumNotice
+        registered={review.registered}
+        failed={failed}
+        retry={retry}
+      />
       {review.incompleteClassification ? (
         <DietNotice
           notice={{

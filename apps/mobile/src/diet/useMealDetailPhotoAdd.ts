@@ -1,3 +1,4 @@
+import { discardCancelledOutcome } from './mealPhotoPreparation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import type { AlbumRetrySelection } from './albumRetrySelection';
@@ -25,7 +26,8 @@ import type { useMealDetail } from './useMealDetail';
 export function useMealDetailPhotoAdd(
   repository: DietRepository,
   mealId: string | null,
-  detail: Pick<ReturnType<typeof useMealDetail>, 'setError' | 'write'>,
+  detail: Pick<ReturnType<typeof useMealDetail>, 'setError' | 'write'> &
+    Partial<Pick<ReturnType<typeof useMealDetail>, 'error'>>,
   actions: DietRouteActions,
   carried?: AlbumRetrySelection,
 ) {
@@ -50,38 +52,52 @@ export function useMealDetailPhotoAdd(
       album.adopt(carried, owned, () => setSelection(undefined));
     }
   }, [album, carried, owned]);
-  const addPhotos = (retryIds?: readonly string[]) =>
-    lock.run(async () => {
+  const addPhotos = (retryIds?: readonly string[], origin?: string) =>
+    lock.run(async (_, operation) => {
       if (!mealId || (retryIds && !selection)) return;
-      if (!retryIds) {
-        album.clear();
-        setSelection(undefined);
-      }
-      detail.setError(null);
-      const { signal } = new AbortController();
-      if (retryIds && !(await access.ready(signal, owned))) return;
+      const { signal } = operation;
+      operation.focusOrigin(origin, () => access.isOwned(owned));
+      operation.show(true);
+      if (!(await access.ready(signal, owned))) return;
       // The detail may finish admitted storage while inactive; only a real
       // ownership exit retires its prepared originals.
-      const ready = async () => access.isOwned(owned);
+      const ready = async () => !signal.aborted && access.isOwned(owned);
       const outcome = await add.run(
+        operation,
         ready,
         (task, settled) => access.run(signal, task, settled),
         retryIds && selection ? { selection, ids: retryIds } : undefined,
       );
-      if (retryIds) refresh(value => value + 1);
-      if (outcome.kind === 'error') detail.setError(outcome.message);
-      if (
-        (outcome.kind === 'prepared' || outcome.kind === 'error') &&
-        outcome.albumRetry
-      ) {
-        album.adopt(outcome.albumRetry, owned, () => setSelection(undefined));
-        setSelection(outcome.albumRetry);
+      if (signal.aborted)
+        return discardCancelledOutcome(repository, outcome, !retryIds);
+      if (outcome.kind === 'cancelled' || outcome.kind === 'camera_denied')
+        return;
+      const accept = () => {
+        if (signal.aborted) return false;
+        operation.show(false);
+        if (!retryIds) {
+          album.clear();
+          setSelection(undefined);
+        }
+        detail.setError(null);
+        if (retryIds) refresh(value => value + 1);
+        if (outcome.albumRetry) {
+          album.adopt(outcome.albumRetry, owned, () => setSelection(undefined));
+          setSelection(outcome.albumRetry);
+        }
+        return true;
+      };
+      if (outcome.kind === 'error') {
+        if (accept()) detail.setError(outcome.message);
+        return;
       }
-      if (outcome.kind !== 'prepared') return;
       if (!(await ready())) {
-        outcome.albumRetry?.release();
+        if (!retryIds || !signal.aborted) outcome.albumRetry?.release();
         await repository
-          .discardPhotos(outcome.photos.map(photo => photo.id))
+          .discardPhotos(
+            outcome.photos.map(photo => photo.id),
+            signal.aborted,
+          )
           .catch(() => undefined);
         return;
       }
@@ -104,10 +120,25 @@ export function useMealDetailPhotoAdd(
           photos,
           source,
           askToRetrySave,
+          ready,
+          operation,
         );
         relinked.elsewhere = restored.find(p => p.mealId !== mealId)?.mealId;
       };
-      if (photos.length > 0 && !(await detail.write(save))) return;
+      if (photos.length > 0 && !(await detail.write(save))) {
+        if (!signal.aborted && outcome.albumRetry) {
+          album.adopt(outcome.albumRetry, owned, () => setSelection(undefined));
+          setSelection(outcome.albumRetry);
+        }
+        return;
+      }
+      if (signal.aborted) {
+        if (access.isOwned(owned) && detail.error !== undefined)
+          detail.setError(detail.error);
+        if (!retryIds) outcome.albumRetry?.release();
+        return;
+      }
+      if (!accept()) return;
       // A lost photo of another meal went back there: say so and link it as the home does (#3280).
       const { elsewhere } = relinked;
       const existing = elsewhere ? alreadyRegisteredNotice(elsewhere) : null;
@@ -119,15 +150,17 @@ export function useMealDetailPhotoAdd(
     });
   const retryActions = albumRetryActions(
     selection,
-    ids => {
-      addPhotos(ids).catch(() => undefined);
+    (ids, origin) => {
+      addPhotos(ids, origin).catch(() => undefined);
     },
     add.busy || lock.saving,
   );
   const retryMessage = albumFailureNotice(selection);
   return {
     busy: add.busy || lock.saving,
-    addPhotos: () => addPhotos(),
+    operationId: lock.operationId,
+    cancel: lock.cancel,
+    addPhotos: () => addPhotos(undefined, 'diet-meal-add-photo'),
     retryActions,
     retryMessage,
   };
