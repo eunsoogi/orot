@@ -5,7 +5,7 @@ import type { TreatmentExplanationRequest } from '../interfaces';
 import { produceTreatmentRequest } from '../treatmentRequestProducer';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 
-test('withholds a follow-up when the retained session is hidden during verification', async () => {
+test('withholds a follow-up when the retained session is deleted during verification', async () => {
   const db = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(db.database);
@@ -90,13 +90,13 @@ test('withholds a follow-up when the retained session is hidden during verificat
         [],
       ),
     ).toEqual({ status: 'withheld', reason: 'cancelled' });
-    let hidden = false;
+    let removed = false;
     const duringVerification = {
       ...request,
       revalidateEvidence: async () => {
-        if (!hidden) {
-          hidden = true;
-          await store.hideSession('session', 0);
+        if (!removed) {
+          removed = true;
+          await store.removeOwnedSession('session', 0);
         }
         return true;
       },
@@ -114,7 +114,7 @@ test('withholds a follow-up when the retained session is hidden during verificat
         [],
       ),
     ).toEqual({ status: 'withheld', reason: 'unsupported' });
-    expect(hidden).toBe(true);
+    expect(removed).toBe(true);
   } finally {
     db.close();
   }

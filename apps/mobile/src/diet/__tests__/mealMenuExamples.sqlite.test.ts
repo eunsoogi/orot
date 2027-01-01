@@ -2,7 +2,7 @@ import '../testSupport/mockMealPhotoNative';
 import { emptyMealNutrients } from '@orot/domain';
 import {
   createCustomFood,
-  markMealDeleted,
+  deleteMealRows,
   readMeal,
   updateMeal,
 } from '@orot/storage';
@@ -122,7 +122,9 @@ test('a correction or deletion while matching removes stale history at the write
     });
     f.match.mockImplementationOnce(async () => {
       await updateMeal(f.database, { ...f.first.meal, menuItems: [] });
-      await markMealDeleted(f.database, 'example-2', lookupNow);
+      await f.database.transaction(async transaction => {
+        await deleteMealRows(transaction, ['example-2']);
+      });
       return f.ids.map(id => ({ id, distance: 0.1 }));
     });
     await f.run({ status: 'text', text: '김밥류' });

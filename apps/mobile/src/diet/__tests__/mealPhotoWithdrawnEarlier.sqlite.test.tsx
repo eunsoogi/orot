@@ -77,7 +77,7 @@ test.each(Object.keys(places) as (keyof typeof places)[])(
     expect(f.requests).toEqual([]);
     await render(
       <DietMenuAnalysisContext.Provider value={() => f.ports}>
-        <SettingsDietMenuAutoAnalysisSection onOpenModelSettings={jest.fn()} />
+        <SettingsDietMenuAutoAnalysisSection />
       </DietMenuAnalysisContext.Provider>,
     );
     await waitFor(() =>

@@ -44,9 +44,9 @@ const { saveMeal, renderHome } = dietHomeFixture(() => fixture);
 test('shows committed meals before cold photo recovery but holds photo actions', async () => {
   const mealId = await saveMeal();
   const pendingDeletion = await saveMeal('2026-12-07T06:20:00.000Z', 'b');
-  await fixture.repository.deleteMeal(
-    pendingDeletion,
-    '2026-12-07T07:00:00.000Z',
+  await fixture.database.execute(
+    'UPDATE meal_entries SET deleted_at = ? WHERE id = ?',
+    ['2026-12-07T07:00:00.000Z', pendingDeletion],
   );
   let finishRecovery!: () => void;
   const heldRecovery = new Promise<void>(resolve => {

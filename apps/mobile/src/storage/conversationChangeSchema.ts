@@ -4,6 +4,7 @@ import {
 } from '@orot/storage';
 import { savedBookmarkId } from '../memory/savedBookmarkIds';
 import type { SavedBookmarkKind } from './savedBookmarkIncarnations';
+import { conversationMealPhotoCleanupTable } from './conversationMealPhotoCleanup';
 
 const bookmarkPrefixes: Record<SavedBookmarkKind, string> = {
   daily: savedBookmarkId('report', ''),
@@ -33,7 +34,10 @@ const removeKeptOnItsOwn = (of: string) =>
 /** What the final deletion of a meal does (`mealDeletion.ts` in the storage
  * package), written for a trigger, which takes no WITH and no alias. */
 const removeMarkedMeal = (id: string) =>
-  `DELETE FROM meal_photo_exclusions WHERE EXISTS (
+  `INSERT OR IGNORE INTO conversation_meal_photo_cleanup (photo_id)
+     SELECT p.id FROM meal_photos p JOIN meal_entries m ON m.id = p.meal_id
+     WHERE m.id = ${id} AND m.deleted_at IS NOT NULL;
+   DELETE FROM meal_photo_exclusions WHERE EXISTS (
      SELECT 1 FROM meal_photos p JOIN meal_entries m ON m.id = p.meal_id
      WHERE m.id = ${id} AND m.deleted_at IS NOT NULL
        AND (p.asset_local_id = meal_photo_exclusions.asset_local_id OR p.content_hash = meal_photo_exclusions.content_hash)
@@ -113,7 +117,16 @@ export async function setupConversationChanges(tx: SqlExecutor) {
   }
   // The rows of a removed meal are its copy: they stay hidden until the undo is
   // over, and then go for good. A meal that came back is no longer marked.
-  if (tables.has('meal_photo_exclusions'))
+  if (tables.has('meal_photo_exclusions')) {
+    if (!tables.has(conversationMealPhotoCleanupTable)) {
+      await tx.execute(
+        'CREATE TABLE conversation_meal_photo_cleanup (photo_id TEXT PRIMARY KEY NOT NULL)',
+      );
+      for (const old of ['gone', 'closed'])
+        await tx.execute(
+          `DROP TRIGGER IF EXISTS conversation_change_meal_${old}`,
+        );
+    }
     for (const [name, event, over] of [
       [
         'closed',
@@ -128,6 +141,7 @@ export async function setupConversationChanges(tx: SqlExecutor) {
            WHEN OLD.item_kind = 'meal' AND OLD.action = 'forget' AND OLD.undoable = 1 AND ${over} BEGIN
            ${removeMarkedMeal('OLD.item_id')} END`,
       );
+  }
   // Every removal of a kept answer or report steps this ledger.
   if (tables.has('saved_bookmark_incarnations'))
     await tx.execute(

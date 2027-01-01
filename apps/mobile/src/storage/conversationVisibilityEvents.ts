@@ -1,5 +1,5 @@
-/** Whether the conversation was hidden or restored; undefined: unknown. */
-export type ConversationVisibilityChange = 'hidden' | 'restored';
+/** A committed final deletion; undefined: an unspecified archive change. */
+export type ConversationVisibilityChange = 'deleted';
 /** Receives the changed session ID when the emitter knows it. Undefined
  * means any conversation may have changed. */
 type Listener = (

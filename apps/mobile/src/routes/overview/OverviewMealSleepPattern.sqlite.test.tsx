@@ -1,11 +1,6 @@
 import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import {
-  commitMealDeletion,
-  readMeal,
-  markMealDeleted,
-  updateMeal,
-} from '@orot/storage';
+import { deleteMealRows, readMeal, updateMeal } from '@orot/storage';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { openSavedRecordSource } from '../../aiFeatures/integration/openSavedRecordSource';
 import { readRetainedRecordSource } from '../../aiFeatures/integration/readRetainedRecordSource';
@@ -154,8 +149,9 @@ test('a meal question opens in the shared card, its pills open the meal and the 
     await reopen();
 
     // Deleting a cited meal withdraws that citation; the saved result stays.
-    await markMealDeleted(f.db.database, 'meal-0', new Date().toISOString());
-    await commitMealDeletion(f.db.database, 'meal-0');
+    await f.db.database.transaction(async transaction => {
+      await deleteMealRows(transaction, ['meal-0']);
+    });
     const withdrawn = await f.db.database.execute(
       'SELECT record_kind, record_id FROM conversation_artifact_withdrawn_sources',
     );
@@ -181,8 +177,9 @@ test('without enough meal records the meal questions are not offered', async () 
     await seed(f);
     for (let index = 0; index < 3; index++) {
       const id = `meal-${index}`;
-      await markMealDeleted(f.db.database, id, new Date().toISOString());
-      await commitMealDeletion(f.db.database, id);
+      await f.db.database.transaction(async transaction => {
+        await deleteMealRows(transaction, [id]);
+      });
     }
     await f.mount('empty', 2, 'pushed-route');
     await other();

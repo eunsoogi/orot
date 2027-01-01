@@ -52,7 +52,7 @@ test('a prior owner retired while delivering the SQL receipt cannot escape', asy
     );
     await queried;
     try {
-      await storage.hideSession(a.id, a.version);
+      await storage.removeOwnedSession(a.id, a.version);
     } finally {
       release();
     }

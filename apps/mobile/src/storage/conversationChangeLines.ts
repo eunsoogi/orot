@@ -4,6 +4,7 @@ import {
   conversationChangeUndoMs,
   undoTimeOver,
 } from './conversationChangeExpiry';
+import { cleanUpConversationMealPhotos } from './conversationMealPhotoCleanup';
 import { removedMeals } from './conversationChangeMeals';
 import {
   publishChangedRecord,
@@ -215,6 +216,7 @@ export async function undoConversationChange(
       .catch(() => undefined);
   }
   if (requestId) publishConversationChanges(requestId);
+  if (!done) await cleanUpConversationMealPhotos(database);
   return done;
 }
 

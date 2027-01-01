@@ -32,7 +32,6 @@ test.each(['unmount', 'session-aba', 'response-aba'] as const)(
       getSnapshot: () => ({
         activeId: current.id,
         sessions: [current],
-        deleted: null,
       }),
     };
     const restart = jest.fn();
@@ -85,7 +84,7 @@ test.each(['unmount', 'session-aba', 'response-aba'] as const)(
 test('Cancel consumes its own confirmation even when an old native callback arrives', async () => {
   const session = interrupted(1);
   const store = {
-    getSnapshot: () => ({ activeId: 1, sessions: [session], deleted: null }),
+    getSnapshot: () => ({ activeId: 1, sessions: [session] }),
   };
   const restart = jest.fn();
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

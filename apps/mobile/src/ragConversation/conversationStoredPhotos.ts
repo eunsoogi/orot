@@ -85,7 +85,7 @@ export function createConversationStoredPhotos(
           !(await protection.confirmAvailable()) ||
           !(await owned(storage, lease, reply, current))
         ) {
-          // A lost route or a pending Undo must not erase a published bundle.
+          // A lost route must not erase another owner’s published bundle.
           await files.reconcile(await storage.listStoredPhotoReplies());
           return false;
         }

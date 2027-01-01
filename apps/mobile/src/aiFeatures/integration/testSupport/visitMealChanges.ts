@@ -1,6 +1,6 @@
 import {
   insertMeal,
-  markMealDeleted,
+  deleteMealRows,
   updateMeal,
   type SqlDatabase,
 } from '@orot/storage';
@@ -145,9 +145,14 @@ export const mealDeletions: Record<
   (database: SqlDatabase, id?: string) => Promise<unknown>
 > = {
   deleted: (database, id = mealId) =>
-    database.execute('DELETE FROM meal_entries WHERE id = ?', [id]),
-  'soft-deleted': (database, id = mealId) =>
-    markMealDeleted(database, id, '2026-12-07T14:00:00.000Z'),
+    database.transaction(async transaction => {
+      await deleteMealRows(transaction, [id]);
+    }),
+  'legacy-marked': (database, id = mealId) =>
+    database.execute('UPDATE meal_entries SET deleted_at = ? WHERE id = ?', [
+      '2026-12-07T14:00:00.000Z',
+      id,
+    ]),
   ...Object.fromEntries(
     deletionMarkTables.map(table => [
       `marked in ${table}`,

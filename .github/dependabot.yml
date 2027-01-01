@@ -1,0 +1,113 @@
+version: 2
+
+# Each ecosystem must be able to publish its own proposal even when another
+# ecosystem has an unresolved dependency. Keep the same weekly schedule.
+updates:
+  # One root owns the pnpm workspace and its shared lockfile (including nested packages).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '02:00'
+      timezone: Etc/UTC
+    assignees:
+      - eunsoogi
+    labels:
+      - type/ci
+      - area/ci
+      - priority/p1
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      # Version-compatible React Native, renderer, bridge and build-tool changes
+      # belong together for review. Grouping itself does not guarantee compatibility.
+      react-native-cohort:
+        patterns:
+          - 'react'
+          - 'react-native*'
+          - '@react-native/*'
+          - '@react-native-community/*'
+          - '@react-navigation/*'
+          - '@op-engineering/op-sqlite'
+          - 'hermes-*'
+          - 'metro*'
+          - 'react-devtools*'
+          - 'fast-text-encoding'
+          - 'yoga-layout'
+          - '@babel/*'
+          - '@types/react*'
+          - '@types/jest'
+          - '@testing-library/react-native'
+          - '@jest/*'
+          - 'jest*'
+          - 'test-renderer'
+          - 'typescript'
+          - 'eslint*'
+          - '@typescript-eslint/*'
+      libraries:
+        patterns: ['*']
+
+  # The host package and two Xcode projects have independent resolved files.
+  - package-ecosystem: swift
+    directories:
+      - /packages/provider-openai
+      - /packages/provider-openai/ios-spike
+      - /apps/mobile/ios
+    schedule:
+      interval: weekly
+      day: monday
+      time: '02:00'
+      timezone: Etc/UTC
+    assignees:
+      - eunsoogi
+    labels:
+      - type/ci
+      - area/ci
+      - priority/p1
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      libraries:
+        patterns: ['*']
+
+  - package-ecosystem: bundler
+    directory: /scripts/quality
+    schedule:
+      interval: weekly
+      day: monday
+      time: '02:00'
+      timezone: Etc/UTC
+    assignees:
+      - eunsoogi
+    labels:
+      - type/ci
+      - area/ci
+      - priority/p1
+    commit-message:
+      prefix: 'chore(deps)'
+    allow:
+      - dependency-type: all
+    groups:
+      libraries:
+        patterns: ['*']
+
+  # Keep actions pinned to reviewed commit SHAs, not mutable tags.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '02:00'
+      timezone: Etc/UTC
+    assignees:
+      - eunsoogi
+    labels:
+      - type/ci
+      - area/ci
+      - priority/p1
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      libraries:
+        patterns: ['*']

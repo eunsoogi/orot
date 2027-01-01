@@ -162,6 +162,5 @@ test('a failure a retry cannot fix gives up without asking', async () => {
   ).rejects.toThrow();
   expect(ask).not.toHaveBeenCalled();
   for (const shot of shots) expect(context.files.has(shot.id)).toBe(false);
-  await context.repository.undoDelete(mealId);
-  expect(await photoIds(mealId)).toHaveLength(1);
+  expect(await photoIds(mealId)).toBeUndefined();
 });

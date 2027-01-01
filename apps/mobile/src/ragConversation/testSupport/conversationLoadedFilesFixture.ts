@@ -73,7 +73,7 @@ export const savedRow = (id = 'saved-turn') => ({
 export const withSessions = (
   activeId: number,
   ...sessions: ConversationSession[]
-): ConversationSnapshot => ({ activeId, sessions, deleted: null });
+): ConversationSnapshot => ({ activeId, sessions });
 export const read = {
   restoring: false,
   restoreFailed: false,

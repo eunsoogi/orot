@@ -25,6 +25,7 @@ const headings = {
 
 const dashboardLabels = {
   usage: 'provider.usage.open',
+  spendLimits: 'provider.usage.openSpendLimits',
   credits: 'provider.usage.openCredits',
   billing: 'provider.usage.openProviderBilling',
   promotionalCredits: 'provider.usage.openPromotionalCredits',
@@ -32,6 +33,7 @@ const dashboardLabels = {
 
 const dashboardTestIDs = {
   usage: 'provider-usage-official',
+  spendLimits: 'provider-usage-official-spend-limits',
   credits: 'provider-usage-official-credits',
   billing: 'provider-usage-provider-billing',
   promotionalCredits: 'provider-usage-official-credits',

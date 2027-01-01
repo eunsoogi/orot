@@ -48,7 +48,10 @@ test.each([
     const visible = await save('a');
     const removed = tombstone ? await save('b') : undefined;
     if (removed)
-      await repository.deleteMeal(removed.id, '2026-12-07T07:00:00.000Z');
+      await store.database.execute(
+        'UPDATE meal_entries SET deleted_at = ? WHERE id = ?',
+        ['2026-12-07T07:00:00.000Z', removed.id],
+      );
     let resume!: () => void;
     const held = new Promise<void>(resolve => {
       resume = resolve;
@@ -63,10 +66,13 @@ test.each([
     ).toEqual([visible.id]);
     let reached = false;
     store.f.delayWorker(async sql => {
-      if (
+      const legacyScan = sql.includes(
+        'SELECT 1 FROM meal_entries WHERE deleted_at IS NOT NULL LIMIT 1',
+      );
+      const markedRows =
         sql.includes('SELECT p.id FROM meal_photos p JOIN meal_entries m') &&
-        sql.includes('m.deleted_at <=')
-      ) {
+        sql.includes('m.deleted_at IS NOT NULL');
+      if (tombstone ? markedRows : legacyScan) {
         reached = true;
         await held;
       }

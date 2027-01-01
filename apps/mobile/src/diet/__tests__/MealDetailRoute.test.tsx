@@ -147,13 +147,20 @@ test('adding a photo keeps the meal and refuses one that belongs to it already',
   expect(fixture.files.has(duplicate.id)).toBe(false);
 });
 
-test('removing the last photo deletes the meal and leaves undo to the home screen', async () => {
+test('removing the last photo permanently deletes the meal and returns home', async () => {
   await renderDetail();
+  const photos = (await stored()).photos.map(photo => photo.id);
   await fireEvent.press(screen.getByTestId('diet-meal-remove-photo'));
   expect(confirmMealDeletion).toHaveBeenCalled();
   await waitFor(() => expect(fixture.actions.onHome).toHaveBeenCalled());
   expect(fixture.session.getState()).toEqual(
-    expect.objectContaining({ openMealId: null, pendingUndoMealId: mealId }),
+    expect.objectContaining({
+      openMealId: null,
+      deletionNotice: {
+        date: fixture.session.getState().date,
+        selectionEnded: false,
+      },
+    }),
   );
   expect(
     (
@@ -163,6 +170,9 @@ test('removing the last photo deletes the meal and leaves undo to the home scree
       })
     ).meals,
   ).toEqual([]);
+  expect(await fixture.repository.readMeal(mealId)).toBeNull();
+  expect(fixture.native.discardPhotos).toHaveBeenCalledWith(photos);
+  expect(fixture.files.size).toBe(0);
 });
 
 test('loading keeps the page heading and a skeleton', async () => {

@@ -191,8 +191,6 @@ export function createConversationSessions(
       taskState.invalidateVoiceEnd(id);
       dispatch.cancelBeforeSend(id);
     }),
-    undoRemove: removal.undo,
-    confirmRemove: removal.confirm,
     cancel: (id: number) => {
       dispatch.cancelBeforeSend(id);
       if (!disposed) requests.cancel(id);

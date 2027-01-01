@@ -11,7 +11,7 @@ import {
   selectSurfaceEntries,
 } from './platforms.mjs';
 import { selectAffectedEntries } from './affected.mjs';
-import { createQualityTools, requireFile } from './process.mjs';
+import { createQualityTools, requireFile, verifyJsToolVersions } from './process.mjs';
 
 const root = getRepositoryRoot();
 const cache = join(root, 'node_modules/.cache/orot-quality');
@@ -21,7 +21,7 @@ const versions = JSON.parse(
 const policy = getPolicy();
 const { capture } = createQualityTools(root);
 
-function qualityEnvironment(selection) {
+async function qualityEnvironment(selection) {
   // CI selects one platform partition; only its pinned tools should be required on that runner.
   const binaryPaths = Object.fromEntries(
     Object.entries(selection.tools).map(([name, spec]) => [
@@ -48,10 +48,12 @@ function qualityEnvironment(selection) {
       throw new Error(`${name} version mismatch: ${output}`);
     }
   }
-  const prettier = capture('pnpm', ['exec', 'prettier', '--version'], env);
-  if (prettier !== '3.9.9') throw new Error(`Prettier version mismatch: ${prettier}`);
-  const eslint = capture('pnpm', ['exec', 'eslint', '--version'], env);
-  if (!eslint.includes('8.57.1')) throw new Error(`ESLint version mismatch: ${eslint}`);
+  const manifests = await Promise.all(
+    ['package.json', 'apps/mobile/package.json'].map(async (path) =>
+      JSON.parse(await readFile(join(root, path), 'utf8')),
+    ),
+  );
+  verifyJsToolVersions(...manifests, capture, env);
   return { env };
 }
 
@@ -121,7 +123,7 @@ async function main() {
     throw new Error(`No maintained files are selected for the ${platform} quality invocation`);
   }
   const selection = selectQualityTools(versions, `${process.platform}-${process.arch}`, platform);
-  const { env } = qualityEnvironment(selection);
+  const { env } = await qualityEnvironment(selection);
   console.log(
     `Checking ${entries.filter((entry) => entry.kind === 'surface').length} maintained files across ${surface || Object.keys(policy.surfaces).length} configured quality surface(s) on ${platform}.`,
   );

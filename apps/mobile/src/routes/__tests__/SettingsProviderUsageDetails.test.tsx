@@ -21,24 +21,27 @@ const providerDestinations = [
     'openai-api',
     'https://platform.openai.com/usage',
     'https://platform.openai.com/settings/organization/billing/credit-grants',
+    'https://platform.openai.com/settings/organization/limits',
   ],
   [
     'anthropic-api',
     'https://platform.claude.com/spending/api-usage',
     'https://platform.claude.com/spending/billing',
+    'https://platform.claude.com/spending/spend-limits',
   ],
   [
     'gemini-api',
     'https://aistudio.google.com/usage',
     'https://console.cloud.google.com/billing/credits',
+    'https://aistudio.google.com/spend',
   ],
 ] as const;
 
 afterEach(() => jest.restoreAllMocks());
 
 test.each(providerDestinations)(
-  'connected %s detail shows official usage and credit routes without assuming data access',
-  async (id, usage, credits) => {
+  'connected %s detail shows official usage, credit and spend limit routes without assuming data access',
+  async (id, usage, credits, spendLimits) => {
     const descriptor = apiKeyProviderDescriptor(id);
     const adapter =
       id === 'openai-api'
@@ -71,6 +74,10 @@ test.each(providerDestinations)(
       );
       expected.push(['https://aistudio.google.com/billing']);
     }
+    await fireEvent.press(
+      screen.getByRole('link', { name: '월간 지출 한도 확인' }),
+    );
+    expected.push([spendLimits]);
     expect(open.mock.calls).toEqual(expected);
     expect(localStatus).toHaveBeenCalledTimes(1);
   },
@@ -157,6 +164,9 @@ test('the actual ChatGPT account route keeps both unknown windows and retires th
   await fireEvent.press(screen.getByTestId('provider-usage-official'));
   expect(open.mock.calls).toEqual([['https://chatgpt.com/settings/usage']]);
   expect(screen.queryByTestId('provider-usage-official-credits')).toBeNull();
+  expect(
+    screen.queryByRole('link', { name: '월간 지출 한도 확인' }),
+  ).toBeNull();
 
   await view.rerender(route(signedOutServices));
   expect(await screen.findByTestId('chatgpt-account-action')).toBeVisible();

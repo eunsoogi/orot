@@ -23,7 +23,6 @@ export function useDietHomeExport({
   admission,
   files,
   meals,
-  pendingUndoMealId,
   canSelect,
   onNotice,
   actionCurrent,
@@ -38,14 +37,12 @@ export function useDietHomeExport({
   date?: string;
   files: Record<string, MealPhotoFiles> | null;
   meals: readonly StoredMeal[];
-  pendingUndoMealId: string | null;
   canSelect: boolean;
   onNotice: (notice: DietNoticeContent | null) => void;
 }) {
   const selection = useDietExportSelection({
     owner: admission,
     files,
-    pendingUndoMealId,
   });
   const selecting = selection.active;
   const announceExport = useAnnounceDietExportNotice();
@@ -63,7 +60,6 @@ export function useDietHomeExport({
   const eligibleToDelete = () =>
     selection.choices.length > 0 &&
     selection.choices.every(({ stored }) => {
-      if (stored.meal.id === pendingUndoMealId) return false;
       if (
         mealLocalDate(stored.meal.occurredAt, stored.meal.utcOffsetMinutes) !==
         date
@@ -88,7 +84,6 @@ export function useDietHomeExport({
     meals,
     canSelect,
     busy: exporter.busy,
-    pendingUndoMealId,
   });
   latest.current = {
     admission,
@@ -96,7 +91,6 @@ export function useDietHomeExport({
     meals,
     canSelect,
     busy: exporter.busy,
-    pendingUndoMealId,
   };
   const start = (stored?: StoredMeal) => {
     const current = latest.current;
@@ -109,7 +103,6 @@ export function useDietHomeExport({
       !current.busy &&
       !deletion.pending.current &&
       current.files === files &&
-      current.pendingUndoMealId === pendingUndoMealId &&
       (!stored || (current.files !== null && current.meals.includes(stored))) &&
       selection.start(stored)
     );

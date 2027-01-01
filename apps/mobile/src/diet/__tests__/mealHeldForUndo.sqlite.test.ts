@@ -4,7 +4,11 @@ import {
   conversationChangeFixture,
   forget,
 } from '../../storage/testSupport/conversationChangeFixture';
-import { markMealDeleted } from '@orot/storage';
+import { markMealDeleted, readMeal } from '@orot/storage';
+import { cleanUpConversationMealPhotos } from '../../storage/conversationMealPhotoCleanup';
+import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
+import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
+import { mealPhotoNative } from '../mealPhotoNative';
 import {
   addMeal,
   localTime,
@@ -13,13 +17,45 @@ import { createDietRepository } from '../dietRepository';
 import { mealIdsFor } from '../dietRegistration';
 import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
 
+jest.mock('../mealPhotoNative', () => ({
+  ...jest.requireActual('../mealPhotoNative'),
+  mealPhotoNative: jest.fn(),
+}));
+jest.mock('../../storage/nativeProtectedData', () => ({
+  ...jest.requireActual('../../storage/nativeProtectedData'),
+  createNativeProtectedDataWitness: jest.fn(),
+}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
+    'isCurrentLocalAgentMemoryDatabase',
+  ),
+);
+
+const phoneFor = (
+  database: Awaited<ReturnType<typeof conversationChangeFixture>>['database'],
+) => {
+  const phone = fakeNative();
+  jest.mocked(mealPhotoNative).mockReturnValue(phone.native);
+  jest
+    .mocked(isCurrentLocalAgentMemoryDatabase)
+    .mockImplementation(owner => owner === database);
+  jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
+    confirmAvailable: async () => true,
+    isForeground: () => true,
+    readAvailability: async () => true,
+    subscribeToLoss: () => () => {},
+  });
+  return phone;
+};
+
 const week = { from: '2026-12-07', to: '2026-12-13' };
 
 test.each([
   ['its time is over', 'answer'],
   ['the conversation is deleted', 'delete'],
-])('a removed meal leaves the database when %s', async (_, how) => {
+])('a removed meal and its photo disappear when %s', async (_, how) => {
   const f = await conversationChangeFixture();
+  const phone = phoneFor(f.database);
   try {
     const removed = await addMeal(
       f.database,
@@ -32,14 +68,25 @@ test.each([
       localTime(-1, 18).at,
       'b',
     );
-    // The person removed this one by hand, and its undo bar is still open.
+    // Older data may still have other marked meals.
     const byHand = await addMeal(
       f.database,
       ['국수'],
       localTime(-1, 8).at,
       'c',
     );
+    const storedPhoto = async (id: string) =>
+      (await readMeal(f.database, id))!.photos[0]!.id;
+    const removedPhoto = await storedPhoto(removed);
+    const keptPhoto = await storedPhoto(kept);
+    const markedPhoto = await storedPhoto(byHand);
     await markMealDeleted(f.database, byHand, new Date().toISOString());
+    for (const id of [removedPhoto, keptPhoto, markedPhoto]) phone.store(id);
+    // A stale cleanup entry must not remove a photo that another meal owns.
+    await f.database.execute(
+      'INSERT INTO conversation_meal_photo_cleanup (photo_id) VALUES (?)',
+      [keptPhoto],
+    );
     const stored = async () =>
       (
         await f.database.execute(
@@ -52,6 +99,11 @@ test.each([
       `${kept} 1`,
       `${byHand} 1`,
     ]);
+    expect([...phone.files.keys()]).toEqual([
+      removedPhoto,
+      keptPhoto,
+      markedPhoto,
+    ]);
     if (how === 'delete') await f.storage.deleteSession('session');
     else {
       const over = Date.now() + conversationChangeUndoMs + 1;
@@ -59,6 +111,7 @@ test.each([
       await f.say('안녕하세요.', [], { sessionId: 'elsewhere' });
     }
     expect(await stored()).toEqual([`${kept} 1`, `${byHand} 1`]);
+    expect([...phone.files.keys()]).toEqual([keptPhoto, markedPhoto]);
   } finally {
     jest.restoreAllMocks();
     f.close();
@@ -67,7 +120,7 @@ test.each([
 
 test('a meal that a conversation removed keeps its rows and photo while it can come back', async () => {
   const f = await conversationChangeFixture();
-  const phone = fakeNative();
+  const phone = phoneFor(f.database);
   const diet = createDietRepository(async () => f.database, phone.native);
   const meals = async () =>
     (await diet.loadDay('2026-12-07', week)).meals.map(({ meal }) => meal.id);
@@ -106,6 +159,35 @@ test('a meal that a conversation removed keeps its rows and photo while it can c
     expect(await meals()).toEqual([]);
   } finally {
     jest.restoreAllMocks();
+    f.close();
+  }
+});
+
+test('a file failure keeps the committed deletion and retries the orphan later', async () => {
+  const f = await conversationChangeFixture();
+  const phone = phoneFor(f.database);
+  const meal = await addMeal(f.database, ['김치찌개'], localTime(-1, 12).at);
+  const photo = (await readMeal(f.database, meal))!.photos[0]!.id;
+  phone.store(photo);
+  const discard = jest
+    .spyOn(phone.native, 'discardPhotos')
+    .mockRejectedValueOnce(new Error('File protection changed.'));
+  try {
+    await f.say('김치찌개 기록 지워 줘.', [forget('김치찌개', 'record')]);
+    expect(discard).not.toHaveBeenCalled();
+    await f.storage.deleteSession('session');
+    expect(
+      (
+        await f.database.execute('SELECT id FROM meal_entries WHERE id = ?', [
+          meal,
+        ])
+      ).rows,
+    ).toEqual([]);
+    expect(phone.files.has(photo)).toBe(true);
+    await cleanUpConversationMealPhotos(f.database);
+    expect(discard).toHaveBeenCalledTimes(2);
+    expect(phone.files.has(photo)).toBe(false);
+  } finally {
     f.close();
   }
 });

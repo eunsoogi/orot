@@ -1,6 +1,6 @@
 import {
   clearInterruptedMealMenuRecognitions,
-  commitMealDeletionsMarkedBefore,
+  finalizeLegacyMealDeletions,
 } from '@orot/storage';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createReplyNotificationLedger } from '../../replyNotifications/replyNotificationLedger';
@@ -25,7 +25,7 @@ test.each([
       epoch.beforeDispatch(retired);
 
       await clearInterruptedMealMenuRecognitions(owner);
-      await commitMealDeletionsMarkedBefore(owner, '2026-12-30T00:00:00.000Z');
+      await finalizeLegacyMealDeletions(owner, () => {});
       const settled = jest.fn(async () => []);
       createReplyNotificationStorage(
         { listCompletionIdentities: settled } as never,

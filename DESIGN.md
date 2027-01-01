@@ -154,7 +154,7 @@ Choose content columns from the current window's usable geometry, four-sided saf
 
 Preserve the native material and emphasis described above when changing placement: shared root Glass, regular untinted action Glass, semantic icon colors, and clear fallback on unsupported platforms. Retain typography, dark appearance, increased contrast, Reduce Motion, and Reduce Transparency. Generated blur, painted gradients, and a React Native `View` do not prove native Liquid Glass.
 
-Geometry changes are layout changes, not new navigation or work sessions. Keep route keys and Back-stack state, recording and transcription jobs, in-flight AI requests, drafts, provider/evidence selection, scroll position, and deletion undo with their existing owners. Preserve SQLCipher storage, provenance, selected evidence scope, and explicit transmission consent. A wider view must not fetch or transmit additional records merely because another panel is visible.
+Geometry changes are layout changes, not new navigation or work sessions. Keep route keys and Back-stack state, recording and transcription jobs, in-flight AI requests, drafts, provider/evidence selection, and scroll position with their existing owners. Preserve SQLCipher storage, provenance, selected evidence scope, and explicit transmission consent. A wider view must not fetch or transmit additional records merely because another panel is visible.
 
 System permission dialogs, authentication, sharing, alerts, and sheets remain part of screen coverage. Anchor applicable presentations to the current window and preserve cancellation and dismissal behavior. Permission-request completion does not prove HealthKit read access, and local backup preparation does not prove iCloud backup completion.
 

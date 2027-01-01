@@ -59,7 +59,7 @@ export function captureConversationVoiceEnd(ports: {
       return;
     const controller =
       ports.voiceOwners.get(sessionId) ?? new AbortController();
-    // An abort stays false across remove/undo, even for a previously empty session.
+    // An abort stays false after deletion, even for a previously empty session.
     ports.voiceOwners.set(sessionId, controller);
     const { signal } = controller;
     const lease = ports.retention?.activeLease(sessionId);

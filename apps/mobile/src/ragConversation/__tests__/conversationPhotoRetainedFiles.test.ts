@@ -4,7 +4,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { createMedicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
 import type { ConversationSubmittedInput } from '../conversationSubmittedInput';
 
-test('reconciliation preserves request originals including undo, and fails closed if ownership cannot be read', async () => {
+test('reconciliation preserves active request originals, drops deleted ownership, and fails closed when ownership cannot be read', async () => {
   const sourceId = '12345678-1234-4234-8234-123456789abc';
   const input: ConversationSubmittedInput = {
     schemaVersion: 1,
@@ -61,9 +61,9 @@ test('reconciliation preserves request originals including undo, and fails close
     });
     await service.selectDocument('photos');
     expect(reconcile.mock.calls[0][0]).toContain(sourceId);
-    await storage.hideSession('session', 0);
+    await storage.removeOwnedSession('session', 0);
     await service.selectDocument('photos');
-    expect(reconcile.mock.calls[1][0]).toContain(sourceId);
+    expect(reconcile.mock.calls[1][0]).not.toContain(sourceId);
     retainedConversationSourceIds.mockRejectedValueOnce(
       new Error('database unavailable'),
     );

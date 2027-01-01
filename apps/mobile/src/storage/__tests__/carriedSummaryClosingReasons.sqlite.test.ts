@@ -15,7 +15,7 @@ import { changesThatKeepAnswers } from '../testSupport/closingReasonsThroughRepo
 /** These add the link to the closed result only after the summary was stored,
  * which no save does. Nothing can watch it, so only the read finds it. */
 const linkedLater: readonly ClosingReason[] = [
-  'built on an answer of a hidden conversation',
+  'built on an answer of a deleted conversation',
   'built on an answer of a removed conversation',
   'summary closed',
   'summary tombstone',

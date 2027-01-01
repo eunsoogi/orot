@@ -54,8 +54,7 @@ export const MEAL_STAMP_WAIT_MS = 2500;
  * stamping; only then are the stamped copies drawn, with the stored meal time. Stamping
  * never fails a save, never discards a photo and never holds a save longer than `waitMs`: a
  * missing copy is drawn again when the detail opens or the meal is exported. A full device is reported once through
- * `stampNotices`; failure kinds go only to the opt-in diagnostics, without content. Deleting,
- * undoing and launch cleanup need nothing here: the native store moves or removes each photo's
+ * `stampNotices`; failure kinds go only to the opt-in diagnostics, without content. Deleting and launch cleanup need nothing here: the native store moves or removes each photo's
  * stamped copy together with its display copy and thumbnail.
  */
 export function withMealPhotoStamps(

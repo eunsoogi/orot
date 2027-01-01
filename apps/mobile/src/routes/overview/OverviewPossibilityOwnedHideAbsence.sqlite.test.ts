@@ -2,7 +2,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import type { ConversationRequestAdmission } from '../../storage/conversationRequestAdmission';
 import { now, openFixture } from './testSupport/overviewPossibilityFixture';
 
-test('an owned Hide cannot create a tombstone for a vanished exact session', async () => {
+test('an owned final deletion cannot create a tombstone for a vanished exact session', async () => {
   const f = await healthContextFixture();
   try {
     const { database, storage } = await openFixture(f);
@@ -41,10 +41,12 @@ test('an owned Hide cannot create a tombstone for a vanished exact session', asy
       );
     expect((await read()).rows).toEqual([]);
     await expect(
-      storage.hideSession(id, 0, owned.generation, owned.operation),
+      storage.removeOwnedSession(id, 0, owned.generation, owned.operation),
     ).rejects.toThrow('Conversation request owner changed.');
     expect((await read()).rows).toEqual([]);
-    await expect(storage.hideSession(id, 0, generation)).resolves.toBeNull();
+    await expect(
+      storage.removeOwnedSession(id, 0, generation),
+    ).resolves.toEqual([]);
     expect((await read()).rows).toEqual([{ id }]);
   } finally {
     f.close();

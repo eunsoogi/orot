@@ -5,23 +5,16 @@ import { localData } from '../src/aiFeatures/integration/testSupport/featureServ
 import type { visitHealthFixture } from '../src/agent/visitQuestions/testSupport/healthContextFixture';
 import { createRecursiveArtifactChain } from '../src/storage/testSupport/generatedArtifactChain';
 
-type Hide = (session?: string) => Promise<() => Promise<unknown>>;
-
 /** Make the saved Visit question rest only on a synthetic previous
  * conversation turn (`parent-turn` of `parent-session`). `duringRead` runs
  * once, during the first saved read (pass the returned `duringRead` to the
  * mount as `duringEveryRead`);
- * `startHidden` hides that conversation before the app starts. */
+ * `startRemoved` deletes that conversation before the app starts. */
 export function savedOnPreviousConversation(
-  duringRead?: (
-    remove: (session?: string) => Promise<void>,
-    hide: Hide,
-  ) => unknown,
-  startHidden = false,
+  duringRead?: (remove: (session?: string) => Promise<void>) => unknown,
+  startRemoved = false,
 ) {
   let remove!: (session?: string) => Promise<void>;
-  let hide!: Hide;
-  let undoStart!: () => Promise<unknown>;
   let cite!: (session: string) => Promise<void>;
   let pending: (() => unknown) | undefined;
   const afterSave = async (
@@ -32,20 +25,10 @@ export function savedOnPreviousConversation(
     );
     const parent = await conversations.read('parent-turn');
     if (!parent) throw new Error('Missing synthetic parent');
-    // Hide (returning its undo), as the conversation list does first.
-    hide = async (session = 'parent-session') => {
-      const generation = await conversations.currentGeneration();
-      const version = await conversations.hideSession(session, 0, generation);
-      if (version === null) throw new Error('Hide failed');
-      return () =>
-        conversations.undoHiddenSession(session, version, generation);
-    };
-    // Hide, then finalize the deletion, as the conversation list does.
+    // Use the real final deletion boundary and preserve exact generation ownership.
     remove = async (session = 'parent-session') => {
       const generation = await conversations.currentGeneration();
-      const version = await conversations.hideSession(session, 0, generation);
-      if (version === null) throw new Error('Hide failed');
-      await conversations.finalizeHiddenSession(session, version, generation);
+      await conversations.removeOwnedSession(session, 0, generation);
     };
     // Point the question at a new turn of a new conversation `session`.
     cite = async session => {
@@ -75,8 +58,8 @@ export function savedOnPreviousConversation(
       });
     };
     await restOn('parent-turn', fingerprint(parent));
-    if (startHidden) undoStart = await hide();
-    pending = duringRead && (() => duringRead(remove, hide));
+    if (startRemoved) await remove();
+    pending = duringRead && (() => duringRead(remove));
     const data = Object.assign(localData([]).data, {
       conversationArtifactDiscovery: async (
         registry: LocalEvidenceReferenceRegistry,
@@ -106,8 +89,6 @@ export function savedOnPreviousConversation(
   return {
     afterSave,
     remove: (session?: string) => remove(session),
-    hide: (session?: string) => hide(session),
-    undoStart: () => undoStart(),
     cite: (session: string) => cite(session),
     /** Saved display reads no conversation turn: run the pending action as
      * the saved question list is read instead. */

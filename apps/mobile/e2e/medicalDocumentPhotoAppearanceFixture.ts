@@ -4,11 +4,12 @@ async function markRecordSyncOnboardingCompleted() {
   const { recordSyncOnboardingPort } =
     await import('../src/onboarding/recordSyncOnboardingPort');
   await recordSyncOnboardingPort.writeMark('completed');
+  await recordSyncOnboardingPort.writeCalendarMark('completed');
 }
 
 /** Seeds only an opted-in test entry; production never interprets these flags.
- * The seeded user is an existing user who finished first-run onboarding, so
- * the Record Sync step is marked complete as Later would mark it. */
+ * The seeded user finished first-run onboarding, so both independent Record
+ * Sync completion marks are written as Later would write them. */
 export async function prepareMedicalDocumentPhotoAppearance(
   settings: Record<string, unknown> | undefined,
   store: Pick<typeof appearanceStore, 'load' | 'save'>,

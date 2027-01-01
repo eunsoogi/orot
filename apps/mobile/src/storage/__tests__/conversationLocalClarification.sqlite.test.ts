@@ -81,7 +81,7 @@ test('local clarification remains in the display timeline only and cannot be pro
         initialResponse: approved,
       },
     ]);
-    await storage.hideSession(identity.sessionId, 0);
+    await storage.removeOwnedSession(identity.sessionId, 0);
     await expect(
       storage.readSessionPresentationMany(identity.sessionId, 0, [identity.id]),
     ).rejects.toThrow();

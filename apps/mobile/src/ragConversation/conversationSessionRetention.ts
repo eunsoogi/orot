@@ -15,7 +15,7 @@ import type { ConversationToolEvent } from '@orot/agent-runtime';
 import type { ToolLineage } from '../storage/conversationToolLineage';
 type Storage = ReturnType<typeof createConversationArtifactStorage>;
 
-/** Own durable session identities and invalidate turn leases across removal and undo. */
+/** Own durable session identities and invalidate turn leases during removal. */
 export function createConversationSessionRetention(input: {
   openStorage: () => Promise<Storage>;
   createId: () => string;
@@ -36,10 +36,7 @@ export function createConversationSessionRetention(input: {
   ) => Promise<void>;
 }) {
   const slots = new Map<number, Slot>();
-  const { releaseProtections, ...removal } = createConversationRetentionRemoval(
-    input,
-    slots,
-  );
+  const removal = createConversationRetentionRemoval(input, slots);
   let lifecycle = 0;
   async function ensureSession(id: number, signal: AbortSignal) {
     let slot = slots.get(id);
@@ -109,7 +106,6 @@ export function createConversationSessionRetention(input: {
       for (const slot of slots.values())
         for (const turn of slot.turns) turn.discardRetry();
       slots.clear();
-      releaseProtections();
     },
     activeIdentity(id: number) {
       const slot = slots.get(id);
@@ -155,7 +151,7 @@ export function createConversationSessionRetention(input: {
       return slot.id;
     },
     /** A History row the user opens or deletes. The row came from the current
-     * listing; the first timeline read or hide proves its version. */
+     * listing; the first timeline read or removal proves its version. */
     attachListed: (id: number, durableId: string, version: number) =>
       attachConversationRetentionSlot(slots, id, durableId, version),
     async attachExisting(

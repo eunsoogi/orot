@@ -182,7 +182,7 @@ test('a photo whose file still exists is still rejected as a duplicate', async (
   }
 });
 
-test('photos of a meal whose deletion can be undone, or an unreadable store, keep the duplicate check', async () => {
+test('final deletion releases its photo duplicate key, while an unreadable store keeps existing checks', async () => {
   const context = await setup();
   try {
     const { mealId, original } = await mealWithPhoto(context, '1', false);
@@ -192,10 +192,10 @@ test('photos of a meal whose deletion can be undone, or an unreadable store, kee
     const drafts = [{ key: again.id, photos: [again] }];
     await expect(
       context.repository.saveDrafts(drafts, mealIdsFor(drafts), now),
-    ).resolves.toMatchObject({ status: 'already_registered', mealId });
-    await context.repository.undoDelete(mealId);
-    expect((await shown(context, mealId)).ids).toEqual([original.id]);
-    expect(context.files.has(original.id)).toBe(true);
+    ).resolves.toEqual({ status: 'saved', mealIds: [`meal-${again.id}`] });
+    expect((await shown(context, mealId)).stored).toBeNull();
+    expect((await shown(context, `meal-${again.id}`)).ids).toEqual([again.id]);
+    expect(context.files.has(original.id)).toBe(false);
 
     const { mealId: lost } = await mealWithPhoto(context, '2', true);
     const unreadable = preparedPhoto('2');

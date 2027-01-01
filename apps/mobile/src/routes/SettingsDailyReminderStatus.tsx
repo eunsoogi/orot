@@ -87,11 +87,6 @@ export function SettingsDailyReminderStatus({
       >
         {statusMessage}
       </Text>
-      {state.status === 'scheduled' ? (
-        <Text style={styles.statusDetail}>
-          {t('settings.dailyReminder.deliveryNote')}
-        </Text>
-      ) : null}
       {shouldOfferSettings || shouldOfferRetry ? (
         <AppButton
           onPress={shouldOfferSettings ? openSystemSettings : onRetry}
@@ -128,9 +123,5 @@ const styles = StyleSheet.create({
   statusError: {
     color: appColors.danger,
     fontSize: appFontSizes.subhead,
-  },
-  statusDetail: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.footnote,
   },
 });

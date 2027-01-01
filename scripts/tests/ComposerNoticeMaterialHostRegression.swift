@@ -147,4 +147,65 @@ extension TitleBlurMaterialHostRegression {
         precondition(maskAlpha(mask, at: (NoticeCase.reach + 1) / notice.height) == 1, "the solid backing misses the notice")
         print("notice \(notice.name): solid with Reduce Transparency")
     }
+
+    /// A real UIKit text field in the later composer column must not change its
+    /// view state even during the synchronous sample (no window/keyboard here).
+    @MainActor
+    static func checkForegroundSampling() {
+        let root = SamplingRoot(frame: CGRect(x: 0, y: 0, width: 160, height: 120))
+        root.backgroundColor = dark
+        let blur = AppRenderedTitleBlurView(frame: root.bounds)
+        blur.canvasColor = dark
+        let column = UIView(frame: root.bounds)
+        column.backgroundColor = .white
+        let field = UITextField(frame: CGRect(x: 16, y: 30, width: 120, height: 30))
+        field.text = "synthetic input"
+        field.isAccessibilityElement = true
+        field.accessibilityLabel = "Synthetic input"
+        column.addSubview(field)
+        let mask = UIView(frame: column.bounds)
+        mask.backgroundColor = .white
+        column.mask = mask
+        let hidden = UIView(frame: root.bounds)
+        hidden.isHidden = true
+        root.addSubview(blur)
+        root.addSubview(column)
+        root.addSubview(hidden)
+        let start = field.position(from: field.beginningOfDocument, offset: 2)!
+        let end = field.position(from: field.beginningOfDocument, offset: 5)!
+        field.selectedTextRange = field.textRange(from: start, to: end)
+        func assertViewState() {
+            precondition(!column.isHidden && column.alpha == 1, "sampling changed the foreground view visibility")
+            precondition(column.superview === root && column.layer.superlayer === root.layer && field.superview === column, "sampling changed foreground hierarchy")
+            precondition(column.mask === mask && hidden.isHidden, "sampling changed a UIKit mask or hidden sibling")
+            precondition(field.isAccessibilityElement && field.accessibilityLabel == "Synthetic input", "sampling changed the input accessibility state")
+            precondition(field.selectedTextRange?.start == start && field.selectedTextRange?.end == end, "sampling changed the selection")
+        }
+        var observed = false
+        (root.layer as! SamplingRootLayer).duringRender = {
+            observed = true
+            assertViewState()
+        }
+        blur.refresh(source: root, force: true)
+        (root.layer as! SamplingRootLayer).duringRender = nil
+        precondition(observed, "the shipping sample must render the source")
+        assertViewState()
+        precondition(column.layer.mask === mask.layer && hidden.layer.mask == nil, "sampling did not restore masks unchanged")
+        precondition(worstDelta(pixels(blur), from: dark) <= 1, "sampling included the foreground")
+        print("foreground sample: view state, selection, accessibility metadata, existing masks and pixels preserved")
+    }
+}
+
+private final class SamplingRoot: UIView {
+    override class var layerClass: AnyClass {
+        SamplingRootLayer.self
+    }
+}
+
+private final class SamplingRootLayer: CALayer {
+    var duringRender: (() -> Void)?
+    override func render(in context: CGContext) {
+        duringRender?()
+        super.render(in: context)
+    }
 }

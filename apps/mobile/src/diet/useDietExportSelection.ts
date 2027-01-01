@@ -17,18 +17,15 @@ export interface MealCardSelection {
 
 /**
  * 식단 목록 selection mode (SPEC 4.2, DESIGN_SPEC 5.1). Chosen meals keep their photos as they
- * were when chosen, so the selection survives date changes. Meals without usable photos and a
- * meal waiting for undo cannot be chosen. Any number of meals and photos can be chosen. The
+ * were when chosen, so the selection survives date changes. Meals without usable photos cannot be chosen. Any number of meals and photos can be chosen. The
  * mode lives in this screen's state, so leaving the tab ends it.
  */
 export function useDietExportSelection({
   owner,
   files,
-  pendingUndoMealId,
 }: {
   owner: object;
   files: Record<string, MealPhotoFiles> | null;
-  pendingUndoMealId: string | null;
 }) {
   type ChoiceState = {
     owner: object;
@@ -49,9 +46,7 @@ export function useDietExportSelection({
 
   const choiceFor = (stored: StoredMeal) => mealExportChoice(stored, files);
   const selectable = (stored: StoredMeal) =>
-    stored.deletedAt === null &&
-    stored.meal.id !== pendingUndoMealId &&
-    choiceFor(stored).photoIds.length > 0;
+    stored.deletedAt === null && choiceFor(stored).photoIds.length > 0;
   const start = (stored?: StoredMeal) => {
     if (latest.current?.owner === owner) return false;
     if (stored && !selectable(stored)) return false;
@@ -71,13 +66,14 @@ export function useDietExportSelection({
     );
     return true;
   };
-  const end = (queueAfterNotice = false) => {
+  const end = (queueAfterNotice = false, silent = false) => {
     if (latest.current?.owner !== owner) return;
     publish(undefined);
-    announceDietExportSelectionEnd(
-      t('diet.export.selectionEnded'),
-      queueAfterNotice,
-    );
+    if (!silent)
+      announceDietExportSelectionEnd(
+        t('diet.export.selectionEnded'),
+        queueAfterNotice,
+      );
   };
   const toggle = (stored: StoredMeal) => {
     const previous = latest.current;
