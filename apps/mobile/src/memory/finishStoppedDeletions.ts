@@ -3,7 +3,6 @@ import {
   activeLocalWork,
   isClearingLocalData,
 } from '../localDataClear/localDataClearActivity';
-import { expireConversationChanges } from '../storage/conversationChangeExpiry';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { readableRecordOwner } from '../storage/readableRecordList';
 import {
@@ -71,10 +70,6 @@ export function createStoppedDeletionFinisher(ports: StoppedDeletionPorts) {
       const verify = () => {
         if (lost) throw new Error('Protected data is unavailable.');
       };
-      // An earlier text that can no longer come back is a deletion as well.
-      await expireConversationChanges(database, Date.now(), verify).catch(
-        () => undefined,
-      );
       try {
         await ports.finalizeLegacy?.(database, verify);
       } catch {
