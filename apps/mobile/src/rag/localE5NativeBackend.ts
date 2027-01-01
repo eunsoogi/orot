@@ -1,5 +1,6 @@
 import { NativeEventEmitter } from 'react-native';
 import { optionalNativeModule } from '../native/requireNativeModule';
+import { LOCAL_EMBEDDING_MODEL } from '@orot/rag';
 import type {
   LocalEmbeddingBackend,
   LocalEmbeddingModelIdentity,
@@ -7,7 +8,11 @@ import type {
 } from '@orot/rag';
 
 const PROGRESS_EVENT = 'LocalE5EmbeddingEvent';
-const TOTAL_MODEL_BYTES = 475_337_561;
+const TOTAL_MODEL_BYTES =
+  LOCAL_EMBEDDING_MODEL.modelBytes +
+  LOCAL_EMBEDDING_MODEL.tokenizerBytes +
+  LOCAL_EMBEDDING_MODEL.tokenizerConfigBytes +
+  LOCAL_EMBEDDING_MODEL.modelConfigBytes;
 
 interface LocalE5ProgressEvent {
   readonly requestId: string;
