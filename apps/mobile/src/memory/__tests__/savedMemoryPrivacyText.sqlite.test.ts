@@ -1,9 +1,15 @@
 import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/hiddenSymbols';
 import '../../../test-support/mocks/localE5Backend';
 import '../../../test-support/mocks/ownedRepositories';
 import '../../../test-support/mocks/typedDeviceKeychain';
 import '../testSupport/mockLookupStorage';
 import { createRecordRepository } from '@orot/storage';
+import { createElement } from 'react';
+import { render, screen } from '@testing-library/react-native';
+import { SavedGeneratedReportDetail } from '../SavedGeneratedReportDetail';
+import { SavedConversationAnswerDetail } from '../SavedConversationAnswerDetail';
+import { t } from '../../i18n';
 import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
 import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
 import { appDataReads } from '../../conversationTools/appDataReads';
@@ -25,6 +31,8 @@ import { savedMemoryTexts } from '../testSupport/savedMemoryTexts';
 import { savedMemoryWords as words } from '../testSupport/savedMemoryWords';
 import {
   loadUnifiedLocalMemories,
+  isGeneratedReportMemory,
+  isConversationAnswerMemory,
   type SavedMemory,
 } from '../unifiedSavedMemories';
 
@@ -36,6 +44,11 @@ jest.mock('../unifiedSavedMemories', () =>
 jest.mock('../openSavedGeneratedReportReferences', () =>
   require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
     'src/memory/openSavedGeneratedReportReferences',
+  ),
+);
+jest.mock('../../generatedReports/readers', () =>
+  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
+    'src/generatedReports/readers',
   ),
 );
 type Model = keyof typeof lookupModels;
@@ -160,7 +173,6 @@ test('a sentence stored as a note and as a statement memory is returned once, as
       item =>
         item.tool === appDataReads.memory && item.content.includes(sentence),
     );
-    // One item for each question asked, and it is never the statement memory.
     expect(read.length).toBeGreaterThan(0);
     expect(new Set(read.map(item => item.query)).size).toBe(read.length);
     expect(read.map(item => item.storedId)).not.toContain(statement.id);
@@ -178,3 +190,61 @@ test('link switches and saved links change nothing a model looks up', () => {
         '이 설정을 바꿔도 AI가 스스로 찾아 읽을 수 있는 내용은 바뀌지 않아요.',
       );
 });
+
+const linkKinds = classified.filter(({ kind }) => kind.startsWith('link '));
+
+test.each(linkKinds)(
+  '$kind — $word: detail states provenance only; lookup eligibility stays exact',
+  async ({ kind, word, tools }) => {
+    for (const model of models) {
+      expect(all[model]!.failed).toEqual([]);
+      expect(toolsReturning(found(model), words[word])).toEqual(tools);
+    }
+    const row = rows.find(
+      candidate =>
+        savedMemoryKind(candidate) === kind &&
+        (kind !== 'link answer' ||
+          (isConversationAnswerMemory(candidate) &&
+            candidate.artifactId ===
+              (word === 'typedAnswer' ? 'answer-turn' : 'call-answer'))),
+    );
+    expect(row).toBeDefined();
+    if (row && isGeneratedReportMemory(row)) {
+      await render(
+        createElement(SavedGeneratedReportDetail, {
+          artifactId: row.artifactId,
+          reportKind: row.reportKind,
+          isReadCurrent: live,
+        }),
+      );
+      await screen.findAllByText(words[word], { exact: false });
+      expect(
+        screen.getByTestId('saved-generated-report-origin'),
+      ).toHaveTextContent(
+        /^AI가 작성한 원본 보고서 링크예요\. 내가 말한 내용을 저장한 기억이 아니에요\.$/,
+      );
+      expect(
+        screen.queryByText(/AI는 저장된 보고서를 찾아 읽을 수 있어요/u),
+      ).toBeNull();
+    } else if (row && isConversationAnswerMemory(row)) {
+      await render(
+        createElement(SavedConversationAnswerDetail, {
+          artifactId: row.artifactId,
+          isReadCurrent: live,
+        }),
+      );
+      expect(await screen.findByText(words[word])).toBeVisible();
+      expect(
+        screen.getByText(t('historyDisplay.answerMemoryTitle')),
+      ).toBeVisible();
+      expect(screen.queryByTestId('saved-generated-report-origin')).toBeNull();
+      expect(
+        screen.queryByText(/AI는 저장된 보고서를 찾아 읽을 수 있어요/u),
+      ).toBeNull();
+    } else {
+      throw new Error(
+        'Memory link fixture did not resolve a supported detail.',
+      );
+    }
+  },
+);
