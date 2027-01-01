@@ -3,7 +3,7 @@ import UIKit
 
 /// The supported fallback when UIKit's material layers are not recognized. With
 /// public Core Animation and Accelerate APIs it renders only what is painted
-/// before it, hiding itself and every later view (the title beside the material,
+/// before it, masking itself and every later layer (the title beside the material,
 /// a scroll view drawn over it, overlays) for the sample. It blurs that and pulls
 /// it toward the canvas by the same recipe, so content behind still reads blurred
 /// and an empty canvas keeps its exact color.
@@ -78,17 +78,29 @@ final class AppRenderedTitleBlurView: UIView {
         let format = UIGraphicsImageRendererFormat(for: UITraitCollection(displayScale: 1))
         format.opaque = true
         format.preferredRange = .standard
-        // Only what is painted before this view is behind it, at any nesting depth.
-        let foreground = Self.foreground(of: self, in: source)
-        foreground.forEach { $0.isHidden = true }
         let sample = UIGraphicsImageRenderer(size: size, format: format).image { context in
             canvas.withAlphaComponent(1).setFill()
             context.fill(CGRect(origin: .zero, size: size))
             context.cgContext.scaleBy(x: scale, y: scale)
             context.cgContext.translateBy(x: -region.minX, y: -region.minY)
+            // Exclude foreground pixels without changing live UIView visibility.
+            let masks = Self.foreground(of: self, in: source).map { ($0.layer, $0.layer.mask) }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            defer {
+                for (layer, mask) in masks {
+                    layer.mask = mask
+                }
+                CATransaction.commit()
+            }
+            for (layer, _) in masks {
+                let excluded = CALayer()
+                excluded.frame = layer.bounds
+                excluded.backgroundColor = UIColor.clear.cgColor
+                layer.mask = excluded
+            }
             source.layer.render(in: context.cgContext)
         }
-        foreground.forEach { $0.isHidden = false }
         let data = sample.cgImage?.dataProvider?.data as Data?
         if !force, layer.contents != nil, let data, data == lastSample {
             unchangedSamples += 1
