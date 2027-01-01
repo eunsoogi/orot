@@ -9,6 +9,7 @@ import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { EvidenceRegistrySnapshot } from './evidenceRegistrySnapshot';
 import type { AiFeatureLocalData } from './localData';
 import { restoreRetainedSources } from './restoreRetainedSources';
+import { restoreConversationSummarySource } from './restoreConversationSummarySource';
 import { stableJson } from './evidenceUtils';
 
 /** Rebind protected aliases to fresh local readers, not to a new search or regenerated answer.
@@ -105,6 +106,19 @@ export async function restoreColdConversationRegistry(input: {
         validate: async signal =>
           (await readSource(signal)).status === 'available',
       });
+      continue;
+    }
+    if ('kind' in source && source.kind === 'generated_summary') {
+      // Discovery issues its own aliases; cold restoration binds just the
+      // exact descriptor it saved. Nested readers must not become competitors.
+      await restoreConversationSummarySource(
+        source,
+        fresh,
+        input.data,
+        input.signal,
+        undefined,
+        new LocalEvidenceReferenceRegistry(),
+      );
       continue;
     }
     // A source that changed or is gone gets no reader. The answer continues

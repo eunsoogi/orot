@@ -92,6 +92,33 @@ describe.each(Object.entries(conversationPhotoReplyRoutes))(
       },
     );
 
+    test('deleting the conversation during the second reply read sends neither photo', async () => {
+      const { f, submissions } = await route(one, one);
+      try {
+        await f.add('1', [firstJPEG]);
+        await f.add('2', [secondJPEG]);
+        const read = f.read.getMockImplementation()!;
+        f.read.mockImplementation(async (id, session) => {
+          const images = await read(id, session);
+          if (id === photoId('2')) {
+            expect(submissions()).toHaveLength(0);
+            await f.store.removeOwnedSession('owned', 0);
+          }
+          return images;
+        });
+
+        expect(await f.run()).toBe(true);
+        expect(f.read).toHaveBeenCalledTimes(2);
+        expect(submissions()).toEqual([]);
+        expect(f.publish).toHaveBeenCalledWith('나머지 자료', {
+          sources: [],
+          omission: expect.stringMatching(/^사진 2장/),
+        });
+      } finally {
+        f.close();
+      }
+    });
+
     test('one invalid visible phrase does not displace the admissible photo or use prose', async () => {
       const { f, submissions } = await route(
         `${around}\n["피부염으로 진단","팔의 푸른 자국"]`,

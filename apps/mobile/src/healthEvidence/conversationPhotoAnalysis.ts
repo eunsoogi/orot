@@ -174,7 +174,7 @@ export async function runWithConversationPhotos<T>(
     }
     for (const group of groups) {
       const plan = chosen.get(group);
-      if (!plan || !route || route.status !== 'ready') continue;
+      if (!group.direct || !plan || !ready) continue;
       if (!active()) return;
       if (!collected.remaining()) {
         collected.omit(group, 'budget');
@@ -185,13 +185,24 @@ export async function runWithConversationPhotos<T>(
       const { images, read } = plan;
       const jpegBase64s = Object.freeze(images.slice(0, collected.remaining()));
       if (!(await verify())) return;
-      const reply = await route.port.send({
+      const proof = await archive.beforeDispatch(group.direct);
+      if (!active()) return;
+      if (!proof) {
+        collected.omit(group, 'missing');
+        continue;
+      }
+      const reply = await ready.port.send({
         jpegBase64s,
         prompt: conversationImageInstruction(kind),
         signal: controller.signal,
-        isCurrent: active,
+        isCurrent: () => active() && proof.current(),
       });
-      if (!active() || reply.status === 'cancelled') return;
+      if (!active()) return;
+      if (reply.status === 'cancelled') {
+        if (proof.current()) return;
+        collected.omit(group, 'missing');
+        continue;
+      }
       collected.record(
         group,
         read,

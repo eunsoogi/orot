@@ -51,10 +51,7 @@ export function createPublicWebEvidence(input: {
   /** Optional conversation research may proceed with an explicit retrieval gap. */
   readonly recoverUnavailable?: boolean;
   readonly onPublicWebResult?: (failureCode?: string) => void;
-  readonly beforeDispatch?: (
-    query: string,
-    signal: AbortSignal,
-  ) => Promise<boolean>;
+  readonly beforeDispatch?: (signal: AbortSignal) => Promise<boolean>;
 }) {
   const { selected, consent } = input;
   const savedSearch = selected.provider.searchPublicWeb?.bind(
@@ -140,6 +137,13 @@ export function createPublicWebEvidence(input: {
           )
             throw new Error('Prepared public search is no longer available.');
           consumed = true;
+          // This is still preflight. A lost local owner cannot be recorded
+          // as an unknown outcome of a request that was never sent.
+          if (
+            input.beforeDispatch &&
+            !(await input.beforeDispatch(request.signal))
+          )
+            throw new Error('Public search owner is no longer current.');
           if (request.signal.aborted)
             throw new Error('Public web search was cancelled.');
           if (!current()) throw new Error('Public search permission changed.');

@@ -91,6 +91,19 @@ export async function openConversationPhotoReview(
         .read(direct.lease, direct.reply, () => owned() && active())
         .catch(() => undefined);
     },
+    /** Check the pending reply without retiring the independent text analysis. */
+    async beforeDispatch(
+      direct: NonNullable<ConversationPhotoSubmission['direct']>,
+    ) {
+      if (!owned()) return;
+      const proof = captureIndependentReadRevision(database);
+      if (!proof) return;
+      const { lease, reply } = direct;
+      const visible = await links
+        .ownsStoredPhotoReply(lease.id, lease.version, reply)
+        .catch(() => false);
+      if (visible && owned() && proof.current()) return proof;
+    },
     /** The asynchronous proof also covers submission time, deletion and
      * visibility. The synchronous revision closes the gap through native
      * admission or publication. Unrelated writes between steps may settle. */

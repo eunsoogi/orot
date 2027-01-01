@@ -88,7 +88,9 @@ export async function createConversationOperationJournal(
       );
       // An unknown dispatch cannot close under a revoked permission.
       if (unknownCurrent && !unknownCurrent())
-        throw new Error('External search permission changed during settlement.');
+        throw new Error(
+          'External search permission changed during settlement.',
+        );
       completed = updated.rowsAffected === 1;
     });
     return completed;
@@ -169,8 +171,8 @@ export async function createConversationOperationJournal(
       });
       return result;
     },
-    closeUnknownExternal(identity, current) {
-      return complete({ ...identity, result: '' }, current);
+    closeUnknownExternal(identity, permissionCurrent) {
+      return complete({ ...identity, result: '' }, permissionCurrent);
     },
     complete: identity => complete(identity),
   };

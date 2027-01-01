@@ -38,7 +38,7 @@ export async function closeSavedAnswer(
   const periods = sources.flatMap(source =>
     'kind' in source && source.kind === 'health_context_period' ? [source] : [],
   );
-  if ((await periodDeleted(tx, periods, id)) === true)
+  if (await periodDeleted(tx, periods, id))
     await closeByPeriod(tx, id, [
       'generated_conversation',
       'deleted:generated_conversation',

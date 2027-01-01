@@ -64,9 +64,7 @@ export function createSelectedExternalEvidence(input: {
   const web = createPublicWebEvidence({
     ...input,
     restoredReferences: input.restored?.web ?? undefined,
-    beforeDispatch: input.beforePublicWebDispatch
-      ? (_query, signal) => input.beforePublicWebDispatch!(signal)
-      : undefined,
+    beforeDispatch: input.beforePublicWebDispatch,
   });
   if (input.restored && Boolean(web) !== Boolean(input.restored.web))
     throw new Error('External destination availability changed.');

@@ -1,5 +1,9 @@
 import { readRegistrySource } from './readRegistrySource';
-import { resolvedReference, type RetainedMaterial } from './retainedMaterial';
+import {
+  resolvedReference,
+  retainedRecords,
+  type RetainedMaterial,
+} from './retainedMaterial';
 import {
   captureRegistry,
   restoreRegistry,
@@ -44,6 +48,7 @@ export interface RegistryEntry {
   readonly retained?: RetainedMaterial;
   /** Opens only while the saved answer that cites it is current. */
   readonly boundToParent?: true;
+  readonly retainExactRecordsOnRead?: true;
 }
 interface ReferenceRegistration {
   readonly reference: EvidenceReference;
@@ -53,6 +58,7 @@ interface ReferenceRegistration {
   readonly retained?: RetainedMaterial;
   /** Opens only while the saved answer that cites it is current. */
   readonly boundToParent?: true;
+  readonly retainExactRecordsOnRead?: true;
 }
 /** Keeps raw local identifiers behind a turn-local citation that opens its own source. */
 export class LocalEvidenceReferenceRegistry {
@@ -126,6 +132,7 @@ export class LocalEvidenceReferenceRegistry {
       readSource: input.readSource,
       ...(input.openSaved && { openSaved: input.openSaved }),
       ...(input.retained && { retained: input.retained }),
+      ...(input.retainExactRecordsOnRead && { retainExactRecordsOnRead: true }),
       ...(input.boundToParent && { boundToParent: true as const }),
     });
     this.toolReferences.add(reference);
@@ -212,10 +219,24 @@ export class LocalEvidenceReferenceRegistry {
     signal: AbortSignal,
     scope?: 'saved-source',
   ): Promise<EvidenceSourceReadResult> {
-    return readRegistrySource(
-      this.entries.get(stableReference(reference)),
-      signal,
-      scope,
-    );
+    const key = stableReference(reference);
+    const entry = this.entries.get(key);
+    const result = await readRegistrySource(entry, signal, scope);
+    // A deferred saved citation binds its exact local inputs only after a
+    // successful strict read. Display never grants that retention binding.
+    if (
+      !scope &&
+      !signal.aborted &&
+      entry?.retainExactRecordsOnRead &&
+      !entry.retained &&
+      this.entries.get(key) === entry &&
+      result.status === 'available' &&
+      result.document.sourceKind === 'personal_record'
+    )
+      this.entries.set(key, {
+        ...entry,
+        retained: retainedRecords(result.document.records),
+      });
+    return result;
   }
 }

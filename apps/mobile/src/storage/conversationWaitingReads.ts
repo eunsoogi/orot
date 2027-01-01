@@ -1,6 +1,9 @@
 import type { SqlExecutor } from '@orot/storage';
 import type { AnswerReads } from '../aiFeatures/integration/answerReads';
-import { appendConversationPeriod } from './conversationPeriodCutoff';
+import {
+  appendConversationPeriod,
+  waitingPeriodVersions,
+} from './conversationPeriodCutoff';
 import {
   recordTables,
   resultTables,
@@ -94,8 +97,14 @@ export async function setupWaitingReads(tx: SqlExecutor) {
   await tx.execute(
     "CREATE INDEX IF NOT EXISTS conversation_requests_open ON conversation_requests (status) WHERE status IN ('active', 'interrupted')",
   );
-  await setupPeriodRecordMarks(tx, waiting);
+  await tx.execute(
+    `CREATE TABLE IF NOT EXISTS ${waitingPeriodVersions} (
+      artifact_id TEXT NOT NULL, topic TEXT NOT NULL, from_key TEXT NOT NULL, to_key TEXT NOT NULL,
+      data_available_through_key TEXT NOT NULL, read_mutation INTEGER NOT NULL,
+      PRIMARY KEY (artifact_id, topic, from_key, to_key, data_available_through_key, read_mutation)) WITHOUT ROWID`,
+  );
   await setupRecentDeletions(tx, present);
+  await setupPeriodRecordMarks(tx, waiting);
   const deleted = (table: string, kinds: readonly string[], more: string) =>
     `CREATE TRIGGER waiting_answer_deleted_${table} AFTER DELETE ON ${table} BEGIN
       ${closeReaders(`s.record_id = ${storedId(table, 'OLD')} AND s.record_kind IN (${kinds.map(kind => `'${kind}'`).join(', ')})`)}
@@ -104,7 +113,8 @@ export async function setupWaitingReads(tx: SqlExecutor) {
   await replaceTriggerDefinitions(tx, [
     `CREATE TRIGGER waiting_answer_reads_removed AFTER DELETE ON ${reads} BEGIN
       DELETE FROM ${sources} WHERE artifact_id = OLD.request_id;
-      DELETE FROM ${periods} WHERE artifact_id = OLD.request_id; END`,
+      DELETE FROM ${periods} WHERE artifact_id = OLD.request_id;
+      DELETE FROM ${waitingPeriodVersions} WHERE artifact_id = OLD.request_id; END`,
     ...['INSERT', 'UPDATE OF closed'].map(
       event => `CREATE TRIGGER waiting_answer_closed_${event.slice(0, 6).toLowerCase()} AFTER ${event} ON ${periodRecordMarks}
       WHEN NEW.report_kind = '${waiting}' AND NEW.closed = 1
@@ -136,12 +146,18 @@ export async function setupWaitingReads(tx: SqlExecutor) {
           table === 'agent_memory_records' ? '' : recordDeleted,
         ),
       ),
-    // A deleted source hides its records before, or without, their deletion.
+    // A source removal can mark a surviving reviewed memory as withdrawn for
+    // future reads. Only exact memory retirement closes an already-read memory.
+    // Prefer typed reads over their duplicate identity aliases.
     ...(present.has('source_deletion_tombstones')
       ? [
           `CREATE TRIGGER waiting_answer_source_deleted AFTER INSERT ON source_deletion_tombstones
       WHEN NEW.source_id NOT GLOB 'generated-artifact:*' BEGIN
-      ${closeReaders(recordMarkedDeleted('s.record_id', 's.record_kind'))}
+      ${closeReaders(`s.record_kind <> 'reviewed_memory' AND (
+        s.record_kind <> 'identity' OR NOT EXISTS (
+          SELECT 1 FROM ${sources} typed WHERE typed.artifact_id = s.artifact_id
+          AND typed.record_id = s.record_id AND typed.record_kind <> 'identity'
+        )) AND (${recordMarkedDeleted('s.record_id', 's.record_kind')})`)}
       ${recordDeleted} END`,
         ]
       : []),
@@ -167,13 +183,14 @@ export async function saveWaitingReads(
      SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)`,
     [requestId, JSON.stringify(answer.records)],
   );
-  for (const { scope, measurementKinds } of answer.periods)
+  for (const { scope, measurementKinds, mutationGeneration } of answer.periods)
     await appendConversationPeriod(
       tx,
       requestId,
       scope,
       periods,
       measurementKinds,
+      mutationGeneration,
     );
 }
 
@@ -202,7 +219,7 @@ export async function closeAnswerOverDeletedRecord(
 ) {
   if (!(await installed(tx))) return;
   const closes = answer
-    ? (await readRecordsDeleted(tx, answer, requestId)) === true
+    ? (await readRecordsDeleted(tx, answer, requestId)) !== false
     : (
         await tx.execute(
           `SELECT 1 FROM typed_deletion_markers WHERE marker_table = '${emptiedAtStart}' AND source_id = ?`,

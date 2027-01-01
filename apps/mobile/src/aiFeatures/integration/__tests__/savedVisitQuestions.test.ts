@@ -13,6 +13,16 @@ import {
   staleTranscriptArtifacts,
 } from '../testSupport/savedVisitQuestionsTestSupport';
 
+const citationOpens = (
+  registry: LocalEvidenceReferenceRegistry,
+  citation: Parameters<typeof referenceOnly>[0],
+) =>
+  sourcesOpen(
+    registry,
+    [referenceOnly(citation)],
+    new AbortController().signal,
+  );
+
 test('restores only the active appointment in saved order and registers readable source links', async () => {
   const source = sourceRecord('source-1');
   const { records, sourceReader } = repositories({
@@ -58,13 +68,7 @@ test('restores only the active appointment in saved order and registers readable
   await expect(
     registry.readSource(citation, new AbortController().signal),
   ).resolves.toMatchObject({ status: 'available' });
-  await expect(
-    sourcesOpen(
-      registry,
-      [referenceOnly(citation)],
-      new AbortController().signal,
-    ),
-  ).resolves.toBe(true);
+  await expect(citationOpens(registry, citation)).resolves.toBe(true);
   // Strict reuse needs only the cited span and provenance, not its siblings.
   expect(sourceReader.querySource).not.toHaveBeenCalled();
   await expect(
@@ -172,13 +176,7 @@ test('restores a transcript-derived question while its citation is current', asy
   const citation = restored.questions[0]?.citations[0];
   if (!citation) throw new Error('The saved citation was not restored.');
 
-  await expect(
-    sourcesOpen(
-      registry,
-      [referenceOnly(citation)],
-      new AbortController().signal,
-    ),
-  ).resolves.toBe(true);
+  await expect(citationOpens(registry, citation)).resolves.toBe(true);
   await expect(
     registry.readSource(citation, new AbortController().signal),
   ).resolves.toMatchObject({ status: 'available' });
@@ -205,13 +203,7 @@ test('invalidates restored citations after a transcript correction', async () =>
 
   setCurrentStaleArtifacts(staleTranscriptArtifacts());
 
-  await expect(
-    sourcesOpen(
-      registry,
-      [referenceOnly(citation)],
-      new AbortController().signal,
-    ),
-  ).resolves.toBe(false);
+  await expect(citationOpens(registry, citation)).resolves.toBe(false);
   await expect(
     registry.readSource(citation, new AbortController().signal),
   ).resolves.toMatchObject({ status: 'changed' });

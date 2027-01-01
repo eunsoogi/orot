@@ -24,6 +24,7 @@ export function conversationExternalEvidence(input: {
   researchInputs: ReturnType<typeof createResearchInputTracker>;
   restored?: SelectedExternalEvidenceSnapshot;
   optionalReportLiterature?: boolean;
+  owner?: () => Promise<boolean>;
 }) {
   const {
     selected,
@@ -34,6 +35,11 @@ export function conversationExternalEvidence(input: {
     observer,
     researchInputs,
   } = input;
+  const recoveredOwner = input.owner;
+  const checkOwner = recoveredOwner
+    ? async (signal?: AbortSignal) =>
+        !signal?.aborted && (await recoveredOwner()) && !signal?.aborted
+    : undefined;
   const provider = selected.provider;
   // Scope the explanation to this turn. A failed search must never disconnect
   // the language provider or suppress another recipient's search.
@@ -47,13 +53,25 @@ export function conversationExternalEvidence(input: {
         }
       : undefined,
     consent,
+    beforePublicWebDispatch: checkOwner,
     recoverUnavailable: true,
     ...(input.optionalReportLiterature
       ? { retainLiteratureUnavailable: true as const }
       : {}),
     restored: input.restored,
     literature: retainLiteratureResults(
-      externalEvidence,
+      checkOwner
+        ? {
+            ...externalEvidence,
+            async search(query, options) {
+              if (!(await checkOwner(options.signal)))
+                throw new Error(
+                  'Conversation research owner is no longer current.',
+                );
+              return externalEvidence.search(query, options);
+            },
+          }
+        : externalEvidence,
       loadLocalData,
       'record_conversation',
       observer?.retentionSession,

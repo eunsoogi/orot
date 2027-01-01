@@ -91,6 +91,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     loadLocalData: deps.loadLocalData,
     observer: input.observer,
     researchInputs: tracker,
+    owner: input.owner,
     optionalReportLiterature:
       !photo &&
       requestsRoutedPossibilityReport({ context: original.context }) &&

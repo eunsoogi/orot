@@ -12,6 +12,7 @@ export interface AnswerReads {
     readonly scope: HealthContextScope;
     readonly measurementKinds?: readonly string[];
     readonly deletionGeneration: number;
+    readonly mutationGeneration?: number;
   }[];
 }
 
@@ -69,10 +70,18 @@ export function storedReads(
           ? [source]
           : [],
       )
-      .map(({ scope, measurementKinds, deletionGeneration }) => ({
-        scope,
-        deletionGeneration,
-        ...(measurementKinds ? { measurementKinds } : {}),
-      })),
+      .map(
+        ({
+          scope,
+          measurementKinds,
+          deletionGeneration,
+          mutationGeneration,
+        }) => ({
+          scope,
+          deletionGeneration,
+          mutationGeneration,
+          ...(measurementKinds ? { measurementKinds } : {}),
+        }),
+      ),
   };
 }

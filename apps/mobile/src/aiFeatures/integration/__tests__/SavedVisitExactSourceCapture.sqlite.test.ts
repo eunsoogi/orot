@@ -49,8 +49,12 @@ const restoredCitation = async (f: Fixture) => {
     sourceReader,
     registry,
   });
+  const citation = restored.questions[0]!.citations[0]!;
+  await expect(registry.readSource(citation, signal)).resolves.toMatchObject({
+    status: 'available',
+  });
   return {
-    citation: restored.questions[0]!.citations[0]!,
+    citation,
     registry,
     sourceReader,
   };
@@ -122,11 +126,7 @@ test.each(mutations)(
         });
         references.push(parent);
       }
-      const captured = await captureConversationSources(
-        references,
-        registry,
-        signal,
-      );
+      const captured = captureConversationSources(references, registry);
       if (mutation === 'question delete') {
         const parent = captured.sources[1]!;
         expect('records' in parent && parent.records).toEqual(
@@ -223,11 +223,7 @@ test.each([0, 1])(
         question('saved-recording-question', appointment.id, 1, [used.id]),
       );
       const { citation, registry } = await restoredCitation(f);
-      const { sources } = await captureConversationSources(
-        [citation],
-        registry,
-        signal,
-      );
+      const { sources } = captureConversationSources([citation], registry);
       const source = sources[0]!;
       expect(
         'records' in source && source.records.map(row => row.id).sort(),

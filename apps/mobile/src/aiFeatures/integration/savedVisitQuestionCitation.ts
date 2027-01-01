@@ -194,6 +194,7 @@ export function registerSavedSpanCitation(
   return registry.add({
     reference: savedSpanReference(input.spanId),
     content: '',
+    retainExactRecordsOnRead: true,
     async readSource(signal): Promise<EvidenceSourceReadResult> {
       if (!saved || signal.aborted) return { status: 'unavailable' };
       try {

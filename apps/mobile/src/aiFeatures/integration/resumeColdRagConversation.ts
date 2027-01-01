@@ -24,6 +24,7 @@ import {
   finishConversationWorkflow,
 } from './finishConversationWorkflow';
 import { conversationRetentionHistoryOptions } from './freshConversationDialogue';
+import { activeConversationOperationOwner } from '../../storage/activeConversationOperationOwner';
 import { assertRetainedOwner, coldRunCapture } from './coldRunSupport';
 import { restoredTurnObserver } from './restoredTurnObserver';
 import * as background from './conversationBackgroundProvider';
@@ -81,6 +82,8 @@ export async function resumeColdRagConversation(input: {
       descriptor,
       signal,
       observer,
+      owner: () =>
+        activeConversationOperationOwner(database, descriptor.manifest),
       dependencies: {
         ...deps,
         consent: background.consent(deps.consent, observer),

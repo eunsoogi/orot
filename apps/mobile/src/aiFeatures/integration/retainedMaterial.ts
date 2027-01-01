@@ -70,6 +70,7 @@ export function retainedPeriod(
       scope,
       revision: healthContextRevision(scope, report),
       deletionGeneration: report.deletionGeneration,
+      mutationGeneration: report.mutationGeneration,
       ...(measurementKinds !== undefined ? { measurementKinds } : {}),
     },
   };

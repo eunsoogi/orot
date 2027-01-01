@@ -5,6 +5,15 @@ import {
 } from '../healthEvidence/healthContext/scope';
 import { persistedPeriodTopics } from './measurementPeriodTopic';
 
+export const waitingPeriodVersions = 'conversation_waiting_period_versions';
+
+/** New snapshots retain individual read generations even when a later tool
+ * rereads the same window. Legacy rows have only the window and cutoff. */
+export const waitingPeriodReads = `(
+  SELECT artifact_id, topic, from_key, to_key, nullif(data_available_through_key, '') AS data_available_through_key, read_mutation FROM ${waitingPeriodVersions}
+  UNION ALL SELECT artifact_id, topic, from_key, to_key, data_available_through_key, NULL FROM conversation_waiting_periods
+)`;
+
 interface PeriodCutoff {
   topic: string;
   from: string;
@@ -40,8 +49,21 @@ export async function appendConversationPeriod(
     | 'conversation_voice_delivery_periods'
     | 'conversation_waiting_periods' = 'conversation_artifact_periods',
   measurementKinds?: readonly string[],
+  mutationGeneration?: number,
 ): Promise<void> {
   for (const p of conversationPeriods(scope, measurementKinds)) {
+    if (
+      table === 'conversation_waiting_periods' &&
+      mutationGeneration !== undefined
+    ) {
+      await tx.execute(
+        `INSERT OR IGNORE INTO ${waitingPeriodVersions}
+        (artifact_id, topic, from_key, to_key, data_available_through_key, read_mutation)
+        VALUES (?, ?, ?, ?, ?, ?)`,
+        [artifactId, p.topic, p.from, p.to, p.cutoff ?? '', mutationGeneration],
+      );
+      continue;
+    }
     await tx.execute(
       `INSERT INTO ${table}
         (artifact_id, topic, from_key, to_key, data_available_through_key)

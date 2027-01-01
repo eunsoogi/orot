@@ -4,6 +4,7 @@ import { healthObservation } from '../../../../../packages/storage/__tests__/loc
 import type { AnswerReads } from '../../aiFeatures/integration/answerReads';
 import { readHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import {
+  readRecordDeleted,
   refuseSnapshotOfDeletedRecord,
   saveWaitingReads,
 } from '../conversationWaitingReads';
@@ -45,12 +46,17 @@ async function seeded(database: SqlDatabase) {
   await saveWork(database, 'running', 'active', 'Other', [
     owner('running', 1, false),
   ]);
-  const { deletionGeneration } = await readHealthContextGeneration(database);
-  return inspect(database, deletionGeneration);
+  const { deletionGeneration, mutationGeneration } =
+    await readHealthContextGeneration(database);
+  return inspect(database, deletionGeneration, mutationGeneration);
 }
 
 /** What the check says about an answer that read the periods at this count. */
-function inspect(database: SqlDatabase, deletionGeneration: number) {
+function inspect(
+  database: SqlDatabase,
+  deletionGeneration: number,
+  mutationGeneration?: number,
+) {
   const records = createRecordRepository(database);
   const read = (topic: 'measurements' | 'symptoms'): AnswerReads => ({
     records: [],
@@ -70,6 +76,7 @@ function inspect(database: SqlDatabase, deletionGeneration: number) {
           ? { measurementKinds: ['heart_rate'] }
           : {}),
         deletionGeneration,
+        mutationGeneration,
       },
     ],
   });
@@ -161,3 +168,26 @@ test('a period of an earlier answer is asked only about deletions since the app 
     },
   );
 });
+
+test.each([
+  ['read', '2026-09-01T01:00:00Z', false],
+  ['outside', at, true],
+] as const)(
+  'deleting a relocated %s record uses its placement at read time',
+  (id, movedTo, kept) =>
+    starts(async database => {
+      const f = await seeded(database);
+      await database.transaction(tx =>
+        saveWaitingReads(tx, 'running', f.read('measurements')),
+      );
+      await f.status('interrupted');
+      await f.records.put(
+        'health_observation',
+        observation(id, 'heart_rate', movedTo),
+      );
+      expect(await f.kept('measurements')).toBe(true);
+      await f.records.delete('health_observation', id);
+      expect(await f.kept('measurements')).toBe(kept);
+      expect(await readRecordDeleted(database, 'running')).toBe(!kept);
+    }),
+);

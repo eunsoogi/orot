@@ -13,26 +13,27 @@ import { periodRecordMarks } from './periodRecordOwners';
 import { periodRecordKinds } from './periodRemovalIndexes';
 import { replaceTriggerDefinitions } from './triggerDefinition';
 import { deletionMarks } from './typedDeletionMarkers';
+import {
+  healthGeneration as generation,
+  installPeriodPlacementHistory,
+  mutationAtWrite,
+  periodPlacement as placed,
+  priorPlacementKey,
+  periodPlacementHistory,
+  prunePeriodPlacementHistory,
+  wasInPeriod,
+} from './periodPlacementHistory';
 
 export const deletions = 'recent_record_deletions';
 /** More than one sync removes. A read before the oldest row is not known. */
 const kept = 20_000;
-const generation = 'health_context_generation';
 const guards = Object.entries(healthPeriodDeletionGuards());
+const guardedTables = (present: ReadonlySet<string>) =>
+  guards.map(([table]) => table).filter(table => present.has(table));
 const next = `(SELECT deletions + 1 FROM ${generation} WHERE singleton = 1)`;
 
-/** Only what decides which period a record belongs to: no value and no text.
- * A diagnosis, an allergy or a procedure belongs to none. */
-const placed = (row: string) => {
-  const at = (path: string) => `${row}.payload_json, '$.${path}'`;
-  const same = (path: string) => `json_extract(${at(path)})`;
-  return `CASE WHEN ${same('observationKind')} IN ('diagnosis', 'allergy', 'procedure') THEN '{}' ELSE json_object('observationKind', ${same('observationKind')}, 'concept', ${same('concept')},
-        'startedAt', ${same('startedAt')}, 'endedAt', ${same('endedAt')},
-        'value', json_object('kind', ${same('value.kind')},
-          'amount', CASE WHEN json_type(${at('value.amount')}) IN ('integer', 'real') THEN 0 END,
-          'unit', CASE json_type(${at('value.unit')}) WHEN 'text' THEN '' END)) END`;
-};
-const columns = 'generation, record_table, effective_at, ingested_at, place';
+const columns =
+  'generation, record_table, effective_at, ingested_at, place, record_id, mutation';
 
 /** Every step of the shared deletion count since this start of the app, with
  * the place of the record. So an answer or a question can tell whether a record
@@ -43,9 +44,11 @@ export async function setupRecentDeletions(
   present: ReadonlySet<string>,
 ) {
   await tx.execute(
-    `CREATE TABLE IF NOT EXISTS ${deletions} (generation INTEGER NOT NULL, record_table TEXT, effective_at TEXT, ingested_at TEXT, place TEXT, request_id TEXT)`,
+    `CREATE TABLE IF NOT EXISTS ${deletions} (generation INTEGER NOT NULL, record_table TEXT, effective_at TEXT, ingested_at TEXT, place TEXT, request_id TEXT, record_id TEXT, mutation INTEGER)`,
   );
   if (!present.has(generation)) return;
+  const tables = guardedTables(present);
+  await installPeriodPlacementHistory(tx, tables, deletions);
   const watch = (name: string, event: string, body: string, when = '') =>
     `CREATE TRIGGER recent_deletion_${name} BEFORE ${event}${when && ` WHEN ${when}`} BEGIN
       INSERT INTO ${deletions} (${columns}) ${body}; END`;
@@ -62,19 +65,20 @@ export async function setupRecentDeletions(
       )
       .map(
         table =>
-          `SELECT '${table}', r.effective_at, r.ingested_at, ${placed('r')} FROM ${table} r WHERE r.id = ${id}${kind ? ` AND ${kind} = '${kindOf(table)}'` : ''}`,
+          `SELECT '${table}', r.effective_at, r.ingested_at, ${placed('r')}, ${priorPlacementKey(`'${table}'`, 'r.id')}, ${mutationAtWrite} FROM ${table} r WHERE r.id = ${id}${kind ? ` AND ${kind} = '${kindOf(table)}'` : ''}`,
       )
       .join(' UNION ALL ')}) h`;
   await replaceTriggerDefinitions(tx, [
     `CREATE TRIGGER recent_deletions_kept AFTER INSERT ON ${deletions} WHEN NEW.rowid % 1000 = 0 BEGIN
-      DELETE FROM ${deletions} WHERE rowid <= NEW.rowid - ${kept}; END`,
+      DELETE FROM ${deletions} WHERE rowid <= NEW.rowid - ${kept};
+      ${prunePeriodPlacementHistory(deletions, tables)} END`,
     ...guards
       .filter(([table]) => present.has(table))
       .map(([table]) =>
         watch(
           table,
           `DELETE ON ${table}`,
-          `VALUES (${next}, '${table}', OLD.effective_at, OLD.ingested_at, ${placed('OLD')})`,
+          `VALUES (${next}, '${table}', OLD.effective_at, OLD.ingested_at, ${placed('OLD')}, ${priorPlacementKey(`'${table}'`, 'OLD.id')}, ${mutationAtWrite})`,
         ),
       ),
     // No answer reads an appointment through a period.
@@ -83,7 +87,7 @@ export async function setupRecentDeletions(
           watch(
             'appointments',
             'DELETE ON appointments',
-            `VALUES (${next}, 'appointments', NULL, NULL, NULL)`,
+            `VALUES (${next}, 'appointments', NULL, NULL, NULL, NULL, NULL)`,
           ),
         ]
       : []),
@@ -113,7 +117,7 @@ export async function setupRecentDeletions(
         watch(
           `marked_${table}`,
           `INSERT ON ${table}`,
-          `VALUES (${next}, '${table}', NULL, NULL, NEW.source_id)`,
+          `VALUES (${next}, '${table}', NULL, NULL, NEW.source_id, NULL, ${mutationAtWrite})`,
           "NEW.source_id NOT GLOB 'generated-artifact:*'",
         ),
       ),
@@ -134,6 +138,10 @@ export async function forgetRecentDeletions(database: SqlDatabase) {
   if (!rows.length) return;
   await database.transaction(async tx => {
     await tx.execute(`DELETE FROM ${deletions}`);
+    if (present.has(periodPlacementHistory))
+      await tx.execute(
+        prunePeriodPlacementHistory(deletions, guardedTables(present)),
+      );
     await tx.execute(
       `INSERT INTO ${deletions} (generation, request_id) ${settled}`,
     );
@@ -179,9 +187,10 @@ export async function periodRecordDeleted(
     ).rows[0]!.checked,
   );
   const read = periods.flatMap(
-    ({ scope, measurementKinds, deletionGeneration }) =>
+    ({ scope, measurementKinds, deletionGeneration, mutationGeneration }) =>
       conversationPeriods(scope, measurementKinds).map(period => ({
         ...period,
+        mutationGeneration,
         since: Math.max(deletionGeneration, checked),
       })),
   );
@@ -189,22 +198,29 @@ export async function periodRecordDeleted(
   if (first === now) return false;
   const period = `(SELECT json_extract(value, '$.topic') AS topic, json_extract(value, '$.from') AS from_key,
           json_extract(value, '$.to') AS to_key, json_extract(value, '$.cutoff') AS cutoff,
-          json_extract(value, '$.since') AS since FROM json_each(?1)) p`;
+          json_extract(value, '$.since') AS since,
+          json_extract(value, '$.mutationGeneration') AS read_mutation FROM json_each(?1)) p`;
   const { rows } = await tx.execute(
     `SELECT (SELECT count(DISTINCT generation) FROM ${deletions}
         WHERE request_id IS NULL AND generation > ?2 AND generation <= ?3) AS seen,
       (SELECT json_group_array(DISTINCT record_table) FROM ${deletions}
         WHERE generation > ?2 AND record_table IN (${deletionMarks.map(table => `'${table}'`).join(', ')})) AS marks,
       EXISTS (SELECT 1 FROM ${period}
-        JOIN (SELECT generation, record_table, effective_at, ingested_at, place AS payload_json
+        JOIN (SELECT generation, record_table, effective_at, ingested_at, place AS payload_json, record_id, mutation
           FROM ${deletions} WHERE request_id IS NULL) d ON d.generation > p.since
-        WHERE ${readBefore('d')}
-          AND (${guards
-            .map(
-              ([table, guard]) =>
-                `(d.record_table = '${table}' AND (${guard.replaceAll('OLD.', 'd.')}))`,
-            )
-            .join(' OR ')})) AS lost`,
+        WHERE (${guards
+          .map(
+            ([table, guard]) =>
+              `(d.record_table = '${table}' AND ${wasInPeriod(
+                table,
+                'd.record_id',
+                'd.mutation',
+                record =>
+                  `(${guard.replaceAll('OLD.', `${record}.`)}) AND ${readBefore(record)}`,
+                'd',
+              )})`,
+          )
+          .join(' OR ')})) AS lost`,
     [JSON.stringify(read), first, now],
   );
   if (rows[0]!.lost === 1) return true;
@@ -215,7 +231,14 @@ export async function periodRecordDeleted(
           WHERE ${markedPeriodRecord(
             ...([table, 'd.place', mark] as const),
             periodRecordKinds[table as keyof typeof periodRecordKinds],
-            `(${guard.replaceAll('OLD.', 'h.')}) AND ${readBefore('h')}`,
+            wasInPeriod(
+              table,
+              'h.id',
+              'd.mutation',
+              record =>
+                `(${guard.replaceAll('OLD.', `${record}.`)}) AND ${readBefore(record)}`,
+              'h',
+            ),
             false,
           )} LIMIT 1`,
         [JSON.stringify(read)],

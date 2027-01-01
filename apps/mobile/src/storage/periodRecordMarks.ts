@@ -18,6 +18,11 @@ import {
 import { periodRecordKinds } from './periodRemovalIndexes';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { ensureTypedDeletionMarkers } from './typedDeletionMarkers';
+import {
+  waitingPeriodReads,
+  waitingPeriodVersions,
+} from './conversationPeriodCutoff';
+import { healthGeneration, wasInPeriod } from './periodPlacementHistory';
 
 export { usedPeriodRecordChanged };
 
@@ -52,7 +57,7 @@ const close = (
   const used = `(${owner.through} IS NULL OR ${localQueryTimestampKeyExpression(`${row}.ingested_at`)} <=
       max(${owner.through}, coalesce((SELECT saved_key FROM ${periodRecordMarks} WHERE report_kind = 'rewritten'), '')))`;
   return `INSERT INTO ${periodRecordMarks} (report_kind, report_id, closed)
-      SELECT DISTINCT '${mark}', ${owner.id('p')}, 1 FROM ${owner.periods} p
+      SELECT DISTINCT '${mark}', ${owner.id('p')}, 1 FROM ${kind === 'waiting_answer' ? waitingPeriodReads : owner.periods} p
       LEFT JOIN ${periodRecordMarks} m ON m.report_kind = '${kind}' AND m.report_id = ${owner.id('p')}
       WHERE ${mark === kind ? 'coalesce(m.closed, 0) = 0' : `NOT ${usedPeriodRecordChanged(mark, owner.id('p'))}`} AND ${contributes(used)}
       ON CONFLICT (report_kind, report_id) DO UPDATE SET closed = 1;`;
@@ -91,12 +96,16 @@ export async function setupPeriodRecordMarks(
   );
   const later = `ON CONFLICT (report_kind, report_id) DO UPDATE
       SET saved_key = max(coalesce(saved_key, ''), excluded.saved_key)`;
-  await replaceTriggerDefinition(
-    tx,
-    `CREATE TRIGGER period_record_saved_${kind} AFTER INSERT ON ${owner.periods} BEGIN
+  const installSaved = (table: string, suffix = '') =>
+    replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER period_record_saved_${kind}${suffix} AFTER INSERT ON ${table} BEGIN
       INSERT INTO ${periodRecordMarks} (report_kind, report_id, saved_key)
       VALUES ('${kind}', ${owner.id('NEW')}, ${now}) ${later}; END`,
-  );
+    );
+  await installSaved(owner.periods);
+  if (kind === 'waiting_answer')
+    await installSaved(waitingPeriodVersions, '_versions');
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER period_record_result_removed_${kind} AFTER DELETE ON ${owner.results} BEGIN
@@ -105,10 +114,30 @@ export async function setupPeriodRecordMarks(
   const records = Object.entries(healthPeriodDeletionGuards()).filter(
     ([table]) => present.has(table),
   );
+  const membership = (
+    table: string,
+    row: string,
+    condition: (record: string) => string,
+  ) =>
+    kind === 'waiting_answer'
+      ? wasInPeriod(
+          table,
+          `${row}.id`,
+          `(SELECT mutations FROM ${healthGeneration} WHERE singleton = 1)`,
+          condition,
+          row,
+        )
+      : condition(row);
   for (const [table, guard] of records) {
     const used = [
       kind,
-      (time: string) => `(${guard}) AND ${time}`,
+      (time: string) =>
+        membership(
+          table,
+          'OLD',
+          record =>
+            `(${guard.replaceAll('OLD.', `${record}.`)}) AND ${time.replaceAll('OLD.', `${record}.`)}`,
+        ),
       'OLD',
     ] as const;
     await replaceTriggerDefinition(
@@ -140,7 +169,12 @@ export async function setupPeriodRecordMarks(
         kind,
         used =>
           `EXISTS (SELECT 1 FROM symptom_entries h WHERE h.id = NEW.id
-            AND (${symptom.replaceAll('OLD.', 'h.')}) AND ${used})`,
+            AND ${membership(
+              'symptom_entries',
+              'h',
+              record =>
+                `(${symptom.replaceAll('OLD.', `${record}.`)}) AND ${used.replaceAll('h.', `${record}.`)}`,
+            )})`,
         'h',
       )} END`,
     );
@@ -159,7 +193,14 @@ export async function setupPeriodRecordMarks(
             id,
             marked,
             periodRecordKinds[table as keyof typeof periodRecordKinds],
-            `(${guard.replaceAll('OLD.', 'h.')}) AND ${used}`,
+            guards === records
+              ? membership(
+                  table,
+                  'h',
+                  record =>
+                    `(${guard.replaceAll('OLD.', `${record}.`)}) AND ${used.replaceAll('h.', `${record}.`)}`,
+                )
+              : `(${guard.replaceAll('OLD.', 'h.')}) AND ${used}`,
             indexed.has(table),
           ),
         )

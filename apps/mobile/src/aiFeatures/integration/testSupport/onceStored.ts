@@ -15,7 +15,7 @@ export const storedCopies = async ({ db }: HealthLookupApp) => {
 /** Run this once, after the running question stored a result with the text. */
 export function onceStored(
   f: HealthLookupApp,
-  text: string,
+  text: string | RegExp,
   run: (app: HealthLookupApp) => Promise<unknown>,
 ) {
   const { db } = f;
@@ -23,7 +23,9 @@ export function onceStored(
   let done = false;
   db.transaction = async work => {
     const result = await transaction(work);
-    if (!done && (await storedCopies(f)).includes(text)) {
+    if (done) return result;
+    const stored = await storedCopies(f);
+    if (typeof text === 'string' ? stored.includes(text) : text.test(stored)) {
       done = true;
       await run(f);
     }

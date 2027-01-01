@@ -42,7 +42,7 @@ const both = (topic: Topic) => async (f: HealthLookupApp) => {
  * while that question is open, or once the lookup read the text `after`. */
 async function asked(
   model: SelectableModel,
-  input: { lookup: Lookup; save: Write; write: Write; after?: string },
+  input: { lookup: Lookup; save: Write; write: Write; after?: string | RegExp },
   check: (f: HealthLookupApp, questions: number) => Promise<void>,
   prepare = (_f: HealthLookupApp) => {},
 ) {
@@ -97,7 +97,8 @@ test.each(lookupTopics)(
 
 test.each([
   ['symptoms', 'Synthetic symptom'],
-  ['activity', '700'],
+  // Match the numeric fact, not a request ID that ends in the same digits.
+  ['activity', /"minimumSample\\*":\s*\[700,/u],
 ] as const)(
   'a request is not sent when its record is deleted after the read and before the question: %s',
   (topic, after) => asked('openai', { ...record(topic), after }, refused),

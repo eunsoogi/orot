@@ -10,8 +10,9 @@ export async function restoreConversationSummarySource(
   data: AiFeatureLocalData,
   signal: AbortSignal,
   mode?: 'saved-source',
+  discoveryRegistry = registry,
 ) {
-  const discovery = await data.summaryArtifactDiscovery?.(registry);
+  const discovery = await data.summaryArtifactDiscovery?.(discoveryRegistry);
   if (!discovery || signal.aborted) return null;
   const read = async (readSignal: AbortSignal, saved?: 'saved-source') => {
     const result = saved
