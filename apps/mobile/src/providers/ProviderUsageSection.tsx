@@ -1,3 +1,4 @@
+import { ProviderSpendUnavailable } from './ProviderMonthlySpendLimit';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { appLocaleTag, formatDateTime, formatNumber, t } from '../i18n';
@@ -25,7 +26,6 @@ const headings = {
 
 const dashboardLabels = {
   usage: 'provider.usage.open',
-  spendLimits: 'provider.usage.openSpendLimits',
   credits: 'provider.usage.openCredits',
   billing: 'provider.usage.openProviderBilling',
   promotionalCredits: 'provider.usage.openPromotionalCredits',
@@ -33,7 +33,6 @@ const dashboardLabels = {
 
 const dashboardTestIDs = {
   usage: 'provider-usage-official',
-  spendLimits: 'provider-usage-official-spend-limits',
   credits: 'provider-usage-official-credits',
   billing: 'provider-usage-provider-billing',
   promotionalCredits: 'provider-usage-official-credits',
@@ -76,8 +75,8 @@ function usageValue(row: UsageMeter) {
 }
 
 /** No credential lookup or network call lives in this connected-account panel.
- * Until an authorized usage capability exists, official dashboards are the
- * only way to see the provider's values. */
+ * Provider-reported monetary fields are supplied by the authorized reporting
+ * panel or explicitly marked unavailable, never inferred from links. */
 export function ProviderUsageSection({
   provider,
   currentOwner,
@@ -170,7 +169,9 @@ export function ProviderUsageSection({
             </View>
           );
         })}
-        {reportedUsage}
+        {provider === 'chatgpt'
+          ? reportedUsage
+          : (reportedUsage ?? <ProviderSpendUnavailable />)}
         {/* Group dashboard links with zero extra gap so adjacent 44pt targets keep
             consistent vertical rhythm without shrinking touch targets. */}
         <View style={styles.links} testID="provider-usage-links">

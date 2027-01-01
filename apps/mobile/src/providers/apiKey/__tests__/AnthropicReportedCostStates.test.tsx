@@ -93,7 +93,7 @@ test.each([
     );
     const release = holdNext(transport);
     await fireEvent.press(action());
-    await waitFor(() => expect(transport).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(transport).toHaveBeenCalledTimes(5));
     expect(panelTexts()).toEqual([...reportedLines, checking]);
     expect(action()).toBeBusy();
 
@@ -126,7 +126,7 @@ test('a key replaced during a check shows nothing from the old key', async () =>
 
   const release = holdNext(transport);
   await fireEvent.press(action());
-  await waitFor(() => expect(transport).toHaveBeenCalledTimes(4));
+  await waitFor(() => expect(transport).toHaveBeenCalledTimes(5));
   await act(async () => {
     await store.saveKey('synthetic-next', { organizationId, workspaceId });
   });
@@ -135,7 +135,7 @@ test('a key replaced during a check shows nothing from the old key', async () =>
   expect(panelTexts()).toEqual([...heading, notChecked]);
   expect(action()).toHaveAccessibleName('실제 비용 확인');
   expect(action()).not.toBeBusy();
-  expect(transport).toHaveBeenCalledTimes(4);
+  expect(transport).toHaveBeenCalledTimes(5);
 });
 
 test.each([
@@ -189,5 +189,5 @@ test('an external failed write restores the historical display only after readin
   await waitFor(() => expect(panelTexts()).toEqual(reportedLines));
   expect(before?.isCurrent()).toBe(false);
   expect((await store.consentCredential())?.epoch).toBe(before?.epoch);
-  expect(transport).toHaveBeenCalledTimes(3);
+  expect(transport).toHaveBeenCalledTimes(4);
 });

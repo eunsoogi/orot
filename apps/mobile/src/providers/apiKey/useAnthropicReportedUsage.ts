@@ -237,6 +237,13 @@ export function useAnthropicReportedUsage(
       notice,
       checking: busy && !accountAction?.pending,
     }),
+    spendLimit:
+      owner?.store === store &&
+      record?.owner === owner.owner &&
+      record.spendLimit &&
+      record.spendLimit.observedAt <= Date.now()
+        ? record.spendLimit
+        : undefined,
     refresh,
   };
 }
