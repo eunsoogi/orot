@@ -5,6 +5,7 @@ import {
   launch,
 } from '../../../storage/testSupport/deletedMemoryText';
 import { ensureStatementMemoryJobs } from '../../../storage/userStatementMemoryJobs';
+import { visitQuestionRemovalsSettled } from '../../../storage/visitQuestionRemovalLog';
 import { providerVisibleAgentMemory } from '../../../memory/providerVisibleMemory';
 import { asBefore } from '../../../storage/testSupport/earlierMemoryBuild';
 import {
@@ -29,6 +30,9 @@ const upgrade = async (
   await asBefore(s.database);
   await change?.();
   await launch(s.database);
+  // This fixture reopens only after the legacy commit and its announced
+  // question removals have settled; a concurrent reader is tested separately.
+  await visitQuestionRemovalsSettled();
 };
 const saveAgain = async (s: ReviewMemoryScene) => s.save(await s.reopen());
 
@@ -49,8 +53,8 @@ test.each(
     }),
 );
 
-const hide = (_s: ReviewMemoryScene, f: Results) =>
-  f.storage.hideSession('selected', 0);
+const removeConversation = (_s: ReviewMemoryScene, f: Results) =>
+  f.storage.removeOwnedSession('selected', 0);
 const forget = async (s: ReviewMemoryScene, _f: Results, id: string) => {
   await ensureStatementMemoryJobs(s.database);
   expect(await deleteMemory(s.database, id)).toBe(true);
@@ -66,13 +70,28 @@ const losses = [
   ),
   ...links.map(
     link =>
-      ['the conversation', 'a statement of the person', link, hide] as const,
+      [
+        'the conversation',
+        'a statement of the person',
+        link,
+        removeConversation,
+      ] as const,
   ),
   ...links.map(
     link =>
-      ['the conversation', 'a review over an AI answer', link, hide] as const,
+      [
+        'the conversation',
+        'a review over an AI answer',
+        link,
+        removeConversation,
+      ] as const,
   ),
-  ['the conversation', 'a photo itself', 'nowhere', hide] as const,
+  [
+    'the conversation',
+    'a photo itself',
+    'nowhere',
+    removeConversation,
+  ] as const,
   ...kinds.flatMap(kind =>
     links.map(
       link => ['a record cited with it', kind, link, removeRecord] as const,
@@ -81,13 +100,16 @@ const losses = [
 ];
 test.each(losses)(
   'without %s: a question over %s, named %s, leaves AI',
-  (_name, kind, link, lose) =>
+  (removedKind, kind, link, lose) =>
     withReviewOverResults(async (s, f) => {
       const cited = await saveQuestionOver(s, f, kind, link, [
         s.observation.id,
       ]);
       expect(await read(s)).toEqual(['v0,v2']);
+      const before = await s.questionRows();
       await upgrade(s, () => Promise.resolve(lose(s, f, cited)));
+      if (removedKind === 'the conversation')
+        expect(await s.questionRows()).toEqual(before);
       expect(await read(s)).toEqual([]);
       await saveAgain(s);
       expect(await read(s)).toEqual(['v0']);

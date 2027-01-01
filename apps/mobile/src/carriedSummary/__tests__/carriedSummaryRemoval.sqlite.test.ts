@@ -66,7 +66,7 @@ const cases: readonly [string, Step, Step][] = [
       await f.turn('turn-a', later(1));
       await f.daily();
     },
-    f => f.storage.hideSession('session', 0),
+    f => f.storage.removeOwnedSession('session', 0),
   ],
   [
     'a voice call is removed',

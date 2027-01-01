@@ -98,7 +98,8 @@ export function createConversationRequestSources(
         throw new Error('Invalid conversation request input.');
       return input;
     },
-    /** Reconciliation may protect these originals; it must separately validate each file. */
+    /** Reconciliation may protect these originals, including legacy hidden rows
+     * until their deletion commits; it must separately validate each file. */
     async retainedRequestSourceIds() {
       await ensure();
       const result = await database.execute(

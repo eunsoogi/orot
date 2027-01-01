@@ -295,7 +295,7 @@ what is sent. Where the model runs is not consulted.
   same consent check as any other saved turn. It never sends the file again.
 - While the person stays in the conversation, the source opens on the extracted
   text, also when the saved rows are read again after a deletion, a failed
-  deletion or Undo. `conversationLoadedFiles.ts` holds that link in memory only.
+  deletion. `conversationLoadedFiles.ts` holds that link in memory only.
 - After the person leaves the conversation and it is loaded again, or the app
   starts again, the file stays listed as the source under its name, and opening
   it says that its text cannot be shown.

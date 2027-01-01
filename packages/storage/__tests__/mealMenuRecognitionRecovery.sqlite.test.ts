@@ -3,7 +3,6 @@ import {
   clearInterruptedMealMenuRecognitions,
   createRecordRepository,
   insertMeal,
-  markMealDeleted,
   readMeal,
   readMealDay,
   readMealPeriod,
@@ -40,7 +39,10 @@ describe('interrupted AI menu lookups', () => {
         status: 'running',
         startedAt: createdAt,
       });
-      await markMealDeleted(database, 'pending', createdAt);
+      await database.execute('UPDATE meal_entries SET deleted_at = ? WHERE id = ?', [
+        createdAt,
+        'pending',
+      ]);
 
       expect(await clearInterruptedMealMenuRecognitions(database)).toBe(2);
       expect((await readMeal(database, 'running'))!.menuRecognition).toBeNull();

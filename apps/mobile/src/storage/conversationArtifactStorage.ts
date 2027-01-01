@@ -1,4 +1,3 @@
-import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
 import { createConversationDisplayPredecessorReader } from './conversationDisplayPredecessor';
 import { createStoredConversationWatch } from './watchStoredConversations';
 import { createSavedConversationPossibilityReference } from './savedConversationPossibilityReference';
@@ -36,7 +35,7 @@ import { createConversationTaskCardStorage } from './conversationTaskCards';
 import { withPossibilityDocuments } from './possibilityDocumentContext';
 import type { ConversationArtifact } from './conversationArtifactCodec';
 import { readCommittedScreen } from './committedScreenRead';
-import { closeMemoriesOfConversation } from './savedMemorySourceState';
+import { createDeleteConversationSession } from './conversationSessionDeletionRows';
 import { retiredConversationArchiveOwner } from '../aiFeatures/integration/retainedSourceError';
 /** Session and source validation share each write transaction; no retry can reopen a removed session. */
 export function createConversationArtifactStorage(
@@ -152,7 +151,7 @@ export function createConversationArtifactStorage(
     ...createConversationDisplayReads(database, ensure),
     ...tools,
     ...createFilteredToolPeriodStorage(database, ensure),
-    ...createConversationSessionVisibility(database, ensure),
+    ...createConversationSessionVisibility(database, ensure, ownsDatabase),
     ...createConversationArtifactReader(
       database,
       ensure,
@@ -201,22 +200,7 @@ export function createConversationArtifactStorage(
       });
       return 0;
     },
-    async deleteSession(id: string) {
-      await ensure();
-      await database.transaction(async tx => {
-        // A pending create must not resurrect a session deleted before its row existed.
-        await tx.execute(
-          'INSERT OR IGNORE INTO conversation_artifact_removed_sessions (id) VALUES (?)',
-          [id],
-        );
-        await tx.execute(
-          'DELETE FROM conversation_artifact_sessions WHERE id = ?',
-          [id],
-        );
-        await closeMemoriesOfConversation(tx);
-      });
-      notifyConversationVisibilityChanged(id);
-    },
+    deleteSession: createDeleteConversationSession(database, ensure),
     append,
     /** Adds the save-time document context to a new answer before append. */
     withPossibilityDocuments: (value: ConversationArtifact) =>

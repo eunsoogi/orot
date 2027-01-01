@@ -1,11 +1,10 @@
-import { markMealDeleted } from '@orot/storage';
+import { deleteMealRows, updateMeal } from '@orot/storage';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
 import { captureConversationSources } from '../captureConversationSources';
 import {
   lastMeal,
   mealTestSignal,
   openMealNights,
-  seoul,
 } from '../testSupport/selectedPatternMealNights';
 import { privateMenuName } from '../testSupport/selectedPatternMeals';
 
@@ -42,7 +41,9 @@ test('source pills open the exact meal and saving cites its time without reading
         meal: { menuNames: [privateMenuName] },
       },
     });
-    await markMealDeleted(f.database, 'last-9', seoul(12, '00:00'));
+    await f.database.transaction(async transaction => {
+      await deleteMealRows(transaction, ['last-9']);
+    });
     await expect(
       result.registry.readSource(reference, mealTestSignal),
     ).resolves.toMatchObject({ status: 'missing' });

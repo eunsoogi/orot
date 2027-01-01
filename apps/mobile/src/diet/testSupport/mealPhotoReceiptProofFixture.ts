@@ -1,7 +1,8 @@
 import type { SqlDatabase, SqlValue } from '@orot/storage';
-import { waitFor } from '@testing-library/react-native';
+import { screen, waitFor } from '@testing-library/react-native';
 import { systemChoices } from '../../layout/testSupport/systemSelectionTestSupport';
-import { openModelSettings } from './modelSettingsPage';
+import { openModelSettings, saveModels } from './modelSettingsPage';
+import { unifiedConsentChoicesStore } from '../../storage/unifiedConsentChoices';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import {
   createInferenceConsentStorage,
@@ -15,6 +16,7 @@ type ReceiptFault =
   | 'none'
   | 'unconfirmed'
   | 'post-commit'
+  | 'post-commit-unconfirmed'
   | 'unreadable'
   | 'present'
   | 'first-insert';
@@ -54,6 +56,12 @@ export function installMealPhotoReceiptProofFixture(database: SqlDatabase) {
           }),
         result => {
           committed = result === 'committed';
+          if (
+            control.fault === 'post-commit-unconfirmed' &&
+            committed &&
+            inserted
+          )
+            return;
           observe(
             control.fault === 'unconfirmed' && inserted
               ? 'unconfirmed'
@@ -76,8 +84,13 @@ export function installMealPhotoReceiptProofFixture(database: SqlDatabase) {
       }
       throw error;
     }
-    if (control.fault === 'post-commit' && committed && inserted)
-      throw new Error('Synthetic lost commit reply');
+    if (
+      (control.fault === 'post-commit' ||
+        control.fault === 'post-commit-unconfirmed') &&
+      committed &&
+      inserted
+    )
+      throw new Error('Synthetic late commit rejection');
   };
   const guarded = guardedNativeDatabase(native, undefined, settle);
   const storage = createInferenceConsentStorage(
@@ -129,4 +142,19 @@ export async function expectReopenedMealPhotoChoice(
     ).toMatchObject({ checked: true }),
   );
   await reopened.unmount();
+}
+
+/** The same physical grant can have either an exact receipt or a lost receipt. */
+export async function expectPhotoModelPostCommitFeedback(
+  mode: 'post-commit' | 'post-commit-unconfirmed',
+  generic: string,
+) {
+  const known = mode === 'post-commit';
+  if (known) {
+    await waitFor(() => expect(screen.queryByTestId(saveModels)).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  } else expect(await screen.findByRole('alert')).toHaveTextContent(generic);
+  expect(await unifiedConsentChoicesStore.read()).toMatchObject({
+    overseasTransfer: known,
+  });
 }

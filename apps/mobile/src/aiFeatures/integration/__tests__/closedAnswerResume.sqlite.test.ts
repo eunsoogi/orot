@@ -204,11 +204,11 @@ const cases = selectableModels.flatMap(model =>
 );
 test.each(
   pairRows(cases, [
-    'built on an answer of a hidden conversation',
+    'built on an answer of a deleted conversation',
     'cited record edited',
     'record of the cited period edited',
-    'cited summary built on an answer of a hidden conversation',
-    'cited research built on an answer of a hidden conversation',
+    'cited summary built on an answer of a deleted conversation',
+    'cited research built on an answer of a deleted conversation',
   ] as const).map(([[model, what], reason]) => [model, what, reason] as const),
 )('%s: %s: Continue after a restart: %s', async (model, what, reason) => {
   const photo = what === 'a question with a photo';

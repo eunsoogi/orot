@@ -17,7 +17,6 @@ import {
   secondJPEG,
 } from '../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
-import { notifyConversationVisibilityChanged } from '../../storage/conversationVisibilityEvents';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
 import { readSavedPossibilityDisplay } from '../savedPossibilityDisplay';
 
@@ -162,8 +161,7 @@ test('opens the same JPEG from current and cold standalone possibilities, never 
         expect(f.read).toHaveBeenCalledTimes(before + 1);
         if (analysis === cold) {
           await act(async () => {
-            await f.remove('2');
-            notifyConversationVisibilityChanged('owned', 'hidden');
+            await f.store.removeOwnedSession('owned', 0);
           });
           expect(screen.queryByTestId(photo)).toBeNull();
           expect(f.read).toHaveBeenCalledTimes(before + 1);

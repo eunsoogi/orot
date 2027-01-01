@@ -21,6 +21,15 @@ enum MealPhotoStampFixtures {
         return (try? store.protect(probe, excludedFromBackup: true)) != nil
     }
 
+    /// Literal file names from releases before immediate meal deletion.
+    static func moveToLegacyPending(_ store: MealPhotoFileStore, id: String, variants: [MealPhotoFileStore.Variant]) throws {
+        for variant in variants {
+            let original = try store.existingFileURL(id, variant)
+            let pending = original.deletingLastPathComponent().appendingPathComponent(".pending-delete-" + original.lastPathComponent)
+            try FileManager.default.moveItem(at: original, to: pending)
+        }
+    }
+
     static func jpeg(width: Int, height: Int, white: CGFloat) throws -> Data {
         let context = try XCTUnwrap(CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,

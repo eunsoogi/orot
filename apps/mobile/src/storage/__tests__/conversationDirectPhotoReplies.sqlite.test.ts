@@ -12,7 +12,7 @@ const text = 'Synthetic description of a selected paper drawing.';
 const authoredCaption = '  Synthetic authored caption.  ';
 const reply = { id, createdAt, text, authoredCaption };
 
-test('restart displays only the caption, photo marker and bounded reply under the exact lease, and Hide/Undo/permanent deletion is durable', async () => {
+test('restart displays only the caption, photo marker and bounded reply under the exact lease, and final deletion is durable', async () => {
   await withReopenableDatabase(async connection => {
     let store = createConversationArtifactStorage(connection.database);
     const generation = await store.currentGeneration();
@@ -92,7 +92,7 @@ test('restart displays only the caption, photo marker and bounded reply under th
         tool_sources: null,
       },
     ]);
-    expect(await store.hideSession('owned', 0)).toBe(1);
+    expect(await store.removeOwnedSession('owned', 0)).toEqual([]);
     await expect(read(0)).rejects.toThrow('Conversation is unavailable.');
     await expect(read(1)).rejects.toThrow('Conversation is unavailable.');
     await expect(
@@ -103,11 +103,6 @@ test('restart displays only the caption, photo marker and bounded reply under th
         () => true,
       ),
     ).rejects.toThrow('Conversation is unavailable.');
-    expect(await store.undoHiddenSession('owned', 1)).toBe(2);
-    await expect(read(0)).rejects.toThrow('Conversation is unavailable.');
-    expect(await read(2)).toEqual(archive);
-    expect(await store.hideSession('owned', 2)).toBe(3);
-    await store.finalizeHiddenSession('owned', 3);
     expect(
       (
         await connection.database.execute(

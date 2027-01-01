@@ -57,17 +57,17 @@ test('reads that reuse the saved answer as model input stay strict', async () =>
   }
 });
 
-test('hiding or removing the conversation still withdraws every display', async () => {
-  const hidden = await scene();
+test('removing the conversation still withdraws every display', async () => {
+  const owned = await scene();
   try {
-    await hidden.store.hideSession('session', 0);
-    expect(await withoutSavedReportChecks(hidden.show)).toEqual([
+    await owned.store.removeOwnedSession('session', 0);
+    expect(await withoutSavedReportChecks(owned.show)).toEqual([
       null,
       null,
       null,
     ]);
   } finally {
-    hidden.close();
+    owned.close();
   }
   const removed = await scene();
   try {

@@ -68,25 +68,18 @@ test('leaving the conversation drops the text', () => {
   expect(opensLocalFileText(fileOf(next))).toBe(false);
 });
 
-test.each([true, false])(
-  'a deleted conversation keeps the text only while Undo is offered: %s',
-  undo => {
-    const { files, shown, empty } = cleared();
-    const other = createEmptyConversation(2);
-    const hidden = { ...withSessions(2, other) };
-    files.keep({
-      ...hidden,
-      deleted: { session: { ...shown, messages: [] }, index: 0 },
-    });
-    if (!undo) files.keep(hidden);
-    const back = files.keep(withSessions(1, ...empty.sessions, other));
-    const next = files.update(back, 1, {
-      ...read,
-      savedHistoryDisplay: [savedRow()],
-    });
-    expect(opensLocalFileText(fileOf(next))).toBe(undo);
-  },
-);
+test('a deleted conversation drops its file text', () => {
+  const { files, empty } = cleared();
+  const other = createEmptyConversation(2);
+  files.keep(withSessions(2, other));
+  // A later synthetic row with the same metadata cannot recover the old text.
+  const back = files.keep(withSessions(1, ...empty.sessions, other));
+  const next = files.update(back, 1, {
+    ...read,
+    savedHistoryDisplay: [savedRow()],
+  });
+  expect(opensLocalFileText(fileOf(next))).toBe(false);
+});
 
 test('a saved turn that is gone after a complete read drops its text', () => {
   const { files, empty } = cleared();

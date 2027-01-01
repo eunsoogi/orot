@@ -91,23 +91,30 @@ test('reopens a saved conversation with fresh source aliases and rejects it afte
     expect(
       [...firstPage.items, ...nextPage.items].map(item => item.id).sort(),
     ).toEqual(['turn', 'turn-2']);
-    let undo: number | null = null;
+    await storage.createSession(
+      'held-session',
+      await storage.currentGeneration(),
+    );
+    await storage.append({
+      ...(await storage.read('turn'))!,
+      id: 'held-turn',
+      sessionId: 'held-session',
+    });
     await expect(
       restoreConversationSessionPage({
-        sessionId: 'session',
+        sessionId: 'held-session',
         registry,
         data,
         signal: new AbortController().signal,
         storage: {
           ...storage,
           async readMany(ids) {
-            undo = await storage.hideSession('session');
+            await storage.removeOwnedSession('held-session');
             return storage.readMany(ids);
           },
         },
       }),
     ).rejects.toThrow('Conversation content changed during restoration.');
-    await storage.undoHiddenSession('session', undo!);
     const restored = await restoreConversationArtifact({
       id: 'turn',
       storage,

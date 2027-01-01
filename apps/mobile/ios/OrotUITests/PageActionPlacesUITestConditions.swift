@@ -30,7 +30,7 @@ final class PageActionPlaces {
 
     static let more = "navigation-page-action-overflow"
     /// Controls beside the page actions. They must stay clear of them, but have their own order.
-    private static let neighbors = ["navigation-back", "navigation-tab-settings", "diet-undo"]
+    private static let neighbors = ["navigation-back", "navigation-tab-settings"]
 
     let app: XCUIApplication
     let actions: [String]
@@ -87,7 +87,6 @@ final class PageActionPlaces {
     }
 
     private func check(_ sample: Sample, name: String) {
-        let shown = sample.controls.filter { $0.id != "diet-undo" }
         let bounds = lane.map { CGRect(x: sample.window.midX - $0 / 2, y: sample.window.minY, width: $0, height: sample.window.height) } ?? sample.window
         for (index, control) in sample.controls.enumerated() {
             XCTAssertTrue(bounds.insetBy(dx: -0.5, dy: -0.5).contains(control.frame), "\(control.id) is clipped in \(name): \(control.frame)")
@@ -95,7 +94,7 @@ final class PageActionPlaces {
                 XCTAssertFalse(control.frame.insetBy(dx: 0.5, dy: 0.5).intersects(other.frame), "\(control.id) overlaps \(other.id) in \(name)")
             }
         }
-        let tree = shown.filter { !Self.neighbors.contains($0.id) }
+        let tree = sample.controls.filter { !Self.neighbors.contains($0.id) }
         for control in tree {
             XCTAssertGreaterThanOrEqual(min(control.frame.width, control.frame.height), 44, "\(control.id) is too small in \(name)")
         }
@@ -112,7 +111,7 @@ final class PageActionPlaces {
 
     private func read() throws -> Sample {
         let root = try app.snapshot()
-        let known = Set(actions + [delete, Self.more, "diet-undo-action"] + Self.neighbors)
+        let known = Set(actions + [delete, Self.more] + Self.neighbors)
         var controls: [Control] = []
         // On an open Duo in landscape the application element keeps the portrait size, so use the window.
         var window: CGRect?

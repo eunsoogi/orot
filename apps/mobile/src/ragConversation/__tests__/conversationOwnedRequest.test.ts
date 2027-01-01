@@ -48,7 +48,7 @@ test('owned completion returns only the durable answer for its actual request', 
       answer: 'Saved answer',
     });
     expect(await handle.readCurrentCompletion()).toBe('Saved answer');
-    await storage.hideSession('identity-1', 0);
+    await storage.removeOwnedSession('identity-1', 0);
     expect(await handle.readCurrentCompletion()).toBeNull();
     expect(sender).toHaveBeenCalledTimes(1);
     expect(handle.cancel()).toBe(false);
@@ -189,7 +189,7 @@ test('a hidden session cannot return an earlier committed answer', async () => {
           },
           signal!,
         );
-        await storage.hideSession('id-1', 0);
+        await storage.removeOwnedSession('id-1', 0);
         return { status: 'answer', answer: 'stale', citations: [] };
       },
     );

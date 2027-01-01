@@ -110,10 +110,6 @@ test.each(fileTurnModels)(
       const { name } = syntheticFiles.pdf.receipt;
       expect(await storedRows(database)).toContain(name);
       await app.store.remove(app.session().id);
-      const handle = app.store.getSnapshot().deleted?.handle;
-      if (!handle) throw new Error('The saved conversation was not hidden.');
-      // The Undo window has passed.
-      await app.storage.finalizeHiddenSession(handle.id, handle.version!);
       const stored = await storedRows(database);
       for (const text of [question, claim, name])
         expect(stored).not.toContain(text);

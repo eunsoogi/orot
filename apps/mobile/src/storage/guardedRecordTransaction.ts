@@ -102,6 +102,7 @@ export function createGuardedRecordTransaction({
   return async (operation, trace) => {
     const scope: GuardedTransactionScope = { dirty: false };
     let completedNatively = false;
+    let workCompleted = false;
     let callbackFailure: { error: unknown } | undefined;
     let accepting = true;
     let finished = false;
@@ -210,13 +211,15 @@ export function createGuardedRecordTransaction({
         ownedTransactions.delete(executor);
         accepting = false;
       }
+      workCompleted = true;
     };
     let committedExactly = false;
     try {
       if (nativeSettlement) {
         const result = await nativeTransactionAttempt(nativeSettlement, work);
         completedNatively = result.settlement !== 'unconfirmed';
-        if (!result.completed) throw result.error;
+        const acknowledged = workCompleted && result.settlement === 'committed';
+        if (!result.completed && !acknowledged) throw result.error;
         committedExactly = result.settlement === 'committed';
       } else {
         await native.transaction(work);

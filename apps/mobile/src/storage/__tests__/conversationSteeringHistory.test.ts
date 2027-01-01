@@ -71,8 +71,10 @@ test('history exposes only completed receipts for the exact active session, neve
       ),
     ).toEqual([]);
     await f.connection.database.execute(
-      "UPDATE conversation_artifact_sessions SET hidden=1 WHERE id='session'",
+      'UPDATE conversation_journal_epoch SET value=value+1',
     );
+    expect(await read()).toEqual([]);
+    await storage.removeOwnedSession('session', 0);
     expect(await read()).toEqual([]);
   } finally {
     f.connection.close();

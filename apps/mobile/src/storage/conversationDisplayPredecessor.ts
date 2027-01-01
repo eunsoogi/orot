@@ -20,7 +20,7 @@ export async function setupConversationDisplayPredecessor(tx: SqlExecutor) {
     WHEN OLD.generation IS NOT NEW.generation BEGIN
       DELETE FROM conversation_display_predecessor;
     END`);
-  // An undo must not revive an already invalidated display link.
+  // A changed lease must not revive an already invalidated display link.
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_display_predecessor_stale_session
     AFTER UPDATE OF hidden, version, generation ON conversation_artifact_sessions
     WHEN OLD.hidden IS NOT NEW.hidden OR OLD.version IS NOT NEW.version OR OLD.generation IS NOT NEW.generation BEGIN

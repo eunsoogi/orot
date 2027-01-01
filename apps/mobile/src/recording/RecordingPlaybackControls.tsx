@@ -5,6 +5,7 @@ import { appColors } from '../layout/appColors';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { RecordingPlaybackSeekSlider } from './RecordingPlaybackSeekSlider';
+import { NativeAppSlider } from '../layout/NativeAppSlider';
 import { RecordingPlaybackButton } from './RecordingPlaybackButton';
 import { recordingLibraryStyles as styles } from './RecordingLibraryPanel.styles';
 import {
@@ -187,7 +188,8 @@ export default function RecordingPlaybackControls({
         </Text>
         <AppSymbol name="waveform" color={appColors.primaryText} />
       </View>
-      {seek &&
+      {NativeAppSlider &&
+      seek &&
       seekID &&
       typeof seekEnd === 'number' &&
       Number.isFinite(seekEnd) &&

@@ -43,7 +43,7 @@ test('a linked request stays read-only even when the saved answer has citations'
       sessionId: 'foreign',
       entryIntent: 'possibilities',
     });
-    await fixture.storage.hideSession('foreign', 0);
+    await fixture.storage.removeOwnedSession('foreign', 0);
     jest
       .mocked(openGeneratedReportReader)
       .mockResolvedValue(

@@ -14,7 +14,7 @@ type AwaitsSave = (id: number, turnId: string) => boolean;
  * conversation, however often its rows are read again from storage. A row read
  * again is given back the metadata object that the file's text is bound to.
  * Only memory holds the text. It goes when the person leaves the conversation,
- * when its deletion can no longer be undone, or when its saved row is gone. An
+ * when it is deleted, or when its saved row is gone. An
  * answer whose save can still be retried has no row yet, so its text stays.
  */
 export function createConversationLoadedFiles() {
@@ -71,10 +71,8 @@ export function createConversationLoadedFiles() {
     change?: Partial<ConversationSession>,
     awaitsSave?: AwaitsSave,
   ): ConversationSnapshot => {
-    const kept = new Set([snapshot.activeId]);
-    for (let item = snapshot.deleted; item; item = item.previous ?? null)
-      kept.add(item.session.id);
-    for (const id of loaded.keys()) if (!kept.has(id)) loaded.delete(id);
+    for (const id of loaded.keys())
+      if (id !== snapshot.activeId) loaded.delete(id);
     const active = snapshot.sessions.find(({ id }) => id === snapshot.activeId);
     const bound = active && bind(active, change, awaitsSave);
     return bound === active

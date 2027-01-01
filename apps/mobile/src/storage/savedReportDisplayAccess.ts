@@ -8,7 +8,7 @@ import { reportSourceEdited } from './savedReportSourceEdits';
  * earlier build, keeps it out of view. Only durable removal metadata is read:
  * no source body, revision, snapshot or period aggregate is checked on display.
  * `forNewUse` is the stricter rule for a saved report that a new question
- * would use: a hidden or removed ancestor closes it until a Hide is undone.
+ * would use: a legacy hidden or removed ancestor closes it.
  * For `everyAncestor` alone see readBookmarksClosedToQuestions. */
 export async function savedReportAccessWithdrawn(
   tx: SqlExecutor,

@@ -130,16 +130,9 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
     }[]
   >;
 }
-export type DeletedConversation = {
-  session: ConversationSession;
-  index: number;
-  previous?: DeletedConversation | null;
-  handle?: { id: string; version: number | null } | null;
-};
 export interface ConversationSnapshot {
   readonly activeId: number;
   readonly sessions: readonly ConversationSession[];
-  readonly deleted: DeletedConversation | null;
 }
 
 /** An in-flight write must settle before cancellation determines the visible result. */

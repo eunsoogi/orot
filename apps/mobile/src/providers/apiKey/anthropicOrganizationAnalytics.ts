@@ -16,6 +16,8 @@ import {
   validPeriod,
 } from './anthropicOrganizationAnalyticsRead';
 
+import { readAnthropicMonthlySpendLimit } from './anthropicMonthlySpendLimit';
+
 type Reading = ProviderReportedUsage['readings'][number];
 
 /** One already connected organization-scoped Developer key. An explicit reporting
@@ -101,6 +103,14 @@ export async function readAnthropicOrganizationAnalytics(input: {
         ? { kind: 'cost', status: 'unavailable', reason: 'access' }
         : await read('cost');
     if (!cost || !current()) return;
+    const spendLimit = await readAnthropicMonthlySpendLimit({
+      scope,
+      key,
+      transport,
+      current,
+      signal,
+    });
+    if (!spendLimit || !current()) return;
     const observedAt = now();
     if (
       !current() ||
@@ -119,6 +129,7 @@ export async function readAnthropicOrganizationAnalytics(input: {
       period,
       observedAt,
       readings: [usage, cost],
+      spendLimit,
       isCurrent,
     };
   } catch {

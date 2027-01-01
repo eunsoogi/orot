@@ -174,7 +174,7 @@ export function createSavedVisitRecordsSource(
             session.length > 0 &&
             session.length <= 200 &&
             session.trim() === session &&
-            (change === 'hidden' || change === 'restored')
+            change === 'deleted'
         : undefined;
     return {
       reference,

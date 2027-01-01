@@ -29,7 +29,7 @@ test('retries only confirmed originals after reopen and records only a verified 
     connection = openSqliteTestDatabase(path);
     storage = createConversationArtifactStorage(connection.database);
   };
-  const [owned, shared, catalog, hidden] = [1, 2, 3, 4].map(
+  const [owned, shared, catalog, kept] = [1, 2, 3, 4].map(
     index => `12345678-1234-4234-8234-123456789ab${index}`,
   ) as [string, string, string, string];
   const file = (id: string) => join(root, id + '.jpg');
@@ -43,7 +43,7 @@ test('retries only confirmed originals after reopen and records only a verified 
   try {
     await prepareBorrowedDatabase(connection.database);
     const generation = await storage.currentGeneration();
-    for (const session of ['confirmed', 'neighbor', 'hidden']) {
+    for (const session of ['confirmed', 'neighbor', 'kept']) {
       await storage.createSession(session, generation);
     }
     for (const [index, [session, id]] of [
@@ -51,7 +51,7 @@ test('retries only confirmed originals after reopen and records only a verified 
       ['confirmed', shared],
       ['confirmed', catalog],
       ['neighbor', shared],
-      ['hidden', hidden],
+      ['kept', kept],
     ].entries()) {
       const request = 'turn-' + index;
       await connection.database.execute(
@@ -67,15 +67,13 @@ test('retries only confirmed originals after reopen and records only a verified 
       "INSERT INTO source_records (id, ingested_at, payload_json) VALUES (?, '2026-11-01', '{}')",
       [catalog],
     );
-    for (const id of [owned, shared, catalog, hidden])
+    for (const id of [owned, shared, catalog, kept])
       writeFileSync(file(id), 'synthetic photo');
 
-    await storage.hideSession('hidden');
-    const revision = await storage.hideSession('confirmed');
     await start()();
     expect(discard).not.toHaveBeenCalled();
     expect(
-      await storage.finalizeHiddenSession('confirmed', revision!, generation),
+      await storage.removeOwnedSession('confirmed', 0, generation),
     ).toEqual([owned]);
     discard.mockResolvedValueOnce(false);
     await start()();
@@ -97,7 +95,7 @@ test('retries only confirmed originals after reopen and records only a verified 
     await Promise.all([complete(), complete()]);
     expect(discard.mock.calls).toEqual([[owned], [owned], [owned]]);
     expect(await storage.pendingHiddenSessionPhotoCleanup()).toEqual([]);
-    expect([shared, catalog, hidden].every(id => existsSync(file(id)))).toBe(
+    expect([shared, catalog, kept].every(id => existsSync(file(id)))).toBe(
       true,
     );
     await expect(
@@ -106,7 +104,7 @@ test('retries only confirmed originals after reopen and records only a verified 
         [owned],
       ),
     ).rejects.toThrow('Conversation attachment was retired');
-    expect(await storage.undoHiddenSession('hidden', 1)).toBe(2);
+    expect(await storage.activeSessionVersion('kept')).toBe(0);
   } finally {
     connection.close();
     rmSync(root, { recursive: true, force: true });
@@ -114,8 +112,8 @@ test('retries only confirmed originals after reopen and records only a verified 
 });
 
 test.each([false, true])(
-  'a second hide (fails: %s) preserves the first photo until its exact confirmation',
-  async failSecondHide => {
+  'a second deletion (fails: %s) never restores the earlier committed deletion',
+  async failSecondRemove => {
     const root = mkdtempSync(join(tmpdir(), 'orot-confirm-authority-'));
     const connection = openSqliteTestDatabase(join(root, 'archive.sqlite'));
     const storage = createConversationArtifactStorage(connection.database);
@@ -127,9 +125,12 @@ test.each([false, true])(
     });
     const owner = {
       ...storage,
-      async hideSession(id: string, version?: number) {
-        if (id === 'second' && failSecondHide) throw new Error('Hide failed');
-        return storage.hideSession(id, version);
+      async removeOwnedSession(
+        ...args: Parameters<typeof storage.removeOwnedSession>
+      ) {
+        if (args[0] === 'second' && failSecondRemove)
+          throw new Error('Removal failed');
+        return storage.removeOwnedSession(...args);
       },
     };
     const retention = createConversationSessionRetention({
@@ -165,31 +166,21 @@ test.each([false, true])(
       await retention.attachExisting(second, 'second', 0);
 
       await store.remove(first);
-      const pendingFirst = store.getSnapshot().deleted!;
-      expect(pendingFirst.session.id).toBe(first);
+      expect(discard.mock.calls).toEqual([[source]]);
+      expect(existsSync(photo)).toBe(false);
+      expect(await storage.activeSessionVersion('first')).toBeNull();
       await store.remove(second);
-      expect(store.getSnapshot().deleted?.session.id).toBe(
-        failSecondHide ? first : second,
+      expect(await storage.activeSessionVersion('second')).toBe(
+        failSecondRemove ? 0 : null,
       );
-      if (failSecondHide) {
+      if (failSecondRemove) {
         expect(
           store.getSnapshot().sessions.find(row => row.id === second)
             ?.deletionError,
         ).toBeTruthy();
-      } else {
-        await store.confirmRemove(pendingFirst);
-        expect(store.getSnapshot().deleted?.session.id).toBe(second);
-        await store.undoRemove();
-        expect(store.getSnapshot().deleted).toBe(pendingFirst);
       }
-      expect(discard).not.toHaveBeenCalled();
-      expect(existsSync(photo)).toBe(true);
-      expect(await storage.pendingHiddenSessionPhotoCleanup()).toEqual([]);
-
-      await store.confirmRemove(pendingFirst);
       expect(discard.mock.calls).toEqual([[source]]);
-      expect(existsSync(photo)).toBe(false);
-      expect(store.getSnapshot().deleted).toBeNull();
+      expect(await storage.pendingHiddenSessionPhotoCleanup()).toEqual([]);
     } finally {
       store.dispose();
       connection.close();

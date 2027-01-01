@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { mealPhotoSettingsFixture } from '../testSupport/mealPhotoSettingsFixture';
 import {
   act,
@@ -24,7 +25,6 @@ import {
   rewriteStoredConsent,
   withoutMeals,
 } from '../testSupport/rewriteStoredConsent';
-
 // The gate reads its real store here, not the shared "already selected" setup.
 jest.mock('../../agent/execution/overseasTransferSelection', () =>
   jest.requireActual('../../agent/execution/overseasTransferSelection'),
@@ -38,7 +38,6 @@ jest.mock('../../storage/nativeProtectedData', () => ({
     subscribeToLoss: () => () => undefined,
   }),
 }));
-
 const mealText =
   '하루 요약과 진료 질문에 필요한 식단 기록(식사 시각, 끼니, 메뉴 이름)을 글로만 보내요.';
 const summaryText = '하루 요약을 만들 때 가져온 진료 문서의 제목';
@@ -47,7 +46,6 @@ const needsConsent =
   '모델 설정에서 대화 모델을 선택해 저장하고 동의하면 식단 기록 공유를 켤 수 있어요.';
 const toggleId = 'settings-diet-record-sharing-toggle';
 const sheets = () => screen.queryAllByTestId('inference-disclosure-sheet');
-
 let f: Awaited<ReturnType<typeof mealPhotoSettingsFixture>>;
 let sent: string[];
 beforeEach(async () => {
@@ -57,7 +55,6 @@ beforeEach(async () => {
   sent = recordSummaryRequests();
 });
 afterEach(() => f.end());
-
 const openDiet = async () => {
   const view = await render(<SettingsDietRecordSharingSection />);
   const toggle = await screen.findByTestId(toggleId);
@@ -81,8 +78,21 @@ const shown = async () => {
   const { view, value, disabled } = await openDiet();
   const text = screen.queryByTestId('settings-diet-record-sharing-status')
     ?.props.children as string | undefined;
-  await view.unmount();
-  return { value, disabled, text };
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await fireEvent.press(
+      screen.getByTestId('settings-diet-record-sharing-info'),
+    );
+    return {
+      value,
+      disabled,
+      text,
+      infoNeedsConsent: alert.mock.calls[0]?.[1]?.includes(needsConsent),
+    };
+  } finally {
+    alert.mockRestore();
+    await view.unmount();
+  }
 };
 /** Makes the summary; the bodies of its requests that reached the vendor. */
 const summarize = async () => {
@@ -107,6 +117,7 @@ test('the consent of an outside Conversation model names meal records and leaves
     value: false,
     disabled: false,
     text: undefined,
+    infoNeedsConsent: false,
   });
   const bodies = await summarize();
   expect(bodies.length).toBeGreaterThan(0);
@@ -131,14 +142,14 @@ const firstNamed = (text: string) =>
     .map(part => [text.indexOf(part), part] as const)
     .filter(([at]) => at >= 0)
     .sort(([left], [right]) => left - right)[0]?.[1];
-
 test('a consent without meal records turns the switch off until the next save names them once', async () => {
   const option = await agreeToMealPhotos(f);
   await rewriteStoredConsent(f.grants, withoutMeals);
   expect(await shown()).toEqual({
     value: false,
     disabled: true,
-    text: needsConsent,
+    text: undefined,
+    infoNeedsConsent: true,
   });
   // The older consent stays valid for what it named.
   const bodies = await summarize();
@@ -175,7 +186,6 @@ test.each([
       // The earlier app had no record of the switch besides that consent.
       await f.database.execute('DROP TABLE meal_record_sharing');
       f.end();
-
       f = await mealPhotoSettingsFixture(filename);
       jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(f.database);
       sent = recordSummaryRequests();
@@ -194,7 +204,8 @@ test('after a withdrawal the switch is off, and stays off under a new consent', 
   expect(await shown()).toEqual({
     value: false,
     disabled: true,
-    text: needsConsent,
+    text: undefined,
+    infoNeedsConsent: true,
   });
   await agreeToMealPhotos(f);
   expect(await shown()).toMatchObject({ value: false, disabled: false });

@@ -19,6 +19,7 @@ extension TitleBlurMaterialHostRegression {
         checkCanvasSwitch()
         checkSystemBlurReturns()
         checkIdleRate()
+        checkForegroundSampling()
     }
 
     /// The blur path, whatever the host reports for Reduce Transparency.

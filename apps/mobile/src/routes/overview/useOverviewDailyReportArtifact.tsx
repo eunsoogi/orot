@@ -16,7 +16,6 @@ import { useOverviewDailyAnalysis } from './useOverviewDailyAnalysis';
 import { dailyRefusalRead } from './useDailyAnalysisPress';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
-  savedSummaryKey,
   shownToday,
   startOverviewDailyPresentation,
   type OverviewDailyReportState as State,
@@ -180,13 +179,13 @@ export function useOverviewDailyReportArtifact(
     canCreate,
     canAct,
     ask,
-    saved: savedSummaryKey(read),
+    read,
     refusalRead: dailyRefusalRead(
       read.status === 'saved' || read.status === 'unavailable'
         ? read
         : undefined,
       services.overviewDailyEligibility,
-      ownerValid,
+      canPresentAction,
     ),
     // Every card but a failed one shows why nothing starts.
     explained: read.status !== 'error' && read.status !== 'loading',

@@ -7,11 +7,6 @@ import { restoreConversationTask } from '../conversationTaskVersions';
 import { storeConversationA2UILayout } from '../conversationA2UIArchive';
 import { frame } from '../testSupport/a2uiLocalFormFixtures';
 
-jest.mock('@react-native-community/slider', () => {
-  const { View } = jest.requireActual('react-native');
-  return { __esModule: true, default: View };
-});
-
 const answer = '시간을 나누면 읽을 부분을 정하기 쉬워요.';
 const input = {
   request: '가상 독서 계획을 한눈에 정리해 줘.',
@@ -94,14 +89,35 @@ test('a model-composed range displays alongside another local control and retire
     max: 60,
     now: 10,
   });
-  await fireEvent(control(), 'valueChange', 30);
+  await fireEvent(control(), 'rangeChange', { nativeEvent: { position: 30 } });
   expect(control()).toHaveProp('accessibilityValue', {
     min: 10,
     max: 60,
     now: 30,
   });
-  await fireEvent(control(), 'valueChange', Infinity);
-  await fireEvent(control(), 'valueChange', 99);
+  expect(control()).toHaveProp('step', 10);
+  expect(control().props.releaseOnly).toBeUndefined();
+  expect(control().props.onSeekComplete).toBeUndefined();
+  await fireEvent(control(), 'accessibilityAction', {
+    nativeEvent: { actionName: 'increment' },
+  });
+  expect(control()).toHaveProp('accessibilityValue', {
+    min: 10,
+    max: 60,
+    now: 40,
+  });
+  await fireEvent(control(), 'accessibilityAction', {
+    nativeEvent: { actionName: 'decrement' },
+  });
+  expect(control()).toHaveProp('accessibilityValue', {
+    min: 10,
+    max: 60,
+    now: 30,
+  });
+  await fireEvent(control(), 'rangeChange', {
+    nativeEvent: { position: Infinity },
+  });
+  await fireEvent(control(), 'rangeChange', { nativeEvent: { position: 99 } });
   expect(control()).toHaveProp('accessibilityValue', {
     min: 10,
     max: 60,
@@ -109,20 +125,20 @@ test('a model-composed range displays alongside another local control and retire
   });
   expect(screen.getByLabelText('준비됨')).toHaveProp('value', false);
   expect(root && storeConversationA2UILayout(root, answer)).toBeUndefined();
-  const late: unknown = control().props.onValueChange;
+  const late: unknown = control().props.onRangeChange;
   if (typeof late !== 'function')
     throw new Error('Fixture must retain the previous native callback');
   await act(() => {
     active = false;
     notify?.();
-    late(40);
+    late({ nativeEvent: { position: 40 } });
   });
   expect(screen.queryByRole('adjustable')).toBeNull();
   expect(screen.getByText(answer)).toBeVisible();
   await act(() => {
     active = true;
     notify?.();
-    late(50);
+    late({ nativeEvent: { position: 50 } });
   });
   expect(control()).toHaveProp('accessibilityValue', {
     min: 10,

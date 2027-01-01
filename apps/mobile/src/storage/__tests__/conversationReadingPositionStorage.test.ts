@@ -66,15 +66,16 @@ test('protected anchor roundtrips through a new adapter without storing transcri
     f.close();
   }
 });
-test('hidden, undone, deleted targets and stale versions cannot restore the old anchor', async () => {
+test('deleted targets and stale versions cannot restore the old anchor', async () => {
   const f = await fixture();
   try {
     await f.storage.read('session', current);
     await f.storage.write('session', 0, position, current);
-    await f.artifacts.hideSession('session', 0);
-    await f.storage.write('session', 0, position, current);
-    expect(await f.storage.read('session', current)).toBeNull();
-    await f.artifacts.undoHiddenSession('session', 1);
+    // Simulate a newer revision while the old reading lease remains held.
+    await f.database.execute(
+      'UPDATE conversation_artifact_sessions SET version = 2 WHERE id = ?',
+      ['session'],
+    );
     expect(await f.storage.read('session', current)).toEqual({
       version: 2,
       position: null,
@@ -92,6 +93,8 @@ test('hidden, undone, deleted targets and stale versions cannot restore the old 
       version: 2,
       position: null,
     });
+    await f.artifacts.removeOwnedSession('session', 2);
+    expect(await f.storage.read('session', current)).toBeNull();
   } finally {
     f.close();
   }

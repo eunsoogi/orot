@@ -4,14 +4,14 @@ import { join } from 'node:path';
 import {
   addMealPhotos,
   insertMeal,
-  markMealDeleted,
+  deleteMealRows,
   readMeal,
   runMigrations,
   type SqlDatabase,
 } from '../src';
 import { numberedHash, openVersion22MealDatabase } from './mealPhotoLimitFixture';
 import { openSqliteTestDatabase } from './sqliteTestDatabase';
-import { createdAt, hash, mealWith, photo } from './mealStorageSupport';
+import { hash, mealWith, photo } from './mealStorageSupport';
 
 const PHOTO_ROWS = 'SELECT rowid, * FROM meal_photos ORDER BY rowid';
 const MEAL_ROWS = 'SELECT * FROM meal_entries ORDER BY id';
@@ -239,7 +239,9 @@ it.each([6, 30, 100])('keeps %i photos of one meal in order after a restart', as
   try {
     await runMigrations(database);
     expect((await readMeal(database, 'many'))!.photos).toEqual(photos);
-    await markMealDeleted(database, 'many', createdAt);
+    await database.transaction(async (transaction) => {
+      await deleteMealRows(transaction, ['many']);
+    });
     expect(await readMeal(database, 'many')).toBeNull();
   } finally {
     close();

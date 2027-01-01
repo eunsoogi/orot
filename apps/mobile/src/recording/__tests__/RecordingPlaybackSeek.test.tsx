@@ -8,15 +8,6 @@ import type {
   RecordingPlaybackState,
 } from '../recordingTypes';
 
-jest.mock('@react-native-community/slider', () => {
-  const React = require('react');
-  return {
-    __esModule: true,
-    default: (props: object) =>
-      React.createElement(require('react-native').View, props),
-  };
-});
-
 test('one playback control and owned whole-source seek survive native clock updates without restarting', async () => {
   let publish: ((state: RecordingPlaybackState) => void) | undefined;
   let finish: ((range: RecordingPlaybackRange) => void) | undefined;
@@ -106,13 +97,17 @@ test('one playback control and owned whole-source seek survive native clock upda
       expect(thumb().props.value).toBe(5_000);
     }
     expect(native.seekPlayback).not.toHaveBeenCalled();
-    expect(thumb().props.commitOnRelease).toBe(true);
+    expect(thumb().props.commitOnRelease).toBeUndefined();
+    expect(thumb().props.releaseOnly).toBe(true);
+    expect(thumb().props.onSeekComplete).toEqual(expect.any(Function));
     expect(thumb().props.onSlidingStart).toBeUndefined();
     expect(thumb().props.onValueChange).toBeUndefined();
     expect(screen.getByTestId('recording-playback-position')).toHaveTextContent(
       '00:05',
     );
-    await fireEvent(thumb(), 'slidingComplete', 13_000);
+    await fireEvent(thumb(), 'seekComplete', {
+      nativeEvent: { position: 13_000 },
+    });
     expect(native.seekPlayback).toHaveBeenCalledWith(
       'synthetic-record',
       'exact-player',
@@ -137,14 +132,18 @@ test('one playback control and owned whole-source seek survive native clock upda
       ['synthetic-record', 'exact-player', 8_000],
     ]);
     // The native tap emits the same positive completion without a start event.
-    await fireEvent(thumb(), 'slidingComplete', 11_000);
+    await fireEvent(thumb(), 'seekComplete', {
+      nativeEvent: { position: 11_000 },
+    });
     expect(native.seekPlayback).toHaveBeenNthCalledWith(
       4,
       'synthetic-record',
       'exact-player',
       11_000,
     );
-    const staleComplete = thumb().props.onSlidingComplete;
+    const oldComplete = thumb().props.onSeekComplete;
+    const staleComplete = (position: number) =>
+      oldComplete({ nativeEvent: { position } });
     await fireEvent.press(screen.getByTestId('recording-playback-stop'));
     expect(native.stopPlayback).toHaveBeenCalledTimes(1);
     staleComplete(29_000);

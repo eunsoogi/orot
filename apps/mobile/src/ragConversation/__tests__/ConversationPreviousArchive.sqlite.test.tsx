@@ -44,7 +44,7 @@ const route = Object.assign(() => true, {
 });
 
 test.each([
-  'hide',
+  'owned delete',
   'delete',
   'clear',
   'guarded delete',
@@ -218,8 +218,8 @@ test.each([
             [original.id],
           );
         if (action === 'revoke and recover') protect(false);
-        if (action === 'hide' || action === 'absent opening')
-          await storage.hideSession(original.id, original.version);
+        if (action === 'owned delete' || action === 'absent opening')
+          await storage.removeOwnedSession(original.id, original.version);
         if (action === 'delete') await storage.deleteSession(original.id);
         if (action === 'clear') {
           await createRecordRepository(database).deleteAllLocalData();

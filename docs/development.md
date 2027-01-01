@@ -252,7 +252,7 @@ node scripts/ci/ios-test-results.mjs duo build/ios-duo-launch.xcresult build/ios
 node scripts/ci/ios-test-simulator.mjs cleanup duo build/ios-duo-owner.json
 ```
 
-새 Duo Simulator는 접힌 상태로 켜지고, iOS 27.1 런타임은 XCUITest에서 접힘 각도를 읽거나 바꾸는 기능을 지원하지 않습니다. 펼친 화면이 필요한 `OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnDuoAcrossRotation`은 기본 Duo 인벤토리에 넣지 않고 단일 수락 진단으로 선택합니다. XCTest의 방향 지정은 무시되고 앱이 요청하는 회전도 UIKit이 거부하므로, 준비한 소유 Duo를 Device Hub의 Open으로 펼친 뒤 실행하고, 로그에 `OROT_DUO_ROTATE portrait` 또는 `OROT_DUO_ROTATE landscape`가 나오면 3분 안에 Rotate Right로 그 방향이 될 때까지 돌리세요. 이 사례는 녹음 상세와 식단 선택의 삭제가 동작 수·되돌리기·회전에도 같은 자리에 남는지 확인하며, 실제 앱 창의 짧은 변이 650pt보다 작으면 건너뛰지 않고 실패합니다.
+새 Duo Simulator는 접힌 상태로 켜지고, iOS 27.1 런타임은 XCUITest에서 접힘 각도를 읽거나 바꾸는 기능을 지원하지 않습니다. 펼친 화면이 필요한 `OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnDuoAcrossRotation`은 기본 Duo 인벤토리에 넣지 않고 단일 수락 진단으로 선택합니다. XCTest의 방향 지정은 무시되고 앱이 요청하는 회전도 UIKit이 거부하므로, 준비한 소유 Duo를 Device Hub의 Open으로 펼친 뒤 실행하고, 로그에 `OROT_DUO_ROTATE portrait` 또는 `OROT_DUO_ROTATE landscape`가 나오면 3분 안에 Rotate Right로 그 방향이 될 때까지 돌리세요. 이 사례는 녹음 상세와 식단 선택의 삭제가 동작 수·회전에도 같은 자리에 남는지 확인하며, 실제 앱 창의 짧은 변이 650pt보다 작으면 건너뛰지 않고 실패합니다.
 
 한눈에 요약의 카드 끌기를 두 열에서 확인하는 `OrotUITests/OverviewWidgetDragUITests/testWidgetDragsFollowColumnsOnOpenDuo`도 같은 이유로 단일 수락 진단으로만 선택합니다. 소유 Duo를 Device Hub의 Open으로 펼친 뒤 실행하고, 로그에 `OROT_DUO_ROTATE portrait` 또는 `OROT_DUO_ROTATE landscape`가 한 번 나오면 150초 안에 Rotate Right로 그 방향이 될 때까지 돌리세요. 이 사례도 앱 창의 짧은 변이 650pt보다 작으면 건너뛰지 않고 실패합니다.
 
@@ -392,7 +392,7 @@ Core의 `state-persistence`는 명시적인 fresh-install 단계에서 실제 SQ
 
 CI의 공개 E2E 실행은 `main`에서 사람이 시작하는 Full workflow입니다. PR, push, 다른 브랜치의 수동 dispatch는 Mac E2E 실행을 시작하지 않습니다. 단일 사례의 개발 확인은 로컬 명령으로 수행하며, 수동 Full과 집중 결과는 release 증거로 사용할 수 없습니다.
 
-Full E2E의 현재 계획은 28개 cohort에 339개의 고유 XCTest 사례를 각각 한 번씩 배정합니다. 두 Keychain authentication 사례는 별도 suite와 receipt로 기록합니다. 세 문서 가져오기 여정은 여러 profile에서 사용되더라도 전체 계획에서는 한 번만 배정합니다. 정확한 현재 identifier와 cohort 분배는 [iOS 실행 계획](../scripts/ci/ios-test-execution-plan.mjs)과 [inventory](../scripts/ci/ios-test-inventory.mjs)에 있습니다. PR과 main push는 Mac E2E runner를 시작하지 않으며, E2E 실행은 release 증거로 쓰지 않습니다. release 조건은 [release 검증 안내](releasing.md#integration-test-evidence)에 있습니다.
+Full E2E의 현재 계획은 27개 cohort에 333개의 고유 XCTest 사례를 각각 한 번씩 배정합니다. 두 Keychain authentication 사례는 별도 suite와 receipt로 기록합니다. 세 문서 가져오기 여정은 여러 profile에서 사용되더라도 전체 계획에서는 한 번만 배정합니다. 정확한 현재 identifier와 cohort 분배는 [iOS 실행 계획](../scripts/ci/ios-test-execution-plan.mjs)과 [inventory](../scripts/ci/ios-test-inventory.mjs)에 있습니다. PR과 main push는 Mac E2E runner를 시작하지 않으며, E2E 실행은 release 증거로 쓰지 않습니다. release 조건은 [release 검증 안내](releasing.md#integration-test-evidence)에 있습니다.
 
 실제 실행·초기화 driver는 Apple 도구를 호출하기 전에 새 `simctl list -j` 응답의 runtime과 기기 정보를 함께 확인합니다. Simulator를 변경하지 않는 cohort 조정기는 소유권 계약만 확인하며 같은 상태 조회를 중복 실행하지 않습니다. fixture의 초기화·삭제 전 검증 결과를 다음 변경까지 캐시하지 않습니다. Simulator 명령은 시작·종료 시점과 소요 시간·종료 상태를 stderr에 남기며, stdout을 사용하는 기존 호출 결과와 분리합니다. UI 위치는 같은 판정이나 제스처 준비 안에서 한 번 읽고, 다음 판정이나 제스처 뒤에는 다시 관측합니다. 이 변경의 실제 시간 절감 여부는 동일한 검증 범위의 실행 자료로 판단합니다.
 

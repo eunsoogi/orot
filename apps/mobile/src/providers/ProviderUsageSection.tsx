@@ -1,3 +1,4 @@
+import { ProviderSpendUnavailable } from './ProviderMonthlySpendLimit';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { appLocaleTag, formatDateTime, formatNumber, t } from '../i18n';
@@ -74,8 +75,8 @@ function usageValue(row: UsageMeter) {
 }
 
 /** No credential lookup or network call lives in this connected-account panel.
- * Until an authorized usage capability exists, official dashboards are the
- * only way to see the provider's values. */
+ * Provider-reported monetary fields are supplied by the authorized reporting
+ * panel or explicitly marked unavailable, never inferred from links. */
 export function ProviderUsageSection({
   provider,
   currentOwner,
@@ -168,7 +169,9 @@ export function ProviderUsageSection({
             </View>
           );
         })}
-        {reportedUsage}
+        {provider === 'chatgpt'
+          ? reportedUsage
+          : (reportedUsage ?? <ProviderSpendUnavailable />)}
         {/* Group dashboard links with zero extra gap so adjacent 44pt targets keep
             consistent vertical rhythm without shrinking touch targets. */}
         <View style={styles.links} testID="provider-usage-links">

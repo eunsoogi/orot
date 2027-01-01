@@ -37,7 +37,7 @@ const providerDestinations = [
 afterEach(() => jest.restoreAllMocks());
 
 test.each(providerDestinations)(
-  'connected %s detail shows official usage and credit routes without assuming data access',
+  'connected %s detail shows unavailable spend and monthly cap in place and preserves existing usage and credit routes',
   async (id, usage, credits) => {
     const descriptor = apiKeyProviderDescriptor(id);
     const adapter =
@@ -71,6 +71,13 @@ test.each(providerDestinations)(
       );
       expected.push(['https://aistudio.google.com/billing']);
     }
+    expect(
+      screen.queryByRole('link', { name: '월간 지출 한도 확인' }),
+    ).toBeNull();
+    expect(screen.getByText('월간 지출 한도')).toBeVisible();
+    expect(
+      screen.getByText('현재 연결로 월간 지출 한도를 조회할 수 없어요.'),
+    ).toBeVisible();
     expect(open.mock.calls).toEqual(expected);
     expect(localStatus).toHaveBeenCalledTimes(1);
   },
@@ -157,6 +164,9 @@ test('the actual ChatGPT account route keeps both unknown windows and retires th
   await fireEvent.press(screen.getByTestId('provider-usage-official'));
   expect(open.mock.calls).toEqual([['https://chatgpt.com/settings/usage']]);
   expect(screen.queryByTestId('provider-usage-official-credits')).toBeNull();
+  expect(
+    screen.queryByRole('link', { name: '월간 지출 한도 확인' }),
+  ).toBeNull();
 
   await view.rerender(route(signedOutServices));
   expect(await screen.findByTestId('chatgpt-account-action')).toBeVisible();

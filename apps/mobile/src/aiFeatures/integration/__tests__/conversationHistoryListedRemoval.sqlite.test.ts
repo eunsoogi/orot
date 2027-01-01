@@ -8,7 +8,7 @@ import { seed, sessionsFor } from '../testSupport/listedHistoryFixture';
 
 jest.setTimeout(120_000);
 
-test('deleting an unopened row hides its saved conversation, and Undo lists it again without reading it', async () => {
+test('deleting an unopened row removes its saved conversation without reading it', async () => {
   await withMigratedDatabase(async ({ database }) => {
     const storage = await seed(database, 3);
     const store = sessionsFor(storage);
@@ -23,19 +23,8 @@ test('deleting an unopened row hides its saved conversation, and Undo lists it a
     expect(
       (await storage.listSessions()).items.map(item => item.id),
     ).not.toContain('saved-0000');
-    store.undoRemove();
-    for (
-      let attempt = 0;
-      attempt < 50 &&
-      !(await storage.listSessions()).items.some(
-        item => item.id === 'saved-0000',
-      );
-      attempt++
-    )
-      await new Promise(resolve => setTimeout(resolve, 10));
-    expect((await storage.listSessions()).items.map(item => item.id)).toContain(
-      'saved-0000',
-    );
+    expect(await storage.activeSessionVersion('saved-0000')).toBeNull();
+    expect((await storage.listSessions()).items).toHaveLength(2);
     store.dispose();
   });
 });

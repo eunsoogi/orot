@@ -377,6 +377,8 @@
 		4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001008 /* MealPhotoModule.swift */; };
 		4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001009 /* MealPhotoModule.m */; };
 		6FD20A460001000000000001 /* DietPartyWheelManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 6FD20A460001000000000002 /* DietPartyWheelManager.m */; };
+		A4E9D6F13B424E64BE2A5B01 /* AppSliderViewManager.mm in Sources */ = {isa = PBXBuildFile; fileRef = A4E9D6F13B424E64BE2A5B02 /* AppSliderViewManager.mm */; };
+		A4E9D6F13B424E64BE2A5B03 /* RecordingSeekRecognizer.mm in Sources */ = {isa = PBXBuildFile; fileRef = A4E9D6F13B424E64BE2A5B04 /* RecordingSeekRecognizer.mm */; };
 		5E1A9C000000000000000001 /* MealMenuRecognitionPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1A9C000000000000001001 /* MealMenuRecognitionPhotoModule.swift */; };
 		5E1A9C000000000000000002 /* MealMenuRecognitionPhotoModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E1A9C000000000000001002 /* MealMenuRecognitionPhotoModule.m */; };
 		4D3A1F00000000000000000A /* MealPhotoImporterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F00000000000000100A /* MealPhotoImporterTests.swift */; };
@@ -640,7 +642,7 @@
 		F24E00000000000000000006 /* LocalE5URLSessionDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = F24E00000000000000000016 /* LocalE5URLSessionDownloader.swift */; };
 		F24E00000000000000000007 /* LocalE5ProcessMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F24E00000000000000000017 /* LocalE5ProcessMetrics.swift */; };
 		F24E00000000000000000008 /* LocalE5SentencePieceTokenizer.mm in Sources */ = {isa = PBXBuildFile; fileRef = F24E00000000000000000018 /* LocalE5SentencePieceTokenizer.mm */; settings = {COMPILER_FLAGS = "-fcxx-modules"; }; };
-		F24E00000000000000000009 /* onnxruntime in Frameworks */ = {isa = PBXBuildFile; productRef = F24E00000000000000000021 /* onnxruntime */; };
+		F24E00000000000000000009 /* IMGLYONNXRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = F24E00000000000000000021 /* IMGLYONNXRuntime */; };
 		F24E0000000000000000000A /* swift-package-support-sentencepiece in Frameworks */ = {isa = PBXBuildFile; productRef = F24E00000000000000000022 /* swift-package-support-sentencepiece */; };
 		F5C1F537290F12893BBE97E9 /* TestFixtureState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAE6F89196C20B76EB9AEC58 /* TestFixtureState.swift */; };
 		F7534DE9B1E4004AF1E0777B /* RecordingFixtureUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C06E28A09D80D57AFD9F39 /* RecordingFixtureUITestConditions.swift */; };
@@ -1100,6 +1102,8 @@
 		4D3A1F000000000000001008 /* MealPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoModule.swift; path = OrotMobile/MealPhotoModule.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001009 /* MealPhotoModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MealPhotoModule.m; path = OrotMobile/MealPhotoModule.m; sourceTree = "<group>"; };
 		6FD20A460001000000000002 /* DietPartyWheelManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DietPartyWheelManager.m; path = OrotMobile/DietPartyWheelManager.m; sourceTree = "<group>"; };
+		A4E9D6F13B424E64BE2A5B02 /* AppSliderViewManager.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = AppSliderViewManager.mm; path = OrotMobile/AppSliderViewManager.mm; sourceTree = "<group>"; };
+		A4E9D6F13B424E64BE2A5B04 /* RecordingSeekRecognizer.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = RecordingSeekRecognizer.mm; path = OrotMobile/RecordingSeekRecognizer.mm; sourceTree = "<group>"; };
 		5E1A9C000000000000001001 /* MealMenuRecognitionPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealMenuRecognitionPhotoModule.swift; path = OrotMobile/MealMenuRecognitionPhotoModule.swift; sourceTree = "<group>"; };
 		5E1A9C000000000000001002 /* MealMenuRecognitionPhotoModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MealMenuRecognitionPhotoModule.m; path = OrotMobile/MealMenuRecognitionPhotoModule.m; sourceTree = "<group>"; };
 		4D3A1F00000000000000100A /* MealPhotoImporterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoImporterTests.swift; sourceTree = "<group>"; };
@@ -1394,7 +1398,7 @@
 				0C80B921A6F3F58F76C31292 /* libPods-OrotMobile.a in Frameworks */,
 				A63F00000000000000000003 /* OpenAIProvider in Frameworks */,
 				E16A00000000000000000001 /* HealthKit.framework in Frameworks */,
-				F24E00000000000000000009 /* onnxruntime in Frameworks */,
+				F24E00000000000000000009 /* IMGLYONNXRuntime in Frameworks */,
 				F24E0000000000000000000A /* swift-package-support-sentencepiece in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1665,6 +1669,8 @@
 				4D3A1F000000000000001008 /* MealPhotoModule.swift */,
 				4D3A1F000000000000001009 /* MealPhotoModule.m */,
 				6FD20A460001000000000002 /* DietPartyWheelManager.m */,
+				A4E9D6F13B424E64BE2A5B02 /* AppSliderViewManager.mm */,
+				A4E9D6F13B424E64BE2A5B04 /* RecordingSeekRecognizer.mm */,
 				5E1A9C000000000000001001 /* MealMenuRecognitionPhotoModule.swift */,
 				5E1A9C000000000000001002 /* MealMenuRecognitionPhotoModule.m */,
 				A9C7D2E48F5B4178BA2C0005 /* MedicalDocumentFileStoreFailure.swift */,
@@ -2227,7 +2233,7 @@
 			name = OrotMobile;
 			packageProductDependencies = (
 				D63F00000000000000000001 /* OpenAIProvider */,
-				F24E00000000000000000021 /* onnxruntime */,
+				F24E00000000000000000021 /* IMGLYONNXRuntime */,
 				F24E00000000000000000022 /* swift-package-support-sentencepiece */,
 			);
 			productName = Orot;
@@ -2303,7 +2309,7 @@
 			mainGroup = 83CBB9F61A601CBA00E9B192;
 			packageReferences = (
 				C63F00000000000000000001 /* XCLocalSwiftPackageReference "provider-openai" */,
-				F24E00000000000000000031 /* XCLocalSwiftPackageReference "onnxruntime-swift-package-manager" */,
+				F24E00000000000000000031 /* XCRemoteSwiftPackageReference "IMGLYONNXRuntime-swift" */,
 				F24E00000000000000000032 /* XCRemoteSwiftPackageReference "swift-package-support-sentencepiece" */,
 			);
 			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
@@ -2809,6 +2815,8 @@
 				4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */,
 				4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */,
 				6FD20A460001000000000001 /* DietPartyWheelManager.m in Sources */,
+				A4E9D6F13B424E64BE2A5B01 /* AppSliderViewManager.mm in Sources */,
+				A4E9D6F13B424E64BE2A5B03 /* RecordingSeekRecognizer.mm in Sources */,
 				5E1A9C000000000000000001 /* MealMenuRecognitionPhotoModule.swift in Sources */,
 				5E1A9C000000000000000002 /* MealMenuRecognitionPhotoModule.m in Sources */,
 				A9C7D2E48F5B4178BA2C0004 /* MedicalDocumentFileStoreFailure.swift in Sources */,
@@ -3571,13 +3579,17 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = "../../../packages/provider-openai";
 		};
-		F24E00000000000000000031 /* XCLocalSwiftPackageReference "onnxruntime-swift-package-manager" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = "../../../vendor/onnxruntime-swift-package-manager";
-		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		F24E00000000000000000031 /* XCRemoteSwiftPackageReference "IMGLYONNXRuntime-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/imgly/IMGLYONNXRuntime-swift.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.0.0;
+			};
+		};
 		F24E00000000000000000032 /* XCRemoteSwiftPackageReference "swift-package-support-sentencepiece" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/liuliu/swift-package-support-sentencepiece.git";
@@ -3594,10 +3606,10 @@
 			package = C63F00000000000000000001 /* XCLocalSwiftPackageReference "provider-openai" */;
 			productName = OpenAIProvider;
 		};
-		F24E00000000000000000021 /* onnxruntime */ = {
+		F24E00000000000000000021 /* IMGLYONNXRuntime */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = F24E00000000000000000031 /* XCLocalSwiftPackageReference "onnxruntime-swift-package-manager" */;
-			productName = onnxruntime;
+			package = F24E00000000000000000031 /* XCRemoteSwiftPackageReference "IMGLYONNXRuntime-swift" */;
+			productName = IMGLYONNXRuntime;
 		};
 		F24E00000000000000000022 /* swift-package-support-sentencepiece */ = {
 			isa = XCSwiftPackageProductDependency;

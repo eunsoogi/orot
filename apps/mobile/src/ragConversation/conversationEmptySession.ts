@@ -22,7 +22,7 @@ export function createEmptyConversation(id: number): ConversationSession {
 export function initialConversationSnapshot(
   session: ConversationSession,
 ): ConversationSnapshot {
-  return { activeId: session.id, sessions: [session], deleted: null };
+  return { activeId: session.id, sessions: [session] };
 }
 
 /** Withhold cached private content until a deletion's durable outcome is known. */
