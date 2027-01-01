@@ -7,6 +7,7 @@ import {
   changeFields,
   readProposedChange,
 } from '../conversationTools/changeDeclaration';
+import { maxConversationChanges } from '../memory/conversationChangeLimit';
 import {
   proposedConversationChange,
   type ProposedConversationChange,
@@ -21,7 +22,6 @@ type Task = TaskResponderContract<GroundedRagAnswer>;
 // identity on top of whichever task it extends.
 const suffix = '-changes';
 const field = 'changes';
-const maxChanges = 8;
 // Fields of earlier versions that kept one narrow kind of statement.
 const replaced = [
   'rememberCurrentStatement',
@@ -38,7 +38,7 @@ export const changesGuidance =
 
 const changesSchema: JsonObject = {
   type: 'array',
-  maxItems: maxChanges,
+  maxItems: maxConversationChanges,
   items: changeFields,
 };
 
@@ -111,7 +111,7 @@ export function withConversationChanges(task: Task): Task {
         return validated;
       // A malformed entry never makes a good answer invalid.
       const changes = proposed
-        .slice(0, maxChanges)
+        .slice(0, maxConversationChanges)
         .flatMap(entry => proposal(entry, input) ?? []);
       return changes.length
         ? { ...validated, value: { ...validated.value, changes } }

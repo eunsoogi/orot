@@ -101,6 +101,15 @@ test.each([
       const amount = '네 숟가락 먹어요.';
       await tell(amount, savedWords(amount, '숟가락 먹어요.'));
       expect(await notes()).toContain(amount);
+      const diabetes = '당뇨가 있어요.';
+      const noLonger = '당뇨병은 다 나았어요.';
+      await tell(diabetes, savedWords(diabetes));
+      await tell(noLonger, forget(diabetes));
+      expect(await notes()).toEqual(
+        expect.arrayContaining([diabetes, noLonger]),
+      );
+      expect(f.lines().at(-1)).toContain('기억에 저장했어요');
+      expect(f.lines().at(-1)).not.toContain('어느 것인지');
       expect(f.alert).not.toHaveBeenCalled();
     } finally {
       await f.close();

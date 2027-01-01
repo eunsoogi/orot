@@ -20,6 +20,8 @@ export const conversationChangesKo = {
     '문서는 대화에서 지우거나 고칠 수 없어요',
   'conversationChange.reason.health':
     'Apple 건강에서 온 데이터는 건강 앱에서 고칠 수 있어요',
+  'conversationChange.limit':
+    '한 번에 {count}개까지 바꿀 수 있어요. 남은 것이 있으면 다시 말해 주세요.',
   'conversationChange.undone': '실행 취소했어요',
   'conversationChange.undoFailed': '실행 취소하지 못했어요',
   'conversationChange.open': '보기',

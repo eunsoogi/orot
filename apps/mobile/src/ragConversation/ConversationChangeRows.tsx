@@ -20,6 +20,7 @@ import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { maxConversationChanges } from '../memory/conversationChangeLimit';
 import type { ConversationChange } from '../storage/conversationChangeLines';
 import { useShownChanges } from './ConversationChangesProvider';
 
@@ -32,6 +33,8 @@ const undoneTooLate = (change: ConversationChange) =>
   change.undoFailed && !change.undoable;
 
 function changeWords(change: ConversationChange) {
+  if (change.limitReached)
+    return t('conversationChange.limit', { count: maxConversationChanges });
   if (change.state === 'undone') return t('conversationChange.undone');
   if (undoneTooLate(change)) return t('conversationChange.undoFailed');
   if (change.reason) return t(`conversationChange.reason.${change.reason}`);

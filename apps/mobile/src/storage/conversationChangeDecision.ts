@@ -1,0 +1,43 @@
+import type { SqlExecutor } from '@orot/storage';
+import {
+  explicitlyAsksToEdit,
+  pointsBack,
+} from '../memory/conversationChangeRequest';
+import type { ProposedConversationChange } from '../memory/conversationChangeText';
+import { namesSomething } from '../memory/statementNames';
+import { admitConversationChange } from './conversationChangeAdmission';
+import type { ConversationChangeSource } from './conversationChangeSources';
+
+/** An unresolved change request stays a refusal. An unresolved statement can
+ * be kept in the person's own words without changing the older fact. */
+export async function decideConversationChange(
+  tx: SqlExecutor,
+  source: ConversationChangeSource,
+  change: ProposedConversationChange,
+  automaticAllowed: boolean,
+  verifiedFact?: string,
+): ReturnType<typeof admitConversationChange> {
+  const admitted = await admitConversationChange(
+    tx,
+    source,
+    change,
+    automaticAllowed,
+    verifiedFact,
+  );
+  const { question } = source;
+  if (
+    admitted.status !== 'refused' ||
+    change.action === 'save' ||
+    explicitlyAsksToEdit(question) ||
+    (pointsBack(question) && !namesSomething(question))
+  )
+    return admitted;
+  if (!automaticAllowed) return { status: 'nothing' };
+  const original = await admitConversationChange(
+    tx,
+    source,
+    { item: 'memory', action: 'save', from: question.trim() },
+    automaticAllowed,
+  );
+  return original.status === 'refused' ? { status: 'nothing' } : original;
+}

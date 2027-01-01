@@ -56,7 +56,6 @@ test.each([
     '혈압약',
   ],
   ['another thing altogether', colitis, '비염 기억 다 지워 줘.', '대장염'],
-  ['another thing that ended', colitis, '비염은 다 나았어요.', '대장염'],
 ])(
   'a request about %s removes nothing, also when the item was just shown',
   async (_, own, message, target) => {
@@ -68,6 +67,14 @@ test.each([
     expect(await f.memories()).toEqual([own]);
   },
 );
+
+test('an unrelated fact that ended is saved without removing the shown item', async () => {
+  await tell(colitis);
+  const statement = '비염은 다 나았어요.';
+  const said = await f.say(statement, [forget('대장염')], { read: [colitis] });
+  expect(row(said)).toEqual(['save done']);
+  expect(await f.memories()).toEqual([colitis, statement].sort());
+});
 
 test.each([
   ['저는 암이 있었어요.', '암 기억은 지워 줘.', '암'],

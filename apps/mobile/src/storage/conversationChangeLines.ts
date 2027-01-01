@@ -5,6 +5,7 @@ import {
   undoTimeOver,
 } from './conversationChangeExpiry';
 import { cleanUpConversationMealPhotos } from './conversationMealPhotoCleanup';
+import { changeLimitLineKind } from './conversationChangeLimitLine';
 import { removedMeals } from './conversationChangeMeals';
 import {
   publishChangedRecord,
@@ -27,6 +28,7 @@ export type ConversationChange = {
   readonly action: 'save' | 'change' | 'forget';
   readonly state: 'done' | 'failed' | 'undone';
   readonly undoable: boolean;
+  readonly limitReached?: true;
   /** The last undo failed. When the change is no longer undoable, the undo came
    * too late, and the line says only that. */
   readonly undoFailed: boolean;
@@ -133,6 +135,9 @@ export async function readConversationChanges(
       action: row.action as ConversationChange['action'],
       state: row.state as ConversationChange['state'],
       undoable,
+      ...(row.item_kind === changeLimitLineKind && {
+        limitReached: true as const,
+      }),
       undoFailed: tooLate || (undoable && row.undo_failed === failedForNow),
       ...(over && { expired: true as const }),
       ...(reason && { reason }),

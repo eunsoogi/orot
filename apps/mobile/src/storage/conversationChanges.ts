@@ -1,8 +1,10 @@
+import { maxConversationChanges } from '../memory/conversationChangeLimit';
 import { verifiedStatementFacts } from '../memory/statementFacts';
 import type { SqlDatabase, SqlExecutor, SqlTransaction } from '@orot/storage';
 import { asksToRemember } from '../manualHistory/asksToRemember';
 import type { ProposedConversationChange } from '../memory/conversationChangeText';
-import { admitConversationChange } from './conversationChangeAdmission';
+import { decideConversationChange } from './conversationChangeDecision';
+import { writeChangeLimitLine } from './conversationChangeLimitLine';
 import {
   withAskedKind,
   withAskedStatement,
@@ -31,8 +33,6 @@ import {
 } from './conversationItemWrites';
 import { readsConversationMemorySwitch } from './conversationMemorySwitch';
 
-const maxChanges = 8;
-
 /** The start of the app creates these tables. A database that was opened without
  * it gets them here, once. */
 async function requireTables(database: SqlDatabase) {
@@ -56,24 +56,21 @@ export async function applyConversationChanges(
   proposed: readonly ProposedConversationChange[],
 ): Promise<readonly ConversationChangeResult[]> {
   await requireTables(database);
-  // Each finished answer is also a moment to remove what is over seven days old.
   await expireConversationChanges(database);
   const asked = asksToRemember(source.question);
   const changes = (
     asked
       ? withAskedStatement(source.question, proposed)
       : withAskedKind(source.question, proposed)
-  ).slice(0, maxChanges);
+  ).slice(0, maxConversationChanges);
   if (!changes.length) return [];
   const first = await nextPosition(database, source.requestId);
-  // An answer is stored once, and a repeated call must not save again. A voice
-  // call adds its changes one after the other.
+  // One answer is stored once; calls add each tool result in turn.
   if (first && !source.call) return [];
   const verified = verifiedStatementFacts(source.question, changes, asked);
   const results: ConversationChangeResult[] = [];
   const removed: string[] = [];
   const kinds = new Set<string>();
-  // A message that only points at an item means one item.
   let pointed = false;
   for (const [index, change] of changes.entries()) {
     const line = {
@@ -88,6 +85,12 @@ export async function applyConversationChanges(
       let done: Awaited<ReturnType<typeof carryOut>> | undefined;
       await database.transaction(async tx => {
         done = await carryOut(tx, line);
+        if (
+          done.result === 'done' &&
+          index + 1 === maxConversationChanges &&
+          results.every(result => result === 'done')
+        )
+          await writeChangeLimitLine(tx, source, line.position + 1);
       });
       results.push(done!.result);
       if (done!.removed) removed.push(done!.removed.id);
@@ -147,7 +150,7 @@ async function carryOut(
   if (change.fixed) return { result: 'nothing' };
   const automaticAllowed =
     asked || (await readsConversationMemorySwitch(tx)) === 'on';
-  const admitted = await admitConversationChange(
+  const admitted = await decideConversationChange(
     tx,
     source,
     change,

@@ -145,6 +145,15 @@ export const asksForSomethingStored = (sentence: string) =>
 export const asksToEdit = (message: string) =>
   asksToFix(message) || sentences(message).some(({ own }) => asksToRemove(own));
 
+/** A past-tense account of a removal can settle a fact, but is not a request. */
+export const explicitlyAsksToEdit = (message: string) =>
+  asksToFix(message) ||
+  sentences(message).some(
+    ({ own }) =>
+      asksToRemove(own) &&
+      !/(?:했|됐|되었|졌|앴)(?:어(?:요)?|다|습니다)[.!。]*\s*$/u.test(own),
+  );
+
 /** Each request of a message, only with the words that say which item it means. */
 export const requestsIn = (message: string) =>
   sentences(message)
