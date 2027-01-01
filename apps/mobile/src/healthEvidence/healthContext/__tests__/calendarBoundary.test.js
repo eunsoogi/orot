@@ -9,7 +9,9 @@ jest.setTimeout(40_000);
 const root = path.resolve(__dirname, '../../../../../..');
 const harness = `
 const fs = require('fs');
-const ts = require(${JSON.stringify(require.resolve('typescript'))});
+const { API, ModuleKind } = require(${JSON.stringify(require.resolve('@typescript/native/sync'))});
+const { ScriptTarget } = require(${JSON.stringify(require.resolve('@typescript/native/ast'))});
+const compiler = new API();
 const Module = require('module');
 const original = Module.prototype.require;
 Module.prototype.require = function(name) {
@@ -19,9 +21,11 @@ Module.prototype.require = function(name) {
     ...original.call(this, ${JSON.stringify(path.join(root, 'packages/domain/src/localDate.ts'))}),
   };
 };
-require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText, filename);
-const {healthContextDays} = require(${JSON.stringify(path.join(root, 'apps/mobile/src/healthEvidence/healthContext/window.ts'))});
-process.stdout.write(JSON.stringify(healthContextDays(JSON.parse(process.argv[1]))));
+require.extensions['.ts'] = (module, filename) => module._compile(compiler.transpileModule(fs.readFileSync(filename, 'utf8'), {compilerOptions:{module:ModuleKind.CommonJS,target:ScriptTarget.ES2022}}).outputText, filename);
+try {
+  const {healthContextDays} = require(${JSON.stringify(path.join(root, 'apps/mobile/src/healthEvidence/healthContext/window.ts'))});
+  process.stdout.write(JSON.stringify(healthContextDays(JSON.parse(process.argv[1]))));
+} finally { compiler.close(); }
 `;
 
 function days(fromInclusive, toExclusive, timeZone) {

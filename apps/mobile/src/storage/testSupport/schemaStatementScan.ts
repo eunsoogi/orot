@@ -1,4 +1,9 @@
-import ts from 'typescript';
+import type * as types from '@typescript/native/ast';
+import {
+  ast as ts,
+  withNativeSource,
+  type NativeCompiler,
+} from '../../../test-support/nativeTypeScript';
 
 /** One `CREATE` statement found in source. `parts` is its text with every value
  * that the file does not spell out left as a gap between two parts. */
@@ -29,12 +34,12 @@ const normalized = (sql: string) =>
 
 /** Text of a string expression. Constants of the same file are filled in. */
 function text(
-  node: ts.Expression,
-  constants: ReadonlyMap<string, ts.Expression>,
+  node: types.Expression,
+  constants: ReadonlyMap<string, types.Expression>,
   depth = 0,
 ): string {
-  const read = (item: ts.Expression) => text(item, constants, depth);
-  if (ts.isStringLiteralLike(node)) return node.text;
+  const read = (item: types.Expression) => text(item, constants, depth);
+  if (ts.isStringLiteralLikeNode(node)) return node.text;
   if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node))
     return read(node.expression);
   if (ts.isTemplateExpression(node))
@@ -53,18 +58,25 @@ function text(
   return value && depth < 4 ? text(value, constants, depth + 1) : GAP;
 }
 
-const isText = (node: ts.Node): node is ts.Expression =>
-  ts.isStringLiteralLike(node) ||
+const isText = (node: types.Node): node is types.Expression =>
+  ts.isStringLiteralLikeNode(node) ||
   ts.isTemplateExpression(node) ||
   (ts.isBinaryExpression(node) &&
     node.operatorToken.kind === ts.SyntaxKind.PlusToken);
 
 /** Every statement in this file that creates an object in the main schema.
  * TEMP objects belong to the connection and never change its version. */
-export function schemaStatements(path: string, source: string) {
+export function schemaStatements(
+  compiler: NativeCompiler,
+  path: string,
+  source: string,
+) {
   if (!/\bCREATE\b/iu.test(source)) return [];
-  const tree = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-  const constants = new Map<string, ts.Expression>();
+  return withNativeSource(compiler, path, source, scanSchema);
+}
+
+function scanSchema(tree: types.SourceFile) {
+  const constants = new Map<string, types.Expression>();
   for (const statement of tree.statements)
     if (
       ts.isVariableStatement(statement) &&
@@ -75,9 +87,9 @@ export function schemaStatements(path: string, source: string) {
         if (ts.isIdentifier(name) && initializer && isText(initializer))
           constants.set(name.text, initializer);
   const found: SchemaStatement[] = [];
-  const visit = (node: ts.Node): void => {
+  const visit = (node: types.Node): void => {
     if (!isText(node)) {
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
       return;
     }
     const sql = text(node, constants);
@@ -97,9 +109,9 @@ export function schemaStatements(path: string, source: string) {
       });
     });
     // A nested expression can hold its own statement, such as a mapped list.
-    ts.forEachChild(node, function nested(child) {
+    node.forEachChild(function nested(child) {
       if (ts.isFunctionLike(child)) visit(child);
-      else ts.forEachChild(child, nested);
+      else child.forEachChild(nested);
     });
   };
   visit(tree);

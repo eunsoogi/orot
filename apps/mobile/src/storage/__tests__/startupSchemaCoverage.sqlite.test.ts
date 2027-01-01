@@ -11,6 +11,7 @@ import {
   type InstalledObject,
 } from '../testSupport/schemaStatementScan';
 import { reviewedStatements } from '../testSupport/startupSchemaReview';
+import { createNativeCompiler } from '../../../test-support/nativeTypeScript';
 
 // The app's TS target is React Native; these narrow declarations describe Jest's host-only readback.
 declare const __dirname: string;
@@ -38,6 +39,8 @@ const productionFiles = (folder: string): string[] =>
     return /\.tsx?$/u.test(path) && !testFiles.test(entry.name) ? [path] : [];
   });
 
+const compiler = createNativeCompiler();
+afterAll(() => compiler.close());
 let installed: readonly InstalledObject[];
 beforeAll(() =>
   withMigratedDatabase(async connection => {
@@ -56,7 +59,7 @@ beforeAll(() =>
 
 /** Statements that startup is not shown to cover. */
 const uncovered = (path: string, source: string) =>
-  schemaStatements(path, source).filter(
+  schemaStatements(compiler, path, source).filter(
     statement =>
       !isIdentifiable(statement) || !installedBy(installed, statement),
   );
