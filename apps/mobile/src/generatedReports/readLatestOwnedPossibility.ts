@@ -46,7 +46,7 @@ export async function locateLatestOverviewPossibilitySession(
 
 export async function readLatestOwnedPossibility(
   database: SqlDatabase,
-  lease: Lease,
+  lease: Lease | undefined,
   signal: AbortSignal,
   admission: SelectedPossibilityAdmission,
   live?: OverviewPossibilityOriginalStamp,
@@ -69,6 +69,10 @@ export async function readLatestOwnedPossibility(
   const display = presentation === 'overview' && continuity !== undefined;
   // The global Overview winner needs its own retained display owner.
   const shouldFindNewest = newestOverview && display;
+  // A deleted active session supplies no lease. Only the existing global
+  // display read can select a remaining original, never a stamped action.
+  if (!lease && (!shouldFindNewest || live))
+    throw new Error('Report session owner is unavailable.');
   const proof =
     continuity && (display || admission.comparesOnEveryUse)
       ? holdOverviewPossibilityDisplayOwner(database, signal, {
@@ -81,7 +85,7 @@ export async function readLatestOwnedPossibility(
     const result: {
       value: Awaited<ReturnType<typeof selectConversationPossibilityOriginal>>;
       located: boolean;
-      owner: Lease;
+      owner: Lease | undefined;
     } = { value: null, located: false, owner: lease };
     await database.transaction(async tx => {
       if (!proof.current()) return;
@@ -100,7 +104,9 @@ export async function readLatestOwnedPossibility(
           // Saved reports none of which can be shown are a failure, not none.
           result.located = true;
           if (
-            found?.lease.id === lease.id &&
+            found &&
+            lease &&
+            found.lease.id === lease.id &&
             found.lease.version !== lease.version
           )
             throw new Error('Report session version changed.');
@@ -110,7 +116,7 @@ export async function readLatestOwnedPossibility(
           if (
             !found ||
             !live ||
-            found.lease.id !== lease.id ||
+            found.lease.id !== lease?.id ||
             (found.value.original.id === live.artifactId &&
               found.value.original.createdAt === live.createdAt)
           ) {
@@ -128,6 +134,7 @@ export async function readLatestOwnedPossibility(
           : (await selectPossibilityCandidates(tx, lease, presentation))[0];
       if (!proof.current()) return;
       if (!row) {
+        if (!lease) return; // The global search positively found no remaining candidate.
         // Absence is meaningful only while the exact session lease is readable.
         const owner = await tx.execute(
           `SELECT s.id FROM conversation_artifact_sessions s
@@ -142,6 +149,7 @@ export async function readLatestOwnedPossibility(
       result.located = true;
       if (typeof row.id !== 'string' || typeof row.created_at !== 'string')
         return;
+      if (!lease) throw new Error('Report session owner is unavailable.');
       result.value = await selectConversationPossibilityOriginal(
         tx,
         database,
@@ -164,7 +172,12 @@ export async function readLatestOwnedPossibility(
     const last = display ? first : await selected();
     if (!proof.renderCurrent()) throw new Error('Report owner was retired.');
     if (!first.located && !last.located) return null;
-    if (!last.value || !first.value || first.value.raw !== last.value.raw)
+    if (
+      !last.owner ||
+      !last.value ||
+      !first.value ||
+      first.value.raw !== last.value.raw
+    )
       throw new Error('The exact stored report could not be confirmed.');
     const report =
       last.value.result?.sections.length === 5
@@ -179,7 +192,7 @@ export async function readLatestOwnedPossibility(
       artifactId: last.value.original.id,
       createdAt: last.value.original.createdAt,
     };
-    const sameSession = last.owner.id === lease.id;
+    const sameSession = last.owner.id === lease?.id;
     if (sameSession) observeExactOriginal?.(last.value.raw, stamp);
     if (shouldFindNewest) newestOverview?.observeShown?.(last.owner, stamp);
     if (
