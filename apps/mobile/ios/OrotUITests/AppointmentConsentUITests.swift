@@ -34,7 +34,7 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
         guard ClassificationConsentUITestSupport.assertSettingsControls(app) else { return }
         tap(app, "provider-selection-confirm")
         ExternalConsentUITestConditions.approve(app)
-        ClassificationConsentUITestSupport.assertSavedSettingsChoice(app)
+        Self.assertSavedSettingsChoice(app)
         tap(app, "classification-close-settings")
         let expandedWidth = page.frame.width
         XCUIDevice.shared.orientation = .portrait
@@ -231,5 +231,20 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
             object: nil,
         )
         XCTAssertEqual(UITestConditions.wait(for: [changed], on: [element]), .completed)
+    }
+
+    /// Pending and saved choices share a selected row; only the completed consent leaves Back enabled.
+    @MainActor
+    static func assertSavedSettingsChoice(_ app: XCUIApplication) {
+        guard let (_, scroll) = ClassificationConsentUITestSupport.settingsScroll(app) else { return }
+        let rows = scroll.descendants(matching: .any).matching(identifier: "provider-option-0")
+        let model = rows.firstMatch
+        let pending = ["provider-selection-confirmation", "provider-selection-confirm", "inference-disclosure-sheet"].map { UITestConditions.element(app, $0) }
+        let close = UITestConditions.element(app, "classification-close-settings")
+        let saved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            rows.count == 1 && model.exists && model.isSelected && model.label.contains("GPT-6 Luna")
+                && pending.allSatisfy { !$0.exists } && close.exists && close.isEnabled
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [saved], on: [model, close] + pending), .completed)
     }
 }
