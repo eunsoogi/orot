@@ -1,4 +1,7 @@
 import type { SqlExecutor } from '@orot/storage';
+import { retireReviewedMemoryVectors } from './reviewedMemoryVectorRetirement';
+import { exactMemoryMarker } from './reviewedMemoryIdentity';
+export { exactMemoryMarker } from './reviewedMemoryIdentity';
 
 /** Record typed fences in the same transaction that removes source-linked memory.
  * The end of a write context marks the results over a health period (see
@@ -67,9 +70,6 @@ export async function writeAgentMemoryDeletionMarkers(
   return changed;
 }
 
-export const exactMemoryMarker =
-  "marker_table = 'saved_agent_memory' AND kind = 'reviewed_memory'";
-
 /** The source of this memory was removed. Its row stays for display only. */
 export const withdrawnMemoryMarker =
   "marker_table = 'withdrawn_agent_memory' AND kind = 'reviewed_memory'";
@@ -116,4 +116,18 @@ export async function writeExactAgentMemoryDeletion(
     "INSERT INTO typed_deletion_markers (marker_table, source_id, kind) VALUES ('saved_agent_memory', ?, 'reviewed_memory')",
     [id],
   );
+  await retireReviewedMemoryVectors(tx, [id]);
+}
+
+/** Standalone indexes may be installed before Memory or after its deletion.
+ * Reconcile existing typed markers once, within the index setup transaction. */
+export async function reconcileReviewedMemoryVectorMarkers(tx: SqlExecutor) {
+  const markers = await tx.execute(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name='typed_deletion_markers'",
+  );
+  if (!markers.rows.length) return;
+  const ids = (await exactAgentMemoryDeletionRevision(tx)).filter(
+    (id): id is string => typeof id === 'string',
+  );
+  await retireReviewedMemoryVectors(tx, ids);
 }
