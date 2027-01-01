@@ -47,5 +47,9 @@ export async function readSavedPossibilityDisplay(
         current?.() !== false && isCurrentLocalAgentMemoryDatabase(database),
     );
   }
-  return { analysis, revision: fingerprint(saved) };
+  return {
+    analysis,
+    revision: fingerprint(saved),
+    sourceChanged: status.sourceChanged,
+  };
 }

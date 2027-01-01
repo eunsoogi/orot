@@ -216,7 +216,7 @@ test('passes through the exact original bookmark and removes it when readiness i
   current = true;
   await fireEvent.press(action);
   expect(bookmark).toHaveBeenCalledTimes(1);
-  expect(bookmark).toHaveBeenCalledWith(isCurrent);
+  expect(bookmark).toHaveBeenCalledWith(isCurrent, expect.any(Function));
   current = false;
   await view.rerender(
     <NavigationMotionContext.Provider value>
