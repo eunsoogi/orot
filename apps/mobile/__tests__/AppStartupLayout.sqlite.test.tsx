@@ -9,6 +9,8 @@ import {
   eatToday,
   forgetAll,
   recordEveryMetric,
+  startupMealClock,
+  startupMealFixture,
 } from '../test-support/startupRecords';
 import {
   displays,
@@ -118,17 +120,18 @@ test.each(cases)(
     const meals = jest.spyOn(openLocalDietRepository(), 'loadDay');
     if (fails) meals.mockImplementation(mockFailed);
     const restore = mockDisplay(display);
+    const clock = startupMealClock();
     const app = await startupArchive({
       widgets: overviewWidgetChoices,
       visits: state === 'empty' ? [] : [appointment],
       chartsFail: state === 'chart error',
       prepare: async database => {
         if (state === 'empty') return forgetAll(database);
-        await eatToday(database);
-        await recordEveryMetric(database);
+        await eatToday(database, startupMealFixture(clock));
+        await recordEveryMetric(database, clock);
       },
     });
-    jest.useFakeTimers();
+    jest.useFakeTimers({ now: clock });
     try {
       const { view, pass } = await app.start(1000, 120, () =>
         reportDisplay(display),

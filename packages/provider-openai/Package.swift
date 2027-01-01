@@ -12,7 +12,7 @@ let package = Package(
         .library(name: "OpenAIProvider", targets: ["OpenAIProvider"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/vapor/jwt-kit.git", exact: "5.6.0"),
+        .package(url: "https://github.com/vapor/jwt-kit.git", exact: "5.9.2"),
     ],
     targets: [
         .target(
