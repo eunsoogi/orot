@@ -6,13 +6,21 @@ import {
   statementToRemember,
 } from '../manualHistory/conversationHistoryIntent';
 import { declinesStatementRetention } from './userStatementMemory';
-import { peopleIn, speaksOfOneself, startsWithPerson } from './statementPeople';
+import {
+  leadingSubject,
+  peopleIn,
+  speaksOfOneself,
+  startsWithPerson,
+} from './statementPeople';
 import { plainEnding, wordCase, wordsOf } from './statementWords';
 
 const maxLength = 900;
 // The person asks or guesses; neither says something about them.
 const guess =
-  /혹시|[?？]|(?:인가|일까|을까|는지|건지|까요|던가|(?<![\s어만떠끝타겨열화땀혼겁억신])나요)(?:요)?\s*[.!。]*$/u;
+  /혹시|[?？]|(?:인가|일까|을까|는지|건지|까요|던가)(?:요)?\s*[.!。]*$/u;
+// Without punctuation, a fused form ending in 나요 may be a question or
+// the verb 나다. A direct instruction to keep it resolves the bare ending.
+const ambiguousQuestion = /(?:^|\s)\S+나요\s*$/u;
 // Numbers that identify a person or an account.
 const identifier =
   /\d{6}\s*-?\s*[1-8]\d{6}|(?:\d[ -]?){13,19}|주민\s*(?:등록|번호|뒷)|여권\s*번호|면허\s*번호|(?<![a-z\d])[a-z]{1,2}\d{7,8}(?!\d)|(?<![a-z\d])[a-z]\d{3}[a-z]\d{4}(?!\d)|(?<!\d)\d{2}-\d{2}-\d{6}-\d{2}(?!\d)|면허\D{0,8}\d{6}|계좌|카드\s*번호|\b(?:ssn|passport number|account number)\b/iu;
@@ -25,11 +33,12 @@ export const refusesToKeep = (message: string) =>
   refusal.test(message) || declinesStatementRetention(message);
 
 /** Whether these words of the person may be kept at all. */
-export const mayKeep = (sentence: string) =>
+export const mayKeep = (sentence: string, asked = false) =>
   sentence.length >= 2 &&
   sentence.length <= maxLength &&
   !isHistoryPointer(sentence) &&
   !guess.test(sentence) &&
+  (asked || !ambiguousQuestion.test(sentence)) &&
   !identifier.test(sentence) &&
   !refusesToKeep(sentence) &&
   isEligibleConversationMemorySource(sentence);
@@ -48,7 +57,7 @@ export function statedInRequest(message: string): string | undefined {
   const own = statementToRemember(message);
   if (own) return own;
   const said = withoutSaveRequest(message);
-  return said !== message.trim() && mayKeep(said) && isStatement(said)
+  return said !== message.trim() && mayKeep(said, true) && isStatement(said)
     ? said
     : undefined;
 }
@@ -79,8 +88,16 @@ export function sentencesAround(message: string, from: string): string[] {
       speaksOfOneself(parts[index]!) || startsWithPerson(parts[index]!);
     if (!alone(first)) {
       let before = first - 1;
-      while (before >= 0 && !alone(before)) before -= 1;
+      while (before >= 0 && !alone(before) && !leadingSubject(parts[before]!))
+        before -= 1;
       if (before >= 0 && !speaksOfOneself(parts[before]!)) first = before;
+      else if (before < 0 && first > 0) {
+        const prior = parts[first - 1]!.trim();
+        // A speaker can omit the particle from a name the app has never seen.
+        // Keep that context rather than guessing the second sentence is about them.
+        if (wordsOf(prior).length > 1 && isStatement(prior) && mayKeep(prior))
+          first -= 1;
+      }
     }
     found.add(
       parts
@@ -94,7 +111,7 @@ export function sentencesAround(message: string, from: string): string[] {
 
 // They open a sentence and say nothing: "저는", "근데", "I".
 const opening =
-  /^(?:저|저는|전|나|나는|난|제가|내가|제|내|저의|나의|사실|근데|그런데|그리고|참|아|음|네|예|솔직히|말했듯이|안녕하세요|i|well|so)$/u;
+  /^(?:저|저는|나|나는|난|제가|내가|제|내|저의|나의|사실|근데|그런데|그리고|참|아|음|예|솔직히|말했듯이|안녕하세요|i|well|so)$/u;
 export function withoutOpening(words: readonly string[]) {
   let start = 0;
   while (start < words.length - 1 && opening.test(words[start]!)) start += 1;

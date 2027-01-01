@@ -1,3 +1,4 @@
+import { correctionReference } from './conversationChangeRequest';
 import { sameWords, withoutOpening } from './statementMeaning';
 import {
   isGeneral,
@@ -20,7 +21,7 @@ const sentence = (text: string): Words => withoutOpening(wordsOf(text));
 
 /** Whether a statement names what the earlier text is about. */
 export const namesPart = (said: string, previous: string) =>
-  namedBy(said, { text: previous }, false) instanceof Set;
+  namedBy(correctionReference(said), { text: previous }, false) instanceof Set;
 
 const withCase = (words: Words, name: Case | undefined): Words => [
   ...words.slice(0, -1),
@@ -43,28 +44,26 @@ const pointers: Readonly<Record<string, Case | undefined>> = {
   이거: undefined,
 };
 
-/** Whether the written sentence is what the person said, with "그 약" replaced
- * by the one thing that the earlier text is about. */
-export function resolvedText(written: string, said: string, previous: string) {
+/** The person's own statement with a single unambiguous reference filled in. */
+export function resolvedText(said: string, previous: string) {
   const words = sentence(said);
   const earlier = sentence(previous);
   const [only, another] = phrasesOf(earlier);
   if (!only || another || otherNames(words, { text: previous }).length)
-    return false;
+    return undefined;
   const thing = earlier.slice(only.at, only.at + only.size);
-  return words.some((word, at) => {
+  const matches = words.flatMap((word, at) => {
     const next = words[at + 1];
     const kind = /^(?:그|이)$/u.test(word) && next && isKindName(next);
     if (!kind && !(word in pointers) && !(wordCase(word).base in pointers))
-      return false;
+      return [];
     const name = kind
       ? wordCase(next).case
       : (pointers[word] ?? wordCase(word).case);
-    return sameWords(
-      sentence(written),
-      replaced(words, at, kind ? 2 : 1, withCase(thing, name)),
-    );
+    return [replaced(words, at, kind ? 2 : 1, withCase(thing, name)).join(' ')];
   });
+  if (matches.length === 1)
+    return matches[0] + (/[.!。]$/u.exec(said)?.[0] ?? '');
 }
 
 const fixes = /^(?:고쳐|고치|바꿔|바꾸|바로잡|수정|정정|변경|업데이트)/u;

@@ -1,12 +1,14 @@
 import type { SqlExecutor } from '@orot/storage';
-import { calledByAnotherName } from '../memory/calledByAnotherName';
+import {
+  calledByAnotherName,
+  sameRequestedName,
+} from '../memory/calledByAnotherName';
 import { pointsBack, requestsIn } from '../memory/conversationChangeRequest';
 import {
   matchTargets,
   namesNoTarget,
   type ProposedConversationChange,
 } from '../memory/conversationChangeText';
-import { namedBy } from '../memory/statementNames';
 import type { ConversationChangeItem } from './conversationChangeItems';
 import { lastLineItem, shownInConversation } from './conversationChangeShown';
 import type { ConversationChangeSource } from './conversationChangeSources';
@@ -37,20 +39,26 @@ export async function findChangeTarget(
   const matched = matchTargets(items, target);
   const [only] = matched;
   const requests = requestsIn(question);
-  // The same name comes first. Another one counts when no item has the same.
-  const named = requests.some(request =>
-    items.some(item => namedBy(request, item, true) instanceof Set),
-  );
   const [request] = requests;
-  const other =
-    request && requests.length === 1 && !named
-      ? calledByAnotherName(request, items)
-      : undefined;
-  if (other && (matched.length !== 1 || only === other.item)) return other;
-  if (matched.length === 1) return { item: only, inItsWords: asIs };
-  if (pointsBack(question) && (matched.length > 0 || namesNoTarget(target))) {
+  const oneRequest = request && requests.length === 1;
+  const exactly = oneRequest
+    ? items.filter(item => sameRequestedName(request, item))
+    : [];
+  if (exactly.length === 1) {
+    // A specific but conflicting proposal must not change some other item.
+    const item =
+      matched.length !== 1 || only === exactly[0] ? exactly[0] : 'several';
+    return { item, inItsWords: asIs };
+  }
+  if (!exactly.length) {
+    const other = oneRequest ? calledByAnotherName(request, items) : undefined;
+    if (other && (matched.length !== 1 || only === other.item)) return other;
+    if (matched.length === 1) return { item: only, inItsWords: asIs };
+  }
+  const candidates = exactly.length ? exactly : matched;
+  if (pointsBack(question) && (candidates.length || namesNoTarget(target))) {
     const shown = await shownInConversation(tx, source);
-    const here = (matched.length ? matched : items).filter(item =>
+    const here = (candidates.length ? candidates : items).filter(item =>
       isShown(shown, item),
     );
     if (here.length === 1) return { item: here[0], inItsWords: asIs };
@@ -60,5 +68,5 @@ export async function findChangeTarget(
       if (item) return { item, inItsWords: asIs };
     }
   }
-  return { item: matched.length ? 'several' : undefined, inItsWords: asIs };
+  return { item: candidates.length ? 'several' : undefined, inItsWords: asIs };
 }

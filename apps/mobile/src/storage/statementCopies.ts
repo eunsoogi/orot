@@ -1,4 +1,5 @@
 import type { SqlExecutor, SqlTransaction } from '@orot/storage';
+import { statementFacts } from '../memory/statementFacts';
 import { namesPart } from '../memory/correctedStatement';
 import {
   mayKeep,
@@ -36,7 +37,10 @@ const prefix = 'conversation-statement:';
 const factsOf = (words: string) =>
   sentencesOf(words).flatMap(sentence => {
     const said = withoutSaveRequest(sentence.trim());
-    const facts = separateFacts(said).map(({ text }) => text);
+    const proven = statementFacts(said);
+    const facts = (proven.length ? proven : separateFacts(said)).map(
+      ({ text }) => text,
+    );
     return facts.length ? facts : said ? [said] : [];
   });
 
@@ -79,7 +83,7 @@ export type StatementCopies = {
   readonly added: readonly string[];
 };
 
-async function noteTexts(tx: SqlExecutor) {
+export async function noteTexts(tx: SqlExecutor) {
   const { rows } = await tx.execute(
     `SELECT json_extract(e.payload_json, '$.details') AS text FROM manual_history_entries e
      WHERE NOT EXISTS (SELECT 1 FROM manual_history_entries n WHERE n.supersedes_id = e.id)`,

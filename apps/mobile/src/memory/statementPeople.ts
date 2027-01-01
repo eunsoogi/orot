@@ -56,7 +56,7 @@ export const peopleIn = (text: string): ReadonlySet<string> =>
 
 /** "저는 …" is about the person who writes. "제가 아는 …" need not be. */
 export const speaksOfOneself = (sentence: string) =>
-  /(?:^|\s)(?:저는|전|나는|난|저도|나도|i|i['’]m|my)(?=\s|$)/iu.test(sentence);
+  /(?:^|\s)(?:저는|나는|난|저도|나도|i|i['’]m|my)(?=\s|$)/iu.test(sentence);
 
 /** The person that a sentence is about: the first one that does something. */
 function subjectOf(sentence: string): string | undefined {
@@ -73,6 +73,21 @@ function subjectOf(sentence: string): string | undefined {
 }
 export const startsWithPerson = (sentence: string) =>
   subjectOf(sentence) !== undefined;
+
+/** The opening subject can be carried into a later sentence without knowing
+ * whether its noun is a name, a relation, or a title. */
+export function leadingSubject(sentence: string) {
+  const words = wordsOf(sentence);
+  const at = words.findIndex(word =>
+    ['subject', 'topic'].includes(wordCase(word).case ?? ''),
+  );
+  if (
+    at < 0 ||
+    words.slice(0, at).some(word => /(?:었|았|했|다|요)$/u.test(word))
+  )
+    return undefined;
+  return words.slice(0, at + 1).join(' ');
+}
 
 /** A story about somebody who is not family. A sentence that does not say who
  * it is about goes on about the one before. */

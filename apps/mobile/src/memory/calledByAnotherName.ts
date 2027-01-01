@@ -5,7 +5,13 @@ import {
   phrasesOf,
   type NamedItem,
 } from './statementNames';
-import { inCase, sameWord, wordCase, wordsOf } from './statementWords';
+import {
+  inCase,
+  plainEnding,
+  sameWord,
+  wordCase,
+  wordsOf,
+} from './statementWords';
 
 const bare = (word: string) => wordCase(word).base;
 const joined = (words: readonly string[]) => words.map(bare).join('');
@@ -33,14 +39,46 @@ function namesOfRequest(sentence: string) {
 }
 
 /** The names that an item has: "땅콩 알레르기" of "땅콩 알레르기가 있어요". */
-function namesOfItem({ text }: NamedItem) {
-  const words = wordsOf(text);
-  const naming = new Set(namesIn(words).filter(word => !isKindName(word)));
+function namesOfItem({ text, names }: NamedItem, whole = false) {
+  if (names) return names.map(wordsOf);
+  const words = wordsOf(text).map(word => {
+    if (!whole) return word;
+    const nominal = plainEnding(word);
+    // A bare name followed by a nominal predicate is one complete name.
+    return nominal.endsWith('+이') ? nominal.slice(0, -2) : word;
+  });
+  const naming = new Set(namesIn(words));
   return phrasesOf(words)
     .map(({ at, size }) =>
       words.slice(at, at + size).filter(word => naming.has(word)),
     )
-    .filter(phrase => phrase.length);
+    .filter(phrase => phrase.some(word => !isKindName(word)));
+}
+
+function respectsDetails(sentence: string, item: NamedItem) {
+  const people = peopleIn(sentence);
+  const theirs = peopleIn(item.text);
+  const own = wordsOf([item.text, ...(item.alsoCalled ?? [])].join(' '));
+  return (
+    [...people].every(person => theirs.has(person)) &&
+    !(theirs.size && !people.size && speaksOfOneself(sentence)) &&
+    wordsOf(sentence)
+      .filter(word =>
+        /^[\d.,]+(?:[a-zµ㎎㎍]|[년월일시분](?:\p{L}{0,2})?$)/u.test(word),
+      )
+      .every(dose => own.some(word => sameWord(word, dose)))
+  );
+}
+
+/** A complete name wins over the same words inside a longer name. */
+export function sameRequestedName(sentence: string, item: NamedItem) {
+  const asked = namesOfRequest(sentence);
+  const names = namesOfItem(item, true);
+  return (
+    asked.length > 0 &&
+    respectsDetails(sentence, item) &&
+    asked.every(phrase => names.some(name => joined(name) === joined(phrase)))
+  );
 }
 
 /** The one item that a request means by another name, when no item has the name
@@ -56,19 +94,9 @@ export function calledByAnotherName<Item extends NamedItem>(
   | undefined {
   const asked = namesOfRequest(sentence);
   if (!asked.length) return undefined;
-  const people = peopleIn(sentence);
-  const doses = wordsOf(sentence).filter(word =>
-    /^[\d.,]+[a-zµ㎎㎍]/u.test(word),
-  );
   const found = items.flatMap(item => {
-    const theirs = peopleIn(item.text);
-    if (
-      [...people].some(person => !theirs.has(person)) ||
-      (theirs.size > 0 && !people.size && speaksOfOneself(sentence)) ||
-      doses.some(dose => !wordsOf(item.text).some(word => sameWord(word, dose)))
-    )
-      return [];
-    const own = namesOfItem(item);
+    if (!respectsDetails(sentence, item)) return [];
+    const own = [...namesOfItem(item, true), ...namesOfItem(item)];
     const pairs = asked.map(said => ({
       said,
       name: own.find(name => holds(joined(name), joined(said))),

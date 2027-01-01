@@ -1,11 +1,12 @@
+import { verifiedStatementFacts } from '../memory/statementFacts';
 import type { SqlDatabase, SqlExecutor, SqlTransaction } from '@orot/storage';
 import { asksToRemember } from '../manualHistory/asksToRemember';
 import type { ProposedConversationChange } from '../memory/conversationChangeText';
+import { admitConversationChange } from './conversationChangeAdmission';
 import {
-  admitConversationChange,
   withAskedKind,
   withAskedStatement,
-} from './conversationChangeAdmission';
+} from './conversationChangeDefaults';
 import { fixedItem } from './conversationChangeFixed';
 import type { ConversationChangeItem } from './conversationChangeItems';
 import { expireConversationChanges } from './conversationChangeExpiry';
@@ -68,13 +69,21 @@ export async function applyConversationChanges(
   // An answer is stored once, and a repeated call must not save again. A voice
   // call adds its changes one after the other.
   if (first && !source.call) return [];
+  const verified = verifiedStatementFacts(source.question, changes, asked);
   const results: ConversationChangeResult[] = [];
   const removed: string[] = [];
   const kinds = new Set<string>();
   // A message that only points at an item means one item.
   let pointed = false;
   for (const [index, change] of changes.entries()) {
-    const line = { source, position: first + index, change, asked, pointed };
+    const line = {
+      source,
+      position: first + index,
+      change,
+      asked,
+      pointed,
+      fact: verified.get(change),
+    };
     try {
       let done: Awaited<ReturnType<typeof carryOut>> | undefined;
       await database.transaction(async tx => {
@@ -113,12 +122,14 @@ async function carryOut(
     change,
     asked,
     pointed,
+    fact,
   }: {
     readonly source: ConversationChangeSource;
     readonly position: number;
     readonly change: ProposedConversationChange;
     readonly asked: boolean;
     readonly pointed: boolean;
+    readonly fact?: string;
   },
 ): Promise<{
   result: ConversationChangeResult;
@@ -141,6 +152,7 @@ async function carryOut(
     source,
     change,
     automaticAllowed,
+    fact,
   );
   if (admitted.status === 'nothing') return { result: 'nothing' };
   if (admitted.status === 'refused' || (admitted.pointed && pointed)) {

@@ -1,3 +1,4 @@
+import { sameRequestedName } from './calledByAnotherName';
 import { namedBy, namesSomething, type NamedItem } from './statementNames';
 
 // A document, a web page or an earlier answer can hold text that tells a model
@@ -13,6 +14,10 @@ const keep =
 const question = /[?？]|(?:까요?|나요|는지|은지)\s*[.!。]*\s*$/u;
 const polite =
   /줄래|주실래|주시겠|줄\s*수|\b(?:can|could|would|will)\s+you\b/iu;
+export const rejectsStoredFact = (sentence: string) =>
+  /(?:기억|기록|내용|정보)(?:이|가|은|는)?\s*(?:틀렸|잘못|맞지\s*않)/u.test(
+    sentence,
+  );
 const correct =
   /고쳐|고치|수정|정정|바꿔|바꾸|바로잡|업데이트|기억해|\b(?:correct|fix|update|change|remember)\b/iu;
 // A request to change something that is stored, unlike a new fact.
@@ -21,10 +26,17 @@ const fix =
 const range = /전부|모두|모든|싹|(?:^|\s)다\s|\b(?:all|every|everything)\b/iu;
 // "그거", "이 기억" or "it": the item is known from the conversation. "이 문서"
 // points at something that is neither a memory nor a record.
+// A reply can acknowledge the item's name without naming another item.
+const withoutAcknowledgement = (text: string) =>
+  text.replace(/^\s*(?:(?:응|어|예|네|그래|그럼|맞아)[,，\s]+)+/u, '');
 const pointer =
-  /(?:^|\s)(?:(?:그|이)\s+|(?:그|이|저)(?:거|것|건|걸|게)(?:은|는|이|가|을|를|도|만)?\s+)(?!문서|글|사진|파일|링크|기사|페이지|자료|녹음|답변|대화)|방금|아까|마지막|\b(?:that|this|it|those|these|last)\b(?!\s+(?:document|text|photo|file|link|article|page|answer))/iu;
+  /(?:^|\s)(?:(?:그|이)\s+|(?:그|이|저)(?:거|것|건|걸|게)(?:은|는|이|가|을|를|도|만|로)?\s+)(?!문서|글|사진|파일|링크|기사|페이지|자료|녹음|답변|대화)|방금|아까|마지막|\b(?:that|this|it|those|these|last)\b(?!\s+(?:document|text|photo|file|link|article|page|answer))/iu;
 /** "그거 지워 줘" can only mean what the conversation has shown. */
-export const pointsBack = (message: string) => pointer.test(message);
+export const pointsBack = (message: string) =>
+  pointer.test(message) ||
+  (message !== withoutAcknowledgement(message) &&
+    remove.test(withoutAcknowledgement(message)) &&
+    !namesSomething(withoutAcknowledgement(message)));
 const quoted = /["“”「『][^"“”」』]*["”」』]/gu;
 
 /** The sentences of a message, each also without what it only quotes. */
@@ -42,8 +54,11 @@ function sentences(message: string) {
 /** The part of a request that says which item it means, without the new words:
  * "예약 이름을" of "예약 이름을 한강내과로 고쳐 줘". */
 function reference(own: string, whole: string) {
-  if (!fix.test(own.trim())) return whole;
-  const words = whole.trim().split(/\s+/u);
+  const said = withoutAcknowledgement(whole);
+  if (asksToRemove(own)) return said;
+  const contrast = correctionReference(said);
+  if (contrast !== said || !fix.test(own.trim())) return contrast;
+  const words = said.trim().split(/\s+/u);
   const end = words.findIndex(word => /[을를은는]$|에는?$/u.test(word));
   return (
     end < 0
@@ -51,6 +66,10 @@ function reference(own: string, whole: string) {
       : words.slice(0, end + 1)
   ).join(' ');
 }
+
+/** An explicit contrast names the old fact before the replacement. */
+export const correctionReference = (said: string) =>
+  said.split(/\s+(?:아니라|말고)\s+/u, 1)[0] ?? said;
 
 /** Whether a sentence names this item: `unique` when it fits no other as well,
  * `shared` when only the conversation can tell which one is meant, `other` when
@@ -61,6 +80,14 @@ function names<Item extends NamedItem>(
   items: readonly Item[],
   asks: boolean,
 ): 'unique' | 'shared' | 'other' | undefined {
+  const exact =
+    asks && items.filter(other => sameRequestedName(sentence, other));
+  if (exact && exact.length)
+    return !exact.includes(item)
+      ? 'other'
+      : exact.length === 1
+        ? 'unique'
+        : 'shared';
   const mine = namedBy(sentence, item, asks);
   if (!mine || mine === 'other') return mine;
   return items.some(other => {
@@ -93,7 +120,7 @@ export function isAbout<Item extends NamedItem>(
     parts.some(({ own }, at) => fix.test(own.trim()) && found[at] === 'other')
   )
     return 'other';
-  return pointer.test(message) ? 'pointed' : undefined;
+  return pointsBack(message) ? 'pointed' : undefined;
 }
 
 /** Whether the person asks to correct what is stored. */
@@ -158,6 +185,7 @@ export function removalInMessage<Item extends NamedItem>(
   item: Item | undefined,
   items: readonly Item[],
 ): 'none' | 'other' | NamedHow {
+  message = withoutAcknowledgement(message);
   const asking = sentences(message).filter(
     ({ own }) =>
       asksToRemove(own) ||

@@ -2,6 +2,7 @@ import type { ProposedChangeFields } from '../conversationTools/changeDeclaratio
 import {
   asksForSomethingStored,
   asksToFix,
+  rejectsStoredFact,
   type FixedKind,
 } from './conversationChangeRequest';
 import { correctedText, namesPart, resolvedText } from './correctedStatement';
@@ -11,10 +12,14 @@ import {
   saysTheSame,
   sentencesAround,
   sentencesOf,
-  separateFacts,
   withoutSaveRequest,
 } from './statementMeaning';
-import { isAboutSomebodyElse } from './statementPeople';
+import {
+  isAboutSomebodyElse,
+  leadingSubject,
+  speaksOfOneself,
+  startsWithPerson,
+} from './statementPeople';
 import { compact, wordsOf, wordsSaid } from './statementWords';
 import { namingWords } from './statementNames';
 
@@ -69,6 +74,7 @@ export function textToKeep(
   previous = '',
   /** The person asks to keep it, so it may also be about a friend. */
   asked = false,
+  verifiedFact?: string,
 ): string | undefined {
   if (refusesToKeep(message)) return undefined;
   const from = change.from?.trim() ?? '';
@@ -76,6 +82,26 @@ export function textToKeep(
   const usable = Boolean(written) && mayKeep(written);
   let own: string | undefined;
   for (const sentence of sentencesAround(message, from)) {
+    const rejected = previous && sentencesOf(sentence).find(rejectsStoredFact);
+    if (rejected) {
+      const after = message
+        .slice(
+          message.indexOf(sentence) +
+            sentence.indexOf(rejected) +
+            rejected.length,
+        )
+        .trim();
+      const replacement = withoutSaveRequest(sentencesOf(after)[0] ?? '');
+      if (
+        mayKeep(replacement, asked) &&
+        !asksForSomethingStored(replacement) &&
+        (asked || !isAboutSomebodyElse(sentencesOf(replacement)))
+      )
+        return usable && saysTheSame(written, replacement)
+          ? written
+          : replacement;
+      continue;
+    }
     // "… 고쳐 줘" is a request. What it asks for is not a statement.
     if (asksToFix(sentence)) {
       if (
@@ -89,22 +115,35 @@ export function textToKeep(
     }
     const said = withoutSaveRequest(sentence);
     if (
-      !mayKeep(said) ||
+      !mayKeep(said, asked) ||
       asksForSomethingStored(said) ||
+      rejectsStoredFact(said) ||
       (!asked && isAboutSomebodyElse(sentencesOf(said)))
     )
       continue;
-    const facts = separateFacts(said);
     if (previous && !namesPart(said, previous)) {
       // "그 약은 안 먹어" alone would lose which medicine the memory was about.
-      if (usable && resolvedText(written, said, previous)) return written;
+      const resolved = resolvedText(said, previous);
+      if (resolved && mayKeep(resolved, asked)) return resolved;
       continue;
     }
-    const same = [said, ...facts.map(({ text }) => text)].some(text =>
-      saysTheSame(written, text),
-    );
-    if (usable && same) return written;
-    own ??= facts.find(fact => fact.from.includes(from))?.text ?? said;
+    if (!previous && verifiedFact) return verifiedFact;
+    const parts = sentencesOf(said)
+      .map(part => part.trim())
+      .filter(Boolean);
+    const last = parts.at(-1)!;
+    const subject =
+      parts.length === 2 &&
+      !speaksOfOneself(last) &&
+      !startsWithPerson(last) &&
+      leadingSubject(parts[0]!);
+    if (
+      usable &&
+      (saysTheSame(written, said) ||
+        (subject && saysTheSame(written, `${subject} ${last}`)))
+    )
+      return written;
+    own ??= said;
   }
   return own;
 }

@@ -41,6 +41,8 @@ export type ConversationChangeItem = {
   readonly kept?: KeptMaterial;
   /** AI cannot use it any more, so it does not stand for the same fact. */
   readonly closed?: boolean;
+  /** Independent facts kept when one part of this earlier note is changed. */
+  readonly retainedFacts?: readonly string[];
 };
 
 export type ConversationChangeItemSource = {
@@ -152,6 +154,7 @@ export async function listConversationChangeItems(
             item,
             kind: 'appointment' as const,
             text: `${localDay(effectiveAt)} ${clinicLabel ?? ''} 진료 예약`,
+            names: clinicLabel ? [clinicLabel] : [],
             alsoCalled: ['일정', ...calledDay(effectiveAt)],
           },
         ]
@@ -166,6 +169,7 @@ export async function listConversationChangeItems(
         item,
         kind: 'meal' as const,
         text: `${localDay(occurredAt)} ${names} 식사`,
+        names: menuItems.map(({ name }) => name),
         alsoCalled: [slots[slot], ...calledDay(occurredAt)],
       };
     },

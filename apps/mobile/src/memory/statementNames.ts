@@ -27,6 +27,9 @@ const isAmount = (word: string) =>
 export const isGeneral = (word: string) =>
   either(word, filler) ||
   either(word, general) ||
+  /^(?:그|이|저)(?:거|것|건|걸|게)(?:은|는|이|가|을|를|도|만|로)?$/u.test(
+    word,
+  ) ||
   /^(?:기억|기록|얘기|이야기|내용|메모|정보)\S{0,2}$/u.test(word);
 export const isKindName = (word: string) => either(word, kindName);
 export const isVerb = (word: string) => verb.test(word);
@@ -58,6 +61,8 @@ export const namesIn = (words: readonly string[]) =>
 export type NamedItem = {
   readonly text: string;
   readonly alsoCalled?: readonly string[];
+  /** Names already separated by the store, such as the dishes of a meal. */
+  readonly names?: readonly string[];
 };
 
 /** The words that name an item. "운동해요" names it when nothing else does. */
@@ -149,23 +154,25 @@ export function phrasesOf(words: readonly string[]): readonly {
 }[] {
   const found: { at: number; size: number }[] = [];
   let at = -1;
+  const finish = (end: number) => {
+    if (at >= 0) found.push({ at, size: end - at });
+    at = -1;
+  };
   words.forEach((word, index) => {
     const part =
       !isTime(word) &&
       !isAmount(word) &&
       !isVerb(word) &&
-      !either(word, filler) &&
-      !/^(?:안|못|잘|한|두|세|네|번)$/u.test(word);
+      !isGeneral(word) &&
+      !/^(?:잘|번)$/u.test(word);
     if (!part) {
-      at = -1;
+      finish(index);
       return;
     }
     if (at < 0) at = index;
     const next = words[index + 1];
-    if (wordCase(word).case || (next && isAmount(next))) {
-      found.push({ at, size: index - at + 1 });
-      at = -1;
-    }
+    if (wordCase(word).case || (next && isAmount(next))) finish(index + 1);
   });
+  finish(words.length);
   return found;
 }

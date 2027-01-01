@@ -1,3 +1,4 @@
+import { saysTheSame } from '../memory/statementMeaning';
 import { AppointmentSchema, cancelAppointment } from '@orot/domain';
 import {
   SymptomEntrySchema,
@@ -26,7 +27,7 @@ import {
   takeNote,
 } from './conversationChangeWrites';
 import { takeKeptMaterial } from './keptMaterialItems';
-import { takeStatementCopies } from './statementCopies';
+import { noteTexts, takeStatementCopies } from './statementCopies';
 import { takeStoredMemory } from './storedMemoryUndo';
 
 /** Takes the earlier copies of this fact with it, so none of them stays in the
@@ -37,12 +38,32 @@ async function copiesOf(
   versions: ConversationChangeCopy['rows'],
   at: string,
 ): Promise<Pick<ConversationChangeCopy, 'statements'>> {
-  const statements = await takeStatementCopies(
+  let statements = await takeStatementCopies(
     tx,
     target.text,
     versions.flatMap(({ source }) => source?.requestId ?? []),
     at,
   );
+  if (target.retainedFacts?.length) {
+    const source = versions.at(-1)?.source;
+    if (!source) throw new Error('The earlier facts have no source.');
+    const added = [...(statements?.added ?? [])];
+    const existing = await noteTexts(tx);
+    for (const text of target.retainedFacts) {
+      if (existing.some(own => saysTheSame(own, text))) continue;
+      added.push(
+        await insertConversationItem(tx, {
+          item: target.item,
+          text,
+          source,
+          at,
+          automatic: isAutoLocalConversationMemoryId(target.id),
+        }),
+      );
+      existing.push(text);
+    }
+    statements = { removed: statements?.removed ?? [], added };
+  }
   if (target.kind === 'statement' && !statements)
     throw new Error('The item is no longer stored.');
   return { ...(statements && { statements }) };

@@ -107,15 +107,12 @@ test.each([
 
 describe('several facts in one sentence', () => {
   const two = '저는 당뇨가 있고 아침마다 메트포르민 500mg을 먹어요.';
-  test('each keeps its own words, also when the model writes them wrong', async () => {
+  test('keeps the whole sentence if one proposed fact changes its meaning', async () => {
     await f.say(two, [
       save('당뇨가 없어요.', '당뇨가 있고'),
       save('메트포르민 500g을 먹어요.', '메트포르민 500mg을 먹어요'),
     ]);
-    expect(await f.memories()).toEqual([
-      '당뇨가 있어요.',
-      '아침마다 메트포르민 500mg을 먹어요.',
-    ]);
+    expect(await f.memories()).toEqual([two]);
   });
 
   test.each([

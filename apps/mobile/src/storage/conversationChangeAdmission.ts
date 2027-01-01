@@ -1,10 +1,10 @@
+import { mayBundleFacts } from '../memory/statementFacts';
 import type { SqlExecutor } from '@orot/storage';
 import { asksToRemember } from '../manualHistory/asksToRemember';
 import {
   asksToCorrect,
   asksToFix,
   isAbout,
-  kindInRequest,
   onlyAsks,
   removalInMessage,
   type NamedHow,
@@ -15,11 +15,12 @@ import {
   type ProposedConversationChange,
 } from '../memory/conversationChangeText';
 import { noteSubject } from '../memory/noteSubject';
-import { saysTheSame, statedInRequest } from '../memory/statementMeaning';
+import { saysTheSame } from '../memory/statementMeaning';
 import {
   listConversationChangeItems,
   type ConversationChangeItem,
 } from './conversationChangeItems';
+import { narrowStoredFact } from './conversationChangeRemainder';
 import { shownInConversation } from './conversationChangeShown';
 import {
   findChangeOrigins,
@@ -78,6 +79,7 @@ export async function admitConversationChange(
   source: ConversationChangeSource,
   change: ProposedConversationChange,
   automaticAllowed: boolean,
+  verifiedFact?: string,
 ): Promise<Admitted> {
   const items = await listConversationChangeItems(
     tx,
@@ -96,8 +98,13 @@ export async function admitConversationChange(
       ? { item: undefined, inItsWords: (text: string) => text }
       : await findChangeTarget(tx, source, change, items);
   const request = inItsWords(source.question);
-  const several = proposed === 'several';
-  let found = several ? undefined : proposed;
+  const narrowed =
+    proposed === 'several' ? 'ambiguous' : narrowStoredFact(proposed, request);
+  const several = narrowed === 'ambiguous';
+  let found = narrowed === 'ambiguous' ? undefined : narrowed;
+  const originalIndex = found && items.findIndex(item => item.id === found?.id);
+  if (found && originalIndex !== undefined && originalIndex >= 0)
+    items[originalIndex] = found;
   if (change.action === 'forget') {
     const asked = removalInMessage(request, found, items);
     // Only the model, or a text that it read, wants this removal.
@@ -181,6 +188,7 @@ export async function admitConversationChange(
       origin.question,
       target?.text,
       asksToRemember(source.question),
+      origin.requestId === source.requestId ? verifiedFact : undefined,
     );
     if (!text) continue;
     if (target && saysTheSame(text, target.text)) return { status: 'nothing' };
@@ -206,6 +214,7 @@ export async function admitConversationChange(
             item =>
               hasOwnText(item) &&
               !item.closed &&
+              !mayBundleFacts(item.text) &&
               noteSubject(item.text) === subject,
           )
         : undefined);
@@ -218,27 +227,4 @@ export async function admitConversationChange(
     };
   }
   return { status: 'refused' };
-}
-
-/** What the person asks to do with a recording, a document or Apple Health data
- * gets its line also when the model proposed nothing for it. */
-export function withAskedKind(
-  question: string,
-  proposed: readonly ProposedConversationChange[],
-): readonly ProposedConversationChange[] {
-  const fixed = proposed.length ? undefined : kindInRequest(question);
-  return fixed
-    ? [{ item: 'record', action: 'forget', fixed, target: { words: '' } }]
-    : proposed;
-}
-
-/** "기억해" is carried out also when the model proposed nothing for it. */
-export function withAskedStatement(
-  question: string,
-  proposed: readonly ProposedConversationChange[],
-): readonly ProposedConversationChange[] {
-  const own = proposed.length ? undefined : statedInRequest(question);
-  return own
-    ? [{ item: 'memory', action: 'save', from: own, text: own }]
-    : proposed;
 }
