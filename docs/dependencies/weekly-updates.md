@@ -1,17 +1,23 @@
 # Weekly dependency updates
 
-GitHub Dependabot owns the weekly library update proposal. The
-[configuration](../../.github/dependabot.yml) runs on Monday at 02:00 UTC
-(11:00 KST), grouping supported dependency ecosystems together. All dependency
-names and eligible version levels are included. There is no second package
-resolver, PR publisher, or automatic merge.
+GitHub Dependabot owns the weekly library update proposals. The
+[configuration](../../.github/dependabot.yml) runs each supported ecosystem on
+Monday at 02:00 UTC (11:00 KST). Each ecosystem can publish independently of
+errors in another. All dependency names and eligible version levels are included.
+There is no second package resolver, PR publisher, or automatic merge.
 
-The proposal covers the root pnpm workspace and shared lockfile, the Swift host
+The proposals cover the root pnpm workspace and shared lockfile, the Swift host
 package and both Xcode projects, the quality Gemfile and locked gems, and
 GitHub Actions dependencies. The bot's update log is the authoritative account
 of resolved, current, and failed updates. A lockfile-only npm transitive library
 may remain at a compatible version; the supported options do not promise
 independent latest-version bumps for every transitive npm dependency.
+
+The npm React Native group matches the runtime, renderer, native bridges and
+related development tools before the catch-all library group. This keeps their
+proposals together for review, but Dependabot can still produce a partial group
+when an update fails. Verify actual peer constraints and the full resolved
+cohort before approving a proposal.
 
 ## Review all dependencies
 
@@ -22,10 +28,12 @@ update independently. The following are temporary compatibility obligations,
 not a proposal for an additional automatic updater:
 
 - **pnpm vendor patches:** when Dependabot reports an unused or incompatible
-  version-specific patch, use the existing reviewed patch and pinned lockfile
-  reconciliation procedure. Never remove or silently retarget a required
-  patch. Direct and transitive React Native, React, Metro, and codegen versions
-  must remain a compatible cohort.
+  version-specific patch, preserve the working behavior until a maintained
+  upstream release, supported package replacement or app-owned public API can
+  replace it without a patch. The migration must remove all external dependency
+  patches, not introduce new patches or silently discard existing fixes. Direct
+  and transitive React Native, React, Metro, and codegen versions must remain a
+  compatible cohort.
 - **CocoaPods:** the app's generated native lockfile is not a supported
   Dependabot ecosystem. Reconcile changed React Native or bridge dependencies
   with the existing pinned CocoaPods procedure and review the independent
@@ -56,17 +64,19 @@ partial proposal as proof that every library is current.
 
 After the configuration is merged to the default branch, inspect the first
 native Dependabot update, or request a check using GitHub's Dependabot controls
-if no job is active. An authorized maintainer can also request the native
-multi-ecosystem update with the [Dependabot REST API](https://docs.github.com/en/rest/dependabot/updates):
+if no job is active. An authorized maintainer can also request an individual
+configured ecosystem update with the [Dependabot REST API](https://docs.github.com/en/rest/dependabot/updates).
+For example, to check the root pnpm workspace:
 
 ```sh
-gh api --method POST repos/eunsoogi/orot/dependabot/updates/multi-ecosystem-groups/libraries
+gh api --method POST repos/eunsoogi/orot/dependabot/updates -f package_ecosystem=npm -f directory=/
 ```
 
-The API returns existing unfinished jobs rather than creating a duplicate.
-Inspect the actual grouped pull request or no-update/error outcome and the
-exact lockfile changes. Configuration validation alone does not
-establish that GitHub's update service ran successfully.
+The API returns an unfinished or very recent existing job rather than creating
+a duplicate. A request for any configured directory checks every directory in
+that entry. Inspect the actual published pull requests from each entry, or a
+no-update/error outcome, and the exact lockfile changes. Configuration validation
+alone does not establish that GitHub's update service ran successfully.
 
 Dependabot PRs use the existing required quality, unit, host and iOS compile
 checks and repository protection. Do not weaken these checks or grant
@@ -76,7 +86,7 @@ vendor/patch integrity and required checks before merging through normal
 protection. Native or device-specific acceptance remains separate.
 
 References: [supported ecosystems](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories),
-[multi-ecosystem updates](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configuring-multi-ecosystem-updates),
+[grouping options](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#groups),
 [configuration options](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference),
 [SwiftPM Xcode support](https://github.blog/changelog/2026-03-31-dependabot-now-supports-xcode-projects-using-swiftpm-with-xcodeproj-manifests/),
 [Bundler 4 support](https://github.com/dependabot/dependabot-core/pull/15180),
