@@ -6,11 +6,12 @@ const fileRecoveries = new WeakMap<DietRepository, Promise<void>>();
 export function recoverDietFilesOnce(
   repository: DietRepository,
   verify?: () => void,
+  expiryAlreadyChecked?: true,
 ): Promise<void> {
   let running = fileRecoveries.get(repository);
   if (!running) {
     running = repository
-      .recover(new Date().toISOString(), verify)
+      .recover(new Date().toISOString(), verify, expiryAlreadyChecked)
       .catch(error => {
         if (fileRecoveries.get(repository) === running)
           fileRecoveries.delete(repository);

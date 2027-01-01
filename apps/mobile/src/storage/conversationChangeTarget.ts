@@ -50,6 +50,15 @@ export async function findChangeTarget(
       matched.length !== 1 || only === exactly[0] ? exactly[0] : 'several';
     return { item, inItsWords: asIs };
   }
+  // Several items can have the same complete name. The writer will still
+  // require this conversation to have shown the item singled out by the model.
+  if (
+    exactly.length > 1 &&
+    matched.length === 1 &&
+    only &&
+    exactly.includes(only)
+  )
+    return { item: only, inItsWords: asIs };
   if (!exactly.length) {
     const other = oneRequest ? calledByAnotherName(request, items) : undefined;
     if (other && (matched.length !== 1 || only === other.item)) return other;

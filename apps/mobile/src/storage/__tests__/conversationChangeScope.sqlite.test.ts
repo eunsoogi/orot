@@ -10,7 +10,6 @@ type Fixture = Awaited<ReturnType<typeof conversationChangeFixture>>;
 let f: Fixture;
 const milk = '우유를 싫어해요.';
 const coffee = '커피를 좋아해요.';
-const milkTea = '우유 넣은 홍차를 마셔요.';
 const elsewhere = { sessionId: 'elsewhere' };
 beforeEach(async () => {
   f = await conversationChangeFixture();
@@ -81,22 +80,17 @@ test('an item of a status line is still known after its text changed', async () 
   expect(await f.memories()).toEqual([milk, coffee].sort());
 });
 
-test('a name that fits several items needs the conversation', async () => {
-  await f.say(`저는 ${milkTea}`, [save(milkTea, '우유 넣은 홍차를 마셔요')]);
+test('several memories with the same full name need the conversation', async () => {
+  const withBreakfast = '아침에 우유를 마셔요.';
+  await f.say(withBreakfast, [save(withBreakfast, withBreakfast)]);
   const message = '우유 얘기는 지워 줘.';
   const target = forget('우유를 싫어해요');
   const unknown = await f.say(message, [target], elsewhere);
   expect(row(unknown)).toEqual(['forget failed unclear']);
+  expect(await f.memories()).toEqual([coffee, milk, withBreakfast].sort());
   const known = await f.say(message, [target], { ...elsewhere, read: [milk] });
   expect(row(known)).toEqual(['forget done']);
-  expect(await f.memories()).toEqual([coffee, milkTea].sort());
-  // The words that only one of them has name it alone.
-  const named = await f.say(
-    '홍차 얘기는 지워 줘.',
-    [forget('홍차')],
-    elsewhere,
-  );
-  expect(row(named)).toEqual(['forget done']);
+  expect(await f.memories()).toEqual([coffee, withBreakfast].sort());
 });
 
 test('the only appointment needs no name, and one of several does', async () => {

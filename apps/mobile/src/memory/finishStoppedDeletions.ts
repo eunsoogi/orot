@@ -3,6 +3,7 @@ import {
   activeLocalWork,
   isClearingLocalData,
 } from '../localDataClear/localDataClearActivity';
+import { expireConversationChanges } from '../storage/conversationChangeExpiry';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { readableRecordOwner } from '../storage/readableRecordList';
 import {
@@ -70,6 +71,10 @@ export function createStoppedDeletionFinisher(ports: StoppedDeletionPorts) {
       const verify = () => {
         if (lost) throw new Error('Protected data is unavailable.');
       };
+      // Old conversation copies may expire even when Diet has already recovered.
+      await expireConversationChanges(database, Date.now(), verify).catch(
+        () => undefined,
+      );
       try {
         await ports.finalizeLegacy?.(database, verify);
       } catch {
@@ -168,7 +173,7 @@ const finisher = createStoppedDeletionFinisher({
       require('../storage/finishLegacyConversationDeletion') as typeof import('../storage/finishLegacyConversationDeletion');
     current();
     // One failure must not prevent the other deletion family, unless the owner retired.
-    await recoverDietFilesOnce(openLocalDietRepository(), current).catch(
+    await recoverDietFilesOnce(openLocalDietRepository(), current, true).catch(
       () => undefined,
     );
     current();

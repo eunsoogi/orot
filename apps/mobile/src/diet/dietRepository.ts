@@ -76,8 +76,7 @@ export interface DietRepository {
   removePhoto(mealId: string, photoId: string): Promise<void>;
   deleteMeal(mealId: string, now: string): Promise<void>;
   deleteSelectedMeals: DeleteSelectedMeals;
-  /** Launch cleanup: completes legacy marked deletions and removes orphan files. */
-  recover(now: string, verify?: () => void): Promise<void>;
+  recover(now: string, verify?: () => void, checked?: true): Promise<void>;
   discardPhotos(ids: readonly string[]): Promise<void>;
   photoFiles(ids: readonly string[]): Promise<Record<string, MealPhotoFiles>>;
 }
@@ -216,7 +215,7 @@ export function createDietRepository(
     async deleteMeal(mealId) {
       await selection.deleteMeal(await openDatabase(), mealId);
     },
-    async recover(_now, verify = () => {}) {
+    async recover(_now, verify = () => {}, expiryAlreadyChecked) {
       const database = await openDatabase();
       const protection = deletionAuthority?.protection();
       if (deletionAuthority && !protection)
@@ -234,7 +233,8 @@ export function createDietRepository(
         if ((await protection?.confirmAvailable()) === false)
           throw new Error('Protected data unavailable.');
         current();
-        await expireConversationChanges(database, Date.now(), current);
+        if (!expiryAlreadyChecked)
+          await expireConversationChanges(database, Date.now(), current);
         await finalizeLegacyMealDeletions(database, current, mealsHeldForUndo);
         const ids = await listRetainedMealPhotoIds(database);
         current();
