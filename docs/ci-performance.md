@@ -188,7 +188,7 @@ A bundle that is there but does not match fails the build. Nothing is kept for a
 
 No check compares the two systems by itself. The Production check cannot, because it builds Debug for the Simulator, where React Native skips bundling. Both jobs print the digest of the bundle and of every asset as `IOS_RELEASE_BUNDLE_FILE` lines. When a run took the path `mac` and the Linux job finished later, compare these lines.
 
-A pull request that changes the version of Node, React Native, Metro or Hermes, or the lockfile, compares the digests of both sides once and writes the result into its description. A difference is reported on #4646, and the Linux bundle is corrected or taken out again on the same day.
+When a pull request changes the version of Node, React Native, Metro or Hermes, or changes the lockfile, its owner builds both bundles from the pull request's final commit in a local worktree. Build the Linux bundle in the same official Node image used for the [first comparison](https://github.com/eunsoogi/orot/issues/4646#issuecomment-8256434739) and build the Mac bundle on a Mac. Use the bundle phase's command, flags and build path for both. In the pull request description, record how many files have matching digests and list the files that differ. This record is for reviewers. CI does not read or accept local results, and the comparison requires no hosted Mac, new workflow run or additional approval. Report any difference on #4646 and correct or remove the Linux bundle on the same day. Merge the pull request with Linux bundling enabled only after the difference is resolved.
 
 ## Mac time without the nightly UI tests (#5031)
 
