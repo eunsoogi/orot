@@ -143,18 +143,17 @@ final class MealPhotoStampTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: legacy.path))
     }
 
-    func testStagedOrMissingDisplayNeverGainsAStampedCopy() throws {
+    func testLegacyPendingOrMissingDisplayNeverGainsAStampedCopy() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
         let id = try storePhoto(store)
-        try store.stage(id)
+        try MealPhotoStampFixtures.moveToLegacyPending(store, id: id, variants: [.display, .thumbnail])
         XCTAssertEqual(store.ensureStamped(id, text: captureText, key: "k"), .missing)
         XCTAssertEqual(store.ensureStamped(UUID().uuidString, text: captureText, key: "k"), .missing)
         XCTAssertFalse(try names(root).contains { $0.hasSuffix(".capture-v2.jpg") && !$0.hasPrefix(".") })
     }
 
-    /// Deleting one meal's photo must move or remove only that photo's three files.
-    func testEveryPhaseHandlesTheStampedCopyOfTheGivenPhotoOnly() throws {
+    func testFinalDiscardAndLegacyRecoveryHandleOnlyTheGivenPhoto() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
         let deleted = try storePhoto(store)
@@ -164,23 +163,24 @@ final class MealPhotoStampTests: XCTestCase {
         }
         let otherFiles = ["\(other).jpg", "\(other).thumb.jpg", "\(other).capture-v2.jpg"]
 
-        try store.stage(deleted)
+        try MealPhotoStampFixtures.moveToLegacyPending(store, id: deleted, variants: [.display, .thumbnail, .stamped])
         XCTAssertEqual(try names(root), Set(otherFiles + ["\(deleted).jpg", "\(deleted).thumb.jpg", "\(deleted).capture-v2.jpg"]
                 .map { $0.hasPrefix(deleted) ? MealPhotoFileStore.pendingPrefix + $0 : $0 }))
         XCTAssertEqual(
             try URL(fileURLWithPath: root.appendingPathComponent(MealPhotoFileStore.pendingPrefix + "\(deleted).capture-v2.jpg").path)
                 .resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true,
         )
-        try store.restore(deleted)
-        XCTAssertNotNil(try store.freshStampedFileURL(deleted, key: "k"), "undo keeps the stamped copy and its key")
+        try store.reconcile(retainedIDs: [deleted, other])
+        XCTAssertNotNil(try store.freshStampedFileURL(deleted, key: "k"), "legacy recovery keeps the stamped copy and its key")
         try assertBackup(root, deleted, stampedExcluded: true)
 
-        try store.stage(deleted)
-        try store.commit(deleted)
+        try MealPhotoStampFixtures.moveToLegacyPending(store, id: deleted, variants: [.display, .thumbnail, .stamped])
+        try store.discard(deleted)
         XCTAssertEqual(try names(root), Set(otherFiles))
 
         let orphan = try storePhoto(store)
         XCTAssertEqual(store.ensureStamped(orphan, text: captureText, key: "k").isReady, true)
+        try store.discard(orphan)
         try store.discard(orphan)
         XCTAssertEqual(try names(root), Set(otherFiles))
 
@@ -199,17 +199,17 @@ final class MealPhotoStampTests: XCTestCase {
         try assertBackup(root, other, stampedExcluded: true)
     }
 
-    func testRestoreDropsAStagedStampedCopyWhenANewerOneExists() throws {
+    func testLegacyRecoveryDropsAStagedStampedCopyWhenANewerOneExists() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
         let id = try storePhoto(store)
         XCTAssertEqual(store.ensureStamped(id, text: captureText, key: "old").isReady, true)
-        try store.stage(id)
+        try MealPhotoStampFixtures.moveToLegacyPending(store, id: id, variants: [.display, .thumbnail, .stamped])
         let pendingDisplay = root.appendingPathComponent(MealPhotoFileStore.pendingPrefix + "\(id).jpg")
         try FileManager.default.moveItem(at: pendingDisplay, to: root.appendingPathComponent("\(id).jpg"))
         XCTAssertEqual(store.ensureStamped(id, text: "09:10\n2026년 12월 14일", key: "new").isReady, true)
         try FileManager.default.moveItem(at: root.appendingPathComponent("\(id).jpg"), to: pendingDisplay)
-        try store.restore(id)
+        try store.reconcile(retainedIDs: [id])
         XCTAssertNotNil(try store.freshStampedFileURL(id, key: "new"))
         XCTAssertEqual(try names(root), ["\(id).jpg", "\(id).thumb.jpg", "\(id).capture-v2.jpg"])
     }
