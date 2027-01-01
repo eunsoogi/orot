@@ -13,7 +13,11 @@ export function runLiveSave({
   ...input
 }: Input & { readonly save: LiveSave }) {
   const { lines, lookedUp, change, ...call } = save;
-  return lines
-    ? runLiveChange({ ...input, save: { ...call, lines, lookedUp, change } })
-    : runLiveStoredSave({ ...input, save: call });
+  if (lines)
+    return runLiveChange({
+      ...input,
+      save: { ...call, lines, lookedUp, change },
+    });
+  change?.reached();
+  return runLiveStoredSave({ ...input, save: call });
 }

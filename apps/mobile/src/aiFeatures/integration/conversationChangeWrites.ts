@@ -13,7 +13,9 @@ export interface ConversationChangeWrites {
   ): Promise<readonly ConversationChangeResult[]>;
   /** Writes the status line of an answer or a report that a call kept. */
   recordKeptMemory(
-    source: Pick<ConversationChangeSource, 'requestId' | 'sessionId'>,
+    source: Pick<ConversationChangeSource, 'requestId' | 'sessionId'> & {
+      readonly sessionVersion: number;
+    },
     /** The list identity, or undefined when it could not be kept. */
     memoryId: string | undefined,
   ): Promise<void>;

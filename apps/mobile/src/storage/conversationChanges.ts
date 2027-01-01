@@ -20,6 +20,7 @@ import { setupConversationChanges } from './conversationChangeSchema';
 import {
   callLost,
   requireStoredSource,
+  requireStoredCallSession,
   type ConversationChangeSource,
 } from './conversationChangeSources';
 import { insertConversationItem } from './conversationChangeWrites';
@@ -202,12 +203,20 @@ async function nextPosition(sql: SqlExecutor, requestId: string) {
  * answer or report. */
 export async function recordConversationChange(
   database: SqlDatabase,
-  source: Pick<ConversationChangeSource, 'requestId' | 'sessionId'>,
+  source: Pick<ConversationChangeSource, 'requestId' | 'sessionId'> & {
+    readonly sessionVersion?: number;
+  },
   change: Pick<ProposedConversationChange, 'item' | 'action'>,
   result: { readonly id: string; readonly kind: string } | undefined,
 ) {
   await requireTables(database);
   await database.transaction(async tx => {
+    if (source.sessionVersion !== undefined)
+      await requireStoredCallSession(
+        tx,
+        source.sessionId,
+        source.sessionVersion,
+      );
     // A removal clears the identity, so this one is still kept.
     const { rows: held } = await tx.execute(
       "SELECT 1 FROM conversation_changes WHERE item_id = ? AND state = 'done' LIMIT 1",

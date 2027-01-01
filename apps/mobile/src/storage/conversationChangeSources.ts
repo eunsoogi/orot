@@ -76,23 +76,33 @@ export async function findChangeOrigins(
   }));
 }
 
+/** The exact call conversation can disappear while an outcome waits for unlock. */
+export async function requireStoredCallSession(
+  tx: SqlExecutor,
+  sessionId: string,
+  version: number,
+) {
+  const { rows } = await tx.execute(
+    'SELECT 1 FROM conversation_artifact_sessions WHERE id = ? AND version = ? AND hidden = 0',
+    [sessionId, version],
+  );
+  if (!rows.length)
+    throw new Error('The call conversation is no longer stored.');
+}
+
 /** The answer may have been removed, or its conversation deleted, meanwhile. */
 export async function requireStoredSource(
   tx: SqlExecutor,
   { requestId, sessionId, question, call }: ConversationChangeSource,
 ) {
-  const { rows } = call
-    ? await tx.execute(
-        'SELECT 1 FROM conversation_artifact_sessions WHERE id = ? AND version = ? AND hidden = 0',
-        [sessionId, call.sessionVersion],
-      )
-    : await tx.execute(
-        `SELECT 1 FROM conversation_artifacts a
+  if (call) return requireStoredCallSession(tx, sessionId, call.sessionVersion);
+  const { rows } = await tx.execute(
+    `SELECT 1 FROM conversation_artifacts a
          JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
          WHERE a.id = ? AND a.session_id = ?
            AND json_extract(a.result_json, '$.question') = ?`,
-        [requestId, sessionId, question],
-      );
+    [requestId, sessionId, question],
+  );
   if (!rows.length) throw new Error('The message is no longer stored.');
 }
 

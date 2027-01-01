@@ -92,7 +92,7 @@ export function createLiveCommonHealthPort(input: {
         (batch, refused) => {
           const call = batch.calls[0];
           const nativeRetirement = call && owner.observe(call);
-          const change = watch(batch, nativeRetirement);
+          const change = watch(batch, nativeRetirement, refused);
           if (!call || !nativeRetirement) return;
           const boundary = registeredReadBoundary();
           retained = undefined;

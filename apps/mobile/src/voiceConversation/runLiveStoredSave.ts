@@ -26,6 +26,7 @@ import { runLiveHeardAnswerSave } from './runLiveHeardAnswerSave';
 export type LiveStoredSave = Readonly<{
   call: LiveToolCall;
   data: AiFeatureLocalData;
+  openData: () => Promise<AiFeatureLocalData>;
 }>;
 
 export type LiveStoredSaveResult = Readonly<{
@@ -86,6 +87,10 @@ export async function runLiveStoredSave(input: {
   const { workflow, signal } = graph;
   const settled = (outcome: LiveSaveOutcome) =>
     ({ status: 'stored_save', call, outcome }) as const;
+  const refused = async () => {
+    await noteKeptOnCall(input.save, conversation, 'not_saved');
+    return settled('not_saved');
+  };
   // Every save reads the request, so the words around it never count as an
   // answer. Only the answer save can mean what was just heard.
   const answer = await saves.answerAtRequest();
@@ -114,7 +119,7 @@ export async function runLiveStoredSave(input: {
   let original: string | undefined;
   let keptIdentity: string | undefined;
   try {
-    if (!(await admission.reprove())) return settled('not_saved');
+    if (!(await admission.reprove())) return refused();
     targets = liveGeneratedTargets(
       conversation,
       {
@@ -139,7 +144,7 @@ export async function runLiveStoredSave(input: {
     const { observer } = targets;
     const id = storedOriginal(call.name, observer);
     if (!id)
-      return settled(admission.current() ? 'nothing_to_save' : 'not_saved');
+      return admission.current() ? settled('nothing_to_save') : refused();
     original = JSON.stringify([call.name, id]);
     keptIdentity = savedBookmarkId(
       bookmarkKinds[call.name as keyof typeof bookmarkKinds],
@@ -191,9 +196,9 @@ export async function runLiveStoredSave(input: {
       },
     });
     const { execution: bound } = prepared;
-    if (!('actions' in bound)) return settled('not_saved');
+    if (!('actions' in bound)) return refused();
     const action = bound.actions.find(item => item.id === call.name);
-    if (!action || !admission.current()) return settled('not_saved');
+    if (!action || !admission.current()) return refused();
     await runOwnedLiveGraphTool({
       ...graph,
       current: admission.current,

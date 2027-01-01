@@ -33,6 +33,7 @@ export function liveSaveTurn(input: {
   readonly batch: LiveCommonBatch;
   readonly call: LiveToolCall;
   readonly data: AiFeatureLocalData;
+  readonly openData: () => Promise<AiFeatureLocalData>;
   /** Holds what this call has looked up. */
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly registration: LiveCommonRegistration;
@@ -40,7 +41,7 @@ export function liveSaveTurn(input: {
   readonly nativeRetirement: AbortSignal;
   readonly spoken?: Pick<LiveSpokenRequests, 'finalize'>;
   readonly owns: (call: LiveToolCall) => boolean;
-  /** Follows a change from the user's own words. */
+  /** Follows the save until its writer takes responsibility. */
   readonly change?: LiveChangeWatch;
   readonly workflow: Pick<Workflow, 'execution' | 'provider' | 'consent'>;
 }): LiveCommonTurn | undefined {
@@ -90,10 +91,11 @@ export function liveSaveTurn(input: {
     save: {
       call,
       data,
+      openData: input.openData,
+      change: input.change,
       ...(saysWords && {
         lines: spoken?.lines ?? [],
         lookedUp: id => storedChangeTarget(id, input.registry),
-        change: input.change,
       }),
     },
   };

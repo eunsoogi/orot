@@ -16,13 +16,17 @@ import { callRequestId } from './liveSaveAdmission';
 import type { LiveSpokenRequests } from './liveSpokenRequests';
 import type { LiveCommonBatch } from './nativeLiveCommonConversation';
 import { unlockedDevice } from './unlockedDevice';
+import { isLiveSaveTool } from './liveSaveCatalog';
+import { noteKeptOnCall } from './noteKeptOnCall';
 
 /** One change that the call model asked for, with the words behind it. */
 export type LostLiveChange = Readonly<{
   call: LiveToolCall;
-  spoken: string;
-  lines: readonly string[];
-  lookedUp: (evidenceId: string) => ConversationChangeTarget['evidence'];
+  words?: Readonly<{
+    spoken: string;
+    lines: readonly string[];
+    lookedUp: (evidenceId: string) => ConversationChangeTarget['evidence'];
+  }>;
   openData: () => Promise<AiFeatureLocalData>;
 }>;
 
@@ -59,20 +63,23 @@ export function watchLiveChanges(
   return (
     batch: LiveCommonBatch,
     retirement?: AbortSignal,
+    refused = false,
   ): LiveChangeWatch | undefined => {
     const call = batch.calls[0];
+    const saysWords = call?.name === changeDeclaration.name;
     if (
       !onLost ||
-      call?.name !== changeDeclaration.name ||
+      !call ||
+      !isLiveSaveTool(call.name) ||
+      (refused && !saysWords) ||
       seen.has(call.challengeId)
     )
       return;
     seen.add(call.challengeId);
-    const said = input.spoken?.finalize(
-      batch.owner,
-      new AbortController().signal,
-    );
-    if (!said) return;
+    const said = saysWords
+      ? input.spoken?.finalize(batch.owner, new AbortController().signal)
+      : undefined;
+    if (saysWords && !said) return;
     let open = true;
     let hasTurn = false;
     let running = false;
@@ -81,9 +88,11 @@ export function watchLiveChanges(
       open = false;
       onLost({
         call,
-        spoken: said.utterance.request,
-        lines: said.lines,
-        lookedUp: id => storedChangeTarget(id, input.registry),
+        words: said && {
+          spoken: said.utterance.request,
+          lines: said.lines,
+          lookedUp: id => storedChangeTarget(id, input.registry),
+        },
         openData: input.openData,
       });
     };
@@ -105,9 +114,12 @@ export function watchLiveChanges(
  * store decides as for any other change whether there is something to say, and
  * writes nothing for a conversation that was deleted meanwhile. */
 export async function noteLostLiveChange(
-  { call, spoken, lines, lookedUp, openData }: LostLiveChange,
+  { call, words, openData }: LostLiveChange,
   conversation: LiveConversation | undefined,
 ) {
+  if (!words)
+    return noteKeptOnCall({ call, openData }, conversation, 'not_saved');
+  const { spoken, lines, lookedUp } = words;
   const fields = readProposedChange(JSON.parse(call.args));
   if (
     !fields ||
