@@ -11,8 +11,7 @@ import {
 import type { NativeRouteParamList } from '../../navigation/nativeRouteRegistry';
 import { useNativeRouteRemoval } from '../../navigation/useNativeRouteRemoval';
 import { DietHomeScreen } from '../testSupport/dietHomeScreen';
-import { startMealUndo } from '../dietUndo';
-import { useDietUndoRemovalFocus } from '../dietUndoRemovalFocus';
+import { useDietRemovalFocus } from '../dietRemovalFocus';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { saveDuoMeal } from '../testSupport/dietDuoSupport';
 import {
@@ -23,7 +22,7 @@ import { FakeStackScreen } from '../testSupport/fakeStackScreen';
 
 /**
  * #3412: after a meal is deleted on its detail, the home's `focus` event arrives as the
- * pop starts. The Undo button must wait until the native stack matches the routes and
+ * pop starts. The deletion notice must wait until the native stack matches the routes and
  * the deleted detail's own transition has ended, not just the stack list. Synthetic.
  */
 
@@ -45,7 +44,7 @@ afterEach(() => {
   focus.mockRestore();
 });
 
-test('the Undo button waits for its own detail transition to end, not the matching stack list', async () => {
+test('the deletion announcement waits for its own detail transition to end, not the matching stack list', async () => {
   const mealId = await saveDuoMeal(fixture);
   const view = createNativeRemovalView();
   const native = { keys: [home.key, detail.key] };
@@ -56,7 +55,7 @@ test('the Undo button waits for its own detail transition to end, not the matchi
     dispatch: jest.fn(),
   } as unknown as NavigationContainerRefWithCurrent<NativeRouteParamList>;
   let removal!: ReturnType<typeof useNativeRouteRemoval<string>>;
-  let arm!: ReturnType<typeof useDietUndoRemovalFocus>;
+  let arm!: ReturnType<typeof useDietRemovalFocus>;
   function NativeStack({ popped }: { readonly popped: boolean }) {
     removal = useNativeRouteRemoval({
       navigationRef,
@@ -66,7 +65,7 @@ test('the Undo button waits for its own detail transition to end, not the matchi
       reduceMotion: false,
       onNativeRouteRemovalComplete: view.complete,
     });
-    arm = useDietUndoRemovalFocus();
+    arm = useDietRemovalFocus();
     return null;
   }
   const draw = (popped: boolean) => (
@@ -84,13 +83,20 @@ test('the Undo button waits for its own detail transition to end, not the matchi
     includeHiddenElements: true,
   });
   focus.mockClear();
-  // Deleted on its detail: the offer starts while the detail still covers the home.
+  // Deleted on its detail: the deletion completes while the detail still covers the home.
   await fixture.repository.deleteMeal(mealId, '2026-12-07T06:00:00.000Z');
+  const announce = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+    .mockImplementation(() => {});
+  const notice = {
+    date: fixture.session.getState().date,
+    selectionEnded: false,
+  };
   await act(async () => {
-    arm(fixture.session, detail.key, mealId);
-    startMealUndo(fixture.session, fixture.repository, mealId);
+    arm(fixture.session, detail.key, notice);
+    fixture.session.changed({ deletionNotice: notice });
   });
-  await screen.findByTestId('diet-undo-bar', { includeHiddenElements: true });
+  await screen.findByTestId('diet-empty', { includeHiddenElements: true });
   // The pop starts: the home is on top and the logical and native lists match.
   await root.rerender(draw(true));
   await act(async () =>
@@ -108,7 +114,13 @@ test('the Undo button waits for its own detail transition to end, not the matchi
   await act(async () => removal.markNativeTransitionComplete(detail.key, true));
   await waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
   expect(focus.mock.lastCall?.[0]).toMatchObject({
-    props: expect.objectContaining({ testID: 'diet-undo' }),
+    props: expect.objectContaining({ testID: 'diet-title' }),
   });
+  expect(announce).toHaveBeenCalledWith('식사를 지웠어요.', { queue: true });
+  expect(announce).toHaveBeenCalledTimes(1);
+  expect(focus.mock.invocationCallOrder[0]).toBeLessThan(
+    announce.mock.invocationCallOrder[0]!,
+  );
+  announce.mockRestore();
   await root.unmount();
 });

@@ -21,7 +21,7 @@ const unchanged = (id: string) =>
   `NOT EXISTS (SELECT 1 FROM research_artifact_invalid invalid WHERE invalid.id = ${id})`;
 
 /** SQL condition: research row `id` may serve a model, a tool or a new result.
- * One whose cited source was edited or deleted stays closed, also after an undo. */
+ * One whose cited source was edited or deleted stays closed. */
 export const researchOpenToNewUse = (id: string) =>
   `${unchanged(id)} AND NOT ${reportSourceEdited('generated_research', `'research-' || ${id}`)}`;
 

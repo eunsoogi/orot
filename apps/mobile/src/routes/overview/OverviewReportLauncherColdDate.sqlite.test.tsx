@@ -34,7 +34,7 @@ import {
   freshGuardedArchiveFixture,
 } from './testSupport/freshGuardedArchiveFixture';
 import {
-  hideThenUndo,
+  removeSavedConversation,
   selectModel,
   withScene,
 } from './testSupport/savedReportDisplayScene';
@@ -54,7 +54,7 @@ function Launchers() {
 }
 
 /** Open the actual Overview owner before runtime activation, then expose its live lease. */
-test('keeps the stored possibility launcher date across cold provider rollover and retires it on hide', () =>
+test('keeps the stored possibility launcher date across cold provider rollover and retires it on final deletion', () =>
   withScene(async () => {
     const { path, cleanup } = createArchiveFixturePath();
     const stop = new AbortController();
@@ -191,17 +191,11 @@ test('keeps the stored possibility launcher date across cold provider rollover a
       noInlineCreate();
       await expectOverviewSavedReportDate(kind, savedDate);
 
-      await hideThenUndo(
-        database,
-        storage,
-        savedSession,
-        () =>
-          waitFor(() =>
-            expect(
-              within(screen.getByTestId(launcher)).queryByText(/^기록 시각:/u),
-            ).toBeNull(),
-          ),
-        () => expectOverviewSavedReportDate(kind, savedDate),
+      await removeSavedConversation(database, storage, savedSession);
+      await waitFor(() =>
+        expect(
+          within(screen.getByTestId(launcher)).queryByText(/^기록 시각:/u),
+        ).toBeNull(),
       );
       expect(noGeneration).not.toHaveBeenCalled();
     } finally {

@@ -43,21 +43,23 @@ function Stage({
   children,
 }: {
   narrow: boolean;
-  title: string;
-  onPress: () => void;
+  title?: string;
+  onPress?: () => void;
   children: ReactNode;
 }) {
   return (
     <View style={styles.fill}>
       <View style={narrow ? styles.narrow : styles.fill}>{children}</View>
-      <View pointerEvents="box-none" style={styles.control}>
-        <AppButton
-          size="compact"
-          testID="page-action-places-control"
-          title={title}
-          onPress={onPress}
-        />
-      </View>
+      {title && onPress ? (
+        <View pointerEvents="box-none" style={styles.control}>
+          <AppButton
+            size="compact"
+            testID="page-action-places-control"
+            title={title}
+            onPress={onPress}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -116,16 +118,9 @@ function DietPlaces() {
   const [controller] = useState(() =>
     createNavigationController<AppNavigationRoute>('root'),
   );
-  // The real Undo leaves after a few seconds; here the test decides when.
-  const toggleUndo = () =>
-    session.update({
-      pendingUndoMealId: session.getState().pendingUndoMealId
-        ? null
-        : 'synthetic-deleted-meal',
-    });
   const openRepository = useMemo(() => () => repository, [repository]);
   return (
-    <Stage narrow={false} title="되돌리기 전환" onPress={toggleUndo}>
+    <Stage narrow={false}>
       <DietRepositoryContext.Provider value={openRepository}>
         <DietSessionContext.Provider value={session}>
           <NavigationRouteAdapter

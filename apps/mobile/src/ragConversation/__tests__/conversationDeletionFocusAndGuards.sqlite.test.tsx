@@ -139,7 +139,6 @@ describe('deletion focus restoration and safety guards', () => {
       const mockStore = {
         getSnapshot: () => ({
           activeId: 1,
-          deleted: null,
           sessions: [
             {
               id: 1,

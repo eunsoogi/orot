@@ -103,14 +103,26 @@ describe('식사 상세', () => {
     expect(screen.queryByTestId('diet-meal-delete')).toBeNull();
   });
 
-  test('rail delete confirms, deletes, starts undo and returns to the list', async () => {
+  test('rail delete confirms, permanently deletes and returns to the list', async () => {
     const mealId = await renderDetail();
+    const photos = (await fixture.repository.readMeal(mealId))!.photos.map(
+      photo => photo.id,
+    );
     await pressRail('diet-meal-delete');
     expect(confirmMealDeletion).toHaveBeenCalled();
     expect(fixture.actions.onHome).toHaveBeenCalledTimes(1);
     expect(fixture.session.getState()).toEqual(
-      expect.objectContaining({ openMealId: null, pendingUndoMealId: mealId }),
+      expect.objectContaining({
+        openMealId: null,
+        deletionNotice: {
+          date: fixture.session.getState().date,
+          selectionEnded: false,
+        },
+      }),
     );
+    expect(await fixture.repository.readMeal(mealId)).toBeNull();
+    expect(fixture.native.discardPhotos).toHaveBeenCalledWith(photos);
+    expect(fixture.files.size).toBe(0);
   });
 
   test('declining the confirmation keeps the meal and the rail action', async () => {
@@ -118,7 +130,7 @@ describe('식사 상세', () => {
     const mealId = await renderDetail();
     await pressRail('diet-meal-delete');
     expect(fixture.actions.onHome).not.toHaveBeenCalled();
-    expect(fixture.session.getState().pendingUndoMealId).toBeNull();
+    expect(fixture.session.getState().openMealId).toBe(mealId);
     expect(await fixture.repository.readMeal(mealId)).not.toBeNull();
     expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
   });

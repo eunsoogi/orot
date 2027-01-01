@@ -5,7 +5,7 @@ import { createConversationStoredPhotos } from '../../ragConversation/conversati
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import * as nativeProtection from '../nativeProtectedData';
 
-test('keeps a photo published before Hide while the save receipt is in flight', async () => {
+test('retires a published photo when final deletion races with its save receipt', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   const witness = jest
     .spyOn(nativeProtection, 'createNativeProtectedDataWitness')
@@ -70,17 +70,27 @@ test('keeps a photo published before Hide while the save receipt is in flight', 
     );
     await published;
     mounted = false;
-    const handle = await retention.hide(1);
+    const committed = Promise.withResolvers<void>();
+    const remove = storage.removeOwnedSession;
+    jest
+      .spyOn(storage, 'removeOwnedSession')
+      .mockImplementationOnce(async (...args) => {
+        const result = await remove(...args);
+        committed.resolve();
+        return result;
+      });
+    const removing = retention.remove(1);
+    // Logical deletion must commit before the held native save acknowledges.
+    // Cleanup itself serializes after that receipt rather than deadlocking the test.
+    await committed.promise;
+    expect(await storage.activeSessionVersion('owned')).toBeNull();
+    expect(files.has(reply)).toBe(true);
     releaseReceipt();
-    await writing;
+    expect(await writing).toBe(false);
+    await removing;
     expect(
       await photo.read({ id: 'owned', version: 0 }, reply, () => true),
     ).toBeUndefined();
-    await retention.undo(1, handle);
-    expect(
-      await photo.read({ id: 'owned', version: 2 }, reply, () => true),
-    ).toEqual(images);
-    await retention.finalize(await retention.hide(1));
     expect(files.has(reply)).toBe(false);
   } finally {
     releaseReceipt();

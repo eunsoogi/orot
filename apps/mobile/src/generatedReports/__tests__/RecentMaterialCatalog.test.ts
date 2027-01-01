@@ -64,6 +64,9 @@ test('pages across protected metadata only and hides superseded, cleared and una
       'CREATE TABLE conversation_artifact_generation(singleton INT, generation INT)',
     );
     await f.database.execute(
+      'CREATE TABLE conversation_artifact_removed_sessions (id TEXT PRIMARY KEY NOT NULL)',
+    );
+    await f.database.execute(
       'CREATE TABLE conversation_artifacts(id TEXT, session_id TEXT, created_at TEXT, result_json TEXT)',
     );
     await f.database.execute(
@@ -140,7 +143,7 @@ test('pages across protected metadata only and hides superseded, cleared and una
     const changed = jest.fn(() => listRecentMaterial(f.database, cursor));
     const detach = subscribeConversationVisibility(changed);
     try {
-      await expect(visibility.hideSession('kept')).resolves.toBe(1);
+      await expect(visibility.removeOwnedSession('kept')).resolves.toEqual([]);
       expect(changed).toHaveBeenCalledTimes(1);
       const observed:
         Awaited<ReturnType<typeof listRecentMaterial>> | undefined =
@@ -148,7 +151,7 @@ test('pages across protected metadata only and hides superseded, cleared and una
       expect(observed?.some(row => row.key === 'conversation:kept')).toBe(
         false,
       );
-      await expect(visibility.hideSession('kept')).resolves.toBe(1);
+      await expect(visibility.removeOwnedSession('kept')).resolves.toEqual([]);
       expect(changed).toHaveBeenCalledTimes(1);
     } finally {
       detach();

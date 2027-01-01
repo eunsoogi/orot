@@ -1,5 +1,5 @@
 import { createConversationSessionStorage } from '../../aiFeatures/integration/conversationSessionStorage';
-import { protectConversationPhotosForUndo } from '../conversationPhotoUndoProtection';
+import { finalizeLegacyHiddenConversations } from '../finalizeLegacyHiddenConversations';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
@@ -15,7 +15,7 @@ const savedTurnIds = async (database: {
     )
   ).rows.map(row => row.id);
 
-test('hidden sessions are not discoverable and undo keeps saved results after an in-period deletion', async () => {
+test('final deletion withdraws discovery and fences late results after an in-period deletion', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -33,7 +33,10 @@ test('hidden sessions are not discoverable and undo keeps saved results after an
       citations: [f.saved.sources[0]!.reference],
     };
     await storage.append(value);
-    const firstUndo = await storage.hideSession('session');
+    // Deleting a row inside a cited aggregate alone keeps the saved output.
+    await f.repository.delete('health_observation', f.inside.id);
+    expect(await savedTurnIds(f.database)).toEqual(['turn']);
+    await storage.removeOwnedSession('session', 0);
     expect(await storage.read('turn')).toBeNull();
     expect((await storage.list('session')).items).toEqual([]);
     await expect(storage.append({ ...value, id: 'late' })).rejects.toThrow();
@@ -46,53 +49,31 @@ test('hidden sessions are not discoverable and undo keeps saved results after an
     expect((await discovery.search({ query: '', limit: 10 })).items).toEqual(
       [],
     );
-    const restoredVersion = await storage.undoHiddenSession(
-      'session',
-      firstUndo!,
-    );
-    expect(await storage.read('turn')).toEqual(value);
+    expect(await savedTurnIds(f.database)).toEqual([]);
     await expect(
       storage.append({ ...value, id: 'old-request' }, undefined, 0),
     ).rejects.toThrow();
-    await expect(storage.hideSession('session', 0)).rejects.toThrow();
-    await storage.append(
-      { ...value, id: 'new-request' },
-      undefined,
-      restoredVersion,
-    );
-    const secondUndo = await storage.hideSession('session', restoredVersion);
-    await expect(
-      storage.undoHiddenSession('session', firstUndo!),
-    ).rejects.toThrow();
-    // #3142: the turn cites a period aggregate; deleting a row inside it
-    // keeps the saved rows.
-    await f.repository.delete('health_observation', f.inside.id);
-    await storage.undoHiddenSession('session', secondUndo!);
-    expect(await savedTurnIds(f.database)).toEqual(['new-request', 'turn']);
   } finally {
     f.close();
   }
 });
 
-test('a hidden session cannot return after a clear or finalization', async () => {
+test('a deleted session cannot be recreated and a cleared generation cannot return', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
     const generation = await storage.currentGeneration();
     await storage.createSession('session', generation);
-    const undo = await storage.hideSession('session');
-    await storage.finalizeHiddenSession('session', undo!);
-    await expect(storage.undoHiddenSession('session', undo!)).rejects.toThrow();
+    await storage.removeOwnedSession('session');
     await expect(
       storage.createSession('session', generation),
     ).rejects.toThrow();
     await storage.createSession('another', generation);
-    const anotherUndo = await storage.hideSession('another');
     await f.repository.deleteAllLocalData();
     await expect(
-      storage.undoHiddenSession('another', anotherUndo!),
+      storage.removeOwnedSession('another', 0, generation),
     ).rejects.toThrow();
-    await storage.hideSession('not-created');
+    await storage.removeOwnedSession('not-created');
     await expect(
       storage.createSession('not-created', await storage.currentGeneration()),
     ).rejects.toThrow();
@@ -101,46 +82,14 @@ test('a hidden session cannot return after a clear or finalization', async () =>
   }
 });
 
-test('editing and reverting an in-period input while hidden keeps the saved output', async () => {
+test('legacy hidden cleanup finalizes rows and preserves shared files without assuming native cleanup', async () => {
   const f = await healthContextFixture();
-  try {
-    const storage = createConversationArtifactStorage(f.database);
-    await storage.createSession('session', await storage.currentGeneration());
-    const value = {
-      id: 'turn',
-      sessionId: 'session',
-      createdAt: '2026-10-05T00:00:00.000Z',
-      providerId: 'provider',
-      modelId: 'model',
-      status: 'complete' as const,
-      question: 'question',
-      answer: 'answer',
-      sources: f.saved.sources,
-      citations: [f.saved.sources[0]!.reference],
-    };
-    await storage.append(value);
-    const undo = await storage.hideSession('session');
-    await f.repository.put('health_observation', {
-      ...f.inside,
-      value: { kind: 'quantity', amount: 99, unit: 'count/min' },
-    });
-    await f.repository.put('health_observation', f.inside);
-    await storage.undoHiddenSession('session', undo!);
-    expect(await savedTurnIds(f.database)).toEqual(['turn']);
-  } finally {
-    f.close();
-  }
-});
-
-test('cold History preserves valid access, exact Undo and shared copies without assuming native cleanup', async () => {
-  const f = await healthContextFixture();
-  const live = protectConversationPhotosForUndo('still-reversible', 1);
   try {
     const storage = createConversationArtifactStorage(f.database);
     const generation = await storage.currentGeneration();
     for (const id of [
       'crash-hidden',
-      'still-reversible',
+      'other-hidden',
       'neighbor',
       'malformed-hidden',
     ])
@@ -164,29 +113,25 @@ test('cold History preserves valid access, exact Undo and shared copies without 
         [id!, sourceId!],
       );
     }
-    await storage.hideSession('crash-hidden');
-    await storage.hideSession('still-reversible');
-    await storage.hideSession('malformed-hidden');
-    // Open through the actual History startup boundary with a fresh archive owner.
+    // A legacy release persisted the hidden state without a confirmed removal.
+    await f.database.execute(
+      "UPDATE conversation_artifact_sessions SET hidden=1, version=1 WHERE id IN ('crash-hidden','other-hidden','malformed-hidden')",
+    );
     const reopened = createConversationArtifactStorage(f.database);
     const fixture = localData([]);
     fixture.data.openConversationArtifactStorage = async () => reopened;
     const open = createConversationSessionStorage(async () => fixture.data);
+    expect(await finalizeLegacyHiddenConversations(f.database)).toEqual(
+      expect.arrayContaining([
+        'crash-hidden',
+        'other-hidden',
+        'malformed-hidden',
+      ]),
+    );
     expect(await open()).toBe(reopened);
-    expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([]);
-    expect(await reopened.undoHiddenSession('crash-hidden', 1)).toBe(2);
-    expect(await reopened.undoHiddenSession('still-reversible', 1)).toBe(2);
-    const final = await reopened.hideSession('crash-hidden', 2);
-    expect(await reopened.finalizeHiddenSession('crash-hidden', 1)).toBeNull();
-    expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([]);
-    expect(
-      await reopened.finalizeHiddenSession('crash-hidden', final!),
-    ).toEqual([owned]);
+    expect(await reopened.activeSessionVersion('crash-hidden')).toBeNull();
     expect(await reopened.activeSessionVersion('neighbor')).toBe(0);
-    expect(await reopened.retainedRequestSourceIds()).toEqual([
-      shared,
-      'not-a-verified-opaque-file-id',
-    ]);
+    expect(await reopened.retainedRequestSourceIds()).toEqual([shared]);
     expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([owned]);
     // A native queue slot alone cannot fence this independently committing writer.
     const forbidLateCatalogOwner = () =>
@@ -198,7 +143,6 @@ test('cold History preserves valid access, exact Undo and shared copies without 
     expect(await open()).toBe(reopened);
     expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([owned]);
   } finally {
-    live();
     f.close();
   }
 });

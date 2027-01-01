@@ -5,7 +5,6 @@ import type { DietNoticeContent } from './DietNotice';
 import { confirmSelectedMealDeletion } from './dietPrompts';
 import type { DietRepository } from './dietRepository';
 import type { DietSession, DietSessionState } from './dietSession';
-import { startMealUndo } from './dietUndo';
 import type { MealExportChoice } from './mealPhotoExport';
 
 export interface SelectedMealDeletionContext {
@@ -41,7 +40,7 @@ export function selectedMealDeletionContext(
 export function useDietSelectedMealDeletion(
   context: SelectedMealDeletionContext | undefined,
   notify: (notice: DietNoticeContent | null) => void,
-  endSelection: () => void,
+  endSelection: (queueAfterNotice?: boolean, silent?: boolean) => void,
 ) {
   const pending = useRef(false);
   const latest = useRef(context);
@@ -81,19 +80,19 @@ export function useDietSelectedMealDeletion(
         new Date().toISOString(),
         current,
       );
-      if (!current()) return;
+      if (!current()) {
+        if (deleted) context.session.changed();
+        return;
+      }
       if (!deleted) {
         notify({ message: t('diet.export.deleteSelectionChanged') });
         return;
       }
-      endSelection();
-      if (meals.length === 1)
-        startMealUndo(
-          context.session,
-          context.repository,
-          meals[0]!.stored.meal.id,
-        );
-      else context.session.changed();
+      const date = context.session.getState().date;
+      endSelection(false, true);
+      context.session.changed({
+        deletionNotice: { date, selectionEnded: true },
+      });
     } catch {
       if (current())
         notify({ message: t('diet.error.saveFailed'), tone: 'danger' });

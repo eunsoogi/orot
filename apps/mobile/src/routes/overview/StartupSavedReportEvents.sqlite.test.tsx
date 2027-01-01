@@ -26,12 +26,12 @@ const possibilityEmpty =
 
 /** Committed product events on a displayed cold-launch preview. Events that
  * cannot affect the shown report keep it without loading or a body read;
- * events that remove or restore it are reflected. */
+ * events that remove it are reflected. */
 test.each([
   ['possibility', 'unrelated HealthKit deletion'],
   ['possibility', 'cited HealthKit deletion'],
-  ['possibility', 'hide and undo'],
-  ['predecessor', 'predecessor hidden'],
+  ['possibility', 'conversation deleted'],
+  ['predecessor', 'predecessor deleted'],
   ['predecessor', 'tool event during read'],
 ] as const)('cold saved %s preview follows %s', async (mode, event) => {
   const appState = AppState.currentState;
@@ -147,20 +147,14 @@ test.each([
         expect(shown()).toBeVisible();
         expect(screen.queryByText(possibilityEmpty)).toBeNull();
         expect(preview.states.slice(from)).not.toContain('loading');
-      } else if (event === 'hide and undo') {
-        let version = 0;
+      } else if (event === 'conversation deleted') {
         await act(async () => {
-          version = (await storage.hideSession('selected', 0)) ?? -1;
+          await storage.removeOwnedSession('selected', 0);
         });
-        expect(version).toBe(1);
         await waitFor(() => expect(shown()).toBeNull());
+      } else if (event === 'predecessor deleted') {
         await act(async () => {
-          await storage.undoHiddenSession('selected', version);
-        });
-        await waitFor(() => expect(shown()).toBeVisible());
-      } else if (event === 'predecessor hidden') {
-        await act(async () => {
-          await storage.hideSession('selected', 0);
+          await storage.removeOwnedSession('selected', 0);
         });
         await waitFor(() => expect(shown()).toBeNull());
         expect(screen.getByText(possibilityEmpty)).toBeVisible();

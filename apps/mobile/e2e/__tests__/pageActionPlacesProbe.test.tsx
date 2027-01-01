@@ -125,7 +125,7 @@ test('a start delay keeps the candidates back', async () => {
   }
 });
 
-test('the Diet page selects its meal and toggles Undo beside the same actions', async () => {
+test('the Diet page selects or clears its meal while the page actions keep their order', async () => {
   resize(402);
   await render(
     <PageActionPlacesProbe settings={{ OROT_PAGE_ACTIONS: 'diet' }} />,
@@ -146,10 +146,11 @@ test('the Diet page selects its meal and toggles Undo beside the same actions', 
   expect(actions()).toEqual(order);
   await fireEvent.press(card);
   expect(screen.getByTestId('diet-export-delete')).toBeEnabled();
-  await fireEvent.press(screen.getByTestId(control));
-  expect(screen.getByTestId('diet-undo-bar')).toBeTruthy();
   expect(actions()).toEqual(order);
-  await fireEvent.press(screen.getByTestId(control));
-  expect(screen.queryByTestId('diet-undo-bar')).toBeNull();
+  await fireEvent.press(card);
+  expect(screen.getByTestId('diet-export-delete')).toBeDisabled();
+  expect(actions()).toEqual(order);
+  await fireEvent.press(card);
   expect(screen.getByTestId('diet-export-delete')).toBeEnabled();
+  expect(actions()).toEqual(order);
 });

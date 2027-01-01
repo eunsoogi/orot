@@ -2,7 +2,8 @@ import type { SqlDatabase } from '@orot/storage';
 import { readConversationGeneration } from './conversationGeneration';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
-import { closeMemoriesOfConversation } from './savedMemorySourceState';
+import { deleteConversationSessionRows } from './conversationSessionDeletionRows';
+import { drainVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import { fenceConversationRequest } from './conversationRequestFence';
 import { rememberConversationHideRollback } from './conversationHideRollback';
 import {
@@ -10,11 +11,12 @@ import {
   type ConversationRequestHideOperation,
 } from './conversationRequestAdmission';
 
-export function createHideOwnedConversationSession(
+export function createRemoveOwnedConversationSession(
   database: SqlDatabase,
   ensure: () => Promise<void>,
+  ownsDatabase: () => boolean,
 ) {
-  return async function hideSession(
+  return async function removeOwnedSession(
     id: string,
     expectedVersion = 0,
     expectedGeneration?: number,
@@ -41,7 +43,11 @@ export function createHideOwnedConversationSession(
       throw new Error('Conversation request owner changed.');
     await ensure();
     const generation = accepted?.generation ?? expectedGeneration;
-    let version: number | null = null;
+    const verify = () => {
+      if (!ownsDatabase() || accepted?.isCurrent() === false)
+        throw new Error('Conversation request owner changed.');
+    };
+    let sources: string[] = [];
     let changed = false;
     let mayHaveRolledBackOriginal = false;
     await database
@@ -51,12 +57,12 @@ export function createHideOwnedConversationSession(
           (await readConversationGeneration(tx)) !== generation
         )
           throw new Error('Conversation generation changed.');
-        if (accepted && !accepted.isCurrent())
-          throw new Error('Conversation request owner changed.');
+        verify();
         const session = await tx.execute(
           'SELECT hidden, version, generation FROM conversation_artifact_sessions WHERE id = ?',
           [id],
         );
+        verify();
         if (!session.rows.length) {
           if (accepted) throw new Error('Conversation request owner changed.');
           // A late asynchronous create cannot revive an already deleted session.
@@ -69,59 +75,55 @@ export function createHideOwnedConversationSession(
         const row = session.rows[0]!;
         if (
           (generation !== undefined && row.generation !== generation) ||
-          typeof row.version !== 'number' ||
-          !Number.isSafeInteger(row.version) ||
-          row.version < 0 ||
-          (row.hidden !== 0 && row.hidden !== 1) ||
-          (row.hidden === 0 && row.version !== expectedVersion) ||
-          (row.hidden === 1 && row.version !== expectedVersion + 1)
+          typeof row.generation !== 'number' ||
+          !Number.isSafeInteger(row.generation) ||
+          row.version !== expectedVersion ||
+          row.hidden !== 0
         )
           throw new Error('Conversation session state is invalid.');
-        version = row.hidden === 1 ? row.version : row.version + 1;
-        if (row.hidden === 0) {
-          if (accepted) {
-            const request = await tx.execute(
-              'SELECT status FROM conversation_requests WHERE id = ? AND session_id = ? AND session_version = ? AND created_at = ?',
-              [accepted.requestId, id, expectedVersion, accepted.createdAt],
-            );
-            if (!accepted.isCurrent())
-              throw new Error('Conversation request owner changed.');
-            const status = request.rows[0]?.status;
-            if (status === 'active' || status === 'completed')
-              mayHaveRolledBackOriginal = true;
-            if (status === 'active') {
-              await fenceConversationRequest(
-                tx,
-                accepted.requestId,
-                id,
-                expectedVersion,
-                'cancelled',
-              );
-            } else if (status !== 'completed')
-              throw new Error('Conversation request owner changed.');
-          }
-          await tx.execute(
-            'UPDATE conversation_artifact_sessions SET hidden = 1, version = ? WHERE id = ?',
-            [version, id],
+        if (accepted) {
+          const request = await tx.execute(
+            'SELECT status FROM conversation_requests WHERE id = ? AND session_id = ? AND session_version = ? AND created_at = ?',
+            [accepted.requestId, id, expectedVersion, accepted.createdAt],
           );
-          // The person can undo this. What AI remembers from it stays out.
-          await closeMemoriesOfConversation(tx);
-          if (accepted && !accepted.isCurrent())
+          verify();
+          const status = request.rows[0]?.status;
+          if (status === 'active' || status === 'completed')
+            mayHaveRolledBackOriginal = true;
+          if (status === 'active') {
+            await fenceConversationRequest(
+              tx,
+              accepted.requestId,
+              id,
+              expectedVersion,
+              'cancelled',
+            );
+          } else if (status !== 'completed')
             throw new Error('Conversation request owner changed.');
-          changed = true;
         }
+        verify();
+        sources = await deleteConversationSessionRows(tx, {
+          id,
+          version: expectedVersion,
+          generation: row.generation,
+          hidden: 0,
+        });
+        verify();
+        changed = true;
       })
       .catch(error => {
         if (admission && accepted && mayHaveRolledBackOriginal)
           rememberConversationHideRollback(admission, database, accepted);
         throw error;
       });
-    if (changed)
+    if (changed) {
       notifyConversationVisibilityChanged(
         id,
-        'hidden',
+        'deleted',
         protectedDatabaseOwnerIdentity(database),
       );
-    return version;
+      drainVisitQuestionRemovals();
+    }
+    return sources;
   };
 }

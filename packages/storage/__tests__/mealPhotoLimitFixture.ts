@@ -1,4 +1,4 @@
-import { insertMeal, markMealDeleted, runMigrations } from '../src';
+import { insertMeal, runMigrations } from '../src';
 import { openSqliteTestDatabase } from './sqliteTestDatabase';
 import { createdAt, hash, mealWith, photo } from './mealStorageSupport';
 
@@ -17,7 +17,7 @@ export const numberedHash = (value: number) => `sha256:${value.toString(16).padS
 
 /**
  * A synthetic version 22 database: a meal of one photo, one of five, and one of two whose
- * deletion can still be undone. The app adds its own triggers to the file; the last one stands
+ * deletion is marked by the older version. The app adds its own triggers to the file; the last one stands
  * for a leftover that refers to a missing table, which must not stop the upgrade.
  */
 export async function openVersion22MealDatabase(path: string) {
@@ -32,7 +32,10 @@ export async function openVersion22MealDatabase(path: string) {
   };
   for (const [id, photos] of Object.entries(meals))
     await insertMeal(database, mealWith(id, photos), photos);
-  await markMealDeleted(database, 'deleted', createdAt);
+  await database.execute('UPDATE meal_entries SET deleted_at = ? WHERE id = ?', [
+    createdAt,
+    'deleted',
+  ]);
   await database.execute(
     'CREATE TRIGGER app_owned_meal_change AFTER UPDATE ON meal_entries BEGIN DELETE FROM meal_photo_exclusions WHERE content_hash = OLD.id; END',
   );

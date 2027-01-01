@@ -83,7 +83,7 @@ test.each(
     'earlier answer invalid',
     'summary tombstone',
     'research missing',
-    'built on an answer of a hidden conversation',
+    'built on an answer of a deleted conversation',
     'cited record edited',
     'cited summary deleted',
     'cited summary deleted, no receipt',

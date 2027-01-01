@@ -74,7 +74,7 @@ type DisplayRead =
       retire: () => void;
     }>
   // No visible conversation, so no saved report. It still follows
-  // visibility changes, so an undo can show a report again.
+  // committed visibility changes, so a new saved report can appear.
   | Readonly<{ status: 'none'; retire: () => void }>
   | Readonly<{ status: 'unavailable' }>;
 

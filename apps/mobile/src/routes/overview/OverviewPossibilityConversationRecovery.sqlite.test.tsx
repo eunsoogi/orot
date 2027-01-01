@@ -26,16 +26,16 @@ const reload = 'overview-possibility-reload';
 const reason = 'overview-possibility-create-blocked';
 const readError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 
-/** #3150 (QA): hide, undo, then a transient history failure while the
+/** #3150 (QA): an advanced legacy lease and a transient history failure while the
  * conversation selection refreshes its lease. A restore retry alone leaves
  * the lease refresh pending, so the widget offers the conversation selection
  * retry that clears it, never a saved-report re-read that cannot. */
-test('a conversation lease refresh after hide, undo and a transient restore failure recovers in one action', async () => {
+test('a conversation lease refresh after a legacy lease advance and transient restore failure recovers in one action', async () => {
   const fixture = await healthContextFixture();
   const previous = AppState.currentState;
   AppState.currentState = 'active';
   installProtection();
-  const { sessionOptions, Screen, storage, openDatabase } =
+  const { sessionOptions, Screen, database, openDatabase } =
     await openFixture(fixture);
   const base = sessionOptions();
   let selectedVersion = 0;
@@ -64,8 +64,12 @@ test('a conversation lease refresh after hide, undo and a transient restore fail
     ).toBeVisible();
     await act(async () => {
       const lease = store.savedReportLease(id)!;
-      const hidden = await storage.hideSession(lease.id, lease.version);
-      selectedVersion = (await storage.undoHiddenSession(lease.id, hidden!))!;
+      // An older database can carry an already-advanced active session lease.
+      selectedVersion = lease.version + 2;
+      await database.execute(
+        'UPDATE conversation_artifact_sessions SET version = ? WHERE id = ?',
+        [selectedVersion, lease.id],
+      );
     });
     failPage = true;
     await act(async () => {

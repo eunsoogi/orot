@@ -154,33 +154,33 @@ test('keeps the new files when the lost photo lookup fails, so a retry saves the
   }
 });
 
-test('hides a deleted meal until undo, and removes its files when the deletion commits', async () => {
-  const { repository, store, files, hidden, close } = await setup();
+test('removes a deleted meal and its photo rows and files before returning', async () => {
+  const { repository, store, files, hidden, database, close } = await setup();
   try {
     const meal = draft(preparedPhoto('e'));
+    const keep = draft(preparedPhoto('f'));
     const id = meal.photos[0]!.id;
-    store(id);
-    await repository.saveDrafts([meal], mealIdsFor([meal]), now);
+    const keepId = keep.photos[0]!.id;
+    store(id, keepId);
+    await repository.saveDrafts([meal, keep], mealIdsFor([meal, keep]), now);
     const mealId = `meal-${meal.key}`;
     await repository.deleteMeal(mealId, '2026-12-07T06:01:00.000Z');
-    expect((await repository.loadDay('2026-12-07', week)).meals).toEqual([]);
-    expect(hidden.has(id)).toBe(true);
-    await repository.undoDelete(mealId);
-    expect((await repository.loadDay('2026-12-07', week)).meals).toHaveLength(
-      1,
-    );
-    expect(files.has(id)).toBe(true);
-    await repository.deleteMeal(mealId, '2026-12-07T06:02:00.000Z');
-    await repository.commitDelete(mealId);
     expect(await repository.readMeal(mealId)).toBeNull();
+    expect(
+      (await database.execute('SELECT id FROM meal_entries ORDER BY id')).rows,
+    ).toEqual([{ id: `meal-${keep.key}` }]);
+    expect(
+      (await database.execute('SELECT id FROM meal_photos ORDER BY id')).rows,
+    ).toEqual([{ id: keepId }]);
     expect(files.has(id) || hidden.has(id)).toBe(false);
+    expect(files.has(keepId)).toBe(true);
   } finally {
     close();
   }
 });
 
 test('launch recovery commits leftover deletions and removes files without rows', async () => {
-  const { repository, store, files, close } = await setup();
+  const { repository, store, files, database, close } = await setup();
   try {
     const kept = draft(preparedPhoto('f'));
     const deleted = draft(preparedPhoto('1'));
@@ -188,9 +188,9 @@ test('launch recovery commits leftover deletions and removes files without rows'
     store(kept.photos[0]!.id, deleted.photos[0]!.id, orphan.id);
     const drafts = [kept, deleted];
     await repository.saveDrafts(drafts, mealIdsFor(drafts), now);
-    await repository.deleteMeal(
-      `meal-${deleted.key}`,
-      '2026-12-07T06:01:00.000Z',
+    await database.execute(
+      'UPDATE meal_entries SET deleted_at = ? WHERE id = ?',
+      ['2027-12-07T06:01:00.000Z', `meal-${deleted.key}`],
     );
     await repository.recover('2026-12-07T07:00:00.000Z');
     expect(await repository.readMeal(`meal-${deleted.key}`)).toBeNull();

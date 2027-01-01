@@ -48,16 +48,10 @@ const events: Record<string, (app: MountedFileConversation) => Promise<void>> =
     'a memory or another local record is deleted': () => deleted(),
     'deleting this conversation fails': async app => {
       jest
-        .spyOn(app.options.retention!, 'hide')
+        .spyOn(app.options.retention!, 'remove')
         .mockRejectedValueOnce(new Error('Synthetic deletion failure.'));
       await act(async () => app.store.remove(app.session().id));
       expect(app.session().deletionError).not.toBe('');
-    },
-    'this conversation is deleted and Undo is used': async app => {
-      await act(async () => app.store.remove(app.session().id));
-      expect(app.store.getSnapshot().deleted).not.toBeNull();
-      expect(screen.queryByText(new RegExp(fileClaim))).toBeNull();
-      await act(async () => app.store.undoRemove());
     },
   };
 
@@ -102,7 +96,7 @@ test.each(
         database,
         ({ storage, options }) => {
           fail(jest.spyOn(storage, 'append'));
-          fail(jest.spyOn(options.retention!, 'hide'));
+          fail(jest.spyOn(options.retention!, 'remove'));
         },
       );
       try {

@@ -37,7 +37,7 @@ test.each(closingReasonNames)(
 
 test('restored research is read for a model', async () => {
   const f = await answersBefore(
-    'cited research built on an answer of a hidden conversation',
+    'cited research built on an answer of a deleted conversation',
   );
   try {
     const read = () =>

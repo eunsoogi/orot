@@ -1,13 +1,12 @@
 import {
-  commitMealDeletion,
+  deleteMealRows,
+  finalizeLegacyMealDeletions,
   countMealsInPeriod,
   createMealTables,
   insertMeal,
-  markMealDeleted,
   readMealCitationFacts,
   readMealPeriod,
   setMealMenuRecognition,
-  undoMealDeletion,
   updateMeal,
 } from '../src';
 import { createdAt, food, hash, mealWith, photo } from './mealStorageSupport';
@@ -84,13 +83,13 @@ test('pending and final deletion exclude a meal before counting, limiting or dec
     await createMealTables(database);
     const pictures = [photo('removed', 0, hash('a'))];
     await insertMeal(database, mealWith('removed', pictures), pictures);
-    await markMealDeleted(database, 'removed', createdAt);
+    await database.execute('UPDATE meal_entries SET deleted_at = ? WHERE id = ?', [
+      createdAt,
+      'removed',
+    ]);
     expect(await countMealsInPeriod(database, period)).toBe(0);
     expect(await readMealPeriod(database, period)).toEqual({ records: [], omittedCount: 0 });
-    await undoMealDeletion(database, 'removed');
-    expect(await countMealsInPeriod(database, period)).toBe(1);
-    await markMealDeleted(database, 'removed', createdAt);
-    await commitMealDeletion(database, 'removed');
+    await finalizeLegacyMealDeletions(database, () => {});
     expect(await countMealsInPeriod(database, period)).toBe(0);
     await expect(readMealPeriod(database, { ...period, limit: 0 })).rejects.toThrow();
     await expect(
@@ -101,7 +100,7 @@ test('pending and final deletion exclude a meal before counting, limiting or dec
   }
 });
 
-test('an exact saved Visit meal keeps its time and slot after removing the last item or undoing removal', async () => {
+test('an exact saved Visit meal keeps its time and slot after removing the last item, and is absent after final deletion', async () => {
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
     await createMealTables(database);
@@ -125,18 +124,15 @@ test('an exact saved Visit meal keeps its time and slot after removing the last 
       menuNames: [],
     };
     const removed = await readMealCitationFacts(database, moved.id);
-    await markMealDeleted(database, moved.id, createdAt);
-    expect(await readMealCitationFacts(database, moved.id)).toBeUndefined();
-    await undoMealDeletion(database, moved.id);
-    const undone = await readMealCitationFacts(database, moved.id);
-    await markMealDeleted(database, moved.id, createdAt);
-    await commitMealDeletion(database, moved.id);
+    await database.transaction(async (transaction) => {
+      await deleteMealRows(transaction, [moved.id]);
+    });
     expect(await readMealCitationFacts(database, moved.id)).toBeUndefined();
     expect(await readMealCitationFacts(database, decoy.id)).toMatchObject({
       id: decoy.id,
       menuNames: ['다른 합성 식사'],
     });
-    expect({ removed, undone }).toEqual({ removed: retained, undone: retained });
+    expect(removed).toEqual(retained);
   } finally {
     close();
   }

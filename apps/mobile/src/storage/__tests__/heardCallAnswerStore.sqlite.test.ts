@@ -89,19 +89,11 @@ test('removing the saved link also removes the text', () =>
     expect(await kept()).toEqual([0, null, 0]);
   }));
 
-test('a hidden conversation hides the answer, and its removal deletes it', () =>
+test('final conversation removal deletes the heard answer', () =>
   withSession(async ({ storage, database, kept }) => {
     await storage.saveHeardCallAnswer(input);
-    const hide = (hidden: number) =>
-      database.execute(
-        'UPDATE conversation_artifact_sessions SET hidden = ? WHERE id = ?',
-        [hidden, input.owner.id],
-      );
-    await hide(1);
-    expect(await kept()).toEqual([0, null, 1]);
-    await hide(0);
     expect(await kept()).toEqual([1, text, 1]);
-    await storage.deleteSession(input.owner.id);
+    await storage.removeOwnedSession(input.owner.id, 0);
     expect(await kept()).toEqual([0, null, 0]);
     const links = await database.execute(
       'SELECT artifact_id FROM saved_conversation_answer_refs',

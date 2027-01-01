@@ -87,7 +87,7 @@ export async function saveRemovedMaterialQuestion(
 }
 
 /** Used only within an already admitted current visible History session.
- * The same durable session can be undone without rebinding any old request. */
+ * Never rebind an old request to a different lease. */
 export const removedMaterialQuestionCurrent = `
     EXISTS (SELECT 1 FROM conversation_artifact_sessions qs
       JOIN conversation_artifact_generation qg ON qg.singleton=1 AND qg.generation=qs.generation

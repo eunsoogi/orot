@@ -11,7 +11,7 @@ test.each([
   'mixed',
   'mixed-lineage',
   'scroll',
-  'hide',
+  'session-deleted',
   'lease',
   'model',
   'stop',
@@ -160,11 +160,14 @@ test.each([
             ]);
             expect(result).toBe('owned');
             if (mode === 'scroll') await store.loadOlderHistory(id);
-            if (mode === 'hide') await f.storage.hideSession(sessionId);
+            if (mode === 'session-deleted')
+              await f.storage.removeOwnedSession(sessionId);
             if (mode === 'lease') {
-              const key = await f.storage.hideSession(sessionId);
-              expect(key).not.toBeNull();
-              await f.storage.undoHiddenSession(sessionId, key!);
+              // A legacy archive may already have advanced its committed lease.
+              await f.database.execute(
+                'UPDATE conversation_artifact_sessions SET version = version + 1 WHERE id = ?',
+                [sessionId],
+              );
               expect(await f.storage.activeSessionVersion(sessionId)).not.toBe(
                 version,
               );
@@ -194,7 +197,7 @@ test.each([
           store.dispose();
         }
       };
-      if (mode === 'hide' || mode === 'lease' || mode === 'model')
+      if (mode === 'session-deleted' || mode === 'lease' || mode === 'model')
         await run(true);
       else expect(await run(true)).toEqual(await run(false));
     } finally {

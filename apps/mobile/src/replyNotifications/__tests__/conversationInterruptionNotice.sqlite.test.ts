@@ -70,7 +70,7 @@ test('only an interrupted protected checkpoint can notify; opt-out and foregroun
     await notifyConversationInterruption(storage, request);
     expect(interrupt).toHaveBeenCalledTimes(1);
     expect(save).not.toHaveBeenCalled();
-    await storage.hideSession('session', 0);
+    await storage.removeOwnedSession('session', 0);
     expect(await readInterruptedReply(storage, identity)).toBeNull();
   } finally {
     NativeModules.ReplyNotificationModule = original;
