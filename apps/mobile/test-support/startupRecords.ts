@@ -12,11 +12,15 @@ import {
 } from '../../../packages/storage/__tests__/mealStorageSupport';
 
 export const photos = [photo('meal', 0, hash('1'))];
-export const meal = () => ({
-  ...mealWith('meal', photos),
-  occurredAt: new Date().toISOString(),
-  menuItems: [food()],
-});
+export const meal = () => {
+  const now = new Date();
+  return {
+    ...mealWith('meal', photos),
+    occurredAt: now.toISOString(),
+    utcOffsetMinutes: -now.getTimezoneOffset(),
+    menuItems: [food()],
+  };
+};
 export const eatToday = (database: SqlDatabase) =>
   insertMeal(database, meal(), photos);
 
