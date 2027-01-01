@@ -38,21 +38,40 @@ describe.each([
   [visit, false],
   [visit, true],
 ] as const)('typed %s, stored history: %s', (tool, archived) => {
-  test('returns to the screen during the model check before the write', () =>
-    typedSave(
-      tool,
-      async save => {
-        save.during('before the write', () => {
-          save.leave['another screen']();
-          save.returnToScreen();
-        });
-        save.send();
-        await save.settled(['done']);
-        expect(await save.rows()).toBe(1);
-        expect(save.draft()).toBe('');
-      },
-      { archived },
-    ));
+  test.each(['pending', 'failed'] as const)(
+    'returns to the screen with the model check %s before the write',
+    result =>
+      typedSave(
+        tool,
+        async save => {
+          save.during('before the write', () => {
+            save.leave['another screen']();
+            save.returnToScreen(result === 'failed');
+          });
+          save.send();
+          await save.settled(['done']);
+          expect(await save.rows()).toBe(1);
+          expect(save.draft()).toBe('');
+        },
+        { archived },
+      ),
+  );
+
+  test.each(['another conversation', 'another app'] as const)(
+    'is saved once with one line after leaving for %s before the write',
+    place =>
+      typedSave(
+        tool,
+        async save => {
+          save.during('before the write', save.leave[place]);
+          save.send();
+          await save.settled(['done']);
+          expect(await save.rows()).toBe(1);
+          expect(save.draft()).toBe('');
+        },
+        { archived },
+      ),
+  );
 
   test.each([
     ['writes something else', 'Something else', 'type'],

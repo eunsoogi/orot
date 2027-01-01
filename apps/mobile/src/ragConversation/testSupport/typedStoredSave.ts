@@ -106,7 +106,6 @@ async function openTypedSave(
   store.setDraft(id, command);
   jest.spyOn(store, 'savedReportLease').mockReturnValue(original.session);
   const snapshot = store.getSnapshot;
-  let activeId = id;
   let shown: Partial<ConversationSession> = card?.shown ?? {
     messages: original.messages,
   };
@@ -114,8 +113,9 @@ async function openTypedSave(
     const now = snapshot();
     return {
       ...now,
-      activeId,
-      sessions: now.sessions.map(row => ({ ...row, ...shown })),
+      sessions: now.sessions.map(row =>
+        row.id === id ? { ...row, ...shown } : row,
+      ),
     };
   });
   let visible = true;
@@ -186,17 +186,23 @@ async function openTypedSave(
         app.move('inactive');
         app.move('background');
       },
+      'another conversation'() {
+        store.create();
+        expect(snapshot().activeId).not.toBe(id);
+      },
       'another screen'() {
         visible = false;
-        activeId = id + 1;
         card?.hide();
         for (const tell of [...hidden]) tell();
       },
     },
-    returnToScreen() {
+    returnToScreen(modelSelectionFailed = false) {
       visible = true;
-      activeId = id;
-      shown = { ...shown, modelSelectionPending: true };
+      shown = {
+        ...shown,
+        modelSelectionFailed,
+        modelSelectionPending: !modelSelectionFailed,
+      };
     },
     type: (text: string) => store.setDraft(id, text),
     attachPhoto() {

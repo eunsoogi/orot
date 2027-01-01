@@ -74,14 +74,14 @@ export function captureReportBookmarkOwner(input: {
       stored() &&
       !session.quarantined &&
       !session.restoring &&
-      // A pending model refresh can interrupt preflight, but the sent save
-      // writes a stored original and needs no model.
+      // The sent save writes a stored original without the model, even if
+      // the refresh started on return is still pending or fails.
       (started ||
-        !session.modelSelectionPending ||
-        (input.allowOwnSend &&
-          session.preparingSend &&
-          session.modelSelectionKeepsDisplay)) &&
-      !session.modelSelectionFailed &&
+        (!session.modelSelectionFailed &&
+          (!session.modelSelectionPending ||
+            (input.allowOwnSend &&
+              session.preparingSend &&
+              session.modelSelectionKeepsDisplay)))) &&
       !session.leaseRefreshRequired &&
       (started ||
         input.allowDraftChanges ||

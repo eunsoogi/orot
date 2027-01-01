@@ -68,9 +68,12 @@ describe.each(['apple-foundation-models', 'anthropic-api'])(
       );
     });
 
-    test.each(wayNames)(
-      'keeps a fact once when the person asks to remember it and leaves for %s before the model answers',
-      async way => {
+    test.each([
+      ...wayNames.map(way => [way, 'away'] as const),
+      ['another screen', 'back'] as const,
+    ])(
+      'keeps a fact and one status line when the person left for %s and is %s before the answer',
+      async (way, when) => {
         const fact = '저는 고혈압이 있어요.';
         const f = await leaveWhileAnswering(
           providerId,
@@ -81,10 +84,12 @@ describe.each(['apple-foundation-models', 'anthropic-api'])(
           const [leave, comeBack]: Way = ways[way];
           expect(f.arrived()).toBe(true);
           await f.happens(() => leave(f));
-          await f.goOn();
-          // Kept while the person is still away, without a question to them.
-          expect(await f.savedNotes()).toEqual([fact]);
+          if (when === 'away') {
+            await f.goOn();
+            expect(await f.savedNotes()).toEqual([fact]);
+          }
           await f.happens(() => comeBack(f));
+          await f.goOn();
 
           expect(f.session()).toMatchObject({
             busy: false,
@@ -95,6 +100,12 @@ describe.each(['apple-foundation-models', 'anthropic-api'])(
           expect(f.asked()).toBe(1);
           expect(await f.requests()).toEqual(['completed']);
           expect(await f.savedNotes()).toEqual([fact]);
+          const { rows } = await f.database.execute(
+            'SELECT item, action, state FROM conversation_changes',
+          );
+          expect(rows).toEqual([
+            { item: 'memory', action: 'save', state: 'done' },
+          ]);
         } finally {
           await f.goOn();
           await f.close();
