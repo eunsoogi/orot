@@ -1,6 +1,7 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readDuringStartupWriter } from '../testSupport/readDuringStartupWriter';
+import { verifyStartupDeletedSelection } from '../testSupport/startupDeletedSelection';
 import { seedInterruptedStartupConversation } from '../testSupport/seedInterruptedStartupConversation';
 import { AppState, DeviceEventEmitter } from 'react-native';
 import {
@@ -123,7 +124,7 @@ test.each([
             )
           : await readStartupOverviewSavedSession(input);
       if (revoke) return;
-      if (mode === 'stable') {
+      if (mode === 'stable' || mode === 'deleted session') {
         // Pointer-table presence, then pointer and session together.
         expect(evidence).toHaveLength(2);
         expect(transaction).not.toHaveBeenCalled();
@@ -137,16 +138,15 @@ test.each([
       }
       // #3150: another selected model reads the latest conversation, since
       // saved reports are shown whichever model saved them.
-      if (['missing pointer', 'deleted session'].includes(mode)) {
-        // A successful read that finds no visible conversation verifies that
-        // there is no saved report to display. It keeps following
-        // visibility events until the display owner retires.
+      if (mode === 'deleted session')
+        return await verifyStartupDeletedSelection(db, expected!.id, receipt);
+      if (mode === 'missing pointer') {
+        // Verified absence still follows visibility until the display owner retires.
         expect(receipt).toEqual({
           status: 'none',
           retire: expect.any(Function),
         });
-        if (receipt.status === 'none') receipt.retire();
-        return;
+        return receipt.status === 'none' ? receipt.retire() : undefined;
       }
       if (receipt.status !== 'admitted')
         throw new Error('Missing scoped synthetic lease.');
