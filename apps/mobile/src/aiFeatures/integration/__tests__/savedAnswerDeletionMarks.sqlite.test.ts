@@ -161,8 +161,9 @@ test.each(eachMark)(
       expect(await answers.first.press(cited)).toContain('"id":"mass-1"');
       await markDeleted(conversation.database, table, 'mass-1');
       expect(await answers.first.press(cited)).toBe('missing');
-      // This link keeps the removal fence of the archive, as before.
-      await expect(answers.press(turn)).rejects.toThrow('was removed');
+      // The original chip stays, but the legacy raw marker cannot identify
+      // which stored record was removed. The archive must not read it.
+      expect(await answers.press(turn)).toBe('unavailable');
       answers.close();
     } finally {
       await conversation.close();

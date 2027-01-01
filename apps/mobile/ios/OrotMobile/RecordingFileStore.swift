@@ -22,17 +22,10 @@ import Foundation
 /// A fix in the shared types therefore does not reach this store; joining them is a
 /// behavior change for a separate issue.
 enum RecordingFileSecurity {
-    private static let directoryName = "Recordings"
-
     static func directory(allowUnverifiedProtectionForSimulator: Bool = false) throws -> URL {
-        guard let supportDirectory = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask,
-        ).first else {
+        guard let url = LocalDataFolders.Folder.recordings.location() else {
             throw RecordingFileSecurityError.directoryUnavailable
         }
-
-        let url = supportDirectory.appendingPathComponent(directoryName, isDirectory: true)
         try FileManager.default.createDirectory(
             at: url,
             withIntermediateDirectories: true,

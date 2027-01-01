@@ -12,19 +12,19 @@ struct ProtectedExportFolderFailures {
 /// copies are protected and excluded from device backup, and the first export after a process
 /// restart sweeps whatever an interrupted export left behind.
 final class ProtectedExportFolder {
-    private let name: String
+    private let folder: LocalDataFolders.Folder
     private let failures: ProtectedExportFolderFailures
     private let lock = NSLock()
     private var prepared = false
     private var activeDirectory: URL?
 
-    init(name: String, failures: ProtectedExportFolderFailures) {
-        self.name = name
+    init(folder: LocalDataFolders.Folder, failures: ProtectedExportFolderFailures) {
+        self.folder = folder
         self.failures = failures
     }
 
     var root: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
+        folder.location(under: LocalDataFolders.temporaryRoot())
     }
 
     /// Claims the single export slot and creates its directory.

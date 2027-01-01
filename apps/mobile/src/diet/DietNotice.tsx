@@ -14,6 +14,8 @@ import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 interface DietNoticeAction {
   readonly title: string;
+  readonly accessibilityLabel?: string;
+  readonly summary?: string;
   readonly onPress: () => void;
   readonly disabled?: boolean;
   readonly testID: string;
@@ -29,6 +31,7 @@ export interface DietNoticeContent {
   readonly onRetry?: () => void;
   /** One follow-up that belongs to this notice, such as opening a prepared review. */
   readonly action?: DietNoticeAction;
+  readonly retryActions?: readonly DietNoticeAction[];
 }
 
 /** An inline notice after adding photos; it stays until the next add or a dismissal. */
@@ -84,6 +87,19 @@ export function DietNotice({
           variant="secondary"
         />
       ) : null}
+      {notice.retryActions?.map(retry => (
+        <AppButton
+          key={retry.testID}
+          accessibilityLabel={retry.accessibilityLabel}
+          disabled={retry.disabled}
+          onPress={retry.onPress}
+          size="compact"
+          summary={retry.summary}
+          testID={retry.testID}
+          title={retry.title}
+          variant="secondary"
+        />
+      ))}
       {action ? (
         <AppButton
           disabled={action.disabled}
