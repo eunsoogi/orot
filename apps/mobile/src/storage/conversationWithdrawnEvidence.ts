@@ -3,6 +3,7 @@ import type { ConversationHistoryPresentation } from './conversationArchivePrese
 import { readWithdrawnSources } from './conversationSourceWithdrawals';
 import { selectArchivedCitation } from './selectArchivedCitation';
 import { conversationSourceRows } from './conversationArtifactSourceRows';
+import { isArchivedReportCitationPresentation } from './savedCitationProjection';
 
 type Json = Record<string, unknown>;
 const object = (value: unknown): Json | undefined =>
@@ -79,13 +80,7 @@ export async function withdrawArchivedEvidence(
     const value = values.get(id);
     const citations = Array.isArray(value?.citations) ? value.citations : [];
     const sources = Array.isArray(value?.sources) ? value.sources : [];
-    const report = Boolean(
-      value?.dailyReport ||
-      value?.healthSummary ||
-      value?.visitQuestions ||
-      value?.possibilityOriginal ||
-      value?.entryIntent === 'possibilities',
-    );
+    const report = isArchivedReportCitationPresentation(row, value);
     const kept = row.savedCitations?.filter(item => {
       if (report)
         return !citationRecordIds(citations[item.ordinal], sources).some(
