@@ -9,8 +9,7 @@ import Foundation
 /// device backup, like recordings, so a restored device keeps the user's meal history; the
 /// stamped copies are excluded because it is always rebuilt from the display copy. Every file
 /// still requires `FileProtectionType.complete`, verified by reading the attribute back.
-/// Directory, protection and the two-phase deletion (stage, then commit or restore, plus
-/// `reconcile` after an interrupted save) come from the shared `ProtectedFileDirectory` and
+/// Directory, protection, final discard and legacy staged-file reconciliation come from the shared `ProtectedFileDirectory` and
 /// `StagedProtectedFiles`. All variants follow every phase, and only the files of the given
 /// identifier are ever touched. Paths and file names are never logged.
 struct MealPhotoFileStore {
@@ -85,29 +84,12 @@ struct MealPhotoFileStore {
         }
     }
 
-    /// Hides all variants behind the pending prefix while a deletion can still be undone.
-    func stage(_ identifier: String) throws {
-        try files.stage(identifier)
-    }
-
-    /// Undo: returns staged variants to their permanent names without replacing any file.
-    /// A staged stamped copy that meets a newer one is dropped, since both derive from the display copy.
-    func restore(_ identifier: String) throws {
-        try files.restore(identifier)
-    }
-
-    /// Confirms a staged deletion after its database rows were removed.
-    func commit(_ identifier: String) throws {
-        try files.commit(identifier)
-    }
-
     /// Removes every permanent and staged file of an identifier, for example after a failed save.
     func discard(_ identifier: String) throws {
         try files.discard(identifier)
     }
 
-    /// Startup recovery. Staged files of retained rows are restored (an unfinished
-    /// deletion never committed its rows), while staged or permanent files without a
+    /// Startup recovery. Legacy staged files of retained rows are restored, while staged or permanent files without a
     /// retained row and interrupted recovery copies are removed. Only `<uuid>` plus a variant
     /// suffix is recognized, longest suffix first; other names are left alone.
     func reconcile(retainedIDs: [String]) throws {

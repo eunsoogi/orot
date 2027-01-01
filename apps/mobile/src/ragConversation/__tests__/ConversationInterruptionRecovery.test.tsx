@@ -31,7 +31,7 @@ function fixture() {
     },
     store: {
       setDraft,
-      getSnapshot: () => ({ activeId: 1, deleted: null, sessions: [session] }),
+      getSnapshot: () => ({ activeId: 1, sessions: [session] }),
     },
   };
 }

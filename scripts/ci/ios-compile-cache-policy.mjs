@@ -71,7 +71,6 @@ const savedInputs = [
   'apps/mobile/ios/Podfile.lock',
   'apps/mobile/ios/OrotMobile.xcworkspace/xcshareddata/swiftpm/Package.resolved',
   'vendor/patches',
-  'vendor/onnxruntime-swift-package-manager',
 ];
 
 /** Any value that is not known turns the cache off, because a build without it is always right. */

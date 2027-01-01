@@ -1,4 +1,5 @@
 import { t } from '../../i18n';
+import { InferenceConsentReceiptsNotStored } from './rememberedInferenceConsent';
 import {
   disclosedInformation,
   namesExternalModel,
@@ -24,6 +25,19 @@ export interface ConsentPart {
   readonly missing: boolean;
   /** Stores exactly what `summary` names; it throws when that was not stored. */
   grant(current: () => boolean): Promise<void>;
+}
+
+/** Preserve generic failure for every consumer; expose only a sole, positively
+ * proven receipt failure and the exact part that produced it. */
+export class UnifiedConsentGrantError extends Error {
+  constructor(
+    readonly missingReceipt?: {
+      readonly part: ConsentPart;
+      readonly proof: InferenceConsentReceiptsNotStored;
+    },
+  ) {
+    super('A consent was not saved');
+  }
 }
 
 /** Puts the consents of several models on one sheet; each keeps its own texts. */
@@ -93,12 +107,18 @@ export function unifiedConsent(
     ),
     /** A part that fails sends nothing. The others were agreed to on the same sheet. */
     async grant(current: () => boolean) {
-      let failed = false;
+      let failures = 0;
+      let missingReceipt: UnifiedConsentGrantError['missingReceipt'];
       for (const part of missing)
-        await part.grant(current).catch(() => {
-          failed = true;
+        await part.grant(current).catch(error => {
+          failures++;
+          if (error instanceof InferenceConsentReceiptsNotStored)
+            missingReceipt = { part, proof: error };
         });
-      if (failed) throw new Error('A consent was not saved');
+      if (failures)
+        throw new UnifiedConsentGrantError(
+          failures === 1 ? missingReceipt : undefined,
+        );
     },
   };
 }

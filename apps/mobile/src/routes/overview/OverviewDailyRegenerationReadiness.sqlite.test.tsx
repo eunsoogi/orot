@@ -25,7 +25,6 @@ import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
 } from './useOverviewDailyReportArtifact';
-
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
 }
@@ -34,8 +33,8 @@ const regeneration = 'overview-daily-report-regenerate';
 const details = 'overview-artifact-daily-report-details';
 
 /** The saved report remains readable while the selected conversation model is checked. */
-test.each(['ready', 'denied', 'reselected', 'changed-during-read'] as const)(
-  'a saved Daily regeneration waits for a usable current model: %s',
+test.each(['ready', 'denied', 'reselected', 'changed', 'failed'] as const)(
+  'a saved Daily regeneration requires usable current model admission before and during the record read: %s',
   async result => {
     const initial = AppState.currentState;
     AppState.currentState = 'active';
@@ -44,12 +43,14 @@ test.each(['ready', 'denied', 'reselected', 'changed-during-read'] as const)(
     const fixture = await dailyArtifactFixture();
     const check = deferred<'today'>();
     const eligibility = jest.fn(() => check.promise);
-    if (result === 'changed-during-read')
+    const held = result === 'changed' || result === 'failed';
+    if (held)
       Object.assign(fixture.services, {
         overviewDailyEligibility: eligibility,
       });
-    const store = result === 'denied' ? fixture.retention.store : fixture.store;
-    if (result === 'denied') {
+    const continuous = result === 'denied' || result === 'failed';
+    const store = continuous ? fixture.retention.store : fixture.store;
+    if (continuous) {
       expect(store.continuous).toBe(true);
       await store.synchronizeModel();
     }
@@ -57,6 +58,7 @@ test.each(['ready', 'denied', 'reselected', 'changed-during-read'] as const)(
       modelSelectionPending: true,
       modelSelectionAdmissionRevision: 1,
     });
+    const dispatch = jest.spyOn(selection.store, 'sendPrompt');
     const seeded = fixture.services.dailyReport.start(identity, {
       kind: 'reuse_or_generate',
     });
@@ -94,15 +96,21 @@ test.each(['ready', 'denied', 'reselected', 'changed-during-read'] as const)(
       expect(ready).toBeEnabled();
       expect(fixture.services.sendRagMessage).not.toHaveBeenCalled();
       await fireEvent.press(ready);
-      if (result === 'changed-during-read') {
+      if (held) {
         await waitFor(() => expect(eligibility).toHaveBeenCalledTimes(1));
         await fireEvent.press(ready);
         expect(screen.getByTestId(detail)).toBeVisible();
-        await selection.become({ modelSelectionAdmissionRevision: 2 });
+        await selection.become({
+          modelSelectionFailed: result === 'failed',
+          modelSelectionAdmissionRevision: result === 'failed' ? 1 : 2,
+        });
         await act(async () => check.resolve('today'));
+        expect(dispatch).not.toHaveBeenCalled();
         expect(fixture.services.sendRagMessage).not.toHaveBeenCalled();
         expect(screen.getByTestId(detail)).toBeVisible();
         expect(await fixture.reportStorage.lookup(identity)).toEqual(prior);
+        if (result === 'failed')
+          await selection.become({ modelSelectionAdmissionRevision: 1 });
         await fireEvent.press(await screen.findByTestId(regeneration));
       }
       await waitFor(() =>
@@ -130,7 +138,6 @@ test.each(['ready', 'denied', 'reselected', 'changed-during-read'] as const)(
     }
   },
 );
-
 /** The pushed detail uses its live retained lease and actual saved report, but
  * the selected conversation has not completed its initial model check. */
 test('the shared Daily route keeps the saved detail usable without offering a pending no-op', async () => {

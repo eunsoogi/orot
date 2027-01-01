@@ -15,11 +15,18 @@ async function fixture() {
   const current = () => store.getSnapshot().sessions.find(s => s.id === id)!;
   const changeLease = async () => {
     const lease = f.options.retention.activeLease(id)!;
-    const hidden = await f.storage.hideSession(lease.id);
-    return {
-      id: lease.id,
-      version: (await f.storage.undoHiddenSession(lease.id, hidden!))!,
-    };
+    const version = lease.version + 2;
+    await f.database.transaction(async tx => {
+      await tx.execute(
+        'UPDATE conversation_artifact_sessions SET version = ? WHERE id = ?',
+        [version, lease.id],
+      );
+      await tx.execute(
+        'UPDATE conversation_requests SET session_version = ? WHERE session_id = ?',
+        [version, lease.id],
+      );
+    });
+    return { id: lease.id, version };
   };
   return {
     ...f,
@@ -88,11 +95,14 @@ test('new lease source failures remain fail-closed across retries and never disp
   }
 });
 
-test('hidden sessions are not rebound or dispatched', async () => {
+test('legacy hidden sessions are not rebound or dispatched', async () => {
   const f = await fixture();
   try {
     const lease = f.options.retention.activeLease(f.id)!;
-    await f.storage.hideSession(lease.id);
+    await f.database.execute(
+      'UPDATE conversation_artifact_sessions SET hidden = 1, version = version + 1 WHERE id = ?',
+      [lease.id],
+    );
     const send = sender();
     f.store.setDraft(f.id, 'Synthetic retained draft');
     await f.store.send(f.id, send);

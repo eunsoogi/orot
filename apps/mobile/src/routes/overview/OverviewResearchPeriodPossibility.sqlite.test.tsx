@@ -46,14 +46,13 @@ const counted = healthObservation(
  * an earlier answer that cited a saved literature result. The result counts
  * the 2012 measurement period and belongs to the report's conversation.
  * A heart rate import that adds or edits a row in that period makes storage
- * keep the result and every report derived from it. So does hiding the
- * result's conversation: the card keeps the report, which only a new use
- * cannot read until the hide is undone. */
+ * keep the result and every report derived from it. Deleting its origin
+ * conversation permanently retires the unavailable source for new use. */
 test.each([
   'new heart rate in period',
   'edited heart rate in period',
   'new heart rate outside period',
-  'hide and undo origin conversation',
+  'delete origin conversation',
 ] as const)(
   'live Possibility citing a period research result follows %s',
   async change => {
@@ -96,11 +95,10 @@ test.each([
       );
       const shown = () =>
         within(overview).queryByText(answer.observations) !== null;
-      if (change === 'hide and undo origin conversation') {
+      if (change === 'delete origin conversation') {
         const generation = await tools.currentGeneration();
-        let version: number | null = null;
         await act(async () => {
-          version = await tools.hideSession(
+          await tools.removeOwnedSession(
             syntheticTurn.sessionId,
             0,
             generation,
@@ -109,15 +107,9 @@ test.each([
         await act(async () => {});
         expect(shown()).toBe(true);
         expect(await data.storage.read(reportId)).toBeNull();
-        await act(async () => {
-          await tools.undoHiddenSession(
-            syntheticTurn.sessionId,
-            version!,
-            generation,
-          );
-        });
-        expect(await data.storage.read(reportId)).not.toBeNull();
-        await waitFor(() => expect(shown()).toBe(true));
+        expect(
+          await tools.activeSessionVersion(syntheticTurn.sessionId),
+        ).toBeNull();
         expect(screen.queryByText(possibilityError)).toBeNull();
         return;
       }

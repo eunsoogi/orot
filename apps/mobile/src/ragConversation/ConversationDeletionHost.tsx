@@ -29,6 +29,8 @@ import {
   type PreparedSessionDeletion,
 } from '../storage/conversationSessionDeletion';
 import { reconcileStoredConversationPhotos } from './conversationStoredPhotos';
+import { createConversationConfirmedPhotoCleanup } from './conversationConfirmedPhotoCleanup';
+import { discardConfirmedConversationPhoto } from '../medicalDocuments/discardConfirmedConversationPhoto';
 import { ConversationDeletionContext } from './ConversationDeletionContext';
 import { ConversationSessionDeletionPreviewModal } from './ConversationSessionDeletionPreviewModal';
 import {
@@ -149,6 +151,10 @@ export function ConversationDeletionHost({
           prepareConversationSessionDeletion(db, async () => {}, sessionId, {
             hasActiveWork,
             reconcileStoredPhotos: reconcileStoredConversationPhotos,
+            retryConfirmedPhotoCleanup: createConversationConfirmedPhotoCleanup(
+              async () => createConversationArtifactStorage(db),
+              discardConfirmedConversationPhoto,
+            ),
           }),
         )
         .then(prepared => {

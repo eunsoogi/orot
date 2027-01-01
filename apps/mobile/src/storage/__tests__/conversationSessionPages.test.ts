@@ -1,7 +1,7 @@
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
-test('session pages include older retained turns, exclude hidden sessions, and restore their new version', async () => {
+test('session pages include older retained turns, exclude deleted sessions', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -38,16 +38,12 @@ test('session pages include older retained turns, exclude hidden sessions, and r
       { kind: 'question', text: 'private question' },
       { kind: 'question', text: 'private question' },
     ]);
-    const undo = await storage.hideSession('b');
+    await storage.removeOwnedSession('b');
     expect((await storage.listSessions()).items.map(item => item.id)).toEqual([
       'c',
       'a',
     ]);
-    const version = await storage.undoHiddenSession('b', undo!);
-    expect(
-      (await storage.listSessions()).items.find(item => item.id === 'b')
-        ?.version,
-    ).toBe(version);
+    expect(await storage.activeSessionVersion('b')).toBeNull();
     await f.repository.deleteAllLocalData();
     expect((await storage.listSessions()).items).toEqual([]);
   } finally {

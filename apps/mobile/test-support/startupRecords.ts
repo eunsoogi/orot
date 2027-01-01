@@ -1,4 +1,8 @@
-import type { HealthObservation, ObservationValue } from '@orot/domain';
+import {
+  newMealFromPhotos,
+  type HealthObservation,
+  type ObservationValue,
+} from '@orot/domain';
 import {
   createRecordRepository,
   insertMeal,
@@ -7,18 +11,36 @@ import {
 import {
   food,
   hash,
-  mealWith,
   photo,
 } from '../../../packages/storage/__tests__/mealStorageSupport';
 
-export const photos = [photo('meal', 0, hash('1'))];
-export const meal = () => ({
-  ...mealWith('meal', photos),
-  occurredAt: new Date().toISOString(),
-  menuItems: [food()],
-});
-export const eatToday = (database: SqlDatabase) =>
-  insertMeal(database, meal(), photos);
+// The fixture and fake first-frame clock share one local afternoon. At 16:00
+// an inherited +09:00 offset would put a UTC runner's meal on the next day.
+export function startupMealClock() {
+  const now = new Date();
+  now.setHours(16, 0, 0, 0);
+  return now;
+}
+
+export function startupMealFixture(now: Date) {
+  const capturedAt = now.toISOString();
+  const photos = [
+    photo('meal', 0, hash('1'), {
+      capturedAt,
+      utcOffsetMinutes: -now.getTimezoneOffset(),
+    }),
+  ];
+  const meal = {
+    ...newMealFromPhotos('meal', photos, capturedAt),
+    menuItems: [food()],
+  };
+  return { meal, photos };
+}
+
+export const eatToday = (
+  database: SqlDatabase,
+  fixture: ReturnType<typeof startupMealFixture>,
+) => insertMeal(database, fixture.meal, fixture.photos);
 
 const everyRecord = [
   'encounters',
@@ -46,10 +68,10 @@ const quantity = (amount: number, unit: string): ObservationValue => ({
 });
 
 /** Synthetic records of the last days, so each metric draws its own chart. */
-export async function recordEveryMetric(database: SqlDatabase) {
+export async function recordEveryMetric(database: SqlDatabase, now: Date) {
   const records = createRecordRepository(database);
   const at = (day: number, hour: number) => {
-    const date = new Date();
+    const date = new Date(now);
     date.setDate(date.getDate() - day);
     date.setHours(hour, 0, 0, 0);
     return date.toISOString();

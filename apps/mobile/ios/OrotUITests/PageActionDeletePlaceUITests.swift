@@ -30,7 +30,7 @@ final class PageActionDeletePlaceUITests: OrotFailFastTestCase {
         XCTAssertEqual(row.samples.filter { $0.sample.frame(PageActionPlaces.more) != nil }.count, 2, "Only the two candidate states need More")
 
         let diet = try selectMeal(app)
-        try toggleUndo(diet)
+        try sampleSelection(diet, "selection")
         diet.assertSteadyDelete(testCase: self)
     }
 
@@ -55,9 +55,9 @@ final class PageActionDeletePlaceUITests: OrotFailFastTestCase {
 
         // A touch right after launch can be lost, so the page must first answer a measurement.
         let diet = try selectMeal(app, arguments: duo.arguments) { try duo.require(landscape: false) }
-        try toggleUndo(diet)
+        try sampleSelection(diet, "selection")
         try duo.rotate(landscape: true)
-        try toggleUndo(diet, landscape: true)
+        try sampleSelection(diet, "selection after rotation", landscape: true)
         diet.assertSteadyDelete(testCase: self)
         duo.assertInnerWindows(diet)
     }
@@ -179,29 +179,12 @@ final class PageActionDeletePlaceUITests: OrotFailFastTestCase {
         return places
     }
 
-    /// Undo arrives and leaves while one meal stays selected.
-    private func toggleUndo(_ places: PageActionPlaces, landscape: Bool = false) throws {
-        try sampleSelection(places, "selection", undo: false, landscape: landscape)
-        places.app.buttons[control].tap()
-        try sampleSelection(places, "undo", undo: true, landscape: landscape)
-        places.app.buttons[control].tap()
-        try sampleSelection(places, "undo gone", undo: false, landscape: landscape)
-    }
-
-    private func sampleSelection(_ places: PageActionPlaces, _ name: String, undo: Bool, landscape: Bool = false) throws {
+    private func sampleSelection(_ places: PageActionPlaces, _ name: String, landscape: Bool = false) throws {
         let sample = try places.sample(name, landscape: landscape) {
-            $0.enabled(self.dietDelete) && $0.enabled(self.close) && ($0.frame("diet-undo") != nil) == undo
+            $0.enabled(self.dietDelete) && $0.enabled(self.close)
         }
         // Close stays direct; Share is beside it or in More.
         XCTAssertTrue(places.app.buttons[close].isHittable)
         XCTAssertTrue(sample.frame(share) != nil || sample.frame(PageActionPlaces.more) != nil)
-        guard undo, let button = sample.frame("diet-undo") else { return }
-        XCTAssertTrue(places.app.buttons["diet-undo"].isHittable, "The Undo bar is covered in \(name)")
-        let text = places.app.staticTexts["식사를 지웠어요."].firstMatch
-        XCTAssertTrue(text.exists && sample.window.contains(text.frame), "The Undo text is clipped: \(text.frame)")
-        XCTAssertFalse(text.frame.insetBy(dx: 0.5, dy: 0.5).intersects(button))
-        for control in sample.controls where control.id != "diet-undo" {
-            XCTAssertFalse(control.frame.intersects(text.frame), "\(control.id) covers the Undo text")
-        }
     }
 }

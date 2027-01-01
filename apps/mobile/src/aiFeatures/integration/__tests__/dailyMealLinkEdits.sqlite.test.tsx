@@ -1,6 +1,6 @@
 import '../../../../test-support/mocks/safeArea';
 import * as secure from '../../../storage/secureDatabase';
-import { undoMealDeletion, type SqlDatabase } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
 import { calendarFixture } from '../testSupport/dailyReportCalendarTestFixture';
 import {
   dailyMealLinks,
@@ -132,19 +132,6 @@ test.each(each(Object.keys(mealDeletions)))(
       format,
       database => mealDeletions[deletion]!(database, 'lunch'),
       { listed: false, shows: 'missing' },
-    ),
-);
-
-test.each(dailyMealFormats)(
-  'a meal kept as %s opens again after its deletion is undone',
-  format =>
-    afterChange(
-      format,
-      async database => {
-        await mealDeletions['soft-deleted']!(database, 'lunch');
-        await undoMealDeletion(database, 'lunch');
-      },
-      { listed: true, shows: uneditedLunch },
     ),
 );
 

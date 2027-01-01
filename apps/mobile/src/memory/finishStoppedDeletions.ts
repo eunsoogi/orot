@@ -1,4 +1,4 @@
-import type { RecordRepository } from '@orot/storage';
+import type { RecordRepository, SqlDatabase } from '@orot/storage';
 import {
   activeLocalWork,
   isClearingLocalData,
@@ -17,6 +17,10 @@ import {
 export interface StoppedDeletionPorts {
   readonly open: () => Promise<RecordRepository>;
   readonly protection: typeof createNativeProtectedDataWitness;
+  readonly finalizeLegacy?: (
+    database: SqlDatabase,
+    verify: () => void,
+  ) => Promise<void>;
   /** Runs the existing deletion. `verify` throws once access is lost, also
    * inside the transaction that removes the rows. */
   readonly remove: (
@@ -63,6 +67,15 @@ export function createStoppedDeletionFinisher(ports: StoppedDeletionPorts) {
       const database = readableRecordOwner(records);
       if (!database) return;
       if (busy() || !(await available())) return;
+      const verify = () => {
+        if (lost) throw new Error('Protected data is unavailable.');
+      };
+      try {
+        await ports.finalizeLegacy?.(database, verify);
+      } catch {
+        await available();
+      }
+      if (busy() || lost) return;
       for (const item of await readStoppedDeletions(database)) {
         if (busy() || !(await available())) return;
         const kind: DeletionRecordKind =
@@ -71,9 +84,7 @@ export function createStoppedDeletionFinisher(ports: StoppedDeletionPorts) {
             : 'source_record';
         if (isDeletingSource(item.id, kind)) continue;
         try {
-          const removed = await ports.remove(item, records, () => {
-            if (lost) throw new Error('Protected data is unavailable.');
-          });
+          const removed = await ports.remove(item, records, verify);
           if (removed !== false) finished.add(deletionRecordKey(item.id, kind));
         } catch {
           // One item that cannot be removed must not keep the others.
@@ -138,6 +149,31 @@ const finisher = createStoppedDeletionFinisher({
       require('../storage/secureDatabase') as typeof import('../storage/secureDatabase')
     ).openLocalStorage(),
   protection: createNativeProtectedDataWitness,
+  finalizeLegacy: async (database, verify) => {
+    const { agentMemoryDatabaseFacade } =
+      require('../storage/agentMemoryDatabaseFacade') as typeof import('../storage/agentMemoryDatabaseFacade');
+    const { isCurrentLocalAgentMemoryDatabase } =
+      require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
+    const owner = agentMemoryDatabaseFacade(database);
+    const current = () => {
+      verify();
+      if (!isCurrentLocalAgentMemoryDatabase(owner))
+        throw new Error('The database owner retired.');
+    };
+    const { openLocalDietRepository } =
+      require('../diet/localDietRepository') as typeof import('../diet/localDietRepository');
+    const { recoverDietFilesOnce } =
+      require('../diet/dietFileRecovery') as typeof import('../diet/dietFileRecovery');
+    const { finishLegacyConversationDeletion } =
+      require('../storage/finishLegacyConversationDeletion') as typeof import('../storage/finishLegacyConversationDeletion');
+    current();
+    // One failure must not prevent the other deletion family, unless the owner retired.
+    await recoverDietFilesOnce(openLocalDietRepository(), current).catch(
+      () => undefined,
+    );
+    current();
+    await finishLegacyConversationDeletion(owner, current);
+  },
   remove: ({ id, sourceKind }, records, verify) => {
     if (sourceKind === 'symptom_entry')
       return (

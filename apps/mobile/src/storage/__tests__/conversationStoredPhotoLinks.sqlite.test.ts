@@ -69,15 +69,11 @@ test('reopens only the ordered bundle of the exact current committed reply', asy
     expect(
       await photo.read({ id: 'owned', version: 0 }, exact, () => current),
     ).toBeUndefined();
-    const hidden = await storage.hideSession('owned', 0);
+    await storage.removeOwnedSession('owned', 0);
     expect(
       await photo.read({ id: 'owned', version: 0 }, exact, () => true),
     ).toBeUndefined();
-    // Inventory retains still-owned bytes without authorizing a hidden read.
-    expect((await storage.listStoredPhotoReplies()).sort()).toEqual(
-      [exact, legacy].sort(),
-    );
-    await storage.finalizeHiddenSession('owned', hidden!);
+    expect(await storage.listStoredPhotoReplies()).toEqual([]);
     await photo.reconcile();
     expect(native.reconcile).toHaveBeenCalledWith([]);
     expect(
@@ -86,8 +82,8 @@ test('reopens only the ordered bundle of the exact current committed reply', asy
   });
 });
 
-test('keeps hidden files through restart and only reaps them after exact finalization', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'orot-photo-undo-'));
+test('reaps only deleted conversation files across committed deletion and restart', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'orot-photo-removal-'));
   const path = join(root, 'records.sqlite');
   let connection = openSqliteTestDatabase(path);
   let storage = createConversationArtifactStorage(connection.database);
@@ -132,63 +128,28 @@ test('keeps hidden files through restart and only reaps them after exact finaliz
     }
     files.set(active, images);
     await retention.attachExisting(1, 'owned', 0);
-    const hide = storage.hideSession;
+    const remove = storage.removeOwnedSession;
     jest
-      .spyOn(storage, 'hideSession')
+      .spyOn(storage, 'removeOwnedSession')
       .mockImplementationOnce(async (...args) => {
-        const version = await hide(...args);
-        // SQLite committed the hide but the caller has not received its handle.
+        const sources = await remove(...args);
+        // A committed deletion is authoritative before the caller gets its receipt.
         await photo.reconcile();
-        expect([...files.keys()]).toEqual([exact, legacy, active]);
-        return version;
+        expect([...files.keys()]).toEqual([legacy, active]);
+        return sources;
       });
-    const handle = await retention.hide(1);
-    await photo.reconcile();
-    expect([...files.keys()]).toEqual([exact, legacy, active]);
+    await retention.remove(1);
     expect(await storage.ownsStoredPhotoReply('owned', 0, exact)).toBe(false);
-
-    const execute = connection.database.execute.bind(connection.database);
-    let observedStaleInventory = false;
-    const inventory = jest
-      .spyOn(connection.database, 'execute')
-      .mockImplementation(async (...args) => {
-        const result = await execute(...args);
-        if (
-          !observedStaleInventory &&
-          args[0].includes('SELECT p.id, p.session_id')
-        ) {
-          observedStaleInventory = true;
-          await retention.undo(1, handle);
-        }
-        return result;
-      });
-    await photo.reconcile();
-    inventory.mockRestore();
-    expect(observedStaleInventory).toBe(true);
-    expect(
-      await photo.read({ id: 'owned', version: 2 }, exact, () => true),
-    ).toEqual(images);
-    expect([...files.keys()]).toEqual([exact, legacy, active]);
-
-    await retention.finalize(await retention.hide(1));
     expect([...files.keys()]).toEqual([legacy, active]);
 
     await retention.attachExisting(2, 'other', 0);
-    const lostHandle = await retention.hide(2);
-    // Drop process-local handles before reopening the durable database.
+    // Delete durably without file reconciliation, then reopen with a new owner.
+    await storage.removeOwnedSession('other', 0);
     retention.invalidate();
     connection.close();
     connection = openSqliteTestDatabase(path);
     storage = createConversationArtifactStorage(connection.database);
-    await photo.reconcile();
-    expect([...files.keys()]).toEqual([legacy, active]);
     expect(await storage.ownsStoredPhotoReply('other', 0, legacy)).toBe(false);
-    expect(await storage.undoHiddenSession('other', lostHandle!.version!)).toBe(
-      2,
-    );
-    expect(await storage.ownsStoredPhotoReply('other', 2, legacy)).toBe(true);
-    const final = await storage.hideSession('other', 2);
-    await storage.finalizeHiddenSession('other', final!);
     await photo.reconcile();
     expect([...files.keys()]).toEqual([active]);
   } finally {

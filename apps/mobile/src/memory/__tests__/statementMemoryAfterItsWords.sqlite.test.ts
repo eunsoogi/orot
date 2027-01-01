@@ -73,11 +73,7 @@ const lost: Record<string, (w: World) => Promise<unknown>> = {
   'the message is deleted': w =>
     w.db.execute("DELETE FROM conversation_artifacts WHERE id = 'turn'"),
   'the message is edited': w => change(w, '$.question', 'Other words'),
-  'the conversation is deleted': w => w.chat.hideSession('session', 0),
-  'the deletion of the conversation is undone': async w => {
-    await w.chat.hideSession('session', 0);
-    await w.chat.undoHiddenSession('session', 1);
-  },
+  'the conversation is deleted': w => w.chat.removeOwnedSession('session', 0),
   'the conversation is removed': w => w.chat.deleteSession('session'),
 };
 
@@ -187,7 +183,7 @@ test.each(Object.keys(noteChanges))(
   },
 );
 
-test('the memory of a note saved from a conversation does not return with it', () =>
+test('the memory of a note saved from a finally deleted conversation stays historical', () =>
   starts(async db => {
     const w = await world(db, 'session');
     const request = {
@@ -202,13 +198,8 @@ test('the memory of a note saved from a conversation does not return with it', (
     );
     await w.drain();
     expect(await w.state()).toEqual(usable);
-    // Nothing reads the memory between the deletion and its undo.
-    await w.chat.hideSession('session', 0);
-    await w.chat.undoHiddenSession('session', 1);
+    await w.chat.removeOwnedSession('session', 0);
     expect(await w.state()).toEqual(past);
-    await w.chat.hideSession('session', 2);
-    expect(await w.state()).toEqual(past);
-    await w.chat.undoHiddenSession('session', 3);
     await w.drain();
     expect(await w.state()).toEqual(past);
   }));

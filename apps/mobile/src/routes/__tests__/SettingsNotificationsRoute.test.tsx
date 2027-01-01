@@ -13,7 +13,6 @@ import { SettingsNotificationsRoute } from '../SettingsNotificationsRoute';
 jest.mock('../../dailyReminders/nativeDailyReminder', () => ({
   dailyReminderNative: jest.fn(),
 }));
-jest.mock('@react-native-community/datetimepicker', () => () => null);
 
 const setReplyNotification = mockNativeModulePerTest('ReplyNotificationModule');
 
@@ -52,12 +51,21 @@ test('keeps separate accessible help beside the actual notification controls wit
 
   const daily = {
     title: t('settings.dailyReminder.title'),
-    message: t('settings.dailyReminder.description'),
+    message: [
+      t('settings.dailyReminder.description'),
+      t('settings.dailyReminder.deliveryNote'),
+    ].join('\n\n'),
   };
   const reply = {
     title: t('settings.replyNotification.title'),
     message: t('settings.replyNotification.description'),
   };
+  expect(
+    screen.queryByText(t('settings.dailyReminder.description')),
+  ).toBeNull();
+  expect(
+    screen.queryByText(t('settings.dailyReminder.deliveryNote')),
+  ).toBeNull();
   for (const details of [daily, reply]) {
     expect(screen.queryByText(details.message)).toBeNull();
     await fireEvent.press(

@@ -1,6 +1,9 @@
 import type { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 
-type Storage = ReturnType<typeof createConversationArtifactStorage>;
+type Storage = Pick<
+  ReturnType<typeof createConversationArtifactStorage>,
+  'pendingHiddenSessionPhotoCleanup' | 'completeHiddenSessionPhotoCleanup'
+>;
 
 /** Replay only finalized claims. An absent file is a valid native success after an interrupted receipt. */
 export function createConversationConfirmedPhotoCleanup(

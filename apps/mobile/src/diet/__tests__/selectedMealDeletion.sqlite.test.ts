@@ -58,7 +58,6 @@ it('removes exactly selected meals including unavailable export photos, only aft
   expect(native.native.discardPhotos).toHaveBeenCalledWith(
     photos.slice(0, 3).map(photo => photo.id),
   );
-  expect(native.native.stagePhotoDeletion).not.toHaveBeenCalled();
   expect(await repo.readMeal('kept')).not.toBeNull();
 });
 
@@ -107,7 +106,7 @@ it('rolls back all selected meals when one native SQLite delete is refused', asy
 });
 
 it.each(['row-change', 'db-owner', 'lock', 'selection'] as const)(
-  'refuses the entire set at a stale %s boundary, retaining existing undo and app files',
+  'refuses the entire set at a stale %s boundary, retaining all app files and unrelated meals',
   async cause => {
     const native = fakeNative();
     let current = true;
@@ -130,8 +129,8 @@ it.each(['row-change', 'db-owner', 'lock', 'selection'] as const)(
         },
       }),
     });
-    const { meals } = await seed(repo, native);
-    await repo.deleteMeal('kept', now);
+    const { meals, photos } = await seed(repo, native);
+    checks = 0;
     if (cause === 'row-change')
       await repo.updateMeal({
         ...meals[1]!.meal,
@@ -145,24 +144,16 @@ it.each(['row-change', 'db-owner', 'lock', 'selection'] as const)(
         () => current || cause !== 'selection',
       ),
     ).resolves.toBe(false);
-    expect((await repo.loadDay(date, range)).meals).toHaveLength(2);
+    const remaining = await db.database.execute(
+      'SELECT id, deleted_at FROM meal_entries ORDER BY id',
+    );
+    expect(remaining.rows).toEqual(
+      ['first', 'kept', 'second'].map(id => ({ id, deleted_at: null })),
+    );
     expect(native.native.discardPhotos).not.toHaveBeenCalled();
-    expect(native.hidden.size).toBe(1);
-    if (cause === 'db-owner') {
-      await expect(repo.undoDelete('kept')).rejects.toThrow(
-        'Undo database owner changed',
-      );
-      const kept = await db.database.execute(
-        'SELECT deleted_at FROM meal_entries WHERE id = ?',
-        ['kept'],
-      );
-      expect(kept.rows).toEqual([{ deleted_at: now }]);
-      expect(native.native.restorePhotoDeletion).not.toHaveBeenCalled();
-      expect(native.hidden.size).toBe(1);
-    } else {
-      await repo.undoDelete('kept');
-      expect(await repo.readMeal('kept')).not.toBeNull();
-    }
+    expect([...native.files].sort()).toEqual(
+      photos.map(photo => photo.id).sort(),
+    );
   },
 );
 

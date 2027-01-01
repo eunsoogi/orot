@@ -49,14 +49,14 @@ test('a restored conversation keeps a turn that was saved as partial', () =>
     ]);
   }));
 
-test('the last check of a restoration refuses an empty conversation that was hidden meanwhile', () =>
+test('the last check of a restoration refuses an empty conversation that was deleted meanwhile', () =>
   withDiscovery(async (discovery, storage) => {
     const version = await discovery.activeSessionVersion('saved');
     if (version === null) throw new Error('The session was not created.');
     expect(
       await discovery.revalidateSession('saved', version, [], signal),
     ).toBe(true);
-    await storage.hideSession('saved', version);
+    await storage.removeOwnedSession('saved', version);
     await expect(
       discovery.revalidateSession('saved', version, [], signal),
     ).rejects.toThrow('Conversation is unavailable.');

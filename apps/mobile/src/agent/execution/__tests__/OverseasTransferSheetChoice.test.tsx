@@ -137,13 +137,27 @@ test('a search beside an on-device model asks for the overseas item only while i
   expectWaiting(false);
 });
 
-test('a raised notice version asks for the overseas item again', async () => {
+test('the previous notice version asks for both items again', async () => {
   await unifiedConsentChoicesStore.choose({ overseasTransfer: true });
   await connection.database.execute(
-    "UPDATE unified_consent_choices SET notice_version = 'synthetic-old'",
+    "UPDATE unified_consent_choices SET notice_version = '2026-12-29-draft-3'",
   );
-  await open();
-  expect(await settled()).toBeTruthy();
+  const { onDecision } = await open();
+  await settled();
+  expect(checked()).toEqual([false, false, false]);
+  expect(await stored()).toBe(false);
+  expectWaiting(true);
+  await fireEvent.press(allow());
+  expect(onDecision).not.toHaveBeenCalled();
+  await press('transfer-checkbox');
+  expectWaiting(true);
+  await fireEvent.press(allow());
+  expect(onDecision).not.toHaveBeenCalled();
+  await press('overseas-transfer-checkbox');
+  expectWaiting(false);
+  await fireEvent.press(allow());
+  expect(onDecision).toHaveBeenCalledWith(true);
+  expect(await stored()).toBe(true);
 });
 
 test('unticking, cancelling and closing withdraw nothing that is stored', async () => {

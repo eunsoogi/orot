@@ -149,8 +149,6 @@ export function createSyntheticDiet(now = new Date()) {
     removePhoto: refuse,
     deleteMeal: refuse,
     deleteSelectedMeals: refuse,
-    undoDelete: refuse,
-    commitDelete: refuse,
     discardPhotos: refuse,
   };
   return { repository, session, mealId };

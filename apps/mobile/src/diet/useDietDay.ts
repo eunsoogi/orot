@@ -14,6 +14,7 @@ import type {
 } from './dietDayState';
 import { prepareDietDayOffer, takeDietDay } from './dietDayHandoff';
 import type { DietRepository } from './dietRepository';
+import { recoverDietFilesOnce } from './dietFileRecovery';
 import { prepareDietDayPresentation } from './dietDayPresentation';
 import { useRecentDietDays } from './useRecentDietDays';
 import { weekOf } from './dietFormat';
@@ -27,10 +28,7 @@ const defaultCurrent = () => true;
 
 const recoveries = new WeakMap<
   DietRepository,
-  {
-    files: Promise<void>;
-    all: Promise<void>;
-  }
+  { files: Promise<void>; all: Promise<void> }
 >();
 
 /** Committed metadata can load before either maintenance stage. Thumbnails
@@ -38,9 +36,7 @@ const recoveries = new WeakMap<
 function dietRecovery(repository: DietRepository) {
   let recovery = recoveries.get(repository);
   if (!recovery) {
-    const files = repository
-      .recover(new Date().toISOString())
-      .catch(() => undefined);
+    const files = recoverDietFilesOnce(repository).catch(() => undefined);
     const all = files.then(() => recoverMealMenuRecognitionOnce());
     recovery = { files, all };
     recoveries.set(repository, recovery);

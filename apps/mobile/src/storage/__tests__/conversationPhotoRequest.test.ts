@@ -168,49 +168,42 @@ test('a malformed session lease cannot create a protected photo request', async 
   });
 });
 
-test('delete undo retains a photo source while rejecting the old request lease', async () => {
+test('final deletion retires a photo source and rejects a late request completion', async () => {
   await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     await store.startRequest(request);
-    const hidden = await store.hideSession('session', 0);
     expect(await store.retainedRequestSourceIds()).toEqual([
       input.ocr!.source.id,
     ]);
-    expect(await store.undoHiddenSession('session', hidden!)).toBe(2);
-    expect(await store.readRequestInput('request', 'session', 2)).toEqual(
-      input,
-    );
-    expect(await store.listInterruptedRequests('session', 2)).toMatchObject([
-      { id: 'request', submittedInput: input },
+    expect(await store.removeOwnedSession('session', 0)).toEqual([
+      input.ocr!.source.id,
     ]);
+    expect(await store.retainedRequestSourceIds()).toEqual([]);
     await expect(store.append(answer, undefined, 0)).rejects.toThrow();
     expect(await store.listCompletionIdentities()).toEqual([]);
   });
 });
 
-test('delete undo keeps a committed photo answer and its stable completion identity', async () => {
+test('final deletion retires a committed photo answer and its completion identity', async () => {
   await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     await store.startRequest(request);
     await store.append(answer);
-    const hidden = await store.hideSession('session', 0);
-    expect(await store.retainedRequestSourceIds()).toEqual([
-      input.ocr!.source.id,
-    ]);
-    expect(await store.listCompletionIdentities()).toEqual([]);
-    await store.undoHiddenSession('session', hidden!);
     expect(await store.read('request')).toEqual(answer);
     expect(await store.listCompletionIdentities()).toEqual([
       {
         requestId: 'request',
         sessionId: 'session',
         messageId: 'request',
-        sessionVersion: 2,
+        sessionVersion: 0,
         status: 'completed',
       },
     ]);
+    await store.removeOwnedSession('session', 0);
+    expect(await store.read('request')).toBeNull();
+    expect(await store.listCompletionIdentities()).toEqual([]);
     await expect(store.append(answer, undefined, 0)).rejects.toThrow();
   });
 });

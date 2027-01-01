@@ -63,7 +63,10 @@ export async function readStartupOverviewReports(
           input.onRetired?.();
         },
       }),
-    value => (value.status === 'admitted' ? 'completed' : 'unavailable'),
+    value =>
+      value.status === 'admitted' || value.status === 'deleted-selection'
+        ? 'completed'
+        : 'unavailable',
   );
   if (checked.status === 'none') {
     const current = () => !signal.aborted && input.isCurrentDatabase(database);
@@ -78,10 +81,11 @@ export async function readStartupOverviewReports(
       retire: retireNone,
     };
   }
-  if (checked.status !== 'admitted') {
+  if (checked.status !== 'admitted' && checked.status !== 'deleted-selection') {
     dispose();
     return failedReports();
   }
+  const lease = checked.status === 'admitted' ? checked.lease : undefined;
   const current = (owner: SqlDatabase = database) =>
     owner === database && !selectionRetired && checked.current();
   const retire = () => {
@@ -97,7 +101,7 @@ export async function readStartupOverviewReports(
   > => {
     const value = await readOverviewPossibilitySelection({
       database,
-      activeLease: checked.lease,
+      activeLease: lease,
       signal,
       stamp: undefined,
       isCurrentDatabase: current,
@@ -112,7 +116,7 @@ export async function readStartupOverviewReports(
         shown.showArtifact(artifactId);
         possibilityArtifactId = artifactId;
         // An earlier conversation's report follows that session's hiding.
-        if (sessionId !== checked.lease.id) checked.watchSession(sessionId);
+        if (sessionId !== lease?.id) checked.watchSession(sessionId);
       },
     });
     if (value === null) {
@@ -166,18 +170,19 @@ export async function readStartupOverviewReports(
       return failedReports();
     }
     // Never adopt a previous body as the latest selection.
-    const handoff = current()
-      ? createStartupReportHandoff(
-          database,
-          checked.lease,
-          () => current() && checked.unchanged(),
-          {
-            possibility: possibilityOriginal,
-            possibilityStamp,
-            possibilityArtifactId,
-          },
-        )
-      : undefined;
+    const handoff =
+      lease && current()
+        ? createStartupReportHandoff(
+            database,
+            lease,
+            () => current() && checked.unchanged(),
+            {
+              possibility: possibilityOriginal,
+              possibilityStamp,
+              possibilityArtifactId,
+            },
+          )
+        : undefined;
     return { possibility, current, confirm, retire, handoff };
   } catch (error) {
     reportedAs('startup_reports', undefined)(error);

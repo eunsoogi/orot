@@ -122,17 +122,9 @@ export function fakeNative(
     discardPhotos: jest.fn(async (ids: readonly string[]) => {
       for (const id of ids) {
         files.delete(id);
+        hidden.delete(id);
         stamps.delete(id);
       }
-    }),
-    stagePhotoDeletion: jest.fn(async (ids: readonly string[]) => {
-      for (const id of ids) if (files.delete(id)) hidden.add(id);
-    }),
-    restorePhotoDeletion: jest.fn(async (ids: readonly string[]) => {
-      for (const id of ids) if (hidden.delete(id)) files.add(id);
-    }),
-    commitPhotoDeletion: jest.fn(async (ids: readonly string[]) => {
-      for (const id of ids) hidden.delete(id);
     }),
     reconcilePhotoFiles: jest.fn(async (retained: readonly string[]) => {
       const keepIds = new Set(retained);

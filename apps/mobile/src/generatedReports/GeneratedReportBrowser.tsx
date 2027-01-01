@@ -227,6 +227,7 @@ export function GeneratedReportBrowser({
                 <GeneratedReportBookmarkAction
                   key={detail.generation}
                   bookmark={detail.value.bookmarkOriginal}
+                  stored={detail.value.bookmarkStored}
                   current={ownsRenderedReport}
                 />
               )}

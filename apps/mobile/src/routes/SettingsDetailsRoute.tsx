@@ -90,11 +90,7 @@ export function SettingsDetailsRoute({
     case 'settings-privacy-policy':
       return <SettingsPrivacyPolicyRoute />;
     case 'settings-diet':
-      return (
-        <SettingsDietRoute
-          onOpenModelSettings={() => actions.push('settings-provider')}
-        />
-      );
+      return <SettingsDietRoute />;
     case 'settings-data-sources':
       return <SettingsDataSourcesRoute />;
     case 'settings-ai-tools':

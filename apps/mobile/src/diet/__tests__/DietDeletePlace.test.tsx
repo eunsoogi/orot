@@ -18,6 +18,7 @@ import {
 } from '../../navigation/useNavigationPrimaryAction';
 import type { NavigationGlassAction } from '../../navigation/NavigationGlassSurface';
 import { duo } from '../testSupport/dietDuoSupport';
+import { t } from '../../i18n';
 import { useDietHomeSidebar, useMealDetailSidebar } from '../useDietDuoSidebar';
 
 /** The real Diet actions on the shared bar, while the state of the screen changes. */
@@ -40,14 +41,12 @@ afterEach(async () => {
 });
 
 const none = () => {};
-type State = { undo?: boolean; busy?: boolean };
+type State = { busy?: boolean };
 
-function Selection({ undo = false, busy = false }: State) {
+function Selection({ busy = false }: State) {
   useDietHomeSidebar({
     addBusy: false,
     onAdd: none,
-    pendingUndo: undo,
-    onUndo: none,
     exportRail: {
       selecting: true,
       canSelect: true,
@@ -108,17 +107,10 @@ function Page({
   );
 }
 
-const states: readonly State[] = [
-  {},
-  { undo: true },
-  { busy: true },
-  { undo: true, busy: true },
-  {},
-];
+const states: readonly State[] = [{}, { busy: true }, {}];
 const closeId = 'diet-export-cancel';
 const shareId = 'diet-export-execute';
 const deleteId = 'diet-export-delete';
-const undoId = 'diet-undo-action';
 const moreId = 'navigation-page-action-overflow';
 const bottom = { placement: 'bottom', reservedRightWidth: 0 } as const;
 
@@ -144,7 +136,7 @@ const shownIds = () =>
   ).map(action => action.testID);
 
 test.each(['left', 'right'] as const)(
-  'Undo never moves Delete at any height of the %s rail',
+  'Busy state never moves Delete at any height of the %s rail',
   async railSide => {
     const view = await render(
       <Page layout={duo} state={states[0]!} page="selection" />,
@@ -172,7 +164,7 @@ test.each(['left', 'right'] as const)(
   },
 );
 
-test('Undo never moves Delete at any width of the bottom row', async () => {
+test('Busy state never moves Delete at any width of the bottom row', async () => {
   const view = await render(
     <Page layout={bottom} state={states[0]!} page="selection" />,
   );
@@ -188,7 +180,7 @@ test('Undo never moves Delete at any width of the bottom row', async () => {
   }
 });
 
-test('with room for three, Undo and Share wait in More between Close and Delete', async () => {
+test('compact rails keep Close direct and Share and destructive Delete in More', async () => {
   const sheet = jest
     .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
     .mockImplementation(none);
@@ -207,20 +199,22 @@ test('with room for three, Undo and Share wait in More between Close and Delete'
   }
   expect(shownIds()).toEqual([closeId, shareId, deleteId]);
   await view.rerender(
-    <Page layout={layout} state={{ undo: true }} page="selection" />,
-  );
-  expect(shownIds()).toEqual([closeId, moreId, deleteId]);
-  await fireEvent.press(screen.getByTestId(moreId));
-  expect(sheet.mock.calls[0]![0].options).toHaveLength(3);
-  expect(sheet.mock.calls[0]![0].destructiveButtonIndex).toEqual([]);
-  await view.rerender(
     <Page
-      layout={{ ...layout, windowHeight: layout.windowHeight + 60 }}
-      state={{ undo: true }}
+      layout={{ ...layout, windowHeight: layout.windowHeight - 1 }}
+      state={{}}
       page="selection"
     />,
   );
-  expect(shownIds()).toEqual([closeId, shareId, deleteId, undoId]);
+  expect(shownIds()).toEqual([closeId, moreId]);
+  await fireEvent.press(screen.getByTestId(moreId));
+  expect(sheet.mock.calls[0]![0]).toMatchObject({
+    options: [
+      t('diet.export.title'),
+      t('diet.export.deleteSelected'),
+      expect.any(String),
+    ],
+    destructiveButtonIndex: [1],
+  });
 });
 
 test('meal detail keeps Delete in place while an action is busy or disabled', async () => {

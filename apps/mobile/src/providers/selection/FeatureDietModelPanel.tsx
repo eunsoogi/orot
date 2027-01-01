@@ -15,13 +15,15 @@ import {
   loadMealMenuClassificationSelection,
 } from '../../diet/mealMenuClassificationModel';
 import { useDietDecisionsPicker } from './useDietDecisionsCatalog';
-import { prepareFeaturePhotoModelAccount } from '../calendarDecisions/mealPhotoDecisionsAdapter';
 import { isMenuResponsesOptionCurrent } from '../openAiResponses/openAiResponsesMenuAdapter';
 import { useFeatureModelCommit } from './FeatureModelCommitSurface';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 import { FeatureLanguageModelPicker } from './FeatureLanguageModelPicker';
 import type { FeatureSectionState } from './FeatureSectionState';
-import { useMealPhotoConsent } from './useMealPhotoConsent';
+import {
+  commitMealPhotoChoice,
+  useMealPhotoConsent,
+} from './useMealPhotoConsent';
 import type {
   ChatGPTAccountSetup,
   ProviderSelection,
@@ -66,7 +68,9 @@ export function FeatureDietModelPanel({
   const [pending, setPending] = useState<ProviderSelectionOption | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState<
+    'storageSaveError' | 'photoConsentSaveError' | null
+  >(null);
   const [saving, setSaving] = useState(false);
   const focused = useIsFocused();
   const { options, pickerProps } = useDietDecisionsPicker(
@@ -135,35 +139,32 @@ export function FeatureDietModelPanel({
       exact(pending);
     activeRequest.current = true;
     setSaving(true);
-    setSaveError(false);
+    setSaveError(null);
     try {
       const captured = store.liveWitness();
       if (!captured) throw new Error('Feature photo model selection changing');
       const grant = await confirm(pending, current);
       if (!grant) return;
-      const expected = await store.loadStrict();
-      const target = {
-        providerId: pending.provider.id,
-        modelId: pending.modelId,
-      };
-      const canWrite = await prepareFeaturePhotoModelAccount(
+      const outcome = await commitMealPhotoChoice({
         kind,
         pending,
-        current,
-      );
-      const committed = await store.replaceOwned(
-        expected,
-        target,
+        store,
         captured,
-        canWrite,
-      );
-      if (!canWrite() || !committed?.())
-        throw new Error('Feature photo model selection changed');
-      setSaved(target);
-      await grant(canWrite);
+        current,
+        grant,
+        onSaved: setSaved,
+      });
+      if (outcome !== 'saved') {
+        if (mounted.current && stamp === epoch.current)
+          setSaveError(
+            outcome() ? 'photoConsentSaveError' : 'storageSaveError',
+          );
+        return;
+      }
       setPending(null);
     } catch {
-      if (mounted.current && stamp === epoch.current) setSaveError(true);
+      if (mounted.current && stamp === epoch.current)
+        setSaveError('storageSaveError');
     } finally {
       activeRequest.current = false;
       if (mounted.current) setSaving(false);
@@ -218,7 +219,7 @@ export function FeatureDietModelPanel({
         allows={allows}
         onChoose={option => {
           setPending(option);
-          setSaveError(false);
+          setSaveError(null);
         }}
         active={section.active}
         onEngage={section.onEngage}
@@ -227,7 +228,7 @@ export function FeatureDietModelPanel({
       {disclosureSheet}
       {saveError ? (
         <AppText accessibilityRole="alert">
-          {t('provider.selection.storageSaveError')}
+          {t(`provider.selection.${saveError}`)}
         </AppText>
       ) : null}
       {section.active && pending && !featureCommit && !hasDock ? (
