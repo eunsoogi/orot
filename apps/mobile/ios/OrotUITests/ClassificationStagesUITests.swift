@@ -79,7 +79,7 @@ extension AppointmentConsentUITests {
             XCTAssertTrue(readable.contains("합성진료예약\(index)"), "Missing synthetic result \(index)")
         }
         XCTAssertFalse(readable.contains("합성진료예약10"))
-        XCTAssertTrue(readable.contains("분류근거:의료방문·검사일정"))
+        XCTAssertTrue(readable.contains("분류근거:의료방문,검사일정"))
         XCTAssertEqual(node(app, "calendar-classification-synthetic-provider-calls").label, "syntheticProviderCalls=2")
         XCTAssertFalse(node(app, "inference-disclosure-sheet").exists)
         assertClassificationCircleReturn(app, dock: dock, expectLeft: expectDuo)
