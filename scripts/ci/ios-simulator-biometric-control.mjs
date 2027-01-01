@@ -5,20 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { iosTestConfig, iosXcodeDeveloperDirectory } from './ios-test-config.mjs';
 import { verifyIosTestSimulator } from './ios-test-simulator.mjs';
 import { runDeviceHubFaceIdAction } from './ios-simulator-biometric-menu.mjs';
-
-/** Launch on the verified owner, then reactivate Device Hub to surface its screen. */
-export function launchFaceIdOwnerApp(owner, { execFile = execFileSync, deviceHubPath } = {}) {
-  if (typeof owner?.udid !== 'string' || !/^[a-f0-9-]{36}$/i.test(owner.udid))
-    throw new Error('Face ID app launch requires the verified owner Simulator UDID');
-  if (typeof deviceHubPath !== 'string' || !isAbsolute(deviceHubPath))
-    throw new Error('Face ID app launch requires the selected Xcode Device Hub path');
-  const output = execFile('xcrun', ['simctl', 'launch', owner.udid, 'com.orot.mobile'], {
-    encoding: 'utf8',
-    timeout: 10_000,
-  });
-  execFile('open', ['-a', deviceHubPath], { encoding: 'utf8', timeout: 10_000 });
-  return output.trim();
-}
+import { verifyAuthenticationHostPreparation } from './ios-authentication-evidence.mjs';
 
 /** Keep documented authorization input tied to the active XCTest process; the tests prove the Keychain result. */
 export async function runWithFaceIdAuthorizationInput({
@@ -183,12 +170,11 @@ async function runAuthenticationSelection(profile, testRun, ownerPath, directory
     }
   };
 
-  // Launch first, then reactivate Device Hub so the next menu action can find this owner's screen.
-  const appLaunchOutput = launchFaceIdOwnerApp(owner, { deviceHubPath });
-  appendControlLog(
-    controlLog,
-    `FACE_ID_OWNER_APP_LAUNCHED udid=${owner.udid} output=${appLaunchOutput.replace(/\s+/g, ' ')}`,
-  );
+  // The preparation XCTest has already launched Orot. Device Hub needs the owner's
+  // Simulator window for enrollment, while XCTest owns the protected test app's launch.
+  verifyAuthenticationHostPreparation(evidenceDirectory, owner.udid);
+  appendControlLog(controlLog, `FACE_ID_OWNER_HOST_VERIFIED udid=${owner.udid}`);
+  execFileSync('open', ['-a', deviceHubPath], { encoding: 'utf8', timeout: 10_000 });
 
   // The simulator was created for this run, so its Face ID enrollment starts disabled.
   await runAction('enroll');

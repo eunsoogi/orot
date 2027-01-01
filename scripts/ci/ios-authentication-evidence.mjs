@@ -1,7 +1,26 @@
 import { lstatSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { hostConnectionTest } from './ios-test-preparation-contract.mjs';
+import { verifyIosObservationList } from './ios-test-results.mjs';
 
 const udidPattern = /^[a-f0-9-]{36}$/i;
+
+/** The Hermes case runs inside Orot on the owned destination before Face ID enrollment. */
+export function verifyAuthenticationHostPreparation(directory, expectedUdid) {
+  const bootstrap = JSON.parse(readFileSync(join(directory, 'ui-bootstrap.json'), 'utf8'));
+  const host = JSON.parse(readFileSync(join(directory, 'host-preparation.json'), 'utf8'));
+  if (
+    !udidPattern.test(expectedUdid ?? '') ||
+    bootstrap.udid !== expectedUdid ||
+    bootstrap.profile !== 'core' ||
+    bootstrap.hostConnectionVerified !== true ||
+    host.profile !== bootstrap.profile
+  )
+    throw new Error(
+      'Authentication requires verified Orot host preparation on its owner Simulator',
+    );
+  verifyIosObservationList(host.observations, [hostConnectionTest]);
+}
 
 /** Validate recorded Device Hub input against the owned Simulator, never against XCTest status alone. */
 export function verifyFaceIdControlLog(path, expectedUdid) {
@@ -18,7 +37,8 @@ export function verifyFaceIdControlLog(path, expectedUdid) {
     throw new Error('Authentication control log is missing or belongs to another Simulator');
 
   const matching = (pattern) => events.filter((line) => pattern.test(line));
-  const ownerLaunch = matching(/FACE_ID_OWNER_APP_LAUNCHED\b/);
+  // Older source runs carry the direct launch event instead of the verified host preparation.
+  const ownerLaunch = matching(/FACE_ID_OWNER_(APP_LAUNCHED|HOST_VERIFIED)\b/);
   const enrollBegin = matching(/FACE_ID_ACTION_BEGIN action=enroll\b/);
   const enrollSent = matching(/FACE_ID_ACTION_SENT action=enroll\b/);
   const authorizationInputs = matching(/FACE_ID_AUTHORIZATION_INPUT_SENT\b/).map((line) =>
@@ -56,6 +76,9 @@ export function verifyFaceIdControlLog(path, expectedUdid) {
     inputIndex < resultIndex
   ))
     throw new Error('Authentication control log events are out of order');
+
+  if (ownerLaunch[0].includes('FACE_ID_OWNER_HOST_VERIFIED'))
+    verifyAuthenticationHostPreparation(dirname(path), expectedUdid);
 
   return {
     ownerUdid: expectedUdid,
