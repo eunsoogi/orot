@@ -169,7 +169,7 @@ test.each([
     }),
 );
 
-test('a later search with an unknown result ends the question without sending it again', () =>
+test('a later search with an unknown result saves the answer without sending it again', () =>
   withMigratedDatabase(async ({ database }) => {
     const world = await possibilityServiceFixture(database);
     await world.start();
@@ -178,11 +178,9 @@ test('a later search with an unknown result ends the question without sending it
     app.search
       .mockResolvedValueOnce(citedWebSearch())
       .mockRejectedValue(new Error('synthetic unknown dispatch'));
-    expect(await app.send()).toMatchObject({
-      status: 'failure',
-      kind: 'unavailable',
-    });
+    const answer = await reopenedAnswer(database, await app.send(), app);
     expect(app.search).toHaveBeenCalledTimes(2);
-    expect(app.saves).toEqual([]);
-    expect(await world.reopened()).toBeFalsy();
+    expect(count(answer, publicSearchNotice('later_unavailable'))).toBe(1);
+    expect(answer).not.toContain(publicSearchNotice('unavailable'));
+    expect(answer).not.toContain(literature);
   }));
