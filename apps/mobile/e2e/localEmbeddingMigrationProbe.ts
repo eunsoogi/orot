@@ -44,7 +44,10 @@ export async function verifyLocalEmbeddingMigration(
   const database = await openLocalAgentMemoryDatabase();
   const storage = new SqlCipherRagEmbeddingStorage(database);
   const ids = chunks.map(chunk => chunk.id);
-  const legacyRows = await storage.listForModel(legacyE5Model);
+  const legacyRows = await database.execute(
+    'SELECT chunk_id FROM rag_embeddings WHERE model_id = ?',
+    [legacyE5Model.id],
+  );
   const oldFingerprints = await readVectorRevisions(
     database,
     legacyE5Model,
@@ -61,7 +64,7 @@ export async function verifyLocalEmbeddingMigration(
     ids,
   );
   if (
-    legacyRows.length ||
+    legacyRows.rows.length ||
     oldFingerprints.size ||
     oldModelRows.rows.length ||
     unrelatedRows.length !== 1 ||

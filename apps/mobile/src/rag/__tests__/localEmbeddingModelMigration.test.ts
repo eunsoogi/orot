@@ -106,7 +106,14 @@ describe('local embedding model migration', () => {
       'document',
       expect.anything(),
     );
-    expect(await storage.listForModel(oldModel)).toEqual([]);
+    expect(
+      (
+        await database.execute(
+          'SELECT chunk_id FROM rag_embeddings WHERE model_id = ?',
+          [oldModel.id],
+        )
+      ).rows,
+    ).toEqual([]);
     expect(
       (
         await database.execute(
