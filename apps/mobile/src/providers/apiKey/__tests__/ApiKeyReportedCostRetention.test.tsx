@@ -119,32 +119,32 @@ test('failed disconnect preserves the same persisted owner and display; later su
   expect(current?.epoch).toBe(before?.epoch);
   expect(before?.isCurrent()).toBe(false);
   expect(current?.isCurrent()).toBe(true);
-  expect(transport).toHaveBeenCalledTimes(3);
+  expect(transport).toHaveBeenCalledTimes(4);
   await fireEvent.press(screen.getByTestId('anthropic-api-remove'));
   await waitFor(() =>
     expect(screen.queryByTestId('provider-usage-section')).toBeNull(),
   );
   expect(await store.consentCredential()).toBeNull();
-  expect(transport).toHaveBeenCalledTimes(3);
+  expect(transport).toHaveBeenCalledTimes(4);
 });
 
 test('a held cost read is stopped before the pending key action and cannot overwrite the previous cost', async () => {
   const { transport } = await openReportedAccount();
   const release = holdNext(transport);
   await fireEvent.press(action());
-  await waitFor(() => expect(transport).toHaveBeenCalledTimes(4));
+  await waitFor(() => expect(transport).toHaveBeenCalledTimes(5));
   const replacement = deferred<ApiHttpResponse>();
   transport.mockImplementationOnce(() => replacement.promise);
   await replace();
-  await waitFor(() => expect(transport).toHaveBeenCalledTimes(5));
+  await waitFor(() => expect(transport).toHaveBeenCalledTimes(6));
   expect(panelTexts()).toEqual(reportedLines);
   expect(action()).toBeDisabled();
-  expect(transport.mock.calls[3]?.[1]?.aborted).toBe(true);
+  expect(transport.mock.calls[4]?.[1]?.aborted).toBe(true);
   await release(identityReply);
   await act(async () => replacement.resolve({ status: 401, json: {} }));
   await waitFor(() => expect(action()).toBeEnabled());
   expect(panelTexts()).toEqual(reportedLines);
-  expect(transport).toHaveBeenCalledTimes(5);
+  expect(transport).toHaveBeenCalledTimes(6);
 });
 function scriptReplacement(transport: ReturnType<typeof makeTransport>) {
   for (const reply of workspaceConnectionReplies(true))
@@ -161,8 +161,8 @@ test('a successfully stored replacement gets a fresh unqueried cost panel for th
   expect(current?.epoch).not.toBe(before?.epoch);
   expect(current?.anthropicWorkspace).toEqual(before?.anthropicWorkspace);
   expect(before?.isCurrent()).toBe(false);
-  expect(transport).toHaveBeenCalledTimes(6);
-  expect(transport.mock.calls.slice(3).map(([request]) => request.url)).toEqual(
+  expect(transport).toHaveBeenCalledTimes(7);
+  expect(transport.mock.calls.slice(4).map(([request]) => request.url)).toEqual(
     [
       expect.stringContaining('/models?'),
       expect.stringContaining('/workspaces?'),
@@ -180,7 +180,7 @@ test('a verified replacement that fails to write retains the display but require
     throw new Error('synthetic storage failure');
   });
   await replace();
-  await waitFor(() => expect(transport).toHaveBeenCalledTimes(6));
+  await waitFor(() => expect(transport).toHaveBeenCalledTimes(7));
   expect(panelTexts()).toEqual(reportedLines);
   expect(action()).toBeDisabled();
   await act(async () => write.resolve());
@@ -191,9 +191,9 @@ test('a verified replacement that fails to write retains the display but require
   expect(action()).toBeEnabled();
   expect(before?.isCurrent()).toBe(false);
   expect((await store.consentCredential())?.epoch).toBe(before?.epoch);
-  expect(transport).toHaveBeenCalledTimes(6);
+  expect(transport).toHaveBeenCalledTimes(7);
   await fireEvent.press(action());
-  await waitFor(() => expect(transport).toHaveBeenCalledTimes(9));
+  await waitFor(() => expect(transport).toHaveBeenCalledTimes(11));
   expect(panelTexts()).toEqual(reportedLines);
 });
 
@@ -208,7 +208,7 @@ test('a false remove acknowledgement with a still-present key does not erase the
   expect(action()).toBeEnabled();
   expect((await store.consentCredential())?.epoch).toBe(before?.epoch);
   expect(before?.isCurrent()).toBe(false);
-  expect(transport).toHaveBeenCalledTimes(3);
+  expect(transport).toHaveBeenCalledTimes(4);
 });
 
 test('an unreadable credential after a failed mutation never retains the previous displayed owner', async () => {
@@ -226,7 +226,7 @@ test('an unreadable credential after a failed mutation never retains the previou
       expect(screen.queryByTestId('provider-usage-section')).toBeNull(),
     );
     expect(screen.queryByTestId('provider-reported-usage')).toBeNull();
-    expect(transport).toHaveBeenCalledTimes(3);
+    expect(transport).toHaveBeenCalledTimes(4);
   } finally {
     mockKeychain.module.getGenericPassword.mockImplementation(read);
   }
@@ -245,5 +245,5 @@ test('a concurrent external owner replacement retires the old cost even during a
   await act(async () => held.resolve({ status: 401, json: {} }));
   expect(screen.queryByTestId('provider-reported-usage')).toBeNull();
   expect(usage()).toBeVisible();
-  expect(transport).toHaveBeenCalledTimes(4);
+  expect(transport).toHaveBeenCalledTimes(5);
 });

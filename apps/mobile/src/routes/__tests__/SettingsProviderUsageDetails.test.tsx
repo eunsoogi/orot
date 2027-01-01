@@ -21,27 +21,24 @@ const providerDestinations = [
     'openai-api',
     'https://platform.openai.com/usage',
     'https://platform.openai.com/settings/organization/billing/credit-grants',
-    'https://platform.openai.com/settings/organization/limits',
   ],
   [
     'anthropic-api',
     'https://platform.claude.com/spending/api-usage',
     'https://platform.claude.com/spending/billing',
-    'https://platform.claude.com/spending/spend-limits',
   ],
   [
     'gemini-api',
     'https://aistudio.google.com/usage',
     'https://console.cloud.google.com/billing/credits',
-    'https://aistudio.google.com/spend',
   ],
 ] as const;
 
 afterEach(() => jest.restoreAllMocks());
 
 test.each(providerDestinations)(
-  'connected %s detail shows official usage, credit and spend limit routes without assuming data access',
-  async (id, usage, credits, spendLimits) => {
+  'connected %s detail shows unavailable spend and monthly cap in place and preserves existing usage and credit routes',
+  async (id, usage, credits) => {
     const descriptor = apiKeyProviderDescriptor(id);
     const adapter =
       id === 'openai-api'
@@ -74,10 +71,13 @@ test.each(providerDestinations)(
       );
       expected.push(['https://aistudio.google.com/billing']);
     }
-    await fireEvent.press(
-      screen.getByRole('link', { name: '월간 지출 한도 확인' }),
-    );
-    expected.push([spendLimits]);
+    expect(
+      screen.queryByRole('link', { name: '월간 지출 한도 확인' }),
+    ).toBeNull();
+    expect(screen.getByText('월간 지출 한도')).toBeVisible();
+    expect(
+      screen.getByText('현재 연결로 월간 지출 한도를 조회할 수 없어요.'),
+    ).toBeVisible();
     expect(open.mock.calls).toEqual(expected);
     expect(localStatus).toHaveBeenCalledTimes(1);
   },

@@ -1,3 +1,7 @@
+import {
+  ProviderMonthlySpendLimit,
+  ProviderSpendUnavailable,
+} from '../ProviderMonthlySpendLimit';
 import { t } from '../../i18n';
 import { ProviderReportedCostSection } from '../ProviderReportedCostSection';
 import type { ApiKeyCredentialStore } from './apiKeyCredentialStore';
@@ -25,15 +29,22 @@ export function AnthropicReportedUsagePanel({
     transport,
     accountAction,
   );
-  if (!report.eligible) return null;
+  if (!report.eligible) return <ProviderSpendUnavailable />;
   return (
-    <ProviderReportedCostSection
-      scope={t('provider.usage.reportedDefault')}
-      view={report.view}
-      disabled={report.disabled}
-      onCheck={() => {
-        report.refresh();
-      }}
-    />
+    <>
+      <ProviderReportedCostSection
+        scope={t('provider.usage.reportedDefault')}
+        view={report.view}
+        disabled={report.disabled}
+        onCheck={() => {
+          report.refresh();
+        }}
+      />
+      <ProviderMonthlySpendLimit
+        receipt={report.spendLimit}
+        checking={report.view.state === 'checking'}
+        checkedBefore={report.view.checkedBefore}
+      />
+    </>
   );
 }
