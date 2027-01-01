@@ -46,9 +46,7 @@ test.each(['on', 'nothing'] as const)(
       locking = true;
       await render(
         <DietMenuAnalysisContext.Provider value={() => ports}>
-          <SettingsDietMenuAutoAnalysisSection
-            onOpenModelSettings={jest.fn()}
-          />
+          <SettingsDietMenuAutoAnalysisSection />
         </DietMenuAnalysisContext.Provider>,
       );
       expect(screen.queryByText(/^꺼짐/)).toBeNull();
