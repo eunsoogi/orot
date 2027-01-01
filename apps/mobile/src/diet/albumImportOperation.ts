@@ -30,6 +30,11 @@ export class AlbumImportOperation {
     this.retire();
   }
 
+  /** A person cancelling is distinct from losing the owning data or route. */
+  get cancelledByUser() {
+    return this.userCancelled;
+  }
+
   /** Genuine route unmount retires its own pending native request, not a background phase. */
   retire() {
     if (this.finished || this.signal.aborted) return;

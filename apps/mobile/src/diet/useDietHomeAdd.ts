@@ -58,8 +58,8 @@ export function useDietHomeAdd({
   currentRepository.current = repository;
 
   /** Only lost data needs a word; leaving the screen is the person's own choice. */
-  function tellIfUnusable() {
-    if (access.dataRevoked())
+  function tellIfUnusable(userCancelled = false) {
+    if (!userCancelled && access.dataRevoked())
       session.update({ homeNotice: t('diet.day.photosUnusable') });
   }
 
@@ -127,10 +127,12 @@ export function useDietHomeAdd({
               () => undefined,
             ),
         });
-      if (signal.aborted)
+      if (signal.aborted) {
+        tellIfUnusable(operation.cancelledByUser);
         return discardCancelledOutcome(repository, outcome, !retry);
+      }
       if (outcome.kind === 'cancelled' || outcome.kind === 'camera_denied')
-        return;
+        return tellIfUnusable();
       const selection = outcome.albumRetry ?? retry?.selection;
       const accept = async () => {
         if (signal.aborted) return false;
@@ -198,10 +200,10 @@ export function useDietHomeAdd({
           session.changed();
         if (step.kind === 'review')
           await discardReview(step.review, signal.aborted);
-        if (!signal.aborted) tellIfUnusable();
+        tellIfUnusable(operation.cancelledByUser);
         return;
       }
-      if (!(await accept())) return;
+      if (!(await accept())) return tellIfUnusable(operation.cancelledByUser);
       if (step.kind === 'none') {
         const failed = albumFailureNotice(selection);
         if (failed && owned()) showRetryNotice(failed);
