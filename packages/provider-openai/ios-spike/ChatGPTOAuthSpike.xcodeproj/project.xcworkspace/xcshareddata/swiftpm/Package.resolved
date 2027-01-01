@@ -1,5 +1,5 @@
 {
-  "originHash" : "175d0a962aebe1fac535e54f64ee63061c0ee1b5e91a9ae4891bb02448e72739",
+  "originHash" : "0383b0ca828ed56a948a9ac09e4c233c0810e349ad6fd80986473895c60e176d",
   "pins" : [
     {
       "identity" : "jwt-kit",
@@ -35,6 +35,15 @@
       "state" : {
         "revision" : "df01f95c89b1e93435419ed15ffd51c9d98293db",
         "version" : "5.4.0"
+      }
+    },
+    {
+      "identity" : "swift-extras-base64",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swift-extras/swift-extras-base64",
+      "state" : {
+        "revision" : "c803790ffc55c4b4f297f52ee6fbd5b0b3d046ef",
+        "version" : "1.2.0"
       }
     },
     {

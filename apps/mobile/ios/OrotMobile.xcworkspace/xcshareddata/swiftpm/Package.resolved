@@ -1,5 +1,5 @@
 {
-  "originHash" : "a765d882fc8c50594dd10bd023d99f38c46892302478235bce218f8e00d477af",
+  "originHash" : "2d19f355e0dc21404c8cb07cbc41ec4deebe2b5c6ef9e92d873bcd3abc2404ec",
   "pins" : [
     {
       "identity" : "eventsource",
@@ -62,6 +62,15 @@
       "state" : {
         "revision" : "df01f95c89b1e93435419ed15ffd51c9d98293db",
         "version" : "5.4.0"
+      }
+    },
+    {
+      "identity" : "swift-extras-base64",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swift-extras/swift-extras-base64",
+      "state" : {
+        "revision" : "c803790ffc55c4b4f297f52ee6fbd5b0b3d046ef",
+        "version" : "1.2.0"
       }
     },
     {
