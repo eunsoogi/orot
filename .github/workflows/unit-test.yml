@@ -175,7 +175,6 @@ jobs:
         mobile_shard_5,
         unit_packages,
       ]
-    # Same rule as the typecheck job.
     if: ${{ always() && !(github.event_name == 'push' && cancelled()) }}
     permissions: { contents: read, actions: read }
     runs-on: ubuntu-24.04
@@ -214,7 +213,6 @@ jobs:
           mobile-3: ${{ needs.mobile_shard_3.outputs.results }}
           mobile-4: ${{ needs.mobile_shard_4.outputs.results }}
           mobile-5: ${{ needs.mobile_shard_5.outputs.results }}
-
       - name: Require every listed user feature to be shown
         if: ${{ needs.selection.outputs.unit_tests == 'true' && needs.selection.outputs.mobile_lanes != '' }}
         uses: ./.github/actions/user-feature-check

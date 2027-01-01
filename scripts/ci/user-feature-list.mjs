@@ -1,7 +1,3 @@
-import { createRequire } from 'node:module';
-import { GIVEN } from './user-feature-source.mjs';
-
-const { maskIdentifier } = createRequire(import.meta.url)('../jest/user-feature-identifier.cjs');
 /** Path of the checked-in list, shared by the check, the update and the size measure. */
 export const LIST_PATH = 'docs/user-features.md';
 const NONE = 'none';
@@ -197,81 +193,4 @@ export function updateList(list, source, evidence, exists) {
   const placed = placedActions(actions.map(([item]) => item));
   next.actions = new Map(actions.filter(([item]) => !placed.has(item)));
   return next;
-}
-
-/** A form of an identifier as a pattern. A given identifier is read back, because it names the row. */
-function patternOf(form) {
-  const escaped = (text) => maskIdentifier(text).replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
-  return new RegExp(
-    `^${form.map((part) => (typeof part === 'string' ? escaped(part) : '(.+)')).join('')}$`,
-  );
-}
-
-/** Build a function that finds the name of a recorded identifier in what the source can write. */
-function identifierNamer({ forms, names }) {
-  const words = new Set(names);
-  for (const form of forms) if (form.length === 1 && form[0] !== GIVEN) words.add(form[0]);
-  const exact = new Map();
-  for (const word of words) {
-    const seen = maskIdentifier(word);
-    exact.set(seen, exact.has(seen) ? seen : word);
-  }
-  const patterns = forms
-    .filter((form) => form.length > 1)
-    .map((form) => ({ form, pattern: patternOf(form) }));
-  const size = (name) => name.replace(/\*/g, '').length;
-  const found = new Map();
-  const nameOf = (id) => {
-    if (exact.has(id)) return exact.get(id);
-    let best = null;
-    // The name with the most text tells apart the most controls.
-    for (const { form, pattern } of patterns) {
-      const values = pattern.exec(id)?.slice(1);
-      const name = values && fill(form, values);
-      if (name && (!best || size(name) > size(best))) best = name;
-    }
-    return best;
-  };
-  const fill = (form, values) => {
-    let isKnown = true;
-    const parts = form.map((part, at) => {
-      if (typeof part === 'string') return part;
-      const value = values.shift();
-      if (part === GIVEN) {
-        const name = resolve(value);
-        if (!name) isKnown = false;
-        return name;
-      }
-      // Without a text before it, the value is the name of the row when the source writes it.
-      return at === 0 && exact.has(value) ? exact.get(value) : '*';
-    });
-    return isKnown && parts.join('');
-  };
-  function resolve(id) {
-    if (!found.has(id)) found.set(id, nameOf(id));
-    return found.get(id);
-  }
-  // Values that follow each other are one value, because either can hold the text between them.
-  return (id) => resolve(id)?.replace(/\*(?:[-_.:]?\*)+/g, '*') ?? null;
-}
-
-/**
- * Build a function that names an action by the identifier in product code. A row identifier such as
- * `meal-row-${id}` becomes `#meal-row-*`, because its ending belongs to one record. The function
- * returns null for an identifier that only a test writes: its stand-ins are not features. It returns
- * undefined for one that neither explains, so that no control of the app is left out unnoticed.
- */
-export function createActionResolver(product, tests = { forms: [], names: [] }) {
-  const ofProduct = identifierNamer(product);
-  const ofAny = identifierNamer({
-    forms: [...product.forms, ...tests.forms],
-    names: [...product.names, ...tests.names],
-  });
-  return (action) => {
-    const id = /^.+? › \w+ › #(.+)$/.exec(action)?.[1];
-    if (!id) return action;
-    const name = ofProduct(id);
-    if (name) return `${action.slice(0, -id.length)}${name}`;
-    return ofAny(id) ? null : undefined;
-  };
 }
