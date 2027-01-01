@@ -34,7 +34,7 @@ module.exports = {
       ),
       // The shared lookup must not become a second way to reach the same module.
       CallExpression(node) {
-        const scope = context.getScope();
+        const scope = context.sourceCode.getScope(node);
         const path = accessPath(node.callee, scope);
         if (
           path &&

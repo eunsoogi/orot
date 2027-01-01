@@ -44,7 +44,7 @@ module.exports = {
     if (isAllowedFile(context)) return {};
     return {
       CallExpression(node) {
-        const scope = context.getScope();
+        const scope = context.sourceCode.getScope(node);
         if (
           samePath(accessPath(node.callee, scope), [
             'react-native',

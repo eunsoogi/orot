@@ -13,7 +13,7 @@
     }
   },
   "scripts": {
-    "lint": "pnpm --filter @orot/mobile exec eslint --config .eslintrc.js ../../packages/model-runtime/src ../../packages/model-runtime/__tests__ --ext .ts",
+    "lint": "pnpm --dir ../.. exec eslint --config apps/mobile/eslint.config.cjs packages/model-runtime/src packages/model-runtime/__tests__ --ext .ts",
     "typecheck": "pnpm --filter @orot/mobile exec tsc --noEmit --project ../../packages/model-runtime/tsconfig.json",
     "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/model-runtime/jest.config.js"
   }

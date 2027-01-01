@@ -101,7 +101,7 @@ const MOBILE_ROOT_NON_NATIVE = new Set([
   'index.js',
   'jest.config.js',
   'tsconfig.json',
-  '.eslintrc.js',
+  'eslint.config.cjs',
   '.prettierrc.js',
   '.gitignore',
   '.watchmanconfig',

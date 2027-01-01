@@ -30,9 +30,11 @@ module.exports = {
     },
   },
   create(context) {
-    const visitorKeys = context.getSourceCode().visitorKeys;
+    const visitorKeys = context.sourceCode.visitorKeys;
     const checkKey = node => {
-      if (isAssembledDateKey(node, context.getScope(), visitorKeys))
+      if (
+        isAssembledDateKey(node, context.sourceCode.getScope(node), visitorKeys)
+      )
         context.report({ node, messageId: 'key' });
     };
     // The allow list covers formatting only. The date key owner is a package outside this rule.
@@ -54,7 +56,7 @@ module.exports = {
           : keyName(node.property);
         if (DATE_ONLY_METHODS.has(name)) reportFormat(node);
         if (name !== 'toLocaleString') return;
-        const scope = context.getScope();
+        const scope = context.sourceCode.getScope(node);
         const call = node.parent;
         const options =
           call.type === 'CallExpression' && call.callee === node

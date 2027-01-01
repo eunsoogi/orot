@@ -23,7 +23,7 @@ const allowSchema = [
 
 /** Return true when the linted file is one of the registered owners in the rule options. */
 function isAllowedFile(context) {
-  const file = context.getFilename().replace(/\\/g, '/');
+  const file = context.filename.replace(/\\/g, '/');
   const allow = (context.options[0] && context.options[0].allow) || [];
   return allow.some(entry =>
     entry.endsWith('/')
@@ -150,11 +150,12 @@ function accessVisitors(context, target, report) {
   };
   return {
     MemberExpression(node) {
-      if (samePath(accessPath(node, context.getScope()), target)) report(node);
+      if (samePath(accessPath(node, context.sourceCode.getScope(node)), target))
+        report(node);
     },
     VariableDeclarator(node) {
       if (node.id.type !== 'ObjectPattern' || !node.init) return;
-      const owner = accessPath(node.init, context.getScope());
+      const owner = accessPath(node.init, context.sourceCode.getScope(node));
       if (owner) check(node.id, owner);
     },
   };

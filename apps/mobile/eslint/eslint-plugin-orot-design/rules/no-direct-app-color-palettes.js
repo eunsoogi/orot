@@ -75,13 +75,16 @@ module.exports = {
           name === PALETTES ||
           (node.computed &&
             name === undefined &&
-            isAppColorsNamespace(node.object, context.getScope()))
+            isAppColorsNamespace(
+              node.object,
+              context.sourceCode.getScope(node),
+            ))
         )
           context.report({ node, messageId: 'direct' });
       },
       CallExpression(node) {
         const callee = unwrap(node.callee);
-        const scope = context.getScope();
+        const scope = context.sourceCode.getScope(node);
         // Enumerating the namespace exposes every value, including the private palette.
         if (
           callee.type === 'MemberExpression' &&

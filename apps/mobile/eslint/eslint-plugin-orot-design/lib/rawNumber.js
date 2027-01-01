@@ -135,8 +135,10 @@ function createRawNumberRule({
     create(context) {
       function check(node, prop, valueNode) {
         if (!valueNode || !isKey(prop)) return;
-        const globalNumber = !findBinding(context.getScope(), 'Number')?.defs
-          .length;
+        const globalNumber = !findBinding(
+          context.sourceCode.getScope(node),
+          'Number',
+        )?.defs.length;
         const convert = input => staticNumber(input, globalNumber);
         for (const candidate of candidates(valueNode)) {
           const value =
@@ -153,7 +155,7 @@ function createRawNumberRule({
         Property(node) {
           if (
             node.parent.type === 'ObjectExpression' &&
-            isStyleObject(node.parent, context.getSourceCode())
+            isStyleObject(node.parent, context.sourceCode)
           )
             check(node, propertyKey(node), node.value);
         },

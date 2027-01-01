@@ -151,7 +151,7 @@ export function selectChecksForPaths(changedPaths, policies = null, { runtimeRoo
       selectE2EPath(path, selection);
       continue;
     }
-    if (lower === 'apps/mobile/.eslintrc.js') {
+    if (lower === 'apps/mobile/eslint.config.cjs') {
       if (!markQualityPath(path, selection, policies)) {
         return selectAll('unknown-mobile-file');
       }

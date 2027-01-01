@@ -50,14 +50,12 @@ export function runLint({ entries, env, clang, binaryPaths, root }) {
     invoke(
       'pnpm',
       [
-        '--filter',
-        '@orot/mobile',
         'exec',
         'eslint',
         '--max-warnings',
         '0',
         '--config',
-        resolve(root, 'apps/mobile/.eslintrc.js'),
+        resolve(root, 'apps/mobile/eslint.config.cjs'),
         '--no-ignore',
         ...workspaceFiles,
       ],
@@ -82,7 +80,6 @@ export function runLint({ entries, env, clang, binaryPaths, root }) {
         'eslint',
         '--max-warnings',
         '0',
-        '--no-eslintrc',
         '--no-ignore',
         '--config',
         'scripts/quality/eslint.config.cjs',

@@ -1,6 +1,6 @@
 'use strict';
 
-/** Local Orot design system and shared-module rules; apps/mobile/.eslintrc.js scopes them to app source. */
+/** Local Orot design system and shared-module rules; apps/mobile/eslint.config.cjs scopes them to app source. */
 module.exports = {
   rules: {
     'no-direct-app-color-palettes': require('./rules/no-direct-app-color-palettes'),
