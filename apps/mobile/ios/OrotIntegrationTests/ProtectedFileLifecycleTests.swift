@@ -100,7 +100,7 @@ final class ProtectedFileLifecycleTests: XCTestCase {
             defer { try? FileManager.default.removeItem(at: root) }
             try requireMedicalDocumentProtectionSupport(root)
             let directory = ProtectedFileDirectory<Failure>(
-                fileManager: .default, name: "Unused", excludedFromBackup: excluded, logLabel: "test-protection", rootOverride: root,
+                fileManager: .default, folder: .mealPhotos, excludedFromBackup: excluded, logLabel: "test-protection", rootOverride: root,
             )
             let file = try directory.prepared().appendingPathComponent("synthetic.bin")
             try Data("synthetic".utf8).write(to: file)
@@ -134,7 +134,7 @@ final class ProtectedFileLifecycleTests: XCTestCase {
     }
 
     private func storage(_ root: URL) -> ProtectedFileDirectory<Failure> {
-        ProtectedFileDirectory(fileManager: .default, name: "Unused", excludedFromBackup: false, logLabel: "test-protection", rootOverride: root)
+        ProtectedFileDirectory(fileManager: .default, folder: .mealPhotos, excludedFromBackup: false, logLabel: "test-protection", rootOverride: root)
     }
 
     private func bytes(_ variant: ProtectedFileVariant) -> Data {

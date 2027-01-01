@@ -6,6 +6,13 @@ import { areHealthImportsOff } from '../../healthkit/healthImportRetirement';
 import { removeAllLocalDataWithMemory } from '../../memory/removeAllLocalDataWithMemory';
 import { finishLocalDataClear } from '../finishLocalDataClear';
 import {
+  duringLocalActivity,
+  isClearingLocalData,
+  notePendingAllFiles,
+} from '../localDataClearActivity';
+import { readUnfinishedClear } from '../clearMarker';
+import { resumeLocalDataClear } from '../resumeLocalDataClear';
+import {
   clearedFiles,
   failingDatabase,
   readCommitted,
@@ -172,4 +179,46 @@ test('says so when no file could be handled at all', () =>
       removeAllLocalDataWithMemory({ removeFiles: files.remove }),
     ).resolves.toEqual({ files: 'removed' });
     expect(files.present.size).toBe(0);
+  }));
+
+test('an unsettled all marker keeps background backups out until durable narrowing', () =>
+  withSeededLocalData(async ({ database }) => {
+    const backgroundBackup = jest.fn(async () => 'synthetic snapshot');
+    await expect(
+      removeAllLocalDataWithMemory({
+        removeFiles: async () => {
+          throw new Error('Synthetic relocation failure.');
+        },
+      }),
+    ).resolves.toEqual({ files: 'unsettled' });
+    expect((await readUnfinishedClear(database))?.files).toBe('all');
+    expect(isClearingLocalData()).toBe(true);
+    await expect(
+      duringLocalActivity('backup', backgroundBackup),
+    ).rejects.toThrow('All data is being deleted.');
+    expect(backgroundBackup).not.toHaveBeenCalled();
+    const ownedReceipt =
+      'quarantine-v1:support/00000000-0000-4000-8000-000000000001.leaf';
+    await expect(
+      finishLocalDataClear(database, async () => [ownedReceipt]),
+    ).resolves.toBe(true);
+    expect((await readUnfinishedClear(database))?.files).toEqual([
+      ownedReceipt,
+    ]);
+    expect(isClearingLocalData()).toBe(false);
+    await expect(duringLocalActivity('backup', backgroundBackup)).resolves.toBe(
+      'synthetic snapshot',
+    );
+    expect(backgroundBackup).toHaveBeenCalledTimes(1);
+    await expect(finishLocalDataClear(database, async () => [])).resolves.toBe(
+      false,
+    );
+  }));
+
+test('an authoritative database without a clear marker releases an old process barrier', () =>
+  withSeededLocalData(async ({ database }) => {
+    notePendingAllFiles(true);
+    expect(isClearingLocalData()).toBe(true);
+    await resumeLocalDataClear(database);
+    expect(isClearingLocalData()).toBe(false);
   }));
