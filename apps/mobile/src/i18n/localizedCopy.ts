@@ -64,6 +64,7 @@ export const localizedCopyKo = {
   'provider.usage.amountOf': '{used} / {maximum}',
   'provider.usage.open': '제공자에서 사용량 확인',
   'provider.usage.openCredits': '제공자에서 크레딧 확인',
+  'provider.usage.openSpendLimits': '월간 지출 한도 확인',
   'provider.usage.openPromotionalCredits': '{brand} 프로모션 크레딧 확인',
   'provider.usage.openProviderBilling': '{brand} 결제 확인',
   'provider.usage.openHint': '제공자의 공식 페이지를 브라우저에서 열어요.',
