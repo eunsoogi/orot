@@ -139,7 +139,7 @@ export const conversationToolDeclarations = Object.freeze({
   ),
   changes: spoken(
     'change-memories-and-records',
-    'Keep, change or remove what the app stores about the user, from their words, one fact per call. If a reference is unclear or several items fit, ask which in the reply before changing anything. When they name it, apply their earlier statement. If records hold it, say so.',
+    'Keep, change or remove one fact per call; ask which in the reply if unclear, use their earlier words once named, and say so if records already hold it.',
   ),
   answer: save(
     'remember-conversation-answer',
