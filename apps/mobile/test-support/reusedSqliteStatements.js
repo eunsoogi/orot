@@ -15,9 +15,11 @@ const keptStatements = 256;
 /**
  * SQLite ends a positional parameter at the last digit, if any. A BOM may
  * separate tokens, so it must not hide a following SELECT or RETURNING.
+ * Named parameters can contain namespace separators and a parenthesized suffix.
+ * The whole suffix is part of the name, including any comment markers.
  */
 const tokens =
-  /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|\?[0-9]*|[\w$\x80-\ufefe\uff00-\uffff]+|\S/g;
+  /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|\?[0-9]*|[:@$#](?:[\w$\x80-\uffff]|::)+(?:\([^)]*\))?|[\w$\x80-\ufefe\uff00-\uffff]+|\S/g;
 
 /**
  * Whether a `*` can stand for all columns. SQLite allows that only after a dot,

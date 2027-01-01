@@ -52,6 +52,13 @@ const calls: readonly (readonly [sql: string, ...values: unknown[]])[] = [
   ['SELECT count(*) AS total FROM entry'],
   ['SELECT ? * 2 AS twice', 7],
   ['SELECT ?1 * 2 AS twice', { '?1': 7 }],
+  ['SELECT :select * 2 AS twice', { ':select': 7 }],
+  ['SELECT $p(--) AS tag, * FROM entry ORDER BY id', { '$p(--)': 'ok' }],
+  ["SELECT coalesce(@p(/*), 'ok') AS tag, * FROM entry ORDER BY id"],
+  [
+    'SELECT $ns::p(a--b) AS tag, * FROM entry ORDER BY id',
+    { '$ns::p(a--b)': 'ok' },
+  ],
   ['SELECT label FROM history ORDER BY rowid'],
   ["INSERT INTO entry(label) VALUES ('returned') RETURNING *"],
   ["DELETE FROM entry WHERE label = 'returned'"],
@@ -59,6 +66,7 @@ const calls: readonly (readonly [sql: string, ...values: unknown[]])[] = [
   ["DELETE FROM entry WHERE label = 'twice'"],
   ['UPDATE entry SET label=?RETURNING *', 'first'],
   ['UPDATE entry SET label=?1RETURNING *', { '?1': 'first' }],
+  ['UPDATE entry SET label=:p(/*)RETURNING *', { ':p(/*)': 'first' }],
   ['UPDATE entry SET label=label \uFEFFRETURNING *'],
   ['INSERT INTO entry(label) VALUES (?)', 'added'],
   ['INSERT INTO entry(label) VALUES (?)'], // Not bound: stored as NULL.
