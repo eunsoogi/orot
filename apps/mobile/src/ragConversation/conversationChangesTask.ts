@@ -20,7 +20,8 @@ type Task = TaskResponderContract<GroundedRagAnswer>;
 
 // Saved work replays the exact text it was sent with, so this has its own
 // identity on top of whichever task it extends.
-const suffix = '-changes';
+const earlierSuffix = '-changes';
+const suffix = '-changes-v2';
 const field = 'changes';
 // Fields of earlier versions that kept one narrow kind of statement.
 const replaced = [
@@ -33,8 +34,11 @@ const replaced = [
 /** What to keep, change or remove, for every model. It is part of the answer
  * itself, so it costs no request, and the app alone decides about each entry.
  * The text never varies, so it stays inside a provider's reusable prefix. */
-export const changesGuidance =
+const earlierGuidance =
   'In changes, keep lasting facts the user states about themselves (conditions, allergies, medicines, family history, surgery, preferences, habits, plans) without being asked, one entry each. If a stored fact changed, use change, or forget when nothing replaces it. Do the same at once when they ask to correct or remove an item that they name or that was just shown or used. If they ask to remember without a fact, use what they said earlier. If you find none, ask. If several items fit, name them, ask which one and leave changes empty. If the records hold a fact, say so and do not copy it. Keep facts about friends only when asked. Never keep questions, guesses, secrets, or what you or a source said. The app reports the result, so never claim it in the answer.';
+
+export const changesGuidance =
+  "In changes, keep lasting user facts without asking, one per entry (health, family history, preferences, habits, plans). Change or forget changed facts and named requests. For an unclear reference or several matches, ask which in the reply and leave changes empty. When they name it, apply their earlier statement. To remember on request, use their own earlier words or ask. Skip facts in records, questions, guesses, secrets and others' words. Keep friends' facts only on request. The app reports results; never claim them.";
 
 const changesSchema: JsonObject = {
   type: 'array',
@@ -73,11 +77,11 @@ function proposal(
   );
 }
 
-export function withConversationChanges(task: Task): Task {
+export function withConversationChanges(task: Task, legacy = false): Task {
   return {
     ...task,
-    taskVersion: task.taskVersion + suffix,
-    systemPrompt: `${task.systemPrompt} ${changesGuidance}`,
+    taskVersion: task.taskVersion + (legacy ? earlierSuffix : suffix),
+    systemPrompt: `${task.systemPrompt} ${legacy ? earlierGuidance : changesGuidance}`,
     createResultSchema(input, jsonPrompt) {
       const schema =
         task.createResultSchema?.(input, jsonPrompt) ?? task.resultSchema;
@@ -122,9 +126,8 @@ export function withConversationChanges(task: Task): Task {
 
 /** The version under this text, or undefined for a task sent without it. */
 export function versionUnderChanges(version: string) {
-  return version.endsWith(suffix)
-    ? version.slice(0, -suffix.length)
-    : undefined;
+  const ending = [suffix, earlierSuffix].find(value => version.endsWith(value));
+  return ending && version.slice(0, -ending.length);
 }
 
 export function restoreUnderChanges(
@@ -133,5 +136,5 @@ export function restoreUnderChanges(
 ): Task | undefined {
   const under = versionUnderChanges(version);
   const task = under === undefined ? undefined : restore(under);
-  return task && withConversationChanges(task);
+  return task && withConversationChanges(task, version.endsWith(earlierSuffix));
 }

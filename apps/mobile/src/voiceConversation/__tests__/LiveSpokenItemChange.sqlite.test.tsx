@@ -44,6 +44,29 @@ test('a request that names nothing leaves an item that the call did not show', (
     expect((await call.saved()).map(({ text }) => text)).toEqual([note]);
   }));
 
+test('a voice tool leaves an unnamed statement alone and uses the next name', () =>
+  liveSpokenSaveCall(async call => {
+    const statement = '이제 그 약은 안 먹어요.';
+    await call.say(statement, 'observed-1');
+    await call.change(
+      { from: statement, text: '이제 아스피린을 먹어요.' },
+      'first',
+    );
+    await settles(call, 'nothing_to_save');
+    expect(await call.lines()).toEqual([]);
+    expect(await call.saved()).toEqual([]);
+    await call.say('혈압약이요.', 'observed-3');
+    await call.change(
+      { from: statement, text: '이제 혈압약을 먹어요.' },
+      'second',
+    );
+    await settles(call, 'nothing_to_save', 'saved');
+    expect(await call.lines()).toEqual(['memory save done']);
+    expect((await call.saved()).map(({ text }) => text)).toEqual([
+      '이제 혈압약은 안 먹어요.',
+    ]);
+  }));
+
 test('it removes at once what the call looked up', () =>
   liveSpokenSaveCall(async call => {
     mockServices.reviewRead.mockImplementation(

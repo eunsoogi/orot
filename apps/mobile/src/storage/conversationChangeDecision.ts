@@ -5,7 +5,9 @@ import {
 } from '../memory/conversationChangeRequest';
 import type { ProposedConversationChange } from '../memory/conversationChangeText';
 import { namesSomething } from '../memory/statementNames';
+import { pointingStatement } from '../memory/statementReference';
 import { admitConversationChange } from './conversationChangeAdmission';
+import { admitClarifiedStatement } from './conversationChangeClarification';
 import type { ConversationChangeSource } from './conversationChangeSources';
 
 /** An unresolved change request stays a refusal. An unresolved statement can
@@ -17,6 +19,8 @@ export async function decideConversationChange(
   automaticAllowed: boolean,
   verifiedFact?: string,
 ): ReturnType<typeof admitConversationChange> {
+  const clarified = await admitClarifiedStatement(tx, source, automaticAllowed);
+  if (clarified) return clarified;
   const admitted = await admitConversationChange(
     tx,
     source,
@@ -25,6 +29,11 @@ export async function decideConversationChange(
     verifiedFact,
   );
   const { question } = source;
+  if (
+    pointingStatement(question) &&
+    (admitted.status !== 'admitted' || admitted.action === 'save')
+  )
+    return { status: 'nothing' };
   if (
     admitted.status !== 'refused' ||
     change.action === 'save' ||

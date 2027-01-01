@@ -2,7 +2,11 @@ import type { TaskResponderInput } from '@orot/agent-runtime';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { savedWords } from '../../aiFeatures/integration/testSupport/rememberingModel';
-import { withConversationChanges } from '../conversationChangesTask';
+import {
+  changesGuidance,
+  restoreUnderChanges,
+  withConversationChanges,
+} from '../conversationChangesTask';
 import type { RagConversationObserver } from '../conversationObserver';
 import { ragConversationTask } from '../task';
 
@@ -69,4 +73,19 @@ test.each([
     value: { answer: 'Synthetic reply' },
   });
   expect(result).not.toHaveProperty('value.changes');
+});
+
+test('a resumed answer keeps the memory instructions it originally received', () => {
+  const restore = (version: string) =>
+    version === ragConversationTask.taskVersion
+      ? ragConversationTask
+      : undefined;
+  const legacyVersion = ragConversationTask.taskVersion + '-changes';
+  expect(restoreUnderChanges(task.taskVersion, restore)?.systemPrompt).toBe(
+    task.systemPrompt,
+  );
+  const legacy = restoreUnderChanges(legacyVersion, restore);
+  expect(legacy?.taskVersion).toBe(legacyVersion);
+  expect(task.systemPrompt).toContain(changesGuidance);
+  expect(legacy?.systemPrompt).not.toContain(changesGuidance);
 });

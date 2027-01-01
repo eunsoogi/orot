@@ -40,7 +40,7 @@ export function rememberingModel(input: {
     | readonly ProposedChangeFields[]
     | ((sent: LanguageModelRequest) => readonly ProposedChangeFields[]);
   readonly calls?: readonly ModelToolCall[];
-  readonly reply?: string;
+  readonly reply?: string | ((sent: LanguageModelRequest) => string);
   /** Runs each time the model is asked, before it answers, with whether this
    * request lets the model propose a change. */
   readonly onAsk?: (proposes: boolean) => void | Promise<void>;
@@ -88,7 +88,7 @@ export function rememberingModel(input: {
         type: 'result',
         value: {
           answerKind: 'conversation',
-          answer: reply,
+          answer: typeof reply === 'function' ? reply(sent) : reply,
           ...(proposes && changes?.length && { changes }),
         },
         citations: [],

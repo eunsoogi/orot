@@ -1,8 +1,8 @@
 import { correctionReference } from './conversationChangeRequest';
 import { sameWords, withoutOpening } from './statementMeaning';
+import { fillStatementReference } from './statementReference';
 import {
   isGeneral,
-  isKindName,
   isVerb,
   namedBy,
   otherNames,
@@ -33,37 +33,16 @@ const replaced = (words: Words, at: number, size: number, next: Words) => [
   ...words.slice(at + size),
 ];
 
-const pointers: Readonly<Record<string, Case | undefined>> = {
-  그건: 'topic',
-  이건: 'topic',
-  그걸: 'object',
-  이걸: 'object',
-  그게: 'subject',
-  이게: 'subject',
-  그거: undefined,
-  이거: undefined,
-};
-
 /** The person's own statement with a single unambiguous reference filled in. */
 export function resolvedText(said: string, previous: string) {
-  const words = sentence(said);
   const earlier = sentence(previous);
   const [only, another] = phrasesOf(earlier);
-  if (!only || another || otherNames(words, { text: previous }).length)
+  if (!only || another || otherNames(sentence(said), { text: previous }).length)
     return undefined;
-  const thing = earlier.slice(only.at, only.at + only.size);
-  const matches = words.flatMap((word, at) => {
-    const next = words[at + 1];
-    const kind = /^(?:그|이)$/u.test(word) && next && isKindName(next);
-    if (!kind && !(word in pointers) && !(wordCase(word).base in pointers))
-      return [];
-    const name = kind
-      ? wordCase(next).case
-      : (pointers[word] ?? wordCase(word).case);
-    return [replaced(words, at, kind ? 2 : 1, withCase(thing, name)).join(' ')];
-  });
-  if (matches.length === 1)
-    return matches[0] + (/[.!。]$/u.exec(said)?.[0] ?? '');
+  const thing = earlier
+    .slice(only.at, only.at + only.size)
+    .map(word => wordCase(word).base);
+  return fillStatementReference(said, thing);
 }
 
 const fixes = /^(?:고쳐|고치|바꿔|바꾸|바로잡|수정|정정|변경|업데이트)/u;

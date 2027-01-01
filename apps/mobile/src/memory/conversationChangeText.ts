@@ -22,6 +22,7 @@ import {
 } from './statementPeople';
 import { compact, wordsOf, wordsSaid } from './statementWords';
 import { namingWords } from './statementNames';
+import { hasStatementReference } from './statementReference';
 
 /** One change that a model asks for. The app decides whether it is carried out. */
 export type ProposedConversationChange = {
@@ -121,12 +122,13 @@ export function textToKeep(
       (!asked && isAboutSomebodyElse(sentencesOf(said)))
     )
       continue;
-    if (previous && !namesPart(said, previous)) {
+    if (hasStatementReference(said)) {
       // "그 약은 안 먹어" alone would lose which medicine the memory was about.
-      const resolved = resolvedText(said, previous);
+      const resolved = previous ? resolvedText(said, previous) : undefined;
       if (resolved && mayKeep(resolved, asked)) return resolved;
       continue;
     }
+    if (previous && !namesPart(said, previous)) continue;
     if (!previous && verifiedFact) return verifiedFact;
     const parts = sentencesOf(said)
       .map(part => part.trim())
