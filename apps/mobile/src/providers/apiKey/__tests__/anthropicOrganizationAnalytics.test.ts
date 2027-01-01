@@ -56,7 +56,15 @@ async function setup(scoped = true) {
   );
   const reportingTransport = jest.fn(
     async (request: ApiHttpRequest): Promise<ApiHttpResponse> =>
-      request.url.includes('/usage?') ? usage : cost,
+      request.url.includes('/spend_limits?')
+        ? {
+            status: 200,
+            accountIdentity: { organizationId: org },
+            json: { data: [], next_page: null },
+          }
+        : request.url.includes('/usage?')
+          ? usage
+          : cost,
   );
   const read = () =>
     readAnthropicOrganizationAnalytics({
@@ -108,8 +116,10 @@ test('same verified key uses exact workspace header on metadata and none on narr
   const identity = f.identityTransport.mock.calls[0]![0];
   expect(identity.headers['anthropic-workspace-id']).toBe(workspace);
   expect(identity.headers.authorization).toBe('Bearer synthetic-key');
-  expect(f.reportingTransport).toHaveBeenCalledTimes(2);
-  for (const [request] of f.reportingTransport.mock.calls) {
+  expect(f.reportingTransport).toHaveBeenCalledTimes(3);
+  for (const [request] of f.reportingTransport.mock.calls.filter(([call]) =>
+    call.url.includes('/analytics/'),
+  )) {
     expect(request.headers.authorization).toBe('Bearer synthetic-key');
     expect(request.headers['anthropic-workspace-id']).toBeUndefined();
     expect(request.url).not.toContain('synthetic-key');
@@ -136,7 +146,10 @@ test('old workspace key has no reporting capability; actual access failure never
     { kind: 'usage', status: 'unavailable', reason: 'access' },
     { kind: 'cost', status: 'unavailable', reason: 'access' },
   ]);
-  expect(f.reportingTransport).toHaveBeenCalledTimes(1);
+  expect(f.reportingTransport).toHaveBeenCalledTimes(2);
+  expect(f.reportingTransport.mock.calls[1]?.[0].url).toContain(
+    '/spend_limits?',
+  );
 });
 
 test('foreign identity or grouped source, and replaced key during read, cannot publish', async () => {

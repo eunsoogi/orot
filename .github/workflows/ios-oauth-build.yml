@@ -29,7 +29,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-oauth }
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with: { node-version-file: .nvmrc }
       - name: Verify the actual OAuth build toolchain
         run: node --input-type=module -e 'import { oauthTestContext } from "./scripts/ci/oauth-test-context.mjs"; oauthTestContext();'
@@ -59,7 +59,7 @@ jobs:
           swift test --package-path packages/provider-openai --scratch-path "$RUNNER_TEMP/orot-oauth-tests" list --skip-build > artifacts/ios-oauth/inventory.txt
           products="$(swift build --package-path packages/provider-openai --scratch-path "$RUNNER_TEMP/orot-oauth-tests" --show-bin-path)"
           node scripts/ci/oauth-test-products.mjs create artifacts/ios-oauth/products "$products" artifacts/ios-oauth/inventory.txt "$RUNNER_TEMP/orot-openai-oauth-derived/Build/Products/Debug-iphonesimulator/ChatGPTOAuthSpike.app/ChatGPTOAuthSpike"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-oauth-products-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-oauth/products
@@ -67,7 +67,7 @@ jobs:
           retention-days: 7
       - name: Preserve build diagnostics
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-oauth-build-${{ github.run_id }}-${{ github.run_attempt }}
           path: |

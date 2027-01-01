@@ -1,13 +1,19 @@
 export const LOCAL_EMBEDDING_MODEL = {
-  id: 'intfloat/multilingual-e5-small',
-  revision: '614241f622f53c4eeff9890bdc4f31cfecc418b3',
+  id: 'ibm-granite/granite-embedding-97m-multilingual-r2',
+  revision: 'c61e626a6255c490879d0af885078b61929d51f6',
   dimension: 384,
-  modelFile: 'onnx/model.onnx',
-  modelBytes: 470268510,
-  modelSha256: 'ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665',
-  tokenizerFile: 'onnx/sentencepiece.bpe.model',
-  tokenizerBytes: 5069051,
-  tokenizerSha256: 'cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865',
+  modelFile: 'onnx/model_quint8_avx2.onnx',
+  modelBytes: 98_247_878,
+  modelSha256: 'a6022dd8220ea6f6595562a1328ee216f4a94faa55362f2f4747c80f1e78772e',
+  tokenizerFile: 'tokenizer.json',
+  tokenizerBytes: 25_301_672,
+  tokenizerSha256: '4f2842d568e2724370aec203652a42ac783c7937f8347a1a2cc7506d71f1582f',
+  tokenizerConfigFile: 'tokenizer_config.json',
+  tokenizerConfigBytes: 12_860,
+  tokenizerConfigSha256: '6ed69389e30a8ecabfce2f9ebcdf0c908b34056f24d994340f2f216521c057d5',
+  modelConfigFile: 'config.json',
+  modelConfigBytes: 1_216,
+  modelConfigSha256: '8591162ffb34ce71fdb1233ee511787e7cdbbc83f65822b2752c5153ee13e6a7',
 } as const;
 
 export type LocalEmbeddingRole = 'document' | 'query';
