@@ -59,9 +59,9 @@ test('one playback control and owned whole-source seek survive native clock upda
   const indicator = () => screen.getByTestId('recording-playback-progress');
   const slider = () => screen.getByTestId('recording-playback-seek');
   const thumb = () =>
-    screen.queryByTestId('recording-playback-thumb', {
+    screen.getByTestId('recording-playback-thumb', {
       includeHiddenElements: true,
-    }) ?? slider();
+    });
   const reading = (positionMs: number, seekID?: string) => ({
     status: 'playing' as const,
     recordingId: 'synthetic-record',
@@ -87,6 +87,10 @@ test('one playback control and owned whole-source seek survive native clock upda
     await act(async () => publish?.(reading(5_000, 'exact-player')));
     expect(screen.queryByTestId('recording-playback-progress')).toBeNull();
     expect(slider().props.accessibilityRole).toBe('adjustable');
+    expect(screen.getAllByRole('adjustable')).toHaveLength(1);
+    expect(thumb()).toHaveProp('accessible', false);
+    expect(thumb()).toHaveProp('accessibilityElementsHidden', true);
+    expect(thumb().props.onAccessibilityAction).toBeUndefined();
     // v5.2.2 on iOS produces its first ValueChange before SlidingStart.
     // Keep that order so the old app's early native seek is a real failure.
     await fireEvent(thumb(), 'valueChange', 6_000);

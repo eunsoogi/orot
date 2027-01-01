@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppSliderSurface } from '../layout/AppSliderSurface';
 import { t } from '../i18n';
 import { NativeAppSlider } from '../layout/NativeAppSlider';
 import { appColors } from '../layout/appColors';
@@ -29,8 +29,6 @@ export function RecordingPlaybackSeekSlider({
   };
 
   const adjustable = {
-    accessible: true,
-    accessibilityRole: 'adjustable' as const,
     accessibilityLabel: t('recording.library.seekAudio'),
     accessibilityValue: {
       min: 0,
@@ -38,7 +36,6 @@ export function RecordingPlaybackSeekSlider({
       now: value,
       text: formatRecordingDuration(value),
     },
-    accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
     onAccessibilityAction(event: { nativeEvent: { actionName: string } }) {
       const action = event.nativeEvent.actionName;
       if (action === 'increment' || action === 'decrement')
@@ -47,26 +44,20 @@ export function RecordingPlaybackSeekSlider({
   };
   if (!NativeAppSlider) return null;
   return (
-    <View {...adjustable} testID="recording-playback-seek">
-      {/* Native owns the thumb until touch ends. React gets no per-frame
-          changes, and the separate adjustable element avoids double actions. */}
-      <NativeAppSlider
-        style={styles.slider}
-        minimum={0}
-        maximum={maximum}
-        step={0}
-        releaseOnly
-        value={value}
-        minimumTrackTintColor={appColors.primaryAction}
-        accessible={false}
-        accessibilityElementsHidden
-        onSeekComplete={event => commit(event.nativeEvent.position)}
-        testID="recording-playback-thumb"
-      />
-    </View>
+    // Native owns the thumb until touch ends; the common surface owns adjustable actions.
+    <AppSliderSurface
+      {...adjustable}
+      testID="recording-playback-seek"
+      thumbTestID="recording-playback-thumb"
+      range={{
+        minimum: 0,
+        maximum,
+        step: 0,
+        releaseOnly: true,
+        value,
+        minimumTrackTintColor: appColors.primaryAction,
+        onSeekComplete: event => commit(event.nativeEvent.position),
+      }}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  slider: { width: '100%', minHeight: 44 },
-});
