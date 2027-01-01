@@ -12,9 +12,12 @@ const driverPrepare = DatabaseSync.prototype.prepare;
  */
 const keptStatements = 256;
 
-/** Comments, texts, quoted names, words, parameters, numbers and signs. */
+/**
+ * SQLite ends a positional parameter at the last digit, if any. A BOM may
+ * separate tokens, so it must not hide a following SELECT or RETURNING.
+ */
 const tokens =
-  /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|[\w$?:@#\x80-\uffff]+|\S/g;
+  /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|\?[0-9]*|[\w$\x80-\ufefe\uff00-\uffff]+|\S/g;
 
 /**
  * Whether a `*` can stand for all columns. SQLite allows that only after a dot,
