@@ -99,9 +99,6 @@ test('saved content retains all four review warnings alongside partial and sourc
   );
   expect(ui.getByText('Synthetic source warning')).toBeTruthy();
   expect(ui.getByText(OMITTED_SUMMARY_CONTENT_NOTE)).toBeTruthy();
-  expect(
-    ui.queryByText('일부 자료를 확인하지 못해 제공된 기록만 요약했어요.'),
-  ).toBeNull();
 });
 
 // This stored narrative is not any current canonical template; only its existing heading

@@ -54,6 +54,8 @@ export function renderList(source, list) {
 
 /** The same action with no regard to the screen. */
 const anywhere = (action) => ANY_SCREEN + action.slice(action.indexOf(' › '));
+const actionName = (action) => action.split(' › ').at(-1);
+const sourceNamed = (action) => /^<[^>]+>/.test(actionName(action));
 
 /**
  * Merge the records of one run. A file that ran twice, as in a retry, counts once. Tests also invent
@@ -103,6 +105,15 @@ export function sourceProblems(list, source, exists) {
   };
   compare('screens', source.screens, [...list.screens.keys()]);
   compare('texts', source.texts, [...list.texts.keys()]);
+  if (source.controls) {
+    const named = [...list.actions.keys()].filter(sourceNamed);
+    const listed = new Set(named.map(actionName));
+    for (const name of source.dataControls)
+      if (!listed.has(name)) problems.push(`actions: ${name} is missing from the list`);
+    for (const action of named)
+      if (!source.controls.has(actionName(action)))
+        problems.push(`actions: ${action} is listed but was removed`);
+  }
   for (const { kind } of TABLES)
     for (const [item, test] of list[kind])
       if (test && !exists(test)) problems.push(`${kind}: ${item} names a missing test, ${test}`);
@@ -118,11 +129,14 @@ export function listEdits(before, after) {
   const edits = new Map();
   if (!before || !after) return edits;
   const placed = placedActions([...after.actions.keys()]);
+  const named = new Set([...after.actions.keys()].filter(sourceNamed).map(actionName));
   for (const { kind } of TABLES)
     for (const [item, test] of before[kind]) {
       const isListed = after[kind].has(item);
-      if (!isListed && !(kind === 'actions' && placed.has(item)))
-        edits.set(`${kind}: ${item}`, 'removed');
+      const stillNamed =
+        kind === 'actions' &&
+        (placed.has(item) || (!test && sourceNamed(item) && named.has(actionName(item))));
+      if (!isListed && !stillNamed) edits.set(`${kind}: ${item}`, 'removed');
       else if (isListed && test && !after[kind].get(item)) edits.set(`${kind}: ${item}`, 'none');
     }
   return edits;
@@ -165,6 +179,21 @@ export function updateList(list, source, evidence, exists) {
   const actions = [...new Set([...list.actions.keys(), ...evidence.actions.keys()])]
     .map((item) => [item, choose('actions', item)])
     .filter(([, test]) => test);
+  if (source.controls) {
+    // Action roles and screens come from rendering. Keep a source-only row until that control is shown.
+    const current = actions.filter(
+      ([item]) => !sourceNamed(item) || source.controls.has(actionName(item)),
+    );
+    const named = new Set(current.map(([item]) => actionName(item)));
+    for (const name of source.dataControls)
+      if (!named.has(name)) current.push([`${ANY_SCREEN} › control › ${name}`, null]);
+    actions.splice(0, actions.length, ...current);
+  } else {
+    // A run without source still carries unobserved controls forward in its suggested list.
+    const named = new Set(actions.map(([item]) => actionName(item)));
+    for (const [item, test] of list.actions)
+      if (!test && sourceNamed(item) && !named.has(actionName(item))) actions.push([item, null]);
+  }
   const placed = placedActions(actions.map(([item]) => item));
   next.actions = new Map(actions.filter(([item]) => !placed.has(item)));
   return next;

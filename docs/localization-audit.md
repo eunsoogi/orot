@@ -140,7 +140,6 @@
 - `apps/mobile/e2e/dailyReportVisualProbeEntry.tsx`: 3
 - `apps/mobile/e2e/encounterPersistenceOperation.ts`: 1
 - `apps/mobile/e2e/evidenceSourceDuoConversationRunner.ts`: 2
-- `apps/mobile/e2e/healthContextPersistenceTestOperation.ts`: 1
 - `apps/mobile/e2e/hybridRetrievalProbe.ts`: 4
 - `apps/mobile/e2e/localE5CancellationProbe.ts`: 1
 - `apps/mobile/e2e/localE5EmbeddingProbe.ts`: 11
@@ -321,7 +320,7 @@
 
 2026-11-16 main `d476c1e6` 재점검에서 shipping TSX의 직접 한국어 표시 문구는 기존 카탈로그로 이관된 상태였다. 일반 TS의 임상·의도 정규식, 모델 검색어, 버전 체크포인트 및 저장·직렬화 문구는 표시 전용이라고 판단하지 않아 그대로 보존했다.
 
-`scripts/quality/ui-copy-audit.mjs`는 TypeScript AST로 직접 JSX 텍스트와 title, label, accessibilityLabel, accessibilityHint, placeholder, message, status, pipeline 속성의 문자열·템플릿을 검사한다. 주석·정규식·이벤트 콜백을 기계적으로 번역하지 않는다. 테스트·카탈로그 디렉터리 및 정확한 개발 전용 `NativeReviewProbe.tsx` 경로만 제외하며, 임의의 Probe 이름 파일은 제외하지 않는다. 앱 src의 TSX 변경은 기존 policy test gate를 실행해 이 검사를 누락하지 않는다.
+`scripts/quality/ui-copy-audit.mjs`는 TypeScript AST로 직접 JSX 텍스트와 title, label, accessibilityLabel, accessibilityHint, placeholder, message, status, pipeline 속성의 문자열·템플릿을 검사한다. 주석·정규식·이벤트 콜백을 기계적으로 번역하지 않는다. 테스트·카탈로그 디렉터리 및 정확한 개발 전용 `NativeReviewProbe.tsx` 경로만 제외하며, 임의의 Probe 이름 파일은 제외하지 않는다.
 
 이 검사는 간접 변수·동적 생성 문구, TS 직렬화, native 리소스, 이미지 및 실제 모델 출력의 완전한 현지화를 증명하지 않는다. 한국어 단일 카탈로그와 미지원 locale fallback, 보간·동의·임상 의미 및 기존 사용자 자료는 변경하지 않는다. 부모 이슈의 수동 경계 감사는 계속 필요하다.
 

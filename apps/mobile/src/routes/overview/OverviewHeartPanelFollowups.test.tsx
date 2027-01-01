@@ -86,6 +86,9 @@ describe('Q3: a busy-bridge refusal offers the re-read', () => {
     expect(screen.queryAllByRole('alert')).toHaveLength(0);
     expect(screen.queryByTestId(reload)).toBeNull();
     expect(quietLines()).toHaveLength(0);
+    expect(
+      screen.getByTestId('overview-workout-heart-rate-result'),
+    ).toHaveTextContent('—');
     expect(record).toHaveBeenCalledWith('workoutHeart', 'unavailable');
     expect(focus).not.toHaveBeenCalled();
   });

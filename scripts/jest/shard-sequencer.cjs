@@ -11,15 +11,18 @@ function loadJestSequencer() {
   return load('@jest/test-sequencer').default;
 }
 
-/** Jest's sequencer, except that a listed file runs in its fixed shard and in no other. */
+const nameOf = ({ context, path: file }) =>
+  path.relative(context.config.rootDir, file).split(path.sep).join('/');
+
+/** Jest's sequencer, except that a listed file runs in its fixed shard and in no other, and before the rest. */
 class ShardSequencer extends loadJestSequencer() {
   fixedShards = FIXED_SHARDS;
 
   shard(tests, options) {
     const { shardIndex, shardCount } = options;
     // An entry without a usable shard counts as not listed, so that its file still runs.
-    const fixedShard = ({ context, path: file }) => {
-      const name = path.relative(context.config.rootDir, file).split(path.sep).join('/');
+    const fixedShard = (test) => {
+      const name = nameOf(test);
       const shard = Object.hasOwn(this.fixedShards, name) ? this.fixedShards[name] : undefined;
       return Number.isInteger(shard) && shard >= 1 && shard <= shardCount ? shard : undefined;
     };
@@ -27,6 +30,16 @@ class ShardSequencer extends loadJestSequencer() {
       ...super.shard(tests, options).filter((test) => fixedShard(test) === undefined),
       ...tests.filter((test) => fixedShard(test) === shardIndex),
     ];
+  }
+
+  /**
+   * The listed files need the most memory, and a worker holds more of it with every file it has run.
+   * They only call a shared suite, so Jest's order by file size would put them together at the end (#5096).
+   */
+  sort(tests) {
+    const isListed = (test) => Object.hasOwn(this.fixedShards, nameOf(test));
+    const sorted = super.sort(tests);
+    return [...sorted.filter(isListed), ...sorted.filter((test) => !isListed(test))];
   }
 }
 

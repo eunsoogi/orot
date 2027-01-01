@@ -55,7 +55,7 @@ test.each([
       };
       if (mode === 'native-missing')
         ensure.mockRejectedValue(new Error('missing original'));
-      if (mode === 'generation') await storage.hideSession('session');
+      if (mode === 'generation') await storage.removeOwnedSession('session');
       const restore = () =>
         restoreColdPhotoEvidence({
           submitted,

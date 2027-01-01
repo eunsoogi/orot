@@ -19,8 +19,12 @@ const readFiles = (root, isWanted) => {
 /** What the app declares, with every use that the list cannot name as `unreadable`. */
 export function productSource(root) {
   const source = readAppSource(readFiles(root, isProduct));
-  const { unreadable } = nameControls(source.elements);
-  return { ...source, unreadable: [...source.unreadable, ...unreadable] };
+  const { names, isFixed, unreadable } = nameControls(source.elements);
+  const controls = new Set(names.values());
+  const dataControls = new Set(
+    [...names].filter(([element]) => !isFixed(element)).map(([, name]) => name),
+  );
+  return { ...source, controls, dataControls, unreadable: [...source.unreadable, ...unreadable] };
 }
 /** What tests write themselves, to tell their stand-ins from controls of the app. */
 const testSource = (root, { handed }) =>

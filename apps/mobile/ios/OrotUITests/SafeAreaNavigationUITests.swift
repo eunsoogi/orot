@@ -11,15 +11,10 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
     func testSystemInsetsAcrossHomeHealthImportRecordingAndBloodPressureLibrary() throws {
         let app = launch(probe: "safe-area-blood-pressure")
         defer { app.terminate() }
+        try RoutesAppearanceUITestConditions.prepare(app) // A fresh install still shows first-run onboarding.
         // These routes request no personal records and start no recording. Keep their original assertions in named activities while sharing one native launch.
         try XCTContext.runActivity(named: "Home, Records and Settings health-data insets") { _ in try verifyHomeAndHealthImport(app) }
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        // The selected but unimported categories retain the real leave guard. Discard only this synthetic selection before continuing the shared journey.
-        let leave = app.alerts["저장하지 않은 내용이 있어요"]
-        XCTAssertTrue(UITestConditions.exists(leave))
-        leave.buttons["내용 버리고 나가기"].tap()
-        // Health Data opened from Settings, so return there before choosing the Records tab for recording checks.
-        NavigationUITestConditions.route(app, markers: ["settings-title"])
+        try XCTContext.runActivity(named: "Saved health selection after leaving") { _ in try verifySelectionAfterLeaving(app) }
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try XCTContext.runActivity(named: "Recording inner scroller and floating toolbar") { _ in try verifyRecording(app) }
         try RecordingCaptureUITestConditions.returnToRecords(fromCapture: app)
@@ -31,10 +26,8 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         try inset(app, "overview-title")
         try inset(app, "navigation-route-scroll")
-        capture(app, "home-top-safe-area")
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try inset(app, "records-title")
-        capture(app, "records-top-safe-area")
         try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
         let imported = node(app, "records-open-health-library")
         XCTAssertTrue(imported.exists && imported.isHittable)
@@ -47,15 +40,34 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
         XCTAssertTrue(healthData.exists && healthData.isHittable)
         healthData.tap()
         XCTAssertTrue(UITestConditions.exists(node(app, "settings-permissions-and-sync-scroll")))
-        let category = node(app, "health-data-feature-heartRate")
-        FormUITestConditions.reveal(category, in: app, scrollID: "settings-permissions-and-sync-scroll")
-        category.tap()
+        // Start unselected on any installation, so the second call always makes a change. The helper waits until each write is saved.
+        HealthImportSelectionUITestConditions.set("heartRate", enabled: false, in: app)
+        HealthImportSelectionUITestConditions.set("heartRate", enabled: true, in: app)
         try inset(app, "settings-permissions-and-sync-scroll")
         FormUITestConditions.reveal(node(app, "settings-sync-retry"), in: app, scrollID: "settings-permissions-and-sync-scroll")
         let action = node(app, "settings-sync-retry")
         XCTAssertTrue(action.exists && action.isHittable && action.isEnabled)
         try inset(app, "settings-sync-retry", bottom: true, top: false)
         try bottomSnapshot(app, scrollID: "settings-permissions-and-sync-scroll", contentID: "settings-sync-retry")
+    }
+
+    /// Each checkbox press saves at once, so leaving has nothing to discard: no confirmation appears and the choice is still there on return.
+    @MainActor
+    private func verifySelectionAfterLeaving(_ app: XCUIApplication) throws {
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        // Health Data opened from Settings, so return there before choosing the Records tab for recording checks.
+        NavigationUITestConditions.route(app, markers: ["settings-title"])
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        node(app, "settings-open-permissions-and-sync").tap()
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
+        let category = node(app, "health-data-feature-heartRate")
+        FormUITestConditions.reveal(category, in: app, scrollID: "settings-permissions-and-sync-scroll")
+        // The page reads the stored selection again and enables its checkboxes only after that read.
+        XCTAssertTrue(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in category.isEnabled }, object: nil)], on: [category]) == .completed)
+        XCTAssertTrue(UITestConditions.checkboxIsChecked(category))
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        NavigationUITestConditions.route(app, markers: ["settings-title"])
+        XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
     @MainActor
@@ -65,11 +77,11 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
         let action = node(app, "recording-microphone-control")
         XCTAssertTrue(UITestConditions.exists(action))
         try inset(app, "recording-title")
-        try inset(app, "recording-controls-scroll")
+        try inset(app, "recording-controls-fullscreen")
         XCTAssertFalse(node(app, "navigation-route-scroll").exists)
         XCTAssertTrue(action.isHittable)
         let root = try rootFrame(app, containing: action.frame)
-        let scroll = node(app, "recording-controls-scroll")
+        let scroll = node(app, "recording-controls-fullscreen")
         let contentRegion = node(app, "navigation-content-region")
         XCTAssertTrue(contentRegion.exists && !contentRegion.frame.isEmpty)
         let hasRightRail = node(app, "navigation-right-rail").exists
@@ -97,7 +109,6 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
             let safeBottom = try root.maxY - NavigationUITestConditions.safeArea(app, testCase: self).bottom
             XCTAssertLessThanOrEqual(action.frame.maxY, back.action?.toolbar.frame.minY ?? safeBottom + 0.5)
         }
-        capture(app, "recording-inner-scroll-floating-bar-safe-area")
     }
 
     @MainActor
@@ -145,7 +156,6 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
         }
         try inset(app, "health-record-row-11", bottom: true, top: false)
         try bottomSnapshot(app, scrollID: "health-records-detail-scroll", contentID: "health-record-row-11")
-        capture(app, "synthetic-blood-pressure-library-final-row-safe-area")
     }
 
     /// Correlate the final row with its real scroll viewport and native bar before attributing extra space to an inset owner.
@@ -207,10 +217,5 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
     @MainActor
     private func node(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         UITestConditions.element(app, id)
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        RecordingFixtureUITestConditions.capture(app, name, testCase: self)
     }
 }

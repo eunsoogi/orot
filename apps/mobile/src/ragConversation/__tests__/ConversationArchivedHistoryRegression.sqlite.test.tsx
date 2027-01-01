@@ -189,7 +189,7 @@ test('reload displays original answers, withdraws a source made from a corrected
       "DELETE FROM conversation_artifacts WHERE id='missing-evidence'",
     );
     expect((await f.display(['missing-evidence']))[0]).toBeNull();
-    await f.storage.hideSession('selected', 0);
+    await f.storage.removeOwnedSession('selected', 0);
     await expect(f.display([stale.id])).rejects.toThrow('unavailable');
   } finally {
     stores.forEach(store => store.dispose());

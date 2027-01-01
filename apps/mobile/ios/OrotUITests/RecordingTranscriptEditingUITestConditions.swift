@@ -100,10 +100,8 @@ enum RecordingTranscriptEditingUITestConditions {
         try tapSave(UITestConditions.element(app, "transcript-save-0"), input: input, app: app, scrollID: id, panel: panel)
         UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: corrected)
         XCTAssertFalse(input.exists)
-        RecordingFixtureUITestConditions.capture(app, "saved-route-accessibility-xxxl-correction", testCase: testCase)
         if reopenAfterSaving {
             try reopenSavedRow(row, in: app, scroll: scroll, corrected: corrected)
-            RecordingFixtureUITestConditions.capture(app, "saved-route-accessibility-xxxl-reopened", testCase: testCase)
         }
     }
 

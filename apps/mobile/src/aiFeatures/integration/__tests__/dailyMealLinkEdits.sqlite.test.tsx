@@ -1,6 +1,6 @@
 import '../../../../test-support/mocks/safeArea';
 import * as secure from '../../../storage/secureDatabase';
-import { undoMealDeletion, type SqlDatabase } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
 import { calendarFixture } from '../testSupport/dailyReportCalendarTestFixture';
 import {
   dailyMealLinks,
@@ -17,6 +17,7 @@ import {
   mealDeletions,
 } from '../testSupport/visitMealChanges';
 import { withLockedDailyReport } from '../testSupport/withLockedDailyReport';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.mock('../../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -44,9 +45,7 @@ const { signal } = new AbortController();
 const photo = 'Synthetic photo: saved observation';
 const lunch = 'Synthetic lunch';
 const each = (changes: readonly string[]) =>
-  dailyMealFormats.flatMap(format =>
-    changes.map(change => [format, change] as const),
-  );
+  pairRows(dailyMealFormats, changes);
 const others = (format: DailyMealFormat) =>
   format === 'names only' ? [] : ['Synthetic dinner'];
 
@@ -133,19 +132,6 @@ test.each(each(Object.keys(mealDeletions)))(
       format,
       database => mealDeletions[deletion]!(database, 'lunch'),
       { listed: false, shows: 'missing' },
-    ),
-);
-
-test.each(dailyMealFormats)(
-  'a meal kept as %s opens again after its deletion is undone',
-  format =>
-    afterChange(
-      format,
-      async database => {
-        await mealDeletions['soft-deleted']!(database, 'lunch');
-        await undoMealDeletion(database, 'lunch');
-      },
-      { listed: true, shows: uneditedLunch },
     ),
 );
 

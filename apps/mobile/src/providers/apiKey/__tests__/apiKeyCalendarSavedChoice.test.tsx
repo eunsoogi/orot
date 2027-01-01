@@ -109,8 +109,6 @@ it.each([
       expect(at(`settings-provider-api-panel-${providerId}`)).toBeLessThan(
         at(id),
       );
-    // The ChatGPT section is not invented for an API-key read-only row.
-    expect(screen.queryByTestId('settings-provider-chatgpt-panel')).toBeNull();
   },
 );
 

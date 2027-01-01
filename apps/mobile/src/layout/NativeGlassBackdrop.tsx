@@ -16,6 +16,9 @@ type GlassProps = ViewProps & {
   readonly taperedMaterialHeight?: number;
   /** Solid accessibility material must end before any content below the header. */
   readonly solidTaperBottomInset?: number;
+  /** Fade out at the top instead, for text at the bottom of a screen. The solid
+   * inset then counts from the top. */
+  readonly tapersUpward?: boolean;
   /** The caller's screen canvas: the title blur only pulls content toward it,
    * and the opaque fallback fills with it, so an empty canvas stays unchanged. */
   readonly canvasColor?: ColorValue;
@@ -33,6 +36,7 @@ export function NativeGlassBackdrop({
   roundedBoxCornerRadius,
   taperedMaterialHeight,
   solidTaperBottomInset,
+  tapersUpward,
   canvasColor,
 }: GlassProps = {}) {
   return NativeGlass ? (
@@ -42,6 +46,7 @@ export function NativeGlassBackdrop({
       roundedBoxCornerRadius={roundedBoxCornerRadius}
       taperedMaterialHeight={taperedMaterialHeight}
       solidTaperBottomInset={solidTaperBottomInset}
+      tapersUpward={tapersUpward}
       canvasColor={canvasColor}
       pointerEvents="none"
       style={StyleSheet.absoluteFill}
@@ -54,7 +59,7 @@ export function NativeGlassBackdrop({
         StyleSheet.absoluteFill,
         {
           backgroundColor: canvasColor ?? appColors.surface,
-          bottom: solidTaperBottomInset ?? 0,
+          [tapersUpward ? 'top' : 'bottom']: solidTaperBottomInset ?? 0,
           ...(roundedBoxCornerRadius !== undefined && {
             borderRadius: roundedBoxCornerRadius,
             borderCurve: 'continuous',

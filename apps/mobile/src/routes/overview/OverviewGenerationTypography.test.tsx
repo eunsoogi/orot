@@ -33,6 +33,7 @@ test.each([350, 824])(
           read={{ status: 'empty' }}
           busy
           disabled={false}
+          regeneration={() => true}
           onCreate={create}
           dailyReportSources={undefined}
           canAct={() => true}

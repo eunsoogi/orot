@@ -5,6 +5,8 @@ import {
   RUNS_READ_TOGETHER,
 } from './main-run-history.mjs';
 
+import { mergePrMissCheckpoints } from './mobile-pr-miss-evidence.mjs';
+
 const SCHEMA_VERSION = 1;
 export const HEALTH_ARTIFACT = 'ci-mobile-selection-health';
 const SELECTION_JOB = 'Select Unit Test scope';
@@ -52,6 +54,7 @@ export function nextHealthState({
   unaudited = [],
   historyComplete = true,
   comparison,
+  prEvidence,
   qualification,
   revision,
   runId,
@@ -67,16 +70,21 @@ export function nextHealthState({
     : [];
   const corrected = new Set((qualification?.corrections ?? []).map(missKey));
   const known = new Set(misses.map(missKey));
-  for (const miss of [...unread, ...comparison.misses])
-    if (!known.has(missKey(miss)) && !corrected.has(missKey(miss))) misses.push(miss);
+  for (const miss of [...unread, ...comparison.misses, ...(prEvidence?.misses ?? [])]) {
+    const key = missKey(miss);
+    if (known.has(key) || corrected.has(key)) continue;
+    misses.push(miss);
+    known.add(key);
+  }
   return {
     schemaVersion: SCHEMA_VERSION,
     revision,
     runId,
     qualification: qualification?.digest ?? null,
-    complete: comparison.complete,
+    complete: comparison.complete && (prEvidence?.complete ?? true),
     failed: comparison.failed,
     misses,
+    ...(prEvidence && { prEvidenceCheckpoint: prEvidence.checkpoint }),
   };
 }
 
@@ -110,32 +118,50 @@ export function mainRunObservation(run, jobs) {
 }
 
 /**
+ * A newer push cancels an older run on purpose. With no shard failure there is nothing to compare, so
+ * only a later pass must heal it. Any other lost result stays a miss until a qualification names it.
+ */
+function endedByNewerPush(run, jobs, newestPush) {
+  return (
+    run.event === 'push' &&
+    run.conclusion === 'cancelled' &&
+    run.id < newestPush &&
+    jobs
+      .filter((job) => MAIN_JOB.test(job.name))
+      .every((job) => ['success', 'cancelled', 'skipped'].includes(job.conclusion))
+  );
+}
+
+/**
  * Walk back from main's newest run until no unread run could contradict what was read. Skipped jobs
  * never close such a gap. `complete` is false when the search ends before it can prove that.
  */
 export async function readMainHistory(evidence, { excludedRunId, auditing = false } = {}) {
   const history = { observations: [], states: [], unaudited: [], complete: false };
-  let unread = (await evidence.mainRuns()).filter((run) => run.id !== Number(excludedRunId));
+  const listed = await evidence.mainRuns();
+  const newestPush = Math.max(0, ...listed.filter((r) => r.event === 'push').map(({ id }) => id));
+  let unread = listed.filter((run) => run.id !== Number(excludedRunId));
   // An audit is recorded once and must not lose a miss, so it may read the whole list.
   const limit = auditing ? unread.length : MAX_RUNS_READ;
   let anchor = null;
   const contains = (newer, older) => older === newer || evidence.isAncestor(older, newer);
   const needed = () => unread.filter((run) => !anchor || mayContradict(run, anchor, contains));
   const read = async (run) => {
-    const observation = mainRunObservation(run, await evidence.jobs(run));
+    const jobs = await evidence.jobs(run);
+    const observation = mainRunObservation(run, jobs);
     const state = observation && (await evidence.artifact(run, HEALTH_ARTIFACT, 'health.json'));
-    return { run, observation, state };
+    return { run, observation, state, outdated: endedByNewerPush(run, jobs, newestPush) };
   };
   for (let count = 0; count < limit;) {
     const batch = needed().slice(0, Math.min(RUNS_READ_TOGETHER, limit - count));
     if (!batch.length) break;
     unread = unread.filter((run) => !batch.includes(run));
     count += batch.length;
-    for (const { run, observation, state } of await Promise.all(batch.map(read))) {
+    for (const { run, observation, state, outdated } of await Promise.all(batch.map(read))) {
       if (!observation) continue;
       history.observations.push(observation);
       if (state) history.states.push(state);
-      else if (observation.mobileFailed)
+      else if (observation.mobileFailed && !outdated)
         history.unaudited.push({ sha: run.head_sha, runId: run.id });
       // A record carries every miss that was visible when its run started. Selection needs a pass too.
       if (!anchor && state && (auditing || observation.conclusion === 'success'))
@@ -146,13 +172,40 @@ export async function readMainHistory(evidence, { excludedRunId, auditing = fals
   return history;
 }
 
+/**
+ * Main records carry audited attempts as well as misses. All readable states participate, so a
+ * concurrent audit or a later selector version cannot forget the evidence any one state observed.
+ */
+export async function readPrComparisonHistory(evidence, states, qualification, options = {}) {
+  const checkpoints = states
+    .map(({ prEvidenceCheckpoint }) => prEvidenceCheckpoint)
+    .filter((checkpoint) => checkpoint != null);
+  const checkpoint = mergePrMissCheckpoints(checkpoints);
+  if (checkpoints.length && !checkpoint)
+    throw new Error('PR comparison checkpoints have incompatible history');
+  return evidence.readPrMisses({
+    anchor: qualification?.prEvidenceAnchor ?? checkpoint?.anchor,
+    checkpoint,
+    ...options,
+  });
+}
+
 /** Allow selection only while main passes and its records hold no uncorrected missed failure. */
-export function selectionHealth({ observations, states, complete, qualification, isAncestor }) {
+export function selectionHealth({
+  observations,
+  states,
+  complete,
+  qualification,
+  isAncestor,
+  prEvidence,
+}) {
   if (!states.length || !states.every(validState))
     return { healthy: false, reason: 'main-history-unavailable' };
-  const [miss] = openMisses(states, qualification);
+  const [miss] = openMisses([...states, ...(prEvidence ? [prEvidence] : [])], qualification);
   if (miss)
     return { healthy: false, reason: `missed-failure sha=${miss.sha} test=${miss.test}`, miss };
+  if (prEvidence && !prEvidence.complete)
+    return { healthy: false, reason: 'pr-comparison-history-unavailable' };
   if (!states.some((state) => state.complete && state.qualification === qualification.digest))
     return { healthy: false, reason: 'qualification-not-seen-on-main' };
   // Each failure needs its own later pass; one pass can contain some failed commits and lack others.

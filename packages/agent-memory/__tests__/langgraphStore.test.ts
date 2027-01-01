@@ -134,6 +134,18 @@ describe('Rememori-backed LangGraph store', () => {
     await store.stop();
   });
 
+  it('applies the upstream namespace separator contract to direct batches', async () => {
+    const store = new RememoriLangGraphStore({ storage: new PersistentMemoryStorage(), embedder });
+    await store.put(['safe'], 'item', { topic: 'pine' }, false);
+    for (const label of ['foreign:owner', 'foreign\0owner']) {
+      await expect(
+        store.batch([{ namespace: [label], key: 'item', value: { topic: 'orchid' } }]),
+      ).rejects.toMatchObject({ name: 'InvalidNamespaceError' });
+    }
+    await expect(store.get(['safe'], 'item')).resolves.toMatchObject({ value: { topic: 'pine' } });
+    await store.stop();
+  });
+
   it('rejects unsupported filter operators and non-JSON values before writing a batch', async () => {
     const store = new RememoriLangGraphStore({ storage: new PersistentMemoryStorage(), embedder });
     await expect(

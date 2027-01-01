@@ -41,16 +41,12 @@ test('real SQLite keyset reads only ten metadata rows and reaches all equal-time
     );
     expect(selected.items).toHaveLength(10);
     expect((await storage.list('timeline')).items).toHaveLength(25);
-    const hidden = await storage.hideSession('timeline');
+    await storage.removeOwnedSession('timeline');
     await expect(
       storage.listTimeline('timeline', 0, first.nextCursor!),
     ).rejects.toThrow();
-    const version = await storage.undoHiddenSession('timeline', hidden!);
-    await expect(
-      storage.listTimeline('timeline', version!, first.nextCursor!),
-    ).rejects.toThrow();
     await f.repository.deleteAllLocalData();
-    await expect(storage.listTimeline('timeline', version!)).rejects.toThrow();
+    await expect(storage.listTimeline('timeline', 0)).rejects.toThrow();
   } finally {
     f.close();
   }

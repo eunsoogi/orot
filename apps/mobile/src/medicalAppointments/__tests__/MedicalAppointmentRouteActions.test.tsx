@@ -47,7 +47,6 @@ test('keeps the confirmation button centered instead of docking it and preserves
   }
   const view = await render(<Fixture ready={false} />);
   expect(screen.getByTestId('medical-appointment-import')).toBeDisabled();
-  expect(screen.queryByTestId('dock-import-medical-appointments')).toBeNull();
   await view.rerender(<Fixture ready />);
   await fireEvent.press(screen.getByTestId('medical-appointment-import'));
   expect(onImport).toHaveBeenCalledTimes(1);

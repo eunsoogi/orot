@@ -112,7 +112,7 @@ test('the other session enables its picker when a pending picker is cancelled', 
   await view.unmount();
 });
 
-test('a photo remains available for undo and is retired when that undo is replaced', async () => {
+test('deleting a conversation immediately retires its draft photo', async () => {
   let store!: ConversationSessions;
   function Screen() {
     store = useConversationSessions();
@@ -137,10 +137,10 @@ test('a photo remains available for undo and is retired when that undo is replac
   const discard = jest.mocked(medicalDocumentImportService.discardDocument);
   discard.mockClear();
   await act(() => store.remove(first));
-  expect(discard).not.toHaveBeenCalled();
+  await waitFor(() => expect(discard).toHaveBeenCalledTimes(1));
   const second = store.getSnapshot().activeId;
   await act(() => store.remove(second));
-  await waitFor(() => expect(discard).toHaveBeenCalledTimes(1));
+  expect(discard).toHaveBeenCalledTimes(1);
   await view.unmount();
 });
 
@@ -182,7 +182,6 @@ test('a picker result arriving after session finalization is retired', async () 
     selection = store.photoDrafts.select(store.getSnapshot().activeId);
   });
   await act(() => store.remove(first));
-  await act(() => store.remove(store.getSnapshot().activeId));
   await act(async () => {
     finish({
       id: 'late',

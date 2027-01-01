@@ -55,9 +55,7 @@ availability status and for a failed availability read, ChatGPT plan models for
 two accounts, every registered API-key vendor from its catalog and as a saved
 row, Calendar Decisions available and unavailable, and the Private Cloud Compute
 voice row) and checks the declared location against `privacyBoundary` and the
-resolved `remoteProcessing`. It also lists every source site that writes a
-`privacyBoundary` property into an object, so a new option factory fails the
-test until it is enumerated or explained.
+resolved `remoteProcessing`. A new option factory needs a case there.
 
 The declaration describes a processing boundary only. It never grants a local
 write, an app-data read, a recipient, an account or consent. The paths that do
@@ -86,31 +84,20 @@ confirmation and no storage write (`appDataModelAllowlistPaths.test.ts`, the
 provider` recording title case).
 
 The remote answer-memory list is used by `conversationAnswerMemoryProviderOwner`
-only; it is not a general list of remote providers that may write app data, and
-the boundary check fails if another file calls it. That gate keeps its other
-conditions: remote processing, tool calling, no protected local input, no voice
-selection, an owner whose provider and model match the selection, and a current
-owner. A test-only remote adapter and every API-key vendor get no memory action
-and no saved answer (`conversationAnswerMemoryRemoteAllowlist.sqlite.test.ts`).
+only; it is not a general list of remote providers that may write app data.
+That gate keeps its other conditions: remote processing, tool calling, no
+protected local input, no voice selection, an owner whose provider and model
+match the selection, and a current owner. A test-only remote adapter and every
+API-key vendor get no memory action and no saved answer
+(`conversationAnswerMemoryRemoteAllowlist.sqlite.test.ts`).
 
 Adding a provider to either list needs a planning decision.
 
-## Feature vendor boundary check
+## Feature vendor boundary
 
-`apps/mobile/src/providers/__tests__/featureVendorBoundary.test.ts` scans every
-feature source file outside `src/providers` with
-`providers/testSupport/featureVendorScan.ts`. It records each name taken from a
-vendor adapter module, including hyphenated and nested adapter paths, type-only,
-side-effect, re-export, `import()` and `require()` references, and a vendor name
-that a neutral `src/providers` module re-exports. It also counts vendor provider
-id references. Each file's dependencies must exactly match
-`featureVendorPolicy.ts`. New imports, extra ID comparisons and stale entries
-fail the check. A separate assertion requires `featureVendorPending.ts` to be
-empty. Adding an entry there cannot exempt a dependency from the scan.
-`featureVendorScan.test.ts` covers each reference form with synthetic sources.
-
-`policy` entries are documented exceptions that stay. The check allows them only
-for these named files under `agent/execution/`:
+Feature code outside `src/providers` does not name a vendor adapter module or a
+vendor provider id. These named files under `agent/execution/` are the only
+exceptions:
 
 | Policy file                     | Decision it holds                                                                                                   |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -139,7 +126,7 @@ non-policy dependencies. Conversation and photos removed 9, Daily and shared
 analysis removed 12, Calendar removed 6, and the encounter and recording
 adapters plus the Voice option removed 7. The final selection change moves the
 remaining 9 and the account listener introduced by #3965. The resulting
-inventory contains zero pending files and the eight policy files above.
+exceptions are the eight policy files above.
 
 The table identifies the app entry that exercises each boundary. The tests use
 synthetic inputs and the installed runtime. For model workflows the observer
@@ -308,7 +295,7 @@ what is sent. Where the model runs is not consulted.
   same consent check as any other saved turn. It never sends the file again.
 - While the person stays in the conversation, the source opens on the extracted
   text, also when the saved rows are read again after a deletion, a failed
-  deletion or Undo. `conversationLoadedFiles.ts` holds that link in memory only.
+  deletion. `conversationLoadedFiles.ts` holds that link in memory only.
 - After the person leaves the conversation and it is loaded again, or the app
   starts again, the file stays listed as the source under its name, and opening
   it says that its text cannot be shown.

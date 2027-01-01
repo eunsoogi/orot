@@ -64,8 +64,6 @@ export const dietKo = {
   'diet.card.accessibility':
     '{slot}, {time}{menu}{energy}{party}, 사진 {count}장',
   'diet.deleted': '식사를 지웠어요.',
-  'diet.undo': '실행 취소',
-  'diet.undoAccessibility': '식사를 지웠어요. 실행 취소',
   'diet.error.saveFailed': '저장하지 못했어요.',
   'diet.error.storageFull': '기기 저장 공간이 부족해요.',
   'diet.error.locked': '기기 잠금을 해제한 뒤 다시 시도해 주세요.',
@@ -224,8 +222,7 @@ export const dietKo = {
   'diet.detail.delete': '이 식사 삭제',
   'diet.detail.deleteHint': '확인 창을 연 뒤 이 식사 기록을 삭제해요.',
   'diet.detail.deleteConfirm': '이 식사 기록을 삭제할까요?',
-  'diet.detail.deleteConfirmMessage':
-    '사진도 함께 지워져요. 바로 다음 화면에서 되돌릴 수 있어요.',
+  'diet.detail.deleteConfirmMessage': '사진도 함께 지워져요. 되돌릴 수 없어요.',
   'diet.detail.deleteAction': '삭제',
   'diet.detail.missing': '이 식사를 찾을 수 없어요.',
 } as const;

@@ -108,22 +108,51 @@ test('a press during a check that fails starts the analysis as before', async ()
   }
 });
 
-test('a press forgotten by leaving starts nothing on return, and a new one does', async () => {
-  const f = await heldCard([todays]);
+test.each(['tab', 'background', 'lock', 'remount'] as const)(
+  'an admitted press during a check starts once without another tap after %s',
+  async away => {
+    const f = await heldCard([todays]);
+    try {
+      await f.openHeld();
+      await f.pressTwice();
+      if (away === 'tab') {
+        await f.switchTab(false);
+        await f.switchTab(true);
+      } else if (away === 'remount') {
+        await f.closeCard();
+        await f.open();
+      } else {
+        if (away === 'lock') await f.protect(false);
+        await f.move('background');
+        await f.move('active');
+        if (away === 'lock') await f.protect(true);
+      }
+      expect(f.services.sendRagMessage).not.toHaveBeenCalled();
+      await f.release();
+      await waitFor(() =>
+        expect(f.services.sendRagMessage).toHaveBeenCalledTimes(1),
+      );
+      expect(await screen.findByTestId(`${dailyCard}-body`)).toBeVisible();
+      expect(f.generate).toHaveBeenCalled();
+      expect(f.services.sendRagMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test('a held press returning without records shows the existing missing message', async () => {
+  const f = await heldCard([]);
   try {
     await f.openHeld();
-    await fireEvent.press(screen.getByTestId(dailyCreate));
-    await f.move('background');
-    await f.move('active');
+    await f.pressTwice();
+    await f.switchTab(false);
+    await f.switchTab(true);
     await f.release();
-    await waitFor(() => expect(f.check).toHaveBeenCalledTimes(2));
-    await act(async () => {
-      await f.check.mock.results.at(-1)!.value;
-    });
-    expect(screen.getByText(ready)).toBeVisible();
+    expect(await screen.findByText(needed)).toBeVisible();
+    expect(screen.getByTestId(dailyCreate)).toBeDisabled();
     expect(f.services.sendRagMessage).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId(dailyCreate));
-    expect(f.services.sendRagMessage).toHaveBeenCalledTimes(1);
+    expect(f.generate).not.toHaveBeenCalled();
   } finally {
     await f.close();
   }
@@ -156,15 +185,20 @@ test('a saved summary is analyzed again only while its day has a record', async 
     const body = await screen.findByTestId(`${dailyCard}-body`);
     const send = f.services.sendRagMessage;
     expect(send).toHaveBeenCalledTimes(1);
-    for (const [records, starts] of [
-      ['other-day', 1],
-      ['today', 2],
+    for (const [records, starts, returns] of [
+      ['other-day', 1, false],
+      ['today', 2, true],
     ] as const) {
       const answer = deferred<typeof records>();
       f.check.mockImplementation(() => answer.promise);
       await fireEvent.press(screen.getByTestId(`${dailyCard}-details`));
       await f.pressTwice(regenerate);
       expect(send).toHaveBeenCalledTimes(1);
+      if (returns) {
+        await f.move('background');
+        await f.move('active');
+        expect(screen.getByTestId(`${dailyCard}-body`)).toBe(body);
+      }
       await act(async () => answer.resolve(records));
       await waitFor(() => expect(send).toHaveBeenCalledTimes(starts));
       expect(screen.getByTestId(`${dailyCard}-body`)).toBe(body);

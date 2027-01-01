@@ -63,8 +63,11 @@ export interface DietSessionState {
     readonly count: number;
   } | null;
   readonly review: DietReview | null;
-  /** A deleted meal whose deletion can still be undone from the home screen. */
-  readonly pendingUndoMealId: string | null;
+  /** A one-time accessibility announcement for an acknowledged deletion. */
+  readonly deletionNotice: {
+    readonly date: string;
+    readonly selectionEnded: boolean;
+  } | null;
   /** A notice for the meal detail that opens next, such as photos left out of the save. */
   readonly mealNotice: string | null;
   /** A one-time notice for the home when it comes back, such as stamping put off. */
@@ -104,7 +107,7 @@ export function createDietSession(today: string = localDateKey()): DietSession {
     openMealId: null,
     openMealGrid: null,
     review: null,
-    pendingUndoMealId: null,
+    deletionNotice: null,
     mealNotice: null,
     homeNotice: null,
     analysis: null,
@@ -115,7 +118,7 @@ export function createDietSession(today: string = localDateKey()): DietSession {
   };
   const listeners = new Set<() => void>();
   const emit = (next: DietSessionState) => {
-    state = next;
+    state = next.date === state.date ? next : { ...next, deletionNotice: null };
     for (const listener of listeners) listener();
   };
   return {

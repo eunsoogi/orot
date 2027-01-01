@@ -1,12 +1,7 @@
 import '../../../test-support/mocks/focusedNavigator';
 import '../../../test-support/mocks/localStorage';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
-import {
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { OverviewMetricSelectionEditor } from './OverviewMetricSelectionEditor';
@@ -77,11 +72,7 @@ test('keeps one heart choice in the editor and associates workout only in the gr
       save: jest.fn(),
     });
     const grid = await render(<OverviewMetrics />);
-    const c = screen.getByTestId('overview-metric-workoutHeartRate');
-    expect(
-      within(c).queryByRole('button', { name: '운동 선택하기' }),
-    ).toBeNull();
-    expect(within(c).queryByText('오늘 포함 최근 7일')).toBeNull();
+    expect(screen.getByTestId('overview-metric-workoutHeartRate')).toBeTruthy();
     expect(
       screen.queryByTestId('overview-metric-chart-workoutHeartRate'),
     ).toBeNull();

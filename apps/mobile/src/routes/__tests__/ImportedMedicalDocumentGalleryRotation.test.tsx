@@ -1,5 +1,11 @@
 import '../../../test-support/mocks/safeArea';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import type { MedicalDocumentSourceRecord } from '../../medicalDocuments/medicalDocumentImportService';
 import { MedicalDocumentSourceLibrary } from '../../medicalDocuments/MedicalDocumentSourceView';
@@ -34,8 +40,11 @@ test('a populated gallery waits for the rotated viewport before admitting thumbn
     fireEvent(screen.getByTestId('medical-document-library-scroll'), 'layout', {
       nativeEvent: { layout: { width, height } },
     });
+  // Each picture must be in the tile of its own document, over its icon and file name.
   const preview = (index: number) =>
-    screen.queryByTestId(`preview-synthetic-gallery-${index}`);
+    within(
+      screen.getByTestId(`medical-document-source-${index}`),
+    ).queryByTestId(`preview-synthetic-gallery-${index}`);
   try {
     setDimensions(390, 844);
     await render(
@@ -51,6 +60,7 @@ test('a populated gallery waits for the rotated viewport before admitting thumbn
       />,
     );
     await layout(390, 720);
+    expect(preview(0)).toBeVisible();
     expect(preview(12)).toBeVisible();
 
     // Window geometry can update before the native scroll host reports its new layout.

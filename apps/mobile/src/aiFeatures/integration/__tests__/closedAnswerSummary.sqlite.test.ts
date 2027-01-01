@@ -13,6 +13,7 @@ import {
   longConversation,
   modelsWithSummary as withSummary,
 } from '../testSupport/longClosedConversation';
+import { pairRows } from '../../../../test-support/pairRows';
 
 test.each(withSummary)(
   '%s: the stored summary holds no original question or answer',
@@ -78,19 +79,15 @@ test('apple: fitting history stays verbatim without starting a summary', async (
 });
 
 test.each(
-  withSummary.flatMap(model =>
-    (
-      [
-        'earlier answer invalid',
-        'summary tombstone',
-        'research missing',
-        'built on an answer of a hidden conversation',
-        'cited record edited',
-        'cited summary deleted',
-        'cited summary deleted, no receipt',
-      ] as const
-    ).map(reason => [model, reason] as const),
-  ),
+  pairRows(withSummary, [
+    'earlier answer invalid',
+    'summary tombstone',
+    'research missing',
+    'built on an answer of a deleted conversation',
+    'cited record edited',
+    'cited summary deleted',
+    'cited summary deleted, no receipt',
+  ] as const),
 )('%s: a stored summary of a turn that is now closed: %s', async (...args) => {
   const f = await longConversation(args[1], args[0]);
   try {

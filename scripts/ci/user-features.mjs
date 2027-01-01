@@ -96,8 +96,14 @@ export function readRecords(directory) {
 }
 
 const declared = async (root) => {
-  const { sheets, unreadable } = productSource(root);
-  return { screens: declaredScreens(root, sheets), texts: await catalogKeys(root), unreadable };
+  const { sheets, controls, dataControls, unreadable } = productSource(root);
+  return {
+    screens: declaredScreens(root, sheets),
+    texts: await catalogKeys(root),
+    controls,
+    dataControls,
+    unreadable,
+  };
 };
 
 /** Print the problems, name where those of main come from, and fail for the others. */
@@ -128,7 +134,7 @@ async function checkSource(base) {
   const old = base && commitFiles(ROOT, base).paths;
   if (old?.has(LIST_PATH))
     known = new Set(
-      await withCommit(ROOT, base, [SOURCE, LIST_PATH], (root) =>
+      await withCommit(ROOT, base, [SOURCE, 'apps/mobile/App.tsx', LIST_PATH], (root) =>
         problemsOf(root, (test) => old.has(test)),
       ),
     );

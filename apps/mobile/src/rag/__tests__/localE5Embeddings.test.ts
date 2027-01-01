@@ -55,8 +55,8 @@ describe('LocalE5Embeddings', () => {
 
     expect(embeddings.modelIdentity).toEqual(LOCAL_EMBEDDING_IDENTITY);
     expect(embeddings.modelIdentity).toMatchObject({
-      id: 'intfloat/multilingual-e5-small',
-      revision: '614241f622f53c4eeff9890bdc4f31cfecc418b3',
+      id: 'ibm-granite/granite-embedding-97m-multilingual-r2',
+      revision: 'c61e626a6255c490879d0af885078b61929d51f6',
       dimension: 384,
     });
     const [vector] = await embeddings.embedDocuments(['문서']);

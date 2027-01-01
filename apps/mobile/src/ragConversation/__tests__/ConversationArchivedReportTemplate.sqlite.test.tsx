@@ -177,7 +177,7 @@ test('the same canonical report template renders before and after restoring a du
     } finally {
       await browser.unmount();
     }
-    await f.storage.hideSession('selected', 0);
+    await f.storage.removeOwnedSession('selected', 0);
     expect(await records.read(row, signal)).toBeNull();
   } finally {
     store.dispose();

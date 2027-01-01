@@ -229,7 +229,6 @@ it('keeps the selected radio inside the conversation viewport without a summary 
   const viewport = screen.getByTestId('model-tab-content-viewport');
   const panel = screen.getByTestId('provider-choices-content');
   expect(viewport).toContainElement(panel);
-  expect(screen.queryByTestId('provider-selection-current-card')).toBeNull();
   await fireEvent.press(screen.getByTestId('provider-option-0'));
   expect(
     screen.getByTestId('provider-option-0').props.accessibilityState.selected,
@@ -240,10 +239,8 @@ it('keeps the selected radio inside the conversation viewport without a summary 
     screen.getByTestId('provider-option-0').props.accessibilityState.selected,
   ).toBe(false);
   await fireEvent.press(screen.getByTestId('model-tab-calendar'));
-  expect(screen.queryByTestId('provider-selection-current-card')).toBeNull();
   await fireEvent.press(screen.getByTestId('model-tab-language'));
   expect(viewport).toContainElement(
     screen.getByTestId('provider-choices-content'),
   );
-  expect(screen.queryByTestId('provider-selection-current-card')).toBeNull();
 });

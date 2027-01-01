@@ -202,7 +202,7 @@ test('deleting a call or its conversation removes the text from later input', as
     expect(body).not.toMatch(/두통|used the call/u);
 
     await saveCall(f, second, 6, later);
-    await f.storage.hideSession(f.session.id, 0);
+    await f.storage.removeOwnedSession(f.session.id, 0);
     await f.storage.deleteSession(f.session.id);
     expect(
       await f.storage.readEligiblePromptSession(f.session.id, 0, signal),

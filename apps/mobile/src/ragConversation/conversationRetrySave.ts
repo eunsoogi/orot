@@ -11,7 +11,7 @@ export type ExactOwnedSaveRetry = Readonly<{
   current(): boolean;
 }>;
 
-/** A saved retry becomes visible only after the same source-validated restore used by undo. */
+/** A saved retry becomes visible only after source-validated restoration. */
 export function createConversationRetrySave(input: {
   find: (id: number) => ConversationSession | undefined;
   update: (id: number, change: Partial<ConversationSession>) => void;

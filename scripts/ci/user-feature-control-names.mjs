@@ -7,7 +7,8 @@ import { createRequire } from 'node:module';
 
 const { LABELS } = createRequire(import.meta.url)('../jest/user-feature-owners.cjs');
 const isGiven = ({ kind }) => kind === 'given';
-const namesOf = (leaves) => leaves.map(({ name }) => name);
+// Source expressions can contain template delimiters. The inventory stores names inside code spans.
+const namesOf = (leaves) => leaves.map(({ name }) => name.replaceAll(String.fromCharCode(96), ''));
 const groupBy = (items, keyOf) => {
   const groups = new Map();
   for (const item of items) groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]);
@@ -46,7 +47,12 @@ export function nameControls(elements) {
   const components = new Set(elements.map(({ owner }) => owner));
   const labels = new Map();
   const queue = elements
-    .filter((item) => item.isControl && !item.hasIdentifier && !components.has(item.type))
+    .filter(
+      (item) =>
+        item.isControl &&
+        !item.hasIdentifier &&
+        (!components.has(item.type) || item.words.length > 0),
+    )
     .map((element) => ({ element, via: null }));
   const seen = new Map();
   for (const { element, via } of queue) {
@@ -71,7 +77,10 @@ export function nameControls(elements) {
   }
   const names = new Map();
   const unreadable = [];
-  const isFixed = (element) => labels.get(element).isFixed;
+  // An explicit catalog label still names the control when it goes through a shared wrapper.
+  const isFixed = (element) =>
+    (element.leaves.length > 0 && element.leaves.every(({ kind }) => kind === 'text')) ||
+    labels.get(element).isFixed;
   const wordsOf = (element) => labels.get(element).words;
   // The type and then the action join the name only where the label does not tell controls apart.
   const forms = [

@@ -85,10 +85,8 @@ final class MealPhotoCardPixelsTests: XCTestCase {
 
         let oldPending = try prepare(id, firstStamp)
         let token = cache.beginMutation(.touch([id]))
-        try store.stage(id)
         expectMiss(id, firstStamp)
         XCTAssertEqual(settle(id, firstStamp, oldPending), .retired)
-        try store.restore(id)
         _ = try store.writeStamped(jpeg, id: id, key: nextStamp, variant: .cardStamp)
         cache.endMutation(token)
         expectMiss(id, firstStamp)

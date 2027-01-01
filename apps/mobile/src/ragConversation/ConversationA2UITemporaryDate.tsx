@@ -1,4 +1,4 @@
-import DateTimePicker from '@react-native-community/datetimepicker';
+import { AppDateTimePicker } from '../dateSelection/AppDateTimePicker';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import {
@@ -140,14 +140,14 @@ function TemporaryTime({
       </Pressable>
       {picker !== undefined && preview ? (
         <>
-          <DateTimePicker
+          <AppDateTimePicker
             testID="conversation-a2ui-local-time-picker"
             accessibilityLabel={label}
             display="spinner"
             mode="time"
             timeZoneName="UTC"
             value={new Date('2000-01-01T' + preview + ':00.000Z')}
-            onValueChange={(_, selected) => {
+            onValueChange={selected => {
               if (
                 !currentPicker() ||
                 !(selected instanceof Date) ||

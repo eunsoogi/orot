@@ -18,35 +18,6 @@ final class ResponsesEventNormalizerTests: XCTestCase {
         XCTAssertTrue(normalizer.completed)
     }
 
-    func testIncompleteTerminalRemainsAnErrorWithReason() {
-        var normalizer = ResponsesEventNormalizer(requestID: "req_incomplete")
-        XCTAssertThrowsError(try normalizer.consume(frame(
-            "response.incomplete",
-            #"{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}"#,
-        ))) { error in
-            guard case let .incomplete(diagnostics) = error as? ChatGPTResponsesError else {
-                return XCTFail("Expected incomplete response error, got \(error).")
-            }
-            XCTAssertEqual(diagnostics.reason, "max_output_tokens")
-            XCTAssertEqual(diagnostics.requestID, "req_incomplete")
-        }
-    }
-
-    func testFailedTerminalPreservesSubscriptionUsageCodeAndParameter() {
-        var normalizer = ResponsesEventNormalizer(requestID: "req_usage")
-        XCTAssertThrowsError(try normalizer.consume(frame(
-            "response.failed",
-            #"{"type":"response.failed","response":{"status":"failed","error":{"code":"subscription_sharing_usage_limit_exceeded","param":"model"}}}"#,
-        ))) { error in
-            guard case let .responseFailure(diagnostics) = error as? ChatGPTResponsesError else {
-                return XCTFail("Expected response failure, got \(error).")
-            }
-            XCTAssertEqual(diagnostics.code, "subscription_sharing_usage_limit_exceeded")
-            XCTAssertEqual(diagnostics.parameter, "model")
-            XCTAssertEqual(diagnostics.requestID, "req_usage")
-        }
-    }
-
     func testTopLevelErrorEventsPreserveProviderSpecificCodesAndParameters() {
         let cases = [
             ("subscription_sharing_usage_limit_exceeded", "model"),

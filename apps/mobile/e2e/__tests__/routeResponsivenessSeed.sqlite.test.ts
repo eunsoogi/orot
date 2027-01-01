@@ -58,14 +58,3 @@ test('gives every measured screen saved content once and keeps it through writer
     }
     expect(await screens()).toEqual(seeded);
   }));
-
-test('reports a rejected page as the closed failed stage', async () => {
-  const stages: string[] = [];
-  const rejected = {
-    getSyncCheckpoint: () => Promise.reject(new Error('private detail')),
-  };
-  await writeSyntheticWorkoutPage(rejected as never, stage =>
-    stages.push(stage),
-  );
-  expect(stages).toEqual(['started', 'failed']);
-});

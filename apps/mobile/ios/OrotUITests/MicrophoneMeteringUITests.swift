@@ -22,10 +22,6 @@ final class MicrophoneMeteringUITests: OrotFailFastTestCase {
         let initialState = dictionary(initial, "state")
         XCTAssertEqual(initialState["unlinked"] as? Bool, true)
         XCTAssertEqual(initialState["excludedFromBackup"] as? Bool, true)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "actual-microphone-waveform"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
         tap(app, "metering-pause")
         status(app, "paused")
         let paused = dictionary(report(app, name: "microphone-paused"), "state")
@@ -80,10 +76,6 @@ final class MicrophoneMeteringUITests: OrotFailFastTestCase {
             XCTAssertTrue(description.localizedCaseInsensitiveContains("microphone") || description.contains("마이크"), description)
             let allow = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "허용", "OK", "확인"])).firstMatch
             XCTAssertTrue(allow.exists, alert.debugDescription)
-            let permission = XCTAttachment(screenshot: springboard.screenshot())
-            permission.name = "observed-microphone-system-permission"
-            permission.lifetime = .keepAlways
-            add(permission)
             // Capture begins after permission. Re-querying the dismissed Allow button or whole
             // app hierarchies here can consume the probe's unchanged 25-second capture lifetime.
             allow.tap()

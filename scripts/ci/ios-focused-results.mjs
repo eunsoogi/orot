@@ -22,7 +22,6 @@ export const focusedReportFolders = {
   backup: 'backup',
   'local-model': 'local-model',
   'speech-journey': 'speech-journey',
-  'fixture-isolation': 'fixture-isolation',
   'recording-persistence': 'recording-persistence',
   'state-persistence': 'state-persistence',
   'encounter-review-persistence': 'encounter-review-persistence',

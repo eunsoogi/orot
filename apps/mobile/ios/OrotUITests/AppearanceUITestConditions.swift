@@ -143,10 +143,6 @@ enum AppearanceUITestConditions {
         record.name = "system-appearance-\(stage)"
         record.lifetime = .keepAlways
         testCase.add(record)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "system-appearance-\(appearance.rawValue)-\(stage)"
-        screenshot.lifetime = .keepAlways
-        testCase.add(screenshot)
         XCTAssertEqual(applicationResult, .completed, "Expected application appearance \(applicationScheme), last observed \(lastObservation?.applicationScheme ?? "unobserved")")
         XCTAssertEqual(lastObservation?.windowStyle, applicationScheme == "dark" ? 2 : 1)
         XCTAssertEqual(lastObservation?.overrideStyle, expectedOverride)

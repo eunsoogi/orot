@@ -65,6 +65,8 @@ export const providerAccountsKo = {
   'provider.selection.unsupportedCapabilities':
     '이 AI는 추천 흐름에 필요한 기능을 지원하지 않아 선택할 수 없어요.',
   'provider.selection.storageLoadError': '저장된 AI 선택을 불러오지 못했어요.',
+  'provider.selection.photoConsentSaveError':
+    'AI 선택은 저장했지만 식단 사진 전송 동의를 저장하지 못했어요. 다시 시도해 주세요.',
   'provider.selection.storageSaveError':
     'AI 선택을 저장하지 못했어요. 다시 시도해 주세요.',
   'provider.selection.saveInProgressTitle': 'AI 선택을 저장하고 있어요',

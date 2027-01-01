@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { dayNutritionTotals } from '@orot/domain';
 import { t } from '../i18n';
@@ -8,6 +9,7 @@ import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { useDietDay } from './useDietDay';
+import { useStoredFirstDisplay } from '../routes/overview/storedFirstDisplay';
 import { useLocalToday } from './useLocalToday';
 
 export function TodayMealsSection({
@@ -25,10 +27,21 @@ export function TodayMealsSection({
     offer: session,
     protectReady: true,
   });
-  const totals =
+  const read =
     state.status === 'ready' && state.date === today && dayCurrent()
       ? dayNutritionTotals(state.day.meals.map(({ meal }) => meal))
-      : null;
+      : undefined;
+  // Until the first own answer, show what the snapshot of the charts held.
+  const stored = useStoredFirstDisplay();
+  const first = useRef<number | undefined>(revision);
+  useEffect(() => {
+    if (read !== undefined || revision !== first.current)
+      first.current = undefined;
+  }, [read, revision]);
+  const totals =
+    read === undefined && first.current === revision && stored?.date === today
+      ? (stored.meals ?? null)
+      : (read ?? null);
   const go = (add: boolean) =>
     onOpenDiet(() =>
       session.update({ date: localDateKey(), pendingOverviewAdd: add }),

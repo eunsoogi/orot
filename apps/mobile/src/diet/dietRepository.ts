@@ -1,11 +1,10 @@
 import { newMealFromPhotos, type MealEntry } from '@orot/domain';
 import {
   addMealPhotos,
-  commitMealDeletionsMarkedBefore,
+  finalizeLegacyMealDeletions,
   findRegisteredMealPhotos,
   insertMeal,
   listRetainedMealPhotoIds,
-  markMealDeleted,
   MealPhotoAlreadyRegisteredError,
   readMeal,
   removeMealPhoto,
@@ -13,7 +12,6 @@ import {
   type SqlDatabase,
   type StoredMeal,
 } from '@orot/storage';
-import { createDietUndoStorage } from './dietUndoStorage';
 import { restoreLostMealPhotos, type LostPhotoRestore } from './lostMealPhotos';
 import type { MealPhotoFiles, MealPhotoNative } from './mealPhotoNative';
 import type { MealDraft, PreparedMealPhoto } from './mealRegistration';
@@ -26,8 +24,7 @@ import {
  * Meal storage for the 식단 tab. Database rows and protected photo files change together:
  * new files are written first and become owned when their rows commit; files that failed
  * to save stay for a retry until the caller discards them, and anything left behind is
- * removed by `recover` on the next launch. Deletion marks the rows and hides the files so
- * it can be undone; committing removes both.
+ * removed by `recover` on the next launch. Deletion removes the rows immediately and discards files only after confirmed settlement.
  */
 export interface DietDay {
   readonly meals: readonly StoredMeal[];
@@ -75,10 +72,8 @@ export interface DietRepository {
   removePhoto(mealId: string, photoId: string): Promise<void>;
   deleteMeal(mealId: string, now: string): Promise<void>;
   deleteSelectedMeals: DeleteSelectedMeals;
-  undoDelete(mealId: string): Promise<void>;
-  commitDelete(mealId: string): Promise<void>;
-  /** Launch cleanup: commits deletions nobody can undo any more and removes orphan files. */
-  recover(now: string): Promise<void>;
+  /** Launch cleanup: completes legacy marked deletions and removes orphan files. */
+  recover(now: string, verify?: () => void): Promise<void>;
   discardPhotos(ids: readonly string[]): Promise<void>;
   /** Display and thumbnail file URLs; photos whose files are missing are left out. */
   photoFiles(ids: readonly string[]): Promise<Record<string, MealPhotoFiles>>;
@@ -89,15 +84,10 @@ export function createDietRepository(
   native: MealPhotoNative,
   deletionAuthority?: Parameters<typeof createSelectedMealDeletion>[1],
 ): DietRepository {
-  const undo = createDietUndoStorage(openDatabase, native, deletionAuthority);
-  const selection = createSelectedMealDeletion(
-    native,
-    deletionAuthority,
-    undo.record,
-  );
+  const selection = createSelectedMealDeletion(native, deletionAuthority);
   /**
    * Discards new files that no database row owns. A photo id with a row (a saved meal,
-   * or one whose deletion can still be undone) is never discarded here: a repeated save
+   * or a legacy marked meal) is never discarded here: a repeated save
    * of the same drafts must not delete the files of the meals the first save kept
    * (#3247). When the rows cannot be read nothing is discarded; the next launch's
    * reconciliation removes whatever is really left over.
@@ -220,23 +210,34 @@ export function createDietRepository(
       );
       await discardQuietly([removed.id]);
     },
-    async deleteMeal(mealId, now) {
-      const database = await openDatabase();
-      const stored = await readMeal(database, mealId);
-      await markMealDeleted(database, mealId, now);
-      undo.record(mealId, database);
-      const ids = stored?.photos.map(photo => photo.id) ?? [];
-      // Hidden files come back on undo; reconciliation restores them if the app stops first.
-      if (ids.length) await native.stagePhotoDeletion(ids);
+    async deleteMeal(mealId) {
+      await selection.deleteMeal(await openDatabase(), mealId);
     },
-    undoDelete: undo.restore,
-    commitDelete: undo.commit,
-    async recover(now) {
+    async recover(_now, verify = () => {}) {
       const database = await openDatabase();
-      await commitMealDeletionsMarkedBefore(database, now);
-      await native.reconcilePhotoFiles(
-        await listRetainedMealPhotoIds(database),
-      );
+      const protection = deletionAuthority?.protection();
+      if (deletionAuthority && !protection)
+        throw new Error('Protected data unavailable.');
+      let lost = false;
+      const stop = protection?.subscribeToLoss(() => {
+        lost = true;
+      });
+      const current = () => {
+        verify();
+        if (lost || deletionAuthority?.current(database) === false)
+          throw new Error('Protected data unavailable.');
+      };
+      try {
+        if ((await protection?.confirmAvailable()) === false)
+          throw new Error('Protected data unavailable.');
+        current();
+        await finalizeLegacyMealDeletions(database, current);
+        const ids = await listRetainedMealPhotoIds(database);
+        current();
+        await native.reconcilePhotoFiles(ids);
+      } finally {
+        stop?.();
+      }
     },
     discardPhotos: discardQuietly,
     photoFiles: ids =>

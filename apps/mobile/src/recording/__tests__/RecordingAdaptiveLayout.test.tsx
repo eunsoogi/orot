@@ -94,7 +94,6 @@ test('uses side-by-side capture controls in short landscape without remounting t
       screen.getByTestId('recording-content-columns').props.style,
     ),
   ).toMatchObject({ flexDirection: 'row' });
-  expect(screen.queryByTestId('recording-controls-scroll')).toBeNull();
   await fireEvent.press(screen.getByTestId('recording-consent'));
   await fireEvent.press(screen.getByTestId('recording-microphone-control'));
   await setWindow(390, 2, 844);

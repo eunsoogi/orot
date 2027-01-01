@@ -73,7 +73,6 @@ test.each(['restingHeartRate', 'walkingHeartRate'] as const)(
     expect(plot.props.accessibilityLabel).toContain(
       '최저 60 BPM, 최고 90 BPM, 평균 67 BPM',
     );
-    expect(screen.queryByText(/2~3일 단위/)).toBeNull();
   },
 );
 

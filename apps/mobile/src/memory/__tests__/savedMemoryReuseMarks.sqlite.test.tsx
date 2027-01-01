@@ -142,7 +142,7 @@ async function differences(waiting: readonly string[] = []) {
     }
   }
   expect(result).toEqual([]);
-  return { rows, marked: marked.sort() };
+  return { rows, marked: marked.sort(), looked };
 }
 
 /** The texts of a note's detail in the order VoiceOver follows by default. */
@@ -185,9 +185,8 @@ async function expectToldApart(rows: readonly SavedMemory[]) {
 }
 
 const { rememberedStatement, replyPreference, routine } = words;
-const conversationNotes = [rememberedStatement, replyPreference, routine];
+const automaticNotes = [replyPreference, routine];
 const conversationStatements = [words.statement, words.routineAndStatement];
-
 test('every kind is marked exactly when no lookup returns it', async () => {
   const { rows, marked } = await differences();
   expect(new Set(rows.map(savedMemoryKind)).size).toBe(8);
@@ -201,13 +200,22 @@ test('a new note has no mark while it waits for the background job', async () =>
   expect(marked).toEqual([words.unavailable]);
 }, 60_000);
 
-test('notes are marked once their conversation is deleted, also one never indexed', async () => {
-  await store.storage.hideSession('selected', 0);
-  await store.storage.hideSession('unindexed-session', 0);
-  const { rows, marked } = await differences([waitingNote]);
+test('final deletion removes its automatic notes but marks retained explicit memories, also one never indexed', async () => {
+  await store.storage.removeOwnedSession('selected', 0);
+  await store.storage.removeOwnedSession('unindexed-session', 0);
+  const { rows, marked, looked } = await differences([waitingNote]);
+  for (const text of automaticNotes) {
+    expect(rows.some(row => row.text.includes(text))).toBe(false);
+    for (const { found } of looked)
+      expect(
+        found.some(
+          item => ownLookups.includes(item.tool) && item.content.includes(text),
+        ),
+      ).toBe(false);
+  }
   expect([...new Set(marked)]).toEqual(
     [
-      ...conversationNotes,
+      rememberedStatement,
       ...conversationStatements,
       words.unavailable,
       unindexedNote,
@@ -216,19 +224,12 @@ test('notes are marked once their conversation is deleted, also one never indexe
   await expectToldApart(rows);
 }, 60_000);
 
-test('the undo leaves withdrawn notes marked and lets an unindexed one wait again', async () => {
-  await store.storage.undoHiddenSession('selected', 1);
-  await store.storage.undoHiddenSession('unindexed-session', 1);
-  const { rows, marked } = await differences([waitingNote, unindexedNote]);
-  expect(marked).not.toContain(unindexedNote);
-  expect(marked).toEqual(expect.arrayContaining(conversationNotes));
-  await expectToldApart(rows);
-}, 60_000);
-
 test('the waiting notes become readable without a mark', async () => {
   await runBackgroundJob();
-  const { marked } = await differences();
-  expect(marked).toEqual(expect.arrayContaining(conversationNotes));
+  const { rows, marked } = await differences();
+  expect(marked).toEqual(expect.arrayContaining([rememberedStatement]));
+  for (const text of automaticNotes)
+    expect(rows.some(row => row.text.includes(text))).toBe(false);
   expect(marked).not.toContain(waitingNote);
 }, 60_000);
 

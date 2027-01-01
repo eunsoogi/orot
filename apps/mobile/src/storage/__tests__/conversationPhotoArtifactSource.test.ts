@@ -112,7 +112,7 @@ test('a photo citation is tied to its protected request and disappears on source
   });
 });
 
-test('hidden photo ownership survives undo and finalization returns fenced originals', async () => {
+test('final deletion claims fenced photo originals and schedules cleanup', async () => {
   const sourceId = '12345678-1234-4234-8234-123456789abc';
   await withMigratedDatabase(async db => {
     const storage = createConversationArtifactStorage(db.database);
@@ -149,10 +149,7 @@ test('hidden photo ownership survives undo and finalization returns fenced origi
       createdAt: '2026-11-13T00:00:00.000Z',
       submittedInput,
     });
-    const hidden = await storage.hideSession('session', 0);
-    if (hidden === null) throw new Error('Expected hidden session.');
     expect(await storage.retainedRequestSourceIds()).toEqual([sourceId]);
-    const restored = await storage.undoHiddenSession('session', hidden);
     const retryConfirmedPhotoCleanup = jest.fn().mockResolvedValue(undefined);
     const retention = createConversationSessionRetention({
       openStorage: async () => storage,
@@ -160,10 +157,8 @@ test('hidden photo ownership survives undo and finalization returns fenced origi
       now: () => '2026-11-13T00:00:00.000Z',
       retryConfirmedPhotoCleanup,
     });
-    await retention.attachExisting(1, 'session', restored);
-    const handle = await retention.hide(1);
-    expect(handle?.version).toBe(restored + 1);
-    await retention.finalize(handle);
+    await retention.attachExisting(1, 'session', 0);
+    await retention.remove(1);
     expect(retryConfirmedPhotoCleanup).toHaveBeenCalledTimes(1);
     expect(await storage.pendingHiddenSessionPhotoCleanup()).toEqual([
       sourceId,

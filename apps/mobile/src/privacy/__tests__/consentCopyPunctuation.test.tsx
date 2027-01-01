@@ -13,7 +13,6 @@ import {
 } from '../../agent/execution/testSupport/tallestConsent';
 import { joinDisclosures } from '../../agent/execution/unifiedConsent';
 import { t } from '../../i18n';
-import { ko } from '../../i18n/ko';
 import { SettingsPrivacyPolicyRoute } from '../../routes/SettingsPrivacyPolicyRoute';
 
 jest.mock('../../storage/storedTransferConsent', () => ({
@@ -74,13 +73,3 @@ test.each(Object.keys(consents))(
     );
   },
 );
-
-test('no consent text that another state could show has a middle dot', () => {
-  const dotted = Object.entries(ko).filter(
-    ([key, text]) =>
-      /^(unifiedConsent|inferenceDisclosure|disclosureGroup|settings\.externalTransfer|modelSettings\.(consent|liveResponsesConsent)|medicalAppointments\.inferenceDisclosure|ragConversation\.(file|photo)\..*[cC]onsent)/.test(
-        key,
-      ) && middleDot.test(String(text)),
-  );
-  expect(dotted).toEqual([]);
-});

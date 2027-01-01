@@ -1,14 +1,12 @@
 import {
-  commitMealDeletion,
-  commitMealDeletionsMarkedBefore,
+  deleteMealRows,
+  finalizeLegacyMealDeletions,
   findExcludedMealPhotos,
   insertMeal,
   listMealsForLocalDate,
   listRetainedMealPhotoIds,
-  markMealDeleted,
   readMeal,
   recordMealPhotoExclusions,
-  undoMealDeletion,
   runMigrations,
 } from '../src';
 import { openSqliteTestDatabase } from './sqliteTestDatabase';
@@ -21,13 +19,16 @@ async function migrated() {
 }
 
 describe('meal deletion', () => {
-  it('hides a marked meal, restores it on undo and keeps its photos registered until commit', async () => {
+  it('keeps a legacy marked meal hidden and its photos and duplicate key reserved until final cleanup', async () => {
     const { database, close } = await migrated();
     try {
       const photos = [photo('meal', 0, hash('a'))];
       const meal = { ...mealWith('meal', photos), menuItems: [food()] };
       await insertMeal(database, meal, photos);
-      await markMealDeleted(database, 'meal', '2026-12-07T06:01:00.000Z');
+      await database.execute('UPDATE meal_entries SET deleted_at = ? WHERE id = ?', [
+        '2026-12-07T06:01:00.000Z',
+        'meal',
+      ]);
       expect(await listMealsForLocalDate(database, '2026-12-07')).toEqual([]);
       expect((await readMeal(database, 'meal', { includePendingDeletion: true }))!.deletedAt).toBe(
         '2026-12-07T06:01:00.000Z',
@@ -38,8 +39,7 @@ describe('meal deletion', () => {
         pendingDeletion: true,
       });
       expect(await listRetainedMealPhotoIds(database)).toEqual([photos[0]!.id]);
-      await undoMealDeletion(database, 'meal');
-      expect((await readMeal(database, 'meal'))!.meal).toEqual(meal);
+      expect(await readMeal(database, 'meal')).toBeNull();
     } finally {
       close();
     }
@@ -50,9 +50,10 @@ describe('meal deletion', () => {
     try {
       const photos = [photo('meal', 0, hash('a')), photo('meal', 1, hash('b'))];
       await insertMeal(database, mealWith('meal', photos), photos);
-      await expect(commitMealDeletion(database, 'meal')).resolves.toEqual([]);
-      await markMealDeleted(database, 'meal', '2026-12-07T06:01:00.000Z');
-      const removed = await commitMealDeletion(database, 'meal');
+      let removed: string[] = [];
+      await database.transaction(async (transaction) => {
+        removed = await deleteMealRows(transaction, ['meal']);
+      });
       expect(removed.sort()).toEqual(photos.map((item) => item.id).sort());
       expect(await readMeal(database, 'meal', { includePendingDeletion: true })).toBeNull();
       expect(await listRetainedMealPhotoIds(database)).toEqual([]);
@@ -64,23 +65,25 @@ describe('meal deletion', () => {
     }
   });
 
-  it('commits only deletions marked at or before the given time', async () => {
+  it('finishes all legacy marked deletions regardless of time and preserves an active meal', async () => {
     const { database, close } = await migrated();
     try {
-      for (const [id, digit] of [
-        ['old', 'a'],
-        ['new', 'b'],
-      ] as const) {
-        const photos = [photo(id, 0, hash(digit))];
-        await insertMeal(database, mealWith(id, photos), photos);
+      const activePhoto = photo('active', 0, hash('c'));
+      for (const item of [photo('old', 0, hash('a')), photo('new', 0, hash('b')), activePhoto]) {
+        const photos = [item];
+        await insertMeal(database, mealWith(item.mealId, photos), photos);
       }
-      await markMealDeleted(database, 'old', '2026-12-07T06:01:00.000Z');
-      await markMealDeleted(database, 'new', '2026-12-07T06:09:00.000Z');
-      expect(
-        await commitMealDeletionsMarkedBefore(database, '2026-12-07T06:05:00.000Z'),
-      ).toHaveLength(1);
+      for (const [id, at] of [
+        ['old', '2026-12-07T06:01:00.000Z'],
+        ['new', '2026-12-07T06:09:00.000Z'],
+      ]) {
+        await database.execute('UPDATE meal_entries SET deleted_at = ? WHERE id = ?', [at, id]);
+      }
+      await finalizeLegacyMealDeletions(database, () => {});
       expect(await readMeal(database, 'old', { includePendingDeletion: true })).toBeNull();
-      expect(await readMeal(database, 'new', { includePendingDeletion: true })).not.toBeNull();
+      expect(await readMeal(database, 'new', { includePendingDeletion: true })).toBeNull();
+      expect(await readMeal(database, 'active')).not.toBeNull();
+      expect(await listRetainedMealPhotoIds(database)).toEqual([activePhoto.id]);
     } finally {
       close();
     }

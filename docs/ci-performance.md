@@ -129,7 +129,32 @@ A refusal took at least 15 minutes and 22 minutes in the median. Of the 297 refu
 
 `rerun-unassigned-mac-jobs.yml` now repeats such a job, up to four attempts in total. If refusals were independent, 40% × 44% × 44% × 44%, about 3% of jobs, would still have no Mac after the fourth attempt. This is an estimate, because shortages last for hours. Applied to the recorded attempts of `iOS Compile` and `Unit Test`, the rule selects 439 of the 460 refused jobs and none of the 1,665 other Mac jobs. Of the 21 refused jobs that it leaves alone, 17 had reached the fourth attempt, three belonged to an outdated commit and one run had another cancelled job. How many repeated jobs get a Mac can only be measured after the workflow runs on `main`; each decision is one `unassigned_mac_rerun` line in its log.
 
-`E2E Test` is included since its test jobs can use the build of an earlier attempt. The rule was replayed on 11 unsuccessful runs that a person started on December 25, with 19 attempts. It selects seven attempts, and in each of them exactly one build or test job got no Mac. It leaves alone real failures, every attempt from the fourth on, and attempts that also hold a time limit or a cancellation by a person. The state of the pull request at that time is not on record, so the replay assumes that its commit was still the newest.
+`E2E Test` was included until #5031; since then only a person repeats it, and the daily `Integration Test` takes its place. Its test jobs can also use the build of an earlier attempt. The rule was replayed for E2E on 11 unsuccessful runs that a person started on December 25, with 19 attempts. It selects seven attempts, and in each of them exactly one build or test job got no Mac. It leaves alone real failures, every attempt from the fourth on, and attempts that also hold a time limit or a cancellation by a person. The state of the pull request at that time is not on record, so the replay assumes that its commit was still the newest.
+
+### A missed Mac beside a time limit (#5086)
+
+The first daily `Integration Test`, [52867400859](https://github.com/eunsoogi/orot/actions/runs/52867400859), held two jobs without a Mac and four that reached their time limit, and nothing was repeated. For `Integration Test` the rule is now:
+
+- When another job reached its time limit or failed, only one job without a Mac is repeated per attempt. The next one is decided when that attempt has finished. The job that was queued first goes first, and all of them share the four attempts of the run.
+- A time limit, a failure or a missing result is not repeated and not turned into a pass, so the run still fails.
+- One cancellation by a person or a newer run, or one that cannot be explained, stops the rerun as before.
+- GitHub copies a job that was not repeated into the next attempt with a new id and without its annotations. The script reads them from the attempt in which the job ended.
+
+A rerun also repeats every job that depends on the repeated one, whatever its result was. `Test / Keychain authentication` waited for nearly all Mac jobs only to limit the Macs in use, so any rerun would have repeated it. It now waits for the plan alone, and the run asks for five Macs at its start instead of four. The job records of GitHub do not name dependencies, so the script cannot check this: do not add a job to the `needs` of a test job unless the test uses its result.
+
+To check in the next daily runs: how many jobs get no Mac, whether GitHub accepts a rerun request for the copy of a job (if not, the rerun workflow fails with the status of the answer), and whether a repeated `Test / OAuth` uses the build of the earlier attempt.
+
+## Mac time without the nightly UI tests (#5031)
+
+`E2E Test` no longer starts by itself. The figures come from the GitHub job records of its 14 completed scheduled runs from 2026-12-16 to 2026-12-29. Many of those runs were cut short because jobs got no Mac or a build failed.
+
+| Mac minutes per night                      | All 14 runs, mean (range) | The 7 runs with at least 26 Mac jobs, mean (range) |
+| ------------------------------------------ | ------------------------: | -------------------------------------------------: |
+| Whole run                                  |              353 (21–681) |                                      596 (512–681) |
+| UI and E2E jobs, removed                   |               251 (0–517) |                                      442 (386–517) |
+| Builds and tests without a UI, still daily |              102 (21–239) |                                       154 (91–239) |
+
+The removed jobs are the saving: about 251 Mac minutes a day as the nights really ran, and about 442 when a night ran nearly complete. The remaining builds and tests moved to the daily `Integration Test` and `Unit Test`. Two costs are not in the table. The Keychain job never started in these runs, so its time is unknown, and the Speech time still contains the UI journey that is now manual. If the smaller run finishes more often than the old one, the saving against the 353-minute mean is lower.
 
 ## Hosted Simulator job limit (#4337)
 
@@ -192,7 +217,7 @@ A job that the deadline stops names it as the reason: an error annotation, the j
 
 ### App preparation stop (#4671)
 
-App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild`, reads its result and takes a screenshot. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
+App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild` and reads its result. Until #5032 it also took a screenshot, so the times below include it. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
 
 The stop alone does not free the Mac. In [run 51798831098](https://github.com/eunsoogi/orot/actions/runs/51798831098/attempts/4) the services of the Simulator went on using every processor, the evidence upload reached the job limit, and the job ended without naming the stall. The stalled step now names the stall itself and shuts down the Simulator of the job before the evidence is saved. It waits up to 20 seconds for the shutdown.
 
@@ -209,6 +234,19 @@ Three more jobs have no log here, but their uploaded records show 1,041, 1,131 a
 The planning numbers in #4671 measure shorter parts of the stage: 306 seconds runs from the command to the host test case, and 375 seconds is one `xcodebuild` call. The whole preparation of that second job took 551 seconds, because reading the result and the screenshot took another 152 seconds. The stop would have ended it. That job failed later in a planned test.
 
 In run [51723382764](https://github.com/eunsoogi/orot/actions/runs/51723382764), attempt 6, `xcodebuild` finished after 185 seconds and the stall came afterwards, so a limit on `xcodebuild` alone would have missed it.
+
+**After the host test (2026-12-30).** In four stopped preparations the host test had already passed. The records show where each one waited:
+
+| Job                                                                                        | `xcodebuild` | Waited in                                              | Until the stop began | Stop took |
+| ------------------------------------------------------------------------------------------ | -----------: | ------------------------------------------------------ | -------------------: | --------: |
+| [161615879071](https://github.com/eunsoogi/orot/actions/runs/52247952423/job/161615879071) |         81 s | Screenshot                                             |                357 s |      58 s |
+| [162349434112](https://github.com/eunsoogi/orot/actions/runs/52463641300/job/162349434112) |        153 s | Screenshot                                             |                307 s |      54 s |
+| [162476763192](https://github.com/eunsoogi/orot/actions/runs/52475030199/job/162476763192) |         63 s | Screenshot                                             |                407 s |      69 s |
+| [161013529025](https://github.com/eunsoogi/orot/actions/runs/52069890598/job/161013529025) |        431 s | After `xcodebuild`, before the host result was written |                 55 s |      28 s |
+
+The screenshot was only a diagnostic without a time limit. #5039 removed it with the other development screen captures. Opening Device Hub, the diagnostic that is left there, now ends after 30 seconds, and preparation goes on without it. This removes one stall and does not show that the planned tests pass on such a slow Mac.
+
+In the three screenshot jobs `ps` did not answer during the stop. The stop then took its processes as alive and waited its whole grace period of 45 seconds. It now asks the kernel whether they and their process group are left, so the Simulator is shut down as soon as nothing is left to end.
 
 The stop cannot be guaranteed on a Mac that stops completely. In one of six stalls a timer fired 106 seconds late. A preparation that finishes before a late timer fires keeps its own result.
 
@@ -271,6 +309,35 @@ The tracked qualification record activates selection. Same-PR mobile test pass r
 The daily runs add about 16 Linux hours and 6 Mac hours in 30 days. For comparison, `iOS Compile` alone used 131 to 643 Mac minutes a day in that period, and the two nightly E2E runs that started 34 Mac jobs used 649 and 681. The larger risk is allocation: 11 of 249 compile jobs never received a Mac, seven of them on 2026-12-22, when the wait was 20 minutes or more for one job in ten. A daily compile without a Mac fails on `main` but blocks no pull request. The same failure in `Release` blocks publication until it is rerun. The nightly E2E build targets the Simulator, so it does not replace this device compile.
 
 **Removed reuse-only overhead (#4923).** The independently checked historical sample contained 538 comparisons from 236 PRs; only 15 runs could match earlier inputs and one proposed reuse under a superseded version. In six recent PR jobs, the reuse observation and pass-artifact upload used 15.096–20.239 s of timestamped job-log intervals (median 17.447 s), all proposed zero, and uploaded 143,193–238,113 bytes per pass artifact. [Report and run links](https://github.com/eunsoogi/orot/issues/4923#issuecomment-8213763795). These are existing step costs, not measured end-to-end savings. The selector version, qualification record, map, and main rollback evidence remain unchanged; validation still counts actual selected execution, not earlier passes.
+
+## Memory of the mobile test jobs (#5096)
+
+Some mobile test jobs stopped without any output until the job limit, and their log was lost. A mobile job runs three Jest workers on a runner with 16 GB.
+
+**Measured.** Run [52914709364](https://github.com/eunsoogi/orot/actions/runs/52914709364) was the first with a record of the available memory. Its lowest values were 464, 2936, 548, 1126 and 375 MB for the shards 1 to 5, near the end of each shard. The three workers held about 14 GB together. The run contained #5077 and used the longer deletion sweep, so an ordinary pull request can need less.
+
+**Why at the end.** A worker holds more memory with every file it has run. The largest files only call a shared suite, so they are small, and Jest's order by file size put them together at the end. On a Mac, one worker with 170 short files and two of these large ones reached 5.5 and 5.6 GB with the large ones last, and 4.0 and 3.8 GB with them first. The [fixed list](../scripts/jest/fixed-mobile-shards.cjs) therefore runs first in its shard. The files of each shard do not change.
+
+**The order was not enough.** Run [52919913162](https://github.com/eunsoogi/orot/actions/runs/52919913162), with the same conditions and the new order, passed with 1189, 869, 3183, 868 and 3167 MB. The memory still fell after the large files had ended, because Node lets a heap grow to about 4 GB before it collects thoroughly.
+
+**Heap limit.** The mobile jobs therefore start Node with `--max-old-space-size=3072`, and each Jest worker inherits it. One value serves every setting of the deletion sweep. It was chosen with the setting that needs the most memory, `full-repeat`, which the daily, manual and release runs use. On a Mac, the listed files of each shard ran with three workers, in the order above:
+
+| Shard | Tests passed | Most heap left after a full collection | Largest worker, all memory | Peaks of all processes added |
+| --- | --- | --- | --- | --- |
+| 1 | 24 of 24 | 2205 MB | 5104 MB | 12.3 GB |
+| 2 | 43 of 43 | 715 MB | 3370 MB | 8.1 GB |
+| 3 | 12 of 12 | 1343 MB | 4141 MB | 10.8 GB |
+| 4 | 9 of 9 | 1224 MB | 3602 MB | 8.8 GB |
+| 5 | 10 of 10 | 1430 MB | 3919 MB | 9.1 GB |
+
+- 1536 MB is not enough for `full-repeat`: a listed file of shard 1 ended without heap in the same local setting. Hosted run [52927030794](https://github.com/eunsoogi/orot/actions/runs/52927030794) passed with 1536 MB, but it used `full-reuse`, the setting of a pull request that changes the test tools.
+- The limit covers the JavaScript heap only. A worker held up to about 3 GB outside it on the Mac, so the limit alone does not keep three workers below 16 GB. The watch stays necessary.
+- The table is local and covers the listed files only, not a whole shard and not a hosted `full-repeat` run. Hosted values with this limit are in the pull request of #5096.
+- A worker that needs more heap ends with `Last few GCs` in the log, and mostly also with `JavaScript heap out of memory`.
+
+**The watch.** [`with-memory-watch.sh`](../scripts/ci/with-memory-watch.sh) writes `Lowest available memory` to the log of every mobile job, also while the tests run. Below 1000 MB it lists the memory of each process once. Below 500 MB twice in a row, 5 seconds apart, it ends the tests as failed.
+
+**Limits.** A job that the watch ends might still have passed: shard 3 above went down to 548 MB and passed. A faster rise than two readings can show still stops the runner. That memory caused the earlier silent stops is likely and not proven, because those jobs left no log.
 
 ## Mobile shard workers and transform cache (#4468)
 

@@ -24,7 +24,7 @@ function Daily(props: OverviewDailyReportOwner) {
 }
 
 /** The real store with only the state of its active conversation replaced. */
-function starting(
+export function starting(
   store: ConversationSessions,
   change: Partial<ConversationSession>,
 ) {

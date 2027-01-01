@@ -89,12 +89,13 @@ final class MealPhotoCardStampTests: XCTestCase {
         XCTAssertEqual(try store.freshStampedFileURL(warm, key: key, variant: .cardStamp), warmURL)
         XCTAssertEqual(try Data(contentsOf: warmURL), cardBytes)
 
-        try store.stage(warm)
+        try MealPhotoStampFixtures.moveToLegacyPending(store, id: warm, variants: [.display, .thumbnail, .stamped, .cardStamp])
         XCTAssertNil(try store.freshStampedFileURL(warm, key: key, variant: .cardStamp))
-        try store.restore(warm)
+        try store.reconcile(retainedIDs: [warm, cold])
         XCTAssertEqual(try store.freshStampedFileURL(warm, key: key, variant: .cardStamp), warmURL)
-        try store.stage(warm)
-        try store.commit(warm)
+        XCTAssertEqual(try Data(contentsOf: warmURL), cardBytes)
+        try store.discard(warm)
+        try store.discard(warm)
         XCTAssertFalse(FileManager.default.fileExists(atPath: warmURL.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: full.path))
     }

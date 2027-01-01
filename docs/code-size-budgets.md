@@ -60,125 +60,124 @@ The report shows every area, the baseline total, the current total, the lines by
 
 ## Baseline
 
-The commit it was measured on is in [#4908](https://github.com/eunsoogi/orot/issues/4908).
+The baseline is measured on commit `4d753b7366aa20ac37838d59eabb841509fa3143`.
 
 | Area | Lines |
 | --- | ---: |
-| `.github` | 4440 |
-| `apps/mobile` | 2493 |
-| `apps/mobile (tests)` | 54153 |
-| `apps/mobile/ios` | 51634 |
-| `apps/mobile/ios (tests)` | 39640 |
-| `apps/mobile/src/agent` | 18674 |
-| `apps/mobile/src/agent (tests)` | 28277 |
-| `apps/mobile/src/aiFeatures` | 64902 |
-| `apps/mobile/src/aiFeatures (tests)` | 176744 |
-| `apps/mobile/src/appEntry` | 2496 |
-| `apps/mobile/src/appEntry (tests)` | 3287 |
+| `.github` | 4403 |
+| `apps/mobile` | 2479 |
+| `apps/mobile (tests)` | 48542 |
+| `apps/mobile/ios` | 52437 |
+| `apps/mobile/ios (tests)` | 38870 |
+| `apps/mobile/src/agent` | 18826 |
+| `apps/mobile/src/agent (tests)` | 28776 |
+| `apps/mobile/src/aiFeatures` | 65703 |
+| `apps/mobile/src/aiFeatures (tests)` | 177474 |
+| `apps/mobile/src/appEntry` | 2572 |
+| `apps/mobile/src/appEntry (tests)` | 3241 |
 | `apps/mobile/src/appointmentReminders` | 2531 |
-| `apps/mobile/src/appointmentReminders (tests)` | 5256 |
+| `apps/mobile/src/appointmentReminders (tests)` | 5258 |
 | `apps/mobile/src/appointments` | 1291 |
 | `apps/mobile/src/appointments (tests)` | 1116 |
 | `apps/mobile/src/assistantAppearance` | 1791 |
 | `apps/mobile/src/assistantAppearance (tests)` | 2837 |
 | `apps/mobile/src/backup` | 2051 |
-| `apps/mobile/src/backup (tests)` | 2435 |
+| `apps/mobile/src/backup (tests)` | 2246 |
 | `apps/mobile/src/calendar` | 6929 |
-| `apps/mobile/src/calendar (tests)` | 6029 |
+| `apps/mobile/src/calendar (tests)` | 5888 |
 | `apps/mobile/src/calendarModelSettings` | 1224 |
 | `apps/mobile/src/calendarModelSettings (tests)` | 848 |
 | `apps/mobile/src/carriedSummary` | 864 |
 | `apps/mobile/src/carriedSummary (tests)` | 2501 |
 | `apps/mobile/src/conversationTools` | 5134 |
-| `apps/mobile/src/conversationTools (tests)` | 3892 |
+| `apps/mobile/src/conversationTools (tests)` | 3436 |
 | `apps/mobile/src/dailyReminders` | 240 |
-| `apps/mobile/src/dateSelection` | 128 |
-| `apps/mobile/src/dateSelection (tests)` | 625 |
-| `apps/mobile/src/diet` | 19802 |
-| `apps/mobile/src/diet (tests)` | 33827 |
+| `apps/mobile/src/dateSelection` | 205 |
+| `apps/mobile/src/dateSelection (tests)` | 627 |
+| `apps/mobile/src/diet` | 19428 |
+| `apps/mobile/src/diet (tests)` | 33835 |
 | `apps/mobile/src/diseaseHypotheses` | 1302 |
-| `apps/mobile/src/diseaseHypotheses (tests)` | 835 |
+| `apps/mobile/src/diseaseHypotheses (tests)` | 831 |
 | `apps/mobile/src/encounterReview` | 4228 |
-| `apps/mobile/src/encounterReview (tests)` | 9148 |
+| `apps/mobile/src/encounterReview (tests)` | 9146 |
 | `apps/mobile/src/externalMedicalEvidence` | 797 |
-| `apps/mobile/src/externalMedicalEvidence (tests)` | 1275 |
-| `apps/mobile/src/generatedReports` | 9486 |
-| `apps/mobile/src/generatedReports (tests)` | 17249 |
-| `apps/mobile/src/healthEvidence` | 22239 |
-| `apps/mobile/src/healthEvidence (tests)` | 20975 |
+| `apps/mobile/src/externalMedicalEvidence (tests)` | 1274 |
+| `apps/mobile/src/generatedReports` | 9669 |
+| `apps/mobile/src/generatedReports (tests)` | 18358 |
+| `apps/mobile/src/healthEvidence` | 22287 |
+| `apps/mobile/src/healthEvidence (tests)` | 21091 |
 | `apps/mobile/src/healthkit` | 16177 |
-| `apps/mobile/src/healthkit (tests)` | 25665 |
-| `apps/mobile/src/i18n` | 6248 |
-| `apps/mobile/src/i18n (tests)` | 742 |
-| `apps/mobile/src/layout` | 7207 |
-| `apps/mobile/src/layout (tests)` | 7678 |
+| `apps/mobile/src/healthkit (tests)` | 25602 |
+| `apps/mobile/src/i18n` | 6259 |
+| `apps/mobile/src/i18n (tests)` | 692 |
+| `apps/mobile/src/layout` | 7365 |
+| `apps/mobile/src/layout (tests)` | 7599 |
 | `apps/mobile/src/localDataClear` | 493 |
-| `apps/mobile/src/localDataClear (tests)` | 1928 |
+| `apps/mobile/src/localDataClear (tests)` | 1930 |
 | `apps/mobile/src/manualHistory` | 1325 |
 | `apps/mobile/src/manualHistory (tests)` | 400 |
 | `apps/mobile/src/medicalAppointments` | 4647 |
-| `apps/mobile/src/medicalAppointments (tests)` | 7813 |
+| `apps/mobile/src/medicalAppointments (tests)` | 7812 |
 | `apps/mobile/src/medicalDocuments` | 4027 |
-| `apps/mobile/src/medicalDocuments (tests)` | 4790 |
-| `apps/mobile/src/memory` | 4911 |
-| `apps/mobile/src/memory (tests)` | 18396 |
+| `apps/mobile/src/medicalDocuments (tests)` | 4816 |
+| `apps/mobile/src/memory` | 4946 |
+| `apps/mobile/src/memory (tests)` | 18224 |
 | `apps/mobile/src/native` | 31 |
-| `apps/mobile/src/native (tests)` | 308 |
+| `apps/mobile/src/native (tests)` | 55 |
 | `apps/mobile/src/navigation` | 12313 |
-| `apps/mobile/src/navigation (tests)` | 16900 |
+| `apps/mobile/src/navigation (tests)` | 16758 |
 | `apps/mobile/src/nextVisitQuestions` | 5264 |
-| `apps/mobile/src/nextVisitQuestions (tests)` | 4548 |
+| `apps/mobile/src/nextVisitQuestions (tests)` | 4557 |
 | `apps/mobile/src/nutritionReference` | 1332 |
 | `apps/mobile/src/onboarding` | 2142 |
 | `apps/mobile/src/onboarding (tests)` | 1844 |
-| `apps/mobile/src/privacy` | 389 |
-| `apps/mobile/src/privacy (tests)` | 1028 |
-| `apps/mobile/src/providers` | 21200 |
-| `apps/mobile/src/providers (tests)` | 26656 |
-| `apps/mobile/src/rag` | 658 |
-| `apps/mobile/src/rag (tests)` | 1826 |
-| `apps/mobile/src/ragConversation` | 61070 |
-| `apps/mobile/src/ragConversation (tests)` | 113198 |
-| `apps/mobile/src/recording` | 7291 |
-| `apps/mobile/src/recording (tests)` | 10386 |
-| `apps/mobile/src/replyNotifications` | 1077 |
+| `apps/mobile/src/privacy` | 407 |
+| `apps/mobile/src/privacy (tests)` | 1343 |
+| `apps/mobile/src/providers` | 21532 |
+| `apps/mobile/src/providers (tests)` | 26137 |
+| `apps/mobile/src/rag` | 663 |
+| `apps/mobile/src/rag (tests)` | 1994 |
+| `apps/mobile/src/ragConversation` | 61131 |
+| `apps/mobile/src/ragConversation (tests)` | 114656 |
+| `apps/mobile/src/recording` | 7257 |
+| `apps/mobile/src/recording (tests)` | 9934 |
+| `apps/mobile/src/replyNotifications` | 1091 |
 | `apps/mobile/src/replyNotifications (tests)` | 1798 |
-| `apps/mobile/src/routes` | 37036 |
-| `apps/mobile/src/routes (tests)` | 89089 |
-| `apps/mobile/src/storage` | 52719 |
-| `apps/mobile/src/storage (tests)` | 76847 |
+| `apps/mobile/src/routes` | 37620 |
+| `apps/mobile/src/routes (tests)` | 90643 |
+| `apps/mobile/src/storage` | 53232 |
+| `apps/mobile/src/storage (tests)` | 77617 |
 | `apps/mobile/src/transcription` | 2649 |
-| `apps/mobile/src/transcription (tests)` | 2631 |
+| `apps/mobile/src/transcription (tests)` | 2606 |
 | `apps/mobile/src/treatmentContext` | 2829 |
-| `apps/mobile/src/treatmentContext (tests)` | 2952 |
-| `apps/mobile/src/ui` | 2592 |
-| `apps/mobile/src/ui (tests)` | 2525 |
+| `apps/mobile/src/treatmentContext (tests)` | 2958 |
+| `apps/mobile/src/ui` | 2606 |
+| `apps/mobile/src/ui (tests)` | 2584 |
 | `apps/mobile/src/voiceConversation` | 7989 |
-| `apps/mobile/src/voiceConversation (tests)` | 15892 |
-| `apps/mobile/src/voiceSettings` | 6260 |
-| `apps/mobile/src/voiceSettings (tests)` | 6056 |
-| `docs` | 6760 |
+| `apps/mobile/src/voiceConversation (tests)` | 15880 |
+| `apps/mobile/src/voiceSettings` | 6264 |
+| `apps/mobile/src/voiceSettings (tests)` | 6064 |
+| `docs` | 6417 |
 | `packages` | 4 |
-| `packages/agent-memory` | 1974 |
-| `packages/agent-memory (tests)` | 1284 |
-| `packages/agent-runtime` | 19775 |
-| `packages/agent-runtime (tests)` | 25039 |
+| `packages/agent-memory` | 1959 |
+| `packages/agent-memory (tests)` | 1295 |
+| `packages/agent-runtime` | 20276 |
+| `packages/agent-runtime (tests)` | 25527 |
 | `packages/domain` | 3349 |
 | `packages/domain (tests)` | 2652 |
 | `packages/eval` | 952 |
-| `packages/eval (tests)` | 1907 |
+| `packages/eval (tests)` | 462 |
 | `packages/model-runtime` | 952 |
 | `packages/model-runtime (tests)` | 717 |
 | `packages/provider-apple` | 748 |
-| `packages/provider-apple (tests)` | 906 |
-| `packages/provider-openai` | 7113 |
-| `packages/provider-openai (tests)` | 6916 |
-| `packages/rag` | 1378 |
+| `packages/provider-apple (tests)` | 903 |
+| `packages/provider-openai` | 7092 |
+| `packages/provider-openai (tests)` | 6772 |
+| `packages/rag` | 1384 |
 | `packages/rag (tests)` | 2063 |
-| `packages/storage` | 7259 |
-| `packages/storage (tests)` | 10056 |
-| `repository root` | 656 |
-| `scripts` | 37957 |
-| `scripts (tests)` | 65446 |
-| `vendor` | 10988 |
-| `vendor (tests)` | 874 |
+| `packages/storage` | 7268 |
+| `packages/storage (tests)` | 10029 |
+| `repository root` | 694 |
+| `scripts` | 35237 |
+| `scripts (tests)` | 18502 |
+| `vendor` | 7580 |

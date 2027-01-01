@@ -136,6 +136,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$repository_root/scripts/tests/TitleBlurMaterialHostRegression.swift" \
   "$repository_root/scripts/tests/TitleBlurFallbackHostRegression.swift" \
   "$repository_root/scripts/tests/TitleBlurReduceTransparencyHostRegression.swift" \
+  "$repository_root/scripts/tests/ComposerNoticeMaterialHostRegression.swift" \
   -o "$orot_host_root/title-blur-material"
 "$orot_host_root/title-blur-material"
 
@@ -180,7 +181,7 @@ for source in LiveCanonicalContextV3Transport LiveCommonSaveCatalog LiveCommonTo
   VoiceSystemCallMute AudioSessionOwnership; do
   live_call_sources+=("$live_native_sources/$source.swift")
 done
-for calls in ParallelCalls Interrupt; do
+for calls in ParallelCalls Interrupt FaultyResponses; do
   xcrun swiftc -parse-as-library -D OROT_TESTS -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
     -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
     -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \

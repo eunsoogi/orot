@@ -162,13 +162,27 @@ test('the mounted time-only field keeps wall-clock time local until confirmation
   const picker = screen.getByTestId('conversation-a2ui-local-time-picker');
   expect(picker).toHaveProp('mode', 'time');
   expect(picker).toHaveProp('timeZoneName', 'UTC');
-  expect(picker.props.minimumDate).toBeUndefined();
-  await fireEvent(
-    picker,
-    'valueChange',
-    {},
-    new Date('2046-02-03T16:47:59.000Z'),
+  expect(picker.props.minimumTimestamp).toBeUndefined();
+  expect(picker.props.onMeasuredSize).toEqual(expect.any(Function));
+  // The React host follows the native measurement, including a later reflow.
+  await fireEvent(picker, 'measuredSize', {
+    nativeEvent: { width: 300, height: 207 },
+  });
+  expect(screen.getByTestId('conversation-a2ui-local-time-picker')).toHaveStyle(
+    { height: 207 },
   );
+  await fireEvent(picker, 'measuredSize', {
+    nativeEvent: { width: 260, height: 224 },
+  });
+  expect(screen.getByTestId('conversation-a2ui-local-time-picker')).toHaveStyle(
+    { height: 224 },
+  );
+  await fireEvent(picker, 'dateChange', {
+    nativeEvent: {
+      timestamp: Date.parse('2046-02-03T16:47:59.000Z'),
+      utcOffset: 0,
+    },
+  });
   expect(opener()).toHaveTextContent('시간 선택');
   await fireEvent.press(screen.getByRole('button', { name: '이 시간 선택' }));
   expect(opener()).toHaveTextContent('16:47');

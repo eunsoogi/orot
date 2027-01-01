@@ -29,7 +29,7 @@ case "$lane" in
       [[ -n "$planned" ]] || exit 1
       selected=()
       while IFS= read -r test_path; do selected+=("$test_path"); done <<<"$planned"
-      command=(pnpm --filter @orot/mobile test:unit --json "--outputFile=$PWD/$raw_jest_json" --runTestsByPath "${selected[@]}")
+      command=(pnpm --filter @orot/mobile test:unit "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json" --runTestsByPath "${selected[@]}")
     else
       command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/5" "--testSequencer=$PWD/scripts/jest/shard-sequencer.cjs" --json "--outputFile=$PWD/$raw_jest_json")
     fi
@@ -45,6 +45,13 @@ if [[ "$is_mobile_shard" == true && -n "${OROT_JEST_CACHE_DIR:-}" ]]; then
   command+=("--cacheDirectory=$OROT_JEST_CACHE_DIR")
 fi
 
+if [[ "$is_mobile_shard" == true ]]; then
+  # Three workers share 16 GB. Without a limit, Node lets each one grow to about 4 GB before it collects (#5096).
+  # The daily, manual and release runs need more than 1536 MB: docs/ci-performance.md has the values.
+  heap_limit=--max-old-space-size=3072
+  command=(env "NODE_OPTIONS=${NODE_OPTIONS:+$NODE_OPTIONS }$heap_limit" scripts/ci/with-memory-watch.sh "${command[@]}")
+fi
+
 log_path="$artifact_dir/unit-test.log"
 if [[ "${OROT_MOBILE_TEST_MAP_COLLECT:-0}" == "1" ]]; then
   export OROT_MOBILE_TEST_MAP_DIR="$PWD/$artifact_dir/test-map"
@@ -57,6 +64,7 @@ fi
 scripts/ci/run-command.sh unit "$log_path" -- "${command[@]}"
 command_status=$?
 receipt_status=0
+feature_status=0
 
 if [[ "$is_mobile_shard" == true ]]; then
   # Needs the times of the files, which the sanitized result leaves out.
@@ -67,8 +75,13 @@ if [[ "$is_mobile_shard" == true ]]; then
     node scripts/ci/run-mobile-selection.mjs receipt "$OROT_MOBILE_PLAN" "$lane" "$raw_jest_json" "$artifact_dir/jest-sanitized.json" "$artifact_dir/selected-lane.json" || receipt_status=$?
   fi
   rm -f "$raw_jest_json"
-  # The job that compares the lanes has no dependencies to read the source with, so it fails for records without names.
-  if [[ -d "$OROT_USER_FEATURE_DIR" ]]; then node scripts/ci/user-features.mjs name "$OROT_USER_FEATURE_DIR" || true; fi
+  # Resolve source names before uploading. The aggregate job has no installed dependencies.
+  if [[ -d "$OROT_USER_FEATURE_DIR" ]]; then
+    node scripts/ci/user-features.mjs name "$OROT_USER_FEATURE_DIR" || feature_status=$?
+  elif [[ "$command_status" -eq 0 ]]; then
+    printf 'Mobile lane %s did not record user feature evidence.\n' "$lane" >&2
+    feature_status=1
+  fi
 fi
 rm -rf "$artifact_dir/test-map/linemaps"
 
@@ -76,4 +89,5 @@ node scripts/ci/require-jest-summary.mjs "$log_path" unit "$expected_runs"
 summary_status=$?
 if [[ "$command_status" -ne 0 ]]; then exit "$command_status"; fi
 if [[ "$receipt_status" -ne 0 ]]; then exit "$receipt_status"; fi
+if [[ "$feature_status" -ne 0 ]]; then exit "$feature_status"; fi
 exit "$summary_status"

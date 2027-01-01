@@ -20,6 +20,7 @@ import {
   useVirtualTime,
   type SilentPoint,
 } from '../testSupport/silentReply';
+import { pairRows } from '../../../../test-support/pairRows';
 
 connectResponsesAccount();
 beforeEach(() => {
@@ -81,6 +82,16 @@ const attempt = (
   return throughSilence(run(route, silent));
 };
 
+/** Every report and every model once. The first test below has them all. */
+const paired = [
+  ...pairRows(reports, reportRoutes),
+  // The paired recap row ends with another failure than `output_length_limit`.
+  ...reports
+    .filter(([kind]) => kind === 'Recap of a recording')
+    .map(report => [report, 'chatgpt-plan'] as const),
+].map(([[kind, run], route]) => ({
+  ...{ kind, run, route, at: 'output' as const },
+}));
 const outputCases = cases.filter(({ at }) => at === 'output');
 const windowCases = cases.filter(({ at }) => at === 'window');
 
@@ -99,7 +110,7 @@ test.each(outputCases)(
   },
 );
 
-test.each(outputCases)(
+test.each(paired)(
   '$kind with $route fails after a second cut at its $at limit and is never asked for a third time',
   async ({ run, route, at }) => {
     await expect(attempt(run, route, 9, at)).rejects.toThrow(
@@ -159,21 +170,12 @@ test.each(windowCases)(
   },
 );
 
-test.each(windowCases)(
-  '$kind with $route stops on the first context refusal even if later replies would also be refused',
-  async ({ kind, run, route }) => {
-    await expect(attempt(run, route, 9, 'window')).rejects.toMatchObject({
-      message: contextFailure[kind],
-    });
-    expectNoRepeatedReport();
-  },
-);
-
 // Health Pattern Finder ends its work when the app is left, with its first request too.
 test.each(
-  cases.filter(
-    ({ kind, at }) => at === 'output' && kind !== 'Health Pattern Finder',
-  ),
+  pairRows(
+    reports.filter(([kind]) => kind !== 'Health Pattern Finder'),
+    reportRoutes,
+  ).map(([[kind, run], route]) => ({ kind, run, route })),
 )(
   '$kind with $route finishes its second request while the app is left, locked and opened again',
   async ({ run, route }) => {

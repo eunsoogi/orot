@@ -81,6 +81,14 @@ final class ConversationComposerDockUITests: OrotFailFastTestCase {
         XCTAssertTrue(input.isHittable && app.frame.height > app.frame.width)
     }
 
+    /// The whole notice stays in place below the field while messages scroll behind it, at either text size.
+    @MainActor
+    func testNoticeStaysReadableOverScrolledMessages() {
+        for largestText in [false, true] {
+            ConversationNoticeUITestConditions.verify(largestText: largestText)
+        }
+    }
+
     @MainActor
     func testDockRemainsReachableAcrossConversationStates() throws {
         let app = XCUIApplication()
@@ -115,16 +123,8 @@ final class ConversationComposerDockUITests: OrotFailFastTestCase {
             captureOriginal: { originalAppearance = $0 },
         )
         assertComposerGlassMatchesField(in: app)
-        let lightCapture = XCTAttachment(screenshot: app.screenshot())
-        lightCapture.name = "conversation-composer-glass-light"
-        lightCapture.lifetime = .keepAlways
-        add(lightCapture)
         _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
         assertComposerGlassMatchesField(in: app)
-        let darkCapture = XCTAttachment(screenshot: app.screenshot())
-        darkCapture.name = "conversation-composer-glass-dark"
-        darkCapture.lifetime = .keepAlways
-        add(darkCapture)
         let baselineHeight = UITestConditions.element(app, "rag-conversation-composer-field").frame.height
         input.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForAppearance())

@@ -5,7 +5,10 @@ import {
   consentRevision,
 } from '../agent/execution/consentRevision';
 import { overseasTransferSelected } from '../agent/execution/overseasTransferSelection';
-import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
+import {
+  InferenceConsentReceiptsNotStored,
+  type InferenceConsentReceipts,
+} from '../agent/execution/rememberedInferenceConsent';
 
 /**
  * Consent scope for sending meal photos to find menu names. It is separate from the
@@ -53,6 +56,7 @@ export interface MealMenuRecognitionConsent {
     target: MealMenuRecognitionTarget,
     current?: () => boolean,
     more?: readonly PhotoScope[],
+    proveMissing?: true,
   ): Promise<string | null>;
 }
 
@@ -153,7 +157,7 @@ export function createMealMenuRecognitionConsent(options: {
       (await read(() => digestFor(target))) === 'granted',
     digestState: async digest =>
       DIGEST.test(digest) ? read(async () => digest) : 'missing',
-    async grant(target, current = () => true, more = []) {
+    async grant(target, current = () => true, more = [], proveMissing) {
       const liveConsent = captureMealMenuConsentValidity();
       const valid = () => liveConsent() && current();
       if (staysOnDevice(target) || !valid()) return null;
@@ -166,9 +170,11 @@ export function createMealMenuRecognitionConsent(options: {
           if (!other) return null;
           others.push(other);
         }
-        await options.receipts.save(digest, valid, others);
+        await options.receipts.save(digest, valid, others, proveMissing);
         return valid() ? digest : null;
-      } catch {
+      } catch (error) {
+        if (proveMissing && error instanceof InferenceConsentReceiptsNotStored)
+          throw error;
         return null;
       }
     },

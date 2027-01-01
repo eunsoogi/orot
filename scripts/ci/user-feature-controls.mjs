@@ -143,7 +143,16 @@ export function readElements(ts, files) {
     children.forEach(walk);
     return texts;
   };
-  const read = (node, path) => {
+  /** React reports a component's original name, even when JSX uses an alias or namespace. */
+  const typesOf = (file) =>
+    new Map(
+      file.statements
+        .filter(ts.isImportDeclaration)
+        .flatMap(({ importClause }) => importClause?.namedBindings?.elements ?? [])
+        .filter(({ propertyName }) => propertyName)
+        .map(({ name, propertyName }) => [name.text, propertyName.text]),
+    );
+  const read = (node, path, aliases) => {
     const owner = ownerOf(node);
     const attributes = new Map();
     const spreads = [];
@@ -165,11 +174,12 @@ export function readElements(ts, files) {
     const merge = (values, follow) => values.flatMap((value) => leavesOf(value, owner, follow));
     const id = attributes.get('testID');
     const { line } = node.getSourceFile().getLineAndCharacterOfPosition(node.getStart());
+    const tag = node.tagName.getText().split('.').at(-1);
     elements.push({
       place: `${path}:${line + 1}`,
       path,
       owner: owner?.name ?? '',
-      type: node.tagName.getText(),
+      type: aliases.get(tag) ?? tag,
       keys: keys.sort(),
       isOpen: spreads.length > 0,
       isControl: handlers.length > 0,
@@ -191,8 +201,9 @@ export function readElements(ts, files) {
     });
   };
   for (const file of files) {
+    const aliases = typesOf(file);
     const walk = (node) => {
-      if (ts.isJsxOpeningLikeElement(node)) read(node, file.fileName);
+      if (ts.isJsxOpeningLikeElement(node)) read(node, file.fileName, aliases);
       ts.forEachChild(node, walk);
     };
     walk(file);

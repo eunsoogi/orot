@@ -133,7 +133,7 @@ test('separate conversation and message identities are fenced, projected and rem
     expect(
       (await storage.readToolTurns('other'))[0]?.toolEvents[0]?.status,
     ).toBe('cancelled');
-    await storage.hideSession('conversation', 0);
+    await storage.removeOwnedSession('conversation', 0);
     expect(await storage.readToolTurns('conversation')).toEqual([]);
     await expect(storage.appendToolEvent({ ...input, event })).rejects.toThrow(
       'unavailable',

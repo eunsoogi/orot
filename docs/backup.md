@@ -23,7 +23,7 @@ A single file too large for one CloudKit save (more than about **12.5 GiB**, 399
 
 ### Retention
 
-Per device, Orot keeps the newest three snapshots, the last snapshot of each of the last seven calendar days, and the last snapshot of each of the last four weeks. Older snapshots and blobs no longer referenced are removed after a new snapshot commits. Because of this, a record or photo deleted on the iPhone can remain in older snapshots for up to four weeks. Blobs younger than 24 hours are not removed, so another device's upload in progress is not broken.
+Per installation, Orot keeps the union of the newest three snapshots, the last snapshot of each of the seven calendar days including today, and the last snapshot of each of the four calendar weeks including this week. Days and weeks use the local time zone, and weeks start on Monday. After a new snapshot commits, Orot attempts to remove expired snapshots of that installation and blobs no longer referenced. A record or photo deleted on the iPhone can remain in older snapshots for more than four weeks, or indefinitely: the newest three snapshots are kept regardless of age, cleanup may fail, and one installation does not expire another installation's snapshots. No cleanup starts without a new successful backup. Blobs younger than 24 hours are not removed, so another device's upload in progress is not broken.
 
 ## Encryption and keys
 
@@ -122,7 +122,7 @@ The date is for display only. It never decides startup, database creation, key h
 
 ## Deleting all data on this iPhone
 
-**설정 > 모든 데이터 지우기** deletes nothing from iCloud itself. Its screen says that the iCloud backups are not deleted right away. It removes the restore and staging folders, `PreservedBeforeRestore` with any database, photos, documents and recordings kept by a restore or by Start fresh, and the file list in the ledger, and it is refused while a backup or a restore runs. Every later backup, automatic or started by hand, applies the usual retention, so backups from before the deletion expire like any others. With automatic backup off, or when nothing changes and no backup runs, they stay until the next one. A restore always takes the newest backup, so after the first backup that follows a deletion the app can no longer restore the earlier ones (#4565).
+**설정 > 모든 데이터 지우기** deletes nothing from iCloud itself. Its screen says that the iCloud backups are not deleted right away. It removes the restore and staging folders, `PreservedBeforeRestore` with any database, photos, documents and recordings kept by a restore or by Start fresh, and the file list in the ledger, and it is refused while a backup or a restore runs. Every later successful backup, automatic or started by hand, attempts the usual retention cleanup for its installation. Earlier backups can remain indefinitely if no further backup succeeds, if they remain among the newest three, or if cleanup fails. Other installations retain their own snapshots. Restore offers the newest available backup across installations; individual earlier backups are not selectable in the app. A new backup containing the empty local state may become the newest, but does not guarantee removal of earlier backups or their data (#4565).
 
 ## Restore
 
@@ -216,4 +216,4 @@ Mark a check `Pending`, `Not run`, or `Unobservable` when evidence is not availa
 | M2 Direct transfer         | Record what is shown; no expected result is known                 |                                       |
 | M3 iCloud device move      | The key-missing screen is shown and no database is created        |                                       |
 
-Keep this record free of Apple Account identifiers, real health data, audio, and credentials. Save only redacted screenshots.
+Keep this record free of Apple Account identifiers, real health data, audio, and credentials. Do not take screenshots or recordings.

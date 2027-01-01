@@ -1,3 +1,4 @@
+import { sameSchemaCookie } from '../storage/addedIndexSchemaCookie';
 import type { SqlExecutor } from '@orot/storage';
 import {
   readRecentManualCorrection,
@@ -129,7 +130,8 @@ export function reopenCertifiedRecentAgentMemory<Row extends object>(
         return;
       }
       const schema = await readRecentAgentMemoryTapSchema(tx);
-      if (!owns() || recentAgentMemoryTapCookie(schema.rows) !== cookie) return;
+      const now = recentAgentMemoryTapCookie(schema.rows);
+      if (!owns() || !(await sameSchemaCookie(tx, cookie, now))) return;
       const admitted = await tx.execute(
         `SELECT 1 FROM agent_memory_records m JOIN ${recentAgentMemoryTapTable} r ON r.id=m.id JOIN ${recentAgentMemoryTapSequence} s ON s.singleton=1 AND typeof(s.value)='integer' AND s.value>=r.stamp WHERE m.id=? AND CAST(r.stamp AS TEXT)=? AND m.recent_metadata_version=1 AND m.recent_legacy_pending=0`,
         [id, stamp],

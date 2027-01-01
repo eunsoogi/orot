@@ -31,7 +31,6 @@ test('opens directly in one Overview tab with a retained composer and a read-onl
     expect(
       screen.queryByTestId('overview-artifact-visit-questions'),
     ).toBeNull();
-    expect(screen.queryByTestId('overview-prepare-visit')).toBeNull();
 
     const input = screen.getByTestId('rag-conversation-input');
     await fireEvent.changeText(input, 'Synthetic unsent dashboard draft');

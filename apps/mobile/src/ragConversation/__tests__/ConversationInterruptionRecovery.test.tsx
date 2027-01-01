@@ -1,4 +1,3 @@
-import React from 'react';
 import { conversationInterruptionKo } from '../../i18n/conversationInterruptionKo';
 import { render, fireEvent, screen } from '@testing-library/react-native';
 import { ConversationInterruptionRecovery } from '../ConversationInterruptionRecovery';
@@ -32,7 +31,7 @@ function fixture() {
     },
     store: {
       setDraft,
-      getSnapshot: () => ({ activeId: 1, deleted: null, sessions: [session] }),
+      getSnapshot: () => ({ activeId: 1, sessions: [session] }),
     },
   };
 }
@@ -43,7 +42,6 @@ test('an uncertain interrupted request has no resend disguised as continuation',
     <ConversationInterruptionRecovery store={f.store} session={f.get()} />,
   );
   expect(screen.queryByText(/저장된 진행 상황을 확인/)).toBeNull();
-  expect(screen.queryByText('질문 검토 후 이어하기')).toBeNull();
   expect(screen.queryByText('작업 이어하기')).toBeNull();
   expect(f.store.setDraft).not.toHaveBeenCalled();
 });
@@ -60,7 +58,7 @@ test('intentional Stop does not produce a system-interruption recovery action', 
   await render(
     <ConversationInterruptionRecovery store={f.store} session={f.get()} />,
   );
-  expect(screen.queryByText('질문 검토 후 이어하기')).toBeNull();
+  expect(screen.queryByTestId('conversation-interruption-recovery')).toBeNull();
 });
 
 test('a safe graph continuation invokes its live owner without changing the question', async () => {

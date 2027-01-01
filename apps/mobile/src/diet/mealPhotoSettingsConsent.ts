@@ -72,9 +72,9 @@ export interface MealPhotoReview {
   /** Whether the menu text is part of it. */
   readonly menu: boolean;
   /** The uses with a consent and the uses without one, for the one consent of a save. */
-  parts(): Promise<readonly ConsentPart[]>;
+  parts(proveMissing?: true): Promise<readonly ConsentPart[]>;
   /** Records every shown use after the one explicit tap; false when none was stored. */
-  grant(current: () => boolean): Promise<boolean>;
+  grant(current: () => boolean, proveMissing?: true): Promise<boolean>;
 }
 
 function reviewFor(
@@ -105,7 +105,7 @@ function reviewFor(
       vendorNotices: apiKeySelectionNotices(target.providerId),
     },
     menu: served.includes('menu'),
-    async parts() {
+    async parts(proveMissing) {
       const recorded = await Promise.all(
         served.map(use => consentFor(use).recorded(target)),
       );
@@ -119,7 +119,7 @@ function reviewFor(
                 summary: part.summary,
                 missing: !covered,
                 async grant(current: () => boolean) {
-                  if (!(await part.grant(current)))
+                  if (!(await part.grant(current, proveMissing)))
                     throw new Error('Meal photo consent was not saved');
                 },
               },
@@ -127,7 +127,7 @@ function reviewFor(
           : [];
       });
     },
-    async grant(current) {
+    async grant(current, proveMissing) {
       const live = () => current() && accountCurrent();
       // A key saved before keys had an identity gets one only from this decision.
       if (live() && usesPhotoCredentialEpoch(target.providerId))
@@ -142,7 +142,9 @@ function reviewFor(
         return false;
       const [first, ...others] = served;
       const more = others.map(use => uses[use].scope);
-      return Boolean(await consentFor(first!).grant(target, live, more));
+      return Boolean(
+        await consentFor(first!).grant(target, live, more, proveMissing),
+      );
     },
   };
 }

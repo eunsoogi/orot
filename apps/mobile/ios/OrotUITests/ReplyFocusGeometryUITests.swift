@@ -63,9 +63,5 @@ final class ReplyFocusGeometryUITests: OrotFailFastTestCase {
         app.activate()
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["background-delivered"]), app.debugDescription)
         _ = assertRevealed("Synthetic reply 4", id: "synthetic-reply-4", after: second)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Focused synthetic reply within transcript"
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

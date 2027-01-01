@@ -140,7 +140,7 @@ describe('what an error on Overview says has failed', () => {
   test('a conversation that could not be deleted is not a failed analysis', () =>
     withShownReport(async ({ store, id, row, api }) => {
       jest
-        .spyOn(api.storage, 'hideSession')
+        .spyOn(api.storage, 'removeOwnedSession')
         .mockRejectedValue(new Error('synthetic hide failure'));
       await act(async () => {
         await store.remove(id);

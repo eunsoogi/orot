@@ -138,10 +138,6 @@ final class TestHostConnectionTests: OrotFailFastTestCase {
         app.launchArguments = ["-OROT_TEST_HOST", "YES"]
         app.launch()
         XCTAssertTrue(app.otherElements["integration-test-host"].waitForAppearance())
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "test-host"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
         app.terminate()
     }
 

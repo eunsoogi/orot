@@ -12,7 +12,7 @@ on:
       evidence_artifact: { value: '${{ jobs.execution.outputs.evidence_artifact }}' }
 permissions: { contents: read }
 concurrency:
-  # Keep the authentication result scoped to its scheduled workflow run.
+  # Keep the authentication result scoped to its workflow run.
   group: focused-ios-${{ github.run_id }}-scenario
   cancel-in-progress: true
 env:
@@ -57,14 +57,14 @@ jobs:
         with:
           profile: ${{ needs.selection.outputs.profile }}
       - name: Upload exact portable integration products
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-focused-products-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-focus/product-artifact
           if-no-files-found: error
           retention-days: 7
       - name: Preserve the small producer manifest for partition aggregation
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-focused-manifest-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-focus/product-artifact/manifest.json
@@ -75,7 +75,7 @@ jobs:
         run: node scripts/ci/ios-stage-report.mjs artifacts/ios-focus
       - name: Preserve build and selection diagnostics
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-focused-build-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -97,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with: { node-version-file: .nvmrc }
       - name: Require selection, build and actual execution success
         env:
@@ -125,7 +125,7 @@ jobs:
           cat artifacts/ios-focused-result.json
       - name: Preserve the verified focused result
         if: inputs.candidate
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-focused-result-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-focused-result.json
@@ -162,7 +162,7 @@ jobs:
         background: true
         continue-on-error: true
         with: { directory: artifacts/ios-focus }
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with: { node-version-file: .nvmrc }
       - run: node scripts/ci/ios-job-stages.mjs mark setup
       # The verified app already contains its JavaScript bundle; execution helpers require no installed packages.

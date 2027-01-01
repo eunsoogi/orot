@@ -46,7 +46,7 @@ struct LiveContinuationIngress {
         case let .string(value): count = value.utf8.count
         @unknown default: return .overflow
         }
-        guard staged.count < 16, bytes + count <= 64 * 1024 else {
+        guard staged.count < LiveInterruptedRounds.heldLimit, bytes + count <= 64 * 1024 else {
             self = Self()
             return .overflow
         }

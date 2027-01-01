@@ -1,5 +1,6 @@
 import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
 import { scopedHealthContextReader } from '../../healthEvidence/healthContext/scopedHealthContextReader';
+import { confirmScopedStamps } from '../../healthEvidence/healthContext/scopedValidationSettlement';
 import { scopedHealthLiveProof } from '../../healthEvidence/healthContext/scopedHealthLiveProof';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import { healthContextRevision } from '../../healthEvidence/healthContext/scope';
@@ -85,11 +86,11 @@ export function createOverviewVisitPeriodEmptyProof(
         const stamps: (() => boolean)[] = [];
         for (const proof of exact.proofs) {
           const checked = await proof!.readCurrent(signal);
-          if (checked.status !== 'current' || !checked.current?.())
+          if (checked.status !== 'current' || !checked.commitCurrent?.())
             return false;
           stamps.push(checked.current!);
         }
-        return !signal.aborted && stamps.every(check => check());
+        return (await confirmScopedStamps(stamps)) && !signal.aborted;
       };
     return async () =>
       !signal.aborted &&

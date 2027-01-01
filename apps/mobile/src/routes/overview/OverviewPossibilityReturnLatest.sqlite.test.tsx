@@ -79,34 +79,10 @@ test('A saves, B saves, returning to A shows B everywhere', () =>
         expect(screen.queryByText(answer.observations)).toBeNull();
       };
 
-      // Hiding B's conversation shows A's; an undo shows B's again in the
-      // open first preview, without reopening it.
-      const hideAndUndo = async () => {
-        let version = -1;
-        await act(async () => {
-          version =
-            (await seeded.storage.hideSession(
-              'synthetic-b',
-              (
-                await seeded.database.execute(
-                  "SELECT version FROM conversation_artifact_sessions WHERE id = 'synthetic-b'",
-                )
-              ).rows[0]!.version as number,
-            )) ?? -1;
-        });
-        expect(await screen.findByText(bodyA)).toBeVisible();
-        expect(screen.queryByText(bodyB)).toBeNull();
-        await act(async () => {
-          await seeded.storage.undoHiddenSession('synthetic-b', version);
-        });
-        expect(await screen.findByText(bodyB)).toBeVisible();
-        onlyB();
-      };
       validation.reset();
       const preview = await mountStartupPreview(seeded.database);
       try {
         onlyB();
-        await hideAndUndo();
       } finally {
         await preview.unmount();
       }
@@ -127,7 +103,15 @@ test('A saves, B saves, returning to A shows B everywhere', () =>
       ({ unmount } = await render(<seeded.Screen store={back} send={send} />));
       await screen.findByText(bodyB);
       onlyB();
-      await hideAndUndo();
+      await act(async () => {
+        const version =
+          await seeded.storage.activeSessionVersion('synthetic-b');
+        if (version === null)
+          throw new Error('Missing exact synthetic report owner');
+        await seeded.storage.removeOwnedSession('synthetic-b', version);
+      });
+      expect(await screen.findByText(bodyA)).toBeVisible();
+      expect(screen.queryByText(bodyB)).toBeNull();
       expect(validation.calls()).toEqual([0, 0, 0]);
     } finally {
       await unmount?.();

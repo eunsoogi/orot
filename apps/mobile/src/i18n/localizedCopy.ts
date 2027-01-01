@@ -32,6 +32,21 @@ import { dietNutritionKo } from './dietNutritionKo';
 export const localizedCopyKo = {
   'provider.usage.title': '사용량',
   'provider.usage.reportedTitle': '실제 API 비용',
+  'provider.usage.reportedUnavailable':
+    '현재 연결로 실제 API 비용을 조회할 수 없어요.',
+  'provider.usage.monthlySpendLimit': '월간 지출 한도',
+  'provider.usage.workspaceSpendScope':
+    '기본 워크스페이스 전체 지출에 적용돼요.',
+  'provider.usage.spendLimitNotChecked':
+    '아직 월간 지출 한도를 확인하지 않았어요.',
+  'provider.usage.spendLimitChecking': '월간 지출 한도 확인 중',
+  'provider.usage.spendLimitUnavailable':
+    '현재 연결로 월간 지출 한도를 조회할 수 없어요.',
+  'provider.usage.spendLimitUnknown':
+    '제공자가 월간 지출 한도를 알려 주지 않았어요.',
+  'provider.usage.spendLimitNone':
+    '워크스페이스에 별도 월간 지출 한도가 설정되지 않았어요.',
+  'provider.usage.spendLimitFailed': '월간 지출 한도를 불러오지 못했어요.',
   'provider.usage.reportedDefault':
     '기본 워크스페이스의 Messages API 비용이에요.',
   'provider.usage.reportedPeriod': '{start} ~ {end}',

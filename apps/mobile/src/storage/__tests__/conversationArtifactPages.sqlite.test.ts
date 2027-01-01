@@ -50,14 +50,14 @@ test.each([
 );
 
 /** An empty conversation has no turn whose change could stop the last check of a restoration. */
-test('an empty conversation hidden during a restoration fails its last read', async () => {
+test('an empty conversation deleted during a restoration fails its last read', async () => {
   await withMigratedDatabase(async ({ database }) => {
     const storage = createConversationArtifactStorage(database);
     await storage.createSession('empty', await storage.currentGeneration());
     const version = await storage.activeSessionVersion('empty');
     if (version === null) throw new Error('The session was not created.');
     expect(await storage.readSessionMany('empty', version, [])).toEqual([]);
-    await storage.hideSession('empty', version);
+    await storage.removeOwnedSession('empty', version);
     await expect(storage.readSessionMany('empty', version, [])).rejects.toThrow(
       'Conversation is unavailable.',
     );

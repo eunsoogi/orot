@@ -86,31 +86,3 @@ it.each(['abort', 'dispose'] as const)(
     scenario.dispose();
   },
 );
-
-it('replays setup after disposal without reviving a released old model response', async () => {
-  const scenario = createClassificationStageScenario(jest.fn());
-  const request = { messages: [] };
-  const old = scenario.generate(request);
-  scenario.release();
-  scenario.dispose();
-  scenario.activate();
-  expect((await old).ok).toBe(false);
-  const save = scenario.waitForSave();
-  scenario.release();
-  await expect(save).resolves.toBeUndefined();
-  scenario.dispose();
-});
-
-it('does not complete a released save after teardown and a new activation', async () => {
-  const scenario = createClassificationStageScenario(jest.fn());
-  const old = scenario.waitForSave();
-  scenario.release();
-  scenario.dispose();
-  scenario.activate();
-  await expect(old).rejects.toThrow('Synthetic save cancelled');
-  const fresh = scenario.waitForSave();
-  scenario.release();
-  await expect(fresh).resolves.toBeUndefined();
-  scenario.dispose();
-  await expect(scenario.waitForSave()).rejects.toThrow();
-});

@@ -168,7 +168,7 @@ export function ConversationReadOnlyRoute({
               error={
                 linkErrorOwner === session.id
                   ? t('ragConversation.conversation.sourceOpenFailed')
-                  : session.modelSelectionFailed
+                  : session.modelSelectionFailed || session.restoreFailed
                     ? t('ragConversation.history.restoreFailed')
                     : ''
               }

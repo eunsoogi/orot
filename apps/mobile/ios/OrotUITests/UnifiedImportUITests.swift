@@ -44,12 +44,10 @@ final class UnifiedImportUITests: OrotFailFastTestCase {
         XCTAssertTrue(medication.exists && medication.isHittable)
         XCTAssertGreaterThanOrEqual(medication.frame.height, 44)
         XCTAssertFalse(node(app, "unified-import-start").exists)
-        capture(app, "health-data-light")
         _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
         let pressure = node(app, "health-data-feature-bloodPressure")
         FormUITestConditions.reveal(pressure, in: app, scrollID: "settings-permissions-and-sync-scroll")
         XCTAssertTrue(pressure.isHittable)
-        capture(app, "health-data-dark")
         try NavigationUITestConditions.contentAboveBar(app, scrollID: "settings-permissions-and-sync-scroll", contentID: "settings-sync-retry")
         // The route test observes controls without changing an opt-in or starting sync.
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
@@ -77,7 +75,6 @@ final class UnifiedImportUITests: OrotFailFastTestCase {
         XCTAssertTrue(node(app, "unified-import-eventkit-confirmed").waitForAppearance())
         let summary = UITestConditions.text(node(app, "unified-import-probe-measurements"))
         XCTAssertNotNil(summary.range(of: measurementPattern(), options: .regularExpression), summary)
-        capture(app, "unified-import-explicit-synthetic-confirmation")
     }
 
     @MainActor
@@ -99,14 +96,12 @@ final class UnifiedImportUITests: OrotFailFastTestCase {
             UITestConditions.value(node(app, "unified-import-feature-status-\(feature)"), equals: "cancelled")
         }
         UITestConditions.value(node(app, "unified-import-probe-cancellation-summary"), equals: "fakeFeatureRuns=0;queryOperations=0;persistenceOperations=0;syntheticStoredRecords=0")
-        capture(app, "unified-import-cancel-before-write")
         tap(app, "unified-import-start")
         UITestConditions.value(node(app, "unified-import-status"), equals: "complete")
         for feature in features {
             UITestConditions.value(node(app, "unified-import-feature-status-\(feature)"), equals: "complete")
         }
         UITestConditions.value(node(app, "unified-import-probe-cancellation-summary"), equals: "fakeFeatureRuns=2;queryOperations=2;persistenceOperations=2;syntheticStoredRecords=2")
-        capture(app, "unified-import-same-selection-retry")
     }
 
     private func measurementPattern() -> String {
@@ -156,13 +151,5 @@ final class UnifiedImportUITests: OrotFailFastTestCase {
         FormUITestConditions.reveal(target, in: app, scrollID: "unified-import-scroll",
                                     towardTop: target.frame.minY < scroll.frame.minY)
         target.tap()
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

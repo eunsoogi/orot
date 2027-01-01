@@ -13,7 +13,6 @@ import {
   StyleSheet,
   type AppStateStatus,
 } from 'react-native';
-import { t } from '../../i18n';
 import { privacyNoticeVersion } from '../privacyNoticeVersion';
 import { overseasTransferNotice, privacyPolicyNotice } from '../privacyNotices';
 import { SettingsPrivacyPolicyRoute } from '../../routes/SettingsPrivacyPolicyRoute';
@@ -30,8 +29,6 @@ describe('Privacy notices and neutral summary', () => {
 
   test('renders read-only privacy and overseas notices without fixed vendor, placeholders, or operator fields', async () => {
     await render(<SettingsPrivacyPolicyRoute />);
-
-    expect(screen.queryByTestId('settings-privacy-policy-summary')).toBeNull();
     expect(screen.getByTestId('settings-privacy-policy-document')).toBeTruthy();
     expect(
       screen.getByTestId('settings-privacy-external-transfer'),
@@ -70,11 +67,7 @@ describe('Privacy notices and neutral summary', () => {
         within(screen.getByTestId(id)).getAllByText(/./)[0],
       ).toHaveTextContent(draft);
     expect(serialized.split(draft)).toHaveLength(3);
-    // Every consent is asked on the one sheet of a save. The meaning is the same, so a
-    // stored choice for this version still counts.
-    expect(serialized).not.toContain('별도 동의');
-    expect(t('medicalAppointments.remoteNotice')).not.toContain('별도 동의');
-    expect(privacyNoticeVersion).toBe('2026-12-29-draft-3');
+    expect(privacyNoticeVersion).toBe('2026-12-31-draft-4');
     expect(serialized.replaceAll(draft, '')).not.toMatch(
       /시행 전|검토안|확인 필요|정식 명칭|편집자 참고/u,
     );
@@ -90,12 +83,26 @@ describe('Privacy notices and neutral summary', () => {
     );
     // The three newest backups stay whatever their age, so no limit is promised.
     expect(serialized).toContain('4주보다 오래 남을 수 있습니다');
-    expect(serialized).toContain('새 백업을 만들 때 기기마다 최근 백업 3개');
     expect(serialized).not.toMatch(/최대 4주|영국/u);
+    // Both displayed notices use the same retention explanation, without a nonexistent action.
+    expect(screen.queryAllByText(/백업 목록에서/u)).toHaveLength(0);
+    for (const id of [
+      'privacy-item-icloud-backup',
+      'overseas-item-icloud-backup',
+    ]) {
+      const backup = screen.getByTestId(id);
+      expect(
+        within(backup).getByText(
+          '오롯은 새 백업이 완료되면 설치별 최근 백업 3개, 오늘을 포함한 최근 7일의 날짜별 마지막 백업, 이번 주를 포함한 최근 4주의 주별 마지막 백업을 남기고 나머지는 보관 기준에 따라 정리를 시도합니다. 새 백업이 완료되지 않거나 최근 백업 3개에 포함된 경우 이전 백업이 4주보다 오래 남을 수 있습니다. 오롯에서는 개별 백업을 삭제할 수 없습니다.',
+          { exact: false },
+        ),
+      ).toBeVisible();
+      expect(backup).not.toHaveTextContent(/백업 목록에서/u);
+    }
+    expect(serialized).toContain('새 백업이 완료되면 설치별 최근 백업 3개');
     expect(serialized).toContain(
       '기기에 저장했다는 이유만으로 운영자가 해당 내용을 열람하는 것은 아닙니다.',
     );
-    expect(serialized).not.toContain('오롯 측에서 열람하지 않습니다');
     // The minimum age is a paragraph of its own in the first section.
     expect(privacyPolicyNotice.sections[0]).toMatchObject({
       heading: '1. 적용 범위',

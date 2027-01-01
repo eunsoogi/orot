@@ -120,7 +120,7 @@ test('normal save proves completion; display skips all source data and calculati
   }
 }, 15000);
 
-test('typed deletion and purges, rolled-back deletion, hidden and refreshed lease still govern display', async () => {
+test('typed deletion and purges, rolled-back deletion, final deletion still govern display', async () => {
   const f = await setup();
   try {
     await f.save('blocked', {
@@ -155,14 +155,8 @@ test('typed deletion and purges, rolled-back deletion, hidden and refreshed leas
       expect(row).toMatchObject({ savedCitationSourceCount: 0 });
       expect(row).not.toHaveProperty('savedCitations');
     }
-    const hiddenVersion = (await f.storage.hideSession('selected', 0))!;
+    await f.storage.removeOwnedSession('selected', 0);
     await expect(f.display(['plain'])).rejects.toThrow('unavailable');
-    const nextVersion = await f.storage.undoHiddenSession(
-      'selected',
-      hiddenVersion,
-    );
-    await expect(f.display(['plain'])).rejects.toThrow('unavailable');
-    expect((await f.display(['plain'], nextVersion))[0]?.id).toBe('plain');
   } finally {
     f.close();
   }

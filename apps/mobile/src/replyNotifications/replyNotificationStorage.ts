@@ -17,10 +17,13 @@ export function createReplyNotificationStorage(
   const consume = createReplyCompletionConsumer(storage, ledger);
   let recovery: Promise<void> | undefined;
   const prepare = () =>
-    (recovery ??= ledger.recover().catch(error => {
-      recovery = undefined;
-      throw error;
-    }));
+    (recovery ??= ledger
+      .unsettled()
+      .then(open => (open ? ledger.recover() : undefined))
+      .catch(error => {
+        recovery = undefined;
+        throw error;
+      }));
   const queues = new Map<string, Promise<unknown>>();
   function serial<T>(sessionId: string, work: () => Promise<T>): Promise<T> {
     const prior = queues.get(sessionId) ?? Promise.resolve();
@@ -35,6 +38,7 @@ export function createReplyNotificationStorage(
   }
   const drainRetries = async () => {
     await prepare();
+    if (!(await ledger.unsettled())) return;
     for (const requestId of await ledger.retries()) {
       const identity = (await storage.listCompletionIdentities()).find(
         value => value.requestId === requestId,
@@ -82,10 +86,10 @@ export function createReplyNotificationStorage(
         }
       }
     },
-    hideSession: (id, version, generation) =>
+    removeOwnedSession: (id, version, generation, admission) =>
       serial(id, async () => {
         await remove(id);
-        return storage.hideSession(id, version, generation);
+        return storage.removeOwnedSession(id, version, generation, admission);
       }),
     deleteSession: id =>
       serial(id, async () => {

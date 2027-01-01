@@ -11,7 +11,6 @@ import {
 } from '@testing-library/react-native';
 import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealIdsFor } from '../dietRegistration';
-import { DIET_UNDO_MS, startMealUndo } from '../dietUndo';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
@@ -67,27 +66,24 @@ test('the home album opens the picker without a limit', async () => {
   await waitFor(() => expect(fixture.native.pickPhotos).toHaveBeenCalledWith());
 });
 
-test('leaving the home screen still commits the deletion when the period ends', async () => {
+test('leaving the home screen preserves a completed deletion and permits photo registration again', async () => {
   const mealId = await saveMeal('2');
   const home = await screenFor('home');
   await screen.findByText('점심');
-  const commit = jest.spyOn(fixture.repository, 'commitDelete');
-  jest.useFakeTimers({
-    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
-  });
-  await fixture.repository.deleteMeal(mealId, '2026-12-07T05:00:00.000Z');
-  await act(async () =>
-    startMealUndo(fixture.session, fixture.repository, mealId),
-  );
-  jest.advanceTimersByTime(4_000);
-  // Opening another screen or tab unmounts the home.
-  await home.unmount();
   await act(async () => {
-    jest.advanceTimersByTime(DIET_UNDO_MS - 4_000);
+    await fixture.repository.deleteMeal(mealId, '2026-12-07T05:00:00.000Z');
+    fixture.session.changed({
+      deletionNotice: {
+        date: fixture.session.getState().date,
+        selectionEnded: false,
+      },
+    });
   });
-  await waitFor(() => expect(commit).toHaveBeenCalledWith(mealId));
-  expect(fixture.session.getState().pendingUndoMealId).toBeNull();
-  // The committed photo no longer blocks registering the same photo again.
+  // Opening another screen or tab unmounts the home after the final deletion.
+  await home.unmount();
+  expect(await fixture.repository.readMeal(mealId)).toBeNull();
+  expect(fixture.files.size).toBe(0);
+  // The deleted photo no longer blocks registering the same photo again.
   const again = await fixture.repository.withoutRegistered([
     preparedPhoto('2'),
   ]);

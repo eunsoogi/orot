@@ -98,6 +98,21 @@ final class ChatGPTResponsesClientTests: XCTestCase {
         }
     }
 
+    func testCompletedEventRequiresCompletedStatus() {
+        let payloads = [
+            #"{"type":"response.completed","response":{"status":"incomplete","output_text":"partial"}}"#,
+            #"{"type":"response.completed","response":{"status":"failed","output_text":"partial"}}"#,
+            #"{"type":"response.completed","response":{"output_text":"partial"}}"#,
+        ]
+        for payload in payloads {
+            var normalizer = ResponsesEventNormalizer(requestID: "req_fixture")
+            XCTAssertThrowsError(try normalizer.consume(ResponsesSSEFrame(event: "response.completed", data: payload))) { error in
+                XCTAssertEqual(error as? ChatGPTResponsesError, .malformedEvent)
+            }
+            XCTAssertFalse(normalizer.completed)
+        }
+    }
+
     func testIncompleteAfterDeltaRemainsAnError() async throws {
         let source = try deltaEvent("partial") + "event: response.incomplete\ndata: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"}}}\n\n"
         let client = try responsesClient(StubChatGPTResponsesHTTPTransport(chunks: sseChunks(source)))
@@ -111,6 +126,7 @@ final class ChatGPTResponsesClientTests: XCTestCase {
                 return XCTFail("Expected incomplete error, got \(error).")
             }
             XCTAssertEqual(diagnostics.reason, "max_output_tokens")
+            XCTAssertEqual(diagnostics.requestID, "req_fixture")
         }
     }
 
@@ -127,6 +143,7 @@ final class ChatGPTResponsesClientTests: XCTestCase {
             guard case let .responseFailure(diagnostics) = error as? ChatGPTResponsesError else {
                 return XCTFail("Expected response failure, got \(error).")
             }
+            XCTAssertEqual(diagnostics.bodyShape, "error_object")
             XCTAssertEqual(diagnostics.code, "subscription_sharing_usage_limit_exceeded")
             XCTAssertEqual(diagnostics.parameter, "model")
             XCTAssertEqual(diagnostics.requestID, "req_fixture")

@@ -7,11 +7,6 @@ import { restoreConversationTask } from '../conversationTaskVersions';
 import { storeConversationA2UILayout } from '../conversationA2UIArchive';
 import { frame } from '../testSupport/a2uiLocalFormFixtures';
 
-jest.mock('@react-native-community/slider', () => {
-  const { View } = jest.requireActual('react-native');
-  return { __esModule: true, default: View };
-});
-
 const answer = '시간을 나누면 읽을 부분을 정하기 쉬워요.';
 const input = {
   request: '가상 독서 계획을 한눈에 정리해 줘.',
@@ -78,58 +73,114 @@ test('a model-composed range displays alongside another local control and retire
       return () => {};
     },
   };
-  const view = await render(
-    <ConversationA2UILocalDraftOwner.Provider value={owner}>
-      <ConversationMessageText
-        content={answer}
-        user={false}
-        verifiedA2UI={root}
-      />
-    </ConversationA2UILocalDraftOwner.Provider>,
-  );
+  const renderLayout = (layout: typeof root) =>
+    render(
+      <ConversationA2UILocalDraftOwner.Provider value={owner}>
+        <ConversationMessageText
+          content={answer}
+          user={false}
+          verifiedA2UI={layout}
+        />
+      </ConversationA2UILocalDraftOwner.Provider>,
+    );
+  const view = await renderLayout(root);
   const control = () =>
     screen.getByRole('adjustable', { name: '하루에 읽을 시간' });
+  const thumb = () =>
+    screen.getByTestId('app-slider-thumb', { includeHiddenElements: true });
+  expect(screen.getAllByRole('adjustable')).toHaveLength(1);
+  expect(thumb()).toHaveProp('accessible', false);
+  expect(thumb()).toHaveProp('accessibilityElementsHidden', true);
+  expect(thumb().props.onAccessibilityAction).toBeUndefined();
+  expect(control().props.onRangeChange).toBeUndefined();
   expect(control()).toHaveProp('accessibilityValue', {
     min: 10,
     max: 60,
     now: 10,
+    text: '10',
   });
-  await fireEvent(control(), 'valueChange', 30);
+  await fireEvent(thumb(), 'rangeChange', { nativeEvent: { position: 30 } });
   expect(control()).toHaveProp('accessibilityValue', {
     min: 10,
     max: 60,
     now: 30,
+    text: '30',
   });
-  await fireEvent(control(), 'valueChange', Infinity);
-  await fireEvent(control(), 'valueChange', 99);
+  expect(thumb()).toHaveProp('step', 10);
+  expect(thumb().props.releaseOnly).toBeUndefined();
+  expect(thumb().props.onSeekComplete).toBeUndefined();
+  await fireEvent(control(), 'accessibilityAction', {
+    nativeEvent: { actionName: 'increment' },
+  });
+  expect(control()).toHaveProp('accessibilityValue', {
+    min: 10,
+    max: 60,
+    now: 40,
+    text: '40',
+  });
+  await fireEvent(control(), 'accessibilityAction', {
+    nativeEvent: { actionName: 'decrement' },
+  });
   expect(control()).toHaveProp('accessibilityValue', {
     min: 10,
     max: 60,
     now: 30,
+    text: '30',
+  });
+  await fireEvent(thumb(), 'rangeChange', {
+    nativeEvent: { position: Infinity },
+  });
+  await fireEvent(thumb(), 'rangeChange', { nativeEvent: { position: 99 } });
+  expect(control()).toHaveProp('accessibilityValue', {
+    min: 10,
+    max: 60,
+    now: 30,
+    text: '30',
   });
   expect(screen.getByLabelText('준비됨')).toHaveProp('value', false);
   expect(root && storeConversationA2UILayout(root, answer)).toBeUndefined();
-  const late: unknown = control().props.onValueChange;
+  const late: unknown = thumb().props.onRangeChange;
   if (typeof late !== 'function')
     throw new Error('Fixture must retain the previous native callback');
   await act(() => {
     active = false;
     notify?.();
-    late(40);
+    late({ nativeEvent: { position: 40 } });
   });
   expect(screen.queryByRole('adjustable')).toBeNull();
   expect(screen.getByText(answer)).toBeVisible();
   await act(() => {
     active = true;
     notify?.();
-    late(50);
+    late({ nativeEvent: { position: 50 } });
   });
   expect(control()).toHaveProp('accessibilityValue', {
     min: 10,
     max: 60,
     now: 10,
+    text: '10',
   });
   await view.unmount();
+
+  // Integer endpoints with a fractional step still announce the exact signed domain value.
+  const signed = ragConversationTask.validateResult(
+    proposal({ min: -1, max: 0, steps: 3 }),
+    input,
+  );
+  if (signed.status !== 'valid' || !signed.value.a2uiPresentation)
+    throw new Error('Expected accepted signed range');
+  const signedView = await renderLayout(signed.value.a2uiPresentation);
+  const fraction = -1 + 1 / 3;
+  await fireEvent(thumb(), 'rangeChange', {
+    nativeEvent: { position: fraction },
+  });
+  expect(control()).toHaveProp('accessibilityValue', {
+    min: -1,
+    max: 0,
+    now: fraction,
+    text: String(fraction),
+  });
+  await signedView.unmount();
 });
 
 const neutral = proposal();

@@ -1,5 +1,20 @@
 import Foundation
 
+/// Fixed non-data responses; neither a rejected tool name nor arguments are returned.
+enum LiveFaultAnswer: String, CaseIterable {
+    case toolNotOffered = "tool_not_offered"
+    case invalidArguments = "invalid_arguments"
+    case conflictingCallID = "conflicting_call_id"
+    case multipleCalls = "one_call_at_a_time"
+
+    /// The existing interrupted-answer ledger capacity, not a tool execution allowance.
+    static let maximumIDs = 64
+
+    var wire: String {
+        #"{"reason":"\#(rawValue)","status":"not_run"}"#
+    }
+}
+
 /// Typed native adapter for one response's several outputs. Tool results need a trusted
 /// proof source, which the app does not configure; the app only answers calls it did not run.
 @MainActor
@@ -68,9 +83,13 @@ final class LiveNativeResultBatch {
     private var terminal = false
 
     init?(owner: Owner, functions: [String], outputs: [Proof], continuation: String? = nil, answersOnly: Bool = false,
-          acknowledgesContinuation: @escaping () -> Void = {}, owns: @escaping (Owner) -> Bool)
+          acknowledgesContinuation: @escaping () -> Void = {}, extendedFaultAnswers: Bool = false, owns: @escaping (Owner) -> Bool)
     {
-        guard (1 ... 8).contains(outputs.count), functions == outputs.map(\.function),
+        let upper = extendedFaultAnswers ? LiveFaultAnswer.maximumIDs : 8
+        guard (1 ... upper).contains(outputs.count),
+              !extendedFaultAnswers || outputs.allSatisfy({ proof in
+                  proof.kind == .aggregate && LiveFaultAnswer.allCases.contains(where: { $0.wire == proof.text })
+              }), functions == outputs.map(\.function),
               [owner.call, owner.session, owner.delegation, owner.response].allSatisfy(RealtimeVoiceToolLease.validID),
               functions.allSatisfy(RealtimeVoiceToolLease.validID), Set(functions).count == functions.count,
               Set(outputs.map(ObjectIdentifier.init)).count == outputs.count,
@@ -172,13 +191,13 @@ final class LiveSerialReceipt {
 extension LiveResponsesAdmission {
     /// Sent for every call of a response that asked for several. It carries no record and
     /// lets the model ask again, one tool at a time, with each tool's usual checks.
-    static let notRun = #"{"reason":"one_call_at_a_time","status":"not_run"}"#
+    static let notRun = LiveFaultAnswer.multipleCalls.wire
 
     /// The service rejects a continuation while any call lacks an output, so answer them
     /// all in one ordered batch. The receipt then reopens the call for its next request.
     /// Without a continuation the answers only close calls of a question that was left.
     func queueAnswers(_ answers: [(request: Request, text: String)], continuation: String?, current: @escaping () -> Bool,
-                      send: (@MainActor (LiveNativeResultBatch) -> Bool)?) -> LiveNativeResultBatch?
+                      send: (@MainActor (LiveNativeResultBatch) -> Bool)?, extendedFaultAnswers: Bool = false) -> LiveNativeResultBatch?
     {
         guard let send, let serialV3, let first = answers.first?.request, Thread.isMainThread else { return nil }
         return MainActor.assumeIsolated {
@@ -196,7 +215,7 @@ extension LiveResponsesAdmission {
                                                         if continuation != nil {
                                                             serialV3.acknowledgeBatch(requests)
                                                         }
-                                                    }, owns: { _ in current() })
+                                                    }, extendedFaultAnswers: extendedFaultAnswers, owns: { _ in current() })
             else { return nil }
             guard send(batch) else { batch.retire(); return nil }
             return batch

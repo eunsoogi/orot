@@ -16,11 +16,10 @@ import {
   mealEditNames,
   mealEdits,
 } from '../testSupport/visitMealChanges';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const each = <T,>(changes: readonly T[]) =>
-  citationPathNames.flatMap(path =>
-    changes.map(change => [path, change] as const),
-  );
+  pairRows(citationPathNames, changes);
 
 /** What a press shows on every screen of the path. */
 async function pressedOn(

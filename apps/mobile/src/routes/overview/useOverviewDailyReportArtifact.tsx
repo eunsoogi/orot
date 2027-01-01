@@ -8,6 +8,7 @@ import {
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import type { OverviewDailyReportOwner } from './overviewDailyPublication';
 export type { OverviewDailyReportOwner } from './overviewDailyPublication';
+import { dailyRegenerationAdmission } from './dailyRegenerationAdmission';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import { useHeldDailyAnalysis } from './useHeldDailyAnalysis';
@@ -15,7 +16,6 @@ import { useOverviewDailyAnalysis } from './useOverviewDailyAnalysis';
 import { dailyRefusalRead } from './useDailyAnalysisPress';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
-  savedSummaryKey,
   shownToday,
   startOverviewDailyPresentation,
   type OverviewDailyReportState as State,
@@ -179,13 +179,13 @@ export function useOverviewDailyReportArtifact(
     canCreate,
     canAct,
     ask,
-    saved: savedSummaryKey(read),
+    read,
     refusalRead: dailyRefusalRead(
       read.status === 'saved' || read.status === 'unavailable'
         ? read
         : undefined,
       services.overviewDailyEligibility,
-      ownerValid,
+      canPresentAction,
     ),
     // Every card but a failed one shows why nothing starts.
     explained: read.status !== 'error' && read.status !== 'loading',
@@ -219,6 +219,11 @@ export function useOverviewDailyReportArtifact(
         disabled={!(canCreate || undecided)}
         blocked={
           canCreate ? undefined : overviewWidgetBlocked(store, session, canAct)
+        }
+        regeneration={
+          canCreate
+            ? (dailyRegenerationAdmission(store, session) ?? null)
+            : null
         }
         onCreate={canCreate ? create : hold}
         refused={refused}

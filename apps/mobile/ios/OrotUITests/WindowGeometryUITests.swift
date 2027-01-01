@@ -54,7 +54,7 @@ final class WindowGeometryUITests: OrotFailFastTestCase {
         NavigationWindowGeometryUITestConditions.assertGeometry(root)
         let rootRouteKey = root.routeKey
         let rootFrame = try NavigationGeometryUITestConditions.captureBoundary(
-            app, navigationID: "navigation-tab-overview", name: "ai-root-content-and-rail", testCase: self, requireCurrentNavigation: true,
+            app, navigationID: "navigation-tab-overview", testCase: self, requireCurrentNavigation: true,
         )
         let rootState = try NavigationGeometryUITestConditions.observedNavigationSide(app, testCase: self)
         let question = UITestConditions.element(app, "rag-conversation-input")
@@ -91,7 +91,7 @@ final class WindowGeometryUITests: OrotFailFastTestCase {
         XCTAssertTrue(sourceSection.isSelected)
         XCTAssertTrue(app.staticTexts["합성 저장 기록"].exists, app.debugDescription)
         let contextualFrame = try NavigationGeometryUITestConditions.captureBoundary(
-            app, navigationID: "navigation-back", name: "source-content-and-rail", testCase: self,
+            app, navigationID: "navigation-back", testCase: self,
         )
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
@@ -138,7 +138,7 @@ final class WindowGeometryUITests: OrotFailFastTestCase {
         let finalQuestion = try waitForGeometry(app, routeKey: rootRouteKey)
         NavigationWindowGeometryUITestConditions.assertGeometry(finalQuestion)
         let conversationFrame = try NavigationGeometryUITestConditions.captureBoundary(
-            app, navigationID: "navigation-tab-overview", name: "question-content-and-rail", testCase: self, requireCurrentNavigation: true,
+            app, navigationID: "navigation-tab-overview", testCase: self, requireCurrentNavigation: true,
         )
         NavigationGeometryUITestConditions.assertSameRailCenter(rootFrame, contextualFrames: [contextualFrame])
         try NavigationGeometryUITestConditions.assertReturnNavigation(app, root: rootFrame, rootState: rootState, returned: conversationFrame, citation: source, testCase: self)
@@ -150,7 +150,7 @@ final class WindowGeometryUITests: OrotFailFastTestCase {
         let returnedRoot = try waitForGeometry(app, routeKey: rootRouteKey, requiresAdaptiveLayout: false)
         NavigationWindowGeometryUITestConditions.assertGeometry(returnedRoot)
         let returnedRootFrame = try NavigationGeometryUITestConditions.captureBoundary(
-            app, navigationID: "navigation-tab-overview", name: "returned-ai-root-content-and-rail", testCase: self, requireCurrentNavigation: true,
+            app, navigationID: "navigation-tab-overview", testCase: self, requireCurrentNavigation: true,
         )
         try NavigationGeometryUITestConditions.assertReturnNavigation(app, root: rootFrame, rootState: rootState, returned: returnedRootFrame, citation: source, testCase: self)
     }

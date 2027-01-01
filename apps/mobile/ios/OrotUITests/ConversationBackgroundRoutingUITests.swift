@@ -81,10 +81,6 @@ final class ConversationBackgroundRoutingUITests: OrotFailFastTestCase {
             observation.name = "composer-\(phase)-accessibility"
             observation.lifetime = .keepAlways
             activity.add(observation)
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "composer-\(phase)-screen"
-            screenshot.lifetime = .keepAlways
-            activity.add(screenshot)
         }
     }
 }

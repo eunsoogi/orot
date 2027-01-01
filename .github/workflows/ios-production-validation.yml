@@ -37,7 +37,7 @@ jobs:
         run: |
           mkdir -p artifacts/production-defaults
           node scripts/ci/ios-production-defaults-receipt.mjs write artifacts/production-defaults/defaults-receipt.json
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-production-defaults-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/production-defaults/defaults-receipt.json
@@ -45,7 +45,7 @@ jobs:
           retention-days: 7
       - name: Preserve signing defaults setup diagnostics
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-production-defaults-logs-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-focus/*.log
@@ -76,7 +76,7 @@ jobs:
           defaults_artifact: ${{ needs.defaults.outputs.defaults_artifact }}
       - name: Preserve the production receipt independently of test results
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-production-receipt-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-focus/production-receipt.json
@@ -84,7 +84,7 @@ jobs:
           retention-days: 7
       - name: Preserve the first production failure and build diagnostics
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-production-build-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-focus/*.log

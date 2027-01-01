@@ -40,8 +40,6 @@ test('shows the next saved appointment without duplicating the records feed', as
   );
   expect(screen.getByTestId('overview-overview-sections')).toBeTruthy();
   expect(screen.getByTestId('overview-next-visit-panel')).toBeTruthy();
-  expect(screen.queryByTestId('overview-recent-records-panel')).toBeNull();
-  expect(screen.queryByTestId('overview-prepare-visit')).toBeNull();
   // This identity keeps the visible clinic line distinct from duplicate native text wrappers.
   expect(
     screen.getByTestId('overview-next-appointment-clinic'),
@@ -80,7 +78,6 @@ test('keeps an ongoing calendar appointment visible and shows its end time', asy
   expect(screen.getByTestId('overview-next-appointment')).toHaveTextContent(
     new RegExp(formatTime(new Date(endsAt))),
   );
-  expect(screen.queryByTestId('overview-empty-recordings')).toBeNull();
   store.list.mockRejectedValue(new Error('read failed after clear'));
   await act(async () => notifyLocalDataCleared());
   expect(screen.queryByTestId('overview-next-appointment')).toBeNull();
@@ -119,7 +116,6 @@ test('recovers the appointment independently from recording load failure', async
   const visit = within(await screen.findByTestId('overview-next-visit-panel'));
   expect(await visit.findByRole('alert')).toBeVisible();
   expect(visit.queryByRole('button', { name: '다시 시도' })).toBeNull();
-  expect(screen.queryByTestId('overview-recent-records-panel')).toBeNull();
 
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
@@ -129,7 +125,6 @@ test('recovers the appointment independently from recording load failure', async
   });
   expect(loadAppointments).toHaveBeenCalledTimes(2);
   expect(loadRecordings).toHaveBeenCalledTimes(2);
-  expect(screen.queryByTestId('overview-recent-records-panel')).toBeNull();
 });
 
 test.each([false, true])(

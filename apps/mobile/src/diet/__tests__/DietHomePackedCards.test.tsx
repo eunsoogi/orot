@@ -12,7 +12,6 @@ import {
 import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { DietHomeScreen } from '../testSupport/dietHomeScreen';
-import { startMealUndo } from '../dietUndo';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { withMealPhotoStamps } from '../stampedDietRepository';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
@@ -68,7 +67,7 @@ async function measureGrid(heights: readonly number[]) {
     });
 }
 
-test('packed cards still open, select, delete and undo in saved order', async () => {
+test('packed cards still open, select and keep saved order after a final deletion', async () => {
   await renderPacked();
   await measureGrid([500, 200, 150, 100]);
   expect(cells()[2]).toHaveStyle({ start: 408, top: 216 });
@@ -79,15 +78,17 @@ test('packed cards still open, select, delete and undo in saved order', async ()
 
   await act(async () => {
     await fixture.repository.deleteMeal(ids[1]!, '2026-12-07T10:00:00.000Z');
-    startMealUndo(fixture.session, fixture.repository, ids[1]!);
+    fixture.session.changed({
+      deletionNotice: {
+        date: fixture.session.getState().date,
+        selectionEnded: false,
+      },
+    });
   });
   await waitFor(() => expect(cardOrder()).toEqual([ids[0], ids[2], ids[3]]));
   await measureGrid([500, 150, 100]);
   expect(cells()[1]).toHaveStyle({ start: 408, top: 0 });
-  await fireEvent.press(screen.getByTestId('diet-undo'));
-  await waitFor(() => expect(cardOrder()).toEqual(ids));
-  await measureGrid([500, 200, 150, 100]);
-  expect(cells()[2]).toHaveStyle({ start: 408, top: 216 });
+  expect(await fixture.repository.readMeal(ids[1]!)).toBeNull();
 
   fixture.actions.push.mockClear();
   await fireEvent.press(screen.getByTestId('diet-export-select'));

@@ -19,13 +19,16 @@ import {
   fileReply,
   fileTurnModels,
 } from '../testSupport/selectedFileTurnModels';
+import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 
 const live = () => new AbortController().signal;
-const cases = (['pdf', 'txt'] as const).flatMap(file =>
-  fileTurnModels.map(model => [file, model] as const),
-);
+const cases = [
+  ...pairRows(['pdf', 'txt'] as const, fileTurnModels),
+  // Only this model receives the document itself.
+  ['pdf', 'cloud taking documents'] as const,
+];
 
 test.each(cases)(
   'a %s question and its answer are shown again after the app is reopened: %s',
@@ -107,10 +110,6 @@ test.each(fileTurnModels)(
       const { name } = syntheticFiles.pdf.receipt;
       expect(await storedRows(database)).toContain(name);
       await app.store.remove(app.session().id);
-      const handle = app.store.getSnapshot().deleted?.handle;
-      if (!handle) throw new Error('The saved conversation was not hidden.');
-      // The Undo window has passed.
-      await app.storage.finalizeHiddenSession(handle.id, handle.version!);
       const stored = await storedRows(database);
       for (const text of [question, claim, name])
         expect(stored).not.toContain(text);

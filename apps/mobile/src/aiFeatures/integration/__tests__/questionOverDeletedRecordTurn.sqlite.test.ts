@@ -3,6 +3,7 @@ import '../../../../test-support/mocks/deviceKeychain';
 import '../../../../test-support/mocks/viewAnswerDatabase';
 import { askAfter, restingOn } from '../testSupport/questionsInTurns';
 import { fileTurnModels } from '../testSupport/selectedFileTurnModels';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.mock('../../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (value: string) =>
@@ -18,15 +19,17 @@ afterEach(() => jest.restoreAllMocks());
 
 const bases = Object.keys(restingOn) as (keyof typeof restingOn)[];
 
-test.each(
-  fileTurnModels.flatMap(kind =>
+test.each([
+  ...pairRows(
+    fileTurnModels,
     bases.flatMap(basis =>
       (['nothing', 'stop', 'finish'] as const).map(
-        change => [kind, basis, change] as const,
+        change => [basis, change] as const,
       ),
     ),
-  ),
-)(
+  ).map(([kind, row]) => [kind, ...row] as const),
+  ['on-device', 'an answer built on a document', 'stop'] as const,
+])(
   'the requests to a model (%s) and a question over %s, deletion: %s',
   async (kind, basis, change) => {
     const { requests, ...seen } = await askAfter(kind, basis, change);
