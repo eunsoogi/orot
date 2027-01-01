@@ -157,6 +157,8 @@ export function useDietJobAccess(
         if (!admitted || interruptions.current === before) return finish();
       }
     },
+    /** Checks only the existing visit ownership, independent of the app phase. */
+    isOwned: (owned: Owned = always) => !disposed.current && !visitEnded(owned),
     /** Resolves true when the screen can act again, false when the visit ended. */
     ready: (signal: AbortSignal, owned: Owned = always) =>
       admit(signal, canAct, owned),

@@ -10,6 +10,7 @@ import { optionalNativeModule } from '../native/requireNativeModule';
  */
 export type MealPhotoImportFailure =
   | 'unsupported'
+  | 'read_failed'
   | 'too_large'
   | 'protection_unavailable'
   | 'storage_full'
@@ -26,7 +27,12 @@ export type MealPhotoImportResult =
       readonly capturedLocalDateTime: string | null;
       readonly capturedOffsetMinutes: number | null;
     }
-  | { readonly status: 'failed'; readonly reason: MealPhotoImportFailure };
+  | {
+      readonly status: 'failed';
+      readonly reason: MealPhotoImportFailure;
+      readonly retryId?: string;
+      readonly position?: number;
+    };
 
 export type CameraStatus =
   'unavailable' | 'notDetermined' | 'authorized' | 'denied' | 'restricted';
@@ -106,6 +112,9 @@ export interface MealPhotoNative {
   cameraStatus(): Promise<CameraStatus>;
   requestCameraAccess(): Promise<boolean>;
   pickPhotos(): Promise<MealPhotoImportResult[]>;
+  /** Opaque, live picker handles; never stored or resolved through PhotoKit. */
+  retryPickedPhotos?(ids: readonly string[]): Promise<MealPhotoImportResult[]>;
+  releasePickedPhotos?(ids: readonly string[]): Promise<void>;
   capturePhoto(): Promise<MealPhotoImportResult[]>;
   photoFiles(ids: readonly string[]): Promise<Record<string, MealPhotoFiles>>;
   /** On-device comparison of protected clean display copies; never opens Photos or uploads. */

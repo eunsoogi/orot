@@ -4,15 +4,13 @@ import Photos
 import React
 import UIKit
 
-/// Bridge for meal photos: system picker, in-app camera, and the protected photo files.
-///
-/// JavaScript receives photo ids, content hashes, sizes, and capture-time fields, plus
-/// file URLs only for displaying stored copies. It never receives originals or metadata.
+/// System picker, camera and protected photo files; the bridge never receives originals or metadata.
 @objc(MealPhotoModule)
 public final class MealPhotoModule: RCTEventEmitter {
     let store = MealPhotoFileStore()
     let cardStamps = MealPhotoCardBatch()
     private let capture = MealPhotoCapture()
+    private let albumRetries = MealAlbumRetrySelection()
     let work = DispatchQueue(label: "orot.meal-photo", qos: .userInitiated)
     let previewQueue = DispatchQueue(label: "orot.meal-photo.preview", qos: .userInitiated, attributes: .concurrent)
     private let visualSimilarityQueue = DispatchQueue(label: "orot.meal-photo.visual-similarity", qos: .utility)
@@ -57,7 +55,7 @@ public final class MealPhotoModule: RCTEventEmitter {
     @objc(pickPhotos:rejecter:)
     public func pickPhotos(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         present(reject: reject) { [weak self] capture, presenter in
-            capture.pickPhotos(from: presenter, completion: Self.importCompletion(owner: self, resolve: resolve))
+            capture.pickPhotos(from: presenter, completion: Self.importCompletion(owner: self, retainFailures: true, resolve: resolve))
         }
     }
 
@@ -161,14 +159,15 @@ public final class MealPhotoModule: RCTEventEmitter {
     }
 
     /// Teardown cancels the request without importing bytes into a retired bridge's store.
-    private static func importCompletion(owner: MealPhotoModule?, resolve: @escaping RCTPromiseResolveBlock) -> MealPhotoCapture.Completion {
+    private static func importCompletion(owner: MealPhotoModule?, retainFailures: Bool = false, resolve: @escaping RCTPromiseResolveBlock) -> MealPhotoCapture.Completion {
         { [weak owner] originals in
             guard let owner else {
                 resolve([Any]())
                 return
             }
             let originals = originals ?? []
-            MealPhotoImporter(store: owner.store).importEach(
+            let importer = MealPhotoImporter(store: owner.store)
+            importer.importEach(
                 originals,
                 on: owner.work,
                 isCurrent: { [weak owner] in owner != nil },
@@ -176,8 +175,45 @@ public final class MealPhotoModule: RCTEventEmitter {
                     guard originals.count > 1 else { return }
                     owner?.sendEvent(withName: "MealPhotoImportProgress", body: ["done": done, "total": originals.count])
                 },
-                completion: { resolve($0) },
+                completion: { [weak owner] results in
+                    guard let owner else {
+                        importer.discard(results)
+                        return resolve([Any]())
+                    }
+                    resolve(retainFailures ? owner.albumRetries.retainFailures(results, originals: originals) : results)
+                },
             )
+        }
+    }
+
+    @objc(retryPickedPhotos:resolver:rejecter:)
+    public func retryPickedPhotos(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
+        work.async { [weak self] in
+            guard let self, let batch = albumRetries.begin(ids) else { resolve([Any]()); return }
+            let importer = MealPhotoImporter(store: store)
+            importer.importEach(
+                batch.map(\.loader), on: work,
+                isCurrent: { [weak self] in self?.albumRetries.current(batch) == true },
+                onProgress: { [weak self] done in
+                    guard batch.count > 1 else { return }
+                    self?.sendEvent(withName: "MealPhotoImportProgress", body: ["done": done, "total": batch.count])
+                },
+                completion: { [weak self] results in
+                    guard let self else {
+                        importer.discard(results)
+                        return resolve([Any]())
+                    }
+                    resolve(albumRetries.finish(batch, results: results))
+                },
+            )
+        }
+    }
+
+    @objc(releasePickedPhotos:resolver:rejecter:)
+    public func releasePickedPhotos(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
+        work.async { [weak self] in
+            self?.albumRetries.release(ids)
+            resolve(NSNull())
         }
     }
 
