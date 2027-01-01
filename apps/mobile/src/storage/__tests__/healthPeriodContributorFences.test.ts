@@ -195,6 +195,7 @@ test('an existing logical marker refuses the earlier period and saves an answer 
       },
       revision,
       deletionGeneration: current.deletionGeneration,
+      mutationGeneration: current.mutationGeneration,
     };
     await expect(
       assertHealthPeriodCurrent(f.database, fresh),

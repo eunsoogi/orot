@@ -77,6 +77,7 @@ test('legacy research with an unidentifiable deleted contributor is quarantined 
     const freshSources = input.inputSources.map(source => ({
       ...source,
       deletionGeneration: current.deletionGeneration,
+      mutationGeneration: current.mutationGeneration,
     }));
     const ids = await reopened.append(
       [{ ...input, inputSources: freshSources }],
