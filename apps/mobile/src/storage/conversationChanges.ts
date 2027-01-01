@@ -58,16 +58,16 @@ export async function applyConversationChanges(
   await requireTables(database);
   await expireConversationChanges(database);
   const asked = asksToRemember(source.question);
-  const changes = (
-    asked
-      ? withAskedStatement(source.question, proposed)
-      : withAskedKind(source.question, proposed)
-  ).slice(0, maxConversationChanges);
+  const candidates = asked
+    ? withAskedStatement(source.question, proposed)
+    : withAskedKind(source.question, proposed);
+  const changes = candidates.slice(0, maxConversationChanges);
   if (!changes.length) return [];
   const first = await nextPosition(database, source.requestId);
   // One answer is stored once; calls add each tool result in turn.
   if (first && !source.call) return [];
-  const verified = verifiedStatementFacts(source.question, changes, asked);
+  // Prove the complete split before applying the write limit.
+  const verified = verifiedStatementFacts(source.question, candidates, asked);
   const results: ConversationChangeResult[] = [];
   const removed: string[] = [];
   const kinds = new Set<string>();

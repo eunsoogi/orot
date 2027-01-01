@@ -21,7 +21,9 @@ type Task = TaskResponderContract<GroundedRagAnswer>;
 // Saved work replays the exact text it was sent with, so this has its own
 // identity on top of whichever task it extends.
 const earlierSuffix = '-changes';
-const suffix = '-changes-v2';
+const boundedSuffix = '-changes-v2';
+const suffix = '-changes-v3';
+const endings = [suffix, boundedSuffix, earlierSuffix] as const;
 const field = 'changes';
 // Fields of earlier versions that kept one narrow kind of statement.
 const replaced = [
@@ -39,12 +41,6 @@ const earlierGuidance =
 
 export const changesGuidance =
   "In changes, keep lasting user facts without asking, one per entry (health, family history, preferences, habits, plans). Change or forget changed facts and named requests. For an unclear reference or several matches, ask which in the reply and leave changes empty. When they name it, apply their earlier statement. To remember on request, use their own earlier words or ask. Skip facts in records, questions, guesses, secrets and others' words. Keep friends' facts only on request. The app reports results; never claim them.";
-
-const changesSchema: JsonObject = {
-  type: 'array',
-  maxItems: maxConversationChanges,
-  items: changeFields,
-};
 
 /** Only what the person wrote or said themselves can lead to a change. */
 export function takesChanges(options: RagConversationRunOptions) {
@@ -77,11 +73,16 @@ function proposal(
   );
 }
 
-export function withConversationChanges(task: Task, legacy = false): Task {
+export function withConversationChanges(
+  task: Task,
+  ending: (typeof endings)[number] = suffix,
+): Task {
+  const bounded = ending !== suffix;
+  const guidance = ending === earlierSuffix ? earlierGuidance : changesGuidance;
   return {
     ...task,
-    taskVersion: task.taskVersion + (legacy ? earlierSuffix : suffix),
-    systemPrompt: `${task.systemPrompt} ${legacy ? earlierGuidance : changesGuidance}`,
+    taskVersion: task.taskVersion + ending,
+    systemPrompt: `${task.systemPrompt} ${guidance}`,
     createResultSchema(input, jsonPrompt) {
       const schema =
         task.createResultSchema?.(input, jsonPrompt) ?? task.resultSchema;
@@ -94,7 +95,12 @@ export function withConversationChanges(task: Task, legacy = false): Task {
               ([name]) => !replaced.includes(name),
             ),
           ),
-          [field]: changesSchema,
+          [field]: {
+            type: 'array',
+            // New answers are accepted before the stored-change limit applies.
+            ...(bounded && { maxItems: maxConversationChanges }),
+            items: changeFields,
+          },
         },
       } as JsonObject;
     },
@@ -114,9 +120,10 @@ export function withConversationChanges(task: Task, legacy = false): Task {
       )
         return validated;
       // A malformed entry never makes a good answer invalid.
-      const changes = proposed
-        .slice(0, maxConversationChanges)
-        .flatMap(entry => proposal(entry, input) ?? []);
+      const entries = bounded
+        ? proposed.slice(0, maxConversationChanges)
+        : proposed;
+      const changes = entries.flatMap(entry => proposal(entry, input) ?? []);
       return changes.length
         ? { ...validated, value: { ...validated.value, changes } }
         : validated;
@@ -126,7 +133,7 @@ export function withConversationChanges(task: Task, legacy = false): Task {
 
 /** The version under this text, or undefined for a task sent without it. */
 export function versionUnderChanges(version: string) {
-  const ending = [suffix, earlierSuffix].find(value => version.endsWith(value));
+  const ending = endings.find(value => version.endsWith(value));
   return ending && version.slice(0, -ending.length);
 }
 
@@ -134,7 +141,8 @@ export function restoreUnderChanges(
   version: string,
   restore: (version: string) => Task | undefined,
 ): Task | undefined {
-  const under = versionUnderChanges(version);
-  const task = under === undefined ? undefined : restore(under);
-  return task && withConversationChanges(task, version.endsWith(earlierSuffix));
+  const ending = endings.find(value => version.endsWith(value));
+  if (!ending) return undefined;
+  const task = restore(version.slice(0, -ending.length));
+  return task && withConversationChanges(task, ending);
 }
