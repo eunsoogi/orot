@@ -106,8 +106,6 @@ jobs:
           LANE: ${{ inputs.lane }}
           INPUTS: ${{ hashFiles('package.json', 'apps/*/package.json', 'packages/*/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc', '.nvmrc', 'vendor/patches/**', 'apps/mobile/jest.config.js', 'apps/mobile/babel.config.js', 'scripts/jest/fast-transformer.cjs', 'scripts/jest/test-map-*.cjs') }}
         run: |
-          printf 'OROT_JEST_CACHE_DIR=%s/orot-main-map-cache\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          printf 'OROT_JEST_MAP_CACHE_DIR=%s/orot-main-map-cache/linemaps\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'key=jest-main-map-v1-%s-%s-node-%s-pnpm-%s-%s-%s\n' "$RUNNER_OS" "$RUNNER_ARCH" "$(node -p process.versions.node)" "$(pnpm --version)" "$INPUTS" "$LANE" >> "$GITHUB_OUTPUT"
 
       - name: Restore the main test-map cache
@@ -120,6 +118,12 @@ jobs:
             ${{ runner.temp }}/orot-main-map-cache/jest-transform-cache-*
             ${{ runner.temp }}/orot-main-map-cache/linemaps/
           key: ${{ steps.main_map_cache.outputs.key }}
+
+      - name: Enable the main test-map cache
+        if: ${{ steps.main_map_cache.outputs.key != '' && (steps.restore_main_map.outputs.cache-hit == 'true' || inputs.main_map_cache_save) }}
+        run: |
+          printf 'OROT_JEST_CACHE_DIR=%s/orot-main-map-cache\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'OROT_JEST_MAP_CACHE_DIR=%s/orot-main-map-cache/linemaps\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
 
       - name: Run unit and component tests
         env:
