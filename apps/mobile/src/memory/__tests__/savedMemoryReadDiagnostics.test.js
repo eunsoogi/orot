@@ -2,24 +2,12 @@ import '../../../test-support/mocks/ownedMemoryDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import { observeSavedMemoryRead } from '../savedMemoryReadDiagnostics';
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { transformSync } from '@babel/core';
+import { transformLocalEntryPoint } from '../../../test-support/loadLocalEntryPoint';
 
 // Jest's RN preset leaves lazy imports to Metro. Transform just this real module
 // for the test runtime, retaining its asynchronous import/observer boundaries.
 const filename = require.resolve('../savedLocalMemories');
-const transformed = transformSync(readFileSync(filename, 'utf8'), {
-  filename,
-  babelrc: false,
-  configFile: false,
-  presets: ['module:@react-native/babel-preset'],
-  plugins: [
-    require.resolve('@babel/plugin-transform-dynamic-import', {
-      paths: [require.resolve('@babel/preset-env')],
-    }),
-  ],
-});
 const loaded = { exports: {} };
 const dependencies = {
   '../i18n': () => require('../../i18n'),
@@ -40,7 +28,7 @@ const dependencies = {
     readyAgentMemorySchemaFor: async () => {},
   }),
 };
-runInNewContext(transformed.code, {
+runInNewContext(transformLocalEntryPoint(filename), {
   module: loaded,
   exports: loaded.exports,
   require: name => dependencies[name]?.() ?? require(name),

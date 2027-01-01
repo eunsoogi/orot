@@ -1,10 +1,12 @@
 packages:
   - apps/mobile
   - packages/*
+  - scripts/jest
 
 nodeLinker: isolated
 
 allowBuilds:
+  '@parcel/watcher@2.6.0': false
   dtrace-provider: false
 
 patchedDependencies:

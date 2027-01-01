@@ -33,6 +33,8 @@ module.exports = {
     path.resolve(__dirname, 'test-support/mealRecordSharingMock.js'),
   ],
   transform: {
+    // Override the RN preset's exact inherited key as well as covering JSX.
+    '^.+\\.(js|ts|tsx)$': fastTransformer,
     '^.+\\.[jt]sx?$': fastTransformer,
     '[/\\\\]scripts[/\\\\]nutrition-reference[/\\\\]database\\.mjs$':
       fastTransformer,
