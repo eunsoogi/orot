@@ -14,8 +14,15 @@ function resolveJestBabelOwner(mobileRoot) {
   return {
     mobileRequire,
     configRequire,
-    transformRequire: createRequire(path.join(__dirname, 'package.json')),
+    transformRequire: mobileRequire,
   };
 }
 
-module.exports = { resolveJestBabelOwner };
+/** Resolve the same compiler that React Native's default Metro config actually owns. */
+function resolveMetroBabelOwner(mobileRoot) {
+  const mobileRequire = createRequire(path.join(mobileRoot, 'package.json'));
+  const { transformer } = mobileRequire('./metro.config.js');
+  return createRequire(transformer.babelTransformerPath);
+}
+
+module.exports = { resolveJestBabelOwner, resolveMetroBabelOwner };

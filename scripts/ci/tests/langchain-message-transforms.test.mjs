@@ -4,10 +4,11 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import babelOwners from '../../jest/jest-babel-owner.cjs';
 
 const appRoot = resolve('apps/mobile');
 const appRequire = createRequire(resolve(appRoot, 'package.json'));
-const { transformSync } = appRequire('@babel/core');
+const { transformSync } = babelOwners.resolveMetroBabelOwner(appRoot)('@babel/core');
 const coreRoot = dirname(appRequire.resolve('@langchain/core/package.json'));
 const configFile = resolve(appRoot, 'babel.config.js');
 

@@ -45,9 +45,9 @@
     "fts5": true
   },
   "devDependencies": {
-    "@babel/core": "^8.1.9",
-    "@babel/preset-env": "^8.1.5",
-    "@babel/runtime": "^8.1.8",
+    "@babel/core": "^7.29.21",
+    "@babel/preset-env": "^7.29.20",
+    "@babel/runtime": "^7.29.20",
     "@react-native-community/cli": "20.2.0",
     "@react-native-community/cli-platform-ios": "20.2.0",
     "@react-native/babel-preset": "0.87.1",

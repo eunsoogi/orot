@@ -14,8 +14,6 @@ test('the chart library positions irregular instants and resolves narrow labels'
       const result = babel.transformSync(fs.readFileSync(filename, 'utf8'), {
         filename, babelrc: false, configFile: false,
         presets: [[require.resolve('@babel/preset-env'), { targets: { node: 'current' } }]],
-        // Babel 8 requires an explicit CommonJS module transform for this Node loader.
-        plugins: [require.resolve('@babel/plugin-transform-modules-commonjs', { paths: [require.resolve('@babel/preset-env')] })],
       });
       module._compile(result.code, filename);
     };

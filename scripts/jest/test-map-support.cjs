@@ -207,7 +207,7 @@ function computeSupportVersion() {
 function computeTransformerVersion(repoRoot = REPO_ROOT) {
   const transformerPath = path.join(repoRoot, 'scripts/jest/fast-transformer.cjs');
   const babelOwnerPath = path.join(repoRoot, 'scripts/jest/jest-babel-owner.cjs');
-  const babelManifestPath = path.join(repoRoot, 'scripts/jest/package.json');
+  const babelManifestPath = path.join(repoRoot, 'apps/mobile/package.json');
   return crypto
     .createHash('sha256')
     .update(fs.readFileSync(transformerPath, 'utf8'))

@@ -9,10 +9,9 @@ export function transformLocalEntryPoint(filename: string): string {
   } = require('../../../scripts/jest/jest-babel-owner.cjs');
   const { transformRequire } = resolveJestBabelOwner(resolve(__dirname, '..'));
   const { transformSync } = transformRequire('@babel/core');
-  // The dedicated test-only package declares the matching official Babel 7 plugin
-  // for the RN preset. The app-wide Babel 8 dependency remains independent.
   const dynamicImport = transformRequire.resolve(
-    '@babel/plugin-transform-dynamic-import-rn',
+    '@babel/plugin-transform-dynamic-import',
+    { paths: [transformRequire.resolve('@babel/preset-env')] },
   );
   const transformed = transformSync(readFileSync(filename, 'utf8'), {
     filename,

@@ -1,7 +1,6 @@
 packages:
   - apps/mobile
   - packages/*
-  - scripts/jest
 
 nodeLinker: isolated
 
