@@ -153,6 +153,7 @@ test('conservative old-policy quarantine preserves originals and permits a new i
           ...source,
           revision,
           deletionGeneration: report.deletionGeneration,
+          mutationGeneration: report.mutationGeneration,
           reference: {
             ...source.reference,
             sourceRevision: revision,
