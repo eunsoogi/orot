@@ -148,7 +148,7 @@ export function conversationAuthoredMemoryAction(input: {
       const guard = observeAnswerMemoryProviderOwner(terminal.owner, signal);
       let keep = false;
       try {
-        if (!(await guard.recheck())) return false;
+        if (!(await guard.recheckBeforeConfirmation())) return false;
         const standingApproval = await (standing ?? automatic)?.(
           parsed.statement,
           signal,

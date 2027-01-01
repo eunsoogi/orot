@@ -3,6 +3,7 @@ import type { RagConversationObserver } from './conversationObserver';
 import type { ContinuousConversationStore } from './conversationSelectionReady';
 import type { ConversationSessionOptions } from './conversationSessionTypes';
 import type { WarmConversationSelectionProof } from './conversationWarmAdmission';
+import { waitForConversationConfirmation } from './waitForConversationConfirmation';
 
 type Model = Pick<
   NonNullable<RagConversationObserver['expectedConversationModel']>,
@@ -33,6 +34,7 @@ export type TemplateSelectionProof = WarmConversationSelectionProof & {
   sameChoice(): boolean;
 };
 export interface ConversationTemplateOwner extends Model, ProposalOwner {
+  waitForConfirmation?(signal: AbortSignal): Promise<boolean>;
   /** The internal router only, wherever the app is; memory and other foreground actions may not
    * borrow it. Leaving the app does not end a sent question, but losing protected data does. */
   readonly routing?: ProposalOwner;
@@ -149,6 +151,20 @@ export function captureConversationTemplateOwner(
   return {
     ...model,
     ...scope(current),
+    waitForConfirmation: checkSignal =>
+      waitForConversationConfirmation(
+        checkSignal,
+        router.sameOwner,
+        current,
+        check => {
+          const stopStore = store.subscribe?.(check);
+          const stopNative = execution.subscribe(check);
+          return () => {
+            stopStore?.();
+            stopNative();
+          };
+        },
+      ),
     routing: router.scope(router.sameOwner, true),
   };
 }

@@ -209,7 +209,7 @@ export function useOverviewVisitQuestionsArtifact(
           : overviewWidgetBlocked(store, session, access.canActForCurrentRender)
       }
       actionBusy={pending || held}
-      generationFailed={failed}
+      generationFailed={failed || Boolean(failure)}
       generationFailure={failure}
       generationNoEvidence={noEvidence}
       generationNoSupportedTopic={noSupportedTopic}

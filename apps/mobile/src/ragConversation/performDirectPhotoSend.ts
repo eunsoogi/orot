@@ -56,11 +56,10 @@ export async function performDirectPhotoSend(input: {
   let transfer: ReturnType<typeof owner.accept>;
   let lease: Awaited<ReturnType<typeof openAcceptedPhotoExecution>>;
   let stopWaiting: (() => void) | undefined;
-  /** The composer cannot take a failure while the app is away or locked, so the
-   * whole message returns with the text of that failure. */
+  /** The draft owner can return a failed send after the composer unmounts. */
   const failed = (message?: string, keepsPhotos = true) => {
-    if ((appLeft() || store.directPhotoDrafts.paused()) && action.fail(message))
-      return;
+    const paused = appLeft() || store.directPhotoDrafts.paused();
+    if ((paused || (keepsPhotos && !visible())) && action.fail(message)) return;
     setState({ ...(keepsPhotos && { images }), ...(message && { message }) });
   };
   let frame: DirectPhotoPresentation | undefined;
@@ -100,7 +99,7 @@ export async function performDirectPhotoSend(input: {
     const delivery =
       authorization && conversationPhotoDelivery(authorization.selected);
     if (!authorization || delivery?.status !== 'supported') {
-      refuse(
+      failed(
         delivery?.status === 'unavailable'
           ? unavailable
           : t('ragConversation.photo.imageUnsupported'),
@@ -115,13 +114,12 @@ export async function performDirectPhotoSend(input: {
     if (!authorization.current() || !delivery.current()) return withdraw();
     if (!ownsPrompt()) return halt();
     if (!grant || !grant.current()) {
-      refuse(t('ragConversation.photo.imageSettingsRequired'));
+      failed(t('ragConversation.photo.imageSettingsRequired'));
       return;
     }
     const authorized = () =>
       authorization.current() && grant.current() && delivery.current();
     const requestOwner = () => retain.current() && authorized();
-    // No notification has to come first: the reason is read where it ends.
     const end = () => (authorized() ? halt() : withdraw());
     const admitted = () =>
       !signal.aborted &&

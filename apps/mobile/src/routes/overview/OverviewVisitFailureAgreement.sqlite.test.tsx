@@ -183,3 +183,30 @@ test.each([
     expect(screen.getByText(previousQuestion)).toBeVisible();
   },
 );
+
+test.each([
+  ['provider_internal', getRagConversationFailureCopy('provider_internal')],
+  ['cancelled', t('ragConversation.progressInterrupted')],
+] as const)(
+  'the card preserves the %s reason across a remount',
+  async (kind, text) => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    scene.f.prepare.mockImplementationOnce(async () => {
+      await promise;
+      return { status: 'failure', kind };
+    });
+    try {
+      await fireEvent.press(screen.getByTestId(create));
+      await waitFor(() => expect(scene.f.prepare).toHaveBeenCalledTimes(1));
+      await scene.remountAfter(async () => {
+        await act(async () => resolve());
+      });
+      await waitFor(() =>
+        expect(scene.shown()).toEqual({ card: text, bubble: text }),
+      );
+      expect(screen.getByText(previousQuestion)).toBeVisible();
+    } finally {
+      resolve();
+    }
+  },
+);

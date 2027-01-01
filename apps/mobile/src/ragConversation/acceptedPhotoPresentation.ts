@@ -40,13 +40,18 @@ function createAcceptedPhotoPresentation() {
     // Remember only the exact started unleased request identity, so that a data
     // clear can end it. It never owns a sending row or pixels outside its scene.
     observeUnleased(token: AbortController, sessionId: number) {
-      unleased = { token, sessionId };
-      notify();
-      return () => {
+      const close = () => {
+        token.signal.removeEventListener('abort', close);
         if (unleased?.token !== token) return;
         unleased = null;
         notify();
       };
+      if (!token.signal.aborted) {
+        unleased = { token, sessionId };
+        token.signal.addEventListener('abort', close, { once: true });
+        notify();
+      }
+      return close;
     },
     /** The conversation whose photo message is under way, with a lease or not. */
     getRunning: () => entry?.photo.sessionId ?? unleased?.sessionId ?? null,
@@ -73,10 +78,14 @@ function createAcceptedPhotoPresentation() {
       };
     },
     stop(sessionId: number) {
-      if (entry?.photo.sessionId !== sessionId) return false;
-      const { token } = entry;
+      const token =
+        entry?.photo.sessionId === sessionId
+          ? entry.token
+          : unleased?.sessionId === sessionId
+            ? unleased.token
+            : undefined;
+      if (!token) return false;
       token.abort();
-      retire(token);
       return true;
     },
     stopAll() {

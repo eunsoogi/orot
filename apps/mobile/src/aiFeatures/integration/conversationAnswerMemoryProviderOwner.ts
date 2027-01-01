@@ -110,6 +110,12 @@ export function observeAnswerMemoryProviderOwner(
     isCurrent,
     ownerOnly,
     recheck,
+    async recheckBeforeConfirmation() {
+      const ready = await ask(
+        () => owner.waitForConfirmation?.(signal) ?? Promise.resolve(true),
+      );
+      return ready && recheck();
+    },
     recheckOwner,
     ask,
     setHolding,

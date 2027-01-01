@@ -9,6 +9,7 @@ import {
   visitOutcomeCopy,
 } from './overviewVisitFailure';
 import { startOverviewVisitQuestions } from './startOverviewVisitQuestions';
+import { useRetainedVisitFailure } from './useRetainedVisitFailure';
 import type { OverviewVisitSettlementOwner } from './overviewVisitSettlement';
 
 type Owner = OverviewVisitQuestionsOwner;
@@ -63,7 +64,11 @@ export function useOverviewVisitAction({
     appointment: Appointment;
     scope: TerminalScope;
   }>();
-  const [failure, setFailure] = useState<string>();
+  const { failure, setFailure } = useRetainedVisitFailure(
+    store,
+    appointment,
+    session?.id,
+  );
   const fail = (
     cause?: string,
     owner = session && captureOverviewVisitFailure(store, session.id),

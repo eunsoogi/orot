@@ -24,6 +24,7 @@ export const photoModels = ['chatgpt', 'anthropic-api', 'gemini-api'] as const;
 export type PhotoSendStage =
   | 'consent check'
   | 'permission request'
+  | 'final protection'
   | 'transfer'
   | 'answer check'
   | 'saving'
@@ -59,6 +60,8 @@ export async function photoMessageDeparture({
   let readable = true;
   let locked = false;
   let requests = 0;
+  let opening = false;
+  let preflightChecks = 0;
   const wire: NonNullable<Parameters<typeof photoTransport>[1]> = {};
   let writesWhileLocked = 0;
   let held = false;
@@ -72,10 +75,13 @@ export async function photoMessageDeparture({
   jest.mocked(conversationExecutionNative).mockReturnValue({
     ...native,
     protectedDataAvailable: async () => {
+      if (opening && !requests && ++preflightChecks === (permission ? 2 : 1))
+        await holdAt('final protection');
       if (requests) await holdAt('answer check');
       return readable;
     },
     async begin(id) {
+      opening = true;
       if (permission) leases.add(id);
       await holdAt('permission request');
       return permission;

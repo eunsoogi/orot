@@ -34,7 +34,7 @@ function Scene(props: OverviewVisitQuestionsOwner) {
  * the same conversation. Synthetic data; no model is called. */
 export async function visitFailureScene() {
   const f = await fixture();
-  const view = await render(<Scene {...f.props} />);
+  let view = await render(<Scene {...f.props} />);
   return {
     f,
     async press() {
@@ -45,6 +45,11 @@ export async function visitFailureScene() {
       await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     },
     shown: shownVisitFailure,
+    async remountAfter(whileAway: () => Promise<void>) {
+      await view.unmount();
+      await whileAway();
+      view = await render(<Scene {...f.props} />);
+    },
     async close() {
       await view.unmount();
       f.close();

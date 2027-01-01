@@ -33,11 +33,11 @@ export function useConversationDirectPhoto(
   owner.current = isEntryCurrent;
   const { id: sessionId } = session;
   const accepted = acceptedPhotoPresentation(store.directPhotoDrafts);
-  const outgoing = useSyncExternalStore(
+  const runningSession = useSyncExternalStore(
     accepted.subscribe,
-    accepted.getSnapshot,
+    accepted.getRunning,
   );
-  const acceptedHere = outgoing?.sessionId === sessionId;
+  const acceptedHere = runningSession === sessionId;
   const interruption = useSyncExternalStore(
     accepted.subscribe,
     accepted.getInterruption,
@@ -83,6 +83,7 @@ export function useConversationDirectPhoto(
     const live = snapshot.sessions.find(item => item.id === sessionId);
     return (
       !accepted.getSnapshot() &&
+      (running || accepted.getRunning() === null) &&
       (running ||
         (visible.current &&
           !paused.current &&

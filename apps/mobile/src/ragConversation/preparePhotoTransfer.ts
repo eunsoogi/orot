@@ -19,23 +19,24 @@ export async function preparePhotoTransfer({
   readonly opened: (lease: Lease) => void;
 }): Promise<boolean> {
   const { adapter, signal } = execution;
-  let lease: Lease;
   for (;;) {
-    lease = await openAcceptedPhotoExecution(execution);
-    if (!appLeft() || !adapter?.bridgeAvailable) break;
+    const lease = await openAcceptedPhotoExecution(execution);
+    if (!appLeft() || !adapter?.bridgeAvailable) {
+      opened(lease);
+      if (!single || !adapter?.bridgeAvailable) return true;
+      const safe = lease
+        ? await lease.recheck()
+        : await adapter.protectedDataAvailable().catch(() => false);
+      if (!safe || signal.aborted) return false;
+      if (!appLeft())
+        return (
+          AppState.currentState === 'active' &&
+          (adapter.currentPhase?.() ?? 'active') === 'active'
+        );
+    }
+    // An app transition during either proof restarts admission on return.
     lease?.close();
     await untilFront();
     if (signal.aborted) return false;
   }
-  opened(lease);
-  if (!single || !adapter?.bridgeAvailable) return true;
-  // If a single photo acquired a lease, require fresh native protection proof.
-  const safe = lease
-    ? await lease.recheck()
-    : await adapter.protectedDataAvailable().catch(() => false);
-  return (
-    safe === true &&
-    AppState.currentState === 'active' &&
-    (adapter.currentPhase?.() ?? 'active') === 'active'
-  );
 }
