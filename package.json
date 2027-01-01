@@ -25,6 +25,6 @@
     "eslint": "8.57.1",
     "prettier": "3.10.3",
     "prettier-plugin-properties": "0.4.0",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }
