@@ -3,6 +3,10 @@ import {
   type LanguageModelRequest,
 } from '@orot/model-runtime';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
+import type { RagConversationOutcome } from '../../../ragConversation/outcome';
+import type { SqlDatabase } from '@orot/storage';
+import { hasPossibilityCreationSeal } from '../../../conversationTools/possibilityOriginalReceipt';
+import { publicSearchNotice } from '../defaultPublicSearch';
 
 export const possibilityTextResult = (text: string) =>
   providerSuccess({
@@ -56,4 +60,52 @@ export function mockGroundedPossibilityGeneration(generate: jest.Mock) {
         }),
       );
     });
+}
+
+/** The reviewed memory and note saved from conversation remain the exact cited sources. */
+export function assertGroundedPossibilityReply(
+  result: RagConversationOutcome,
+  question: string,
+  records: readonly unknown[],
+  unknownSearch: boolean,
+) {
+  expect(result).toMatchObject({
+    status: 'answer',
+    citations: records.map(() =>
+      expect.objectContaining({ sourceKind: 'reviewed_memory' }),
+    ),
+  });
+  if (unknownSearch) {
+    if (result.status !== 'answer') throw new Error(result.status);
+    expect(hasPossibilityCreationSeal(result, question)).toBe(true);
+    expect(result.answer.split(publicSearchNotice('unavailable'))).toHaveLength(
+      2,
+    );
+  }
+}
+
+export function assertClarificationWithoutPossibilityReport(
+  result: RagConversationOutcome,
+  question: string,
+  stored: unknown,
+) {
+  expect(result).toMatchObject({
+    status: 'answer',
+    answer: expect.stringContaining('어떤 증상이 있었는지 알려주시겠어요?'),
+    citations: [],
+    healthSources: [],
+  });
+  if (result.status !== 'answer') throw new Error(result.status);
+  expect(hasPossibilityCreationSeal(result, question)).toBe(false);
+  expect(stored).toBeNull();
+}
+
+export async function assertClosedUnknownSearch(database: SqlDatabase) {
+  expect(
+    (
+      await database.execute(
+        "SELECT status, result FROM conversation_operation_journal WHERE operation_id LIKE '%:search'",
+      )
+    ).rows,
+  ).toEqual([{ status: 'closed_unknown', result: null }]);
 }

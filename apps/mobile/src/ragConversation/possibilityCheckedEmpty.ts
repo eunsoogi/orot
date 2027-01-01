@@ -1,4 +1,7 @@
-import type { EvidenceCoverage } from '@orot/agent-runtime';
+import {
+  isUnavailableReadCoverage,
+  type EvidenceCoverage,
+} from '@orot/agent-runtime';
 import { publicSearchFailureGaps } from '../aiFeatures/integration/publicSearchFailure';
 import { PUBLIC_WEB_SOURCE_ID } from '../externalMedicalEvidence/publicWebSources';
 
@@ -28,13 +31,14 @@ export function possibilityCheckedEmpty(coverage: readonly EvidenceCoverage[]) {
         completeZero(item) ||
         (item.sourceKind === 'external_medical' &&
           item.returnedCount === 0 &&
-          item.unavailable !== true &&
-          item.truncated &&
-          item.nextCursor === undefined &&
-          item.searchedSourceIds.length === 1 &&
-          item.searchedSourceIds[0] === PUBLIC_WEB_SOURCE_ID &&
-          item.gaps.length === 1 &&
-          softPublicGaps.has(item.gaps[0]!)),
+          (isUnavailableReadCoverage(item) ||
+            (item.unavailable !== true &&
+              item.truncated &&
+              item.nextCursor === undefined &&
+              item.searchedSourceIds.length === 1 &&
+              item.searchedSourceIds[0] === PUBLIC_WEB_SOURCE_ID &&
+              item.gaps.length === 1 &&
+              softPublicGaps.has(item.gaps[0]!)))),
     )
   );
 }

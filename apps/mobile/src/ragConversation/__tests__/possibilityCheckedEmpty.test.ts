@@ -21,15 +21,27 @@ const publicFailed: EvidenceCoverage = {
   gaps: [publicSearchFailureGaps.offline],
 };
 
+const publicUnknown: EvidenceCoverage = {
+  sourceKind: 'external_medical',
+  searchedSourceIds: [],
+  returnedCount: 0,
+  resultLimit: 1,
+  truncated: false,
+  unavailable: true,
+  gaps: ['external_read_unavailable'],
+};
+
 test('requires a completed inventory-backed local search even if optional public search failed', () => {
   for (const scope of [
     [],
     [publicFailed],
+    [publicUnknown],
     [{ ...checked, selectionMethod: undefined }],
   ])
     expect(possibilityCheckedEmpty(scope)).toBe(false);
   expect(possibilityCheckedEmpty([checked])).toBe(true);
   expect(possibilityCheckedEmpty([publicFailed, checked])).toBe(true);
+  expect(possibilityCheckedEmpty([publicUnknown, checked])).toBe(true);
 });
 
 test('failed, gapped, truncated, paged and nonempty coverage cannot clarify absence', () => {
@@ -40,8 +52,20 @@ test('failed, gapped, truncated, paged and nonempty coverage cannot clarify abse
     { ...checked, nextCursor: 'remaining-page' },
     { ...checked, returnedCount: 1 },
     { ...publicFailed, gaps: ['unknown external failure'] },
+    {
+      ...publicFailed,
+      searchedSourceIds: ['europe-pmc'],
+      gaps: ['Europe PMC was unavailable; no publications were retrieved.'],
+    },
+    { ...publicUnknown, gaps: ['unknown external failure'] },
+    { ...publicUnknown, searchedSourceIds: [PUBLIC_WEB_SOURCE_ID] },
+    { ...publicUnknown, truncated: true },
+    { ...publicUnknown, sourceKind: 'personal_record' as const },
   ]) {
     expect(possibilityCheckedEmpty([disputed])).toBe(false);
     expect(possibilityCheckedEmpty([checked, disputed])).toBe(false);
+    expect(possibilityCheckedEmpty([checked, publicUnknown, disputed])).toBe(
+      false,
+    );
   }
 });
