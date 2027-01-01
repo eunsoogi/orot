@@ -92,6 +92,8 @@ test.each([true, false])(
       </ConversationA2UILocalDraftOwner.Provider>,
     );
     const slider = () => screen.getByRole('adjustable', { name: '독서 시간' });
+    const thumb = () =>
+      screen.getByTestId('app-slider-thumb', { includeHiddenElements: true });
     const tab = (name: string) =>
       fireEvent.press(screen.getByRole('tab', { name }));
     const value = (now: number) =>
@@ -99,26 +101,27 @@ test.each([true, false])(
         min: 0,
         max: 10,
         now,
+        text: String(now),
       });
-    const stale: unknown = slider().props.onRangeChange;
+    const stale: unknown = thumb().props.onRangeChange;
     if (typeof stale !== 'function')
       throw new Error('Expected native callback');
-    await fireEvent(slider(), 'rangeChange', { nativeEvent: { position: 4 } });
+    await fireEvent(thumb(), 'rangeChange', { nativeEvent: { position: 4 } });
     await tab('참고');
     expect(screen.queryByRole('adjustable')).toBeNull();
     await act(() => stale({ nativeEvent: { position: 9 } }));
     await tab('준비');
     value(current ? 4 : 0);
-    await fireEvent(slider(), 'rangeChange', { nativeEvent: { position: 5 } });
+    await fireEvent(thumb(), 'rangeChange', { nativeEvent: { position: 5 } });
     await tab('참고');
     await fireEvent.press(screen.getByRole('button', { name: '선택 초기화' }));
     await act(() => stale({ nativeEvent: { position: 9 } }));
     await tab('준비');
     value(0);
-    const retired: unknown = slider().props.onRangeChange;
+    const retired: unknown = thumb().props.onRangeChange;
     if (typeof retired !== 'function')
       throw new Error('Expected native callback');
-    await fireEvent(slider(), 'rangeChange', { nativeEvent: { position: 6 } });
+    await fireEvent(thumb(), 'rangeChange', { nativeEvent: { position: 6 } });
     if (current) {
       await act(() => {
         active = false;
