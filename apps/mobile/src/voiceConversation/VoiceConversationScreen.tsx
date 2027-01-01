@@ -160,6 +160,7 @@ export function VoiceConversationScreen({
           <VoiceTranscriptViewport
             lines={transcript ?? []}
             fitFixedFrame={fixedLiveLayout}
+            sharesWidth={layout.short}
             onViewportLayout={
               fixedLiveLayout ? layout.onTranscriptLayout : undefined
             }

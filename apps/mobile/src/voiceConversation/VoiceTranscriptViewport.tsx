@@ -30,10 +30,12 @@ export interface VoiceTranscriptLine {
 export function VoiceTranscriptViewport({
   lines,
   fitFixedFrame = false,
+  sharesWidth = false,
   onViewportLayout,
 }: {
   readonly lines: readonly VoiceTranscriptLine[];
   readonly fitFixedFrame?: boolean;
+  readonly sharesWidth?: boolean;
   readonly onViewportLayout?: (frame: {
     width: number;
     height: number;
@@ -70,6 +72,7 @@ export function VoiceTranscriptViewport({
       style={[
         styles.viewport,
         fitFixedFrame && styles.fixedFrame,
+        sharesWidth && styles.sharedWidth,
         { height: preferredHeight },
       ]}
     >
@@ -213,6 +216,8 @@ const styles = StyleSheet.create({
   },
   // The viewport yields to the hero and reachable call controls in a short fixed shell.
   fixedFrame: { flexShrink: 1, minHeight: 0, maxHeight: '100%' },
+  // Size the captions from the width left by the rows in a short window.
+  sharedWidth: { flexBasis: 0, flexGrow: 1, width: undefined, minWidth: '50%' },
   content: { paddingVertical: edgePadding },
   line: {
     fontSize: appFontSizes.title3,

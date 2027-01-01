@@ -95,6 +95,9 @@ test.each(
     ['a small phone', 375, 667, 20, 0],
     ['a narrow window', 466, 678, 55, 33],
     ['a short window', 466, 370, 32, 18],
+    ['a short tablet window', 744, 420, 32, 18],
+    ['a wide tablet window', 860, 440, 32, 18],
+    ['a wider tablet window', 1000, 440, 32, 18],
   ].flatMap(frame => [1, 2, 3.1].map(scale => [...frame, scale] as const)),
 )(
   'the captions, the lines and the buttons of a call fit %s (%s × %s, %s, %s) at text size %s',
@@ -126,6 +129,8 @@ test.each(
 
     const captions = at('voice-transcript-viewport');
     const lines = at('conversation-changes-scroll');
+    const shell = at('voice-call-screen');
+    expect(lines.x + lines.width).toBeLessThanOrEqual(shell.x + shell.width);
     const alone = without.at('voice-transcript-viewport').height;
     const threeLines = 3 * 24 * Math.min(fontScale, 2) + 32;
     expect(captions.height).toBeGreaterThanOrEqual(Math.min(alone, threeLines));

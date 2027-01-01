@@ -97,6 +97,7 @@ export function useFixedVoiceCallFrame(
   const groupSpacing = compact ? { gap } : undefined;
   return {
     compact,
+    short,
     onLayout,
     onTranscriptLayout,
     groupSpacing,
@@ -148,7 +149,11 @@ export const fixedVoiceCallStyles = StyleSheet.create({
     gap: appSpacing.xl,
   },
   // A short window has no height for both, so they share its width.
-  shortSpeech: { flexDirection: 'row', alignItems: 'stretch' },
+  shortSpeech: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    justifyContent: 'center',
+  },
   compactActions: { gap: appSpacing.md },
   compactAction: { gap: appSpacing.xs },
   compactDisc: { width: 56, height: 56, borderRadius: appRadii.full },
