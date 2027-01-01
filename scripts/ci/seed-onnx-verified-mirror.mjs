@@ -31,11 +31,15 @@ export function isPinnedOnnxTlsFailure(log, pins) {
   return (
     errors.length > 0 &&
     errors.every((line) =>
-      pins.some(({ target, url }) =>
-        line.startsWith(
-          `error: failed downloading '${url}' which is required by binary target '${target}': downloadError("The certificate for this server is invalid.`,
-        ),
-      ),
+      pins.some(({ target, url }) => {
+        const prefix = `error: failed downloading '${url}' which is required by binary target '${target}': `;
+        // SwiftPM can report the same pinned hostname certificate failure without its error wrapper.
+        return (
+          line.startsWith(`${prefix}downloadError("The certificate for this server is invalid.`) ||
+          line ===
+            `${prefix}The certificate for this server is invalid. You might be connecting to a server that is pretending to be “download.onnxruntime.ai” which could put your confidential information at risk.. Would you like to connect to the server anyway?`
+        );
+      }),
     )
   );
 }
