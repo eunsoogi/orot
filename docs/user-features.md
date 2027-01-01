@@ -167,6 +167,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › #saved-research-detail-delete-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionFocusAndGuards.sqlite.test.tsx` |
 | `any screen › button › #saved-research-open-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionFocusAndGuards.sqlite.test.tsx` |
 | `any screen › button › #schedule-date-event-overflow` | `apps/mobile/src/calendar/__tests__/ScheduleMonthGestures.test.tsx` |
+| `any screen › button › #schedule-event-bar-*-next` | `apps/mobile/src/calendar/__tests__/ScheduleAgendaPresentation.test.tsx` |
 | `any screen › button › #tab-*` | `apps/mobile/src/navigation/__tests__/NavigationMenuReflow.test.tsx` |
 | `any screen › button › #unified-import-start` | `apps/mobile/src/healthkit/unifiedImport/__tests__/HealthKitImportScreenConcurrency.test.tsx` |
 | `any screen › button › #voice-account-details` | `apps/mobile/src/providers/selection/__tests__/CatalogAccountAlignment.test.tsx` |
@@ -257,6 +258,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › 모두 거절` | `apps/mobile/src/encounterReview/__tests__/EncounterReviewRouteActions.test.tsx` |
 | `any screen › button › 모르겠어요` | `apps/mobile/src/treatmentContext/__tests__/TreatmentSafetyForm.test.tsx` |
 | `any screen › button › 백업 중…` | `apps/mobile/src/routes/__tests__/SettingsBackupRouteActions.test.tsx` |
+| `any screen › button › 변경 내용 확인` | `apps/mobile/src/calendar/__tests__/CalendarLinkingRevalidation.test.tsx` |
 | `any screen › button › 변경된 일정으로 다시 확인` | `apps/mobile/src/calendar/__tests__/CalendarLinkingScreen.test.tsx` |
 | `any screen › button › 보고서 링크를 기억에 보관했어요.` | `apps/mobile/src/generatedReports/__tests__/PossibilityBookmarkKeptState.sqlite.test.tsx` |
 | `any screen › button › 복원하지 않고 새로 시작` | `apps/mobile/src/appEntry/__tests__/FirstRunRestoreStartFresh.test.tsx` |
@@ -384,6 +386,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › 질병 가능성 만들기` | `apps/mobile/src/routes/overview/OverviewPossibilityRemoval.sqlite.test.tsx` |
 | `any screen › button › 첨부 파일 제거` | `apps/mobile/src/ragConversation/__tests__/ConversationFileSendRouteNotice.test.tsx` |
 | `any screen › button › 첨부한 {label} 제거` | `apps/mobile/src/ragConversation/__tests__/HealthRecordDerivedHeartRate.sqlite.test.tsx` |
+| `any screen › button › 최신 메시지로 이동` | `apps/mobile/src/ragConversation/__tests__/ConversationRecentWindow.test.tsx` |
 | `any screen › button › 최신 저장 보고서 연결하기` | `apps/mobile/src/aiFeatures/integration/__tests__/DailyReportTaskRecovery.test.tsx` |
 | `any screen › button › 취소하고 있어요` | `apps/mobile/src/appEntry/__tests__/FirstRunRestoreStartFresh.test.tsx` |
 | `any screen › button › 치료 선택지 알아보기` | `apps/mobile/src/ragConversation/__tests__/ConversationTreatmentLoading.test.tsx` |
@@ -433,6 +436,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › control › 저장` | `apps/mobile/src/providers/apiKey/__tests__/apiKeyCalendarCapability.test.tsx` |
 | `any screen › control › 저장된 원본 사진` | `apps/mobile/src/medicalDocuments/__tests__/MedicalDocumentOriginalPhoto.test.tsx` |
 | `any screen › control › 최신 메시지로 이동` | `apps/mobile/src/ragConversation/__tests__/ConversationJumpLatestMotion.test.tsx` |
+| `any screen › control › 혈압` | `apps/mobile/src/routes/overview/OverviewBloodPressureTile.test.tsx` |
 | `any screen › field › #anthropic-api-key` | `apps/mobile/src/providers/apiKey/__tests__/RegistryApiKeyAccountRouteOwnership.test.tsx` |
 | `any screen › field › #external-evidence-query` | `apps/mobile/src/aiFeatures/__tests__/featureLocalizationRouting.test.tsx` |
 | `any screen › field › #openai-api-key` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
@@ -494,7 +498,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `conversation-follow-up › button › 원문 근거 열기 {label}` | `apps/mobile/src/ragConversation/__tests__/ConversationSourceReturnScroll.test.tsx` |
 | `conversation-follow-up › button › 진료 질문 준비하기` | `apps/mobile/src/ragConversation/__tests__/ConversationDuoKeyboardActions.test.tsx` |
 | `conversation-follow-up › button › 첨부 항목 선택` | `apps/mobile/src/ragConversation/__tests__/ConversationDuoKeyboardActions.test.tsx` |
-| `conversation-follow-up › button › 최신 메시지로 이동` | `apps/mobile/src/ragConversation/__tests__/ConversationSourceReturnScroll.test.tsx` |
 | `conversation-follow-up › control › #rag-conversation-cancel` | `apps/mobile/src/ragConversation/__tests__/ConversationDuoRouteLayout.test.tsx` |
 | `conversation-follow-up › control › #rag-conversation-send` | `apps/mobile/src/ragConversation/__tests__/ConversationDuoKeyboardActions.test.tsx` |
 | `conversation-follow-up › field › 기록에 관해 물어보세요` | `apps/mobile/src/ragConversation/__tests__/ConversationDuoKeyboardActions.test.tsx` |
@@ -671,33 +674,13 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `overview-metric-selection › checkbox › 체중` | `apps/mobile/src/routes/__tests__/OverviewMetricSelectionNavigation.test.tsx` |
 | `overview-metric-selection › checkbox › 혈압` | `apps/mobile/src/routes/__tests__/OverviewMetricSelectionNavigation.test.tsx` |
 | `overview-recent-changes › button › #overview-recent-change-source-*` | `apps/mobile/src/routes/overview/OverviewRecentChangesSources.sqlite.test.tsx` |
-| `provider-selection › button › #ai-feature-select-provider` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureScreenLeaveNavigation.test.tsx` |
-| `provider-selection › button › #conversation-open-possibilities` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureScreenLeaveNavigation.test.tsx` |
-| `provider-selection › button › #daily-report-request` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureScreenLeaveNavigation.test.tsx` |
-| `provider-selection › button › #next-visit-provider-select` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
 | `provider-selection › button › #provider-selection-cancel` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlowNavigation.test.tsx` |
-| `provider-selection › button › AI 선택` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlow.test.tsx` |
-| `provider-selection › button › AI 선택 또는 변경` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
 | `provider-selection › button › ChatGPT 계정 관리` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlow.test.tsx` |
 | `provider-selection › button › ChatGPT 계정 상태를 확인하고 있어요.` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlow.test.tsx` |
 | `provider-selection › button › ChatGPT 로그인` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlowNavigation.test.tsx` |
 | `provider-selection › button › ChatGPT 로그인 상태를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlow.test.tsx` |
 | `provider-selection › button › ChatGPT 로그인 취소` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlowNavigation.test.tsx` |
-| `provider-selection › button › 근거 1개 보기` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
-| `provider-selection › button › 근거 열기` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlow.test.tsx` |
-| `provider-selection › button › 대화 다시 불러오기` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlowNavigation.test.tsx` |
-| `provider-selection › button › 대화 목록` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureScreenLeaveNavigation.test.tsx` |
-| `provider-selection › button › 뒤로` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlow.test.tsx` |
-| `provider-selection › button › 사진 첨부` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureScreenLeaveOperations.test.tsx` |
-| `provider-selection › button › 새 질문 추천 받기` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
 | `provider-selection › button › 저장` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlow.test.tsx` |
-| `provider-selection › button › 진료 질문 준비하기` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureScreenLeaveNavigation.test.tsx` |
-| `provider-selection › button › 질문 만들기` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
-| `provider-selection › button › 질문 편집` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
-| `provider-selection › button › 첨부 항목 선택` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureScreenLeaveNavigation.test.tsx` |
-| `provider-selection › control › #rag-conversation-cancel` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureScreenLeaveNavigation.test.tsx` |
-| `provider-selection › control › #rag-conversation-send` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureScreenLeaveNavigation.test.tsx` |
-| `provider-selection › field › 기록에 관해 물어보세요` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureScreenLeaveNavigation.test.tsx` |
 | `provider-selection › radio › #provider-option-*` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlow.test.tsx` |
 | `recording › button › 기록 다시 저장` | `apps/mobile/src/recording/__tests__/NavigationLeaveState.test.tsx` |
 | `recording › button › 녹음 및 동의 안내` | `apps/mobile/src/recording/__tests__/NavigationLeaveState.test.tsx` |
@@ -764,13 +747,14 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `root overview › button › 편집` | `apps/mobile/__tests__/AppConversationEntry.test.tsx` |
 | `root overview › checkbox › 질문 {number} 저장 선택` | `apps/mobile/__tests__/AppOverviewVisitPeriodScope.sqlite.test.tsx` |
 | `root overview › control › #conversation-message-body` | `apps/mobile/__tests__/AppConversationHistoryReadOnlyRetry.test.tsx` |
-| `root overview › control › #inline-visit-check-badge-*` | `apps/mobile/__tests__/AppOverviewVisitPeriodScope.sqlite.test.tsx` |
 | `root overview › control › #overview-widget-card-gesture-*` | `apps/mobile/__tests__/AppConversationEntry.test.tsx` |
 | `root overview › control › #rag-conversation-cancel` | `apps/mobile/__tests__/AppOverviewVisitPeriodScope.sqlite.test.tsx` |
 | `root overview › control › #rag-conversation-send` | `apps/mobile/src/routes/overview/OverviewRootKeyboardGap.test.tsx` |
 | `root overview › control › {value} BPM` | `apps/mobile/__tests__/AppStartupWorkoutRead.sqlite.test.tsx` |
 | `root overview › control › {value} kg` | `apps/mobile/__tests__/AppOverviewBodyMassClockRefocus.sqlite.test.tsx` |
 | `root overview › control › {value}걸음` | `apps/mobile/__tests__/AppStartupStepsContinuation.sqlite.test.tsx` |
+| `root overview › control › 걸음수` | `apps/mobile/__tests__/IndependentOverviewStepsImportRefocus.sqlite.test.tsx` |
+| `root overview › control › 수면` | `apps/mobile/__tests__/AppConversationEntry.test.tsx` |
 | `root overview › field › 기록에 관해 물어보세요` | `apps/mobile/src/routes/overview/OverviewRootKeyboardGap.test.tsx` |
 | `root overview › link › 일정 보기` | `apps/mobile/__tests__/AppHealthKitAutoSync.test.tsx` |
 | `root records › button › #medical-document-source-*` | `apps/mobile/src/routes/__tests__/RecordsReadDiagnosticFallback.sqlite.test.tsx` |
@@ -820,7 +804,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `schedule › button › {date} 오늘` | `apps/mobile/src/calendar/__tests__/SchedulePinnedRouteHeaderActions.test.tsx` |
 | `schedule › button › 다른 일정 고르기` | `apps/mobile/__tests__/AppScheduleGuard.test.tsx` |
 | `schedule › button › 다음 외래 방문으로 확인` | `apps/mobile/__tests__/AppScheduleGuard.test.tsx` |
-| `schedule › button › 변경 내용 확인` | `apps/mobile/__tests__/App.unifiedImport.test.tsx` |
 | `schedule › button › 예약 관리` | `apps/mobile/src/calendar/__tests__/SchedulePinnedRouteHeaderActions.test.tsx` |
 | `schedule › button › 일정 분류` | `apps/mobile/src/calendar/__tests__/SchedulePinnedRouteHeaderActions.test.tsx` |
 | `schedule › button › 저장 중…` | `apps/mobile/__tests__/AppScheduleGuard.test.tsx` |
@@ -856,13 +839,10 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `settings-notifications › button › {title} 정보` | `apps/mobile/src/routes/__tests__/SettingsRightRailLifecycle.test.tsx` |
 | `settings-notifications › button › 다시 시도` | `apps/mobile/src/routes/__tests__/SettingsRightRailLifecycle.test.tsx` |
 | `settings-notifications › button › 시간 선택` | `apps/mobile/src/routes/__tests__/SettingsRightRailLifecycle.test.tsx` |
-| `settings-notifications › switch › #settings-daily-reminder-switch-visual` | `apps/mobile/src/routes/__tests__/SettingsRightRailLifecycle.test.tsx` |
-| `settings-notifications › switch › #settings-reply-notification-switch-visual` | `apps/mobile/src/routes/__tests__/SettingsRightRailLifecycle.test.tsx` |
-| `settings-notifications › switch › #settings-reply-preview-switch-visual` | `apps/mobile/src/routes/__tests__/SettingsRightRailLifecycle.test.tsx` |
 | `settings-notifications › switch › 답변 알림 받기` | `apps/mobile/src/routes/__tests__/SettingsRightRailLifecycle.test.tsx` |
 | `settings-notifications › switch › 알림에 답변 내용 표시` | `apps/mobile/src/routes/__tests__/SettingsRightRailLifecycle.test.tsx` |
 | `settings-notifications › switch › 일일 보고서 알림 켜기` | `apps/mobile/src/routes/__tests__/SettingsRightRailLifecycle.test.tsx` |
-| `settings-privacy › button › #privacy-open-system-settings` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
+| `settings-privacy › button › iOS 설정에서 관리` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
 | `settings-privacy › button › {title} 정보` | `apps/mobile/src/routes/__tests__/HealthDataNativeRailRevision.test.tsx` |
 | `settings-privacy › button › 동기화` | `apps/mobile/src/routes/__tests__/HealthDataIntegrationRouteAdaptive.test.tsx` |
 | `settings-privacy › button › 동기화 중…` | `apps/mobile/src/routes/__tests__/SettingsSyncStatusRouteAdaptiveLayout.test.tsx` |
@@ -876,7 +856,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `settings-privacy › checkbox › 운동` | `apps/mobile/src/routes/__tests__/HealthDataIntegrationRouteAdaptive.test.tsx` |
 | `settings-privacy › checkbox › 체중` | `apps/mobile/src/routes/__tests__/HealthDataIntegrationRouteAdaptive.test.tsx` |
 | `settings-privacy › checkbox › 혈압` | `apps/mobile/src/routes/__tests__/HealthDataIntegrationRouteAdaptive.test.tsx` |
-| `settings-privacy › switch › #settings-backup-auto-switch-visual` | `apps/mobile/src/routes/__tests__/SettingsBackupRouteAdaptive.test.tsx` |
 | `settings-privacy › switch › 자동 백업` | `apps/mobile/src/routes/__tests__/SettingsBackupRouteAdaptive.test.tsx` |
 | `settings-privacy-policy › button › {item} 전체 보기` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
 | `settings-privacy-policy › checkbox › #unified-consent-overseas-transfer-checkbox` | `apps/mobile/src/routes/__tests__/SettingsPrivacyRouteAdaptive.test.tsx` |
@@ -1023,7 +1002,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `sheet SettingsDailyReminderTimePicker › button › 시간을 저장하고 알림 켜기` | `apps/mobile/src/routes/__tests__/SettingsDailyReminderSection.test.tsx` |
 | `sheet SettingsDailyReminderTimePicker › button › 취소` | `apps/mobile/src/routes/__tests__/SettingsDailyReminderSection.test.tsx` |
 | `sheet SourceEvidenceSheet › button › 닫기` | `apps/mobile/src/nextVisitQuestions/__tests__/documentCitationRender.sqlite.test.tsx` |
-| `sheet VoiceConversationScreen › button › #voice-*` | `apps/mobile/__tests__/voiceCallProbe.test.tsx` |
 | `sheet VoiceConversationScreen › button › 답변 중단하고 말하기` | `apps/mobile/src/voiceConversation/__tests__/VoiceConversationScreen.test.tsx` |
 | `sheet VoiceConversationScreen › button › 말하기 완료` | `apps/mobile/__tests__/voiceCallProbe.test.tsx` |
 | `sheet VoiceConversationScreen › button › 음성 대화 종료` | `apps/mobile/__tests__/LiveVoiceStatusSpeechProbe.test.tsx` |
@@ -1032,30 +1010,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `sheet VoiceConversationScreen › button › 저장` | `apps/mobile/src/voiceConversation/__tests__/LiveActionConfirmation.sqlite.test.tsx` |
 | `sheet VoiceConversationScreen › button › 취소` | `apps/mobile/src/voiceConversation/__tests__/LiveActionConfirmation.sqlite.test.tsx` |
 | `sheet VoiceConversationScreen › button › 확인` | `apps/mobile/src/voiceConversation/__tests__/LiveSpokenSaveRefusals.sqlite.test.tsx` |
-| `source-detail › button › #ai-feature-select-provider` | `apps/mobile/src/aiFeatures/integration/__tests__/EvidenceSourceLeaveNavigation.test.tsx` |
-| `source-detail › button › #conversation-open-possibilities` | `apps/mobile/src/aiFeatures/integration/__tests__/EvidenceSourceLeaveNavigation.test.tsx` |
-| `source-detail › button › #daily-report-request` | `apps/mobile/src/aiFeatures/integration/__tests__/EvidenceSourceLeaveNavigation.test.tsx` |
-| `source-detail › button › #next-visit-provider-select` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
-| `source-detail › button › AI 선택` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlow.test.tsx` |
-| `source-detail › button › {number}번째 문단의 기록 출처 열기` | `apps/mobile/src/ragConversation/__tests__/ConversationSourceReturnScroll.test.tsx` |
-| `source-detail › button › 검토 취소` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
-| `source-detail › button › 근거 1개 보기` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
-| `source-detail › button › 근거 열기` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlow.test.tsx` |
 | `source-detail › button › 다시 시도` | `apps/mobile/src/ragConversation/__tests__/ConversationSourceReturnScroll.test.tsx` |
-| `source-detail › button › 대화 목록` | `apps/mobile/src/aiFeatures/integration/__tests__/EvidenceSourceLeaveNavigation.test.tsx` |
-| `source-detail › button › 뒤로` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlow.test.tsx` |
-| `source-detail › button › 변경 저장` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
-| `source-detail › button › 사진 첨부` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlowSourceReturn.test.tsx` |
-| `source-detail › button › 새 질문 추천 받기` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
-| `source-detail › button › 원문 근거 열기 {label}` | `apps/mobile/src/ragConversation/__tests__/ConversationSourceReturnScroll.test.tsx` |
-| `source-detail › button › 진료 질문 준비하기` | `apps/mobile/src/aiFeatures/integration/__tests__/EvidenceSourceLeaveNavigation.test.tsx` |
-| `source-detail › button › 질문 {number} 세부 수정` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
-| `source-detail › button › 질문 편집` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
-| `source-detail › button › 첨부 항목 선택` | `apps/mobile/src/aiFeatures/integration/__tests__/EvidenceSourceLeaveNavigation.test.tsx` |
-| `source-detail › checkbox › 일반 질문으로 표시` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
-| `source-detail › control › #rag-conversation-send` | `apps/mobile/src/aiFeatures/integration/__tests__/EvidenceSourceLeaveNavigation.test.tsx` |
-| `source-detail › field › 기록에 관해 물어보세요` | `apps/mobile/src/aiFeatures/integration/__tests__/EvidenceSourceLeaveNavigation.test.tsx` |
-| `source-detail › field › 질문 {number}` | `apps/mobile/src/aiFeatures/integration/__tests__/VisitQuestionOverlayActions.test.tsx` |
 | `source-detail › tab › #ai-feature-source-section-*` | `apps/mobile/src/aiFeatures/integration/__tests__/AiFeatureFlowSourceReturn.test.tsx` |
 | `summary-history › button › #rag-tool-event-*-toggle` | `apps/mobile/src/aiFeatures/integration/__tests__/PersonalToolSourceRoute.test.tsx` |
 | `summary-history › button › <SavedSummaryHistoryRows formatLocaleDateTime, row.modelName>` | `apps/mobile/src/diseaseHypotheses/__tests__/DiseaseHypothesesProductionRouteLayout.test.tsx` |
