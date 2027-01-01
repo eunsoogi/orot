@@ -40,8 +40,8 @@ not a proposal for an additional automatic updater:
   trunk dependencies. Validate the resulting lockfile with the existing
   deployment and iOS compile checks.
 - **SwiftPM:** update the actual host, app, and OAuth-harness lockfiles
-  consistently. The pinned SentencePiece Git revision may require an
-  explicit upstream revision review if Dependabot cannot resolve it. ONNX Runtime
+  consistently. The official Swift Transformers tokenizer uses a versioned
+  SwiftPM release. ONNX Runtime
   uses the [versioned Swift package](onnxruntime.md) and its SwiftPM checksum;
   review runtime compatibility and the shipped native artifact before upgrading.
 - **Bundler:** the general support table still lists v2, but upstream Dependabot

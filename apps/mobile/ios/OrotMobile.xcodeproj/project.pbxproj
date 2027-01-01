@@ -639,9 +639,8 @@
 		F24E00000000000000000005 /* LocalE5ModelAssetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F24E00000000000000000015 /* LocalE5ModelAssetStore.swift */; };
 		F24E00000000000000000006 /* LocalE5URLSessionDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = F24E00000000000000000016 /* LocalE5URLSessionDownloader.swift */; };
 		F24E00000000000000000007 /* LocalE5ProcessMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F24E00000000000000000017 /* LocalE5ProcessMetrics.swift */; };
-		F24E00000000000000000008 /* LocalE5SentencePieceTokenizer.mm in Sources */ = {isa = PBXBuildFile; fileRef = F24E00000000000000000018 /* LocalE5SentencePieceTokenizer.mm */; settings = {COMPILER_FLAGS = "-fcxx-modules"; }; };
 		F24E00000000000000000009 /* IMGLYONNXRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = F24E00000000000000000021 /* IMGLYONNXRuntime */; };
-		F24E0000000000000000000A /* swift-package-support-sentencepiece in Frameworks */ = {isa = PBXBuildFile; productRef = F24E00000000000000000022 /* swift-package-support-sentencepiece */; };
+		F24E0000000000000000000A /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = F24E00000000000000000022 /* Tokenizers */; };
 		F5C1F537290F12893BBE97E9 /* TestFixtureState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAE6F89196C20B76EB9AEC58 /* TestFixtureState.swift */; };
 		F7534DE9B1E4004AF1E0777B /* RecordingFixtureUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C06E28A09D80D57AFD9F39 /* RecordingFixtureUITestConditions.swift */; };
 		214EF4282995A093AF13CAE9 /* RecordingTranscriptEditingUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 085FC5EAD38884B437A209E1 /* RecordingTranscriptEditingUITestConditions.swift */; };
@@ -1314,8 +1313,6 @@
 		F24E00000000000000000015 /* LocalE5ModelAssetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalE5ModelAssetStore.swift; path = OrotMobile/LocalE5ModelAssetStore.swift; sourceTree = "<group>"; };
 		F24E00000000000000000016 /* LocalE5URLSessionDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalE5URLSessionDownloader.swift; path = OrotMobile/LocalE5URLSessionDownloader.swift; sourceTree = "<group>"; };
 		F24E00000000000000000017 /* LocalE5ProcessMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalE5ProcessMetrics.swift; path = OrotMobile/LocalE5ProcessMetrics.swift; sourceTree = "<group>"; };
-		F24E00000000000000000018 /* LocalE5SentencePieceTokenizer.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = LocalE5SentencePieceTokenizer.mm; path = OrotMobile/LocalE5SentencePieceTokenizer.mm; sourceTree = "<group>"; };
-		F24E00000000000000000019 /* LocalE5SentencePieceTokenizer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = LocalE5SentencePieceTokenizer.h; path = OrotMobile/LocalE5SentencePieceTokenizer.h; sourceTree = "<group>"; };
 		F24E0000000000000000001A /* OrotMobile-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "OrotMobile-Bridging-Header.h"; path = "OrotMobile/OrotMobile-Bridging-Header.h"; sourceTree = "<group>"; };
 		F4A0173CB1668372E7B07078 /* FormScrollGeometryRegression.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FormScrollGeometryRegression.swift; sourceTree = "<group>"; };
 		F502DE5A77E3F51FB2915E76 /* libPods-OrotIntegrationTests.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-OrotIntegrationTests.a"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -1395,7 +1392,7 @@
 				A63F00000000000000000003 /* OpenAIProvider in Frameworks */,
 				E16A00000000000000000001 /* HealthKit.framework in Frameworks */,
 				F24E00000000000000000009 /* IMGLYONNXRuntime in Frameworks */,
-				F24E0000000000000000000A /* swift-package-support-sentencepiece in Frameworks */,
+				F24E0000000000000000000A /* Tokenizers in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1728,8 +1725,6 @@
 				F24E00000000000000000015 /* LocalE5ModelAssetStore.swift */,
 				F24E00000000000000000016 /* LocalE5URLSessionDownloader.swift */,
 				F24E00000000000000000017 /* LocalE5ProcessMetrics.swift */,
-				F24E00000000000000000018 /* LocalE5SentencePieceTokenizer.mm */,
-				F24E00000000000000000019 /* LocalE5SentencePieceTokenizer.h */,
 				F24E0000000000000000001A /* OrotMobile-Bridging-Header.h */,
 				E14A00000000000000000001 /* SpeechTranscriptionAnalyzer.swift */,
 				E14A00000000000000000002 /* SpeechTranscriptionAudioStore.swift */,
@@ -2228,7 +2223,7 @@
 			packageProductDependencies = (
 				D63F00000000000000000001 /* OpenAIProvider */,
 				F24E00000000000000000021 /* IMGLYONNXRuntime */,
-				F24E00000000000000000022 /* swift-package-support-sentencepiece */,
+				F24E00000000000000000022 /* Tokenizers */,
 			);
 			productName = Orot;
 			productReference = 13B07F961A680F5B00A75B9A /* Orot.app */;
@@ -2304,7 +2299,7 @@
 			packageReferences = (
 				C63F00000000000000000001 /* XCLocalSwiftPackageReference "provider-openai" */,
 				F24E00000000000000000031 /* XCRemoteSwiftPackageReference "IMGLYONNXRuntime-swift" */,
-				F24E00000000000000000032 /* XCRemoteSwiftPackageReference "swift-package-support-sentencepiece" */,
+				F24E00000000000000000032 /* XCRemoteSwiftPackageReference "swift-transformers" */,
 			);
 			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
 			projectDirPath = "";
@@ -2872,7 +2867,6 @@
 				F24E00000000000000000005 /* LocalE5ModelAssetStore.swift in Sources */,
 				F24E00000000000000000006 /* LocalE5URLSessionDownloader.swift in Sources */,
 				F24E00000000000000000007 /* LocalE5ProcessMetrics.swift in Sources */,
-				F24E00000000000000000008 /* LocalE5SentencePieceTokenizer.mm in Sources */,
 				E14B00000000000000000001 /* SpeechTranscriptionAnalyzer.swift in Sources */,
 				E14B00000000000000000002 /* SpeechTranscriptionAudioStore.swift in Sources */,
 				E14B00000000000000000003 /* SpeechTranscriptionAvailability.swift in Sources */,
@@ -3582,12 +3576,12 @@
 				version = 1.0.0;
 			};
 		};
-		F24E00000000000000000032 /* XCRemoteSwiftPackageReference "swift-package-support-sentencepiece" */ = {
+		F24E00000000000000000032 /* XCRemoteSwiftPackageReference "swift-transformers" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/liuliu/swift-package-support-sentencepiece.git";
+			repositoryURL = "https://github.com/huggingface/swift-transformers.git";
 			requirement = {
-				kind = revision;
-				revision = 48f1241971c19dc79c314e5a9c5b9c38cbf25a53;
+				kind = exactVersion;
+				version = 1.4.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -3603,10 +3597,10 @@
 			package = F24E00000000000000000031 /* XCRemoteSwiftPackageReference "IMGLYONNXRuntime-swift" */;
 			productName = IMGLYONNXRuntime;
 		};
-		F24E00000000000000000022 /* swift-package-support-sentencepiece */ = {
+		F24E00000000000000000022 /* Tokenizers */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = F24E00000000000000000032 /* XCRemoteSwiftPackageReference "swift-package-support-sentencepiece" */;
-			productName = "swift-package-support-sentencepiece";
+			package = F24E00000000000000000032 /* XCRemoteSwiftPackageReference "swift-transformers" */;
+			productName = "Tokenizers";
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

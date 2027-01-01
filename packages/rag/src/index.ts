@@ -22,7 +22,7 @@ export {
 export type { PersistedEvidenceReader } from './persistedRecords';
 // Expose conversion at the package boundary while retaining evidence IDs and citation metadata.
 export { documentToEvidenceChunk, evidenceChunkToDocument } from './langchain/documents';
-// Native E5 batching and model identity remain shared by standard embedding adapters.
+// Native local embedding batching and model identity remain shared by standard embedding adapters.
 export {
   LOCAL_EMBEDDING_IDENTITY,
   LOCAL_EMBEDDING_MODEL,
