@@ -1,8 +1,9 @@
-import { t } from '../i18n';
+import { AlbumRetrySelection } from './albumRetrySelection';
+import { dietErrorMessage } from './mealPhotoErrors';
+export { dietErrorMessage, importFailureMessage } from './mealPhotoErrors';
 import type { DietRepository } from './dietRepository';
 import { runOnce, type InterruptibleRun } from './interruptibleRun';
 import {
-  mealPhotoErrorCode,
   type MealPhotoImportFailure,
   type MealPhotoImportResult,
   type MealPhotoNative,
@@ -31,8 +32,13 @@ export type AddPhotoOutcome =
       /** Places of the failed photos in an album selection of several, from 1. */
       readonly failedPositions?: readonly number[];
       readonly registered: number;
+      readonly albumRetry?: AlbumRetrySelection;
     }
-  | { readonly kind: 'error'; readonly message: string };
+  | {
+      readonly kind: 'error';
+      readonly message: string;
+      readonly albumRetry?: AlbumRetrySelection;
+    };
 
 export interface AddPhotoPorts {
   readonly native: MealPhotoNative;
@@ -43,40 +49,6 @@ export interface AddPhotoPorts {
   readonly ready?: () => Promise<boolean>;
   /** Repeats the duplicate check when a background or lock broke it. */
   readonly run?: InterruptibleRun;
-}
-
-/** Copy for a failed import or file operation (SPEC 10.1). */
-export function importFailureMessage(reason: MealPhotoImportFailure): string {
-  switch (reason) {
-    case 'unsupported':
-      return t('diet.error.unsupported');
-    case 'too_large':
-      return t('diet.error.tooLarge');
-    case 'protection_unavailable':
-      return t('diet.error.locked');
-    case 'storage_full':
-      return t('diet.error.storageFull');
-    default:
-      return t('diet.error.saveFailed');
-  }
-}
-
-export function dietErrorMessage(error: unknown): string {
-  switch (mealPhotoErrorCode(error)) {
-    case 'MEAL_PHOTO_PROTECTION_UNAVAILABLE':
-      return t('diet.error.locked');
-    case 'MEAL_PHOTO_STORAGE_FULL':
-      return t('diet.error.storageFull');
-    case 'MEAL_PHOTO_UNAVAILABLE':
-      return t('diet.error.unavailable');
-    default:
-      switch ((error as Error | null)?.name) {
-        case 'MealPhotoAlreadyRegisteredError':
-          return t('diet.alreadyRegistered');
-        default:
-          return t('diet.error.saveFailed');
-      }
-  }
 }
 
 async function cameraAllowed({
@@ -122,70 +94,124 @@ export async function addMealPhotos(
   source: AddPhotoSource,
   ports: AddPhotoPorts,
 ): Promise<AddPhotoOutcome> {
-  const now = ports.now ?? (() => new Date());
   try {
     let results: MealPhotoImportResult[];
     let cameraAt: string | null = null;
     if (ports.ready && !(await ports.ready())) return { kind: 'cancelled' };
     if (source === 'camera') {
       if (!(await cameraAllowed(ports))) return { kind: 'camera_denied' };
-      const captured = await captureShots(ports, now);
+      const captured = await captureShots(
+        ports,
+        ports.now ?? (() => new Date()),
+      );
       if (!captured) return { kind: 'cancelled' };
       ({ results, cameraAt } = captured);
     } else {
       results = await ports.native.pickPhotos();
       if (results.length === 0) return { kind: 'cancelled' };
     }
-    if (ports.ready && !(await ports.ready())) {
-      const imported = results.flatMap(result =>
-        result.status === 'stored' ? [result.id] : [],
-      );
-      await ports.repository.discardPhotos(imported).catch(() => undefined);
+    return prepareAddResults(
+      source,
+      results,
+      ports,
+      cameraAt,
+      source === 'album'
+        ? AlbumRetrySelection.from(ports.native, results)
+        : undefined,
+    );
+  } catch (error) {
+    return { kind: 'error', message: dietErrorMessage(error) };
+  }
+}
+
+/** Reuses the same import preparation for an explicitly selected failed picker original. */
+export async function retryAlbumPhotos(
+  selection: AlbumRetrySelection,
+  ids: readonly string[],
+  ports: AddPhotoPorts,
+): Promise<AddPhotoOutcome> {
+  try {
+    if (ports.ready && !(await ports.ready())) return { kind: 'cancelled' };
+    const { results, accepted } = await selection.read(ids);
+    if (!accepted) {
+      await discardImportedPhotos(ports.repository, results);
       return { kind: 'cancelled' };
     }
-    const at = now();
+    return prepareAddResults('album', results, ports, null, selection);
+  } catch (error) {
+    return {
+      kind: 'error',
+      message: dietErrorMessage(error),
+      albumRetry: selection,
+    };
+  }
+}
+
+async function prepareAddResults(
+  source: AddPhotoSource,
+  results: MealPhotoImportResult[],
+  ports: AddPhotoPorts,
+  cameraAt: string | null,
+  albumRetry?: AlbumRetrySelection,
+): Promise<AddPhotoOutcome> {
+  try {
+    if (ports.ready && !(await ports.ready())) {
+      albumRetry?.release();
+      await discardImportedPhotos(ports.repository, results);
+      return { kind: 'cancelled' };
+    }
+    const at = (ports.now ?? (() => new Date()))();
     const prepared = prepareImportedPhotos(results, {
       now: at.toISOString(),
       deviceOffsetMinutes: deviceUtcOffsetMinutes(at),
       cameraAt,
     });
     await ports.repository.discardPhotos(prepared.repeatedIds);
-    const failedPositions =
-      source === 'album' && results.length > 1
+    const failures = albumRetry
+      ? albumRetry.items.map(item => item.reason)
+      : prepared.failures;
+    const failedPositions = albumRetry
+      ? albumRetry.items.map(item => item.position)
+      : source === 'album' && results.length > 1
         ? prepared.failedPositions
         : undefined;
+    const retry = albumRetry ? { albumRetry } : {};
     // A single photo goes straight to saving, where a duplicate reports the meal that owns it.
-    if (prepared.photos.length <= 1)
-      return {
-        kind: 'prepared',
-        source,
-        photos: prepared.photos,
-        failures: prepared.failures,
-        failedPositions,
-        registered: 0,
-      };
-    let checked: Awaited<ReturnType<DietRepository['withoutRegistered']>>;
-    try {
-      checked = await (ports.run ?? runOnce)(() =>
-        ports.repository.withoutRegistered(prepared.photos),
-      );
-    } catch (error) {
-      await ports.repository
-        .discardPhotos(prepared.photos.map(photo => photo.id))
-        .catch(() => undefined);
-      if (ports.ready && !(await ports.ready())) return { kind: 'cancelled' };
-      throw error;
-    }
-    const { photos, registered } = checked;
+    const { photos, registered } =
+      prepared.photos.length <= 1
+        ? { photos: prepared.photos, registered: 0 }
+        : await (ports.run ?? runOnce)(() =>
+            ports.repository.withoutRegistered(prepared.photos),
+          );
     return {
       kind: 'prepared',
       source,
       photos,
-      failures: prepared.failures,
+      failures,
+      ...retry,
       failedPositions,
       registered,
     };
   } catch (error) {
-    return { kind: 'error', message: dietErrorMessage(error) };
+    await discardImportedPhotos(ports.repository, results);
+    if (ports.ready && !(await ports.ready())) {
+      albumRetry?.release();
+      return { kind: 'cancelled' };
+    }
+    return {
+      kind: 'error',
+      message: dietErrorMessage(error),
+      ...(albumRetry ? { albumRetry } : {}),
+    };
   }
+}
+/** Discard only prepared IDs; the repository protects copies already owned by a stored meal. */
+async function discardImportedPhotos(
+  repository: DietRepository,
+  results: readonly MealPhotoImportResult[],
+) {
+  const ids = results.flatMap(result =>
+    result.status === 'stored' ? [result.id] : [],
+  );
+  if (ids.length) await repository.discardPhotos(ids).catch(() => undefined);
 }

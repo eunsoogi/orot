@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import type { AlbumRetrySelection } from './albumRetrySelection';
 import type { DietRepository } from './dietRepository';
 import type { InterruptibleRun } from './interruptibleRun';
 import {
@@ -9,6 +10,7 @@ import {
 import {
   addMealPhotos,
   dietErrorMessage,
+  retryAlbumPhotos,
   type AddPhotoOutcome,
 } from './mealPhotoAdd';
 import { mealPhotoNative } from './mealPhotoNative';
@@ -25,6 +27,7 @@ export function useDietPhotoAdd(repository: DietRepository) {
     async (
       ready?: () => Promise<boolean>,
       repeat?: InterruptibleRun,
+      retry?: { selection: AlbumRetrySelection; ids: readonly string[] },
     ): Promise<AddPhotoOutcome> => {
       if (running.current) return { kind: 'cancelled' };
       running.current = true;
@@ -35,6 +38,14 @@ export function useDietPhotoAdd(repository: DietRepository) {
         await recoverDietOnce(repository);
         if (ready && !(await ready())) return { kind: 'cancelled' };
         const native = mealPhotoNative();
+        if (retry)
+          return retryAlbumPhotos(retry.selection, retry.ids, {
+            native,
+            repository,
+            askForAnotherShot,
+            ready,
+            run: repeat,
+          });
         const status = await native.cameraStatus();
         if (ready && !(await ready())) return { kind: 'cancelled' };
         const source = await chooseAddPhotoSource(status);
