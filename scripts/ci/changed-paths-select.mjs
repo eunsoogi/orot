@@ -94,10 +94,6 @@ export function selectChecksForPaths(changedPaths, policies = null, { runtimeRoo
   for (const path of selection.paths) {
     const lower = path.toLowerCase();
     const file = basename(lower);
-    // Upstream resources and metadata also belong to the pinned native dependency.
-    if (lower.startsWith('vendor/onnxruntime-swift-package-manager/')) {
-      return selectAll('vendored-native-dependency-change');
-    }
     if (extname(path).toLowerCase() === '.md') {
       // Markdown is outside the formatter and selects no check.
       continue;

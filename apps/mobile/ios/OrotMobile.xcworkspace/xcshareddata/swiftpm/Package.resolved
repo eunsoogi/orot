@@ -1,6 +1,15 @@
 {
-  "originHash" : "e2f64c52bbeb7d11b55f66bd0f919858ab1681b53970c2d01d5caa987971cca6",
+  "originHash" : "93910f77436dde4cf8c0e01dde96bedd84a8a0d1d1399345101b6c68716a80cd",
   "pins" : [
+    {
+      "identity" : "imglyonnxruntime-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/imgly/IMGLYONNXRuntime-swift.git",
+      "state" : {
+        "revision" : "94f5d0dc0ded55400f604cfab616493cd89a6e9f",
+        "version" : "1.0.0"
+      }
+    },
     {
       "identity" : "jwt-kit",
       "kind" : "remoteSourceControl",
