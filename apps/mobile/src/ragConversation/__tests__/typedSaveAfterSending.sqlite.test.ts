@@ -38,6 +38,22 @@ describe.each([
   [visit, false],
   [visit, true],
 ] as const)('typed %s, stored history: %s', (tool, archived) => {
+  test('returns to the screen during the model check before the write', () =>
+    typedSave(
+      tool,
+      async save => {
+        save.during('before the write', () => {
+          save.leave['another screen']();
+          save.returnToScreen();
+        });
+        save.send();
+        await save.settled(['done']);
+        expect(await save.rows()).toBe(1);
+        expect(save.draft()).toBe('');
+      },
+      { archived },
+    ));
+
   test.each([
     ['writes something else', 'Something else', 'type'],
     ['attaches a photo', 'About this photo', 'attachPhoto'],

@@ -74,10 +74,11 @@ export function captureReportBookmarkOwner(input: {
       stored() &&
       !session.quarantined &&
       !session.restoring &&
-      // Own preflight may suspend selection while preserving this exact admitted
-      // display lease. A withheld display still retires it permanently.
-      (!session.modelSelectionPending ||
-        ((started || input.allowOwnSend) &&
+      // A pending model refresh can interrupt preflight, but the sent save
+      // writes a stored original and needs no model.
+      (started ||
+        !session.modelSelectionPending ||
+        (input.allowOwnSend &&
           session.preparingSend &&
           session.modelSelectionKeepsDisplay)) &&
       !session.modelSelectionFailed &&

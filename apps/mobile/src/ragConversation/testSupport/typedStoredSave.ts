@@ -193,6 +193,11 @@ async function openTypedSave(
         for (const tell of [...hidden]) tell();
       },
     },
+    returnToScreen() {
+      visible = true;
+      activeId = id;
+      shown = { ...shown, modelSelectionPending: true };
+    },
     type: (text: string) => store.setDraft(id, text),
     attachPhoto() {
       const photo = { ...store.photoDrafts.get(id), status: 'ready' };
