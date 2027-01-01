@@ -11,7 +11,7 @@ import { readOverviewEarlierSessionPossibility } from './readOverviewEarlierSess
 
 type Input = SelectedPossibilityAdmission & {
   readonly database: SqlDatabase;
-  readonly activeLease: Readonly<{ id: string; version: number }>;
+  readonly activeLease: Readonly<{ id: string; version: number }> | undefined;
   readonly signal: AbortSignal;
   readonly stamp:
     Readonly<{ artifactId: string; createdAt: string }> | undefined;
@@ -55,6 +55,7 @@ export async function readOverviewPossibilitySelection({
           observeShown?.(owner.id, exact.artifactId),
       },
     );
+  if (!activeLease) throw new Error('Report session owner is unavailable.');
   // The latest saved report wins whichever model's conversation saved it,
   // also when the active conversation has an older report of its own.
   const latest = await locateLatestOverviewPossibilitySession(database);
@@ -83,6 +84,7 @@ export async function readOverviewPossibilitySelection({
 }
 
 type ReproofInput = Omit<Input, 'retireSelection'> & {
+  readonly activeLease: NonNullable<Input['activeLease']>;
   readonly current: () => boolean;
   readonly waiting: () => void;
   readonly retire: () => void;

@@ -15,7 +15,6 @@ import {
   type LocalSourceDeletionOrigin,
   type SourceDeletionDetails,
 } from './localDataClearEvents';
-
 type DisplayLease = Readonly<{
   id: string;
   version: number;
@@ -25,12 +24,14 @@ type DisplayLease = Readonly<{
 // The latest conversation (the singleton pointer), whichever model it was
 // created for: saved reports are shown whichever model saved them (#3150), so
 // a selected model whose conversation is not created yet is not an absence.
-const projection = `SELECT s.id, s.version, g.generation
+const projection = `SELECT m.session_id AS id, s.version, g.generation, s.id IS NULL AS removed
   FROM conversation_active_model m
   JOIN conversation_artifact_generation g ON g.singleton=1 AND g.generation=m.generation
-  JOIN conversation_artifact_sessions s ON s.id=m.session_id AND s.generation=g.generation
-  WHERE m.singleton=1 AND s.hidden=0
-  AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id=s.id)`;
+  LEFT JOIN conversation_artifact_sessions s ON s.id=m.session_id AND s.generation=g.generation
+  WHERE m.singleton=1 AND (
+    (s.hidden=0 AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id=m.session_id))
+    OR (s.id IS NULL AND EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id=m.session_id))
+  )`;
 
 async function exactSession(tx: SqlExecutor, current: () => boolean) {
   if (!current()) return undefined;
@@ -43,36 +44,46 @@ async function exactSession(tx: SqlExecutor, current: () => boolean) {
   if (!pointer.rows.length) return null;
   const { rows } = await tx.execute(projection);
   if (!rows.length) return null;
-  const { id, version, generation } = rows[0] ?? {};
+  const { id, version, generation, removed } = rows[0] ?? {};
   if (
     rows.length === 1 &&
     typeof id === 'string' &&
     id.length > 0 &&
-    typeof version === 'number' &&
-    Number.isSafeInteger(version) &&
-    version >= 0 &&
     typeof generation === 'number' &&
     Number.isSafeInteger(generation) &&
     generation >= 0
-  )
-    return { id, version, generation };
+  ) {
+    // The exact deletion tombstone admits only the saved-display search.
+    // It cannot supply a live lease or allow a handoff to a model session.
+    if (removed === 1 && version === null) return 'deleted-selection' as const;
+    if (
+      removed === 0 &&
+      typeof version === 'number' &&
+      Number.isSafeInteger(version) &&
+      version >= 0
+    )
+      return { id, version, generation };
+  }
 }
 
 type DisplayRead =
-  | Readonly<{
-      status: 'admitted';
-      lease: DisplayLease;
-      /** The startup owner (database and provider selection) still applies. */
-      current: () => boolean;
-      /** No committed deletion, local data clear or conversation visibility
-       * change since admission. Only then may a live widget adopt the
-       * startup result without reading; unrelated writes do not count. */
-      unchanged: () => boolean;
-      confirm: () => Promise<boolean>;
-      /** Also follow visibility changes of a displayed predecessor session. */
-      watchSession: (sessionId: string) => void;
-      retire: () => void;
-    }>
+  | Readonly<
+      (
+        | { status: 'admitted'; lease: DisplayLease }
+        | { status: 'deleted-selection' }
+      ) & {
+        /** The startup owner (database and provider selection) still applies. */
+        current: () => boolean;
+        /** No committed deletion, local data clear or conversation visibility
+         * change since admission. Only then may a live widget adopt the
+         * startup result without reading; unrelated writes do not count. */
+        unchanged: () => boolean;
+        confirm: () => Promise<boolean>;
+        /** Also follow visibility changes of a displayed predecessor session. */
+        watchSession: (sessionId: string) => void;
+        retire: () => void;
+      }
+    >
   // No visible conversation, so no saved report. It still follows
   // visibility changes, so an undo can show a report again.
   | Readonly<{ status: 'none'; retire: () => void }>
@@ -218,8 +229,9 @@ export async function readStartupOverviewSavedSession({
     liveResult = true;
     if (lease === null) return { status: 'none', retire };
     return {
-      status: 'admitted',
-      lease,
+      ...(lease === 'deleted-selection'
+        ? { status: 'deleted-selection' as const }
+        : { status: 'admitted' as const, lease }),
       current,
       unchanged: () => current() && !changed,
       confirm: async () => current(),
