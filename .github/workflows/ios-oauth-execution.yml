@@ -30,7 +30,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-oauth }
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with: { node-version-file: .nvmrc }
       - uses: ./.github/actions/ios-run-artifact
         with:
@@ -44,7 +44,7 @@ jobs:
         run: scripts/ci/run-command.sh oauth-test-execution artifacts/ios-oauth/execution.log -- node scripts/ci/oauth-test-products.mjs execute artifacts/ios-oauth/products "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST"
       - name: Preserve the first execution result
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-oauth-execution-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
