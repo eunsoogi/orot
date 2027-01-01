@@ -193,6 +193,7 @@ export const nativeViews: Record<string, readonly string[]> = {
   'layout/AppProgress.tsx': ['AppProgressView'],
   'layout/AppSymbol.tsx': ['AppSymbolView'],
   'layout/GlassIconButton.tsx': ['GlassIconButton'],
+  'layout/NativeAppSlider.ts': ['AppSliderView'],
   'layout/NativeGlassBackdrop.tsx': ['ComposerGlassView'],
   'layout/NativeMaterialSwipe.tsx': ['MaterialSwipeSurface'],
   'layout/SectionSelectionGlass.tsx': ['SectionSelectionGlassView'],
