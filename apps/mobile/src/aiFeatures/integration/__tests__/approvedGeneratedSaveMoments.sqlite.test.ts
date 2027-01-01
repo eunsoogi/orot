@@ -130,6 +130,26 @@ describe('approved generated saves across departure and lock moments', () => {
     });
   });
 
+  it.each(models)(
+    'keeps model-selected visit questions when a photo is attached during the save (%s)',
+    async providerId => {
+      const result = await runApprovedGeneratedSaveMoment({
+        tool: 'remember-visit-questions',
+        providerId,
+        app: makeApp(),
+        moment: 'in-write',
+        interruption: 'leave',
+        onHeld: ({ attachPhoto }) => attachPhoto(),
+      });
+      expect(result.triggered).toBe(1);
+      expect(result.saved).toHaveLength(1);
+      expect(result.first).toMatchObject({
+        status: 'answer',
+        answer: expectedSavedText('remember-visit-questions'),
+      });
+    },
+  );
+
   it('stops with nothing saved when the person stops before the write commits', async () => {
     const app = makeApp();
     const result = await runApprovedGeneratedSaveMoment({

@@ -33,6 +33,7 @@ export async function runApprovedGeneratedSaveMoment(input: {
     changeModel: () => void;
     /** The conversation no longer shows the original. */
     changeShown: () => void;
+    attachPhoto: () => void;
   }) => void;
 }) {
   const { tool, providerId, app, moment, interruption } = input;
@@ -75,6 +76,7 @@ export async function runApprovedGeneratedSaveMoment(input: {
         retireOwner: () => drop('ownerAlive'),
         changeModel: () => drop('modelAlive'),
         changeShown: () => view.show([]),
+        attachPhoto: view.attachPhoto,
       });
   };
   interruptSavedWrite(original.connection, {

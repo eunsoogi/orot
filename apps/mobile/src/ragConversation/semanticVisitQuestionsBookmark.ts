@@ -52,11 +52,9 @@ export function prepareSemanticVisitQuestionsBookmark(
   return {
     bind(signal: AbortSignal) {
       const stillVisible = () => {
-        if (
-          !ownerCurrent() ||
-          store.photoDrafts.get(sessionId).status !== 'empty'
-        )
-          return false;
+        // The sent request owns these questions. A photo for the next draft
+        // does not change the original the model was asked to keep.
+        if (!ownerCurrent()) return false;
         const session = store
           .getSnapshot()
           .sessions.find(row => row.id === sessionId);

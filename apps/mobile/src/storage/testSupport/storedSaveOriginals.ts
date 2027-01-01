@@ -207,6 +207,7 @@ export type StoredSaveOriginal = Awaited<ReturnType<typeof storedSaveOriginal>>;
  * new session for each change, so `show` does too. */
 export function displayedOriginal(original: StoredSaveOriginal) {
   let lease: typeof original.session | undefined = original.session;
+  let photoAttached = false;
   let session = {
     id: 1,
     draft: '',
@@ -227,10 +228,15 @@ export function displayedOriginal(original: StoredSaveOriginal) {
         { retention } as unknown as Options[0],
         getSnapshot as unknown as Options[1],
       ),
-      photoDrafts: { get: () => ({ status: 'empty' }) },
+      photoDrafts: {
+        get: () => ({ status: photoAttached ? 'ready' : 'empty' }),
+      },
       savedReportLease: () => lease,
       subscribe: () => () => {},
     } as unknown as ConversationSessions,
+    attachPhoto() {
+      photoAttached = true;
+    },
     show(messages: StoredSaveOriginal['messages']) {
       session = { ...session, messages };
     },
