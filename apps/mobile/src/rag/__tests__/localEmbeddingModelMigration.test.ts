@@ -1,5 +1,10 @@
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/localE5Backend';
+import {
+  legacyE5Model,
+  unrelatedEmbeddingModel,
+  legacyEmbeddingVector,
+} from '../../../test-support/localEmbeddingModelFixture';
 import { LOCAL_EMBEDDING_IDENTITY } from '@orot/rag';
 import type { SqlDatabase, SqlTransaction } from '@orot/storage';
 import { localE5NativeBackend } from '../localE5NativeBackend';
@@ -41,17 +46,9 @@ describe('local embedding model migration', () => {
     close();
   });
   it('retires the legacy E5 index after committing a replacement vector', async () => {
-    const oldModel = {
-      id: 'intfloat/multilingual-e5-small',
-      revision: '614241f622f53c4eeff9890bdc4f31cfecc418b3',
-      dimension: 384,
-      modelSha256:
-        'ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665',
-      tokenizerSha256:
-        'cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865',
-    };
+    const oldModel = legacyE5Model;
     const storage = new SqlCipherRagEmbeddingStorage(database);
-    const oldVector = Array.from({ length: 384 }, (_, i) => (i === 1 ? 1 : 0));
+    const oldVector = legacyEmbeddingVector;
     await storage.upsertBatch(oldModel, [
       {
         chunkId: page[0].id,
@@ -59,7 +56,7 @@ describe('local embedding model migration', () => {
         sourceRecordIds: ['source-a'],
       },
     ]);
-    const unrelated = { ...oldModel, id: 'synthetic/unrelated' };
+    const unrelated = unrelatedEmbeddingModel;
     await storage.upsertBatch(oldModel, [
       { chunkId: page[1].id, vector: oldVector, sourceRecordIds: ['source-b'] },
     ]);
