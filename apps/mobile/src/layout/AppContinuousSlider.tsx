@@ -1,6 +1,8 @@
 import type { ViewProps } from 'react-native';
 import { NativeAppSlider } from './NativeAppSlider';
 import { AppText } from './AppText';
+import { AppSliderSurface } from './AppSliderSurface';
+import { formatNumber } from '../i18n';
 
 interface Props extends ViewProps {
   readonly label: string;
@@ -24,13 +26,16 @@ export function AppContinuousSlider({
   if (!NativeAppSlider) return <AppText>{value}</AppText>;
   const step = (maximum - minimum) / steps;
   return (
-    <NativeAppSlider
+    <AppSliderSurface
       {...props}
-      accessible
-      accessibilityRole="adjustable"
       accessibilityLabel={label}
-      accessibilityValue={{ min: minimum, max: maximum, now: value }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      // Announce the actual domain value, not the platform's offset-free ratio.
+      accessibilityValue={{
+        min: minimum,
+        max: maximum,
+        now: value,
+        text: formatNumber(value, { maximumSignificantDigits: 21 }),
+      }}
       onAccessibilityAction={event => {
         const action = event.nativeEvent.actionName;
         if (action !== 'increment' && action !== 'decrement') return;
@@ -41,11 +46,13 @@ export function AppContinuousSlider({
         );
         onChange(minimum + ((maximum - minimum) * next) / steps);
       }}
-      minimum={minimum}
-      maximum={maximum}
-      step={step}
-      value={value}
-      onRangeChange={event => onChange(event.nativeEvent.position)}
+      range={{
+        minimum,
+        maximum,
+        step,
+        value,
+        onRangeChange: event => onChange(event.nativeEvent.position),
+      }}
     />
   );
 }

@@ -31,6 +31,7 @@ extension RootNavigationUITests {
             XCUIDevice.shared.orientation = initialOrientation.isPortrait || initialOrientation.isLandscape ? initialOrientation : .portrait
         }
 
+        try RoutesAppearanceUITestConditions.prepare(app)
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         let initialWindow = try NavigationGeometryUITestConditions.snapshot(app).window

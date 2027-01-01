@@ -33,6 +33,8 @@ export function createSelectedExternalEvidence(input: {
   readonly requireAbstract?: boolean;
   readonly retainLiteratureUnavailable?: true;
   readonly recoverUnavailable?: boolean;
+  readonly beforePublicWebDispatch?: (signal: AbortSignal) => Promise<boolean>;
+  readonly onPublicWebResult?: (failureCode?: string) => void;
   readonly restored?: SelectedExternalEvidenceSnapshot;
   readonly loadData?: () => Promise<AiFeatureLocalData>;
   readonly originFeature?: string;
@@ -62,6 +64,9 @@ export function createSelectedExternalEvidence(input: {
   const web = createPublicWebEvidence({
     ...input,
     restoredReferences: input.restored?.web ?? undefined,
+    beforeDispatch: input.beforePublicWebDispatch
+      ? (_query, signal) => input.beforePublicWebDispatch!(signal)
+      : undefined,
   });
   if (input.restored && Boolean(web) !== Boolean(input.restored.web))
     throw new Error('External destination availability changed.');

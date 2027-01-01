@@ -9,6 +9,12 @@ export class LocalDataClearRefused extends Error {
 
 const running = new Map<() => boolean, LocalDataClearRefusal>();
 let clearing = 0;
+let pendingAllFiles = false;
+
+/** The durable all marker keeps the existing activity barrier until narrowed. */
+export function notePendingAllFiles(pending: boolean) {
+  pendingAllFiles = pending;
+}
 
 /** Registers a question that a clear asks before it changes anything. */
 export function trackLocalActivity(
@@ -26,7 +32,7 @@ export function activeLocalWork(): LocalDataClearRefusal | undefined {
 }
 
 export function isClearingLocalData() {
-  return clearing > 0;
+  return clearing > 0 || pendingAllFiles;
 }
 
 /** Runs work that reads or writes the person's files or the database file as
@@ -35,7 +41,7 @@ export async function duringLocalActivity<T>(
   reason: LocalDataClearRefusal,
   work: () => Promise<T>,
 ): Promise<T> {
-  if (clearing) throw new Error('All data is being deleted.');
+  if (isClearingLocalData()) throw new Error('All data is being deleted.');
   const stop = trackLocalActivity(reason, () => true);
   try {
     return await work();

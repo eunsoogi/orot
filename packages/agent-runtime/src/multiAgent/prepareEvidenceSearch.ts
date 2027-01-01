@@ -3,7 +3,8 @@ import { executionLimit } from './executionLimits';
 import { admitsOwnedInitialConsultedRead } from './ownedInitialConsultedRead';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { availableEvidenceTools } from './initialEvidenceSearch';
-import { journaledEvidenceSearch, journalsEvidenceSearch } from './journaledEvidenceSearch';
+import { journaledEvidenceSearch } from './journaledEvidenceSearch';
+import { optionalExternalGap, unavailableReadBatch } from './optionalEvidenceGap';
 import { canceled, completeState, emitToolEvent, operationKey, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -19,60 +20,6 @@ type PreparedSearchResult =
   | (Extract<EvidenceSearchReservation, { status: string }> & {
       readonly providerStop?: ProviderStopObservation;
     });
-
-/** Closed gap tokens: no adapter error text or record content reaches the model. */
-export const LOCAL_READ_UNAVAILABLE_GAP = 'local_read_unavailable';
-export const EXTERNAL_READ_UNAVAILABLE_GAP = 'external_read_unavailable';
-
-/** Thrown by an external adapter only after its provider settled with an explicit failure.
- * Unknown dispatch, consent, provenance and storage errors must never use this cause. */
-export class ExternalReadFailedError extends Error {}
-
-function unavailableReadBatch(tool: EvidenceSearchTool, resultLimit: number): EvidenceBatch {
-  const gap =
-    tool.execution === 'external_read_only'
-      ? EXTERNAL_READ_UNAVAILABLE_GAP
-      : LOCAL_READ_UNAVAILABLE_GAP;
-  return {
-    items: [],
-    coverage: [
-      {
-        sourceKind: tool.sourceKind,
-        searchedSourceIds: [],
-        gaps: [gap],
-        truncated: false,
-        resultLimit,
-        returnedCount: 0,
-        unavailable: true,
-      },
-    ],
-    conflicts: [],
-  };
-}
-
-/** An optional external read may become a closed gap. An initial search runs before local
- * reads, so only a settled provider failure qualifies there; an unknown outcome also stays
- * terminal once its dispatch is journaled, because it can neither complete nor replay. */
-function optionalExternalGap<TResult>(
-  context: RuntimeContext<TResult>,
-  state: WorkflowState,
-  tool: EvidenceSearchTool,
-  resultLimit: number,
-  error: unknown,
-): EvidenceBatch | undefined {
-  const allowed = context.options.task.allowOptionalExternalFallback;
-  if (
-    tool.execution !== 'external_read_only' ||
-    !(typeof allowed === 'function' ? allowed(tool.id) : allowed)
-  )
-    return undefined;
-  const loaded = context.currentEvidence.items.length > 0;
-  const permitted =
-    error instanceof ExternalReadFailedError
-      ? loaded || state.initialSearchStatus === 'pending'
-      : loaded && !journalsEvidenceSearch(context, tool);
-  return permitted ? unavailableReadBatch(tool, resultLimit) : undefined;
-}
 
 /** Persist the full declared cost before entering the read-only adapter. A crash
  * during its delegated request stays an uncertain pending tool operation and cannot replay. */
@@ -139,7 +86,7 @@ export async function invokePreparedEvidenceSearch<TResult>(
       let dispatched: ReturnType<typeof journaledEvidenceSearch>;
       try {
         dispatched = journaledEvidenceSearch(context, tool, request, runtime, (error) =>
-          optionalExternalGap(context, state, tool, request.resultLimit, error),
+          optionalExternalGap(context, state, tool, request.resultLimit, error, true),
         );
       } finally {
         // Emit only after entering the domain tool, including a synchronous dispatch error.

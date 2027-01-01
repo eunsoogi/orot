@@ -132,13 +132,13 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
         completion(originals)
     }
 
-    /// Reads a provider's original bytes when asked. An item that cannot be read loads nothing,
-    /// which the importer reports as unsupported instead of dropping it silently.
+    /// A missing image representation is a known unsupported input (empty bytes).
+    /// An advertised original that cannot be read returns nil, not a format verdict.
     private static func loader(_ provider: NSItemProvider) -> MealPhotoOriginalLoader {
         { loaded in
             guard let type = provider.registeredTypeIdentifiers.first(where: {
                 UTType($0)?.conforms(to: .image) == true
-            }) else { return loaded(nil) }
+            }) else { return loaded(Data()) }
             provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in loaded(data) }
         }
     }

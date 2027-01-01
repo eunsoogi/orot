@@ -3,6 +3,7 @@ import { withLiveConsentSignal } from '../../agent/execution/withLiveConsentSign
 import { t } from '../../i18n';
 import {
   ExternalReadFailedError,
+  ExternalReadOutcomeUnknownError,
   isExecutionConsentCurrent,
 } from '@orot/agent-runtime';
 import { publicSearchToolDefinitions } from './publicSearchToolDefinitions';
@@ -49,6 +50,11 @@ export function createPublicWebEvidence(input: {
   readonly restoredReferences?: ProtectedExternalReferences;
   /** Optional conversation research may proceed with an explicit retrieval gap. */
   readonly recoverUnavailable?: boolean;
+  readonly onPublicWebResult?: (failureCode?: string) => void;
+  readonly beforeDispatch?: (
+    query: string,
+    signal: AbortSignal,
+  ) => Promise<boolean>;
 }) {
   const { selected, consent } = input;
   const savedSearch = selected.provider.searchPublicWeb?.bind(
@@ -117,6 +123,8 @@ export function createPublicWebEvidence(input: {
         query,
         request.signal,
       );
+      const current = () =>
+        !request.signal.aborted && isExecutionConsentCurrent(consent, outbound);
       const approved = await consent.authorize(outbound);
       if (approved !== 'authorized' || request.signal.aborted || !scoped())
         return { status: 'consent_required' };
@@ -134,18 +142,19 @@ export function createPublicWebEvidence(input: {
           consumed = true;
           if (request.signal.aborted)
             throw new Error('Public web search was cancelled.');
-          if (!isExecutionConsentCurrent(consent, outbound))
-            throw new Error('Public search permission changed.');
+          if (!current()) throw new Error('Public search permission changed.');
           // Reserve before external dispatch so an exhausted restored counter cannot repeat an identity.
           const sequence = references.nextSequence();
-          // Never recover cancellation, unexpected adapter errors, or provenance/storage failures.
           const result = await withLiveConsentSignal(
             consent,
             outbound,
-            signal => stoppablePublicWebRequest(search, query, signal),
+            signal => stoppablePublicWebRequest(search, query, signal, current),
           );
           if (request.signal.aborted)
             throw new Error('Public web search was cancelled.');
+          // Keep exact public consent current through the subsequent journal closure.
+          if (result instanceof ExternalReadOutcomeUnknownError) throw result;
+          input.onPublicWebResult?.(result.ok ? undefined : result.error.code);
           if (!result.ok) reportPublicSearchProviderFailure(result.error.code);
           if (
             !result.ok &&

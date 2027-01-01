@@ -181,29 +181,30 @@ const withdrawnByMark = `s.record_kind NOT IN ('', 'identity', 'reviewed_memory'
       AND (${recordMarkedDeleted('s.record_id', 's.record_kind')})
       AND ${chatAnswer('s.artifact_id')} AND NOT ${reportAnswer('s.artifact_id')}`;
 
-/** Display-only: withdrawn record IDs per saved answer, in one read. */
-export async function readWithdrawnSourceIds(
+/** Display-only: keep each receipt’s typed identity, without assigning a reason. */
+export async function readWithdrawnSources(
   tx: SqlExecutor,
   ids: readonly string[],
-): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
-  const withdrawn = new Map<string, Set<string>>();
+): Promise<ReadonlyMap<string, readonly { kind: string; id: string }[]>> {
+  const withdrawn = new Map<string, { kind: string; id: string }[]>();
   if (!ids.length) return withdrawn;
   const { rows } = await tx.execute(
-    `SELECT artifact_id, record_id FROM conversation_artifact_withdrawn_sources
+    `SELECT artifact_id, record_kind, record_id FROM conversation_artifact_withdrawn_sources
      WHERE artifact_id IN (SELECT value FROM json_each(?1))
-     UNION SELECT s.artifact_id, s.record_id FROM ${edges} s
+     UNION SELECT s.artifact_id, s.record_kind, s.record_id FROM ${edges} s
      WHERE s.artifact_id IN (SELECT value FROM json_each(?1)) AND ${withdrawnByMark}`,
     [JSON.stringify(ids)],
   );
   for (const row of rows) {
     if (
       typeof row.artifact_id !== 'string' ||
+      typeof row.record_kind !== 'string' ||
       typeof row.record_id !== 'string'
     )
       continue;
-    const set = withdrawn.get(row.artifact_id) ?? new Set<string>();
-    set.add(row.record_id);
-    withdrawn.set(row.artifact_id, set);
+    const sources = withdrawn.get(row.artifact_id) ?? [];
+    sources.push({ kind: row.record_kind, id: row.record_id });
+    withdrawn.set(row.artifact_id, sources);
   }
   return withdrawn;
 }

@@ -12,8 +12,8 @@ import { LocalE5Embeddings } from './localE5Embeddings';
 export class LocalE5EmbeddingProvider implements EmbeddingProvider {
   readonly modelIdentity = LOCAL_EMBEDDING_IDENTITY;
   readonly kind = 'embedding' as const;
-  readonly id = 'orot.local.multilingual-e5-small';
-  readonly displayName = 'Multilingual E5 Small (on device)';
+  readonly id = 'orot.local.granite-embedding-97m-multilingual-r2';
+  readonly displayName = 'Granite Multilingual Embedding (on device)';
   readonly capabilities = { inputTypes: ['text'] as const };
   private readonly embeddings: LocalE5Embeddings;
 

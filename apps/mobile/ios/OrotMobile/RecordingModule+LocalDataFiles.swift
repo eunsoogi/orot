@@ -19,7 +19,7 @@ public extension RecordingModule {
                 return
             }
             do {
-                let files = try LocalDataFiles.device()
+                let files = try LocalDataFiles.device(modelFiles: LocalE5ModelAssets.cacheFiles)
                 if let paths {
                     resolve(files.remove(paths))
                     return
@@ -57,9 +57,7 @@ private extension RecordingModule {
     }
 
     func forgetBackedUpFiles() {
-        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        else { return }
-        let url = support.appendingPathComponent("ICloudBackup/ledger.json")
+        guard let url = LocalDataFolders.KeptFile.backupLedger.location() else { return }
         guard FileManager.default.fileExists(atPath: url.path) else { return }
         var ledger = ICloudBackupLedger.load(from: url)
         ledger.forgetFiles()

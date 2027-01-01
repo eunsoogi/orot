@@ -58,7 +58,7 @@ enum ICloudBackupFileSets {
             // `RecordingFileSecurity`: `<UUID>.m4a` or `<UUID>.caf`.
             BackupFileSet(
                 id: recordings,
-                directory: applicationSupport.appendingPathComponent("Recordings", isDirectory: true),
+                directory: LocalDataFolders.Folder.recordings.location(under: applicationSupport),
                 includes: { uuidName($0, suffixes: [".m4a", ".caf"]) },
                 restoreProtection: .complete,
                 excludedFromDeviceBackup: false,
@@ -66,7 +66,7 @@ enum ICloudBackupFileSets {
             // `MedicalDocumentFileStore`: `<UUID>.<supported extension>`.
             BackupFileSet(
                 id: medicalDocuments,
-                directory: applicationSupport.appendingPathComponent("MedicalDocuments", isDirectory: true),
+                directory: LocalDataFolders.Folder.medicalDocuments.location(under: applicationSupport),
                 includes: { uuidName($0, suffixes: [".pdf", ".txt", ".jpg", ".heic", ".png"]) },
                 restoreProtection: .complete,
                 excludedFromDeviceBackup: true,
@@ -75,7 +75,7 @@ enum ICloudBackupFileSets {
             // `<uuid>.thumb.jpg`. Photo order lives in the database.
             BackupFileSet(
                 id: mealPhotos,
-                directory: applicationSupport.appendingPathComponent("MealPhotos", isDirectory: true),
+                directory: LocalDataFolders.Folder.mealPhotos.location(under: applicationSupport),
                 includes: { uuidName($0, suffixes: [".thumb.jpg", ".jpg"]) },
                 restoreProtection: .complete,
                 excludedFromDeviceBackup: false,

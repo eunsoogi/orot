@@ -43,7 +43,10 @@ export type {
   EncounterTranscript,
 } from './encounter/contracts';
 export { isMultiAgentWorkflowRunnable, runMultiAgentWorkflow } from './multiAgent/workflow';
-export { ExternalReadFailedError } from './multiAgent/prepareEvidenceSearch';
+export {
+  ExternalReadFailedError,
+  ExternalReadOutcomeUnknownError,
+} from './multiAgent/externalReadFailure';
 export { observeUntilAbort } from './multiAgent/operationObservation';
 export { callModel } from './multiAgent/modelCall';
 export { deferEvidenceAdapter } from './multiAgent/evidenceModelCall';

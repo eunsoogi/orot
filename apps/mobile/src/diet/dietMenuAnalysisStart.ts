@@ -1,3 +1,4 @@
+import type { AlbumRetrySelection } from './albumRetrySelection';
 import type { DietMenuAnalysisPorts } from './dietMenuAnalysisPorts';
 import type { DietRouteActions } from './dietRouteActions';
 import type { DietMenuAnalysisRequest, DietSession } from './dietSession';
@@ -57,6 +58,7 @@ export async function openSavedMeal({
   isMounted,
   mealId,
   notice,
+  albumRetry,
 }: {
   readonly ports: Pick<DietMenuAnalysisPorts, 'check'>;
   readonly session: DietSession;
@@ -64,6 +66,7 @@ export async function openSavedMeal({
   readonly isMounted: () => boolean | Promise<boolean>;
   readonly mealId: string;
   readonly notice: string | null;
+  readonly albumRetry?: AlbumRetrySelection;
 }) {
   await prepareDietMenuAnalysis(
     ports,
@@ -73,9 +76,20 @@ export async function openSavedMeal({
   );
   if (!(await isMounted())) {
     session.changed();
-    return;
+    return false;
   }
   // Opening the detail retires the retained home's permission to navigate.
-  session.changed({ openMealId: mealId, mealNotice: notice, menuResult: null });
-  actions.push('diet-meal');
+  const carried = albumRetry?.items.length
+    ? { mealId, selection: albumRetry }
+    : null;
+  session.changed({
+    openMealId: mealId,
+    mealNotice: notice,
+    menuResult: null,
+    mealAlbumRetry: carried,
+  });
+  const opened = Boolean(actions.push('diet-meal'));
+  if (!opened && session.getState().mealAlbumRetry === carried)
+    session.update({ mealAlbumRetry: null });
+  return opened;
 }

@@ -40,24 +40,12 @@ export function conversationExternalEvidence(input: {
   const keySearch = !!apiKeyProviderDescriptor(provider.id)?.wire.search;
   let keySearchUnavailable = false;
   const external = createSelectedExternalEvidence({
-    selected:
-      keySearch && provider.searchPublicWeb
-        ? {
-            ...selected,
-            provider: {
-              ...provider,
-              async searchPublicWeb(request, options) {
-                const result = await provider.searchPublicWeb!(
-                  request,
-                  options,
-                );
-                keySearchUnavailable =
-                  !result.ok && result.error.code === 'unsupported_capability';
-                return result;
-              },
-            },
-          }
-        : selected,
+    selected,
+    onPublicWebResult: keySearch
+      ? code => {
+          keySearchUnavailable = code === 'unsupported_capability';
+        }
+      : undefined,
     consent,
     recoverUnavailable: true,
     ...(input.optionalReportLiterature

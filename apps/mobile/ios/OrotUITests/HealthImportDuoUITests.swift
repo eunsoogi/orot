@@ -24,6 +24,7 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
             app.terminate()
         }
 
+        try RoutesAppearanceUITestConditions.prepare(app)
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tap(app, "records-open-health-library")
         NavigationUITestConditions.route(app, markers: ["health-records-title"])

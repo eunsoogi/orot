@@ -13,6 +13,7 @@ typealias MealPhotoOriginalLoader = (_ loaded: @escaping (Data?) -> Void) -> Voi
 struct MealPhotoImporter {
     enum Reason: String {
         case unsupported
+        case readFailed = "read_failed"
         case tooLarge = "too_large"
         case protectionUnavailable = "protection_unavailable"
         case storageFull = "storage_full"
@@ -69,7 +70,7 @@ struct MealPhotoImporter {
         var results: [[String: Any]] = []
         func next(isRepeat: Bool = false) {
             guard isCurrent() else {
-                results.compactMap { $0["id"] as? String }.forEach { try? store.discard($0) }
+                discard(results)
                 completion([])
                 return
             }
@@ -84,17 +85,24 @@ struct MealPhotoImporter {
             let locksBefore = lockWait.lockCount
             load { data in
                 queue.async {
+                    guard isCurrent() else { next(); return }
                     if data == nil, lockWait.waitOut(since: locksBefore) {
                         return queue.async { next(isRepeat: true) }
                     }
-                    // Decoding leaves autoreleased buffers; empty data is reported as unsupported.
-                    autoreleasepool { results.append(importOriginal(data ?? Data())) }
+                    // No bytes from an advertised provider is not an unsupported format.
+                    autoreleasepool {
+                        results.append(data.map(importOriginal) ?? ["status": "failed", "reason": Reason.readFailed.rawValue])
+                    }
                     // A new turn lets this block release its original before the next one loads.
                     queue.async { next() }
                 }
             }
         }
         queue.async { next() }
+    }
+
+    func discard(_ results: [[String: Any]]) {
+        results.compactMap { $0["id"] as? String }.forEach { try? store.discard($0) }
     }
 
     static func reason(for error: Error) -> Reason {
@@ -124,5 +132,64 @@ struct MealPhotoImporter {
         case .storageFull: "MEAL_PHOTO_STORAGE_FULL"
         default: error as? MealPhotoFileStoreFailure == .fileMissing ? "MEAL_PHOTO_MISSING" : "MEAL_PHOTO_FAILED"
         }
+    }
+}
+
+/// Memory-only ownership for failed picker originals. All access runs on the module work queue.
+/// Successful and abandoned providers are not retained, and only an exact unclaimed batch may retry.
+final class MealAlbumRetrySelection {
+    struct Entry {
+        let id: String
+        let position: Int
+        let loader: MealPhotoOriginalLoader
+
+        func result(_ value: [String: Any]) -> [String: Any] {
+            guard value["status"] as? String == "failed" else { return value }
+            var failure = value
+            failure["retryId"] = id
+            failure["position"] = position
+            return failure
+        }
+    }
+
+    private var entries: [String: Entry] = [:]
+    private var reading: Set<String> = []
+
+    func retainFailures(_ results: [[String: Any]], originals: [MealPhotoOriginalLoader]) -> [[String: Any]] {
+        guard results.count == originals.count else { return results }
+        return results.enumerated().map { position, result in
+            guard result["status"] as? String == "failed" else { return result }
+            let entry = Entry(id: UUID().uuidString, position: position + 1, loader: originals[position])
+            entries[entry.id] = entry
+            return entry.result(result)
+        }
+    }
+
+    func begin(_ ids: [String]) -> [Entry]? {
+        let unique = Set(ids)
+        guard !ids.isEmpty, unique.count == ids.count, reading.isDisjoint(with: unique) else { return nil }
+        let selected = ids.compactMap { entries[$0] }
+        guard selected.count == ids.count else { return nil }
+        reading.formUnion(unique)
+        return selected
+    }
+
+    func current(_ batch: [Entry]) -> Bool {
+        batch.allSatisfy { entries[$0.id] != nil && reading.contains($0.id) }
+    }
+
+    func finish(_ batch: [Entry], results: [[String: Any]]) -> [[String: Any]] {
+        defer { reading.subtract(batch.map(\.id)) }
+        guard results.count == batch.count, current(batch) else { return [] }
+        return zip(batch, results).map { entry, result in
+            if result["status"] as? String == "stored" {
+                entries.removeValue(forKey: entry.id)
+            }
+            return entry.result(result)
+        }
+    }
+
+    func release(_ ids: [String]) {
+        ids.forEach { entries.removeValue(forKey: $0) }
     }
 }

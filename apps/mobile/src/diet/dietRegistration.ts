@@ -107,7 +107,7 @@ export async function registerAddedPhotos(
   const failed = failureNotice(failures, failedPositions);
   const leftOut = [
     registered > 0 ? t('diet.review.registered', { count: registered }) : null,
-    failed,
+    outcome.albumRetry ? null : failed,
   ].filter(Boolean);
   if (photos.length === 0) {
     if (failed) return { kind: 'notice', message: failed };
@@ -123,6 +123,7 @@ export async function registerAddedPhotos(
         registered,
         failures,
         failedPositions,
+        ...(outcome.albumRetry ? { albumRetry: outcome.albumRetry } : {}),
       },
     };
   const drafts = [{ key: photos[0]!.id, photos }];

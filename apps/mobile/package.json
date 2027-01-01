@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@langchain/core": "1.2.14",
+    "@langchain/core": "1.5.7",
     "@op-engineering/op-sqlite": "18.2.5",
     "@orot/agent-memory": "workspace:*",
     "@orot/agent-runtime": "workspace:*",
@@ -26,7 +26,6 @@
     "@orot/provider-openai": "workspace:*",
     "@orot/rag": "workspace:*",
     "@orot/storage": "workspace:*",
-    "@react-native-community/datetimepicker": "9.2.2",
     "@react-navigation/native": "7.5.0",
     "@react-navigation/native-stack": "7.20.0",
     "fast-text-encoding": "1.0.6",
@@ -39,7 +38,7 @@
     "react-native-safe-area-context": "5.10.1",
     "react-native-screens": "4.27.0",
     "react-native-svg": "15.16.1",
-    "web-streams-polyfill": "4.3.0"
+    "web-streams-polyfill": "4.5.1"
   },
   "op-sqlite": {
     "sqlcipher": true,
@@ -59,10 +58,11 @@
     "@testing-library/react-native": "14.0.1",
     "@types/jest": "29.5.14",
     "@types/react": "^19.2.0",
+    "@typescript/native": "npm:typescript@7.1.2",
     "eslint": "8.57.1",
     "eslint-plugin-orot-design": "link:eslint/eslint-plugin-orot-design",
     "jest": "29.7.0",
-    "prettier": "3.9.9",
+    "prettier": "3.10.3",
     "test-renderer": "1.2.0",
     "typescript": "^6.0.3",
     "yoga-layout": "3.2.1"

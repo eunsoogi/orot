@@ -60,6 +60,39 @@ export async function createConversationOperationJournal(
     (value.purpose ?? undefined) === identity.purpose &&
     value.input === identity.input &&
     value.refs === stableJson(identity.evidenceReferences);
+  async function complete(
+    identity: Parameters<WorkflowOperationJournal['complete']>[0],
+    unknownCurrent?: () => boolean,
+  ) {
+    if (typeof identity.result !== 'string') return false;
+    let completed = false;
+    await admitted(identity, async sql => {
+      const previous = await row(sql, identity);
+      if (
+        !previous ||
+        !matches(previous, identity) ||
+        previous.status !== 'pending' ||
+        previous.claim !== identity.claim ||
+        (unknownCurrent && !unknownCurrent())
+      )
+        return;
+      const updated = await sql.execute(
+        `UPDATE conversation_operation_journal SET status = ?, result = ?
+      WHERE request_id = ? AND run_id = ? AND operation_id = ? AND claim = ? AND status = 'pending'`,
+        [
+          unknownCurrent ? 'closed_unknown' : 'completed',
+          unknownCurrent ? null : identity.result,
+          ...keys(identity),
+          identity.claim,
+        ],
+      );
+      // An unknown dispatch cannot close under a revoked permission.
+      if (unknownCurrent && !unknownCurrent())
+        throw new Error('External search permission changed during settlement.');
+      completed = updated.rowsAffected === 1;
+    });
+    return completed;
+  }
   const steering = await createConversationSteeringStorage({
     database,
     requestId: owner.requestId,
@@ -99,7 +132,11 @@ export async function createConversationOperationJournal(
         } else {
           if (previous.status === 'ready')
             result = { status: 'ready', revision: Number(previous.revision) };
-          if (previous.status === 'pending') result = { status: 'pending' };
+          if (
+            previous.status === 'pending' ||
+            previous.status === 'closed_unknown'
+          )
+            result = { status: previous.status };
           if (
             previous.status === 'completed' &&
             typeof previous.result === 'string'
@@ -132,26 +169,9 @@ export async function createConversationOperationJournal(
       });
       return result;
     },
-    async complete(identity) {
-      if (typeof identity.result !== 'string') return false;
-      let completed = false;
-      await admitted(identity, async sql => {
-        const previous = await row(sql, identity);
-        if (
-          !previous ||
-          !matches(previous, identity) ||
-          previous.status !== 'pending' ||
-          previous.claim !== identity.claim
-        )
-          return;
-        const updated = await sql.execute(
-          `UPDATE conversation_operation_journal SET status = 'completed', result = ?
-        WHERE request_id = ? AND run_id = ? AND operation_id = ? AND claim = ? AND status = 'pending'`,
-          [identity.result, ...keys(identity), identity.claim],
-        );
-        completed = updated.rowsAffected === 1;
-      });
-      return completed;
+    closeUnknownExternal(identity, current) {
+      return complete({ ...identity, result: '' }, current);
     },
+    complete: identity => complete(identity),
   };
 }

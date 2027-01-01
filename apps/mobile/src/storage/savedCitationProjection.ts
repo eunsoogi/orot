@@ -4,6 +4,27 @@ import {
   savedCitationSourceCount,
 } from '../ragConversation/evidenceSourceCount';
 
+import type { ConversationHistoryPresentation } from './conversationArchivePresentationRow';
+
+/** Keep the established citation retirement policy for saved reports, using
+ * the already decoded owned Pattern result and legacy report disposition. */
+export function isArchivedReportCitationPresentation(
+  row: Extract<
+    ConversationHistoryPresentation,
+    { status: 'complete' | 'partial' }
+  >,
+  value: Record<string, unknown> | undefined,
+) {
+  return Boolean(
+    row.healthPattern ||
+    value?.dailyReport ||
+    value?.healthSummary ||
+    value?.visitQuestions ||
+    value?.possibilityOriginal ||
+    value?.entryIntent === 'possibilities',
+  );
+}
+
 /** Attach an archived answer's display-only citations and the number of
  * distinct stored sources behind them; rows without citations stay as they are. */
 export function withSavedCitations<T extends object>(
