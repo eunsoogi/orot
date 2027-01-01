@@ -55,6 +55,6 @@ const originalWindow = Dimensions.get('window');
 beforeEach(() =>
   Dimensions.set({ window: { ...originalWindow, fontScale: 1 } }),
 );
-afterEach(() => {
-  act(() => Dimensions.set({ window: originalWindow }));
+afterEach(async () => {
+  await act(() => Dimensions.set({ window: originalWindow }));
 });
