@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlResult, SqlValue } from '@orot/storage';
+import { transpileHostModule } from './nativeTypeScript';
 import { reuseStatements } from './reusedSqliteStatements';
 import { openSqliteThreadConnection } from './sqliteThreadConnection';
 
@@ -10,7 +11,6 @@ const { tmpdir } = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
 const { setImmediate: nextTurn } = require('node:timers');
 const { runInNewContext } = require('node:vm');
-const ts = require('typescript');
 
 /** Uses the installed shipping JS transaction scheduler, not a copied lock.
  * The proxy models one native FIFO over a real synthetic file database. SQL runs
@@ -97,12 +97,7 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
     ),
     'utf8',
   );
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-    },
-  }).outputText;
+  const compiled = transpileHostModule(source);
   const exports: { open?: (options: { name: string }) => SqlDatabase } = {};
   runInNewContext(compiled, {
     exports,

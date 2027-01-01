@@ -9,7 +9,7 @@ import {
 } from '../testSupport/reviewedTopActionFiles';
 import {
   buttonsOverContent,
-  scanTopActions,
+  scanTopActionFiles,
   type TopActionScan,
 } from '../testSupport/topActionScan';
 
@@ -64,13 +64,7 @@ const bars =
 
 const scans = new Map<string, TopActionScan>();
 function owners({ source, swift }: Files) {
-  const files = Object.entries(source).map(([path, text]) => {
-    // Only a file that a case changes is read again.
-    const known = shipped.source[path] === text ? scans.get(path) : undefined;
-    const scan = known ?? scanTopActions(path, text);
-    if (shipped.source[path] === text) scans.set(path, scan);
-    return scan;
-  });
+  const files = scanTopActionFiles(source, shipped.source, scans);
   const glass = loaders(files, 'GlassIconButton');
   return {
     row: loaders(files, 'FloatingTopActionRow'),

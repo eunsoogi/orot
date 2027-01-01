@@ -14,6 +14,9 @@ final class OverviewRetiredEntriesUITests: OrotFailFastTestCase {
         XCTAssertTrue(appointment.waitForAppearance(), app.debugDescription)
         XCTAssertFalse(UITestConditions.element(app, "appointment-open-preparation").exists)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        NavigationUITestConditions.route(app, markers: ["calendar-title"])
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        NavigationUITestConditions.route(app, markers: NavigationUITestConditions.recordsMarkers)
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title", "overview-next-appointment-clinic"])
         let nextVisit = UITestConditions.element(app, "overview-next-appointment-clinic")
         XCTAssertTrue(FormUITestConditions.readingEdgesReachable(

@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlResult, SqlValue } from '@orot/storage';
+import { transpileHostModule } from './nativeTypeScript';
 import { opSqliteWorkerSource } from './opSqliteWorkerSource';
 declare const __dirname: string;
 const { Worker } = require('node:worker_threads');
@@ -6,7 +7,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { setImmediate: nextTurn } = require('node:timers');
 const { runInNewContext } = require('node:vm');
-const ts = require('typescript');
 export interface WorkerTrace {
   id: number;
   kind: 'aggregate' | 'statement' | 'transaction';
@@ -92,24 +92,16 @@ export function openOpSqliteWorker(file: string, readOnly: boolean) {
   const exports: {
     open?: (options: { name: string; readOnly: boolean }) => SqlDatabase;
   } = {};
-  runInNewContext(
-    ts.transpileModule(source, {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-      },
-    }).outputText,
-    {
-      exports,
-      require: (name: string) => {
-        if (name === 'react-native')
-          return { NativeModules: {}, Platform: { OS: 'ios' } };
-        throw new Error(`Unexpected module: ${name}`);
-      },
-      global: { __OPSQLiteProxy: { open: () => native } },
-      setImmediate: nextTurn,
+  runInNewContext(transpileHostModule(source), {
+    exports,
+    require: (name: string) => {
+      if (name === 'react-native')
+        return { NativeModules: {}, Platform: { OS: 'ios' } };
+      throw new Error(`Unexpected module: ${name}`);
     },
-  );
+    global: { __OPSQLiteProxy: { open: () => native } },
+    setImmediate: nextTurn,
+  });
   return {
     database: exports.open!({ name: file, readOnly }),
     events,
