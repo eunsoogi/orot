@@ -40,6 +40,7 @@ jobs:
       deletion_sweep: ${{ steps.scope.outputs.deletion_sweep }}
       mobile_mode: ${{ steps.scope.outputs.mobile_mode }}
       mobile_lanes: ${{ steps.scope.outputs.mobile_lanes }}
+      main_map_cache_save: ${{ steps.cache_budget.outputs.save }}
       # Reruns of failed jobs keep the attempt that made the plan.
       mobile_plan: ci-mobile-plan-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -54,6 +55,18 @@ jobs:
           force-swift-host: ${{ vars.OROT_FORCE_SWIFT_HOST }}
           full-deletion-sweep: ${{ vars.OROT_FULL_DELETION_SWEEP }}
           full-mobile-tests: ${{ vars.OROT_FULL_MOBILE_TESTS }}
+      - name: Check room for the main test-map cache
+        id: cache_budget
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Leave 1.4 GB for the projected iOS Compile PR caches after #5109.
+          # Check the uncompressed upper bound for all five new caches together.
+          used=$(timeout 10s gh api "repos/$GITHUB_REPOSITORY/actions/cache/usage" --jq .active_caches_size_in_bytes) || exit 0
+          if [[ "$used" =~ ^[0-9]+$ ]] && (( used + 5 * 160 * 1024 * 1024 <= 8600000000 )); then
+            echo 'save=true' >> "$GITHUB_OUTPUT"
+          fi
 
   # Keep typecheck and unit results separate; policy contracts run in Policy Check.
   typecheck:
@@ -119,6 +132,7 @@ jobs:
       lane: mobile-1
       deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
+      main_map_cache_save: ${{ needs.selection.outputs.main_map_cache_save == 'true' }}
 
   mobile_shard_2:
     needs: selection
@@ -128,6 +142,7 @@ jobs:
       lane: mobile-2
       deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
+      main_map_cache_save: ${{ needs.selection.outputs.main_map_cache_save == 'true' }}
 
   mobile_shard_3:
     needs: selection
@@ -137,6 +152,7 @@ jobs:
       lane: mobile-3
       deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
+      main_map_cache_save: ${{ needs.selection.outputs.main_map_cache_save == 'true' }}
 
   mobile_shard_4:
     needs: selection
@@ -146,6 +162,7 @@ jobs:
       lane: mobile-4
       deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
+      main_map_cache_save: ${{ needs.selection.outputs.main_map_cache_save == 'true' }}
 
   mobile_shard_5:
     needs: selection
@@ -155,6 +172,7 @@ jobs:
       lane: mobile-5
       deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
+      main_map_cache_save: ${{ needs.selection.outputs.main_map_cache_save == 'true' }}
 
   unit_packages:
     needs: selection

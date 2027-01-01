@@ -139,11 +139,11 @@ function lineMapFilePath(mapDir, relPath) {
 }
 
 /** Persist the compiled->original line table once per transformed source file. */
-function writeLineMapForFile(mapDir, filename, compiledCode, sourceMap) {
+function writeLineMapForFile(mapDir, filename, compiledCode, sourceMap, cachePath) {
   const relPath = toRepoRelativePath(filename);
   if (!isTrackedSourcePath(relPath)) return;
-  const target = lineMapFilePath(mapDir, relPath);
-  if (fs.existsSync(target)) return;
+  const target = cachePath ?? lineMapFilePath(mapDir, relPath);
+  if (!cachePath && fs.existsSync(target)) return;
   const dir = path.dirname(target);
   fs.mkdirSync(dir, { recursive: true });
   const table = buildCompiledToOriginalLineMap(sourceMap, compiledCode);

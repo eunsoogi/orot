@@ -10,6 +10,10 @@ on:
         description: Plan artifact whose selected tests replace this lane's shard.
         required: false
         type: string
+      main_map_cache_save:
+        description: Save the main test-map transform cache when the repository has room.
+        type: boolean
+        default: false
       deletion_sweep:
         # Only 'short-' lets the sweeps skip database calls shown to be equal, and only '-reuse' lets
         # them reuse the finding of a file with equal content. Any other value does everything.
@@ -75,7 +79,7 @@ jobs:
         with: { name: '${{ inputs.mobile_plan }}', path: artifacts/mobile-plan }
 
       # Pull requests start from the code that this shard's last daily main run transformed. Release and
-      # daily runs transform everything again, and collecting maps on main needs its own output.
+      # daily runs transform everything again, and main pushes use the separate map-mode cache below.
       - name: Locate transformed test code
         id: transform
         if: ${{ startsWith(inputs.lane, 'mobile-') }}
@@ -95,6 +99,28 @@ jobs:
           key: ${{ steps.transform.outputs.key }}${{ github.run_id }}
           restore-keys: ${{ steps.transform.outputs.key }}
 
+      - name: Locate the main test-map cache
+        id: main_map_cache
+        if: ${{ startsWith(inputs.lane, 'mobile-') && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        env:
+          LANE: ${{ inputs.lane }}
+          INPUTS: ${{ hashFiles('package.json', 'apps/*/package.json', 'packages/*/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc', '.nvmrc', 'vendor/patches/**', 'apps/mobile/jest.config.js', 'apps/mobile/babel.config.js', 'scripts/jest/fast-transformer.cjs', 'scripts/jest/test-map-*.cjs') }}
+        run: |
+          printf 'OROT_JEST_CACHE_DIR=%s/orot-main-map-cache\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'OROT_JEST_MAP_CACHE_DIR=%s/orot-main-map-cache/linemaps\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'key=jest-main-map-v1-%s-%s-node-%s-pnpm-%s-%s-%s\n' "$RUNNER_OS" "$RUNNER_ARCH" "$(node -p process.versions.node)" "$(pnpm --version)" "$INPUTS" "$LANE" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the main test-map cache
+        id: restore_main_map
+        if: ${{ steps.main_map_cache.outputs.key != '' }}
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ${{ runner.temp }}/orot-main-map-cache/jest-transform-cache-*
+            ${{ runner.temp }}/orot-main-map-cache/linemaps/
+          key: ${{ steps.main_map_cache.outputs.key }}
+
       - name: Run unit and component tests
         env:
           UNIT_LANE: ${{ inputs.lane }}
@@ -113,6 +139,25 @@ jobs:
         with:
           path: ${{ runner.temp }}/orot-jest/jest-transform-cache-*
           key: ${{ steps.transform.outputs.key }}${{ github.run_id }}
+
+      - name: Measure the main test-map cache
+        id: main_map_size
+        continue-on-error: true
+        if: ${{ inputs.main_map_cache_save && steps.main_map_cache.outputs.key != '' && steps.restore_main_map.outputs.cache-hit != 'true' }}
+        run: |
+          size=$(du -sk "$OROT_JEST_CACHE_DIR" | cut -f1)
+          printf 'Main test-map cache: %s KiB before compression\n' "$size"
+          if (( size <= 160 * 1024 )); then echo 'save=true' >> "$GITHUB_OUTPUT"; fi
+
+      - name: Save the main test-map cache
+        if: ${{ steps.main_map_size.outputs.save == 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ${{ runner.temp }}/orot-main-map-cache/jest-transform-cache-*
+            ${{ runner.temp }}/orot-main-map-cache/linemaps/
+          key: ${{ steps.main_map_cache.outputs.key }}
 
       - name: Upload unit test logs and results
         if: ${{ always() }}

@@ -1,12 +1,16 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
 const {
   buildI18nProxyFooter,
   computeTransformerVersion,
   getTestMapDir,
   isKoCatalogFile,
+  isTrackedSourcePath,
+  lineMapFilePath,
+  toRepoRelativePath,
   writeLineMapForFile,
 } = require('./test-map-support.cjs');
 
@@ -24,6 +28,7 @@ let cachedBabelJest = null;
 let cachedLightBabel = null;
 let cachedLightBabelWithMaps = null;
 let cachedFullBabel = null;
+let preparedTransform = null;
 
 function loadBabelJest() {
   if (!cachedBabelJest) {
@@ -109,18 +114,79 @@ function selectTransformMode(filename) {
   return isProjectTypeScriptFile(filename) ? 'light-babel' : 'full-babel';
 }
 
+function transformerFor(mode, withMaps) {
+  return mode === 'light-babel' ? getLightBabelTransformer(withMaps) : getFullBabelTransformer();
+}
+
+function lineMapCacheDir(mapDir) {
+  return mapDir && globalThis.process.env.OROT_JEST_MAP_CACHE_DIR;
+}
+
+function trackedMapPath(filename, cacheDir) {
+  const relPath = toRepoRelativePath(filename);
+  return cacheDir && isTrackedSourcePath(relPath) ? relPath : null;
+}
+
+function hasCachedLineMap(file) {
+  try {
+    const map = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return (
+      Array.isArray(map.lineStarts) &&
+      Array.isArray(map.origLines) &&
+      map.lineStarts.length > 0 &&
+      map.lineStarts.length === map.origLines.length
+    );
+  } catch {
+    return false;
+  }
+}
+
+function cacheKey(delegate, sourceText, filename, options, mode, mapDir, sharedMaps) {
+  const hash = crypto
+    .createHash('sha256')
+    .update(TRANSFORMER_VERSION)
+    .update('\0')
+    .update(mode)
+    .update('\0')
+    .update(delegate.getCacheKey(sourceText, filename, options));
+  if (sharedMaps) hash.update('\0main-map-v1');
+  else if (mapDir) hash.update('\0collect\0').update(mapDir);
+  return hash.digest('hex');
+}
+
+/** Keep sidecars outside the per-run artifact directory, keyed like compiled code. */
+function supplyLineMap(delegate, sourceText, filename, options, output, mapDir, cached, key) {
+  if (fs.existsSync(output)) return;
+  if (!hasCachedLineMap(cached)) {
+    const result = delegate.process(sourceText, filename, options);
+    const code = typeof result === 'string' ? result : result.code;
+    const map = typeof result === 'object' && result !== null ? result.map : null;
+    writeLineMapForFile(mapDir, filename, code, map, cached);
+    preparedTransform = { key, result };
+  }
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  // The checkout and RUNNER_TEMP can be on different filesystems.
+  const temp = output + '.' + globalThis.process.pid;
+  fs.copyFileSync(cached, temp);
+  fs.renameSync(temp, output);
+}
+
 function process(sourceText, filename, options) {
   const mapDir = getTestMapDir();
   const mode = selectTransformMode(filename);
-  const delegate =
-    mode === 'light-babel' ? getLightBabelTransformer(Boolean(mapDir)) : getFullBabelTransformer();
-  const result = delegate.process(sourceText, filename, options);
-  if (!mapDir) {
-    return result;
-  }
+  const delegate = transformerFor(mode, Boolean(mapDir));
+  const cacheDir = lineMapCacheDir(mapDir);
+  const prepared = preparedTransform;
+  preparedTransform = null;
+  const result =
+    cacheDir &&
+    prepared?.key === cacheKey(delegate, sourceText, filename, options, mode, mapDir, true)
+      ? prepared.result
+      : delegate.process(sourceText, filename, options);
+  if (!mapDir) return result;
   const code = typeof result === 'string' ? result : result.code;
   const map = typeof result === 'object' && result !== null ? result.map : null;
-  writeLineMapForFile(mapDir, filename, code, map);
+  if (!trackedMapPath(filename, cacheDir)) writeLineMapForFile(mapDir, filename, code, map);
   if (isKoCatalogFile(filename)) {
     const wrapped = code + buildI18nProxyFooter();
     return typeof result === 'string' ? wrapped : { ...result, code: wrapped };
@@ -131,21 +197,18 @@ function process(sourceText, filename, options) {
 function getCacheKey(sourceText, filename, options) {
   const mapDir = getTestMapDir();
   const mode = selectTransformMode(filename);
-  const delegate =
-    mode === 'light-babel' ? getLightBabelTransformer(Boolean(mapDir)) : getFullBabelTransformer();
-  const baseKey = delegate.getCacheKey(sourceText, filename, options);
-  const hash = crypto
-    .createHash('sha256')
-    .update(TRANSFORMER_VERSION)
-    .update('\0')
-    .update(mode)
-    .update('\0')
-    .update(baseKey);
-  if (mapDir) {
-    // Bind collection cache entries to the map output directory so linemaps are always generated.
-    hash.update('\0collect\0').update(mapDir);
+  const delegate = transformerFor(mode, Boolean(mapDir));
+  const cacheDir = lineMapCacheDir(mapDir);
+  const key = cacheKey(delegate, sourceText, filename, options, mode, mapDir, Boolean(cacheDir));
+  // Jest skips process() on a hit. Materialize the exact matching sidecar before that decision.
+  preparedTransform = null;
+  const relPath = trackedMapPath(filename, cacheDir);
+  if (relPath) {
+    const output = lineMapFilePath(mapDir, relPath);
+    const cached = path.join(cacheDir, key + '.json');
+    supplyLineMap(delegate, sourceText, filename, options, output, mapDir, cached, key);
   }
-  return hash.digest('hex');
+  return key;
 }
 
 module.exports = {
