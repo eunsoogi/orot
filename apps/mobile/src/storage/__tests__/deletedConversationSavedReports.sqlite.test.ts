@@ -94,21 +94,6 @@ async function expectKeptWithoutTheConversation(opened: Opened) {
   await expectReviewedListKept(opened);
 }
 
-test('results saved outside a hidden conversation stay on display, and an undo opens them to new use', () =>
-  withSavedReports(
-    async f => {
-      await saveElsewhere(f);
-      await f.storage.hideSession('foreign', 0);
-    },
-    async opened => {
-      await expectKeptWithoutTheConversation(opened);
-      expect(await opened.records('elsewhere')).toBe('not listed');
-      await opened.storage.undoHiddenSession('foreign', 1);
-      expect(await opened.storage.read('built-answer')).not.toBeNull();
-      expect(await opened.research.read(2)).not.toBeNull();
-    },
-  ));
-
 test('deleting a conversation deletes the results saved in it and no others', () =>
   withSavedReports(
     async f => {

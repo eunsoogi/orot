@@ -1,5 +1,5 @@
 import {
-  markMealDeleted,
+  deleteMealRows,
   moveMealPhoto,
   readMeal,
   removeMealPhoto,
@@ -67,7 +67,9 @@ async function whileReadingCatalog(
     if (edit === 'reorder')
       await moveMealPhoto(meals.database, mealId, created.photos[0]!.id, 3);
     else if (edit === 'delete-meal')
-      await markMealDeleted(meals.database, mealId, later);
+      await meals.database.transaction(async transaction => {
+        await deleteMealRows(transaction, [mealId]);
+      });
     else if (edit === 'newer-run')
       await setMealMenuRecognition(meals.database, mealId, {
         status: 'running',
@@ -136,12 +138,13 @@ test.each(['delete-meal', 'newer-run'] as const)(
     );
     expect(requests).toHaveLength(1);
     expect(run).toEqual({ status: 'skipped', outcomes: [] });
-    expect(saved?.meal.menuItems).toEqual([manual]);
-    if (edit === 'delete-meal') expect(saved?.deletedAt).toBe(later);
-    else
+    if (edit === 'delete-meal') expect(saved).toBeNull();
+    else {
+      expect(saved?.meal.menuItems).toEqual([manual]);
       expect(saved?.menuRecognition).toEqual({
         status: 'running',
         startedAt: later,
       });
+    }
   },
 );

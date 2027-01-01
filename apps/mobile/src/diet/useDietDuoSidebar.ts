@@ -6,33 +6,14 @@ import {
   type DietHomeExportRail,
 } from './dietHomeSelectionRailActions';
 
-/** "실행 취소" for a deleted meal, shared by the inline bar and the Duo rail. */
-export function dietUndoNavigationAction(
-  onUndo: () => void,
-): NavigationRouteAction {
-  return {
-    id: 'diet-undo-delete',
-    label: t('diet.undo'),
-    navigationPriority: 'primary',
-    accessibilityLabel: t('diet.undoAccessibility'),
-    systemImageName: 'arrow.uturn.backward',
-    testID: 'diet-undo-action',
-    onPress: onUndo,
-  };
-}
-
 /** The shell places these actions: on a side rail, or on the top line beside Settings. */
 export function useDietHomeSidebar({
   addBusy,
   onAdd,
-  pendingUndo,
-  onUndo,
   exportRail,
 }: {
   addBusy: boolean;
   onAdd: () => void;
-  pendingUndo: boolean;
-  onUndo: () => void;
   exportRail: DietHomeExportRail;
 }) {
   const add: NavigationRouteAction = {
@@ -49,15 +30,7 @@ export function useDietHomeSidebar({
     onPress: onAdd,
   };
   const exports = homeExportActions(exportRail);
-  const undo = dietUndoNavigationAction(onUndo);
-  // The shared dock keeps Close and Delete in place and moves the rest to More.
-  // During selection a late undo joins without bottom-row priority: after Delete
-  // on the rail, which starts with Close, and before it in a row, which ends with
-  // Delete. The undo bar in the page stays available for it.
-  const lateUndo = { ...undo, navigationPriority: 'secondary' } as const;
-  const actions = exportRail.selecting
-    ? [...exports, ...(pendingUndo ? [lateUndo] : [])]
-    : [...(pendingUndo ? [undo] : []), add, ...exports];
+  const actions = exportRail.selecting ? exports : [add, ...exports];
   useNavigationRouteActions(actions);
 }
 

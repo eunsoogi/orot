@@ -1,22 +1,16 @@
 import type { ConversationHistoryRemoveOwner } from './conversationHistoryRemoveOwner';
-import { t } from '../i18n';
 import { removalError } from './conversationError';
 import { quarantineConversation } from './conversationEmptySession';
-import {
-  removeConversation,
-  undoMemoryConversation,
-  undoRetainedConversation,
-} from './conversationSessionTransitions';
+import { removeConversation } from './conversationSessionTransitions';
 import type {
   ConversationSession,
   ConversationSessionOptions,
   ConversationSnapshot,
-  DeletedConversation,
 } from './conversationSessionTypes';
 import type { createConversationSessionRequests } from './conversationSessionRequests';
 import type { createConversationSessionRestoreState } from './conversationSessionRestoreState';
 
-/** Quarantine private state while durable deletion and undo settle. */
+/** Quarantine private state while durable deletion settles. */
 export function createConversationSessionRemoval(input: {
   options: ConversationSessionOptions;
   snapshot: () => ConversationSnapshot;
@@ -28,10 +22,10 @@ export function createConversationSessionRemoval(input: {
   restoration: ReturnType<typeof createConversationSessionRestoreState>;
   disposed: () => boolean;
   lifecycle: () => number;
-  finalizeDraft: (id: number) => void;
+  finalizeDraft: (id: number) => Promise<unknown>;
 }) {
   // Another archived conversation can include text derived from this one.
-  // Evict those views before Hide; reload their protected transcript only after
+  // Evict those views before deletion; reload their protected transcript only after
   // the database transition resolves. Send history and live turns stay separate.
   const suspendArchivedViews = (removedId: number) => {
     if (!input.options.readSavedHistoryDisplay) return () => {};
@@ -92,18 +86,15 @@ export function createConversationSessionRemoval(input: {
     input.update(id, quarantineConversation());
     const reloadArchivedViews = suspendArchivedViews(id);
     try {
-      const handle = await (exactHide
-        ? exactHide.hide()
-        : options.retention!.hide(id));
-      // Losing the live caller cannot authorize permanent deletion of an
-      // already-hidden entry whose Undo was never presented.
+      await (exactHide ? exactHide.hide() : options.retention!.remove(id));
+      // A committed removal stays final even if this observer has retired.
       if (input.disposed() || input.lifecycle() !== started) return;
       drafts.delete(id);
       requests.forgetSaves(id);
       input.update(id, { ...quarantineConversation(), busy: false });
-      input.apply(
-        removeConversation(input.snapshot(), id, input.empty, handle),
-      );
+      await input.finalizeDraft(id);
+      if (input.disposed() || input.lifecycle() !== started) return;
+      input.apply(removeConversation(input.snapshot(), id, input.empty));
     } catch {
       if (exactHide) {
         const current = () =>
@@ -164,34 +155,6 @@ export function createConversationSessionRemoval(input: {
       }
     }
   };
-  const undoRetained = async () => {
-    const deleted = input.snapshot().deleted;
-    if (
-      input.disposed() ||
-      deleting ||
-      !deleted ||
-      deleted.handle === undefined
-    )
-      return;
-    const started = input.lifecycle();
-    deleting = true;
-    try {
-      if (deleted.handle?.version != null && !input.options.restoreSession)
-        throw new Error('Conversation restoration is unavailable.');
-      await input.options.retention!.undo(deleted.session.id, deleted.handle);
-      if (input.disposed() || input.lifecycle() !== started) return;
-      input.apply(undoRetainedConversation(input.snapshot(), deleted));
-      if (deleted.handle?.version != null)
-        await input.restoration.start(deleted.session.id, deleted.handle.id);
-    } catch {
-      if (input.lifecycle() !== started) return;
-      input.update(input.snapshot().activeId, {
-        ...removalError('restoreFailed'),
-      });
-    } finally {
-      if (input.lifecycle() === started) deleting = false;
-    }
-  };
   return {
     invalidate() {
       drafts.clear();
@@ -201,48 +164,11 @@ export function createConversationSessionRemoval(input: {
       if (input.disposed()) return;
       if (input.options.retention) return removeRetained(id, owner);
       if (!input.snapshot().sessions.some(session => session.id === id)) return;
-      const previous = input.snapshot().deleted;
-      if (previous) input.finalizeDraft(previous.session.id);
       input.requests.cancel(id);
       input.requests.forgetSaves(id);
+      const retired = input.finalizeDraft(id);
       input.apply(removeConversation(input.snapshot(), id, input.empty));
-    },
-    async confirm(expected: DeletedConversation) {
-      const { retention } = input.options;
-      const snapshot = input.snapshot();
-      // An alert opened for an earlier Undo entry cannot authorize the latest one.
-      if (
-        !retention ||
-        input.disposed() ||
-        deleting ||
-        snapshot.deleted !== expected ||
-        expected.handle === undefined
-      )
-        return;
-      const started = input.lifecycle();
-      deleting = true;
-      try {
-        if (!(await retention.finalize(expected.handle)))
-          throw new Error('The hidden conversation was not finalized.');
-        if (input.disposed() || input.lifecycle() !== started) return;
-        input.finalizeDraft(expected.session.id);
-        input.apply({
-          ...input.snapshot(),
-          deleted: expected.previous ?? null,
-        });
-      } catch {
-        if (input.disposed() || input.lifecycle() !== started) return;
-        input.update(input.snapshot().activeId, {
-          deletionError: t('ragConversation.conversation.deleteFailed'),
-        });
-      } finally {
-        if (input.lifecycle() === started) deleting = false;
-      }
-    },
-    undo() {
-      if (input.disposed()) return;
-      if (input.options.retention) return undoRetained();
-      input.apply(undoMemoryConversation(input.snapshot()));
+      return retired.then(() => undefined);
     },
   };
 }

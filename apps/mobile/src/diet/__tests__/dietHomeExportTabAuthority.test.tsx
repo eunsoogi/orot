@@ -36,7 +36,6 @@ test('held export acknowledgement cannot stamp or share after a batched Diet tab
           admission,
           files,
           meals: [meal],
-          pendingUndoMealId: null,
           canSelect: true,
           onNotice: jest.fn(),
           actionCurrent: tabs.captureDietTab(),

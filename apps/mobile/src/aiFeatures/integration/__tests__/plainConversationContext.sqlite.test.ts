@@ -56,7 +56,7 @@ test.each([
   'task',
   'interrupt',
   'lineage',
-  'hide',
+  'session-deleted',
   'deleted',
   'abort',
 ] as const)(
@@ -100,7 +100,8 @@ test.each([
           'user-stopped',
         );
       }
-      if (mode === 'hide') await f.storage.hideSession(session);
+      if (mode === 'session-deleted')
+        await f.storage.removeOwnedSession(session);
       if (mode === 'deleted')
         await f.database.execute(
           'INSERT OR IGNORE INTO conversation_deleted_artifacts(id) VALUES(?)',
@@ -108,7 +109,7 @@ test.each([
         );
       const current = new AbortController();
       if (mode === 'abort') current.abort();
-      if (mode === 'hide' || mode === 'abort') {
+      if (mode === 'session-deleted' || mode === 'abort') {
         await expect(
           f.storage.readPlainContextPage(session, 0, current.signal),
         ).rejects.toThrow();

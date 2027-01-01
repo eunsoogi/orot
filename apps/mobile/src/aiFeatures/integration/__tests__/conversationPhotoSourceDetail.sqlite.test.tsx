@@ -10,7 +10,6 @@ import {
   photoId,
   secondJPEG,
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
-import { notifyConversationVisibilityChanged } from '../../../storage/conversationVisibilityEvents';
 import { createNativeProtectedDataWitness } from '../../../storage/nativeProtectedData';
 import { EvidenceSourceDetailScreen } from '../EvidenceSourceDetailScreen';
 
@@ -99,11 +98,7 @@ test.each([true, false])(
         expect(losses.size).toBe(0);
 
         await act(async () => {
-          await fixture.archive.execute(
-            'UPDATE conversation_artifact_sessions SET hidden = 1 WHERE id = ?',
-            ['owned'],
-          );
-          notifyConversationVisibilityChanged('owned', 'hidden');
+          await fixture.store.removeOwnedSession('owned', 0);
         });
         expect(screen.queryByTestId(imageId)).toBeNull();
         expect(

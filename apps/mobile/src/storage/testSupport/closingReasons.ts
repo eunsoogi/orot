@@ -113,10 +113,10 @@ export const closingReasons = {
     close: (f, place) =>
       f.db.execute('DELETE FROM conversation_artifacts WHERE id = ?', [place]),
   },
-  'built on an answer of a hidden conversation': {
+  'built on an answer of a deleted conversation': {
     close: async (f, place) => {
       await builtOnOther(f, place);
-      await f.storage.hideSession('foreign', 0);
+      await f.storage.removeOwnedSession('foreign', 0);
     },
   },
   // The same without a receipt, as an earlier build left it.

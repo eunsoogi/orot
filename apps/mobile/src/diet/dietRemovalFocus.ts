@@ -3,7 +3,9 @@ import { NativeRemovalViewContext } from '../navigation/navigationNativeRemovalV
 import type { DietSession } from './dietSession';
 
 type Receipt = {
-  readonly mealId: string;
+  readonly notice: NonNullable<
+    ReturnType<DietSession['getState']>['deletionNotice']
+  >;
   readonly dispose: () => void;
   ready: boolean;
 };
@@ -13,10 +15,14 @@ const emit = (session: DietSession) =>
   observers.get(session)?.forEach(callback => callback());
 
 /** The storage operation has already succeeded; hold only VoiceOver presentation. */
-export function useDietUndoRemovalFocus() {
+export function useDietRemovalFocus() {
   const view = useContext(NativeRemovalViewContext);
   return useCallback(
-    (session: DietSession, routeKey: string | undefined, mealId: string) => {
+    (
+      session: DietSession,
+      routeKey: string | undefined,
+      notice: Receipt['notice'],
+    ) => {
       receipts.get(session)?.dispose();
       if (!view || !routeKey) return () => {};
       const stop = view.listen(routeKey, () => {
@@ -25,7 +31,7 @@ export function useDietUndoRemovalFocus() {
         emit(session);
       });
       const receipt: Receipt = {
-        mealId,
+        notice,
         ready: false,
         dispose() {
           stop();
@@ -42,10 +48,10 @@ export function useDietUndoRemovalFocus() {
   );
 }
 
-/** New offers cannot inherit another deletion's unfinished native transition. */
-export function useDietUndoBarFocus(
+/** New deletions cannot inherit another deletion's unfinished native transition. */
+export function useDietRemovalReady(
   session: DietSession,
-  mealId: string | null,
+  notice: Receipt['notice'] | null,
 ) {
   const subscribe = useCallback(
     (callback: () => void) => {
@@ -62,7 +68,7 @@ export function useDietUndoBarFocus(
   );
   const admitted = () => {
     const receipt = receipts.get(session);
-    return receipt?.mealId !== mealId || receipt.ready;
+    return receipt?.notice !== notice || receipt.ready;
   };
   return useSyncExternalStore(subscribe, admitted, admitted);
 }

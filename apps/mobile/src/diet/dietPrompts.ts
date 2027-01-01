@@ -89,7 +89,7 @@ export function confirmMealPhotoRemoval(): Promise<boolean> {
   return confirmDestructiveMealAction(t('diet.detail.removePhotoConfirm'));
 }
 
-/** A count is part of the approval; a multi-delete is final unlike the single-meal undo slot. */
+/** A count is part of the approval; both single and multiple deletions are final. */
 export function confirmSelectedMealDeletion(count: number): Promise<boolean> {
   return confirmDestructiveMealAction(
     t('diet.export.deleteConfirm', { count }),

@@ -16,15 +16,9 @@ import {
 } from '../../navigation/navigationNativeRemovalView';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { mealIdsFor } from '../dietRegistration';
-import { startMealUndo } from '../dietUndo';
-import { useDietUndoRemovalFocus } from '../dietUndoRemovalFocus';
+import { useDietRemovalFocus } from '../dietRemovalFocus';
 import { mealPhotoNative } from '../mealPhotoNative';
-import {
-  duo,
-  DuoHost,
-  pressRail,
-  saveDuoMeal,
-} from '../testSupport/dietDuoSupport';
+import { duo, DuoHost, saveDuoMeal } from '../testSupport/dietDuoSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
 import { FakeStackScreen } from '../testSupport/fakeStackScreen';
@@ -35,10 +29,13 @@ jest.mock('../../navigation/useNavigationActionPlacement', () => ({
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 
-async function deleteAndOfferUndo(mealId: string) {
+async function deleteAndAnnounce(
+  mealId: string,
+  notice = { date: fixture.session.getState().date, selectionEnded: false },
+) {
   await act(async () => {
     await fixture.repository.deleteMeal(mealId, '2026-12-07T05:00:00.000Z');
-    startMealUndo(fixture.session, fixture.repository, mealId);
+    fixture.session.changed({ deletionNotice: notice });
   });
 }
 
@@ -52,8 +49,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('changing the Diet owner does not expire an Undo offer onto another screen', async () => {
-  jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask'] });
+test('changing the Diet owner does not move a confirmed deletion onto another screen', async () => {
   const focus = jest
     .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
     .mockImplementation(() => {});
@@ -70,13 +66,13 @@ test('changing the Diet owner does not expire an Undo offer onto another screen'
     );
     const root = await render(draw(fixture));
     await screen.findByTestId(`diet-meal-card-${mealId}`);
-    await deleteAndOfferUndo(mealId);
-    await screen.findByTestId('diet-undo-bar');
+    await deleteAndAnnounce(mealId);
+    await screen.findByTestId('diet-empty');
     focus.mockClear();
     await root.rerender(draw(other));
     await screen.findByTestId('diet-empty');
-    expect(fixture.session.getState().pendingUndoMealId).toBe(mealId);
-    expect(other.session.getState().pendingUndoMealId).toBeNull();
+    expect(await fixture.repository.readMeal(mealId)).toBeNull();
+    expect(other.session.getState().deletionNotice).toBeNull();
     expect(focus).not.toHaveBeenCalled();
     await root.unmount();
   } finally {
@@ -85,7 +81,7 @@ test('changing the Diet owner does not expire an Undo offer onto another screen'
   }
 });
 
-test('cold 320 pt return restores the exact visible card only after native removal commit', async () => {
+test('cold 320 pt return focuses the title only after native removal commit', async () => {
   const focus = jest
     .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
     .mockImplementation(() => {});
@@ -95,9 +91,9 @@ test('cold 320 pt return restores the exact visible card only after native remov
   const date = '2026-12-06';
   const child = 'cold-deleted-meal-detail';
   const removal = createNativeRemovalView();
-  let arm!: ReturnType<typeof useDietUndoRemovalFocus>;
+  let arm!: ReturnType<typeof useDietRemovalFocus>;
   function ObserveRemoval() {
-    arm = useDietUndoRemovalFocus();
+    arm = useDietRemovalFocus();
     return null;
   }
   try {
@@ -135,15 +131,14 @@ test('cold 320 pt return restores the exact visible card only after native remov
     expect(scroll).toHaveBeenLastCalledWith({ x: 50, animated: false });
     await screen.findByTestId(`diet-meal-card-${mealId}`);
     await root.rerender(draw(false));
+    const notice = { date, selectionEnded: false };
     await act(async () => {
-      arm(fixture.session, child, mealId);
+      arm(fixture.session, child, notice);
     });
-    await deleteAndOfferUndo(mealId);
-    await screen.findByTestId('diet-undo-bar');
+    await deleteAndAnnounce(mealId, notice);
+    await screen.findByTestId('diet-empty');
     focus.mockClear();
-    await pressRail('diet-undo-delete');
-    await screen.findByTestId(`diet-meal-card-${mealId}`);
-    expect(await fixture.repository.readMeal(mealId)).not.toBeNull();
+    expect(await fixture.repository.readMeal(mealId)).toBeNull();
     await root.rerender(draw(true));
     expect(focus).not.toHaveBeenCalled();
     await act(async () => removal.complete('foreign-detail'));
@@ -151,7 +146,7 @@ test('cold 320 pt return restores the exact visible card only after native remov
     await act(async () => removal.complete(child));
     await waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
     expect(focus.mock.lastCall?.[0]).toMatchObject({
-      props: expect.objectContaining({ testID: `diet-meal-card-${mealId}` }),
+      props: expect.objectContaining({ testID: 'diet-title' }),
     });
     await root.unmount();
   } finally {

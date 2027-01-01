@@ -19,7 +19,7 @@ test.each([
   'linked',
   'unlinked',
   'current legacy',
-  'hidden predecessor',
+  'deleted predecessor',
 ] as const)(
   'an earlier conversation shows the latest typed report: %s',
   async mode => {
@@ -149,9 +149,9 @@ test.each([
       expect(
         screen.queryByTestId('generated-report-source-citation-0'),
       ).toBeNull();
-      if (mode === 'hidden predecessor') {
+      if (mode === 'deleted predecessor') {
         await act(async () => {
-          await storage.hideSession('selected', 0);
+          await storage.removeOwnedSession('selected', 0);
         });
         expect(await readEdge()).toBeNull();
         expect(screen.queryByText(answer.observations)).toBeNull();

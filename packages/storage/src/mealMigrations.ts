@@ -16,7 +16,7 @@ const RETIRED_LIMIT_TRIGGER = 'meal_photos_per_meal_limit';
  * - `meal_entries` keeps the text summary of a meal (`payload_json`). Photo
  *   rows live apart so the summary, which later AI features may quote and
  *   fingerprint, never contains file identities and photo-only edits never
- *   change it. `deleted_at` marks a deletion that can still be undone; the row
+ *   change it. `deleted_at` is the legacy mark awaiting final cleanup; the row
  *   stays readable for saved-report lineage until the deletion is committed.
  * - `meal_photos` holds one row per protected photo file. The content hash and
  *   photo library identifier are unique, so the same picture cannot be

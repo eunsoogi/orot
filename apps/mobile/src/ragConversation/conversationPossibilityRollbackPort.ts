@@ -9,7 +9,7 @@ export type PossibilityRollbackDisposition =
 export type HistoryPossibilityHide = Readonly<{
   /** Retire execution now; the precise transaction owns durable redaction. */
   stopLive: () => boolean;
-  hide: () => Promise<Readonly<{ id: string; version: number | null }> | null>;
+  hide: () => Promise<void>;
   /** Reprove original storage/turn, then transfer only a current rollback. */
   takeRollback: (
     lifetimeCurrent: () => boolean,

@@ -2,7 +2,7 @@ import { createResearchArtifactStorage } from '../researchArtifactStorage';
 import { setup, date } from '../testSupport/conversationHistoryDisplayFixture';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 
-test('saved answers stay readable after the earlier answer they were built on is hidden or deleted', async () => {
+test('saved answers stay readable after the earlier answer they were built on is deleted', async () => {
   const f = await setup();
   try {
     const parent = await f.save('parent');
@@ -43,7 +43,7 @@ test('saved answers stay readable after the earlier answer they were built on is
       citations: [crossEdge.reference],
     });
     expect((await f.display(['foreign-link']))[0]?.id).toBe('foreign-link');
-    await f.storage.hideSession('foreign', 0);
+    await f.storage.removeOwnedSession('foreign', 0);
     expect((await f.display(['foreign-link']))[0]?.id).toBe('foreign-link');
     await f.db.execute("DELETE FROM conversation_artifacts WHERE id='parent'");
     expect(

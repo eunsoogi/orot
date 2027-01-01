@@ -142,7 +142,7 @@ export interface RegisteredMealPhoto {
 
 /**
  * Photo rows of visible meals registered under the given hashes. Meals whose deletion is
- * pending are left out: their files are hidden on purpose and come back on undo.
+ * pending from an older release are left out until protected startup removes them.
  */
 export async function listVisibleMealPhotosByHash(
   executor: SqlExecutor,
@@ -204,8 +204,8 @@ export async function relinkMissingMealPhotos(
 }
 
 /**
- * Every photo id that still has a row, including meals whose deletion can be
- * undone. The native store keeps exactly these files and removes the rest.
+ * Every photo id that still has a row, including legacy marked meals until finalization.
+ * The native store keeps exactly these files and removes the rest.
  */
 export async function listRetainedMealPhotoIds(executor: SqlExecutor): Promise<string[]> {
   const rows = await executor.execute('SELECT id FROM meal_photos ORDER BY id');

@@ -73,7 +73,7 @@ test('an original saved public citation opens its correct original URL only when
       expect(openUrl).toHaveBeenCalledWith('https://example.org/second');
       expect(selectedReads).toHaveBeenCalledTimes(1);
       expect(onOpenSource).not.toHaveBeenCalled();
-      await f.storage.hideSession(saved.sessionId, 0);
+      await f.storage.removeOwnedSession(saved.sessionId, 0);
       await fireEvent.press(ui.getByRole('link', { name: 'First saved link' }));
       expect(onLinkError).toHaveBeenCalledTimes(1);
       expect(openUrl).toHaveBeenCalledTimes(1);

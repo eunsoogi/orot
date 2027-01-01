@@ -45,9 +45,7 @@ test('retains follow-up lineage and restores the exploration intent from SQLite'
           expect(JSON.stringify(sessions.getSnapshot())).not.toContain(
             'unvalidated retained exploration text',
           );
-          const version = await storage.hideSession(invalidateSession);
-          if (version !== null)
-            await storage.finalizeHiddenSession(invalidateSession, version);
+          await storage.removeOwnedSession(invalidateSession);
         }
         options.onValidatedEvidence?.([]);
         return {

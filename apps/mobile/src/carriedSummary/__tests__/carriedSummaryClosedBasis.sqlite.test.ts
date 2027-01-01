@@ -98,9 +98,9 @@ const cases: readonly [string, Step, Step][] = [
     run("DELETE FROM conversation_artifacts WHERE id = 'far'"),
   ],
   [
-    'the conversation of an earlier answer is hidden',
+    'the conversation of an earlier answer is deleted',
     overAnswer('foreign'),
-    f => f.storage.hideSession('foreign', 0),
+    f => f.storage.removeOwnedSession('foreign', 0),
   ],
 ];
 

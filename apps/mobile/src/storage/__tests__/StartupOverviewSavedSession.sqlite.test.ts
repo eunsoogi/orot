@@ -19,7 +19,6 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
 import { notifyLocalSourceDeleted } from '../localDataClearEvents';
-
 jest.mock('react-native-keychain', () =>
   require('../../../test-support/keychainMock').writableKeychainMock(
     'synthetic-unlocked',
@@ -40,7 +39,7 @@ test.each([
   'live request and started tool',
   'missing pointer',
   'different model',
-  'hidden session',
+  'deleted session',
   'other handle',
   'writer',
   'pending startup writer',
@@ -99,7 +98,8 @@ test.each([
               '2035-01-15T00:00:00.000Z',
               signal,
             );
-      if (mode === 'hidden session') await archive.hideSession(expected!.id);
+      if (mode === 'deleted session')
+        await archive.removeOwnedSession(expected!.id);
       if (mode === 'live request and started tool')
         await seedInterruptedStartupConversation(archive, expected!);
       f.delayWorker(async sql => {
@@ -137,10 +137,10 @@ test.each([
       }
       // #3150: another selected model reads the latest conversation, since
       // saved reports are shown whichever model saved them.
-      if (['missing pointer', 'hidden session'].includes(mode)) {
+      if (['missing pointer', 'deleted session'].includes(mode)) {
         // A successful read that finds no visible conversation verifies that
         // there is no saved report to display. It keeps following
-        // visibility events until retired (an undo can restore).
+        // visibility events until the display owner retires.
         expect(receipt).toEqual({
           status: 'none',
           retire: expect.any(Function),

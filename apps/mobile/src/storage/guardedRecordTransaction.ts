@@ -47,7 +47,6 @@ type Dependencies = GuardedQueryDependencies & {
   notify(): void;
   deleteTrace?: GuardedMutationBoundary | undefined;
 };
-/** Every native caller uses settlement; legacy adapters supply no positive receipt. */
 export function createGuardedRecordTransaction({
   native,
   nativeSettlement,
@@ -65,6 +64,7 @@ export function createGuardedRecordTransaction({
   return async (operation, trace) => {
     const scope: GuardedTransactionScope = { dirty: false };
     let completedNatively = false;
+    let workCompleted = false;
     let callbackFailure: { error: unknown } | undefined;
     let accepting = true;
     let finished = false;
@@ -98,8 +98,6 @@ export function createGuardedRecordTransaction({
         finished = true;
         return track(apply, undefined, false, scope, false, false, null);
       };
-      // Keep statement timing correlated to this native transaction and let
-      // the exact rollback receipt account for committed/retired mutations.
       const runStatement = (
         sql: string,
         bindings?: Parameters<SqlExecutor['execute']>[1],
@@ -216,6 +214,7 @@ export function createGuardedRecordTransaction({
         retireGuardedNativeTransactionPorts(executor);
         accepting = false;
       }
+      workCompleted = true;
     };
     let committedExactly = false;
     try {
@@ -224,7 +223,8 @@ export function createGuardedRecordTransaction({
         completedNatively = result.settlement !== 'unconfirmed';
         const credit = rollback.settle(result.settlement);
         if (credit) await credit;
-        if (!result.completed) throw result.error;
+        const acknowledged = workCompleted && result.settlement === 'committed';
+        if (!result.completed && !acknowledged) throw result.error;
         committedExactly = result.settlement === 'committed';
       } else {
         await native.transaction(work);

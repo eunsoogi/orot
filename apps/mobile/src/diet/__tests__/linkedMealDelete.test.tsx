@@ -151,9 +151,9 @@ async function openLinkedMeal() {
   return { a, b };
 }
 
-test('deleting a linked meal lands on the home with visible undo, which takes focus', async () => {
+test('deleting a linked meal returns to the home title and announces final deletion', async () => {
   const announce = jest
-    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
     .mockImplementation(() => {});
   announce.mockClear();
   // The screens on the stack when each focus move was sent.
@@ -172,28 +172,18 @@ test('deleting a linked meal lands on the home with visible undo, which takes fo
   await act(async () => {
     await rail.find(action => action.id === 'diet-meal-delete')!.onPress();
   });
-  // Home, not meal B: the undo bar is shown and the rail leads with undo.
   expect(stack).toEqual(['diet']);
-  expect(await screen.findByTestId('diet-undo-bar')).toBeVisible();
-  expect(railIds()[0]).toBe('diet-undo-delete');
-  expect(fixture.session.getState().pendingUndoMealId).toBe(a.mealId);
-  // VoiceOver lands on the undo button, whose label speaks the result once.
-  expect(announce).not.toHaveBeenCalled();
-  // Sent once, and only after the home is back on top, so the transition cannot cover it.
   await waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
   expect(focus.mock.lastCall?.[0]).toMatchObject({
-    props: expect.objectContaining({ testID: 'diet-undo' }),
+    props: expect.objectContaining({ testID: 'diet-title' }),
   });
   expect(stacks).toEqual([['diet']]);
-  expect(screen.getByTestId('diet-undo')).toHaveAccessibleName(
-    '식사를 지웠어요. 실행 취소',
+  expect(announce).toHaveBeenCalledTimes(1);
+  expect(announce).toHaveBeenCalledWith('식사를 지웠어요.', { queue: true });
+  expect(focus.mock.invocationCallOrder[0]).toBeLessThan(
+    announce.mock.invocationCallOrder[0]!,
   );
-
-  await act(async () => {
-    await rail.find(action => action.id === 'diet-undo-delete')!.onPress();
-  });
-  await waitFor(() => expect(screen.queryByTestId('diet-undo-bar')).toBeNull());
-  expect(await fixture.repository.readMeal(a.mealId)).not.toBeNull();
+  expect(await fixture.repository.readMeal(a.mealId)).toBeNull();
   expect(await fixture.repository.readMeal(b.mealId)).not.toBeNull();
 });
 
