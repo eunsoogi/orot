@@ -115,7 +115,7 @@ test('the real inline meal calendar keeps top actions outside the measured wide 
   await observe(740);
   await layOutContent(456);
 
-  await fireEvent(modal.getByTestId('diet-meal-time-picker'), 'change', {
+  await fireEvent(modal.getByTestId('diet-meal-time-picker'), 'dateChange', {
     nativeEvent: {
       timestamp: Date.parse('2026-12-07T06:00:00.000Z'),
       utcOffset: 0,

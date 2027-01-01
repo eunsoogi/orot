@@ -40,13 +40,13 @@ test('one existing connection displays cost, not token or request counts, on ref
   expect(screen.queryByText('요청 4건')).toBeNull();
   expect(screen.queryByText('토큰 321개')).toBeNull();
   expect(screen.queryByRole('progressbar')).toBeNull();
-  expect(transport).toHaveBeenCalledTimes(3);
+  expect(transport).toHaveBeenCalledTimes(4);
   await act(async () => {
     await store.saveKey('synthetic-new');
   });
   expect(screen.queryByText('크레딧 적용 전 비용 USD 1.23450000')).toBeNull();
   expect(screen.queryByTestId('provider-reported-usage-refresh')).toBeNull();
-  expect(transport).toHaveBeenCalledTimes(3);
+  expect(transport).toHaveBeenCalledTimes(4);
 });
 
 test('retained route departure aborts pending refresh and a late response never resumes or replaces last result', async () => {
@@ -82,7 +82,7 @@ test('retained route departure aborts pending refresh and a late response never 
       }),
   );
   await fireEvent.press(button);
-  await waitFor(() => expect(transport).toHaveBeenCalledTimes(4));
+  await waitFor(() => expect(transport).toHaveBeenCalledTimes(5));
   await act(async () => {
     current = false;
     listeners.forEach(listener => listener());
@@ -96,5 +96,5 @@ test('retained route departure aborts pending refresh and a late response never 
   });
   expect(screen.getByTestId('provider-reported-usage-refresh')).not.toBeBusy();
   expect(screen.getByText('크레딧 적용 전 비용 USD 1.23450000')).toBeVisible();
-  expect(transport).toHaveBeenCalledTimes(4);
+  expect(transport).toHaveBeenCalledTimes(5);
 });

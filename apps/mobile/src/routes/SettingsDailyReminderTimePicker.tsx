@@ -1,6 +1,6 @@
 import { measuredModalStyle } from '../layout/useRailPreservingModal';
 import { NavigationModal } from '../navigation/NavigationModal';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import { AppDateTimePicker } from '../dateSelection/AppDateTimePicker';
 import { Platform, StyleSheet, View } from 'react-native';
 import { ConfirmActionSheetSurface } from '../layout/ConfirmActionSheetSurface';
 import { AppButton } from '../layout/AppButton';
@@ -34,18 +34,13 @@ export function SettingsDailyReminderTimePicker({
     ? t('settings.dailyReminder.enableWithTime')
     : t('settings.dailyReminder.saveTime');
   const picker = (
-    <DateTimePicker
+    <AppDateTimePicker
       accessibilityLabel={t('settings.dailyReminder.pickerTitle')}
-      display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+      display="spinner"
       locale={Platform.OS === 'ios' ? 'ko-KR' : undefined}
       mode="time"
-      onChange={(event, selectedDate) => {
-        if (event.type === 'dismissed') {
-          onCancel();
-        } else if (selectedDate != null) {
-          onValueChange(selectedDate);
-        }
-      }}
+      onDismiss={onCancel}
+      onValueChange={onValueChange}
       testID="settings-daily-reminder-native-time-picker"
       value={value}
     />

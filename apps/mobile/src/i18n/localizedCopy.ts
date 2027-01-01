@@ -33,6 +33,21 @@ import { dietNutritionKo } from './dietNutritionKo';
 export const localizedCopyKo = {
   'provider.usage.title': '사용량',
   'provider.usage.reportedTitle': '실제 API 비용',
+  'provider.usage.reportedUnavailable':
+    '현재 연결로 실제 API 비용을 조회할 수 없어요.',
+  'provider.usage.monthlySpendLimit': '월간 지출 한도',
+  'provider.usage.workspaceSpendScope':
+    '기본 워크스페이스 전체 지출에 적용돼요.',
+  'provider.usage.spendLimitNotChecked':
+    '아직 월간 지출 한도를 확인하지 않았어요.',
+  'provider.usage.spendLimitChecking': '월간 지출 한도 확인 중',
+  'provider.usage.spendLimitUnavailable':
+    '현재 연결로 월간 지출 한도를 조회할 수 없어요.',
+  'provider.usage.spendLimitUnknown':
+    '제공자가 월간 지출 한도를 알려 주지 않았어요.',
+  'provider.usage.spendLimitNone':
+    '워크스페이스에 별도 월간 지출 한도가 설정되지 않았어요.',
+  'provider.usage.spendLimitFailed': '월간 지출 한도를 불러오지 못했어요.',
   'provider.usage.reportedDefault':
     '기본 워크스페이스의 Messages API 비용이에요.',
   'provider.usage.reportedPeriod': '{start} ~ {end}',
@@ -65,7 +80,6 @@ export const localizedCopyKo = {
   'provider.usage.amountOf': '{used} / {maximum}',
   'provider.usage.open': '제공자에서 사용량 확인',
   'provider.usage.openCredits': '제공자에서 크레딧 확인',
-  'provider.usage.openSpendLimits': '월간 지출 한도 확인',
   'provider.usage.openPromotionalCredits': '{brand} 프로모션 크레딧 확인',
   'provider.usage.openProviderBilling': '{brand} 결제 확인',
   'provider.usage.openHint': '제공자의 공식 페이지를 브라우저에서 열어요.',
