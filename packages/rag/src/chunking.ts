@@ -69,6 +69,25 @@ function chunkId(recordType: ChunkRecordType, sourceId: string, evidenceId: stri
   return 'rag-v1-' + first + second;
 }
 
+/** Persisted document spans have a canonical source-and-span chunk identity.
+ * A generated local evidence span (including reviewed Memory) is not that row. */
+export function indexedEvidenceReference(chunk: EvidenceChunk): {
+  readonly kind: string;
+  readonly id: string;
+} {
+  const { recordType, sourceId, evidenceId } = chunk.metadata;
+  if (recordType === 'evidence_span' && chunk.id === chunkId(recordType, sourceId, evidenceId))
+    return { kind: 'persisted_evidence_span', id: JSON.stringify([sourceId, evidenceId]) };
+  return { kind: recordType, id: evidenceId };
+}
+
+export function indexedEvidenceReferenceKey(reference: {
+  readonly kind: string;
+  readonly id: string;
+}): string {
+  return JSON.stringify([reference.kind, reference.id]);
+}
+
 export function chunkTranscriptSegment(segment: TranscriptEvidenceSegment): EvidenceChunk {
   return {
     id: chunkId('transcript_segment', segment.recordingSourceId, segment.transcriptId),

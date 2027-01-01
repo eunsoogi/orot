@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import { enqueueExistingHistoryMemories } from '../../memory/userStatementMemoryProcessing';
 import { eraseEarlierRetiredAgentMemories } from '../agentMemoryTextErasure';
+import { reviewedMemoryChunkId } from '../reviewedMemoryIdentity';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import {
   citeMemory,
@@ -118,7 +119,15 @@ test.each(erasedInPlace)(
           delete after[name];
           delete others[name];
         }
-        expect(after).toEqual(others);
+        // The exact reviewed-memory index fence is the only additional
+        // intentional side effect; no raw-source fence or peer row changes.
+        expect(after).toEqual({
+          ...others,
+          rag_embedding_removed_chunks: [
+            ...(others.rag_embedding_removed_chunks ?? []),
+            { chunk_id: reviewedMemoryChunkId('memory') },
+          ],
+        });
         // The closed answer stays, without a link to the deleted memory.
         const closed = 'conversation memory-chat';
         expect(await shown(opened)).toEqual({
