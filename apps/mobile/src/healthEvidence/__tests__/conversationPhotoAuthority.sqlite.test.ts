@@ -113,12 +113,20 @@ test.each(retirements)(
         await retire(f, why);
         return [firstJPEG];
       });
-      // A deleted photo is left out; every other change ends the photo step.
-      const deleted = why === 'delete' || why === 'hide then undo';
-      expect(await f.run()).toBe(deleted);
+      // Losing a source photo omits it from the independent report.
+      const sourceDeleted = why === 'delete' || why === 'conversation deleted';
+      expect(await f.run()).toBe(sourceDeleted);
       expect(f.read).toHaveBeenCalledTimes(1);
       expect(f.photo.startPhotoResponse).not.toHaveBeenCalled();
-      expect(f.publish).toHaveBeenCalledTimes(deleted ? 1 : 0);
+      if (sourceDeleted) {
+        expect(f.publish).toHaveBeenCalledTimes(1);
+        expect(f.publish).toHaveBeenCalledWith(
+          '나머지 자료',
+          expect.objectContaining({ sources: [] }),
+        );
+      } else {
+        expect(f.publish).not.toHaveBeenCalled();
+      }
     } finally {
       f.close();
     }

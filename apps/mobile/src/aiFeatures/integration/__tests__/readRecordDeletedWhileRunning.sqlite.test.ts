@@ -9,7 +9,6 @@ import {
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../../../i18n';
 import { HISTORICAL_ARTIFACT_MESSAGE } from '../../../ragConversation/historicalArtifactAnswer';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import type { SelectableModel } from '../testSupport/closedAnswerRoutes';
 import { lookupRecords } from '../testSupport/healthLookupRecords';
 import { lookupAnswer, type Lookup } from '../testSupport/healthLookupScript';
@@ -141,7 +140,10 @@ test.each(models)(
       await f.askAndStop(ended);
       ended.store.dispose();
       const from = f.bodies.length;
-      await createConversationArtifactStorage(f.db).hideSession('older', 0);
+      // An older build could leave this conversation hidden without deleting it.
+      await f.db.execute(
+        "UPDATE conversation_artifact_sessions SET hidden=1, version=1 WHERE id='older'",
+      );
       await reopened(f, async () => {
         await waitFor(() => expect(continueButton()).not.toBeNull());
         await act(async () => {
