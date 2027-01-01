@@ -211,7 +211,11 @@ test.each([
       await f.db.execute('DELETE FROM saved_report_source_edits');
     if (scenario === 'deleted-session')
       await f.storage.deleteSession('selected');
-    if (scenario === 'hidden-session') await f.storage.hideSession('selected');
+    if (scenario === 'hidden-session')
+      await f.db.execute(
+        'UPDATE conversation_artifact_sessions SET hidden = 1 WHERE id = ?',
+        ['selected'],
+      );
     if (scenario === 'rewritten')
       await f.db.execute(
         "UPDATE symptom_summary_runs SET result_json=json_set(result_json,'$.analysis.hypotheses[0].summary','replacement') WHERE id=?",

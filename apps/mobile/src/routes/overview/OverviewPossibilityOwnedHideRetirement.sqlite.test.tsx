@@ -46,19 +46,19 @@ test.each(['pending', 'committed'] as const)(
     // Inject below the protected gateway so it still observes fate and rollback.
     const physical = fixture.database;
     const transaction = physical.transaction.bind(physical);
-    let hideFailures = 0;
+    let deleteFailures = 0;
     const fault = jest.spyOn(physical, 'transaction').mockImplementation(work =>
       transaction(tx =>
         work({
           ...tx,
           execute: (query, params) => {
             if (
-              query.includes(
-                'UPDATE conversation_artifact_sessions SET hidden = 1',
-              )
+              query ===
+                'DELETE FROM conversation_artifact_sessions WHERE id = ? AND version = ? AND generation = ? AND hidden = ?' &&
+              params?.[0] === 'selected'
             ) {
-              hideFailures++;
-              throw new Error('Synthetic durable Hide failure.');
+              deleteFailures++;
+              throw new Error('Synthetic durable final deletion failure.');
             }
             return tx.execute(query, params);
           },
@@ -102,7 +102,7 @@ test.each(['pending', 'committed'] as const)(
           isCurrent: () => !owner.signal.aborted,
         });
       });
-      expect(hideFailures).toBe(1);
+      expect(deleteFailures).toBe(1);
       expect(owner.signal.aborted).toBe(true);
       expect(reproof).toHaveBeenCalledTimes(1);
       const row = store

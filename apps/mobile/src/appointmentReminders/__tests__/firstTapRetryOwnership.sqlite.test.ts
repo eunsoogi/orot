@@ -26,8 +26,11 @@ test('a first tap bound to A v0 never retries A after its lease moves to v2', as
   const { d, selection, loading } = await heldTap(h);
   try {
     expect(d.owner()).toMatchObject({ id: h.a.id, version: h.a.version });
-    const hidden = await h.f.storage.hideSession(h.a.id, h.a.version);
-    await h.f.storage.undoHiddenSession(h.a.id, hidden!);
+    // Simulate a distinct, newer durable lease while the first tap is held.
+    await h.f.database.execute(
+      'UPDATE conversation_artifact_sessions SET version = ? WHERE id = ?',
+      [h.a.version + 2, h.a.id],
+    );
     const before = await h.tables();
     const reads = h.display.mock.calls.length;
     h.display.mockRejectedValueOnce(new Error('Synthetic v2 read failure'));

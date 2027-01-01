@@ -86,8 +86,15 @@ test('a changed durable lease with an old page cursor repeatedly fails until the
   const f = await fixture();
   try {
     await f.state.start(1, 'session');
-    const hidden = await f.storage.hideSession('session');
-    const version = await f.storage.undoHiddenSession('session', hidden!);
+    await f.database.transaction(async tx => {
+      await tx.execute(
+        "UPDATE conversation_artifact_sessions SET version = 2 WHERE id = 'session'",
+      );
+      await tx.execute(
+        "UPDATE conversation_requests SET session_version = 2 WHERE session_id = 'session'",
+      );
+    });
+    const version = await f.storage.activeSessionVersion('session');
     expect(version).not.toBe(0);
     expect(await f.state.prepareContext(1)).toBe(false);
     expect(f.errors.map(error => error.message)).toEqual([
@@ -126,8 +133,14 @@ test('continuous selection rebinds a same-ID new lease and validates fresh pages
   try {
     await store.synchronizeModel();
     const id = store.getSnapshot().activeId;
-    const hidden = await f.storage.hideSession('session');
-    await f.storage.undoHiddenSession('session', hidden!);
+    await f.database.transaction(async tx => {
+      await tx.execute(
+        "UPDATE conversation_artifact_sessions SET version = 2 WHERE id = 'session'",
+      );
+      await tx.execute(
+        "UPDATE conversation_requests SET session_version = 2 WHERE session_id = 'session'",
+      );
+    });
     expect(await store.prepareSend(id)).toBe(true);
     const send = jest.fn(async () => ({
       status: 'answer' as const,

@@ -1,13 +1,21 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import type { RetainedRouteActionAuthority } from '../../navigation/navigationRouteContracts';
-import type { ConversationSessions } from '../../ragConversation/conversationSessions';
-import { overviewChoiceOptions } from '../../ragConversation/selectConversationChoice';
 import {
-  dailyRegenerationAdmission,
-  type DailyRegenerationPress,
-} from './dailyRegenerationAdmission';
+  acceptedDailyPress,
+  dailyTurnAdmitted,
+  ownsDailyPress,
+  admitsDailyPress,
+  type AcceptedPress,
+  type DailyPressDispatch,
+} from './acceptedDailyPress';
+import type {
+  ConversationSessions,
+  ConversationSession,
+} from '../../ragConversation/conversationSessions';
+import { overviewChoiceOptions } from '../../ragConversation/selectConversationChoice';
+import { type DailyRegenerationPress } from './dailyRegenerationAdmission';
 import {
   savedSummaryKey,
   type OverviewDailyReportState,
@@ -21,30 +29,15 @@ import {
 type TurnInput = Parameters<typeof startConversationReportTurn>;
 type Regeneration = TurnInput[6];
 
-type AcceptedPress = {
-  readonly day: string;
-  readonly sessionId: number;
-  readonly selection: number;
-  readonly modelRevision: number | undefined;
-  readonly saved: string | undefined;
-  readonly owner: (() => boolean) | undefined;
-  readonly regenerate: Regeneration;
-  readonly savedAction: boolean;
-  readonly closeDetail: () => void;
-  attempt?: () => boolean;
-};
-
-// Like the conversation's already-started turn, the accepted Daily action
-// belongs to that conversation, not the particular mounted card. The current
-// screen must still admit every read attempt and the eventual dispatch.
-const accepted = new WeakMap<ConversationSessions, AcceptedPress>();
-
 /** The one owner of an analysis started from the Daily card. A press starts at
  * most one for its own day; leaving the screen only retires its read attempt. */
 export function useOverviewDailyAnalysis(input: {
   store: ConversationSessions;
   session:
-    | { readonly id: number; readonly modelSelectionAdmissionRevision?: number }
+    | Pick<
+        ConversationSession,
+        'id' | 'modelSelectionAdmissionRevision' | 'modelSelectionFailed'
+      >
     | undefined;
   send: TurnInput[2];
   todayKey: string | undefined;
@@ -58,25 +51,35 @@ export function useOverviewDailyAnalysis(input: {
   failedDate: RefObject<string | undefined>;
   refresh: () => void;
   settled: () => void;
+  dispatch?: (
+    regenerate: Regeneration,
+    current: () => boolean,
+    admitted: () => void,
+  ) => DailyPressDispatch | Promise<DailyPressDispatch>;
 }) {
   const { store, session, todayKey, canAct, failedDate, refresh } = input;
   const saved = savedSummaryKey(input.read);
+  const acceptedPress = acceptedDailyPress(store);
+  useSyncExternalStore(acceptedPress.subscribe, acceptedPress.snapshot);
   const { press, refused } = useDailyAnalysisPress(
     input.ask,
     saved,
     input.refusalRead,
+    acceptedPress.refusal,
   );
   const creating = useRef<Promise<unknown> | undefined>(undefined);
   const [busy, setBusy] = useState(false);
-  const [, repaint] = useReducer((value: number) => value + 1, 0);
   const mounted = useRef(true);
   // Past midnight the card can still show the day before, and the records of
   // the new day are unchecked. The press moves the card on instead.
   const dayPassed = () => todayIdentity()?.key !== todayKey;
-  const start = (regenerate: Regeneration, closeDetail: () => void) => {
+  const start = (
+    regenerate: Regeneration,
+    admitted: () => void,
+  ): DailyPressDispatch | Promise<DailyPressDispatch> => {
     if (dayPassed()) {
       refresh();
-      return;
+      return 'terminal';
     }
     const operation = startConversationReportTurn(
       store,
@@ -87,8 +90,9 @@ export function useOverviewDailyAnalysis(input: {
       overviewChoiceOptions,
       regenerate,
     );
-    if (!operation) return;
-    closeDetail();
+    if (!operation || !session || !dailyTurnAdmitted(store, session.id))
+      return 'terminal';
+    admitted();
     creating.current = operation;
     failedDate.current = undefined;
     setBusy(true);
@@ -102,42 +106,28 @@ export function useOverviewDailyAnalysis(input: {
       setBusy(false);
       input.settled();
     };
-    operation.then(
-      () => done(false),
-      () => done(true),
+    return operation.then(
+      () => {
+        done(false);
+        return 'terminal' as const;
+      },
+      () => {
+        done(true);
+        return 'terminal' as const;
+      },
     );
   };
-  const own = (request: AcceptedPress) => {
-    const snapshot = store.getSnapshot();
-    const current = snapshot.sessions.find(
-      item => item.id === snapshot.activeId,
-    );
-    return (
-      request.owner?.() !== false &&
-      current?.id === request.sessionId &&
-      store.selectionEpoch(request.sessionId) === request.selection &&
-      current.modelSelectionAdmissionRevision === request.modelRevision
-    );
-  };
-  const admitted = (request: AcceptedPress) => {
-    if (!request.savedAction) return true;
-    const snapshot = store.getSnapshot();
-    return (
-      dailyRegenerationAdmission(
-        store,
-        snapshot.sessions.find(item => item.id === snapshot.activeId),
-      )?.() === true
-    );
-  };
+  const own = (request: AcceptedPress) => ownsDailyPress(store, request);
+  const admitted = (request: AcceptedPress) => admitsDailyPress(store, request);
   const advance = () => {
-    const request = accepted.get(store);
+    const request = acceptedPress.read();
     if (!request) return;
     if (
       !own(request) ||
       todayIdentity()?.key !== request.day ||
-      (input.read.status !== 'loading' && saved !== request.saved)
+      (canAct() && input.read.status !== 'loading' && saved !== request.saved)
     ) {
-      accepted.delete(store);
+      acceptedPress.write(undefined);
       if (dayPassed()) refresh();
       return;
     }
@@ -147,40 +137,57 @@ export function useOverviewDailyAnalysis(input: {
       !input.canCreate ||
       input.read.status === 'loading' ||
       todayKey !== request.day ||
+      request.dispatching ||
       request.attempt?.()
     )
       return;
-    // Saved detail regeneration has always required positive admission,
-    // unlike ordinary retryable creation. Rebind that same proof after return.
-    if (!admitted(request)) {
-      accepted.delete(store);
+    if (!admitted(request)) return;
+    const current = () =>
+      mounted.current &&
+      acceptedPress.read() === request &&
+      canAct() &&
+      own(request);
+    if (request.eligible && !request.eligible()) request.eligible = undefined;
+    if (request.eligible) {
+      request.dispatching = true;
+      const ready = () =>
+        current() && admitted(request) && request.eligible?.() === true;
+      const settleDispatch = (result: DailyPressDispatch) => {
+        request.dispatching = false;
+        if (acceptedPress.read() !== request) return;
+        if (result === 'interrupted') acceptedPress.changed();
+        else acceptedPress.write(undefined);
+      };
+      const operation = input.dispatch
+        ? input.dispatch(request.regenerate, ready, request.closeDetail)
+        : ready()
+          ? start(request.regenerate, request.closeDetail)
+          : 'interrupted';
+      if (operation instanceof Promise)
+        operation.then(settleDispatch, () =>
+          settleDispatch(current() ? 'terminal' : 'interrupted'),
+        );
+      else settleDispatch(operation);
       return;
     }
-    const live = () =>
-      mounted.current &&
-      accepted.get(store) === request &&
-      request.attempt === live &&
-      canAct() &&
-      own(request) &&
-      admitted(request);
+    const live = () => current() && request.attempt === live;
     request.attempt = live;
     const dropped = () => {
       if (request.attempt !== live) return;
       request.attempt = undefined;
-      if (mounted.current) repaint();
+      if (acceptedPress.read() === request) acceptedPress.changed();
     };
     press(
       live,
-      () => {
+      readCurrent => {
         if (!live()) return dropped();
-        // The read has actually answered this admitted action. Dispatch
-        // through the fresh screen and keep the original regeneration target.
-        accepted.delete(store);
-        start(request.regenerate, request.closeDetail);
+        request.attempt = undefined;
+        request.eligible = () => current() && readCurrent();
+        acceptedPress.changed();
       },
       () => {
         if (!live()) return dropped();
-        accepted.delete(store);
+        acceptedPress.write(undefined);
         request.closeDetail();
         if (input.explained && !dayPassed()) return;
         failedDate.current = undefined;
@@ -203,12 +210,12 @@ export function useOverviewDailyAnalysis(input: {
     )
       return;
     if (dayPassed()) return refresh();
-    const prior = accepted.get(store);
+    const prior = acceptedPress.read();
     if (prior && own(prior) && prior.day === todayKey && prior.saved === saved)
       return;
     const selection = store.selectionEpoch(session.id);
     if (selection === undefined) return;
-    accepted.set(store, {
+    acceptedPress.write({
       day: todayKey,
       sessionId: session.id,
       selection,
@@ -217,6 +224,7 @@ export function useOverviewDailyAnalysis(input: {
       owner: input.read.presentationOwner,
       regenerate,
       savedAction: Boolean(action),
+      retryFailedModel: !action && Boolean(session.modelSelectionFailed),
       // A modal can close on settlement only while its own mount survives;
       // its old action callback never authorizes a new dispatch.
       closeDetail: () => {

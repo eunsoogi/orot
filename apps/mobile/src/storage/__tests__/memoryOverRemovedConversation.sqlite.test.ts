@@ -19,16 +19,7 @@ const conversationKinds = [
 type Removal = (f: Results, session: string) => Promise<unknown>;
 /** Every way in which the app takes a Conversation away. */
 const removals: Readonly<Record<string, Removal>> = {
-  'the person deletes it and can undo that': (f, id) =>
-    f.storage.hideSession(id, 0),
-  'the person deletes it and undoes that': async (f, id) => {
-    const hidden = await f.storage.hideSession(id, 0);
-    await f.storage.undoHiddenSession(id, hidden!);
-  },
-  'the time to undo ends': async (f, id) => {
-    const hidden = await f.storage.hideSession(id, 0);
-    await f.storage.finalizeHiddenSession(id, hidden!);
-  },
+  'the person deletes it': (f, id) => f.storage.removeOwnedSession(id, 0),
   'it is deleted for good at once': (f, id) => f.storage.deleteSession(id),
 };
 

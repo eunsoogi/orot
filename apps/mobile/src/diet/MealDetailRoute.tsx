@@ -8,8 +8,7 @@ import { PageHeading } from '../layout/PageHeading';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
 import { mealDetailTitleLabel } from './dietFormat';
-import { useDietUndoRemovalFocus } from './dietUndoRemovalFocus';
-import { startMealUndo } from './dietUndo';
+import { useDietRemovalFocus } from './dietRemovalFocus';
 import { confirmMealDeletion, confirmMealPhotoRemoval } from './dietPrompts';
 import type { DietRouteActions } from './dietRouteActions';
 import { openLinkedMeal, useOpenMealDetail } from './dietMealNavigation';
@@ -91,17 +90,19 @@ function MealDetailEditor({ actions }: DetailProps) {
   });
 
   const [deleting, setDeleting] = useState(false);
-  const deferUndoFocus = useDietUndoRemovalFocus();
+  const deferRemovalFocus = useDietRemovalFocus();
   const deleteMeal = async (admitted = () => true) => {
     if (!mealId || !admitted() || !(await confirmMealDeletion()) || !admitted())
       return;
+    const date = session.getState().date;
     setDeleting(true);
     const deleted = await detail
       .write(() => repository.deleteMeal(mealId, new Date().toISOString()))
       .finally(() => setDeleting(false));
-    if (!deleted) return;
-    const abandonFocus = deferUndoFocus(session, actions.route?.key, mealId);
-    startMealUndo(session, repository, mealId, { openMealId: null });
+    if (!deleted || !admitted() || session.getState().date !== date) return;
+    const notice = { date, selectionEnded: false };
+    const abandonFocus = deferRemovalFocus(session, actions.route?.key, notice);
+    session.update({ openMealId: null, deletionNotice: notice });
     let requested = false;
     try {
       requested = await actions.onHome();

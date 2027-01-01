@@ -71,7 +71,7 @@ const retirements = [
   'lock',
   'abort',
   'delete',
-  'hide then undo',
+  'conversation deleted',
   'archive replacement',
 ] as const;
 type Fixture = Awaited<ReturnType<typeof openPhotoAnalysis>>;
@@ -97,9 +97,8 @@ async function retire(f: Fixture, why: (typeof retirements)[number]) {
     case 'archive replacement':
       jest.mocked(isCurrentLocalAgentMemoryDatabase).mockReturnValue(false);
       return;
-    case 'hide then undo':
-      await f.store.hideSession('owned', 0);
-      return f.store.undoHiddenSession('owned', 1);
+    case 'conversation deleted':
+      return f.store.removeOwnedSession('owned', 0);
   }
 }
 

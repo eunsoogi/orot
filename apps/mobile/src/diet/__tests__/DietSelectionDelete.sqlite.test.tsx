@@ -121,25 +121,23 @@ it('selectively removes both chosen meals via the Duo rail and retains only the 
       kept!.mealId,
     ]),
   );
-  expect(fixture.session.getState().pendingUndoMealId).toBeNull();
+  expect([...fixture.files].sort()).toEqual([...kept!.photoIds].sort());
   expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
 });
 
-it('keeps the existing six-second single meal undo after counted confirmation', async () => {
-  const [first] = await seed();
+it('deletes a single meal permanently after counted confirmation', async () => {
+  const [first, second, kept] = await seed();
   await compact();
   await fireEvent.press(card(first!.mealId));
   await fireEvent.press(deleteButton());
   expect(alertSpy.mock.calls[0]?.[0]).toBe('선택한 식사 1개를 삭제할까요?');
-  expect(alertSpy.mock.calls[0]?.[1]).toContain('되돌릴 수 있어요.');
+  expect(alertSpy.mock.calls[0]?.[1]).toContain('되돌릴 수 없어요.');
   await answer('destructive');
   expect(await fixture.repository.readMeal(first!.mealId)).toBeNull();
-  await screen.findByTestId('diet-undo-bar');
-  expect(fixture.session.getState().pendingUndoMealId).toBe(first!.mealId);
-  await fireEvent.press(screen.getByTestId('diet-undo'));
-  await waitFor(async () =>
-    expect(await fixture.repository.readMeal(first!.mealId)).not.toBeNull(),
+  expect([...fixture.files].sort()).toEqual(
+    [...second!.photoIds, ...kept!.photoIds].sort(),
   );
+  expect((await rows()).meals).toHaveLength(2);
 });
 
 it('does not revive a confirmation after leaving and revisiting the original date', async () => {
@@ -153,7 +151,7 @@ it('does not revive a confirmation after leaving and revisiting the original dat
   });
   await answer('destructive');
   expect((await rows()).meals).toHaveLength(3);
-  expect(fixture.native.stagePhotoDeletion).not.toHaveBeenCalled();
+  expect(fixture.native.discardPhotos).not.toHaveBeenCalled();
 });
 
 it('keeps selection and displays existing error treatment when a protected deletion fails', async () => {
@@ -183,7 +181,6 @@ it('deletes a selected meal even when every local photo copy disappeared after s
   await waitFor(async () =>
     expect(await fixture.repository.readMeal(first!.mealId)).toBeNull(),
   );
-  expect(fixture.session.getState().pendingUndoMealId).toBe(first!.mealId);
-  // Release the existing undo timer with its normal UI action.
-  await fireEvent.press(await screen.findByTestId('diet-undo'));
+  expect((await rows()).meals).toHaveLength(2);
+  expect(first!.photoIds.every(id => !fixture.files.has(id))).toBe(true);
 });

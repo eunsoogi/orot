@@ -153,7 +153,7 @@ test('deleting a comparison keeps the question, other results and stored observa
   }
 });
 
-test('a hidden conversation retires old taps and confirmation even after undo', async () => {
+test('a finally deleted conversation retires its old taps and confirmation', async () => {
   const f = await setup(':memory:');
   try {
     await save(f, 'pattern');
@@ -165,20 +165,14 @@ test('a hidden conversation retires old taps and confirmation even after undo', 
     expect(
       await prepareConversationCatalogRemoval(f.db, wrong, owner),
     ).toBeUndefined();
-    const receipt = await f.storage.hideSession('selected', 0);
-    if (!receipt) throw new Error('Missing hide receipt');
+    await f.storage.removeOwnedSession('selected', 0);
     expect(await listRecentMaterial(f.db)).toEqual([]);
     expect(await listGeneratedReports(f.db)).toEqual([]);
-    await f.storage.undoHiddenSession('selected', receipt);
     expect(await remove?.()).toBe(false);
     expect(await verifyListedReport(f.db, row, owner.current)).toBe(false);
     expect(await reader.read(row, new AbortController().signal)).toBeNull();
-    const fresh = await catalog(f);
-    expect(
-      await fresh.reader.read(fresh.row, new AbortController().signal),
-    ).toMatchObject({
-      healthPattern: pattern,
-    });
+    expect(await f.storage.activeSessionVersion('selected')).toBeNull();
+    expect(await reader.list()).toEqual([]);
   } finally {
     f.close();
   }

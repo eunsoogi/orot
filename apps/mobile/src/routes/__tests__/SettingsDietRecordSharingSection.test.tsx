@@ -72,11 +72,18 @@ test.each([
     const toggle = await screen.findByTestId(`${id}-toggle`);
     expect(toggle).toHaveProp('value', on);
     expect(toggle).toBeDisabled();
-    if (kind === 'needs-consent') expect(screen.getByText(text)).toBeTruthy();
-    else {
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    expect(screen.queryByText(text)).toBeNull();
+    expect(screen.queryByTestId(`${id}-status`)).toBeNull();
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    try {
       await fireEvent.press(screen.getByTestId(`${id}-info`));
-      expect(alert).toHaveBeenCalledWith('식단 기록 공유', text);
+      expect(alert).toHaveBeenCalledWith(
+        '식단 기록 공유',
+        kind === 'needs-consent'
+          ? [t('modelSettings.consentMealRecords'), text].join('\n\n')
+          : text,
+      );
+    } finally {
       alert.mockRestore();
     }
   },

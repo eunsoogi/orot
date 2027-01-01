@@ -1,6 +1,7 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readDuringStartupWriter } from '../testSupport/readDuringStartupWriter';
+import { verifyStartupDeletedSelection } from '../testSupport/startupDeletedSelection';
 import { seedInterruptedStartupConversation } from '../testSupport/seedInterruptedStartupConversation';
 import { AppState, DeviceEventEmitter } from 'react-native';
 import {
@@ -19,7 +20,6 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
 import { notifyLocalSourceDeleted } from '../localDataClearEvents';
-
 jest.mock('react-native-keychain', () =>
   require('../../../test-support/keychainMock').writableKeychainMock(
     'synthetic-unlocked',
@@ -40,7 +40,7 @@ test.each([
   'live request and started tool',
   'missing pointer',
   'different model',
-  'hidden session',
+  'deleted session',
   'other handle',
   'writer',
   'pending startup writer',
@@ -99,7 +99,8 @@ test.each([
               '2035-01-15T00:00:00.000Z',
               signal,
             );
-      if (mode === 'hidden session') await archive.hideSession(expected!.id);
+      if (mode === 'deleted session')
+        await archive.removeOwnedSession(expected!.id);
       if (mode === 'live request and started tool')
         await seedInterruptedStartupConversation(archive, expected!);
       f.delayWorker(async sql => {
@@ -123,7 +124,7 @@ test.each([
             )
           : await readStartupOverviewSavedSession(input);
       if (revoke) return;
-      if (mode === 'stable') {
+      if (mode === 'stable' || mode === 'deleted session') {
         // Pointer-table presence, then pointer and session together.
         expect(evidence).toHaveLength(2);
         expect(transaction).not.toHaveBeenCalled();
@@ -137,16 +138,15 @@ test.each([
       }
       // #3150: another selected model reads the latest conversation, since
       // saved reports are shown whichever model saved them.
-      if (['missing pointer', 'hidden session'].includes(mode)) {
-        // A successful read that finds no visible conversation verifies that
-        // there is no saved report to display. It keeps following
-        // visibility events until retired (an undo can restore).
+      if (mode === 'deleted session')
+        return await verifyStartupDeletedSelection(db, expected!.id, receipt);
+      if (mode === 'missing pointer') {
+        // Verified absence still follows visibility until the display owner retires.
         expect(receipt).toEqual({
           status: 'none',
           retire: expect.any(Function),
         });
-        if (receipt.status === 'none') receipt.retire();
-        return;
+        return receipt.status === 'none' ? receipt.retire() : undefined;
       }
       if (receipt.status !== 'admitted')
         throw new Error('Missing scoped synthetic lease.');

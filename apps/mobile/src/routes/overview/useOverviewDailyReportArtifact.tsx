@@ -185,7 +185,7 @@ export function useOverviewDailyReportArtifact(
         ? read
         : undefined,
       services.overviewDailyEligibility,
-      ownerValid,
+      canPresentAction,
     ),
     // Every card but a failed one shows why nothing starts.
     explained: read.status !== 'error' && read.status !== 'loading',

@@ -129,9 +129,6 @@ export interface MealPhotoNative {
   /** Stops an export that is still preparing, for example when the app leaves the foreground. */
   cancelStampedPhotoExport(): Promise<void>;
   discardPhotos(ids: readonly string[]): Promise<void>;
-  stagePhotoDeletion(ids: readonly string[]): Promise<void>;
-  restorePhotoDeletion(ids: readonly string[]): Promise<void>;
-  commitPhotoDeletion(ids: readonly string[]): Promise<void>;
   reconcilePhotoFiles(retainedIds: readonly string[]): Promise<void>;
 }
 

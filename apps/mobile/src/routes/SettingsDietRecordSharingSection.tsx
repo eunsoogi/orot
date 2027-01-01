@@ -10,7 +10,7 @@ import { SettingsMemoryControl } from './SettingsMemoryControl';
 
 /**
  * "식단 기록 공유": a plain preference. Changing it asks for no consent and stores none;
- * without a consent that names meal records it stays off and says where to give one.
+ * without a consent that names meal records it stays off; guidance is in the existing info.
  */
 export function SettingsDietRecordSharingSection() {
   const focused = useIsFocused();
@@ -65,7 +65,9 @@ export function SettingsDietRecordSharingSection() {
           ? [t('settings.dietRecordSharing.onDevice')]
           : !value && checking
             ? [copy, t('settings.dietRecordSharing.checking')]
-            : [copy]
+            : value?.kind === 'needs-consent'
+              ? [copy, t('settings.dietRecordSharing.needsConsent')]
+              : [copy]
       }
       testID="settings-diet-record-sharing"
       value={
@@ -83,11 +85,9 @@ export function SettingsDietRecordSharingSection() {
       status={
         error
           ? t('settings.dietRecordSharing.saveFailed')
-          : value?.kind === 'needs-consent'
-            ? t('settings.dietRecordSharing.needsConsent')
-            : !value && !checking
-              ? t('settings.dietRecordSharing.unavailable')
-              : undefined
+          : !value && !checking
+            ? t('settings.dietRecordSharing.unavailable')
+            : undefined
       }
       error={error}
     />

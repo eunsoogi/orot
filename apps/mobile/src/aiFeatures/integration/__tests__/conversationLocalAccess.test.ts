@@ -37,7 +37,9 @@ test('discovery and opened storage share the exact protected operation owner', a
         expect(scopedStorage).not.toBe(storage);
         escaped = scopedStorage;
         expect(scopedStorage.append).toBe(storage.append);
-        expect(scopedStorage.hideSession).toBe(storage.hideSession);
+        expect(scopedStorage.removeOwnedSession).toBe(
+          storage.removeOwnedSession,
+        );
         expect(scopedStorage.deleteSession).toBe(storage.deleteSession);
         expect(context!.storage(f.conversation)).toBe(f.conversation);
         expect(

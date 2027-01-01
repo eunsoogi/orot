@@ -103,20 +103,19 @@ test.each(closingReasonNames)(
   },
 );
 
-test('the memory does not return when the deletion of the conversation is undone', () =>
+test('saving the visit again cannot revive a deleted conversation source', () =>
   withReviewOverResults(async (s, f) => {
     await saveSecondQuestion(
       s,
       await refusals['an AI answer that was deleted']!.cite(s, f),
     );
-    // Nothing reads the memory between the deletion and its undo.
-    await f.storage.hideSession('selected', 0);
-    await f.storage.undoHiddenSession('selected', 1);
+    // No intervening read or restart is needed to withdraw the deleted source.
+    await f.storage.removeOwnedSession('selected', 0);
     await visitQuestionRemovalsSettled();
-    expect((await readClosedToModelUse(f.db, [answer])).size).toBe(0);
+    expect((await readClosedToModelUse(f.db, [answer])).size).toBe(1);
     expect(await s.aiReads()).toEqual(everyRead());
     expect(await s.listed()).toContainEqual(pastRecord('v0,v2'));
-    // The next save writes a memory of the same questions again.
+    // The next save can reuse the unaffected question only.
     await s.save(await s.reopen());
-    expect(await s.aiReads()).toEqual(everyRead('v0,v2'));
+    expect(await s.aiReads()).toEqual(everyRead('v0'));
   }));

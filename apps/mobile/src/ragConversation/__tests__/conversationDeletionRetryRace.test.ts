@@ -36,7 +36,7 @@ test.each(['hide-first', 'retry-first', 'commit-first'] as const)(
             }
             return storage.append(...args);
           },
-          async hideSession() {
+          async removeOwnedSession() {
             if (order === 'hide-first') {
               entered();
               await gate;

@@ -166,9 +166,9 @@ export function localData(records: readonly PersistedMemoryRecord[]): {
     writePreview: async () => false,
     readInterruptedPreview: async () => null,
     readToolTurns: async () => [],
-    hideSession: async (id: string) => {
+    removeOwnedSession: async (id: string) => {
       sessions.delete(id);
-      return 1;
+      return [];
     },
     deleteSession: async (id: string) => {
       sessions.delete(id);

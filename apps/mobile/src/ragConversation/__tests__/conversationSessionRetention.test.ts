@@ -2,7 +2,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 
-test('session undo issues a new write lease and never permits a previous turn to resume', async () => {
+test('final session deletion never permits a previous turn to resume', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -22,16 +22,14 @@ test('session undo issues a new write lease and never permits a previous turn to
       citations: [f.saved.sources[0]!.reference],
     };
     await old.save(candidate, new AbortController().signal);
-    const undo = await sessions.hide(1);
+    await sessions.remove(1);
     expect(await storage.read('id-2')).toBeNull();
-    await sessions.undo(1, undo);
-    expect(await storage.read('id-2')).not.toBeNull();
     await expect(
       old.save(candidate, new AbortController().signal),
     ).rejects.toThrow();
-    const fresh = await sessions.beginTurn(1, new AbortController().signal);
+    const fresh = await sessions.beginTurn(2, new AbortController().signal);
     await fresh.save(candidate, new AbortController().signal);
-    expect(await storage.read('id-3')).not.toBeNull();
+    expect(await storage.read('id-4')).not.toBeNull();
   } finally {
     f.close();
   }
@@ -55,10 +53,9 @@ test('removal fences a session whose storage setup has not finished', async () =
       now: () => '2026-10-05T00:00:00.000Z',
     });
     const pending = sessions.beginTurn(1, new AbortController().signal);
-    const handle = await sessions.hide(1);
+    await sessions.remove(1);
     release();
     await expect(pending).rejects.toThrow();
-    await sessions.undo(1, handle);
     expect(await storage.read('pending-session')).toBeNull();
   } finally {
     f.close();
@@ -96,7 +93,7 @@ test('an uncertain session creation can retry without duplicating the session', 
   }
 });
 
-test('a turn waiting for storage cannot acquire a lease issued after undo', async () => {
+test('a turn waiting for storage cannot acquire a removed lease', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -120,8 +117,7 @@ test('a turn waiting for storage cannot acquire a lease issued after undo', asyn
     await sessions.beginTurn(1, new AbortController().signal);
     block = true;
     const stale = sessions.beginTurn(1, new AbortController().signal);
-    const handle = await sessions.hide(1);
-    await sessions.undo(1, handle);
+    await sessions.remove(1);
     release();
     await expect(stale).rejects.toThrow();
   } finally {
@@ -154,7 +150,7 @@ test('a reopened session may write only with its current active lease', async ()
       new AbortController().signal,
     );
     expect(await storage.read('new-turn')).not.toBeNull();
-    await storage.hideSession('durable', 0);
+    await storage.removeOwnedSession('durable', 0);
     await expect(
       sessions.beginTurn(1, new AbortController().signal),
     ).rejects.toThrow();

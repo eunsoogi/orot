@@ -65,15 +65,15 @@ async function next(
 
 /** The turns that the screen names, or none after a restart. */
 const ways = [places, undefined];
-/** The answer has no mark of its own: only the check for models closes it. */
-const quiet: readonly ClosingReason[] = [
+/** Quietly closed inputs and one final deletion with a persisted withdrawal. */
+const closed: readonly ClosingReason[] = [
   'record of the cited period edited',
-  'built on an answer of a hidden conversation',
+  'built on an answer of a deleted conversation',
   'research missing',
 ];
 
-test.each(pairRows(selectableModels, quiet))(
-  '%s: only the request says that a turn was left out: %s',
+test.each(pairRows(selectableModels, closed))(
+  '%s: closed turns stay out of the request and only named withdrawals show a notice: %s',
   async (model, reason) => {
     const f = await answersBefore(reason);
     try {
@@ -82,7 +82,9 @@ test.each(pairRows(selectableModels, quiet))(
         expect(await next(f, model, named)).toEqual({
           sent: ['far'],
           mark: true,
-          notice: false,
+          notice:
+            named !== undefined &&
+            reason === 'built on an answer of a deleted conversation',
         });
     } finally {
       f.close();

@@ -47,7 +47,7 @@ test('a saved answer survives native failure and session deletion clears notific
       sources: [],
     });
     expect((await store.read('request'))?.answer).toBe('합성 답변');
-    await store.hideSession('session', 0);
+    await store.removeOwnedSession('session', 0);
     expect(removeSession).toHaveBeenCalledWith('session');
     expect(await store.read('request')).toBeNull();
   } finally {

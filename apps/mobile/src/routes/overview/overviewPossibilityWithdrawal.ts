@@ -64,15 +64,7 @@ export function createOverviewPossibilityWithdrawal() {
       databaseOwner?: object,
     ) {
       if (
-        change === 'restored' &&
-        ((candidate?.conversation === conversation &&
-          candidate?.owner === databaseOwner) ||
-          (confirmed?.conversation === conversation &&
-            confirmed?.owner === databaseOwner))
-      )
-        clear();
-      if (
-        change === 'hidden' &&
+        change === 'deleted' &&
         shown &&
         shown.conversation === conversation &&
         shown.owner === databaseOwner

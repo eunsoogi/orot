@@ -72,8 +72,7 @@ test('deleting one meal keeps every other meal photo and thumbnail', async () =>
     const { lunch, coffee, dinner } = await threeMeals(fixture);
     const coffeeId = `meal-${coffee.key}`;
     await fixture.repository.deleteMeal(coffeeId, now);
-    await fixture.repository.commitDelete(coffeeId);
-    // The next launch commits leftovers and reconciles against the remaining rows.
+    // The next launch reconciles against the remaining rows.
     await fixture.repository.recover('2026-12-08T10:00:00.000Z');
     const kept = idsOf(lunch, dinner);
     const shown = await fixture.repository.photoFiles(kept);
@@ -94,7 +93,7 @@ test('deleting one meal keeps every other meal photo and thumbnail', async () =>
   }
 });
 
-test('a late discard of saved or undo-pending photo ids never removes their files', async () => {
+test('a late discard of saved or finally deleted photo ids never removes another meal’s files', async () => {
   const fixture = await setup();
   try {
     const { lunch, coffee } = await threeMeals(fixture);
@@ -102,9 +101,10 @@ test('a late discard of saved or undo-pending photo ids never removes their file
     // For example the review screen's unmount cleanup with ids that were saved after all.
     await fixture.repository.discardPhotos(idsOf(lunch, coffee));
     expect(idsOf(lunch).every(id => fixture.files.has(id))).toBe(true);
-    await fixture.repository.undoDelete(`meal-${coffee.key}`);
-    const shown = await fixture.repository.photoFiles(idsOf(coffee));
-    expect(Object.keys(shown)).toEqual(idsOf(coffee));
+    expect(await fixture.repository.readMeal(`meal-${coffee.key}`)).toBeNull();
+    expect(idsOf(coffee).some(id => fixture.files.has(id))).toBe(false);
+    const shown = await fixture.repository.photoFiles(idsOf(lunch));
+    expect(Object.keys(shown)).toEqual(idsOf(lunch));
   } finally {
     fixture.close();
   }

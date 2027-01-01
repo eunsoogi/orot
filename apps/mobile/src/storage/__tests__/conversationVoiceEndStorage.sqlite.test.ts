@@ -95,13 +95,11 @@ test('invalid receipt content and superseded leases cannot write voice-end histo
       storage.writeTaskCard({ ...marker, id: 'report' }),
     ).rejects.toThrow();
     await storage.writeTaskCard(marker);
-    const hidden = await storage.hideSession(owner, 0);
-    const version = await storage.undoHiddenSession(owner, hidden!);
+    await storage.removeOwnedSession(owner, 0);
     await expect(
       storage.writeTaskCard({ ...marker, id: 'voice-end:stale' }),
     ).rejects.toThrow();
-    expect(await storage.readTaskCards(owner, version)).toHaveLength(1);
-    await storage.deleteSession(owner);
+    await expect(storage.readTaskCards(owner, 0)).rejects.toThrow();
     expect(
       (
         await f.database.execute(

@@ -8,7 +8,10 @@ import { mealRecordSharingWitness } from './mealRecordSharing';
 import { overseasTransferSelected } from './overseasTransferSelection';
 import { settingsConsentCredential } from './settingsConsentCredential';
 import { settingsConsentRecipient } from './settingsConsentRecipient';
-import type { SettingsConsentIdentity } from './settingsConsentGrant';
+import {
+  readSavedConversationModelOwner,
+  type SavedConversationModelOwner,
+} from './savedConversationModelOwner';
 import {
   sameDailyReportSettings,
   savedReportConsent,
@@ -20,50 +23,8 @@ type WarmSelection = Pick<
   Extract<SelectedAiResolution, { status: 'ready' }>,
   'provider' | 'modelId' | 'recipient' | 'remoteProcessing'
 >;
-type ModelOwner = {
-  readonly isCurrent: () => boolean;
-  readonly credentialCurrent: () => boolean;
-  readonly identity: Omit<SettingsConsentIdentity, 'authorityGeneration'>;
-};
-
-/** The same proof for every model: the saved selection, recipient and credential. */
-async function readModelOwner(
-  selected: WarmSelection,
-  signal: AbortSignal,
-): Promise<ModelOwner | null> {
-  const providerId = selected.provider.id;
-  const selectedCurrent = providerSelectionStore.liveWitness();
-  const live = () => !signal.aborted && selectedCurrent?.() === true;
-  if (!live()) return null;
-  const selection = await providerSelectionStore.load();
-  const recipient = settingsConsentRecipient(providerId);
-  if (
-    !live() ||
-    !selection ||
-    selection.providerId !== providerId ||
-    selection.modelId !== selected.modelId ||
-    !recipient ||
-    recipient !== selected.recipient
-  )
-    return null;
-  const credential = await settingsConsentCredential(providerId, false);
-  if (!credential) return null;
-  const isCurrent = () => live() && credential.isCurrent();
-  return isCurrent()
-    ? {
-        isCurrent,
-        credentialCurrent: credential.isCurrent,
-        identity: {
-          ...selection,
-          recipient,
-          credentialEpoch: credential.epoch,
-        },
-      }
-    : null;
-}
-
 /** The saved transfer consent, under the shared Daily Summary definition. */
-async function readTransferConsent(owner: ModelOwner) {
+async function readTransferConsent(owner: SavedConversationModelOwner) {
   const revision = consentRevision();
   const authority = settingsConsentAuthority('conversation');
   const state = await authority.current();
@@ -107,7 +68,7 @@ async function readTransferConsent(owner: ModelOwner) {
 
 export interface DailyReportWarmSettingsOwner extends DailyReportSettings {
   readonly isCurrent: () => boolean;
-  readonly model: ModelOwner;
+  readonly model: SavedConversationModelOwner;
   /** Absent when nothing leaves the device. */
   readonly overseasRowSelected?: boolean;
   readonly consentUnchanged?: (uses: DailyReportGrantUses) => Promise<boolean>;
@@ -119,7 +80,14 @@ export async function readDailyReportWarmSettingsOwner(
   signal: AbortSignal,
 ): Promise<DailyReportWarmSettingsOwner | null> {
   try {
-    const owner = await readModelOwner(selected, signal);
+    const owner = await readSavedConversationModelOwner(
+      {
+        providerId: selected.provider.id,
+        modelId: selected.modelId,
+        recipient: selected.recipient,
+      },
+      signal,
+    );
     if (!owner) return null;
     // Nothing leaves the device, so there is no transfer to consent to.
     if (!selected.remoteProcessing)

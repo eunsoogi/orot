@@ -140,7 +140,6 @@
 - `apps/mobile/e2e/dailyReportVisualProbeEntry.tsx`: 3
 - `apps/mobile/e2e/encounterPersistenceOperation.ts`: 1
 - `apps/mobile/e2e/evidenceSourceDuoConversationRunner.ts`: 2
-- `apps/mobile/e2e/healthContextPersistenceTestOperation.ts`: 1
 - `apps/mobile/e2e/hybridRetrievalProbe.ts`: 4
 - `apps/mobile/e2e/localE5CancellationProbe.ts`: 1
 - `apps/mobile/e2e/localE5EmbeddingProbe.ts`: 11

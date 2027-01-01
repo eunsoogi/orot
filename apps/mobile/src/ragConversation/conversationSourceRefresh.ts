@@ -74,18 +74,11 @@ export function refreshConversationSources(input: {
           }
         : {}),
     });
-    const deleted = snapshot.deleted;
     input.apply({
       sessions: snapshot.sessions.map(session => ({
         ...session,
         ...restrict(session),
       })),
-      deleted: deleted
-        ? {
-            ...deleted,
-            session: { ...deleted.session, ...restrict(deleted.session) },
-          }
-        : null,
     });
     for (const session of snapshot.sessions) {
       if (session.id === input.deferReloadId) continue;
@@ -129,7 +122,5 @@ export function refreshConversationSources(input: {
     if (reload && durableId && options.restoreSession)
       restoration.start(session.id, durableId).catch(() => {});
   }
-  // Withdraw the stale Undo view, not the independent conversation record.
-  if (snapshot.deleted) input.apply({ deleted: null });
   input.refreshTitles?.().catch(() => {});
 }

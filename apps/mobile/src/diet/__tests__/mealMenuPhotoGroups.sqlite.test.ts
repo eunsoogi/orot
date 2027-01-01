@@ -1,4 +1,4 @@
-import { markMealDeleted, readMeal, removeMealPhoto } from '@orot/storage';
+import { deleteMealRows, readMeal, removeMealPhoto } from '@orot/storage';
 import { manualMenuItem } from '../mealEdits';
 import type { MealMenuPhotoProgress } from '../mealMenuRecognition';
 import { recognitionTarget } from '../mealMenuRecognitionGate';
@@ -203,7 +203,9 @@ test('a photo removed between two requests is not sent, and a deleted meal gets 
 
   const deleted = await f.addMeal('deleted', { photos: 5 });
   const second = fakePhotoInput(async () => {
-    await markMealDeleted(f.database, deleted.meal.id, lookupNow);
+    await f.database.transaction(async transaction => {
+      await deleteMealRows(transaction, [deleted.meal.id]);
+    });
     return text('없음');
   });
   expect((await run(second, ['deleted'])).status).toBe('skipped');

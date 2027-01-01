@@ -141,9 +141,8 @@ test.each([
 
 test('deleting the conversation or all data still removes a marked comparison', async () => {
   await withReopenedPattern(markPattern, async (db, storage) => {
-    const version = await storage.hideSession('selected', 0);
+    await storage.removeOwnedSession('selected', 0);
     expect(await listGeneratedReports(db)).toEqual([]);
-    await storage.finalizeHiddenSession('selected', version!);
     expect(
       await tablesNaming(db, [patternAnswer, 'Synthetic question']),
     ).toEqual([]);

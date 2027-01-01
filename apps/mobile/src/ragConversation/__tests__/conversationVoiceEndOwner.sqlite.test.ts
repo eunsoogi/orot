@@ -99,13 +99,12 @@ test('an owned terminal marker attaches to the original protected session withou
   }
 });
 
-test('deletion and undo revoke preexisting and previously empty voice capabilities', async () => {
+test('deletion revokes preexisting and previously empty voice capabilities', async () => {
   const { f, store, storage, retention } = await fixture();
   try {
     let home = store.getSnapshot().activeId;
     const fromEmpty = store.captureVoiceEnd(home, 'realtime-1-1')!;
     await store.remove(home);
-    await store.undoRemove();
     expect(
       fromEmpty({ callId: 'realtime-1-1', durationSeconds: 1 }),
     ).toBeUndefined();
@@ -118,13 +117,13 @@ test('deletion and undo revoke preexisting and previously empty voice capabiliti
     );
     const fromRetained = store.captureVoiceEnd(home, 'realtime-1-2')!;
     await store.remove(home);
-    await store.undoRemove();
     expect(
       fromRetained({ callId: 'realtime-1-2', durationSeconds: 1 }),
     ).toBeUndefined();
-    const version = (await storage.activeSessionVersion(before.id))!;
-    expect(version).not.toBe(before.version);
-    expect(await storage.readTaskCards(before.id, version)).toEqual([]);
+    expect(await storage.activeSessionVersion(before.id)).toBeNull();
+    await expect(
+      storage.readTaskCards(before.id, before.version),
+    ).rejects.toThrow();
   } finally {
     store.dispose();
     f.close();

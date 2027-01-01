@@ -1,7 +1,6 @@
 import '../../generatedReports/testSupport/mockReportReader';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
-import { notifyConversationVisibilityChanged } from '../../storage/conversationVisibilityEvents';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -72,11 +71,11 @@ test('Records reopens the exact saved Web item and PMC article only after tappin
   }
 });
 
-test('a hidden session cannot open even an already rendered original', async () => {
+test('a deleted session cannot open even an already rendered original', async () => {
   const { f, resolve, browser } = await openReport();
   try {
     await act(async () => {
-      await f.storage.hideSession('selected', 0);
+      await f.storage.removeOwnedSession('selected', 0);
     });
     expect(await screen.findByText('현재 열 수 없는 자료예요.')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'First original' })).toBeNull();
@@ -154,12 +153,8 @@ test('a browser trip retains the report and an actual visibility event invalidat
     await click();
     await waitFor(() => expect(browser).toHaveBeenCalledTimes(2));
     await move('background');
-    const hidden = await act(() => f.storage.hideSession('selected', 0));
+    await act(() => f.storage.removeOwnedSession('selected', 0));
     expect(screen.queryByText('Synthetic paragraph 1.')).toBeNull();
-    await act(async () => {
-      expect(await f.storage.undoHiddenSession('selected', hidden!)).toBe(2);
-    });
-    await act(() => notifyConversationVisibilityChanged());
     await move('active');
     expect(await screen.findByText('현재 열 수 없는 자료예요.')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'First original' })).toBeNull();
@@ -170,7 +165,7 @@ test('a browser trip retains the report and an actual visibility event invalidat
 });
 
 test.each(['active', 'background'] as const)(
-  'catalog drops a committed hidden conversation report even when %s',
+  'catalog drops a committed deleted conversation report even when %s',
   async phase => {
     const move = installReportAppState();
     const { f } = await openReport();
@@ -180,7 +175,7 @@ test.each(['active', 'background'] as const)(
       expect(await screen.findByTestId(row)).toBeVisible();
       if (phase === 'background') await move('background');
       await act(async () => {
-        expect(await f.storage.hideSession('selected', 0)).toBeDefined();
+        expect(await f.storage.removeOwnedSession('selected', 0)).toBeDefined();
       });
       expect(screen.queryByTestId(row)).toBeNull();
       await move('active');

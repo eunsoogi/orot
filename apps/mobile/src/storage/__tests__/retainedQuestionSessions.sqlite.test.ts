@@ -91,16 +91,13 @@ test.each([false, true])(
   },
 );
 
-test('retained questions follow session visibility, undo, generation and deletion', async () => {
+test('retained questions follow session generation and final deletion', async () => {
   const f = await setup();
   try {
     await removeReport(f, 'target');
     const sessions = async () => (await f.storage.listSessions()).items;
-    const undo = await f.storage.hideSession('selected');
-    expect(await sessions()).toEqual([]);
-    const version = await f.storage.undoHiddenSession('selected', undo!);
     expect(await sessions()).toEqual([
-      { id: 'selected', updatedAt: date, version, title },
+      { id: 'selected', updatedAt: date, version: 0, title },
     ]);
     // Simulate an obsolete question beside a current session with the same ID.
     await f.db.execute(
@@ -111,7 +108,7 @@ test('retained questions follow session visibility, undo, generation and deletio
       'UPDATE conversation_removed_material_questions SET generation=generation-1',
     );
     expect(await sessions()).toHaveLength(1);
-    await f.storage.deleteSession('selected');
+    await f.storage.removeOwnedSession('selected', 0);
     expect(await sessions()).toEqual([]);
     expect(
       (
