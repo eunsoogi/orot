@@ -40,7 +40,7 @@ describe.each(['memory', 'record'] as const)('a %s', item => {
         item,
       ),
     ]);
-    expect(await read()).toEqual(['이제 메트포르민을 안 먹어요.']);
+    expect(await read()).toEqual(['이제 메트포르민은 안 먹어요.']);
     expect(shape(lines)).toEqual([`${item} change done undo`]);
     const [entry] = await f.history.list({ includeSuperseded: true });
     expect(entry.id).toBe(lines[0].opens?.id);
