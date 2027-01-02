@@ -138,6 +138,22 @@ export function collectForwarded(ts, parsed, bindings, helpers, skipIndex = fals
     }
     const access = memberAccess(ts, node);
     if (access) return go(access.target, [access.key, ...path]);
+    if (ts.isElementAccessExpression(node)) {
+      const target = unwrap(ts, node.expression);
+      const decl = ts.isIdentifier(target) ? declarationOf(target.text, target) : null;
+      const source = decl && ts.isVariableDeclaration(decl) ? unwrap(ts, decl.initializer) : target;
+      if (source && ts.isObjectLiteralExpression(source))
+        return mergeResults(
+          source.properties.map((p) =>
+            ts.isSpreadAssignment(p)
+              ? go(p.expression, path)
+              : ts.isPropertyAssignment(p)
+                ? go(p.initializer, path)
+                : EMPTY,
+          ),
+        );
+      return go(node.expression, path);
+    }
     if (ts.isIdentifier(node)) {
       if (scope.exprs.has(node.text)) {
         const b = scope.exprs.get(node.text);

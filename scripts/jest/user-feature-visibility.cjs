@@ -9,47 +9,14 @@ function styleValue(style, key) {
   }
 }
 
-/** Resolve the active numeric target of an Animated value or interpolation. */
-function animatedTarget(node) {
-  if (!node || typeof node !== 'object') return null;
-  if (node._animation?.__active) {
-    return typeof node._animation._toValue === 'number' ? node._animation._toValue : null;
-  }
-  if (node._parent && typeof node._getInterpolation === 'function') {
-    const parent = animatedTarget(node._parent);
-    if (parent === null) return null;
-    const value = node._getInterpolation()(parent);
-    return typeof value === 'number' ? value : null;
-  }
-  return null;
-}
-
-/**
- * Only an active Animated opacity targeting > 0 on this host element's own wrapper counts as
- * entering rather than hidden. Static opacity: 0, idle Animated.Value(0), fade-outs, and
- * ancestor host animations remain hidden.
- */
-function animatingToVisible(instance) {
-  let fiber = instance.unstable_fiber?.return;
-  for (let depth = 0; depth < 6 && fiber && typeof fiber.type !== 'string'; depth += 1) {
-    const opacity = styleValue(fiber.memoizedProps?.style, 'opacity');
-    if (opacity && typeof opacity === 'object' && typeof opacity.__getValue === 'function') {
-      const target = animatedTarget(opacity);
-      if (target !== null) return target > 0;
-    }
-    fiber = fiber.return;
-  }
-  return false;
-}
-
-/** Renderer hiding, display:none, and non-entering zero opacity suppress visual display. */
+/** Renderer hiding, display:none, and zero/non-positive opacity suppress visual display. */
 function visuallyHidden(instance) {
   const style = instance.props?.style;
   const opacity = styleValue(style, 'opacity');
   return (
     instance.isHidden === true ||
     styleValue(style, 'display') === 'none' ||
-    (typeof opacity === 'number' && opacity <= 0 && !animatingToVisible(instance))
+    (typeof opacity === 'number' && opacity <= 0)
   );
 }
 

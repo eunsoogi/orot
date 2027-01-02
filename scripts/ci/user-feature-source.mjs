@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { bindingOf, mappedField } from './user-feature-bindings.mjs';
+import { bindingOf, keyOf, mappedField, uiIdentifierValue } from './user-feature-bindings.mjs';
 import { readElements } from './user-feature-controls.mjs';
 import { collectForwarded } from './user-feature-forwarded.mjs';
 
@@ -11,8 +11,8 @@ export const DATA = null;
 export const GIVEN = true;
 /** The result of a call that cannot be read here. */
 const UNREAD = false;
-// Match standalone or camelCase testID/testId tokens, not substrings like `latestId`.
-export const IDENTIFIER = /(?:(?:^|[^A-Za-z])test|Test)I[Dd]s?(?![a-z])/;
+// Match React Native testID tokens (uppercase ID), not domain fields like `latestId` or `labTestId`.
+export const IDENTIFIER = /(?:(?:^|[^A-Za-z])test|Test)IDs?(?![a-z])/;
 const SHEETS = new Set(['Modal', 'NavigationModal']);
 const MAX_DEPTH = 8;
 const MAX_FORMS = 12;
@@ -46,13 +46,6 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
   // The job that checks a test run has no installed dependencies and never gets here.
   const ts = createRequire(import.meta.url)('typescript');
   const { SyntaxKind } = ts;
-  const DECL_KINDS = [
-    ts.isJsxAttribute,
-    ts.isPropertyAssignment,
-    ts.isVariableDeclaration,
-    ts.isParameter,
-    ts.isBindingElement,
-  ];
   const IGNORED_SHEET = [ts.isImportSpecifier, ts.isJsxClosingElement, ts.isTypeQueryNode];
   const isSheetHost = (p) => ts.isJsxOpeningElement(p) || ts.isJsxSelfClosingElement(p);
   const parsed = files.map(({ path, text }) =>
@@ -86,7 +79,11 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
     if (!item) return null;
     if (ts.isVariableDeclaration(item) && ts.isObjectBindingPattern(item.name)) {
       const bound = item.name.elements.find((el) => namesIn(el.name).includes(scope.lookup));
-      const key = bound?.propertyName?.text;
+      const key =
+        bound &&
+        (keyOf(ts, bound.propertyName) ?? (ts.isIdentifier(bound.name) ? bound.name.text : null));
+      const resolved = item.initializer && key && readPath(item.initializer, [key]);
+      if (resolved?.forms.length) return resolved.forms;
       return key && IDENTIFIER.test(key) ? [[GIVEN]] : null;
     }
     if (ts.isVariableDeclaration(item) && ts.isIdentifier(item.name) && item.initializer)
@@ -195,16 +192,15 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
   const helpers = { formsOf, declarationOf, nameOf, contentOf, strict };
   const { readPath } = collectForwarded(ts, parsed, [], helpers, true);
   for (const file of parsed) {
+    const isTsx = file.fileName.endsWith('.tsx');
     const aliases = new Map();
     const written = [];
     handsOn = false;
     const walk = (node) => {
       const name = node.name?.text ?? '';
       if (strict && ts.isStringLiteralLike(node) && WORDS.test(node.text)) written.push(node.text);
-      if (DECL_KINDS.some((isKind) => isKind(node)) && IDENTIFIER.test(name) && node.initializer)
-        readIdentifier(node.initializer, file.fileName);
-      else if (ts.isShorthandPropertyAssignment(node) && IDENTIFIER.test(name))
-        readIdentifier(node.name, file.fileName);
+      const value = uiIdentifierValue(ts, node, name, { isTsx, strict, pattern: IDENTIFIER });
+      if (value) readIdentifier(value, file.fileName);
       else if (ts.isImportSpecifier(node) && SHEETS.has((node.propertyName ?? node.name).text))
         aliases.set(name, node);
       if (ts.isIdentifier(node) && aliases.has(node.text)) readSheet(node, file.fileName);

@@ -7,13 +7,11 @@ const isUnwrap = (ts, n) =>
   ts.isSatisfiesExpression(n) ||
   ts.isNonNullExpression(n) ||
   ts.isTypeAssertionExpression(n);
-
 export const unwrap = (ts, node) => {
   let cur = node;
   while (cur && isUnwrap(ts, cur)) cur = cur.expression;
   return cur;
 };
-
 /** Read a literal property key, including computed string keys such as `['id']`. */
 export const keyOf = (ts, name) => {
   if (!name) return null;
@@ -22,10 +20,8 @@ export const keyOf = (ts, name) => {
   const inner = unwrap(ts, name.expression);
   return ts.isStringLiteralLike(inner) ? inner.text : null;
 };
-
 export const specKey = ({ target, prop, paramIndex, path }) =>
   JSON.stringify([target, prop ?? null, paramIndex ?? null, path]);
-
 /** Omit internal AST handles before handing bindings from product analysis to test analysis. */
 export const publicSpec = ({ target, prop, paramIndex, path }) => ({
   target,
@@ -33,19 +29,16 @@ export const publicSpec = ({ target, prop, paramIndex, path }) => ({
   ...(paramIndex !== undefined ? { paramIndex } : {}),
   path,
 });
-
 const isTopLevel = (ts, fn) => {
   const p = fn.parent;
   return (
     ts.isSourceFile(p) || (ts.isVariableDeclaration(p) && ts.isSourceFile(p.parent?.parent?.parent))
   );
 };
-
 export const patternContains = (ts, name, target) =>
   ts.isIdentifier(name)
     ? name.text === target
     : (name.elements ?? []).some((el) => el.name && patternContains(ts, el.name, target));
-
 /** Read a literal member name from `obj.prop` or `obj['prop']`. */
 export const memberAccess = (ts, raw) => {
   const node = unwrap(ts, raw);
@@ -56,7 +49,6 @@ export const memberAccess = (ts, raw) => {
   }
   return null;
 };
-
 /** Extract the root identifier and property-access chain from a forwarded expression. */
 export const chainOf = (ts, raw) => {
   const path = [];
@@ -217,4 +209,36 @@ export function indexCallSites(ts, parsed) {
     walk(file);
   }
   return { jsxByName, callsByName, mapsByFn };
+}
+
+const EXACT_TEST_ID = /^testID(?:s|Prefix)?$/;
+const UI_SIBLING_KEY =
+  /^(?:on[A-Z]|accessibility[A-Z]|closeAccessibilityLabel$|systemImageName$|aria-|accessible$|importantForAccessibility$|pointerEvents$|selectable$|style$)/;
+const isDerefObject = (ts, obj) => {
+  let cur = obj;
+  while (cur?.parent && isUnwrap(ts, cur.parent)) cur = cur.parent;
+  return Boolean(
+    cur?.parent &&
+    (ts.isPropertyAccessExpression(cur.parent) || ts.isElementAccessExpression(cur.parent)) &&
+    cur.parent.expression === cur,
+  );
+};
+const hasUiSibling = (ts, obj) =>
+  ts.isObjectLiteralExpression(obj) &&
+  obj.properties.some((p) => UI_SIBLING_KEY.test(keyOf(ts, p.name) ?? ''));
+/** Return an identifier expression only for UI declarations, excluding non-UI domain objects. */
+export function uiIdentifierValue(ts, node, name, { isTsx, strict, pattern }) {
+  if (!pattern.test(name)) return null;
+  if (ts.isJsxAttribute(node)) return node.initializer ?? null;
+  if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) {
+    const value = ts.isShorthandPropertyAssignment(node) ? node.name : node.initializer;
+    if (!value || isDerefObject(ts, node.parent)) return null;
+    return strict || isTsx || (EXACT_TEST_ID.test(name) && hasUiSibling(ts, node.parent))
+      ? value
+      : null;
+  }
+  return (isTsx || strict) &&
+    (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node))
+    ? (node.initializer ?? null)
+    : null;
 }
