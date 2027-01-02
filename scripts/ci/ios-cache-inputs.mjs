@@ -9,6 +9,7 @@ const HOST_ONLY_IOS_INPUT =
 const GENERATED_DIRECTORY_NAMES = new Set([
   'node_modules',
   'pods',
+  '.build',
   '.cache',
   'deriveddata',
   'coresimulator',
@@ -32,9 +33,9 @@ const GENERATED_PATHSPEC_EXCLUSIONS = [
   ),
   ':(exclude,glob)apps/mobile/ios/[bB][uU][iI][lL][dD]*/**',
 ];
-// CocoaPods can rewrite these tracked files during installation, so the preinstall digest remains authoritative.
+// SwiftPM can rewrite these tracked files during installation, so the preinstall digest remains authoritative.
 const PRIVACY_MANIFEST_INPUT = 'apps/mobile/ios/OrotMobile/PrivacyInfo.xcprivacy';
-const COCOAPODS_PROJECT_INPUT = 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj';
+const SWIFTPM_PROJECT_INPUT = 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj';
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 
 function isGeneratedPath(path) {
@@ -94,28 +95,27 @@ function readNormalizedContents(repositoryRoot, path, inputHashes, readInput) {
   const contents = stat.isSymbolicLink()
     ? Buffer.from(`symlink:${readlinkSync(absolutePath)}`)
     : readInput(absolutePath);
-  if (path !== PRIVACY_MANIFEST_INPUT && path !== COCOAPODS_PROJECT_INPUT) return { contents };
+  if (path !== PRIVACY_MANIFEST_INPUT && path !== SWIFTPM_PROJECT_INPUT) return { contents };
   if (stat.isSymbolicLink()) {
-    throw new Error(`Refusing to normalize a symlinked CocoaPods build input: ${path}`);
+    throw new Error(`Refusing to normalize a symlinked SwiftPM build input: ${path}`);
   }
 
   const digest =
     (path === PRIVACY_MANIFEST_INPUT
       ? inputHashes.privacyManifestInputHash
-      : inputHashes.cocoapodsProjectInputHash) ??
-    createHash('sha256').update(contents).digest('hex');
+      : inputHashes.swiftpmProjectInputHash) ?? createHash('sha256').update(contents).digest('hex');
   if (!SHA256_PATTERN.test(digest)) {
-    throw new Error(`Invalid CocoaPods input fingerprint for ${path}.`);
+    throw new Error(`Invalid SwiftPM input fingerprint for ${path}.`);
   }
   return {
     contents: Buffer.from(
       path === PRIVACY_MANIFEST_INPUT
         ? `privacy-manifest-sha256:${digest}`
-        : `cocoapods-project-sha256:${digest}`,
+        : `swiftpm-project-sha256:${digest}`,
     ),
     ...(path === PRIVACY_MANIFEST_INPUT
       ? { privacyManifestInputHash: digest }
-      : { cocoapodsProjectInputHash: digest }),
+      : { swiftpmProjectInputHash: digest }),
   };
 }
 
@@ -172,8 +172,8 @@ export function hashInputGroups(
       if (normalized.privacyManifestInputHash) {
         fingerprints.get(name).privacyManifestInputHash = normalized.privacyManifestInputHash;
       }
-      if (normalized.cocoapodsProjectInputHash) {
-        fingerprints.get(name).cocoapodsProjectInputHash = normalized.cocoapodsProjectInputHash;
+      if (normalized.swiftpmProjectInputHash) {
+        fingerprints.get(name).swiftpmProjectInputHash = normalized.swiftpmProjectInputHash;
       }
     }
   }

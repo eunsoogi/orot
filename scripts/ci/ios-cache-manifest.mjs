@@ -15,8 +15,6 @@ export function getIosCacheToolchain() {
     macosVersion: process.env.MACOS_VERSION,
     nodeVersion: process.env.EXPECTED_NODE_VERSION,
     pnpmVersion: process.env.EXPECTED_PNPM_VERSION,
-    rubyVersion: process.env.EXPECTED_RUBY_VERSION,
-    cocoaPodsVersion: process.env.EXPECTED_COCOAPODS_VERSION,
     xcodeVersion: process.env.EXPECTED_XCODE_VERSION,
     // Different Xcode builds must not share compiled production outputs.
     xcodebuildFingerprint: process.env.XCODEBUILD_FINGERPRINT,
@@ -37,7 +35,7 @@ function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isCocoapodsInputHashPair(value) {
+function isSwiftpmInputHashPair(value) {
   return (
     isRecord(value) &&
     Object.keys(value).sort().join(',') === 'privacyManifest,projectFile' &&
@@ -139,26 +137,26 @@ export function inspectCacheManifest(readResult, expected) {
   if (!FINGERPRINT_PATTERN.test(previous.buildInputs ?? '')) {
     mismatchFields.push('build_inputs_format');
   }
-  const previousProvenance = previous.cocoapodsInputProvenance;
-  const expectedBaselineHashes = expected.cocoapodsInputProvenance?.baseline;
+  const previousProvenance = previous.swiftpmInputProvenance;
+  const expectedBaselineHashes = expected.swiftpmInputProvenance?.baseline;
   // The pre-install baseline defines compatibility; afterInstall records generated integration state.
   if (!isRecord(previousProvenance)) {
-    mismatchFields.push('cocoapods_input_provenance');
+    mismatchFields.push('swiftpm_input_provenance');
   } else {
     if (Object.keys(previousProvenance).sort().join(',') !== 'afterInstall,baseline') {
-      mismatchFields.push('cocoapods_input_provenance.unknown_fields');
+      mismatchFields.push('swiftpm_input_provenance.unknown_fields');
     }
-    if (!isCocoapodsInputHashPair(previousProvenance.baseline)) {
-      mismatchFields.push('cocoapods_input_provenance.baseline_format');
+    if (!isSwiftpmInputHashPair(previousProvenance.baseline)) {
+      mismatchFields.push('swiftpm_input_provenance.baseline_format');
     } else if (
-      !isCocoapodsInputHashPair(expectedBaselineHashes) ||
+      !isSwiftpmInputHashPair(expectedBaselineHashes) ||
       previousProvenance.baseline.privacyManifest !== expectedBaselineHashes.privacyManifest ||
       previousProvenance.baseline.projectFile !== expectedBaselineHashes.projectFile
     ) {
-      mismatchFields.push('cocoapods_input_provenance.baseline');
+      mismatchFields.push('swiftpm_input_provenance.baseline');
     }
-    if (!isCocoapodsInputHashPair(previousProvenance.afterInstall)) {
-      mismatchFields.push('cocoapods_input_provenance.after_install_format');
+    if (!isSwiftpmInputHashPair(previousProvenance.afterInstall)) {
+      mismatchFields.push('swiftpm_input_provenance.after_install_format');
     }
   }
 

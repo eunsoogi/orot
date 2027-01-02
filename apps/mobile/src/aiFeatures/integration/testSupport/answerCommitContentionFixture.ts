@@ -1,3 +1,4 @@
+import { NativeTransactionControlError } from '../../../storage/officialDatabaseFacade';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
 /** Separate SQLite pagers share an in-memory database without a shared-cache
@@ -5,7 +6,7 @@ import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tes
 export function answerCommitContentionFixture(options: {
   name: string;
   releaseAfter: number;
-  hostException: boolean;
+  unconfirmed: boolean;
 }) {
   const dbPath =
     'file:/orot-answer-one-busy-commit-' + options.name + '?vfs=memdb';
@@ -41,12 +42,12 @@ export function answerCommitContentionFixture(options: {
             reader.exec('COMMIT');
             await afterReaderRelease();
           }
-          // Use the pinned native driver’s exception envelope, but only after
-          // actual independent SQLite pagers decline the commit with code 5.
-          throw new Error(
-            (options.hostException ? 'Exception in HostFunction: ' : '') +
-              '[op-sqlite] SQLite error code: 5, description: database is locked',
-          );
+          // Actual independent SQLite pagers declined the commit. The
+          // test can withhold only its synthetic receipt, never fake success.
+          throw new NativeTransactionControlError({
+            controlCode: 5,
+            outcome: options.unconfirmed ? 'unconfirmed' : 'rolled_back',
+          });
         }
         throw error;
       }

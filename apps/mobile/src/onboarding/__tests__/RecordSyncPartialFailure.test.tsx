@@ -8,7 +8,7 @@ import {
   resetOnboardingPort,
 } from '../testSupport/onboardingPortMock';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').framedSafeAreaMock(
     { width: 390, height: 844 },
     () => ({ top: 47, right: 0, left: 0, bottom: 34 }),

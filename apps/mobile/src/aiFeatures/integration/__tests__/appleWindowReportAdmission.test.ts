@@ -21,7 +21,7 @@ import { publicMedicalQueryConsent } from '../../../agent/execution/publicMedica
 import { conversationIntentRequests } from '../conversationIntent';
 
 jest.mock(
-  'react-native-keychain',
+  '../../../storage/deviceKeychain',
   () =>
     require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );

@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import { installNativeModule } from '../../../test-support/installNativeModule';
-import { useIsFocused } from '@react-navigation/native';
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { useIsFocused } from '@react-navigation/core';
+import { open, type DB } from '../../storage/officialDatabaseClient';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -22,13 +22,13 @@ import {
   seed,
 } from './testSupport/overviewReadOnlySnapshotFixture';
 
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(
     jest.fn(),
     true,
   ),
 );
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../../storage/officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
 );
 jest.mock('../../storage/secureDatabase', () =>

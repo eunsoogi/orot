@@ -138,6 +138,8 @@ test.each(MODES)(
       } else if (mode === 'readUnmount' || mode === 'readDispose') {
         await view.unmount();
         mounted = false;
+        // The Send goes on behind another screen and is answered there.
+        expected = '';
         if (mode === 'readDispose') {
           store.dispose();
           expected = draftOf();
@@ -211,7 +213,7 @@ test.each(MODES)(
       const success = mode === 'readEraseSuccess';
       const plainRetry = mode.startsWith('readRetry');
       expect(ordinarySend).toHaveBeenCalledTimes(
-        late || success || plainRetry ? 1 : 0,
+        late || success || plainRetry || mode === 'readUnmount' ? 1 : 0,
       );
       if (mode.includes('Erase')) {
         const result = await spy.mock.results[0].value;

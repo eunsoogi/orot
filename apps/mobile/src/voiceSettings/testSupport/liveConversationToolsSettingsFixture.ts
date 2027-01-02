@@ -2,7 +2,7 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   createConsentAuthority,
@@ -103,7 +103,7 @@ export function createLiveConversationToolsSettingsFixture() {
     .mocked(setGenericPassword)
     .mockImplementation(async (username, password, options) => {
       keychain.set(options?.service ?? '', { username, password });
-      return { service: '', storage: 'synthetic' } as never;
+      return { service: '', storage: 'keychain' as const } as never;
     });
   jest
     .mocked(resetGenericPassword)

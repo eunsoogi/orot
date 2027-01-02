@@ -1,5 +1,5 @@
 // The tests open the file themselves: only the encrypted connection is absent.
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../../src/storage/officialDatabaseClient', () =>
   require('../opSqliteMock').opSqliteMock('synthetic'),
 );
 jest.mock('../../src/storage/secureDatabase', () => ({

@@ -7,7 +7,7 @@ import {
   screenReadStatement,
 } from '../screenReadCommitGate';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 function latch() {
   let release!: () => void;

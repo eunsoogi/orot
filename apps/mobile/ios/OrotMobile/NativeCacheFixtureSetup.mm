@@ -10,7 +10,8 @@
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
 #include <array>
-#include "../../node_modules/@op-engineering/op-sqlite/cpp/OrotPhysicalClose.hpp"
+#include "CanonicalStorage/OrotPhysicalClose.hpp"
+#include "CanonicalStorage/SqliteOpen.hpp"
 
 BOOL OrotCreateSelectedEncounterFixtureFile(NSString *folder, NSString *key) {
     const auto path = std::string(folder.fileSystemRepresentation) + "/orot-secure.db";
@@ -41,10 +42,26 @@ BOOL OrotCreateSelectedEncounterFixtureFile(NSString *folder, NSString *key) {
     return NO;
 }
 namespace orot_test {
-bool Fixture::cleanup() {
-    if (owner)
-        owner->invalidate();
+bool Fixture::closeOwner() {
+    if (!owner)
+        return true;
+    owner->retire();
+    __block int result = SQLITE_OK;
+    if (!owner->physicallyClosed()) {
+        auto exact = owner;
+        dispatch_sync(queue, ^{
+          result = exact->closeOnWorker();
+        });
+    }
+    if (result != SQLITE_OK || !owner->physicallyClosed())
+        return false;
+    fixtureDb = nullptr;
     disposed = true;
+    return true;
+}
+bool Fixture::cleanup() {
+    if (!closeOwner())
+        return false;
     if (directory.empty())
         return true;
     NSString *path = [NSString stringWithUTF8String:directory.c_str()];
@@ -55,31 +72,27 @@ bool Fixture::cleanup() {
     return removed && absent;
 }
 Fixture::~Fixture() {
-    // Explicit dispose is asserted. Teardown fallback cannot throw or leave a
-    // worker referring to trace storage that is about to be destroyed.
     try {
         cleanup();
     } catch (...) {
     }
 }
-bool Fixture::verifyReopen(jsi::Runtime &runtime) {
+bool Fixture::verifyReopen(jsi::Runtime &) {
     require(disposed && !directory.empty() && !reopened && fixtureAlive->load(),
             "Reopen requires a new invalidated fixture");
     reopened = true;
-    jsi::Object object(runtime);
-    std::string name = "fixture.db";
-    auto reopenedOwner = std::make_shared<opsqlite::OPDatabase>(
-        directory, name, directory, false, true, key, fixtureInvoker, fixtureAlive);
-    reopenedOwner->bindLocalFacade(runtime, object);
-    sqlite3_stmt *stmt = nullptr;
-    const int prepared =
-        sqlite3_prepare_v2(Access::database(*reopenedOwner),
-                           "SELECT count(*) FROM health_observations", -1, &stmt, nullptr);
-    const bool valid = prepared == SQLITE_OK && sqlite3_step(stmt) == SQLITE_ROW &&
-                       sqlite3_column_int(stmt, 0) == 1;
-    sqlite3_finalize(stmt);
-    reopenedOwner->invalidate();
-    return valid;
+    auto opened = orot::storage::openEncrypted(directory + "/fixture.db",
+                                               orot::storage::OpenMode::Existing, key);
+    if (!opened.usable())
+        return false;
+    bool valid = false;
+    try {
+        const auto result = orot::storage::execute(
+            opened.handle, "SELECT count(*) AS count FROM health_observations");
+        valid = std::get<double>(result.rows.at(0).at("count")) == 1;
+    } catch (...) {
+    }
+    return orot::closePhysical(opened.handle) == SQLITE_OK && valid;
 }
 void seed(sqlite3 *db) {
     const char *sql =
@@ -101,13 +114,13 @@ void seed(sqlite3 *db) {
     require(sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK,
             "Synthetic schema failed");
 }
-std::shared_ptr<Fixture> makeFixtureState(jsi::Runtime &rt) {
+std::shared_ptr<Fixture>
+makeFixtureState(jsi::Runtime &rt, const std::shared_ptr<facebook::react::CallInvoker> &invoker) {
     auto state = std::make_shared<Fixture>();
-    // Capture the fixture installation once; reopen never borrows successor callbacks.
-    state->fixtureInvoker = opsqlite::invoker;
-    state->fixtureAlive = opsqlite::generation_alive;
-    require(state->fixtureInvoker && state->fixtureAlive && state->fixtureAlive->load(),
-            "Live Hermes database generation required");
+    state->fixtureInvoker = invoker;
+    state->fixtureAlive = std::make_shared<std::atomic<bool>>(true);
+    state->queue = dispatch_queue_create("com.orot.synthetic.native-owner", DISPATCH_QUEUE_SERIAL);
+    require(state->fixtureInvoker != nullptr, "Live Hermes database generation required");
     NSString *directory = [NSTemporaryDirectory()
         stringByAppendingPathComponent:[@"orot-native-owner-"
                                            stringByAppendingString:NSUUID.UUID.UUIDString]];
@@ -126,17 +139,23 @@ std::shared_ptr<Fixture> makeFixtureState(jsi::Runtime &rt) {
         key += digits[byte >> 4];
         key += digits[byte & 15];
     }
-    // Construct the actual production owner, without accepting a potentially
-    // replaced global proxy or any caller-supplied native state.
-    state->raw = std::make_shared<jsi::Object>(rt);
-    std::string name = "fixture.db";
-    state->owner = std::make_shared<opsqlite::OPDatabase>(
-        state->directory, name, state->directory, false, false, state->key, state->fixtureInvoker,
-        state->fixtureAlive);
-    state->owner->bindLocalFacade(rt, *state->raw);
-    require(state->raw->getNativeState<opsqlite::OPDatabase>(rt) == state->owner,
-            "Actual OPDatabase NativeState required");
-    auto *db = Access::database(*state->owner);
+    auto opened = orot::storage::openEncrypted(
+        state->directory + "/fixture.db", orot::storage::OpenMode::CreateAuthorized, state->key);
+    require(opened.usable(), "Actual stock SQLCipher owner required");
+    auto *db = opened.handle;
+    state->fixtureDb = db;
+    state->owner = std::make_shared<orot::storage::CanonicalConnectionOwner>(db);
+    auto executor = std::make_shared<orot::storage::CanonicalJsiExecutor>(
+        rt, invoker, [alive = state->fixtureAlive] { return alive->load(); }, state->queue);
+    const auto close = [owner = state->owner, queue = state->queue] {
+        owner->retire();
+        dispatch_async(queue, ^{
+          (void)owner->closeOnWorker();
+        });
+    };
+    auto facade =
+        std::make_shared<orot::storage::CanonicalJsiFacade>(state->owner, executor, close);
+    state->raw = std::make_shared<jsi::Object>(facade->bind(rt));
     sqlite3_stmt *cipher = nullptr;
     const int prepared = sqlite3_prepare_v2(db, "PRAGMA cipher_version", -1, &cipher, nullptr);
     const bool encrypted = prepared == SQLITE_OK && sqlite3_step(cipher) == SQLITE_ROW &&

@@ -94,13 +94,13 @@ function removeManagedDirectory(directoryPath, expectedRoot) {
 export function removeDerivedDataRoot(profile, dataRoot) {
   getProfile(profile);
   const iosRoot = resolve(dataRoot, '..');
-  // Incompatible profile roots are isolated; shared CocoaPods Codegen stays under ios/build.
+  // Incompatible profile roots are isolated; shared SwiftPM Codegen stays under ios/build.
   removeManagedDirectory(dataRoot, iosRoot);
 }
 
 export function clearAppOutputs(profile, dataRoot) {
   const configuration = getProfile(profile).configuration;
-  // Compatible platform dependencies keep their Pods products; only the app's intermediates and bundle need rebuilding.
+  // Compatible platform dependencies keep their SwiftPM products; only the app's intermediates and bundle need rebuilding.
   const outputs = [
     join(dataRoot, 'Build/Intermediates.noindex/OrotMobile.build', configuration),
     join(dataRoot, 'Build/Products', configuration, 'Orot.app'),

@@ -12,9 +12,9 @@ import { PersonalSourceHeading } from './PersonalSourceHeading';
 import { useRef, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+  MeasuredSurfaceContent,
+  useMeasuredSurfaceInsets,
+} from '../../navigation/MeasuredNavigationSurface';
 import { ModalGlassCloseSurface } from '../../layout/ModalGlassCloseAction';
 import { useMeasuredModalRailDismissal } from '../../layout/useMeasuredModalRailDismissal';
 import { PageHeading } from '../../layout/PageHeading';
@@ -89,7 +89,7 @@ function PersonalSourceSheetBody({
   readonly title: string;
   readonly children: ReactNode;
 }) {
-  const insets = useSafeAreaInsets();
+  const insets = useMeasuredSurfaceInsets();
   // Its own current window decides where Close belongs.
   const rail = useRetainedMeasuredModalRail(insets, true);
   const { occupiedShort } = useModalCompactActionLane();
@@ -148,7 +148,7 @@ function PersonalSourceSheetBody({
         actions={compact.show ? [closeAction] : []}
         onAction={compact.activate}
       >
-        <SafeAreaView style={styles.screen}>
+        <MeasuredSurfaceContent style={styles.screen}>
           <View
             style={[
               styles.screen,
@@ -182,7 +182,7 @@ function PersonalSourceSheetBody({
               </PersonalSourceModalMeasurement.Provider>
             </NavigationPrimaryActionContext.Provider>
           </View>
-        </SafeAreaView>
+        </MeasuredSurfaceContent>
       </FloatingTopActionHost>
       {recoverClose && body.clearance && (
         <ModalShortRailCloseEscape

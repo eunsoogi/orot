@@ -14,7 +14,7 @@ import {
   chooseSystemOption,
   systemChoices,
 } from '../../layout/testSupport/systemSelectionTestSupport';
-import { setGenericPassword } from 'react-native-keychain';
+import { setGenericPassword } from '../../storage/deviceKeychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   featureSettingsRoute,

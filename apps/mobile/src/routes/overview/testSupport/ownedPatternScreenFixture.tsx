@@ -5,10 +5,7 @@ import {
 } from '../../../ragConversation/personalToolSourceRoute';
 import { useEffect } from 'react';
 import { act, render, screen } from '@testing-library/react-native';
-import {
-  providerSuccess,
-  type LanguageModelProvider,
-} from '@orot/model-runtime';
+import type { LanguageModelProvider } from '@orot/model-runtime';
 import type { ConsentDecision } from '@orot/agent-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { AiFeatureFlow } from '../../../aiFeatures/integration/AiFeatureFlow';
@@ -35,11 +32,14 @@ import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempSt
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import type { HealthPatternReadOwner } from '../healthPatternScreenTypes';
 import { OverviewOwnedAnalysisRoute } from '../OverviewOwnedAnalysisRoute';
+import { modelResult } from './patternModelResult';
 import {
   installDensePatternProtectedScene,
   seedDensePatternObservations,
   type PatternRecords,
 } from './seedDensePatternObservations';
+
+export { modelResult };
 
 const live = () => true;
 const owner = { isCurrent: live, subscribe: () => () => {} };
@@ -66,13 +66,6 @@ function RootModel({ bind }: { bind: ModelBinding }) {
 export const other = () =>
   screen.findByTestId('health-pattern-other-questions');
 export const rows = () => screen.queryAllByTestId(/^health-pattern-question-/u);
-
-export const modelResult = (value: unknown, citations: string[] = []) =>
-  providerSuccess({
-    text: JSON.stringify({ type: 'result', value, citations }),
-    toolCalls: [],
-    finishReason: 'complete' as const,
-  });
 
 /** Real mounted feature, aggregate receipts and retention. Only the native
  * protection surface, observations and selected provider are synthetic. */
@@ -128,6 +121,7 @@ export function ownedPatternScreenFixture() {
     },
   };
   let dispose: (() => Promise<void>) | undefined;
+  let leaveScreen = () => false;
   const repository = createRecordRepository(db.database);
   const sid = 'pattern-mounted';
   return {
@@ -208,6 +202,10 @@ export function ownedPatternScreenFixture() {
         const navigation =
           createNavigationController<AiFeatureRouteName>('entry');
         navigation.push('overview-health-summary');
+        leaveScreen = () =>
+          navigation.reconcileNativeBack(
+            navigation.getSnapshot().currentRoute.key,
+          );
         return (
           <AiFeatureSharedNavigationStateProvider
             conversationSessionOptions={options}
@@ -240,6 +238,8 @@ export function ownedPatternScreenFixture() {
       await other();
       return storage;
     },
+    /** Back from the pushed route, with the conversation still alive. */
+    leaveScreen: () => leaveScreen(),
     async close() {
       await dispose?.();
       bindCanonicalEvidenceOwner(() => undefined);

@@ -22,6 +22,9 @@ export const appColorPalettes = {
     onDanger: '#ffffff',
     background: '#f2f4f6',
     surface: '#ffffff',
+    // Preserve the historical chart canvas rather than substituting card colours.
+    chartBackground: '#ffffff',
+    chartPlotBackground: '#ffffff',
     overviewWidgetSurface: '#ffffffe8',
     text: '#191f28',
     secondary: '#5e6875',
@@ -48,6 +51,8 @@ export const appColorPalettes = {
     // Only the shared canvas turns black; cards and overlays retain their own fills.
     background: '#000000',
     surface: '#1c222a',
+    chartBackground: '#0f172a',
+    chartPlotBackground: '#111827',
     overviewWidgetSurface: '#1c222ae8',
     text: '#f2f4f6',
     secondary: '#a1acb8',
@@ -90,6 +95,8 @@ export const appColors = {
   onDanger: appColorPalettes.light.onDanger,
   background: systemColor('background'),
   surface: systemColor('surface'),
+  chartBackground: systemColor('chartBackground'),
+  chartPlotBackground: systemColor('chartPlotBackground'),
   // Let the widget backdrop show through without dimming contents or controls.
   overviewWidgetSurface: systemColor('overviewWidgetSurface'),
   text: systemColor('text'),

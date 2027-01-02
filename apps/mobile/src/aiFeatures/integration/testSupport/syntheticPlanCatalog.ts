@@ -1,4 +1,4 @@
-import * as keychain from 'react-native-keychain';
+import * as keychain from '../../../storage/deviceKeychain';
 import * as credentials from '../../../providers/chatGPTConsentIdentity';
 
 type Row = Readonly<{ slug: string; displayName: string }>;
@@ -18,7 +18,7 @@ export function syntheticPlanCatalog(
       return (await original?.(options)) ?? false;
     return {
       service,
-      storage: keychain.STORAGE_TYPE?.AES_GCM_NO_AUTH,
+      storage: 'keychain' as const,
       username: 'chatgpt-visible-models',
       password: JSON.stringify({
         version: 1,

@@ -32,18 +32,26 @@ jest.mock('../../navigation/navigationLeaveConfirmation', () => ({
   confirmNavigationLeave: jest.fn(async () => true),
 }));
 
-jest.mock('react-native-safe-area-context', () => {
+jest.mock('../../navigation/MeasuredNavigationSurface', () => {
   const React = require('react') as typeof import('react');
   const { View: NativeView } =
     require('react-native') as typeof import('react-native');
 
   return {
-    SafeAreaInsetsContext: React.createContext(null),
+    useOptionalMeasuredInsets:
+      require('../../../test-support/safeAreaMock').optionalFixtureInsets(null),
+    MeasuredWindowLayout:
+      require('../../../test-support/safeAreaMock').fixtureWindowOwner(() => ({
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+      })),
     // Native stack reads insets even when the route content is rendered in a unit test.
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
+    useMeasuredSurfaceInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }),
+    MeasuredLocalLayout: ({ children }: { children?: ReactNode }) =>
       React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({
+    MeasuredSurfaceContent: ({
       children,
       testID,
     }: {

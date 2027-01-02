@@ -74,7 +74,7 @@ test('the recovery screen code names the storage open step and SQLite result', (
   const code = appearanceFailureCode(
     open(
       new Error(
-        '[op-sqlite] statement execution error: CHECK constraint failed: x',
+        'SQLite error code: 19, description: CHECK constraint failed: x',
       ),
     ),
     true,

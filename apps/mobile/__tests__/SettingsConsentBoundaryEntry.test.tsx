@@ -5,7 +5,7 @@ import { SettingsConsentBoundaryEntry } from '../e2e/SettingsConsentBoundaryEntr
 import { openSettingsCredentialNativeFixture } from '../e2e/settingsCredentialNativeFixture';
 import { nativeLiveVoice } from '../src/voiceConversation/nativeRealtimeVoice';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../src/storage/officialDatabaseClient', () => ({}));
 jest.mock('../e2e/settingsCredentialNativeFixture', () => ({
   openSettingsCredentialNativeFixture: jest.fn(),
 }));

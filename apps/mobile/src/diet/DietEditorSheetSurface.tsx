@@ -4,10 +4,11 @@ import { useModalCompactActionLane } from '../layout/MeasuredModalRail';
 import { useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import {
-  SafeAreaProvider,
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+  MeasuredLocalLayout,
+  MeasuredWindowLayout,
+  MeasuredSurfaceContent,
+  useMeasuredSurfaceInsets,
+} from '../navigation/MeasuredNavigationSurface';
 import {
   dietEditorSheetStyles as styles,
   dietEditorRailPadding,
@@ -18,10 +19,7 @@ import {
   hasNavigationDuoGeometry,
   navigationActionPlacement,
 } from '../navigation/navigationDuoGeometry';
-import {
-  NavigationGeometryProvider,
-  useNavigationGeometry,
-} from '../navigation/NavigationGeometryProvider';
+import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import { useDietFoodSearchRail } from './useDietFoodSearchRail';
 import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
 import { DietFoodSearchClose } from './DietFoodSearchClose';
@@ -64,14 +62,10 @@ export function DietEditorSheetSurface(props: Props) {
       presenterPhone={presenterPhone}
     />
   );
-  return (
-    <SafeAreaProvider>
-      {props.glassClose ? (
-        <NavigationGeometryProvider>{stage}</NavigationGeometryProvider>
-      ) : (
-        stage
-      )}
-    </SafeAreaProvider>
+  return props.glassClose ? (
+    <MeasuredWindowLayout>{stage}</MeasuredWindowLayout>
+  ) : (
+    <MeasuredLocalLayout>{stage}</MeasuredLocalLayout>
   );
 }
 
@@ -101,7 +95,7 @@ function DietEditorSheetStage({
   const { width, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const [frame, setFrame] = useState<{ width: number; height: number }>();
-  const insets = useSafeAreaInsets();
+  const insets = useMeasuredSurfaceInsets();
   const rail = useDietFoodSearchRail(
     frame,
     insets,
@@ -197,7 +191,7 @@ function DietEditorSheetStage({
           </View>
         )}
         <FloatingTopActionHost {...top}>
-          <SafeAreaView style={styles.screen}>
+          <MeasuredSurfaceContent style={styles.screen}>
             <View style={[styles.screen, dietEditorRailPadding(rail, insets)]}>
               <View
                 ref={escape.bindLane}
@@ -234,7 +228,7 @@ function DietEditorSheetStage({
                 </DietEditorScrollInsetsContext.Provider>
               </View>
             </View>
-          </SafeAreaView>
+          </MeasuredSurfaceContent>
         </FloatingTopActionHost>
       </View>
     </View>

@@ -3,8 +3,7 @@ import { runMigrations } from '@orot/storage';
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../../ragConversation/conversationSessionRetention';
@@ -17,10 +16,9 @@ import { createDailyReminderDestination } from '../dailyReminderDestination';
 import { dailyReminderIntentStore } from '../dailyReminderIntentStore';
 import { parseDailyReminderEntry } from '../dailyReminderDelivery';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').writableKeychainMock(
     'when-unlocked',
-    true,
   ),
 );
 
@@ -41,7 +39,7 @@ test('a failed intent consumption preserves the selected day and exact card thro
       ? {
           ...protectedValue,
           service: 'synthetic',
-          storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+          storage: 'keychain' as const,
         }
       : false,
   );
@@ -53,7 +51,7 @@ test('a failed intent consumption preserves the selected day and exact card thro
         throw new Error('Synthetic protected storage write failure');
       }
       protectedValue = { username, password };
-      return { service: 'synthetic', storage: STORAGE_TYPE.AES_GCM_NO_AUTH };
+      return { service: 'synthetic', storage: 'keychain' as const };
     });
   let sequence = 0;
   function lifetime() {

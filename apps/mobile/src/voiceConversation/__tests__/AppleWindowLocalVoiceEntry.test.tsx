@@ -15,7 +15,7 @@ import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider
 import { t } from '../../i18n';
 
 jest.mock(
-  'react-native-keychain',
+  '../../storage/deviceKeychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );

@@ -1,3 +1,4 @@
+import { mountedRangeMarks } from '../../ui/charts/testSupport/rangeDrawing';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { HealthRecordsMonthChartPanel } from '../HealthRecordsMonthChartPanel';
@@ -27,9 +28,8 @@ test('renders raw heart samples as instant ranges, without importing the derived
       nativeEvent: { layout: { width: 320 } },
     },
   );
-  const options = { includeHiddenElements: true };
-  expect(screen.getAllByTestId('chart-range-span', options)).toHaveLength(1);
-  expect(screen.getAllByTestId('chart-range-single', options)).toHaveLength(1);
+  expect(mountedRangeMarks('span')).toHaveLength(1);
+  expect(mountedRangeMarks('single')).toHaveLength(1);
   expect(screen.queryByText(/count\/min/u)).toBeNull();
   const selected = screen.getByTestId('health-record-chart-heart_rate');
   expect(selected.props.accessibilityLabel).toContain('측정값 72 BPM');
@@ -77,9 +77,8 @@ test('combines distinct local-hour readings into a genuine daily preview range',
       nativeEvent: { layout: { width: 320 } },
     },
   );
-  const options = { includeHiddenElements: true };
-  expect(screen.getAllByTestId('chart-range-span', options)).toHaveLength(1);
-  expect(screen.getAllByTestId('chart-range-single', options)).toHaveLength(1);
+  expect(mountedRangeMarks('span')).toHaveLength(1);
+  expect(mountedRangeMarks('single')).toHaveLength(1);
 });
 
 test('keeps preview line measurements opt-in and adjustable', async () => {
@@ -155,9 +154,7 @@ test('combines compatible daily BPM from different devices without losing attrib
       nativeEvent: { layout: { width: 320 } },
     },
   );
-  const spans = screen.getAllByTestId('chart-range-span', {
-    includeHiddenElements: true,
-  });
+  const spans = mountedRangeMarks('span');
   expect(screen.queryByText(/count\/min/u)).toBeNull();
   expect(spans).toHaveLength(1);
   const plot = screen.getByTestId('health-record-chart-values-heart_rate-plot');

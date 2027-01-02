@@ -96,11 +96,36 @@ async function artifact(readJson, download, repository, run, name, file, optiona
 }
 
 const selectionJob = (job) => job.name === 'Select Unit Test scope';
+const parsedTime = (value) => (typeof value === 'string' ? Date.parse(value) : NaN);
+const sameTime = (a, b) => Number.isFinite(parsedTime(a)) && parsedTime(a) === parsedTime(b);
+
+/** /attempts/{n}/jobs assigns inherited jobs new IDs and run_attempt n while copying
+ * their original execution timestamps, conclusion, and positive runner ID verbatim. */
+function sameJobExecution(current, previous) {
+  return Boolean(
+    current &&
+    previous &&
+    current.name === previous.name &&
+    current.status === 'completed' &&
+    previous.status === 'completed' &&
+    typeof current.conclusion === 'string' &&
+    current.conclusion === previous.conclusion &&
+    sameTime(current.started_at, previous.started_at) &&
+    sameTime(current.completed_at, previous.completed_at) &&
+    Number.isSafeInteger(current.runner_id) &&
+    current.runner_id > 0 &&
+    current.runner_id === previous.runner_id,
+  );
+}
 
 export function createPrAttemptArtifacts({ repository, readJson, download }) {
+  const historicalJobs = new Map();
   const get = (run, name, file, optional) =>
     artifact(readJson, download, repository, run, name, file, optional);
   async function jobsFor(run, attempt) {
+    const cacheKey = `${run.id}:${attempt}`;
+    if (attempt < run.run_attempt && historicalJobs.has(cacheKey))
+      return historicalJobs.get(cacheKey);
     const jobs = await readAllPrEvidencePages(
       readJson,
       `repos/${repository}/actions/runs/${run.id}/attempts/${attempt}/jobs`,
@@ -117,33 +142,66 @@ export function createPrAttemptArtifacts({ repository, readJson, download }) {
       )
     )
       invalid('job attempt identity');
+    if (attempt < run.run_attempt) historicalJobs.set(cacheKey, jobs);
     return jobs;
   }
 
+  async function originAttempt(run, attempt, job, currentJobs) {
+    let origin = job.run_attempt;
+    let candidate = job;
+    while (origin > 1) {
+      const priorJobs = origin - 1 === attempt ? currentJobs : await jobsFor(run, origin - 1);
+      const prior = priorJobs.filter((entry) => entry.name === candidate.name);
+      if (prior.length !== 1 || !sameJobExecution(candidate, prior[0])) break;
+      candidate = prior[0];
+      origin = candidate.run_attempt;
+    }
+    return origin;
+  }
+
+  async function executedJobs(run, attempt, jobs, predicate) {
+    const matched = [];
+    for (const job of jobs.filter(predicate))
+      if ((await originAttempt(run, attempt, job, jobs)) === attempt) matched.push(job);
+    return matched;
+  }
+
   async function fullPlan(run, attempt, jobs) {
-    // Failed-job reruns can inherit the exact earlier selection output. A fresh
-    // selection (whether it succeeded or failed) cannot substitute an old plan.
+    // Walk back only when selection was inherited; a fresh selection in `attempt`
+    // must provide its own -{attempt} plan and never substitute an earlier one.
     for (let previous = attempt; previous > 0; previous -= 1) {
-      const selection = (previous === attempt ? jobs : await jobsFor(run, previous)).filter(
-        (job) => selectionJob(job) && job.run_attempt === previous,
+      const sourceJobs = previous === attempt ? jobs : await jobsFor(run, previous);
+      const found = sourceJobs.filter((job) => selectionJob(job) && job.run_attempt === previous);
+      if (found.length > 1) invalid('unconfirmed selection plan producer');
+      if (!found.length) continue;
+      if (found[0].conclusion !== 'success') invalid('unconfirmed selection plan producer');
+      const origin = await originAttempt(run, previous, found[0], sourceJobs);
+      const plan = await get(run, `ci-mobile-plan-${run.id}-${origin}`, 'plan.json', true);
+      if (plan) return plan;
+      invalid(
+        origin === attempt
+          ? 'missing selection plan of actual attempt'
+          : 'missing full execution plan',
       );
-      const plan = await get(run, `ci-mobile-plan-${run.id}-${previous}`, 'plan.json', true);
-      if (plan) {
-        if (selection.length !== 1 || selection[0].conclusion !== 'success')
-          invalid('unconfirmed selection plan producer');
-        return plan;
-      }
-      if (selection.length) invalid('missing selection plan of actual attempt');
     }
     invalid('missing full execution plan');
   }
 
-  return { get, jobsFor, fullPlan };
+  return { get, jobsFor, originAttempt, executedJobs, fullPlan };
 }
 
 /** Only a positively canceled/skipped or inherited lane explains an absent current
  * attempt result. A successful/failed current job with missing evidence is unknown. */
-export async function readPrAttemptShards(run, number, jobs, incomplete, mode, get, tests) {
+export async function readPrAttemptShards(
+  run,
+  number,
+  jobs,
+  incomplete,
+  mode,
+  get,
+  tests,
+  originFor = async (_run, _number, job) => job?.run_attempt ?? null,
+) {
   if (mode === 'selected' && incomplete) return [];
   const shards = [];
   const inventory = new Set(tests);
@@ -154,10 +212,14 @@ export async function readPrAttemptShards(run, number, jobs, incomplete, mode, g
     const current = producers.filter((job) => job.run_attempt === number);
     if (current.length > 1) invalid('ambiguous shard producer');
     const job = current[0];
+    const origin = job ? await originFor(run, number, job, jobs) : null;
+    const inherited =
+      (origin !== null && origin < number) ||
+      (!job && producers.some((producer) => producer.run_attempt < number));
+    const executedHere = origin === number;
     const absent =
       incomplete &&
-      (['cancelled', 'skipped'].includes(job?.conclusion) ||
-        (!job && producers.some((producer) => producer.run_attempt < number)));
+      (inherited || (executedHere && ['cancelled', 'skipped'].includes(job.conclusion)));
     const shard = await get(
       run,
       `ci-unit-component-mobile-${lane}-${run.id}-${number}`,
@@ -165,7 +227,7 @@ export async function readPrAttemptShards(run, number, jobs, incomplete, mode, g
       absent,
     );
     if (shard) {
-      if (!job || !['success', 'failure', 'cancelled'].includes(job.conclusion))
+      if (!executedHere || !['success', 'failure', 'cancelled'].includes(job.conclusion))
         invalid('shard producer');
       if (!Array.isArray(shard.passedTests) || !Array.isArray(shard.failedTests))
         invalid('shard result shape');

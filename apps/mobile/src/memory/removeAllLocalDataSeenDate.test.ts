@@ -1,12 +1,12 @@
 import '../../test-support/mocks/localAndMemoryStorage';
-import { resetGenericPassword } from 'react-native-keychain';
+import { resetGenericPassword } from '../storage/deviceKeychain';
 import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../storage/secureDatabase';
 import { removeAllLocalDataWithMemory } from './removeAllLocalDataWithMemory';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../storage/deviceKeychain', () =>
   require('../../test-support/keychainMock').resettableKeychainMock(),
 );
 

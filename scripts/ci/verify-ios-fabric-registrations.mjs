@@ -6,14 +6,13 @@ import { lstatSync, readFileSync } from 'node:fs';
 const required = new Map([
   ['OrotScheduleAnchorCommit', ['OrotScheduleAnchorCommitMarker', '@orot/mobile']],
   ['OrotScheduleTimeline', ['OrotScheduleTimelineComponent', '@orot/mobile']],
+  ['OrotColdOverviewMount', ['OrotColdOverviewMountMarker', '@orot/mobile']],
   ['RNSScreen', ['RNSScreenView', 'react-native-screens']],
   ['RNSScreenStack', ['RNSScreenStackView', 'react-native-screens']],
   ['RNSScreenStackHeaderConfig', ['RNSScreenStackHeaderConfig', 'react-native-screens']],
-  ['RNCSafeAreaProvider', ['RNCSafeAreaProviderComponentView', 'react-native-safe-area-context']],
-  ['RNCSafeAreaView', ['RNCSafeAreaViewComponentView', 'react-native-safe-area-context']],
 ]);
 
-// React Native 0.87.1's pinned provider template has one literal mapping slot.
+// React Native 0.89.1's pinned provider template resolves the literal mapping at runtime.
 // Match its complete executable envelope so a disabled or commented dictionary
 // cannot certify the source that actually supplies the Fabric descriptors.
 const generatedPrefix = `/*
@@ -37,10 +36,24 @@ const generatedPrefix = `/*
   static dispatch_once_t nativeComponentsToken;
 
   dispatch_once(&nativeComponentsToken, ^{
-    thirdPartyComponents = @{
+    NSDictionary<NSString *, NSString *> * componentMapping = @{
 `;
 const generatedSuffix = `
     };
+
+    NSMutableDictionary *dict = [[NSMutableDictionary alloc] initWithCapacity:componentMapping.count];
+
+    for (NSString *key in componentMapping) {
+      // Nil for a library this target does not link (an app extension, macOS).
+      Class klass = NSClassFromString(componentMapping[key]);
+      if (!klass) {
+        continue;
+      }
+
+      [dict setObject:klass forKey:key];
+    }
+
+    thirdPartyComponents = dict;
   });
 
   return thirdPartyComponents;
@@ -58,7 +71,7 @@ export function fabricRegistrationReceipt(source) {
     throw new Error('Unexpected generated Fabric provider structure.');
   const body = source.slice(generatedPrefix.length, -generatedSuffix.length);
   const seen = new Map();
-  const entry = /^@"([\w]+)": NSClassFromString\(@"([\w.]+)"\), \/\/ ([\w@/.-]+)$/;
+  const entry = /^@"([\w]+)": @"([\w.]+)", \/\/ ([\w@/.-]+)$/;
   for (const line of body
     .split('\n')
     .map((line) => line.trim())

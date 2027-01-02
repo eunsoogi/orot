@@ -1,7 +1,7 @@
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import type { ReactNode } from 'react';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { StyleSheet, View } from 'react-native';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';

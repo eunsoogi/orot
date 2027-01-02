@@ -11,11 +11,9 @@ on:
   # Run the complete suite daily because a qualified pull request may run only affected tests.
   schedule: [{ cron: '0 17 * * *' }]
 
-permissions:
-  contents: read
+permissions: { contents: read }
 
-# A newer commit of the pull request or of main ends the older run and returns its runners.
-# Scheduled and manual runs stay alone, so a push cannot end them.
+# PR and main pushes replace older runs; scheduled and manual runs are independent.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: true
@@ -40,6 +38,7 @@ jobs:
       deletion_sweep: ${{ steps.scope.outputs.deletion_sweep }}
       mobile_mode: ${{ steps.scope.outputs.mobile_mode }}
       mobile_lanes: ${{ steps.scope.outputs.mobile_lanes }}
+      main_map_cache_save: ${{ steps.scope.outputs.main_map_cache_save }}
       # Reruns of failed jobs keep the attempt that made the plan.
       mobile_plan: ci-mobile-plan-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -54,7 +53,6 @@ jobs:
           force-swift-host: ${{ vars.OROT_FORCE_SWIFT_HOST }}
           full-deletion-sweep: ${{ vars.OROT_FULL_DELETION_SWEEP }}
           full-mobile-tests: ${{ vars.OROT_FULL_MOBILE_TESTS }}
-
   # Keep typecheck and unit results separate; policy contracts run in Policy Check.
   typecheck:
     name: TypeScript typecheck
@@ -119,6 +117,7 @@ jobs:
       lane: mobile-1
       deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
+      main_map_cache_save: ${{ needs.selection.outputs.main_map_cache_save == 'true' }}
 
   mobile_shard_2:
     needs: selection
@@ -128,6 +127,7 @@ jobs:
       lane: mobile-2
       deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
+      main_map_cache_save: ${{ needs.selection.outputs.main_map_cache_save == 'true' }}
 
   mobile_shard_3:
     needs: selection
@@ -137,6 +137,7 @@ jobs:
       lane: mobile-3
       deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
+      main_map_cache_save: ${{ needs.selection.outputs.main_map_cache_save == 'true' }}
 
   mobile_shard_4:
     needs: selection
@@ -146,6 +147,7 @@ jobs:
       lane: mobile-4
       deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
+      main_map_cache_save: ${{ needs.selection.outputs.main_map_cache_save == 'true' }}
 
   mobile_shard_5:
     needs: selection
@@ -155,6 +157,7 @@ jobs:
       lane: mobile-5
       deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
+      main_map_cache_save: ${{ needs.selection.outputs.main_map_cache_save == 'true' }}
 
   unit_packages:
     needs: selection

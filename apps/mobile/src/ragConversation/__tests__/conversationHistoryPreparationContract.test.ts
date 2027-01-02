@@ -8,7 +8,7 @@ import { createEmptyConversation } from '../conversationEmptySession';
 
 async function fixture() {
   const f = await quarantinedHistoryFixture();
-  // OP-SQLite serializes transactions; the raw node:sqlite test adapter does not.
+  // the official native SQLite owner serializes transactions; the raw node:sqlite test adapter does not.
   const transaction = f.database.transaction.bind(f.database);
   let tail = Promise.resolve();
   f.database.transaction = operation => {

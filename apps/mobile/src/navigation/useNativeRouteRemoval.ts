@@ -2,7 +2,7 @@ import {
   CommonActions,
   StackActions,
   type NavigationContainerRefWithCurrent,
-} from '@react-navigation/native';
+} from '@react-navigation/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NavigationRoute } from './navigationController';
 import type { NativeRouteParamList } from './nativeRouteRegistry';

@@ -189,9 +189,12 @@ test.each([
   },
 );
 
-test.each(['entry replaced', 'route retired'])(
-  'a delayed Visit goal cannot use a different entry or fall through when %s',
-  async retired => {
+test.each([
+  ['is refused after', 'entry replaced', 1],
+  ['goes on after', 'route retired', 2],
+])(
+  'a delayed Visit goal %s %s and never becomes an ordinary question',
+  async (_result, retired, preparations) => {
     const entry = {
       intent: 'visit-questions' as const,
       entryKey: 'current',
@@ -221,7 +224,7 @@ test.each(['entry replaced', 'route retired'])(
         return dispatch(id, sender);
       });
       await sendConversationMessage(store, 1, ordinary, prepare, () => current);
-      expect(prepare).toHaveBeenCalledTimes(1);
+      expect(prepare).toHaveBeenCalledTimes(preparations);
       expect(ordinary).not.toHaveBeenCalled();
     } finally {
       store.dispose();

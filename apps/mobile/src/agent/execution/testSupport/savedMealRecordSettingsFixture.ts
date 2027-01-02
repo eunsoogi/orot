@@ -1,4 +1,4 @@
-import * as Keychain from 'react-native-keychain';
+import * as Keychain from '../../../storage/deviceKeychain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import {

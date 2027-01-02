@@ -1,7 +1,7 @@
 import { notifyExplicitHealthDataRefresh } from '../../healthkit/explicitHealthDataRefresh';
 import { medicationMonthFixture } from '../../healthkit/testSupport/medicationMonthFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import type { NavigationRouteActions } from '../../navigation/NavigationRouteAdapter';
 import type { AppNavigationRoute } from '../appNavigationRoute';

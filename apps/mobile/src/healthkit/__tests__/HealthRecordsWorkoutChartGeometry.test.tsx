@@ -7,7 +7,7 @@ import {
   within,
   waitFor,
 } from '@testing-library/react-native';
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import { useLayoutEffect, type ContextType } from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';

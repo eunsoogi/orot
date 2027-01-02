@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 
 /** Keep a held drag tied to the currently visible route, including loss of

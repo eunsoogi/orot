@@ -13,14 +13,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {
-  SafeAreaInsetsContext,
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
-import {
-  NavigationGeometryProvider,
-  useNavigationWindowObservation,
-} from '../navigation/NavigationGeometryProvider';
+  useOptionalMeasuredInsets,
+  MeasuredWindowLayout,
+  useMeasuredSurfaceInsets,
+} from '../navigation/MeasuredNavigationSurface';
+import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
 import {
   navigationPageActionPlacement,
   occupiedAttachedShortNavigationEdge,
@@ -55,7 +52,7 @@ export function MeasuredModalGeometry({
 }: {
   readonly children: ReactNode;
 }) {
-  const parentInsets = useContext(SafeAreaInsetsContext);
+  const parentInsets = useOptionalMeasuredInsets();
   const { width, height } = useWindowDimensions();
   // A standalone modal must mount its inline contents before its first native
   // safe-area event. This initial view layout cannot admit a physical rail.
@@ -67,9 +64,9 @@ export function MeasuredModalGeometry({
         }
       : undefined;
   return (
-    <SafeAreaProvider initialMetrics={initialMetrics}>
-      <NavigationGeometryProvider>{children}</NavigationGeometryProvider>
-    </SafeAreaProvider>
+    <MeasuredWindowLayout initialMetrics={initialMetrics}>
+      {children}
+    </MeasuredWindowLayout>
   );
 }
 
@@ -95,7 +92,7 @@ export function useMeasuredModalClosePlacement(
   owner: CompactModalOwner = false,
   target?: MeasuredModalDismissal,
 ) {
-  const rail = useRetainedMeasuredModalRail(useSafeAreaInsets(), true);
+  const rail = useRetainedMeasuredModalRail(useMeasuredSurfaceInsets(), true);
   const { occupiedShort } = useModalCompactActionLane();
   const compact = useOwnedModalCompactClose(
     rail,

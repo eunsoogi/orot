@@ -117,6 +117,47 @@ final class ProtectedFileLifecycleTests: XCTestCase {
         }
     }
 
+    func testCanonicalRecoveryScratchUsesIndependentProtectedTemporaryRoots() throws {
+        let probe = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: probe) }
+        try requireMedicalDocumentProtectionSupport(probe)
+
+        let first = try XCTUnwrap(CanonicalRecoveryScratch.prepare())
+        defer { _ = first.removeAfterClose() }
+        let second = try XCTUnwrap(CanonicalRecoveryScratch.prepare())
+        defer { _ = second.removeAfterClose() }
+        guard first.readyForCopy, second.readyForCopy else {
+            XCTFail("Recovery scratch protection was not established")
+            return
+        }
+        let manager = FileManager.default
+        let temporary = manager.temporaryDirectory.resolvingSymlinksInPath()
+        let firstDatabase = URL(fileURLWithPath: first.databasePath)
+        let secondDatabase = URL(fileURLWithPath: second.databasePath)
+        let firstRoot = firstDatabase.deletingLastPathComponent().resolvingSymlinksInPath()
+        let secondRoot = secondDatabase.deletingLastPathComponent().resolvingSymlinksInPath()
+        XCTAssertNotEqual(firstRoot, secondRoot)
+        for root in [firstRoot, secondRoot] {
+            XCTAssertEqual(root.deletingLastPathComponent(), temporary)
+            XCTAssertTrue(root.lastPathComponent.hasPrefix("orot-database-recovery-"))
+            try assertProtected(root, excluded: true)
+        }
+        XCTAssertEqual(firstDatabase.lastPathComponent, "database.db")
+        XCTAssertFalse(first.protectCopiedFiles(), "The main file is required, even for an otherwise prepared scratch")
+        for suffix in ["", "-wal", "-journal"] {
+            try Data("synthetic".utf8).write(to: URL(fileURLWithPath: first.databasePath + suffix))
+        }
+        XCTAssertTrue(first.protectCopiedFiles())
+        for suffix in ["", "-wal", "-journal"] {
+            try assertProtected(URL(fileURLWithPath: first.databasePath + suffix), excluded: true)
+        }
+        XCTAssertTrue(first.removeAfterClose())
+        XCTAssertFalse(manager.fileExists(atPath: firstRoot.path))
+        XCTAssertTrue(manager.fileExists(atPath: secondRoot.path))
+        XCTAssertTrue(second.removeAfterClose())
+        XCTAssertFalse(manager.fileExists(atPath: secondRoot.path))
+    }
+
     func testIdentityPrefersLongerSuffixesAndRejectsOtherNames() {
         let id = UUID().uuidString
         let suffixes = [".bin", ".preview.bin", ".derived.bin"]

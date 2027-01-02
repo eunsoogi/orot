@@ -31,7 +31,7 @@ export function overviewTraceDatabase(
   const reject = (sql: string) =>
     on() && pattern.test(sql)
       ? Promise.reject(
-          new Error('[op-sqlite] SQL execution error: disk I/O error'),
+          new Error('SQLite error code: 10, description: disk I/O error'),
         )
       : undefined;
   const run = (sql: string, work: () => ReturnType<SqlDatabase['execute']>) => {
@@ -103,11 +103,12 @@ export function failingDatabase(
   base: SqlDatabase,
   pattern: RegExp,
   failing: () => boolean,
-  message = 'disk I/O error',
 ) {
   const reject = (sql: string) =>
     failing() && pattern.test(sql)
-      ? Promise.reject(new Error(`[op-sqlite] SQL execution error: ${message}`))
+      ? Promise.reject(
+          new Error('SQLite error code: 10, description: disk I/O error'),
+        )
       : undefined;
   const owner = observeSharedDatabase({
     ...base,

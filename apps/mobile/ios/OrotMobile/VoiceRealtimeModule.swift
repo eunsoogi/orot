@@ -34,7 +34,7 @@ final class VoiceRealtimeModule: RCTEventEmitter {
         true
     }
 
-    override func constantsToExport() -> [AnyHashable: Any]! {
+    override func constantsToExport() -> [AnyHashable: Any] {
         ["supportsVoiceAudioLevels": true, "supportsLiveCommonConversationToolsV3": true]
     }
 

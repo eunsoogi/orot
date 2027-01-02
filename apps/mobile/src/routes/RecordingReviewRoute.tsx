@@ -3,7 +3,7 @@ import { useRecentRecordingPresentation } from './useRecentRecordingPresentation
 import { isDeletionStopped } from '../storage/stoppedSourceDeletions';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';

@@ -20,7 +20,7 @@ const option = (id: string, displayName: string): ProviderSelectionOption => ({
 it('filters calendar options only by the registry feature value', () => {
   const options = apiKeyProviders.flatMap(descriptor => [
     option(descriptor.id, descriptor.displayName),
-    option(descriptor.id, descriptor.subscriptionProduct),
+    ...['Claude', 'Gemini'].map(name => option(descriptor.id, name)),
     option(descriptor.id, descriptor.recipient),
     option(`${descriptor.id}-other`, descriptor.displayName),
   ]);

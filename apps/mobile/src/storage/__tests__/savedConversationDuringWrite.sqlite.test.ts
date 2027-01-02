@@ -5,7 +5,7 @@ import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetu
 import { openedSessionId } from '../testSupport/screenReadsDuringHealthKitCommit';
 import { screenReaderStorePerTest } from '../testSupport/screenReadWorkload';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 const context = screenReaderStorePerTest();
 

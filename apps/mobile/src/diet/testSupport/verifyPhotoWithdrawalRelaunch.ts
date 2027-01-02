@@ -140,7 +140,7 @@ export async function verifyKeptPhotoConsentRelaunch(
     const original = await receipts(app);
     expect(original).toHaveLength(2);
     const Keychain =
-      require('react-native-keychain') as typeof import('react-native-keychain');
+      require('../../storage/deviceKeychain') as typeof import('../../storage/deviceKeychain');
     const read = jest.mocked(Keychain.getGenericPassword);
     const working = read.getMockImplementation()!;
     read.mockImplementation(async options => {

@@ -80,7 +80,7 @@ export async function expectVisitAfterRestart(
     expect(
       screen.queryByText(text, { includeHiddenElements: true }),
     ).toBeNull();
-  expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
   await card.unmount();
 
   const { sessions, activeId } = store.getSnapshot();

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MeasuredWindowLayout } from './MeasuredNavigationSurface';
 import {
   createNativeRemovalView,
   NativeRemovalViewContext,
@@ -36,7 +36,6 @@ import { NativeRouteStack } from './NativeRouteStack';
 import { NavigationRouteScene } from './NavigationRouteScene';
 import { navigationRouteAdapterStyles as styles } from './navigationRouteAdapterStyles';
 import { canNativeCompactRouteGoBack } from './navigationCompactBack';
-import { NavigationGeometryProvider } from './NavigationGeometryProvider';
 import {
   DockedKeyboardContext,
   useDockedKeyboardPadding,
@@ -210,34 +209,32 @@ export function NavigationRouteAdapter<Name extends string>({
   const keyboard = useDockedKeyboardPadding();
   return (
     <NavigationMotionContext.Provider value={reduceMotion}>
-      <SafeAreaProvider style={styles.fill}>
-        <NavigationGeometryProvider>
-          {/* Docked keyboard clearance for every route. Unlike the stock
+      <MeasuredWindowLayout>
+        {/* Docked keyboard clearance for every route. Unlike the stock
               KeyboardAvoidingView it ignores the empty frames a return from
               the app switcher can report, which would otherwise pad every
               route out of view and leave a black screen. */}
-          <DockedKeyboardContext.Provider value={keyboard.keyboard}>
-            <View
-              onLayout={keyboard.onLayout}
-              style={[styles.fill, { paddingBottom: keyboard.paddingBottom }]}
-              testID="navigation-keyboard-avoiding-root"
-            >
-              <NativeRemovalViewContext.Provider value={removalView}>
-                <NativeRouteStack
-                  controller={controller}
-                  canNativeGoBack={canNativeGoBack}
-                  requestBack={chrome.requestBack}
-                  isTransitioning={snapshot.isTransitioning}
-                  reduceMotion={reduceMotion}
-                  renderRoute={renderRoute}
-                  routes={snapshot.routes}
-                  onNativeRouteRemovalComplete={completeRemoval}
-                />
-              </NativeRemovalViewContext.Provider>
-            </View>
-          </DockedKeyboardContext.Provider>
-        </NavigationGeometryProvider>
-      </SafeAreaProvider>
+        <DockedKeyboardContext.Provider value={keyboard.keyboard}>
+          <View
+            onLayout={keyboard.onLayout}
+            style={[styles.fill, { paddingBottom: keyboard.paddingBottom }]}
+            testID="navigation-keyboard-avoiding-root"
+          >
+            <NativeRemovalViewContext.Provider value={removalView}>
+              <NativeRouteStack
+                controller={controller}
+                canNativeGoBack={canNativeGoBack}
+                requestBack={chrome.requestBack}
+                isTransitioning={snapshot.isTransitioning}
+                reduceMotion={reduceMotion}
+                renderRoute={renderRoute}
+                routes={snapshot.routes}
+                onNativeRouteRemovalComplete={completeRemoval}
+              />
+            </NativeRemovalViewContext.Provider>
+          </View>
+        </DockedKeyboardContext.Provider>
+      </MeasuredWindowLayout>
     </NavigationMotionContext.Provider>
   );
 }

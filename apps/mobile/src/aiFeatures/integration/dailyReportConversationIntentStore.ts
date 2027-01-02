@@ -3,7 +3,7 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { DailyReportContextRequestSchema } from '@orot/domain';
 import type { DailyReportConversationIntent } from './conversationIntent';
 import type { DailyReportContextRequest } from '@orot/domain';

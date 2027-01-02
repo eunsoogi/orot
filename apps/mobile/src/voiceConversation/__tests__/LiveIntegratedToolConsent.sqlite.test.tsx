@@ -14,7 +14,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert, AppState, NativeModules, Platform } from 'react-native';
-import { getGenericPassword } from 'react-native-keychain';
+import { getGenericPassword } from '../../storage/deviceKeychain';
 import { SettingsConsentReadServicesContext } from '../../agent/execution/SettingsConsentReadServices';
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';

@@ -6,12 +6,7 @@
 #include <functional>
 #include <string>
 #include <thread>
-// The test runner supplies a per-file SQLCipher search path. OPTypes.hpp must
-// resolve this same declaration set, never a second SDK SQLite header.
-#if !defined(OP_SQLITE_USE_SQLCIPHER)
-#error "Native owner tests require the SQLCipher fixture compiler setting"
-#endif
-#include <sqlite3.h>
+#include <SQLCipher/sqlite3.h>
 
 namespace orot_test {
 // Only an internally allocated fixture database registers this callback. It never

@@ -1,30 +1,46 @@
 import { execFileSync } from 'node:child_process';
-import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { join, resolve } from 'node:path';
 import { projectMetadataDifference } from './ios-test-project-metadata-shape.mjs';
 
 const projectPath = 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj';
-const projectParts = projectPath.split('/');
+const platformSourcePaths = [
+  'pnpm-lock.yaml',
+  'apps/mobile/package.json',
+  'apps/mobile/ios/OrotMobile.xcodeproj/.spm-injected.json',
+  'apps/mobile/ios/OrotMobile.xcodeproj/xcshareddata/xcschemes/OrotMobile.xcscheme',
+  'apps/mobile/ios/OrotMobile.xcworkspace/contents.xcworkspacedata',
+  'apps/mobile/ios/OrotMobile.xcworkspace/xcshareddata/swiftpm/Package.resolved',
+  'apps/mobile/ios/ReactNativeSPM/ReactNativeSPM.xcconfig',
+  'apps/mobile/ios/ReactNativeSPM/Scripts/embed-flavored-frameworks.sh',
+  'apps/mobile/ios/ReactNativeSPM/Scripts/sync-autolinking.sh',
+  'apps/mobile/ios/.gitignore',
+];
 
-/** Resolve only ordinary checkout directories and a regular project file. */
-export function projectFilePath(root) {
+/** Resolve only ordinary checkout directories and a regular tracked input file. */
+function checkoutFilePath(root, path) {
   let current = resolve(root);
-  for (const [index, part] of projectParts.entries()) {
+  const parts = path.split('/');
+  for (const [index, part] of parts.entries()) {
     current = join(current, part);
     const metadata = lstatSync(current);
-    const isFile = index === projectParts.length - 1;
+    const isFile = index === parts.length - 1;
     if (metadata.isSymbolicLink() || (isFile ? !metadata.isFile() : !metadata.isDirectory()))
       throw new Error(
-        'Xcode project source path must contain only checkout directories and a regular file',
+        'SwiftPM source path must contain only checkout directories and a regular file: ' + path,
       );
   }
   return current;
 }
 
-/** Restore committed bytes only when CocoaPods changed the project's serialization. */
-export function restoreEquivalentProjectSerialization(original, current, parseProject) {
+export function projectFilePath(root) {
+  return checkoutFilePath(root, projectPath);
+}
+
+/** Verify stock SwiftPM setup preserves the committed Xcode project. */
+export function verifyEquivalentProjectSerialization(original, current, parseProject) {
   // Deep comparison ignores dictionary key order but keeps arrays ordered because PBX list order can be meaningful.
   const before = parseProject(original);
   const after = parseProject(current);
@@ -32,7 +48,8 @@ export function restoreEquivalentProjectSerialization(original, current, parsePr
     const summary = projectMetadataDifference(before, after);
     throw new Error(`Generated Xcode project metadata changed its meaning (${summary})`);
   }
-  return original;
+  if (!Buffer.from(original).equals(Buffer.from(current)))
+    throw new Error('SwiftPM setup changed committed Xcode project serialization');
 }
 
 function parseOpenStepProject(input) {
@@ -41,14 +58,18 @@ function parseOpenStepProject(input) {
   );
 }
 
-function verifyAndRestoreProjectSerialization(root = process.cwd()) {
-  // CocoaPods/Xcodeproj may rewrite project dictionaries and comments; parse both versions before restoring checkout bytes.
+export function verifyPlatformSourceInputs(root = process.cwd()) {
+  // The stock update is idempotent; do not hide source changes by restoring prior bytes.
   const original = execFileSync('git', ['-C', root, 'show', 'HEAD:' + projectPath]);
   const file = projectFilePath(root);
   const current = readFileSync(file);
-  const restored = restoreEquivalentProjectSerialization(original, current, parseOpenStepProject);
-  writeFileSync(file, restored);
+  verifyEquivalentProjectSerialization(original, current, parseOpenStepProject);
+  for (const path of platformSourcePaths) {
+    const committed = execFileSync('git', ['-C', root, 'show', 'HEAD:' + path]);
+    if (!committed.equals(readFileSync(checkoutFilePath(root, path))))
+      throw new Error('SwiftPM setup changed committed source input: ' + path);
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  verifyAndRestoreProjectSerialization();
+  verifyPlatformSourceInputs();

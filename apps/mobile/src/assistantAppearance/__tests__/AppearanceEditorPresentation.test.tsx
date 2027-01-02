@@ -1,6 +1,5 @@
 import '../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { AppearanceEditor } from '../AppearanceEditor';
 import {
@@ -17,26 +16,13 @@ let mockWidth = 466;
 jest.mock('../appearanceStore', () => ({
   appearanceStore: { save: jest.fn() },
 }));
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const { View } = require('react-native') as typeof import('react-native');
-  return {
-    useSafeAreaInsets: () => ({ top: 0, right: 84, left: 0, bottom: 34 }),
-    useSafeAreaFrame: () => ({ x: 0, y: 0, width: mockWidth, height: 678 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: (props: {
-      children?: ReactNode;
-      edges?: readonly string[];
-      testID?: string;
-    }) =>
-      React.createElement(
-        View,
-        { accessibilityHint: props.edges?.join(','), testID: props.testID },
-        props.children,
-      ),
-  };
-});
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
+  require('../../../test-support/safeAreaMock').framedSafeAreaMock(
+    () => ({ width: mockWidth, height: 678 }),
+    () => ({ top: 0, right: 84, left: 0, bottom: 34 }),
+    true,
+  ),
+);
 
 beforeEach(() => {
   mockWidth = 466;

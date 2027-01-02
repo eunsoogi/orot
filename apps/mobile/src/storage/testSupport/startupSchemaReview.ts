@@ -58,7 +58,7 @@ export const reviewedStatements: Readonly<Record<string, ReviewedStatements>> =
         recentVisitTable,
       ].map(table => `${table}_order`),
     },
-    [mobile + 'storage/secureDatabase.ts']: {
+    [mobile + 'storage/e2eProbe.ts']: {
       count: 1,
       reason:
         'Only an E2E helper runs it, to write an old database before startup.',

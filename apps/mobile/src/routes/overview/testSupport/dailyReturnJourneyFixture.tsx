@@ -26,8 +26,8 @@ import {
 import { installDailyHistorySource } from './overviewDailyHistoryJourney';
 import { registerOverviewNativeSceneFixture } from './overviewNativeSceneFixture';
 
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic',
+jest.mock('../../../storage/officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'synthetic',
   isSQLCipher: () => true,
   open: jest.fn(),
 }));

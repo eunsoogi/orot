@@ -9,21 +9,18 @@ import {
 } from '../storageOpenStep';
 
 test.each([
-  ['[op-sqlite] statement execution error: database is locked', 'BUSY'],
+  ['SQLite error code: 5, description: database is locked', 'BUSY'],
   [
-    '[op-sqlite] statement execution error: UNIQUE constraint failed: meal_photos.content_hash',
+    'SQLite error code: 19, description: UNIQUE constraint failed: meal_photos.content_hash',
     'CONSTRAINT',
   ],
   [
-    '[op-sqlite] sqlite query error: no such table: visit_preparations',
+    'SQLite error code: 1, description: no such table: visit_preparations',
     'NO_TABLE',
   ],
-  [
-    '[op-sqlite] SQLite error code: 26, description: file is not a database',
-    'NOTADB',
-  ],
-  ['[op-sqlite] SQLite error code: 13, description: x', 'CODE_13'],
-  ['[op-sqlite] something else', 'OTHER'],
+  ['SQLite error code: 26, description: file is not a database', 'NOTADB'],
+  ['SQLite error code: 13, description: x', 'CODE_13'],
+  ['Native database transaction control failed (5)', 'CODE_5'],
 ])('labels the SQLite result of %s', (message, label) => {
   expect(sqliteFailureLabel(new Error(message))).toBe(label);
 });

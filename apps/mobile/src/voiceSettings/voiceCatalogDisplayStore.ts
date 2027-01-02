@@ -1,4 +1,4 @@
-import { getGenericPassword } from 'react-native-keychain';
+import { getGenericPassword } from '../storage/deviceKeychain';
 import { writeVoiceCatalogCache } from './writeVoiceCatalogCache';
 import {
   createVoiceCatalogMembership,

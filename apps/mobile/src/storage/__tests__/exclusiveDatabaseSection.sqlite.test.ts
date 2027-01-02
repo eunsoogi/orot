@@ -31,7 +31,7 @@ const turns = async (count = 20) => {
 };
 
 test.each([
-  ['op-sqlite transactions', undefined],
+  ['the native owner transactions', undefined],
   ['native-settled transactions', settled],
 ])(
   'writes wait until the attached copy is detached (%s)',

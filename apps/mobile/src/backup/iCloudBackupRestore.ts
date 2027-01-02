@@ -12,7 +12,6 @@ import {
   type ICloudBackupRestoreResult,
   type ICloudBackupRestoreNativeModule,
 } from './iCloudBackupRestoreNative';
-import { forgetDerivedDatabaseKeys } from '../storage/derivedDatabaseKeys';
 import { suspendScreenReads } from '../storage/committedScreenRead';
 import { duringLocalActivity } from '../localDataClear/localDataClearActivity';
 
@@ -143,29 +142,28 @@ async function restore(
   }
   // Native code removes the restore folder whether placing succeeds or not.
   onStage?.('finish');
-  // The restored file never reuses a key derived for the earlier one.
-  forgetDerivedDatabaseKeys();
-  try {
-    // No screen reader stays open on, or reopens, a file being placed.
-    const install = await suspendScreenReads(() =>
-      installRestore(native, prepared.token),
-    );
-    return { ...install, consentsRemoved };
-  } finally {
-    forgetDerivedDatabaseKeys();
-  }
+  // Both staged connections have physically closed. No screen reader stays
+  // open on, or reopens, a file being placed. Stock SQLCipher derives keys
+  // per connection and has no process-wide derived-key memo to purge.
+  const install = await suspendScreenReads(() =>
+    installRestore(native, prepared.token),
+  );
+  return { ...install, consentsRemoved };
 }
 
 async function defaultDependencies(): Promise<ICloudBackupRestoreDependencies> {
   const [sqlite, storage, files, keys, secure] = await Promise.all([
-    import('@op-engineering/op-sqlite'),
+    import('../storage/officialDatabaseClient'),
     import('@orot/storage'),
     import('./nativeBackupMigration'),
     import('../storage/canonicalDatabaseKeys'),
     import('../storage/secureDatabase'),
   ]);
   const databaseFileState = () =>
-    files.getDatabaseFileState(secure.DATABASE_NAME, sqlite.IOS_LIBRARY_PATH);
+    files.getDatabaseFileState(
+      secure.DATABASE_NAME,
+      sqlite.databaseLibraryPath(),
+    );
   return {
     native: availableRestoreNative(),
     databaseFileState,
@@ -185,8 +183,8 @@ async function defaultDependencies(): Promise<ICloudBackupRestoreDependencies> {
       );
     },
     driver: {
-      create: (location, name, encryptionKey) =>
-        sqlite.open({ name, location, encryptionKey }),
+      openRestored: (location, name, encryptionKey) =>
+        sqlite.open({ name, location, encryptionKey, failOnCreate: true }),
       openExisting: (location, name, encryptionKey) =>
         sqlite.open({
           name,

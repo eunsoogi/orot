@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react-native';
 import type { HealthObservationPageLoader } from '@orot/storage';
 import { StyleSheet, View, type HostInstance } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { NavigationGlassFallbackSurface } from '../../navigation/NavigationGlassFallbackSurface';
@@ -66,7 +66,7 @@ async function mount(
   });
   const onSelectionChange = jest.fn();
   await render(
-    <SafeAreaInsetsContext.Provider value={safe}>
+    <MeasuredInsetsFixture value={safe}>
       <NavigationRouteAdapter
         controller={controller}
         compactChrome
@@ -90,7 +90,7 @@ async function mount(
           )
         }
       </NavigationRouteAdapter>
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   await screen.findByTestId(listID);
   return { controller, loadObservations, onSelectionChange };

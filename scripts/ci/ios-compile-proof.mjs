@@ -14,11 +14,11 @@ export const REAL_COMPILE_JOB = 'Compile OrotMobile for iOS';
 export const MAX_PROOF_AGE_MS = 86400000;
 export const SHA = /^[a-f0-9]{40}$/;
 
-export const FINGERPRINT_VERSION = 'ios-device-compile-v3';
+export const FINGERPRINT_VERSION = 'ios-device-compile-v4';
 export const TOOLCHAIN_ID = '27B52-24B8118-arm64';
 // Mirrors the pinned device build flags in ios-compile.yml and compile-ios-app.sh.
 const DEVICE_FLAGS =
-  "-configuration Release|-sdk iphoneos|-destination 'generic/platform=iOS'|CODE_SIGNING_ALLOWED=NO|CODE_SIGNING_REQUIRED=NO|CODE_SIGN_IDENTITY=|SWIFT_OPTIMIZATION_LEVEL=-Onone|SWIFT_COMPILATION_MODE=singlefile|GCC_OPTIMIZATION_LEVEL=0|DEBUG_INFORMATION_FORMAT=dwarf|COMPILER_INDEX_STORE_ENABLE=NO|SKIP_BUNDLING=1".split(
+  "-disableAutomaticPackageResolution|-onlyUsePackageVersionsFromResolvedFile|-configuration Release|-sdk iphoneos|-destination 'generic/platform=iOS'|CODE_SIGNING_ALLOWED=NO|CODE_SIGNING_REQUIRED=NO|CODE_SIGN_IDENTITY=|SWIFT_OPTIMIZATION_LEVEL=-Onone|SWIFT_COMPILATION_MODE=singlefile|GCC_OPTIMIZATION_LEVEL=0|DEBUG_INFORMATION_FORMAT=dwarf|COMPILER_INDEX_STORE_ENABLE=NO|SKIP_BUNDLING=1".split(
     '|',
   );
 export const EXPECTED_TOOLCHAIN = Object.freeze({
@@ -33,7 +33,7 @@ export const EXPECTED_TOOLCHAIN = Object.freeze({
   flags: Object.freeze(DEVICE_FLAGS),
 });
 const anchorList =
-  'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj|apps/mobile/ios/Podfile.lock|pnpm-lock.yaml|scripts/ci/compile-ios-app.sh';
+  'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj|apps/mobile/ios/OrotMobile.xcworkspace/xcshareddata/swiftpm/Package.resolved|apps/mobile/ios/OrotMobile.xcodeproj/.spm-injected.json|pnpm-lock.yaml|scripts/ci/compile-ios-app.sh';
 const CORE_ANCHORS = [...anchorList.split('|'), IOS_COMPILE_WORKFLOW];
 const REQUIRED_STEPS = ['Compile the app target without signing', 'Verified ' + TOOLCHAIN_ID];
 const DISABLED = new Set(['false', '0', 'off', 'disabled']);

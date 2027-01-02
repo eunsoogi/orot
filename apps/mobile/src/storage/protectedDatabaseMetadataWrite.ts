@@ -101,7 +101,7 @@ export function createProtectedDatabaseMetadataWrite({
             const work: Parameters<
               SqlDatabase['transaction']
             >[0] = async tx => {
-              // Pinned op-sqlite serializes callbacks, not direct execute calls.
+              // The official native SQLite owner serializes callbacks, not direct execute calls.
               openTransactions.add(scope);
               if (epoch.pending > epoch.pendingWorkoutMetadata)
                 markDirty(scope);

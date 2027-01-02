@@ -2,7 +2,7 @@ import '../../../test-support/mocks/deviceKeychain';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import '../testSupport/mockSettingsCatalog';
 import { providerFailure } from '@orot/model-runtime';
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import {
   act,
   fireEvent,
@@ -17,7 +17,7 @@ import { systemChoices } from '../../layout/testSupport/systemSelectionTestSuppo
 import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 import { settingsCatalogFixture } from '../testSupport/settingsCatalogFixture';
 
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationContextMock(),
 );
 

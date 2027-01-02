@@ -6,32 +6,17 @@
 #include <cassert>
 #include <fstream>
 #include <set>
-#include <sqlite3.h>
+#include <SQLCipher/sqlite3.h>
+#include <mutex>
+#include <chrono>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
 
-namespace {
-struct FailedOpen {
-    facebook::jsi::Runtime *runtime = nullptr;
-    sqlite3 *partialHandle = nullptr;
-    bool physicallyClosed = false;
-} failure;
-int markerlessOpenCount = 0;
-} // namespace
-
 static NSString *fixtureMarker = @"ready";
 static char fixtureKey = 'a';
 static bool revokeAtPublication = false;
-static const char *insertSidecarAtOpen = nullptr;
-
-// The path precheck has passed. The guarded pager must leave the late sidecar
-// alone, and normal startup can handle it after the guard is released.
-static void maybeInsertLateSidecar(const char *path) {
-    if (auto suffix = std::exchange(insertSidecarAtOpen, nullptr))
-        std::ofstream(std::string(path) + suffix, std::ios::binary).put(1);
-}
 static bool failMarkerUpdate = false;
 static int markerUpdates = 0;
 static std::string refusedProtectionPath;
@@ -100,7 +85,7 @@ void OrotTestBeforeMarkerlessPublication() {
 
 static void prepareSchema(facebook::jsi::Runtime &runtime) {
     constexpr auto code = R"JS(
-          startup.raw._selectOwnedTransactions();
+          startup.raw.selectOwnedTransactions();
           startup.raw.executeSync('CREATE TABLE source_records(id INTEGER)');
           startup.raw.executeSync('CREATE TABLE transcript_segments(id INTEGER)');
           startup.raw.executeSync('CREATE TABLE visit_question_periods(id INTEGER)');
@@ -122,9 +107,11 @@ void evaluate(facebook::jsi::Runtime &runtime, const char *code) {
 }
 
 struct Executor : facebook::react::CallInvoker {
+    std::mutex mutex;
     std::vector<facebook::react::CallFunc> queued;
 
     void invokeAsync(facebook::react::CallFunc &&task) noexcept override {
+        std::lock_guard lock(mutex);
         queued.push_back(std::move(task));
     }
 
@@ -133,10 +120,131 @@ struct Executor : facebook::react::CallInvoker {
     }
 
     void drain(facebook::jsi::Runtime &runtime) {
-        auto pending = std::exchange(queued, {});
+        decltype(queued) pending;
+        {
+            std::lock_guard lock(mutex);
+            pending.swap(queued);
+        }
         for (auto &task : pending)
             task(runtime);
         runtime.drainMicrotasks();
     }
 };
 } // namespace
+
+using namespace orot::storage;
+namespace jsi = facebook::jsi;
+namespace fs = std::filesystem;
+
+// Synthetic host scratch. Shipping Swift uses ProtectedFileDirectory and its
+// native protection property; the host has no iOS Data Protection claim.
+static bool failScratchPreparation = false;
+static bool refuseScratchRemoval = false;
+static std::string lastScratchFolder;
+static int scratchRemovalAttempts = 0;
+@implementation OrotCanonicalRecoveryScratch {
+    NSString *_folder;
+    BOOL _readyForCopy;
+}
++ (instancetype)prepare {
+    auto value = [[self alloc] init];
+    value->_folder = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    if (![[NSFileManager defaultManager] createDirectoryAtPath:value->_folder
+                                   withIntermediateDirectories:NO
+                                                    attributes:@{NSFilePosixPermissions : @0700}
+                                                         error:nullptr])
+        return nil;
+    value->_readyForCopy = !failScratchPreparation;
+    lastScratchFolder = value->_folder.fileSystemRepresentation;
+    return value;
+}
+- (NSString *)databasePath {
+    return [_folder stringByAppendingPathComponent:@"copy.db"];
+}
+- (BOOL)readyForCopy {
+    return _readyForCopy;
+}
+- (BOOL)protectCopiedFiles {
+    return YES;
+}
+- (BOOL)removeAfterClose {
+    ++scratchRemovalAttempts;
+    if (refuseScratchRemoval)
+        return NO;
+    return [[NSFileManager defaultManager] removeItemAtPath:_folder error:nullptr];
+}
+@end
+
+#include "canonicalStartupSchemaFixture.h"
+
+struct StartupHost {
+    std::unique_ptr<jsi::Runtime> runtime = facebook::jsc::makeJSCRuntime();
+    std::shared_ptr<Executor> executor = std::make_shared<Executor>();
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
+    std::shared_ptr<CanonicalRuntimeHolder> holder;
+    explicit StartupHost(const fs::path &folder) {
+        holder = std::make_shared<CanonicalRuntimeHolder>(
+            *runtime, executor, alive, folder.string(), [] { return true; },
+            [](std::function<void()> enter) {
+                enter();
+                return true;
+            },
+            [] {});
+        OrotSetCanonicalStartupProtected(true);
+        OrotInstallOfficialCanonicalDatabaseFactory(*runtime, holder);
+        evaluate(*runtime, "var startup=null,error=null,done=false;");
+    }
+    ~StartupHost() {
+        holder->retire();
+        executor->drain(*runtime);
+        OrotSetCanonicalStartupProtected(false);
+    }
+    void js(const char *code) { evaluate(*runtime, code); }
+    jsi::Value property(const char *name) { return runtime->global().getProperty(*runtime, name); }
+    void open(bool first = false) {
+        js(first ? "__orotOpenPendingDatabase().then(v=>startup=v,e=>error=e)"
+                 : "__orotOpenReadyDatabase().then(v=>startup=v,e=>error=e)");
+    }
+    void drain() { executor->drain(*runtime); }
+    void close() {
+        js("startup.raw.closeOwnedPhysical().then(()=>done=true,e=>error=e);");
+        auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (!property("done").getBool() && std::chrono::steady_clock::now() < end) {
+            drain();
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        assert(property("done").getBool());
+    }
+};
+
+static void seed(const fs::path &path, const std::string &scenario) {
+    auto opened = openEncrypted(path.string(), OpenMode::CreateAuthorized, key);
+    assert(opened.usable());
+    sqlite3 *db = opened.handle;
+    sql(db, "CREATE TABLE seed(value INTEGER)");
+    sql(db, "INSERT INTO seed VALUES(256)");
+    if (scenario == "empty") {
+        sql(db, "DROP TABLE seed");
+        sql(db, "VACUUM");
+    } else if (scenario != "old-schema")
+        core(db);
+    if (scenario != "empty" && scenario != "missing-settings")
+        settings(db);
+    if (scenario.ends_with("-v21") || scenario.ends_with("-v22") || scenario.ends_with("-v23") ||
+        scenario.ends_with("-v24")) {
+        sql(db, "CREATE TABLE visit_preparations(id INTEGER)");
+        sql(db, "PRAGMA user_version=21");
+    }
+    if (scenario == "eligible-v22" || scenario.ends_with("-v23") || scenario.ends_with("-v24"))
+        for (auto table : {"meal_entries", "meal_photos", "meal_photo_exclusions", "custom_foods"})
+            sql(db, std::string("CREATE TABLE ") + table + "(id INTEGER)");
+    if (scenario.ends_with("-v22"))
+        sql(db, "PRAGMA user_version=22");
+    if (scenario.ends_with("-v23"))
+        sql(db, "PRAGMA user_version=23");
+    if (scenario.ends_with("-v24"))
+        sql(db, "PRAGMA user_version=24");
+    if (scenario.ends_with("closed-wal"))
+        sql(db, "PRAGMA journal_mode=WAL");
+    assert(orot::closePhysical(db) == SQLITE_OK);
+}

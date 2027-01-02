@@ -196,3 +196,43 @@ test('retiring only the Pattern offer during the existing call leaves the live c
   expect(p.f.generate).toHaveBeenCalledTimes(1);
   expect(p.readDetails).not.toHaveBeenCalled();
 });
+
+const compared = { status: 'answer', answer: 'compared', citations: [] };
+test.each([
+  ['before a model was asked', false, undefined],
+  ['after a model was asked', true, compared],
+] as const)(
+  'a comparison that loses its screen %s leaves the question answered once',
+  async (_when, asks, outcome) => {
+    let shown = true;
+    const f = fixture(
+      choice({ intent: `health-pattern:${planId}`, weeks: '4' }),
+    );
+    const beforeModelRequest = jest.fn(() => true);
+    const result = await proposeOwnedComposerFeature({
+      ...f.input,
+      question: comparison,
+      observer: {
+        ...f.input.observer,
+        beforeModelRequest,
+        healthPatternComposerTurn: {
+          weeks: 4,
+          planIds: [planId],
+          isCurrent: () => shown,
+          async select(_plan, _signal, _current, origin) {
+            if (asks) origin.observer.beforeModelRequest?.();
+            shown = false;
+            return asks
+              ? { status: 'answer', answer: 'compared', citations: [] }
+              : { status: 'failure', kind: 'cancelled' };
+          },
+        },
+      },
+    });
+    // Choosing the comparison was a request of its own.
+    beforeModelRequest.mockClear();
+    await expect(result?.runPattern?.()).resolves.toEqual(outcome);
+    // Undefined hands the question to the ordinary answer.
+    expect(beforeModelRequest).toHaveBeenCalledTimes(asks ? 1 : 0);
+  },
+);

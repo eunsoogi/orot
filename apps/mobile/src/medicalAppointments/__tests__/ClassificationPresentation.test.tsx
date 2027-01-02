@@ -170,9 +170,10 @@ test('ring and numeral move together under rapid updates; reset and Reduce Motio
     const number = Number(
       screen.getByTestId('classification-progress-number').props.children[0],
     );
-    const arc = screen.getByTestId('classification-progress-arc').props
-      .strokeDashoffset;
-    expect(arc ?? 0).toBeCloseTo(2 * Math.PI * 44 * (1 - number / 100));
+    const arc = screen.getByTestId('classification-progress-arc', {
+      includeHiddenElements: true,
+    }).props.decoration.fraction;
+    expect(arc).toBeCloseTo(number / 100);
     return number;
   };
   const view = await render(draw(0));

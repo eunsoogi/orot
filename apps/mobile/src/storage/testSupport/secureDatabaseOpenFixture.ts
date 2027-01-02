@@ -1,10 +1,10 @@
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
+jest.mock('../officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'synthetic-library',
   isSQLCipher: () => true,
   open: jest.fn(),
   openAppCanonicalDatabase: jest.fn(),
 }));
-jest.mock('react-native-keychain', () =>
+jest.mock('../deviceKeychain', () =>
   require('../../../test-support/keychainMock').readyDatabaseKeychainMock(),
 );
 jest.mock('../../backup/nativeBackupMigration', () => ({
@@ -45,19 +45,19 @@ export function secureDatabaseOpenFixture(failPostOpen = false) {
       typeof import('../../backup/nativeBackupMigration').getDatabaseFileState
     >;
     readKeychain: jest.MockedFunction<
-      typeof import('react-native-keychain').getGenericPassword
+      typeof import('../deviceKeychain').getGenericPassword
     >;
     writeKeychain: jest.MockedFunction<
-      typeof import('react-native-keychain').setGenericPassword
+      typeof import('../deviceKeychain').setGenericPassword
     >;
-    open: jest.MockedFunction<typeof import('@op-engineering/op-sqlite').open>;
+    open: jest.MockedFunction<typeof import('../officialDatabaseClient').open>;
     openNative: jest.MockedFunction<
-      typeof import('@op-engineering/op-sqlite').openAppCanonicalDatabase
+      typeof import('../officialDatabaseClient').openAppCanonicalDatabase
     >;
   };
   mockFailPostOpen = failPostOpen;
   const driver =
-    require('@op-engineering/op-sqlite') as typeof import('@op-engineering/op-sqlite');
+    require('../officialDatabaseClient') as typeof import('../officialDatabaseClient');
   result = {
     storage: require('../secureDatabase') as typeof import('../secureDatabase'),
     health:
@@ -67,12 +67,8 @@ export function secureDatabaseOpenFixture(failPostOpen = false) {
     fileState: jest.mocked(
       require('../../backup/nativeBackupMigration').getDatabaseFileState,
     ),
-    readKeychain: jest.mocked(
-      require('react-native-keychain').getGenericPassword,
-    ),
-    writeKeychain: jest.mocked(
-      require('react-native-keychain').setGenericPassword,
-    ),
+    readKeychain: jest.mocked(require('../deviceKeychain').getGenericPassword),
+    writeKeychain: jest.mocked(require('../deviceKeychain').setGenericPassword),
     open: jest.mocked(driver.open),
     openNative: jest.mocked(driver.openAppCanonicalDatabase),
   };

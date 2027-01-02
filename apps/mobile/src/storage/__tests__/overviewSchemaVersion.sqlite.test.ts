@@ -2,7 +2,7 @@ import { mockNativeModulePerTest } from '../../../test-support/installNativeModu
 import type { SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 /** A host SQLite handle with the native connection's receipt API. */
 

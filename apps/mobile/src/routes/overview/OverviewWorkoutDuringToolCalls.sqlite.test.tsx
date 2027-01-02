@@ -6,7 +6,7 @@ import { AppState } from 'react-native';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import OverviewRoute from '../OverviewRoute';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
-import { open } from '@op-engineering/op-sqlite';
+import { open } from '../../storage/officialDatabaseClient';
 import { createSecureOverviewReader } from '../../storage/secureOverviewReader';
 import { readonlyOpen } from './testSupport/overviewReadOnlySnapshotFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
@@ -19,7 +19,7 @@ import {
   isCurrentLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
 import { saveOverviewMetricSelection } from './metricSelection';
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../../storage/officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock('synthetic'),
 );
 // Another Conversation keeps calling local tools while At a Glance opens. The

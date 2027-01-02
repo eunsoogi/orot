@@ -1,9 +1,9 @@
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: '',
+jest.mock('../../src/storage/officialDatabaseClient', () => ({
+  databaseLibraryPath: () => '',
   isSQLCipher: () => true,
   open: jest.fn(),
 }));
-import { open } from '@op-engineering/op-sqlite';
+import { open } from '../../src/storage/officialDatabaseClient';
 import { openSqliteTestDatabase } from '../../../../packages/storage/__tests__/sqliteTestDatabase';
 import * as readerModule from '../../src/healthEvidence/healthContext/reader';
 import { runHealthContextTestOperation } from '../healthContextTestOperation';
@@ -20,7 +20,7 @@ test.each(['normal', 'no-reuse', 'mutable-cache', 'ignored-deletion'] as const)(
         sql === 'PRAGMA cipher_version'
           ? Promise.resolve({ rows: [{ cipher_version: 'synthetic-adapter' }] })
           : f.database.execute(sql, params),
-      delete: closed,
+      deleteSynthetic: closed,
     });
     const actualFactory = readerModule.createHealthContextReader;
     const factory = jest

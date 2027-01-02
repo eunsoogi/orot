@@ -6,7 +6,7 @@ import {
 } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Button, Text } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import {
   NavigationPrimaryActionContext,
   useNavigationPrimaryActionHost,
@@ -25,11 +25,11 @@ async function renderDocument(
   onBack = jest.fn(),
 ) {
   await render(
-    <SafeAreaInsetsContext.Provider value={noInsets}>
-      <NavigationGeometryProvider>
+    <NavigationGeometryProvider>
+      <MeasuredInsetsFixture value={noInsets}>
         <MedicalDocumentSourceView document={document} onBack={onBack} />
-      </NavigationGeometryProvider>
-    </SafeAreaInsetsContext.Provider>,
+      </MeasuredInsetsFixture>
+    </NavigationGeometryProvider>,
   );
   return onBack;
 }

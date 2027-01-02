@@ -1,7 +1,7 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/deviceKeychain';
 import '../../../../test-support/mocks/viewAnswerDatabase';
-import { open } from '@op-engineering/op-sqlite';
+import { open } from '../../../storage/officialDatabaseClient';
 import { gate } from '../../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
 import { suspendScreenReads } from '../../../storage/committedScreenRead';
 import * as secureDatabase from '../../../storage/secureDatabase';

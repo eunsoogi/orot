@@ -2,7 +2,7 @@ import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealSessionDate';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import type { NavigationContainerRefWithCurrent } from '@react-navigation/native';
+import type { NavigationContainerRefWithCurrent } from '@react-navigation/core';
 import { AccessibilityInfo } from 'react-native';
 import {
   createNativeRemovalView,

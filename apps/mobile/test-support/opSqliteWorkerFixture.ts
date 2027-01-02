@@ -1,12 +1,8 @@
-import type { SqlDatabase, SqlResult, SqlValue } from '@orot/storage';
-import { transpileHostModule } from './nativeTypeScript';
+import { beginNodeFixtureOwnedTransaction } from './nodeFixtureOwnedTransaction';
+import type { SqlResult, SqlValue } from '@orot/storage';
+import { officialDatabaseFacade } from '../src/storage/officialDatabaseFacade';
 import { opSqliteWorkerSource } from './opSqliteWorkerSource';
-declare const __dirname: string;
 const { Worker } = require('node:worker_threads');
-const fs = require('node:fs');
-const path = require('node:path');
-const { setImmediate: nextTurn } = require('node:timers');
-const { runInNewContext } = require('node:vm');
 export interface WorkerTrace {
   id: number;
   kind: 'aggregate' | 'statement' | 'transaction';
@@ -15,7 +11,7 @@ export interface WorkerTrace {
   failed?: boolean;
 }
 
-/** Actual installed op-sqlite enhancement with a Node Worker per connection.
+/** Actual shipping app-owned transaction facade with a Node Worker per connection.
  * Sync transaction ACK blocks the JS caller like native executeSync; this is
  * scheduling/visibility evidence, not SQLCipher or Hermes performance evidence. */
 export function openOpSqliteWorker(file: string, readOnly: boolean) {
@@ -82,40 +78,37 @@ export function openOpSqliteWorker(file: string, readOnly: boolean) {
     },
     flushPendingReactiveQueries: async () => undefined,
   };
-  const source = fs.readFileSync(
-    path.join(
-      __dirname,
-      '../node_modules/@op-engineering/op-sqlite/src/functions.ts',
-    ),
-    'utf8',
-  );
-  const exports: {
-    open?: (options: { name: string; readOnly: boolean }) => SqlDatabase;
-  } = {};
-  runInNewContext(transpileHostModule(source), {
-    exports,
-    require: (name: string) => {
-      if (name === 'react-native')
-        return { NativeModules: {}, Platform: { OS: 'ios' } };
-      throw new Error(`Unexpected module: ${name}`);
+  async function close() {
+    closed = true;
+    const id = ++nextId;
+    await new Promise<void>((resolve, reject) => {
+      pending.set(id, { resolve: () => resolve(), reject });
+      worker.postMessage({ id, close: true });
+    });
+    return exited;
+  }
+  const database = officialDatabaseFacade({
+    execute: native.execute,
+    executeSync: native.executeSync,
+    beginOwnedTransaction: () => beginNodeFixtureOwnedTransaction(native),
+    selectOwnedTransactions() {
+      if (closed) throw new Error('Connection is closed.');
     },
-    global: { __OPSQLiteProxy: { open: () => native } },
-    setImmediate: nextTurn,
+    async closeOwnedPhysical() {
+      await close();
+    },
+    interrupt() {
+      throw new Error(
+        'This Node fixture has no native interruption transport.',
+      );
+    },
   });
   return {
-    database: exports.open!({ name: file, readOnly }),
+    database,
     events,
     observe(callback?: (event: WorkerTrace) => void) {
       onTrace = callback;
     },
-    async close() {
-      closed = true;
-      const id = ++nextId;
-      await new Promise<void>((resolve, reject) => {
-        pending.set(id, { resolve: () => resolve(), reject });
-        worker.postMessage({ id, close: true });
-      });
-      return exited;
-    },
+    close,
   };
 }

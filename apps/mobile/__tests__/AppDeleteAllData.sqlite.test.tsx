@@ -39,7 +39,7 @@ jest.mock('../src/storage/secureDatabase', () => ({
     database === mockDatabase,
   openLocalStorage: async () => mockRepository,
 }));
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../src/storage/officialDatabaseClient', () =>
   require('../test-support/opSqliteMock').opSqliteMock('synthetic-library'),
 );
 jest.mock('../src/routes/recentSourceStorage', () => ({

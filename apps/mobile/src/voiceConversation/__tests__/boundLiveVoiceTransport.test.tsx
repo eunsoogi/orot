@@ -15,9 +15,8 @@ import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFi
 import { mockNative } from '../testSupport/realtimeNativeEventsFixture';
 import { voiceConversationCapability } from '../voiceConversationCapability';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
+  require('../../../test-support/safeAreaMock').safeAreaMock(),
 );
 jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: { load: jest.fn(), subscribe: () => () => {} },

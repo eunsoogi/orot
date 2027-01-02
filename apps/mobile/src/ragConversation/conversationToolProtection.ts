@@ -1,15 +1,20 @@
 import { conversationExecutionNative } from './conversationExecutionNative';
-import { bindLocalEncounterProtection } from '../encounterReview/localEncounterProtection';
+import {
+  bindLocalEncounterProtection,
+  bindSentRequestProtection,
+} from '../encounterReview/localEncounterProtection';
 import type { CaptureOverviewDailyReportProtection } from '../conversationTools/overviewDailyReportView';
 
-/** Bind the generation once per tool read; neither a new generation nor a
- * returned foreground phase can repair a previously rejected witness. */
+/** Bind the generation once per tool read; a new generation cannot repair a
+ * previously rejected witness. The answer being written may read it on any screen. */
 export const captureOverviewDailyReportProtection: CaptureOverviewDailyReportProtection =
   () => {
-    const native = bindLocalEncounterProtection(conversationExecutionNative());
+    const native = bindLocalEncounterProtection(
+      conversationExecutionNative(),
+      bindSentRequestProtection,
+    );
     if (!native) return null;
     return {
-      isActive: () => native.currentPhase?.() === 'active',
       protectedDataAvailable: async () =>
         (await native.protectedDataAvailable()) === true,
     };

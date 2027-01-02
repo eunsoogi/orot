@@ -28,8 +28,8 @@ import {
 import { fileTurnText } from '../testSupport/selectedFileTurnFixture';
 import { fileTurnModels } from '../testSupport/selectedFileTurnModels';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
+jest.mock('@react-navigation/core', () => ({
+  ...jest.requireActual('@react-navigation/core'),
   useIsFocused: () => true,
 }));
 jest.mock('../../../navigation', () => ({

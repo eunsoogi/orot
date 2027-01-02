@@ -14,7 +14,7 @@ import { useNavigationRouteRefresh } from '../navigationRouteRefresh';
 import { createNavigationController } from '../navigationController';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').edgeSafeAreaMock(34),
 );
 

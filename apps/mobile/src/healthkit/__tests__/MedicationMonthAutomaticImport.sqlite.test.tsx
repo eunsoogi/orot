@@ -18,7 +18,7 @@ import {
   medicationDefinition,
 } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../../storage/officialDatabaseClient', () => ({}));
 
 test('the mounted medication card follows only committed automatic dose or definition changes', async () => {
   const store = await openConversationToolLoadStore();

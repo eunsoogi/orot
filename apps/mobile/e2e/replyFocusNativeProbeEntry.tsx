@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppRegistry, AppState, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import { AppButton } from '../src/layout/AppButton';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
@@ -64,8 +67,8 @@ function Probe() {
     };
   }, []);
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+    <MeasuredLocalLayout>
+      <MeasuredSurfaceContent style={styles.root} edges={['top', 'bottom']}>
         <View style={styles.controls}>
           <AppButton
             title="Focus saved reply"
@@ -124,8 +127,8 @@ function Probe() {
             )
           }
         </NavigationRouteAdapter>
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }
 

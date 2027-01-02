@@ -1,7 +1,7 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import type { syntheticKeychain } from '../../../test-support/keychainMock';
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { open, type DB } from '../officialDatabaseClient';
 import {
   createManualHistoryRepository,
   createRecordRepository,
@@ -42,15 +42,15 @@ jest.mock('../../routes/recentSourceStorage', () => ({
     isCurrentLocalAgentMemoryDatabase: () => mockOwner.current,
   }),
 }));
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
 );
-jest.mock('react-native-keychain', () => {
+jest.mock('../deviceKeychain', () => {
   const keychain = require('../../../test-support/keychainMock');
   const { items, module } = keychain.syntheticKeychain();
   return { ...module, items };
 });
-const { items } = jest.requireMock('react-native-keychain') as Pick<
+const { items } = jest.requireMock('../deviceKeychain') as Pick<
   ReturnType<typeof syntheticKeychain>,
   'items'
 >;
@@ -192,7 +192,7 @@ test('a read whose database was replaced stores nothing', async () => {
 test('the chart is delivered unchanged while the Keychain does not answer', async () => {
   await add['At a Glance chart']();
   jest
-    .mocked(jest.requireMock('react-native-keychain').getGenericPassword)
+    .mocked(jest.requireMock('../deviceKeychain').getGenericPassword)
     .mockRejectedValueOnce(new Error('locked'));
   await reads['At a Glance chart']('ordinary');
   expect(await stored()).toEqual([]);

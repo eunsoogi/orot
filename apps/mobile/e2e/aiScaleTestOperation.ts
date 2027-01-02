@@ -1,4 +1,8 @@
-import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
+import {
+  databaseLibraryPath,
+  isSQLCipher,
+  open,
+} from '../src/storage/officialDatabaseClient';
 import { runMigrations } from '@orot/storage';
 import { seedAiScale } from './aiScaleSeed';
 import { measureAiScale, measuredScaleDatabase } from './aiScaleMeasurements';
@@ -17,7 +21,7 @@ export async function runAiScaleTestOperation(identifier: unknown) {
   globalThis.crypto.getRandomValues(random);
   const database = open({
     name: identifier + '.db',
-    location: IOS_LIBRARY_PATH,
+    location: databaseLibraryPath(),
     encryptionKey: Array.from(random, byte =>
       byte.toString(16).padStart(2, '0'),
     ).join(''),
@@ -62,6 +66,6 @@ export async function runAiScaleTestOperation(identifier: unknown) {
       scales,
     };
   } finally {
-    database.delete();
+    await database.deleteSynthetic!();
   }
 }

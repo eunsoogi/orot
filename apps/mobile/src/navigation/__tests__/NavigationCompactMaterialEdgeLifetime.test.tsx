@@ -9,7 +9,7 @@ import {
 import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0, true),
 );
 

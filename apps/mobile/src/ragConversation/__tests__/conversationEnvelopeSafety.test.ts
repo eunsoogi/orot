@@ -26,13 +26,17 @@ test('rejects citations on an independent conversation without correction', asyn
   expect(f.generate).toHaveBeenCalledTimes(1);
 });
 
-async function expectNoCommittedAnswer(outcome: RagConversationOutcome) {
+async function expectNoCommittedAnswer(
+  outcome: RagConversationOutcome,
+  returned = '기록을 알려 주세요',
+) {
   const sessions = createConversationSessions();
   const id = sessions.getSnapshot().activeId;
   sessions.setDraft(id, '기록을 알려 주세요');
   await sessions.send(id, async () => outcome);
   const session = sessions.getSnapshot().sessions.find(item => item.id === id)!;
-  expect(session.draft).toBe('기록을 알려 주세요');
+  expect(session.draft).toBe(returned);
+  expect(session.messages[0]?.content).toBe('기록을 알려 주세요');
   expect(
     session.messages.filter(
       item => item.role === 'assistant' && !item.incomplete,
@@ -89,7 +93,8 @@ test('does not correct after cancellation', async () => {
     status: 'failure',
     kind: 'cancelled',
   });
-  await expectNoCommittedAnswer(cancelledOutcome);
+  // Nobody pressed Stop here, so the question stays only in the conversation.
+  await expectNoCommittedAnswer(cancelledOutcome, '');
   expect(cancelled.generate).toHaveBeenCalledTimes(1);
 });
 

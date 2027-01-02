@@ -4,7 +4,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { hashCurrentInputs } from './ios-cache-inputs.mjs';
 import { IOS_COMPILE_WORKFLOW, loadCompileInputs } from './ios-compile-inputs.mjs';
 
-export const COMPILE_CACHE_SCHEMA_VERSION = 1;
+export const COMPILE_CACHE_SCHEMA_VERSION = 2;
 export const DEFAULT_COMPILE_CACHE_MODE = 'xcode-cas';
 
 const DISABLED_VALUES = new Set(['off', 'false', '0', 'disabled', 'none', 'clean']);
@@ -20,11 +20,12 @@ const BASE_DEPENDENCY_PATHS = [
   'pnpm-workspace.yaml',
   'apps/mobile/package.json',
   'apps/mobile/app.json',
-  'apps/mobile/ios/Podfile',
-  'apps/mobile/ios/Podfile.lock',
+  'apps/mobile/ios/OrotMobile.xcworkspace/xcshareddata/swiftpm/Package.resolved',
+  'apps/mobile/ios/OrotMobile.xcodeproj/.spm-injected.json',
+  'apps/mobile/ios/ReactNativeSPM',
+  'scripts/ci/react-native-autolinking.mjs',
   'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj',
   'vendor/patches',
-  'vendor/onnxruntime-swift-package-manager',
 ];
 
 const FLAG_AND_SCRIPT_PATHS = [
@@ -47,17 +48,22 @@ export function resolveCompileCachePolicy(rawValue = '', defaultMode = DEFAULT_C
   return { enabled: false, mode: 'off', reason: 'unknown-cache-mode' };
 }
 
-/** Hash Pods Manifest.lock and generated Codegen outputs so generated-input drift invalidates the cache. */
+/** Hash official generated SwiftPM and Codegen inputs so drift invalidates the cache. */
 export function hashGeneratedInputs(repositoryRoot) {
   const root = resolve(repositoryRoot);
   const hash = createHash('sha256');
-  const manifestLock = join(root, 'apps/mobile/ios/Pods/Manifest.lock');
-  if (existsSync(manifestLock) && lstatSync(manifestLock).isFile()) {
-    hash.update('Pods/Manifest.lock\0');
-    hash.update(readFileSync(manifestLock));
+  for (const input of [
+    'build/generated/autolinking/autolinking.json',
+    'build/generated/autolinking/Package.swift',
+    'build/xcframeworks/Package.swift',
+    'build/xcframeworks/.artifact-stamp',
+    'build/xcframeworks/flavored-frameworks.json',
+  ]) {
+    const file = join(root, 'apps/mobile/ios', input);
+    hash.update(input + '\0');
+    if (existsSync(file) && lstatSync(file).isFile()) hash.update(readFileSync(file));
+    else hash.update('absent');
     hash.update('\0');
-  } else {
-    hash.update('Pods/Manifest.lock:absent\0');
   }
   const codegenDir = join(root, 'apps/mobile/ios/build/generated/ios');
   if (existsSync(codegenDir) && lstatSync(codegenDir).isDirectory()) {

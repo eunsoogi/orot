@@ -2,7 +2,7 @@ import { bindOverviewPointCommitOwner } from '../../routes/overview/overviewPoin
 import { agentMemoryDatabaseFacade } from '../agentMemoryDatabaseFacade';
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { open, type DB } from '../officialDatabaseClient';
 import { createRecordRepository } from '@orot/storage';
 import { AppState, DeviceEventEmitter } from 'react-native';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';

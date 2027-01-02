@@ -1,4 +1,4 @@
-import { open } from '@op-engineering/op-sqlite';
+import { open } from '../../../storage/officialDatabaseClient';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ToolCall } from '@orot/model-runtime';
 import { createAppointmentRepository, type SqlDatabase } from '@orot/storage';

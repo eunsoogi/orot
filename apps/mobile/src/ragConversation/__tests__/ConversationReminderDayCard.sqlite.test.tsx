@@ -24,7 +24,7 @@ import {
   selectModel,
 } from '../testSupport/joinedScreenFixture';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').emptyWritableKeychainMock(),
 );
 

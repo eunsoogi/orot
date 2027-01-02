@@ -15,7 +15,7 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import {
   chooseSystemOption,
@@ -37,7 +37,7 @@ import {
 } from '../testSupport/mealMenuRecognitionTestSupport';
 
 jest.mock(
-  'react-native-keychain',
+  '../../storage/deviceKeychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );

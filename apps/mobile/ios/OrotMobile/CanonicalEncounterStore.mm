@@ -1,14 +1,8 @@
 #import "CanonicalEncounterStore.h"
 #import "ConversationMaterialQuery.h"
 #import <React/RCTBridgeModule.h>
-#ifndef OP_SQLITE_USE_SQLCIPHER
-#define OP_SQLITE_USE_SQLCIPHER 1
-#endif
-// This connection runs on the bundled SQLCipher, whose 64-bit change count
-// also exists when the app's deployment target predates the system declaration.
-#include "../../node_modules/@op-engineering/op-sqlite/cpp/sqlcipher/sqlite3.h"
-#include "../../node_modules/@op-engineering/op-sqlite/cpp/OrotCanonicalLocalOpen.hpp"
-#include "../../node_modules/@op-engineering/op-sqlite/ios/OrotLocalRuntimeHolder+OPSQLite.h"
+#include <SQLCipher/sqlite3.h>
+#import "CanonicalStorage/OfficialCanonicalModule.h"
 #include "SavedMemoryShareRead.h"
 
 namespace {
@@ -99,16 +93,17 @@ bool ownsStoredPhotoReply(sqlite3 *db, NSString *reply, NSString *session, NSInt
 } // namespace
 
 @implementation OrotCanonicalEncounterStore {
-    std::shared_ptr<const opsqlite::CanonicalLocalOwnership> _owner;
+    std::shared_ptr<const orot::storage::CanonicalLocalOwnership> _owner;
 }
 
 - (nullable instancetype)initWithModuleRegistry:(id)registry {
     if (!(self = [super init]) || ![registry isKindOfClass:RCTModuleRegistry.class])
         return nil;
-    id module = [(RCTModuleRegistry *)registry moduleForName:"OPSQLite" lazilyLoadIfNecessary:NO];
-    if (![module isKindOfClass:OPSQLite.class])
+    id module = [(RCTModuleRegistry *)registry moduleForName:"OrotOfficialStorage"
+                                       lazilyLoadIfNecessary:NO];
+    if (![module isKindOfClass:OrotOfficialStorage.class])
         return nil;
-    const auto holder = [(OPSQLite *)module orotInstalledRuntimeHolder];
+    const auto holder = [(OrotOfficialStorage *)module orotInstalledRuntimeHolder];
     _owner = holder ? holder->canonicalOwner() : nullptr;
     return self.isOpen ? self : nil;
 }

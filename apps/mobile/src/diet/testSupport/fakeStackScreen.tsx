@@ -1,4 +1,4 @@
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import { useEffect, useState, type ContextType, type ReactNode } from 'react';
 
 type Navigation = NonNullable<ContextType<typeof NavigationContext>>;

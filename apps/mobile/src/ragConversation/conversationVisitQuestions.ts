@@ -7,6 +7,8 @@ import type { InlineVisitReview } from '../nextVisitQuestions/inlineVisitReview'
  * Conversation rendering, source access or provider permissions. */
 export type OverviewVisitQuestionAdmission = Readonly<{
   status(): 'pending' | 'verified' | 'rejected' | 'retired';
+  /** A card opened again during the check learns its end here. */
+  subscribe(listener: () => void): () => void;
 }>;
 
 /** In-memory review is owned by one answer. */

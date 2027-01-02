@@ -172,7 +172,7 @@ final class HermesDomainIntegrationTests: OrotFailFastTestCase {
     /// Requires actual step-entry, SQLITE_INTERRUPT and an empty native handle set at owner close.
     func testNativePeriodCacheInterruptsAndInvalidatesActualOwner() async throws {
         let result = try await operation("health-context-persistence", parameters: ["mode": "native-owner-lifecycle"])
-        for key in ["synthetic", "encrypted", "cacheReuseObserved", "activeInterruptObserved", "ownerInvalidationObserved", "noStatementsAtClose", "recoveredAfterInterrupt", "reopenedAfterInvalidation"] {
+        for key in ["synthetic", "encrypted", "stockStatementsFinalized", "activeInterruptObserved", "ownerInvalidationObserved", "noStatementsAtClose", "recoveredAfterInterrupt", "reopenedAfterInvalidation"] {
             XCTAssertEqual(result[key] as? Bool, true, key)
         }
     }

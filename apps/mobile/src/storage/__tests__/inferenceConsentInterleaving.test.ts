@@ -10,7 +10,7 @@ function gate() {
   return { promise, resolve };
 }
 
-/** Production op-sqlite queues transaction(), while raw execute can join the currently open transaction. */
+/** Production the native owner queues transaction(), while raw execute can join the currently open transaction. */
 function connection() {
   const sqlite = openSqliteTestDatabase(':memory:');
   let active: SqlExecutor | undefined;

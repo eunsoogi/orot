@@ -134,7 +134,7 @@ async function main() {
   for (const [name, spec] of Object.entries(selection.tools)) {
     await ensureAsset(name, spec, process.env);
   }
-  // Podfile and Gemfile remain iOS quality surfaces and use their own locked Ruby toolchain.
+  // Gemfile remains a quality surface and use their own locked Ruby toolchain.
   const env = {
     ...process.env,
     BUNDLE_GEMFILE: join(root, 'scripts/quality/Gemfile'),

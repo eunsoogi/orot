@@ -1,9 +1,9 @@
 import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import type { ContextType } from 'react';
 import { AppState, Dimensions, StyleSheet } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { defaultMeasuredFixtureMetrics } from '../../../test-support/measuredLayoutFixture';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { NavigationActionBar } from '../NavigationActionBar';
 import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
@@ -169,34 +169,34 @@ test.each(cases)(
     const button = () => screen.getByTestId('navigation-page-action-surface');
     try {
       await render(
-        <SafeAreaProvider>
-          <NavigationContext.Provider value={nav}>
-            <NavigationGeometryProvider>
-              <DockedKeyboardContext.Provider
-                value={{ visible: true, height: 324 }}
+        <NavigationContext.Provider value={nav}>
+          <NavigationGeometryProvider
+            initialLocalMetrics={defaultMeasuredFixtureMetrics}
+          >
+            <DockedKeyboardContext.Provider
+              value={{ visible: true, height: 324 }}
+            >
+              <NavigationViewport
+                childHandlesSafeArea
+                actionBar={
+                  <NavigationActionBar
+                    controller={controller}
+                    routeKey={routeKey}
+                    rootTabs={{ activeTab: 'diet', onSelect: jest.fn() }}
+                    primaryAction={{
+                      accessibilityLabel: 'Synthetic action',
+                      label: 'Synthetic action',
+                      testID: 'chart-panel-action',
+                      onPress: press,
+                    }}
+                  />
+                }
               >
-                <NavigationViewport
-                  childHandlesSafeArea
-                  actionBar={
-                    <NavigationActionBar
-                      controller={controller}
-                      routeKey={routeKey}
-                      rootTabs={{ activeTab: 'diet', onSelect: jest.fn() }}
-                      primaryAction={{
-                        accessibilityLabel: 'Synthetic action',
-                        label: 'Synthetic action',
-                        testID: 'chart-panel-action',
-                        onPress: press,
-                      }}
-                    />
-                  }
-                >
-                  <PaintedChart />
-                </NavigationViewport>
-              </DockedKeyboardContext.Provider>
-            </NavigationGeometryProvider>
-          </NavigationContext.Provider>
-        </SafeAreaProvider>,
+                <PaintedChart />
+              </NavigationViewport>
+            </DockedKeyboardContext.Provider>
+          </NavigationGeometryProvider>
+        </NavigationContext.Provider>,
       );
       const sensor = screen.getByTestId(
         'navigation-window-geometry-sensor',

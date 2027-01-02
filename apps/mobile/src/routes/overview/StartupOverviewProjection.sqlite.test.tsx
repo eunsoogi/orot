@@ -11,7 +11,7 @@ import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 import { createStartupOverviewHandoff } from './startupOverviewHandoff';
 import { useOverviewDisplayState } from './useOverviewDisplayState';
 import { createRecordRepository } from '@orot/storage';
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { open, type DB } from '../../storage/officialDatabaseClient';
 import { AppState, DeviceEventEmitter } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -25,7 +25,7 @@ import {
   seed,
 } from './testSupport/overviewReadOnlySnapshotFixture';
 
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../../storage/officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
 );
 

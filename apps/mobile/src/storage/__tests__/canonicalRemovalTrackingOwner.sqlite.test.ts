@@ -1,4 +1,4 @@
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../officialDatabaseClient';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
 import { freshSecureDatabaseOpenFixture } from '../testSupport/secureDatabaseOpenFixture';
@@ -76,7 +76,7 @@ test.each([
   },
 );
 
-test('the generic protected repository drains committed removals only after adoption', async () => {
+test('the native protected repository drains committed removals only after adoption', async () => {
   const { storage, open, openNative } = freshSecureDatabaseOpenFixture();
   const sql = openSqliteTestDatabase(':memory:');
   const notices: (string[] | undefined)[] = [];
@@ -92,8 +92,9 @@ test('the generic protected repository drains committed removals only after adop
     await sql.database.transaction(operation);
     observe('committed');
   };
-  openNative.mockResolvedValue(undefined);
-  open.mockReturnValue({
+  let closed = false;
+  const publish = jest.fn(() => !closed);
+  const connection = {
     ...sql.database,
     async execute(
       query: string,
@@ -108,22 +109,34 @@ test('the generic protected repository drains committed removals only after adop
         )
       ) {
         drainingBeforeAdoption = true;
+        expect(publish).not.toHaveBeenCalled();
         await mockLog.drainVisitQuestionRemovals();
         expect(removalReads).toBe(0);
       }
       return sql.database.execute(query, params);
     },
     selectOwnedTransactions: jest.fn(),
-    closeOwnedPhysical: jest.fn(async () => sql.close()),
+    closeOwnedPhysical: jest.fn(async () => {
+      if (!closed) sql.close();
+      closed = true;
+    }),
     transactionWithSettlement,
-  } as unknown as DB);
+  } as unknown as DB;
+  openNative.mockResolvedValue({
+    connection,
+    isCurrent: () => !closed,
+    publish,
+    releaseAfterClose: () => closed,
+  });
   try {
     const repository = await storage.openLocalStorage();
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+    expect(openNative).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledTimes(1);
     expect(drainingBeforeAdoption).toBe(true);
     expect(storage.isCurrentLocalRecordRepository(repository)).toBe(true);
 
-    const id = 'synthetic-generic-owner-question';
+    const id = 'synthetic-native-owner-question';
     await repository.put('visit_question', oldQuestion(id) as never);
     await repository.delete('visit_question', id);
     await mockLog.drainVisitQuestionRemovals();
@@ -131,7 +144,7 @@ test('the generic protected repository drains committed removals only after adop
     expect(notices).toEqual([[id]]);
   } finally {
     stop();
-    sql.close();
+    if (!closed) sql.close();
   }
 });
 

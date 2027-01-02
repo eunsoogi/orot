@@ -2,8 +2,8 @@ import './mocks/safeArea';
 import type { fixture } from '../src/storage/testSupport/overviewRefocusSqliteFixture';
 
 let mockReader: Awaited<ReturnType<typeof fixture>>['read'];
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
+jest.mock('../src/storage/officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'synthetic-library',
   isSQLCipher: () => true,
   open: jest.fn(),
 }));

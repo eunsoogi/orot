@@ -13,11 +13,11 @@ export function defaultDependencies(
       const [files, secure, sqlite] = await Promise.all([
         import('../backup/nativeBackupMigration'),
         import('../storage/secureDatabase'),
-        import('@op-engineering/op-sqlite'),
+        import('../storage/officialDatabaseClient'),
       ]);
       return files.getDatabaseFileState(
         secure.DATABASE_NAME,
-        sqlite.IOS_LIBRARY_PATH,
+        sqlite.databaseLibraryPath(),
       );
     },
     initializationState: async () =>

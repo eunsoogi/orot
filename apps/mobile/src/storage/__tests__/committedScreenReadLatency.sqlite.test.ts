@@ -12,14 +12,14 @@ import {
 } from '../testSupport/screenReadWorkload';
 import { readDuringHeldWorkoutPage } from '../testSupport/screenReadHeldPage';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 const { loadavg } = require('node:os') as { loadavg(): number[] };
 
 declare const console: { log(...values: unknown[]): void };
 declare const process: { env: Record<string, string | undefined> };
 const rounds = Number(process.env.OROT_4065_ROUNDS ?? 3);
 const holdMs = Number(process.env.OROT_4065_HOLD_MS ?? 200);
-// Writer and reader each on their own thread, like op-sqlite's native thread
+// Writer and reader each on their own thread, like the native owner's native thread
 // per connection, so neither one's SQL takes the other's CPU time.
 const threaded = process.env.OROT_4065_THREADED !== '0';
 const report = (value: unknown) => {

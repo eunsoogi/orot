@@ -45,8 +45,7 @@ const coverage = {
   status: 'unknown',
   limitationCodes: ['document_inventory_unavailable'],
 };
-const failure =
-  '[op-sqlite] SQLite error code: 5, description: database is locked';
+const failure = 'SQLite error code: 5, description: database is locked';
 function isInventory(query: string) {
   return (
     query.includes('FROM source_records r') &&

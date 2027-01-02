@@ -1,11 +1,7 @@
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/typedDeviceKeychain';
 import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
-import {
-  getGenericPassword,
-  setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+import { getGenericPassword, setGenericPassword } from '../deviceKeychain';
 import { createManualHistoryRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -72,7 +68,7 @@ test.each([
     } else {
       read.mockResolvedValue({
         service,
-        storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+        storage: 'keychain' as const,
         username:
           kind === 'wrong-account' ? 'synthetic-mismatched-account' : account,
         password:
@@ -113,7 +109,7 @@ test('requires the dedicated device-only owner besides the restored SQLite recei
   read.mockImplementation(async () => device.value);
   write.mockImplementation(async (username, password) => {
     // The mocked native return's storage enum is irrelevant to the owner.
-    const result = { service, storage: STORAGE_TYPE.AES_GCM_NO_AUTH };
+    const result = { service, storage: 'keychain' as const };
     device.value = { username, password, ...result };
     return result;
   });
@@ -187,7 +183,7 @@ test('a restored receipt cannot create notes until resetting and explicitly enab
   };
   read.mockImplementation(async () => device.value);
   write.mockImplementation(async (username, password) => {
-    const result = { service, storage: STORAGE_TYPE.AES_GCM_NO_AUTH };
+    const result = { service, storage: 'keychain' as const };
     device.value = { username, password, ...result };
     return result;
   });

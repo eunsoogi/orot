@@ -23,8 +23,8 @@ test('an unconfirmed canonical closure is attributed by the settings load diagno
 
   try {
     jest.isolateModules(() => {
-      jest.doMock('@op-engineering/op-sqlite', () => ({
-        IOS_LIBRARY_PATH: 'synthetic-library',
+      jest.doMock('../../storage/officialDatabaseClient', () => ({
+        databaseLibraryPath: () => 'synthetic-library',
         isSQLCipher: () => true,
         open: jest.fn(),
         openAppCanonicalDatabase: jest.fn(async () => {
@@ -37,7 +37,7 @@ test('an unconfirmed canonical closure is attributed by the settings load diagno
           };
         }),
       }));
-      jest.doMock('react-native-keychain', () => ({
+      jest.doMock('../../storage/deviceKeychain', () => ({
         ACCESSIBLE: { WHEN_UNLOCKED: 'u', WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'd' },
         getGenericPassword: jest.fn(async ({ service }: { service: string }) =>
           service.includes('initialization')

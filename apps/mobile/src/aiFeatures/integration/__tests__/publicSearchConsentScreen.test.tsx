@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Button } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MeasuredFixtureProvider } from '../../../../test-support/measuredLayoutFixture';
 import { useInferenceConsent } from '../../../agent/execution/useInferenceConsent';
 import { createPublicWebEvidence } from '../publicWebEvidence';
 import { conversationConsentScope } from '../conversationBackgroundProvider';
@@ -89,14 +89,14 @@ test.each(['missing', 'approved', 'wrong-recipient', 'revoked'] as const)(
       );
     }
     const view = await render(
-      <SafeAreaProvider
+      <MeasuredFixtureProvider
         initialMetrics={{
           frame: { x: 0, y: 0, width: 430, height: 800 },
           insets: { top: 0, right: 0, bottom: 24, left: 0 },
         }}
       >
         <Harness />
-      </SafeAreaProvider>,
+      </MeasuredFixtureProvider>,
     );
     if (state === 'revoked') live = false;
     await fireEvent.press(view.getByTestId('search'));

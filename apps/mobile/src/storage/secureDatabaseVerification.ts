@@ -1,5 +1,5 @@
-import { open } from '@op-engineering/op-sqlite';
-import type { DB } from '@op-engineering/op-sqlite';
+import { open } from './officialDatabaseClient';
+import type { DB } from './officialDatabaseClient';
 
 /** Probe the already-known database read-only; never create or rotate a key. */
 export async function verifyDatabaseRejectsWrongKey(

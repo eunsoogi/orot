@@ -1,6 +1,6 @@
-#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
 
-/// Calls `mounted` on the main thread each time React has placed views on the screen, until the
-/// returned object is released. `factory` is the app's RCTReactNativeFactory after it started.
+// The one startup window owns this token. Only a mounted Fabric marker in that window
+// can signal pending updates; releasing the token ends delivery without touching React.
 FOUNDATION_EXPORT NSObject *_Nullable OrotObserveColdOverviewMounts(
-    NSObject *_Nonnull factory, dispatch_block_t _Nonnull mounted);
+    UIWindow *_Nonnull window, dispatch_block_t _Nonnull mounted);

@@ -11,7 +11,7 @@ import {
   unsentMessageScreen,
 } from '../testSupport/unsentMessageScreen';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').emptyWritableKeychainMock(),
 );
 

@@ -13,7 +13,11 @@ const byOwner = new WeakMap<
 >();
 function createAcceptedPhotoPresentation() {
   let entry: Entry | null = null;
-  let unleased: AbortController | null = null;
+  let unleased: Readonly<{
+    token: AbortController;
+    sessionId: number;
+    photo?: DirectPhotoPresentation;
+  }> | null = null;
   let interruption: number | null = null;
   const listeners = new Set<() => void>();
   const notify = () => {
@@ -36,15 +40,35 @@ function createAcceptedPhotoPresentation() {
       interruption = sessionId;
       notify();
     },
-    // Remember only the exact started unleased request identity, so that a data
-    // clear can end it. It never owns a sending row or pixels outside its scene.
-    observeUnleased(token: AbortController) {
-      unleased = token;
-      return () => {
-        if (unleased === token) unleased = null;
+    // Record the active unleased request identity and pending preview while
+    // running, so a route return can redraw progress without background authority.
+    observeUnleased(
+      token: AbortController,
+      sessionId: number,
+      photo?: DirectPhotoPresentation,
+    ) {
+      const close = () => {
+        token.signal.removeEventListener('abort', close);
+        if (unleased?.token !== token) return;
+        unleased = null;
+        notify();
       };
+      if (!token.signal.aborted) {
+        unleased = {
+          token,
+          sessionId,
+          photo: photo?.pending ? photo : undefined,
+        };
+        token.signal.addEventListener('abort', close, { once: true });
+        notify();
+      }
+      return close;
     },
-    getSnapshot: () => entry?.photo ?? null,
+    /** The conversation holding an admitted short background lease, if any. */
+    getLeasedSession: () => entry?.photo.sessionId ?? null,
+    /** The conversation whose photo message is under way, with a lease or not. */
+    getRunning: () => entry?.photo.sessionId ?? unleased?.sessionId ?? null,
+    getSnapshot: () => entry?.photo ?? unleased?.photo ?? null,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {
@@ -67,10 +91,14 @@ function createAcceptedPhotoPresentation() {
       };
     },
     stop(sessionId: number) {
-      if (entry?.photo.sessionId !== sessionId) return false;
-      const { token } = entry;
+      const token =
+        entry?.photo.sessionId === sessionId
+          ? entry.token
+          : unleased?.sessionId === sessionId
+            ? unleased.token
+            : undefined;
+      if (!token) return false;
       token.abort();
-      retire(token);
       return true;
     },
     stopAll() {
@@ -78,7 +106,7 @@ function createAcceptedPhotoPresentation() {
       const local = unleased;
       unleased = null;
       interruption = null;
-      local?.abort();
+      local?.token.abort();
       if (current) current.token.abort();
       else notify();
     },

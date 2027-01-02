@@ -2,7 +2,7 @@ import {
   ACCESSIBLE,
   getGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../storage/deviceKeychain';
 import { createLiveVoicePreferenceStore } from './liveVoicePreferenceStore';
 import { voiceSettingsStore } from './voiceSettingsStore';
 import { liveModel } from './liveVoicePreferences';

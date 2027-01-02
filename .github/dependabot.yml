@@ -39,11 +39,9 @@ updates:
           - '@react-native/*'
           - '@react-native-community/*'
           - '@react-navigation/*'
-          - '@op-engineering/op-sqlite'
           - 'hermes-*'
           - 'metro*'
           - 'react-devtools*'
-          - 'fast-text-encoding'
           - 'yoga-layout'
           - '@types/react*'
           - '@testing-library/react-native'
@@ -108,7 +106,9 @@ updates:
 
   # Keep actions pinned to reviewed commit SHAs, not mutable tags.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - '/.github/actions/*'
     schedule:
       interval: weekly
       day: monday

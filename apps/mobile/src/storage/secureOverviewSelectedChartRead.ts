@@ -2,7 +2,7 @@ import {
   observeOverviewPointCommits,
   type OverviewPointCommitReceipt,
 } from '../routes/overview/overviewPointCommits';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from './officialDatabaseClient';
 import type { SqlExecutor } from '@orot/storage';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import type { OverviewReadOutcome } from '../routes/overview/independentOverviewSnapshot';

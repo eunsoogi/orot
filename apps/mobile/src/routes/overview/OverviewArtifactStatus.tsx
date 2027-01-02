@@ -21,6 +21,7 @@ export function OverviewArtifactStatus({
   emphasizeEmpty,
   archiveEmptyVerified,
   message,
+  messageText = message && t(message),
   retryTestID,
   inlineRetry,
   statusTestID = `${testID}-status`,
@@ -42,12 +43,14 @@ export function OverviewArtifactStatus({
   readonly archiveEmptyVerified?: boolean;
   /** A cause the owner states instead of the generic text for `status`. */
   readonly message?: TranslationKey;
+  /** The same cause, already in the words that another surface shows. */
+  readonly messageText?: string;
 }) {
   const detail = useContext(OverviewReportDetailContext);
   const [attempt, setAttempt] = useState(0);
   const copy = overviewArtifactCopy[intent];
   const own = (key: TranslationKey, owned: boolean) =>
-    t(message && owned ? message : key);
+    messageText && owned ? messageText : t(key);
   return (
     <OverviewWidgetStatusLine
       loading={status === 'loading'}
@@ -59,7 +62,7 @@ export function OverviewArtifactStatus({
           : detail &&
               status === 'empty' &&
               archiveEmptyVerified === false &&
-              !message
+              !messageText
             ? t('overview.widget.archiveUnconfirmed')
             : own(
                 status === 'ineligible'

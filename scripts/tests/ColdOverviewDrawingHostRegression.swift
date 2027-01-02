@@ -1,24 +1,18 @@
 import UIKit
 
-/// Stands in for the chart library's marks: the same property names on a class with its prefix.
-@objc(RNSVGSyntheticMark)
-final class SyntheticChartMark: UIView {
-    @objc var fillOpacity: CGFloat = 1
-    @objc var x1: SyntheticLength?
-    @objc var fill: SyntheticBrush?
-}
+/// The same first-party drawing contract used by native app charts.
+final class SyntheticChartMark: UIView, OrotColdOverviewDrawingSource {
+    var chartValue: CGFloat = 4
+    var fill = UIColor.red
+    var axisLabel = "synthetic axis"
+    var extraMark = false
 
-final class SyntheticLength: NSObject {
-    @objc let value: CGFloat
-    init(_ value: CGFloat) {
-        self.value = value
-    }
-}
-
-final class SyntheticBrush: NSObject {
-    @objc let _color: UIColor
-    init(_ color: UIColor) {
-        _color = color
+    func coldOverviewDrawingSnapshot() -> [String: [Any]] {
+        var marks: [[String: Any]] = [["x1": chartValue, "fill": fill, "opacity": CGFloat(1)]]
+        if extraMark {
+            marks.append(["x1": CGFloat(10), "fill": fill])
+        }
+        return ["labels": [axisLabel], "marks": marks as [Any]]
     }
 }
 
@@ -43,8 +37,8 @@ private final class Screen {
         steps.accessibilityIdentifier = "overview-metric-tile-steps"
         sleep.accessibilityIdentifier = "overview-metric-tile-sleep"
         text.text = "synthetic one"
-        mark.x1 = SyntheticLength(4)
-        mark.fill = SyntheticBrush(.red)
+        mark.chartValue = 4
+        mark.fill = .red
         window.addSubview(scroll)
         scroll.addSubview(content)
         [steps, sleep].forEach(content.addSubview)
@@ -89,10 +83,15 @@ enum ColdOverviewDrawingHost {
         expect(screen.record.start.widgets == [.sleep, .steps], "The widgets are not found")
         let (steps, text, mark) = (screen.steps, screen.text, screen.mark)
         expect(screen.kinds { text.text = "synthetic two" } == [.value], "Another text")
+        let firstValue = screen.record.start.changes.first { $0.kind == .value }
+        expect(firstValue == .init(widget: .steps, kind: .value, firstMs: 1100, lastMs: 1100), "The first text change time is wrong")
         expect(screen.kinds { text.textColor = .red } == [.look], "Another color")
         expect(screen.kinds { text.alpha = 0.5 } == [.look], "Another opacity")
-        expect(screen.kinds { mark.x1 = SyntheticLength(9) } == [.look], "Another chart value")
-        expect(screen.kinds { mark.fill = SyntheticBrush(.blue) } == [.look], "Another chart color")
+        expect(screen.kinds { mark.chartValue = 9 } == [.look], "Another chart value")
+        expect(screen.kinds { mark.fill = .blue } == [.look], "Another chart color")
+        expect(screen.kinds { mark.axisLabel = "different axis" } == [.value], "Another chart label")
+        expect(screen.kinds { mark.extraMark = true } == [.partAppeared], "Another chart mark")
+        expect(screen.kinds { mark.extraMark = false } == [.partDisappeared], "A chart mark goes")
         expect(screen.kinds { text.frame.origin.y = 30 } == [.position], "A move inside the widget")
         expect(screen.kinds { steps.frame.size.height = 104 } == [.size], "Another size")
         let bar = UIView(), spinner = UIActivityIndicatorView(), button = UILabel()
@@ -106,7 +105,7 @@ enum ColdOverviewDrawingHost {
         expect(screen.kinds { steps.addSubview(button) } == [.partAppeared], "A part appears")
         expect(screen.kinds { button.isHidden = true } == [.partDisappeared], "A part goes")
         let value = screen.record.start.changes.first { $0.kind == .value }
-        expect(value == .init(widget: .steps, kind: .value, firstMs: 1100, lastMs: 1100), "The time of a change is wrong")
+        expect(value == .init(widget: .steps, kind: .value, firstMs: 1100, lastMs: 1600), "The first and latest value change times are wrong")
     }
 
     private static func nothingIsNamedWithoutAChange() {
@@ -117,7 +116,7 @@ enum ColdOverviewDrawingHost {
         expect(screen.kinds {}.isEmpty, "The same screen")
         expect(screen.kinds { screen.scroll.contentOffset.y = 300 }.isEmpty, "Scrolling")
         expect(screen.kinds { screen.text.text = "synthetic one" }.isEmpty, "The same text again")
-        expect(screen.kinds { screen.mark.x1 = SyntheticLength(4) }.isEmpty, "The same chart value again")
+        expect(screen.kinds { screen.mark.chartValue = 4 }.isEmpty, "The same chart value again")
         expect(screen.kinds { screen.steps.addSubview(blank) }.isEmpty, "A line that only reserves its height")
         expect(screen.kinds { screen.steps.accessibilityLabel = "synthetic label" }.isEmpty, "A label that is not drawn")
         screen.limit?()

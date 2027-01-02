@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Line } from 'react-native-svg';
+import {
+  HealthDecoration,
+  decorationFill,
+} from '../../layout/HealthDecoration';
 import { AppText as Text } from '../../layout/AppText';
 import { appColors, useResolvedAppColors } from '../../layout/appColors';
 import { appFontSizes } from '../../layout/appTypography';
@@ -47,26 +50,18 @@ export function OverviewEmptyMetricPlot({
   return (
     <View testID={`overview-metric-empty-plot-${metric}`}>
       <View style={styles.plot}>
-        <Svg
-          width="100%"
-          height="100%"
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-          accessibilityElementsHidden
-        >
-          {[15, 40, 65, 90].map((percent, index) => (
-            <Line
-              key={percent}
-              x1={0}
-              x2="100%"
-              y1={`${percent}%`}
-              y2={`${percent}%`}
-              stroke={border}
-              strokeWidth={1}
-              strokeDasharray={!sleep && index < 3 ? [2, 3] : undefined}
-            />
-          ))}
-        </Svg>
+        <HealthDecoration
+          style={decorationFill}
+          decoration={{
+            kind: 'horizontalGuides',
+            color: border,
+            guides: [15, 40, 65, 90].map((percent, index) => ({
+              y: percent / 100,
+              relative: true,
+              dash: !sleep && index < 3 ? [2, 3] : undefined,
+            })),
+          }}
+        />
         <View style={styles.note}>{children}</View>
       </View>
       {!sleep ? (

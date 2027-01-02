@@ -129,7 +129,7 @@ actor ICloudBackupRunner {
         return store
     }
 
-    /// App locations. The database path matches op-sqlite's `IOS_LIBRARY_PATH`.
+    /// App locations. The database path matches the canonical native Library location.
     struct Paths {
         static let databaseName = "orot-secure.db"
 

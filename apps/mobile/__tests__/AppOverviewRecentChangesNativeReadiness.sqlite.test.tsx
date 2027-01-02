@@ -15,7 +15,7 @@ import { readOverviewHeartWorkout } from '../src/routes/overview/readOverviewHea
 import { createAppointmentStore } from '../test-support/appointmentStore';
 
 let mockReader: Awaited<ReturnType<typeof fixture>>['read'];
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../src/storage/officialDatabaseClient', () =>
   require('../test-support/opSqliteMock').opSqliteMock('synthetic-library'),
 );
 jest.mock('../src/storage/secureDatabase', () => {

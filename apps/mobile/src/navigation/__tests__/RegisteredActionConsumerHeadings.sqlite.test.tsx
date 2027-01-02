@@ -13,7 +13,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { Alert, AppState, View, type HostInstance } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { GeneratedReportDetailDestination } from '../../generatedReports/GeneratedReportDetailDestination';
 import { bindCatalogDeletionSelection } from '../../generatedReports/catalogRowOwner';
 import { openGeneratedReportReader } from '../../generatedReports/readers';
@@ -84,7 +84,7 @@ test('the real saved-recording destination floats New Recording over the source 
     createNavigationController<AppNavigationRoute>('saved-recordings');
   const library = createLibraryService();
   const view = await render(
-    <SafeAreaInsetsContext.Provider value={safe}>
+    <MeasuredInsetsFixture value={safe}>
       <RecordingSelectionProvider>
         <NavigationRouteAdapter
           controller={controller}
@@ -105,7 +105,7 @@ test('the real saved-recording destination floats New Recording over the source 
           }
         </NavigationRouteAdapter>
       </RecordingSelectionProvider>
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   try {
     await screen.findByTestId('recording-library-item-' + source.id);
@@ -155,7 +155,7 @@ test('opening a catalog-owned saved report keeps Delete on the shared line witho
     'generated-report-detail' | 'other'
   >('generated-report-detail');
   const view = await render(
-    <SafeAreaInsetsContext.Provider value={safe}>
+    <MeasuredInsetsFixture value={safe}>
       <NavigationRouteAdapter
         controller={controller}
         compactChrome
@@ -175,7 +175,7 @@ test('opening a catalog-owned saved report keeps Delete on the shared line witho
           )
         }
       </NavigationRouteAdapter>
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   try {
     await screen.findByText(historicalSummaryText);

@@ -32,11 +32,6 @@ export function useRetainedRouteDataAccess(
     ...event: Parameters<Parameters<typeof subscribeLocalSourceDeletion>[0]>
   ) => void,
 ) {
-  const presentation = useRef(new AbortController());
-  const retirePresentation = useCallback(() => {
-    presentation.current.abort();
-    presentation.current = new AbortController();
-  }, []);
   const live = useRef({
     active,
     ownership,
@@ -79,16 +74,12 @@ export function useRetainedRouteDataAccess(
   useLayoutEffect(() => {
     admittedOwner.current = ownership;
     let visible = canAccess();
-    let presentationVisible = canPresentAction();
     let actionVisible =
       visible &&
       live.current.isSelected() &&
       AppState.currentState === 'active';
     const sync = () => {
       const next = canAccess();
-      const nextPresentation = canPresentAction();
-      if (presentationVisible && !nextPresentation) retirePresentation();
-      presentationVisible = nextPresentation;
       const nextAction =
         next && live.current.isSelected() && AppState.currentState === 'active';
       if (actionVisible && !nextAction) retireActions();
@@ -108,7 +99,6 @@ export function useRetainedRouteDataAccess(
         ownership?.isRetained?.() ?? ownership?.isCurrent() ?? true,
       onRouteLost: () => {
         retireActions();
-        retirePresentation();
         invalidate();
       },
       onSync: sync,
@@ -135,7 +125,6 @@ export function useRetainedRouteDataAccess(
       },
       onCleanup: () => {
         retireActions();
-        retirePresentation();
         scopedSync.current = undefined;
         retire();
       },
@@ -143,7 +132,6 @@ export function useRetainedRouteDataAccess(
   }, [
     admittedOwner,
     canAccess,
-    canPresentAction,
     invalidate,
     keepPending,
     ownership,
@@ -151,7 +139,6 @@ export function useRetainedRouteDataAccess(
     refresh,
     retire,
     retireActions,
-    retirePresentation,
     scopedSync,
   ]);
   useLayoutEffect(() => scopedSync.current?.());
@@ -170,8 +157,6 @@ export function useRetainedRouteDataAccess(
     canAccess,
     canPresent,
     canPresentAction,
-    // Accepted read work can retain this presentation through OS phase changes.
-    capturePresentation: () => presentation.current.signal,
     canAct,
     canActForCurrentRender,
     ownsData,

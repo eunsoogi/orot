@@ -1,6 +1,7 @@
-// Exercise the patched engine through SQL and encrypted temporary files. The
+// Exercise the official stock engine through SQL and encrypted temporary files. The
 // low KDF iteration count is confined to synthetic fixtures, never app settings.
-#include "sqlite3.c"
+#include <SQLCipher/sqlite3.h>
+#include <string.h>
 #include <stdio.h>
 
 static int execute(sqlite3 *db, const char *sql) {

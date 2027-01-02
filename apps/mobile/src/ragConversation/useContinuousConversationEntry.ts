@@ -1,5 +1,6 @@
 import { useAppRuntimeActive } from '../appEntry/AppRuntimeActivation';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { acceptedPhotoPresentation } from './acceptedPhotoPresentation';
 import type {
   ConversationSession,
   ConversationSessions,
@@ -9,6 +10,11 @@ import { useConversationEntryIntent } from './useConversationEntryIntent';
 import { visibleSavedHistoryDisplay } from './conversationSavedHistoryDisplay';
 
 const routeReturn = 'restart-interrupted-initial-page';
+
+/** A request is under way from its Send on, also while the Send is still being
+ * checked: a second check of the model would take that Send back. */
+const occupiedConversation = (session?: ConversationSession) =>
+  Boolean(session?.preparingSend || session?.busy || session?.memoryHeld);
 
 /** Reconcile the active model on route return, then apply an entry only after same-id restoration settles. */
 export function useContinuousConversationEntry(
@@ -27,7 +33,10 @@ export function useContinuousConversationEntry(
   >(undefined);
   /** A return whose model check waits for the request that is under way. */
   const waiting = useRef(false);
-  const occupied = Boolean(session.busy || session.memoryHeld);
+  const photo = acceptedPhotoPresentation(store.directPhotoDrafts);
+  // A photo message runs beside the session: neither busy nor preparing.
+  const photoSession = useSyncExternalStore(photo.subscribe, photo.getRunning);
+  const occupied = occupiedConversation(session) || photoSession === session.id;
   useEffect(() => {
     if (selection.current.revision !== revision)
       selection.current = { revision, changed: true };
@@ -52,7 +61,8 @@ export function useContinuousConversationEntry(
     // of the model checks at once; a return checks when nothing is open.
     if (
       !selection.current.changed &&
-      (active?.busy || active?.memoryHeld) &&
+      (occupiedConversation(active) ||
+        (active && photo.getRunning() === active.id)) &&
       store.selectionUnchanged?.() !== false
     ) {
       waiting.current = true;
@@ -71,6 +81,7 @@ export function useContinuousConversationEntry(
     revision,
     current,
     ownsPresentation,
+    photo,
     runtimeActive,
     reuseSessionPresentation,
   ]);

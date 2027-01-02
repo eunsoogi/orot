@@ -1,6 +1,6 @@
 import '../testSupport/mockEmptyMetrics';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { AppState, type AppStateStatus } from 'react-native';
 import { notifyWorkoutImportCommitted } from '../../healthkit/workoutImportEvents';
 import {
@@ -12,7 +12,7 @@ import type { OverviewMetricProjection } from './metricProjection';
 import { useOverviewMetrics } from './useOverviewMetrics';
 import { captureOverviewNativeExecution } from './testSupport/overviewHeartForegroundFixture';
 
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(jest.fn()),
 );
 jest.mock('../../storage/secureDatabase', () =>

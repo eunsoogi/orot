@@ -198,7 +198,11 @@ export interface ConversationSession {
   readonly preparingQuickChoice?: import('./conversationQuickChoicePreview').PreparingQuickChoice;
   readonly leaseRefreshRequired?: boolean;
   readonly error: string;
-  readonly errorSurface?: 'composerPreflight';
+  readonly errorSurface?:
+    | 'composerPreflight'
+    | 'acceptedPhotoFailure'
+    | 'acceptedPhotoBubble'
+    | 'acceptedPhotoNotice';
   /** What failed, so that a surface never describes another kind of failure. */
   readonly errorKind?: import('./conversationError').ConversationErrorKind;
   /** The request intent that owns the error; without one no report surface claims it. */

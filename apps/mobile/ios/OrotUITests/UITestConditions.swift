@@ -2,6 +2,9 @@ import XCTest
 
 @MainActor
 enum UITestConditions {
+    /// The normal Dynamic Type launch value is the UIKit raw name, not the Swift case name.
+    static let standardContentSize = "UICTContentSizeCategoryL"
+
     /// A validated fixture session owns host cleanup and verifies the app's removal or reset.
     /// Avoid duplicate XCTest termination acknowledgements; standalone tests still clean up their app.
     static func terminateStandaloneApp(_ app: XCUIApplication) {

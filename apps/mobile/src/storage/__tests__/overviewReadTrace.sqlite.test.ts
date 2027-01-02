@@ -125,11 +125,11 @@ test('an open failure and a typed Visit reason stay fixed tokens', async () => {
 });
 
 test.each([
-  ['[op-sqlite] statement execution error: database is locked', 5],
-  ['[op-sqlite] statement execution error: disk I/O error', 10],
-  ['[op-sqlite] statement execution error: file is not a database', 26],
-  ['[op-sqlite] bind error 25: column index out of range', 25],
-  ['[op-sqlite] statement execution error: no such table: x', 1],
+  ['SQLite error code: 5, description: database is locked', 5],
+  ['SQLite error code: 10, description: disk I/O error', 10],
+  ['SQLite error code: 26, description: file is not a database', 26],
+  ['SQLite error code: 25, description: column index out of range', 25],
+  ['SQLite error code: 1, description: no such table: x', 1],
   ['The saved Summary owner retired.', undefined],
 ])('maps %p to SQLite code %p', (message, code) => {
   expect(sqliteCode(message)).toBe(code);

@@ -109,7 +109,7 @@ export function expectOneError(place: 'card' | 'floating', text: string) {
   expect(
     Boolean(screen.queryByTestId('overview-possibility-inline-error')),
   ).toBe(place === 'card');
-  expect(Boolean(screen.queryByTestId('overview-floating-error-dismiss'))).toBe(
+  expect(Boolean(screen.queryByTestId('overview-assistant-reply-bubble'))).toBe(
     place === 'floating',
   );
 }

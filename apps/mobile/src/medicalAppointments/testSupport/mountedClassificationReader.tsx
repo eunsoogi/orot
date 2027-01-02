@@ -6,7 +6,10 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  MeasuredFixtureProvider,
+  defaultMeasuredFixtureMetrics,
+} from '../../../test-support/measuredLayoutFixture';
 import { NavigationActionBar } from '../../navigation/NavigationActionBar';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { NavigationViewport } from '../../navigation/NavigationViewport';
@@ -36,8 +39,10 @@ export async function mountClassificationReader(side: 'left' | 'right') {
   const importEvents = jest.fn();
   const controller = createNavigationController('medical');
   const view = await render(
-    <SafeAreaProvider>
-      <NavigationGeometryProvider>
+    <MeasuredFixtureProvider>
+      <NavigationGeometryProvider
+        initialLocalMetrics={defaultMeasuredFixtureMetrics}
+      >
         <NavigationViewport
           childHandlesSafeArea
           actionBar={
@@ -56,7 +61,7 @@ export async function mountClassificationReader(side: 'left' | 'right') {
           />
         </NavigationViewport>
       </NavigationGeometryProvider>
-    </SafeAreaProvider>,
+    </MeasuredFixtureProvider>,
   );
   const parent = screen.getByTestId(sensorID, { includeHiddenElements: true });
   const reader = () => within(screen.getByTestId(readerModal));

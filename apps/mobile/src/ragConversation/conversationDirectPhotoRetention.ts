@@ -1,6 +1,10 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { conversationSessionErrorState } from './conversationSessionErrorState';
 import { createConversationDurableIdentity } from './conversationDurableIdentity';
+import {
+  latestOverviewDisplayMessage,
+  showsOverviewInterruption,
+} from './overviewLiveConversationTurn';
 import type {
   ConversationSession,
   ConversationSessionOptions,
@@ -101,7 +105,24 @@ export function createConversationDirectPhotoRetention(
       activate() {
         if (!current() || !ownsPending() || pendingId === undefined)
           return false;
-        live.update(sessionId, { directPhotoActivityId: pendingId });
+        const session = live.find(sessionId);
+        // Supersede any earlier Overview bubble so a later failure or Stop
+        // cannot resurface an answer from an older request.
+        const prior =
+          session &&
+          latestOverviewDisplayMessage({
+            messages: session.messages,
+            currentDisplayMessages: session.currentDisplayMessages?.filter(
+              message => message.id !== pendingId,
+            ),
+          });
+        live.update(sessionId, {
+          directPhotoActivityId: pendingId,
+          ...(prior &&
+          (prior.overviewPlainFinal || showsOverviewInterruption(prior))
+            ? { dismissedOverviewPlainFinalId: prior.id }
+            : {}),
+        });
         return true;
       },
       cancel() {

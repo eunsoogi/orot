@@ -197,7 +197,7 @@ import XCTest
                 "-OROT_TEST_PROFILE", "core", "-OROT_E2E_PROBE", "medical-document-import",
                 "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
                 "-OROT_TEST_OVERVIEW_HISTORY_HYDRATION", variant,
-                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge",
+                "-UIPreferredContentSizeCategoryName", UITestConditions.standardContentSize,
                 "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
             ]
             app.launch()
@@ -206,7 +206,7 @@ import XCTest
 
         @MainActor
         private func openHydrationHistory(_ app: XCUIApplication) throws -> XCUIElement {
-            XCTAssertTrue(UITestConditions.element(app, "overview-title").waitForExistence(timeout: 15), app.debugDescription)
+            XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "overview-title"), in: app), app.debugDescription)
             let command = UITestConditions.element(app, "conversation-composer-history")
             XCTAssertTrue(command.waitForExistence(timeout: 8) && command.isHittable)
             command.tap()

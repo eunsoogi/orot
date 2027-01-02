@@ -55,7 +55,7 @@ test.each([
   'existing-action',
   'stock-history-port',
   'selection-retired',
-  'lease-retired',
+  'app-left',
 ] as const)(
   'only an owned Overview tap activates the native 8K report experiment: %s',
   async mode => {
@@ -149,7 +149,7 @@ test.each([
       externalEvidence: { search: externalSearch },
       loadLocalData: async () => {
         if (mode === 'selection-retired') selectionCurrent = false;
-        if (mode === 'lease-retired') AppState.currentState = 'background';
+        if (mode === 'app-left') AppState.currentState = 'background';
         return {
           ...localData([]).data,
           readHealthContext: f.read,
@@ -209,7 +209,7 @@ test.each([
         await waitFor(() => expect(submitted).toBeDefined());
         await act(async () => {
           const result = await settle;
-          if (mode === 'selection-retired' || mode === 'lease-retired')
+          if (mode === 'selection-retired')
             expect(result).toMatchObject({
               status: 'failure',
               kind: 'cancelled',
@@ -221,12 +221,13 @@ test.each([
       }
       const enabled = [
         'tap',
+        'app-left',
         'diagnostics',
         'replay',
         'stock-history-port',
       ].includes(mode);
       expect(versions).toEqual(
-        mode === 'selection-retired' || mode === 'lease-retired'
+        mode === 'selection-retired'
           ? []
           : mode === 'replay'
             ? [routedOverviewOwnedReadVersion, unmarkedVersions[1]]

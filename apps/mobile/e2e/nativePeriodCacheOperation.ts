@@ -1,4 +1,8 @@
-import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
+import {
+  databaseLibraryPath,
+  isSQLCipher,
+  open,
+} from '../src/storage/officialDatabaseClient';
 import {
   createRecordRepository,
   runMigrations,
@@ -33,7 +37,7 @@ export async function runNativePeriodCacheOperation(identifier: unknown) {
   globalThis.crypto.getRandomValues(random);
   const settings = {
     name: `${identifier}.db`,
-    location: IOS_LIBRARY_PATH,
+    location: databaseLibraryPath(),
     encryptionKey: Array.from(random, byte =>
       byte.toString(16).padStart(2, '0'),
     ).join(''),
@@ -132,7 +136,7 @@ export async function runNativePeriodCacheOperation(identifier: unknown) {
     const submit = () =>
       Array.from({ length: 8 }, (_, index) => {
         const query = queries[index % queries.length]!;
-        // Attach rejection handlers before the synchronous owner close/delete call.
+        // Attach rejection handlers before the exact physical owner close/delete call.
         return database.execute(query.sql, query.bindings).then(
           () => 'resolved',
           error =>
@@ -142,7 +146,7 @@ export async function runNativePeriodCacheOperation(identifier: unknown) {
         );
       });
     const pendingClose = submit();
-    database.close();
+    await database.closeAsync();
     closed = true;
     const closeSettled = await Promise.all(pendingClose);
     requireResult(
@@ -163,7 +167,7 @@ export async function runNativePeriodCacheOperation(identifier: unknown) {
     closed = false;
     requireResult((await read()) > 0, 'encrypted reopen');
     const pendingDelete = submit();
-    database.delete();
+    await database.deleteSynthetic!();
     closed = true;
     const deleteSettled = await Promise.all(pendingDelete);
     requireResult(
@@ -209,7 +213,7 @@ export async function runNativePeriodCacheOperation(identifier: unknown) {
   } finally {
     try {
       if (closed) database = open(settings);
-      database.delete();
+      await database.deleteSynthetic!();
     } catch (cleanupError) {
       // Preserve the primary failure; successful tests still fail on cleanup errors.
       if (!failed) throw cleanupError;

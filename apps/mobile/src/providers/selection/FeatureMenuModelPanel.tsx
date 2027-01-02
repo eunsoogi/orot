@@ -1,4 +1,4 @@
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { useMemo, type ComponentProps } from 'react';
 import { useOpenAiResponsesCatalog } from './useOpenAiResponsesCatalog';
 import { FeatureDietModelPanel } from './FeatureDietModelPanel';

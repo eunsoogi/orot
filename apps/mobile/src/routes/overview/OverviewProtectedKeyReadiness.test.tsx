@@ -2,7 +2,7 @@ import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/focusedRoute';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { open } from '@op-engineering/op-sqlite';
+import { open } from '../../storage/officialDatabaseClient';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { validOverviewDatabaseKey } from '../../storage/overviewKeychainReadiness';
 import { createSecureOverviewReader } from '../../storage/secureOverviewReader';
@@ -13,10 +13,10 @@ import {
 } from './metricLoader';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
-jest.mock('@op-engineering/op-sqlite', () => ({
+jest.mock('../../storage/officialDatabaseClient', () => ({
   open: jest.fn(),
   isSQLCipher: () => true,
-  IOS_LIBRARY_PATH: 'synthetic-library',
+  databaseLibraryPath: () => 'synthetic-library',
 }));
 jest.mock('../../storage/secureDatabase', () =>
   require('../../../test-support/secureDatabaseMock').secureDatabaseMock(

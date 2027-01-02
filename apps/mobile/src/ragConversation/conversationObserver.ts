@@ -98,8 +98,6 @@ export type RagConversationObserver = Pick<
   readonly onOrdinaryMemoryModel?: (sameOwner: () => boolean) => void;
   /** Whether `bindOrdinaryMemorySidecar` can bind now, without binding. */
   readonly ordinaryMemorySidecarReady?: () => boolean;
-  /** Exact durable text request and its actual native continued grant; scope grants no model or source authority. */
-  readonly continuedText?: { current(): boolean; confirm(): Promise<boolean> };
   readonly inputOrigin?: 'composer' | 'shortcut';
   /** A voice turn: the request is the app's transcript of what the user said. */
   readonly spokenRequest?: true;
@@ -120,7 +118,6 @@ export type RagConversationObserver = Pick<
     /** Voice may re-enter this router only after releasing its exact failed report entry. */
     readonly releasedVoiceReport?: true;
     readonly current: () => boolean;
-    readonly retainedRouteCurrent?: () => boolean;
     readonly today: import('@orot/domain').DailyReportIdentity | null;
     /** Local only; the model never receives this appointment ID. */
     readonly visitFollowup?: { readonly appointmentId: string };

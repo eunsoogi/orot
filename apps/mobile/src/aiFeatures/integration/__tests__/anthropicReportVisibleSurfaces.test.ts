@@ -33,7 +33,7 @@ import { requireSelectedAi, resolveSelectedAiProvider } from '../provider';
 import { localData } from '../testSupport/featureServiceFixtures';
 
 jest.mock(
-  'react-native-keychain',
+  '../../../storage/deviceKeychain',
   () =>
     require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );

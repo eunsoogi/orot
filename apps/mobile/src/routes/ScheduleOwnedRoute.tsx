@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Platform, UIManager } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/core';
 import { eventKitCalendarBridge } from '../calendar/calendarBridge';
 import NativeTimeline from '../calendar/OrotScheduleTimelineNativeComponent';
 import { createScheduleTimelineReactHost } from '../calendar/createScheduleTimelineReactHost';

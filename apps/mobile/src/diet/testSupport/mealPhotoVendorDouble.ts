@@ -1,4 +1,4 @@
-import { setGenericPassword } from 'react-native-keychain';
+import { setGenericPassword } from '../../storage/deviceKeychain';
 import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { loadApiKeyCatalogOptions } from '../../providers/apiKey/apiKeySelectionOptions';
 import {

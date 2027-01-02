@@ -1,6 +1,10 @@
+import { installDisplayCatalogKeychain } from '../../../test-support/keychainMock';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { providerSuccess } from '@orot/model-runtime';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../storage/deviceKeychain';
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import {
@@ -20,19 +24,10 @@ export function settingsCatalogFixture() {
   const account = 'synthetic-owner';
   const model = 'synthetic-model';
   const providerId = `chatgpt-plan:${account}:${model}`;
-  const files = new Map<string, { username: string; password: string }>();
-  jest.mocked(getGenericPassword).mockImplementation(async options => {
-    const service = options?.service ?? '';
-    const item = files.get(service);
-    return item ? { ...item, service, storage: 'keychain' as never } : false;
-  });
-  jest
-    .mocked(setGenericPassword)
-    .mockImplementation(async (username, password, options) => {
-      const service = options?.service ?? '';
-      files.set(service, { username, password });
-      return { service, storage: 'keychain' as never };
-    });
+  const files = installDisplayCatalogKeychain(
+    getGenericPassword,
+    setGenericPassword,
+  );
   let epoch = 'a'.repeat(64);
   let revision = 1;
   const accountListeners = new Set<() => void>();

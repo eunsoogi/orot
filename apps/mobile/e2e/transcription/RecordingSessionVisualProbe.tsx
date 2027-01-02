@@ -1,6 +1,9 @@
 import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../../src/navigation/MeasuredNavigationSurface';
 import { appColors } from '../../src/layout/appColors';
 import RecordingScreen from '../../src/recording/RecordingScreen';
 import type {
@@ -47,14 +50,14 @@ export function RecordingSessionVisualProbe() {
     };
   }, []);
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.root}>
+    <MeasuredLocalLayout>
+      <MeasuredSurfaceContent style={styles.root}>
         <RecordingScreen
           onBack={() => {}}
           onOpenSavedRecordings={() => {}}
           service={service}
         />
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }

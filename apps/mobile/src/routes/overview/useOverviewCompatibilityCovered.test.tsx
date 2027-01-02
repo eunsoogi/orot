@@ -7,7 +7,7 @@ import { loadOverviewMetrics } from './metricLoader';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
 let mockFocused = true;
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(
     () => mockFocused,
   ),

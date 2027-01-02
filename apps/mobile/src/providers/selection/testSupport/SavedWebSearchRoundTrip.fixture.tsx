@@ -13,8 +13,7 @@ import type { LanguageModelRequest } from '@orot/model-runtime';
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../../storage/deviceKeychain';
 import { openMigrationSqlite } from '../../../../../../packages/storage/__tests__/migrationSqliteDatabase';
 import { createSettingsConsentStorage } from '../../../storage/settingsConsentStorage';
 import { settingsConsentRepository } from '../../../storage/settingsConsentRepository';
@@ -37,9 +36,8 @@ import { finishRagConversation } from '../../../aiFeatures/integration/finishRag
 import { providerSelectionStore } from '../keychainSelectionStore';
 import ProviderSelectionScreen from '../ProviderSelectionScreen';
 import type { ProviderSelectionOption } from '../types';
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../../storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic' },
-  STORAGE_TYPE: { RSA: 'KeystoreRSAECB' },
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(),
   resetGenericPassword: jest.fn(),
@@ -149,7 +147,7 @@ export function openSavedWebSettingsFixture(
           password,
           username: 'synthetic',
           service,
-          storage: STORAGE_TYPE.RSA,
+          storage: 'keychain' as const,
         }
       : false;
   });
@@ -158,7 +156,7 @@ export function openSavedWebSettingsFixture(
     .mockImplementation(async (_username, next, settings) => {
       const service = settings?.service ?? '';
       passwords.set(service, next);
-      return { service, storage: STORAGE_TYPE.RSA };
+      return { service, storage: 'keychain' as const };
     });
   jest
     .mocked(resolveSelectedAiProvider)

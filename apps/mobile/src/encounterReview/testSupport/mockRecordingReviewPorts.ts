@@ -5,7 +5,7 @@ jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
     children,
 }));
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').measuredSafeAreaMock(34),
 );
 jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({

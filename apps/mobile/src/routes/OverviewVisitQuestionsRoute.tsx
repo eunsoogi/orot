@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import type { Appointment } from '@orot/storage';
 import { NextVisitQuestionsRoute } from '../aiFeatures/integration/NextVisitQuestionsRoute';
 import type { NextVisitQuestionsRouteProps } from '../aiFeatures/integration/NextVisitQuestionsRoute.types';

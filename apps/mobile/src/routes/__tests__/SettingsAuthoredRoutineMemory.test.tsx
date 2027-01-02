@@ -10,8 +10,7 @@ import {
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { Alert } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -41,7 +40,7 @@ test('the routine switch starts on, authorizes no other switch and stays off onc
     if (!options?.service) throw new Error('Scoped service required.');
     const result = {
       service: options.service,
-      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+      storage: 'keychain' as const,
     };
     keychain.set(options.service, { username, password, ...result });
     return result;

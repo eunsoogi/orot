@@ -1,7 +1,7 @@
 import '../src/agent/polyfills';
 import { useState } from 'react';
 import { AppRegistry, Button, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MeasuredLocalLayout } from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import { ConversationScreen } from '../src/ragConversation/ConversationScreen';
 import { ConversationSessionsProvider } from '../src/ragConversation/ConversationSessionsContext';
@@ -130,7 +130,7 @@ function Probe() {
   publish = setStatus;
   publishStage = setStage;
   return (
-    <SafeAreaProvider>
+    <MeasuredLocalLayout>
       <ConversationSessionsProvider options={options}>
         <View style={styles.root}>
           <LeaseProbeOverlay>
@@ -211,7 +211,7 @@ function Probe() {
           )}
         </View>
       </ConversationSessionsProvider>
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 AppRegistry.registerComponent(appName, () => Probe);

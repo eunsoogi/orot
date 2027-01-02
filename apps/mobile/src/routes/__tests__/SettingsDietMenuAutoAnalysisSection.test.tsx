@@ -15,8 +15,8 @@ import {
 import { t } from '../../i18n';
 import { SettingsDietMenuAutoAnalysisSection } from '../SettingsDietMenuAutoAnalysisSection';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
+jest.mock('@react-navigation/core', () => ({
+  ...jest.requireActual('@react-navigation/core'),
   useIsFocused: jest.fn(() => true),
 }));
 

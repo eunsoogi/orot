@@ -174,8 +174,8 @@ export function registerCapabilityTestEntry(
     case 'chart-foundation':
       require('./chartFoundationEntry');
       break;
-    case 'svg-foundation':
-      require('./svgFoundationEntry');
+    case 'chart-property-foundation':
+      require('./chartPropertyFoundationEntry');
       break;
     default:
       return false;

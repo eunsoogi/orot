@@ -11,7 +11,7 @@ import {
   screenReadLockFixture,
 } from '../testSupport/screenReadLockWorkers';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 /** The commit gate's edge cases (#4065): a long reader statement that was
  * already waiting when the gate closed, and a write transaction larger than

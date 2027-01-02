@@ -53,7 +53,7 @@ jest.mock('../../storage/settingsConsentRepository', () => ({
     write: () => mockWrite(),
   }),
 }));
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../storage/deviceKeychain', () => ({
   getGenericPassword: (options?: unknown) => mockReadBinding(options),
   setGenericPassword: () => mockWrite(),
 }));

@@ -5,7 +5,7 @@ import {
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
 import * as jointCalendarReview from '../../../agent/execution/prepareJointCalendarReview';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { setGenericPassword } from 'react-native-keychain';
+import { setGenericPassword } from '../../../storage/deviceKeychain';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { providerSelectionStore } from '../keychainSelectionStore';

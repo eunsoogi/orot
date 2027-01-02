@@ -2,7 +2,10 @@ import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/localAndMemoryStorage';
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import type { SqlDatabase } from '@orot/storage';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../storage/deviceKeychain';
 import { dailyReportConversationIntentStore } from '../../aiFeatures/integration/dailyReportConversationIntentStore';
 import { dailyReminderIntentStore } from '../../appointmentReminders/dailyReminderIntentStore';
 import { claimDailyReminderPrompt } from '../../appointmentReminders/dailyReminderPromptReceipt';

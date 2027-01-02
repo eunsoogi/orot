@@ -4,11 +4,7 @@ import { readDuringStartupWriter } from '../testSupport/readDuringStartupWriter'
 import { verifyStartupDeletedSelection } from '../testSupport/startupDeletedSelection';
 import { seedInterruptedStartupConversation } from '../testSupport/seedInterruptedStartupConversation';
 import { AppState, DeviceEventEmitter } from 'react-native';
-import {
-  getGenericPassword,
-  setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+import { getGenericPassword, setGenericPassword } from '../deviceKeychain';
 import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -20,10 +16,9 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
 import { notifyLocalSourceDeleted } from '../localDataClearEvents';
-jest.mock('react-native-keychain', () =>
+jest.mock('../deviceKeychain', () =>
   require('../../../test-support/keychainMock').writableKeychainMock(
     'synthetic-unlocked',
-    true,
   ),
 );
 
@@ -75,11 +70,11 @@ test.each([
       service: 'com.orot.mobile.provider-selection.v1',
       username: 'provider-selection',
       password: JSON.stringify(stored),
-      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+      storage: 'keychain' as const,
     });
     jest.mocked(setGenericPassword).mockResolvedValue({
       service: 'com.orot.mobile.provider-selection.v1',
-      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+      storage: 'keychain' as const,
     });
     try {
       await prepareBorrowedDatabase(db);

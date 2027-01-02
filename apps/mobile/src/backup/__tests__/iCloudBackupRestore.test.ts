@@ -5,15 +5,14 @@ import {
   installed,
   prepared,
   setup,
-  snapshotKey,
 } from '../testSupport/iCloudBackupRestoreTestSupport';
 import { t } from '../../i18n';
 import { restoreFailureMessage } from '../iCloudBackupRestoreCopy';
 
-jest.mock('@op-engineering/op-sqlite', () => ({ open: jest.fn() }));
+jest.mock('../../storage/officialDatabaseClient', () => ({ open: jest.fn() }));
 
 test('imports under the device key in the restore folder, then installs', async () => {
-  const { dependencies, log, create, native } = setup();
+  const { dependencies, log, openRestored, native } = setup();
   await expect(
     restoreICloudBackup(
       'snap-1',
@@ -26,7 +25,7 @@ test('imports under the device key in the restore folder, then installs', async 
     allowsCellularAccess: false,
     maxSchemaVersion: 22,
   });
-  expect(create).toHaveBeenCalledWith(
+  expect(openRestored).toHaveBeenCalledWith(
     prepared.directory,
     'database-restored.db',
     deviceKey,
@@ -34,12 +33,11 @@ test('imports under the device key in the restore folder, then installs', async 
   expect(log).toEqual([
     'key',
     'prepare',
-    'create',
-    `ATTACH DATABASE '${prepared.directory}/database-snapshot.db' AS orot_icloud_restore_snapshot KEY '${snapshotKey}'`,
-    'PRAGMA orot_icloud_restore_snapshot.user_version',
-    "SELECT sqlcipher_export('main', 'orot_icloud_restore_snapshot')",
-    'PRAGMA main.user_version = 22',
-    'DETACH DATABASE orot_icloud_restore_snapshot',
+    'openExisting',
+    'PRAGMA main.user_version',
+    'copy encrypted',
+    'close',
+    'openRestored',
     'remove consents',
     'close',
     'openExisting',
@@ -120,7 +118,8 @@ test('a snapshot that fails the import check is discarded as damaged', async () 
   ).resolves.toBe('damaged');
   expect(log).toContain('discard');
   expect(log).not.toContain('install');
-  expect(log).toContain('DETACH DATABASE orot_icloud_restore_snapshot');
+  expect(log).toContain('close');
+  expect(log).not.toContain('copy encrypted');
 });
 
 test('a database that appeared during the import is never replaced', async () => {

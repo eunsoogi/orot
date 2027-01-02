@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
 import { AppState, Dimensions, StyleSheet } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { FloatingIdentityInset } from '../../assistantAppearance/FloatingIdentityInset';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
@@ -30,8 +30,8 @@ import {
   identity,
 } from './testSupport/overviewDailyArtifactTestFixture';
 
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic',
+jest.mock('../../storage/officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'synthetic',
   isSQLCipher: () => true,
   open: jest.fn(),
 }));
@@ -118,7 +118,7 @@ test('the saved Daily body keeps its title in the scrolled report and its Delete
     'overview-daily-summary',
   );
   const view = (profile = profileHeight) => (
-    <SafeAreaInsetsContext.Provider value={safe}>
+    <MeasuredInsetsFixture value={safe}>
       <NavigationRouteAdapter
         controller={controller}
         compactChrome
@@ -137,7 +137,7 @@ test('the saved Daily body keeps its title in the scrolled report and its Delete
           </FloatingIdentityInset.Provider>
         )}
       </NavigationRouteAdapter>
-    </SafeAreaInsetsContext.Provider>
+    </MeasuredInsetsFixture>
   );
   const mounted = await render(view());
   try {

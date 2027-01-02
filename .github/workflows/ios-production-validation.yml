@@ -30,7 +30,7 @@ jobs:
         with: { persist-credentials: false }
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
-      # The real workspace imports generated Pods xcconfigs. Prepare them without compiling an app.
+      # Prepare the official generated SwiftPM settings without compiling an app.
       - uses: ./.github/actions/ios-native-toolchain
       - uses: ./.github/actions/ios-platform-dependencies
       - name: Verify actual signing defaults and record current-context evidence

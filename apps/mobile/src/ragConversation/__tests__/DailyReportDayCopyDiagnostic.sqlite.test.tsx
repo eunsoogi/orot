@@ -22,7 +22,7 @@ import { conversationDailyReportText } from '../../aiFeatures/integration/conver
 import { dailyReportSectionDisplay } from '../dailyReportSectionDisplay';
 import { ConversationMessage } from '../ConversationMessage';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').emptyWritableKeychainMock(),
 );
 const exercise = installDisplayTransitions();

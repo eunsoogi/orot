@@ -1,23 +1,15 @@
-import { usePreventRemove } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useContext, useEffect, useRef } from 'react';
+import { usePreventRemove } from '@react-navigation/core';
+import type { OrotNativeRouteScreenProps } from './OrotNativeStackNavigator';
+import { useCallback, useContext, useEffect, useRef } from 'react';
 import type { NavigationRoute } from './navigationController';
 import { observeNavigationTest } from './navigationTestObservation';
-import {
-  NativeRouteRegistryContext,
-  type NativeRouteParamList,
-} from './nativeRouteRegistry';
-
-type NativeRouteScreenProps = NativeStackScreenProps<
-  NativeRouteParamList,
-  'scene'
->;
+import { NativeRouteRegistryContext } from './nativeRouteRegistry';
 
 /** Keeps UIKit-originated removals behind the app's current leave guard. */
 export default function NativeRouteScreen({
   route,
   navigation,
-}: NativeRouteScreenProps) {
+}: OrotNativeRouteScreenProps) {
   const registry = useContext(NativeRouteRegistryContext);
   if (!registry) {
     throw new Error('The native route stack has no route registry.');
@@ -32,29 +24,37 @@ export default function NativeRouteScreen({
 
   const registryRef = useRef(registry);
   registryRef.current = registry;
+  const requestGuardedBack = useCallback(() => {
+    const latest = registryRef.current;
+    if (
+      latest.routes.some(item => item.key === routeKey) &&
+      !latest.isTransitioning
+    ) {
+      latest.requestBack();
+    }
+  }, [routeKey]);
+
   // Safe routes let UIKit finish or cancel interactively. Dirty routes retain the shared guard.
   usePreventRemove(
     registry.routes.some(item => item.key === routeKey) &&
       !registry.canNativeGoBack(routeKey),
-    () => {
-      const latest = registryRef.current;
-      if (
-        latest.routes.some(item => item.key === routeKey) &&
-        !latest.isTransitioning
-      ) {
-        latest.requestBack();
-      }
-    },
+    requestGuardedBack,
   );
 
   useEffect(
     () =>
-      navigation.addListener('beforeRemove', () => {
+      navigation.addListener('beforeRemove', event => {
         observeNavigationTest('beforeRemove-listener', { routeKey });
         // Capture permission before the native pop unmounts its leave-state owner.
-        registryRef.current.prepareNativeBack(routeKey);
+        const permitted = registryRef.current.prepareNativeBack(routeKey);
+        // The live owner can reject a pop before the render-derived native guard updates.
+        // Keep the Core descriptor intact and let the existing shared guard decide.
+        if (!permitted && !event.defaultPrevented) {
+          event.preventDefault();
+          requestGuardedBack();
+        }
       }),
-    [navigation, routeKey],
+    [navigation, requestGuardedBack, routeKey],
   );
 
   const retainedRoute = lastRoute.current;

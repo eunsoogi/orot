@@ -1,3 +1,4 @@
+import { ColdOverviewMountMarker } from './ColdOverviewMountMarker';
 import {
   createContext,
   useCallback,
@@ -169,6 +170,9 @@ export function StartupOverviewCanonicalEntry({
   return (
     <StartupInitialEntry.Provider value={actor}>
       <View style={styles.layout}>
+        {entry === 'overview' || (expired && entry !== 'explicit') ? (
+          <ColdOverviewMountMarker />
+        ) : null}
         <AppRuntimeActivation.Provider value={active}>
           <StartupSceneCovered.Provider value={hidden}>
             <StartupOverviewViewReceipts.Provider value={scope}>

@@ -2,11 +2,10 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../../storage/deviceKeychain';
 import { KeychainProviderSelectionStore } from '../keychainSelectionStore';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../../storage/deviceKeychain', () =>
   require('../../../../test-support/keychainMock').resettableKeychainMock(
     'device-only',
   ),
@@ -26,13 +25,13 @@ describe('KeychainProviderSelectionStore', () => {
     };
     setGenericPasswordMock.mockResolvedValue({
       service: 'selection',
-      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+      storage: 'keychain' as const,
     });
     getGenericPasswordMock.mockResolvedValue({
       username: 'provider-selection',
       password: JSON.stringify(selection),
       service: 'selection',
-      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+      storage: 'keychain' as const,
     });
     const store = new KeychainProviderSelectionStore();
 
@@ -61,7 +60,7 @@ describe('KeychainProviderSelectionStore', () => {
         accessToken: 'must-not-be-used',
       }),
       service: 'selection',
-      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+      storage: 'keychain' as const,
     });
     const store = new KeychainProviderSelectionStore();
 
@@ -85,7 +84,7 @@ it('isolates calendar selection from the conversation keychain entry', async () 
   getGenericPasswordMock.mockResolvedValue(false);
   setGenericPasswordMock.mockResolvedValue({
     service: 'calendar',
-    storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+    storage: 'keychain' as const,
   });
   const calendar = new KeychainProviderSelectionStore(
     'com.orot.mobile.calendar-classification-selection.v1',
@@ -115,7 +114,7 @@ it('isolates calendar selection from the conversation keychain entry', async () 
 describe('joint approval selection replacement', () => {
   const first = { providerId: 'synthetic-account-a', modelId: 'model-a' };
   const second = { providerId: 'synthetic-account-b', modelId: 'model-b' };
-  const storage = STORAGE_TYPE.AES_GCM_NO_AUTH;
+  const storage = 'keychain' as const;
   let password: string | undefined;
   let writeFence: (() => Promise<void>) | undefined;
   beforeEach(() => {

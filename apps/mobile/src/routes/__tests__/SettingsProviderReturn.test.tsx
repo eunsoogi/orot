@@ -18,7 +18,7 @@ import { SettingsProviderRoute } from '../SettingsProviderRoute';
 import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 
 let mockFocused = true;
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(
     () => mockFocused,
   ),

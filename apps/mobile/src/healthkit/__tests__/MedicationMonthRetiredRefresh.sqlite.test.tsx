@@ -10,7 +10,7 @@ import {
   medicationDefinition,
 } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../../storage/officialDatabaseClient', () => ({}));
 
 test.each(['retired', 'recoverable'] as const)(
   'a failed refresh hides only rows from a retired protected owner: %s',

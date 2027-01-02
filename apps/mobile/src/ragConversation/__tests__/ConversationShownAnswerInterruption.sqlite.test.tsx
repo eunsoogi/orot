@@ -217,8 +217,12 @@ test.each([
       } else {
         expect(mounted.queryByText(answer)).toBeNull();
         expect(mounted.getByText(opening)).toBeTruthy();
-        expect(session().messages[0]?.failed).toBe(true);
-        expect(session().draft).toBe(prompt);
+        expect(session().messages[0]).toMatchObject({
+          content: prompt,
+          failed: true,
+        });
+        // Only the person's own Stop hands the question back.
+        expect(session().draft).toBe(timing === 'explicit-stop' ? prompt : '');
         expect(session().messages[1]?.incomplete).toBe(true);
         expect(
           await storage.listInterruptedRequests('synthetic-session', 0),

@@ -6,6 +6,7 @@ import { iosTestBuildSpec } from './ios-test-config.mjs';
 import { productContext } from './ios-test-product-context.mjs';
 import { iosTestResourceSampler } from './ios-test-resources.mjs';
 import { verifyIosEagerModules } from './verify-ios-eager-modules.mjs';
+import { verifyPlatformSourceInputs } from './ios-test-project-source-inputs.mjs';
 import { verifyIosFabricProvider } from './verify-ios-fabric-registrations.mjs';
 
 const [profile, directory] = process.argv.slice(2);
@@ -75,6 +76,7 @@ try {
   });
   // Xcode can regenerate the provider, so only certify the post-build output.
   if (xcodeStatus === 0) {
+    if (process.env.GITHUB_ACTIONS === 'true') verifyPlatformSourceInputs();
     verifyIosEagerModules();
     verifyIosFabricProvider();
   }

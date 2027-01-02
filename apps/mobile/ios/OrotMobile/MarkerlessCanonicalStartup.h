@@ -2,35 +2,23 @@
 #include "CanonicalStartupFile.h"
 #include "CanonicalStartupSchema.h"
 
-extern "C" int orot_sqlcipher_startup_probe(sqlite3 *database, int enabled);
-
 namespace orot::startup {
-// Shared with the pinned SQLCipher pager's probe disposition. A sidecar can
-// be discovered before the pager has authenticated any main database page.
-enum class ProbeDisposition : int { guarded = 1, authenticatedWal = 2 };
-
-// Eligibility reads must never recover a hot rollback journal or create WAL
-// sidecars. Those file sets stay on the ordinary startup path.
-inline bool hasSidecars(const std::string &path) {
-    return regularFile(path + "-journal") || regularFile(path + "-wal") ||
-           regularFile(path + "-shm");
-}
-
-inline std::optional<FileIdentity> markerlessFileIdentity(const std::string &path) {
-    const auto identity = regularFile(path);
-    if (!identity)
-        return std::nullopt;
-#if defined(OROT_STARTUP_TEST_FILE_PROTECTION)
-    if (!OrotTestEnsureComplete(path))
-        return std::nullopt;
-#elif TARGET_OS_IOS
-    NSURL *url = [NSURL fileURLWithPath:@(path.c_str())];
-    id observed = nil;
-    if (![url getResourceValue:&observed forKey:NSURLFileProtectionKey error:nullptr] ||
-        ![observed isEqual:NSURLFileProtectionComplete])
-        return std::nullopt;
-#endif
-    return regularFile(path) == identity ? identity : std::nullopt;
+// An interrupted first-time creation is authorized by the existing exact
+// pending marker/key only. A zero-byte sidecar carries no recovery data;
+// any nonempty one must go through authenticated scratch recovery instead.
+inline bool onlyEmptySidecars(const std::string &path) {
+    for (const auto *suffix : {"-journal", "-wal", "-shm"}) {
+        const auto candidate = path + suffix;
+        struct stat info{};
+        if (lstat(candidate.c_str(), &info) != 0) {
+            if (errno == ENOENT)
+                continue;
+            return false;
+        }
+        if (!S_ISREG(info.st_mode) || info.st_size != 0)
+            return false;
+    }
+    return true;
 }
 
 inline bool isOriginalMainFile(sqlite3 *database) {
@@ -39,22 +27,6 @@ inline bool isOriginalMainFile(sqlite3 *database) {
     int moved = 1;
     return sqlite3_file_control(database, "main", SQLITE_FCNTL_HAS_MOVED, &moved) == SQLITE_OK &&
            moved == 0;
-}
-
-enum class Catalog { unreadable, empty, populated };
-
-inline Catalog readCatalog(sqlite3 *database) {
-    sqlite3_stmt *statement = nullptr;
-    Catalog catalog = Catalog::unreadable;
-    if (sqlite3_prepare_v2(database, "SELECT count(*) FROM main.sqlite_schema", -1, &statement,
-                           nullptr) == SQLITE_OK &&
-        sqlite3_step(statement) == SQLITE_ROW) {
-        const bool hasSchema = sqlite3_column_int64(statement, 0) > 0;
-        if (sqlite3_step(statement) == SQLITE_DONE)
-            catalog = hasSchema ? Catalog::populated : Catalog::empty;
-    }
-    sqlite3_finalize(statement);
-    return catalog;
 }
 
 inline bool hasCurrentSettings(sqlite3 *database) {

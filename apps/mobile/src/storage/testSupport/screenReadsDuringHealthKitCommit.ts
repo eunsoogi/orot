@@ -1,4 +1,4 @@
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../officialDatabaseClient';
 import {
   createRecordRepository,
   insertMeal,
@@ -64,7 +64,7 @@ async function saveTurn(
 /**
  * #4065 measurement store: one synthetic file database behind the production
  * canonical wrapper (`guardCanonicalConnection`, exclusive native settlement)
- * and the shipping op-sqlite JS scheduler with one FIFO per connection.
+ * and the shipping the native owner JS scheduler with one FIFO per connection.
  * SQL runs on Node's JS thread: numbers show queueing and admission, not
  * SQLCipher or device speed.
  */

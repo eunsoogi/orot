@@ -1,21 +1,29 @@
+import {
+  emitNativePlotSelection,
+  nativeHealthPlot,
+} from '../testSupport/nativeHealthPlotFixture';
 import { act, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { installChartBarTooltipTestMeasurements } from '../testSupport/chartBarTooltipFixture';
 import { ChartPlot } from '../ChartPlot';
 import { ChartTooltipHost } from '../ChartTooltipHost';
 import type { ChartData } from '../types';
 
 const mockMounted = jest.fn();
-jest.mock('react-native-chart-kit/v2', () => {
+jest.mock('../NativeHealthPlot', () => {
   const { useEffect } = require('react');
-  const { View } = require('react-native');
+  const actual = jest.requireActual('../NativeHealthPlot');
   return {
-    ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-    BarChart: (props: object) => {
+    ...actual,
+    NativeHealthPlotView: (
+      props: React.ComponentProps<typeof actual.NativeHealthPlotView>,
+    ) => {
       useEffect(() => mockMounted(), []);
-      return <View {...props} testID="bars" />;
+      return <actual.NativeHealthPlotView {...props} />;
     },
   };
 });
+
 installChartBarTooltipTestMeasurements();
 const data: ChartData = {
   metric: 'sleep',
@@ -45,7 +53,7 @@ const plot = (width: number) => (
     />
   </ChartTooltipHost>
 );
-const bars = () => screen.getByTestId('bars', { includeHiddenElements: true });
+const bars = () => nativeHealthPlot('bar');
 
 beforeEach(() => mockMounted.mockClear());
 
@@ -54,16 +62,16 @@ test('an 84pt rail shift keeps the plot and its chart mounted', async () => {
   const anchor = screen.getByTestId('chart-plot-anchor');
   await view.rerender(plot(320));
   expect(screen.getByTestId('chart-plot-anchor') === anchor).toBe(true);
-  expect(bars().props.width).toBe(320);
+  expect(StyleSheet.flatten(bars().props.style).width).toBe(320);
   expect(mockMounted).toHaveBeenCalledTimes(1);
 });
 
-test('a resize drops the highlight that the chart library keeps', async () => {
+test('a resize drops the selected native plot highlight', async () => {
   const view = await render(plot(404));
   await act(() =>
-    bars().props.interaction.onSelect({
+    emitNativePlotSelection(bars(), {
       x: '2026-01-01',
-      seriesKey: 'sleep',
+      seriesId: 'sleep',
       position: { x: 80, y: 90 },
     }),
   );

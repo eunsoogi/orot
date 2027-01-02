@@ -28,8 +28,8 @@ const keepPicker = () => {};
 
 /**
  * Picks and sends one file. The chosen file belongs to the app and stays in the
- * composer until its single-use read; the open picker and the running Send belong
- * to this mounted composer. The text of the draft stays through all of it.
+ * composer until its single-use read; the open picker belongs to this mounted
+ * composer. A running Send goes on when the person leaves the screen or the app.
  */
 export function useConversationFileAttachment({
   routeKey,
@@ -61,8 +61,7 @@ export function useConversationFileAttachment({
   const pause = useCallback(() => {
     picker.current = null;
     setPicking(false);
-    stop();
-  }, [stop]);
+  }, []);
   /** A receipt that still arrives after this is given back to its owner. */
   const closePicker = useCallback(() => {
     if (!picker.current) return;
@@ -179,9 +178,17 @@ export function useConversationFileAttachment({
       // The person's own stop needs no words. Any other end after the single-use
       // read has to say that the file is gone.
       const lost = consumed && !cancelled.current.has(controller);
-      if (ownsSend() && !(lost && result.status === 'cancelled'))
-        setError(fileSendErrorCopy(result));
+      const reason = fileSendErrorCopy(result);
+      if (
+        mounted.current &&
+        ownsSend() &&
+        !(lost && result.status === 'cancelled')
+      )
+        setError(reason);
       else if (lost && result.status !== 'answer') tellLost();
+      // The person left this composer, so the conversation keeps the reason.
+      else if (reason && !mounted.current && ownsSend())
+        store.directPhotoDrafts.whenActive(() => store.refuseSend(id, reason));
     } finally {
       documents.settle(document, controller, false);
       release();

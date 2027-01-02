@@ -57,7 +57,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         let app = XCUIApplication()
         defer { app.terminate() }
         XCUIDevice.shared.orientation = .portrait
-        for category in ["UICTContentSizeCategoryLarge", "UICTContentSizeCategoryAccessibilityXXXL"] {
+        for category in [UITestConditions.standardContentSize, "UICTContentSizeCategoryAccessibilityXXXL"] {
             app.launchArguments = [
                 "-OROT_E2E_PROBE", "medical-appointment-app-navigation",
                 "-OROT_HOME_CONVERSATION_VISIT", "YES",
@@ -73,7 +73,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         app.launchArguments = [
             "-OROT_E2E_PROBE", "medical-appointment-app-navigation", "-OROT_HOME_CONVERSATION_VISIT", "YES",
             "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-OROT_TEST_OVERVIEW_WIDGET_OBSERVATION", "YES",
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+            "-UIPreferredContentSizeCategoryName", UITestConditions.standardContentSize, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         var layout: OverviewWidgetDragUITestConditions.Layout?
         for _ in 0 ..< 2 {
@@ -112,7 +112,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             "-OROT_HOME_CONVERSATION_VISIT", "YES",
             // Enable the native marker consumed by the rotation diagnostics below.
             "-OROT_TEST_NAVIGATION_OBSERVATION", "YES",
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge",
+            "-UIPreferredContentSizeCategoryName", UITestConditions.standardContentSize,
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()

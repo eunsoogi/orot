@@ -168,7 +168,7 @@ actor ICloudBackupRestorer {
         return formatter.string(from: date)
     }
 
-    /// App locations; the database path matches op-sqlite's `IOS_LIBRARY_PATH`.
+    /// App locations; the database path matches the canonical native Library location.
     struct Paths {
         let sets: [BackupFileSet]
         let database: URL

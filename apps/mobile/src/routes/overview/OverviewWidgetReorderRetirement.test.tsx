@@ -1,6 +1,6 @@
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import * as routeScroll from '../../navigation/NavigationRouteScrollView';
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import * as measurement from './overviewWidgetGridMeasurement';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { I18nManager, StyleSheet, Text } from 'react-native';

@@ -1,7 +1,7 @@
 import type { AppRouteContentProps } from './AppProps';
 import { subscribeExplicitHealthDataRefresh } from '../healthkit/explicitHealthDataRefresh';
 import type { HealthObservationPageLoader } from '@orot/storage';
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import { useContext, useEffect, useRef, useState } from 'react';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
 import { HealthRecordsDetailScreen } from '../healthkit/HealthRecordsDetailScreen';

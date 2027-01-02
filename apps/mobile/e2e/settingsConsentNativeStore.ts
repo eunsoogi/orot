@@ -3,13 +3,17 @@ import {
   parseCanonicalHealthBinding,
   type CanonicalHealthBinding,
 } from '../src/voiceSettings/liveCanonicalHealthBinding';
-import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
+import {
+  databaseLibraryPath,
+  isSQLCipher,
+  open,
+} from '../src/storage/officialDatabaseClient';
 import {
   ACCESSIBLE,
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../src/storage/deviceKeychain';
 import type { ConsentAuthorityPersistence } from '../src/agent/execution/consentAuthority';
 import type { ProviderSelectionStore } from '../src/providers/selection/types';
 
@@ -71,7 +75,7 @@ export async function openSettingsConsentNativeStore(
     throw new Error('Synthetic encryption key unavailable');
   const database = open({
     name: `${name}.db`,
-    location: IOS_LIBRARY_PATH,
+    location: databaseLibraryPath(),
     encryptionKey: key,
   });
   const slotName = (slot: ConsentFixtureSlot) => {
@@ -161,11 +165,11 @@ export async function openSettingsConsentNativeStore(
       read: () => read('recovery-credential'),
       write: (value: string) => write('recovery-credential', value),
     },
-    close() {
-      database.close();
+    async close() {
+      await database.closeAsync();
     },
     async remove() {
-      database.delete();
+      await database.deleteSynthetic!();
       for (const slot of consentFixtureSlots) {
         await resetGenericPassword({ service: service(`authority-${slot}`) });
         await resetGenericPassword({ service: service(`selection-${slot}`) });

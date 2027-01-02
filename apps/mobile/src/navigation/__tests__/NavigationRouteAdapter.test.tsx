@@ -11,7 +11,7 @@ import type {
   NavigationRouteActions,
 } from '../index';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').edgeSafeAreaMock(34),
 );
 

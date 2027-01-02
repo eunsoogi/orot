@@ -7,7 +7,7 @@ const path = require('node:path');
 const { tmpdir } = require('node:os');
 
 /** Keep a real independent read-only file connection behind the actual
- * op-sqlite transaction scheduler. Rollback journal EXCLUSIVE reproduces a
+ * the native owner transaction scheduler. Rollback journal EXCLUSIVE reproduces a
  * short SQLite commit lock without borrowing the writer connection. */
 export async function overviewShortCommitLock(releaseDuringRead: boolean) {
   const directory = fs.mkdtempSync(

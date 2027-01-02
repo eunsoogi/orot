@@ -5,7 +5,7 @@ import { join } from 'node:path';
 // One listing interface for a commit tree and a checkout, so both derive inputs with the same rules:
 // `paths` names every maintained file, `symlinks` the links among them, `readFile` returns the text.
 
-const UNTRACKED_DIRECTORIES = new Set(['.git', 'node_modules', 'Pods']);
+const UNTRACKED_DIRECTORIES = new Set(['.git', 'node_modules', 'Pods', '.build']);
 // Input derivation reads these from every commit, so they come from one Git process.
 const COMMONLY_READ =
   /(?:^|\/)package\.json$|^scripts\/nutrition-reference\/|^apps\/mobile\/ios\/.+\.(?:m|mm|h|pbxproj|xcscheme)$/;

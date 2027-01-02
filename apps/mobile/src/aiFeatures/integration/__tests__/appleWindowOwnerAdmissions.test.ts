@@ -21,7 +21,7 @@ import type { RagConversationObserver } from '../../../ragConversation/conversat
 jest.mock('../../../agent/polyfills', () => ({}));
 
 jest.mock(
-  'react-native-keychain',
+  '../../../storage/deviceKeychain',
   () =>
     require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );

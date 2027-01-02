@@ -10,6 +10,15 @@ import {
 import { t } from '../../i18n';
 import type { StartupOverviewReportOwner } from '../../routes/overview/StartupOverviewReportPreparation';
 
+jest.mock('../ColdOverviewMountMarker', () => {
+  const { createElement } = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return {
+    ColdOverviewMountMarker: () =>
+      createElement(View, { testID: 'synthetic-startup-mount-marker' }),
+  };
+});
+
 const reportOwner = {} as StartupOverviewReportOwner;
 let entry: NonNullable<React.ContextType<typeof StartupInitialEntry>>;
 const mounted = jest.fn();
@@ -35,6 +44,7 @@ test('a silent arbitration ends the splash without recovery or remounting the sc
     );
     // The first-display splash covers the mounted route while arbitrating.
     expect(screen.getByTestId('startup-surface')).toBeVisible();
+    expect(screen.queryByTestId('synthetic-startup-mount-marker')).toBeNull();
     expect(
       screen.getByTestId('startup-retained-scene', {
         includeHiddenElements: true,
@@ -43,6 +53,7 @@ test('a silent arbitration ends the splash without recovery or remounting the sc
     // Elapsed time only lifts the splash; it never covers the scene with recovery.
     await act(() => jest.advanceTimersByTime(30_000));
     expect(screen.queryByTestId('startup-surface')).toBeNull();
+    expect(screen.getByTestId('synthetic-startup-mount-marker')).toBeTruthy();
     expect(screen.queryByTestId('startup-recovery-surface')).toBeNull();
     expect(screen.getByText('retained local scene')).toBeVisible();
     expect(screen.getByTestId('startup-retained-scene')).not.toHaveProp(
@@ -71,6 +82,7 @@ test('a genuine entry failure offers Retry and the scene stays mounted', async (
   });
   await act(() => entry.classify('url', 'unavailable'));
   expect(screen.getByTestId('startup-recovery-surface')).toBeVisible();
+  expect(screen.queryByTestId('synthetic-startup-mount-marker')).toBeNull();
   // The notice names the startup, not the assistant settings, which loaded.
   expect(screen.getByRole('alert')).toHaveTextContent(
     t('appEntry.startupUnavailable'),
@@ -93,4 +105,21 @@ test('a genuine entry failure offers Retry and the scene stays mounted', async (
   expect(screen.getByTestId('startup-surface')).toBeVisible();
   expect(scene).toHaveProp('accessibilityElementsHidden', true);
   expect(mounted).toHaveBeenCalledTimes(1);
+});
+
+test('only the canonical ordinary route enrolls the initial mount marker; explicit navigation retires it', async () => {
+  await render(
+    <StartupOverviewCanonicalEntry reportOwner={reportOwner}>
+      <Scene />
+    </StartupOverviewCanonicalEntry>,
+  );
+  expect(screen.queryByTestId('synthetic-startup-mount-marker')).toBeNull();
+  await act(() => {
+    entry.classify('url', 'settled');
+    entry.classify('reply', 'settled');
+    entry.classify('reminders', 'settled');
+  });
+  expect(screen.getByTestId('synthetic-startup-mount-marker')).toBeTruthy();
+  await act(() => entry.explicit());
+  expect(screen.queryByTestId('synthetic-startup-mount-marker')).toBeNull();
 });

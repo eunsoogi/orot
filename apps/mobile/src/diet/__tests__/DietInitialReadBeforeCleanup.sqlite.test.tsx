@@ -11,7 +11,7 @@ import { mealPhotoNative } from '../mealPhotoNative';
 import { DietProviders } from '../testSupport/dietScreenSupport';
 import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../../storage/officialDatabaseClient', () => ({}));
 
 test.each([
   [false, false],

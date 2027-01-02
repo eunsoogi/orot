@@ -24,8 +24,8 @@ export function apiKeyNoticeLine(notice: string): string | undefined {
     : undefined;
 }
 
-/** One caution box per notice. VoiceOver reads each box as a single "주의, …" element;
- * it is a standing notice, not an alert, and never blocks the confirm action. */
+/** Share the caution surface and padding so several notices fit without reducing text.
+ * VoiceOver reads each row as a separate "주의, …" element, not an alert. */
 export function ApiKeyVendorNotices({
   notices,
   testID,
@@ -33,31 +33,39 @@ export function ApiKeyVendorNotices({
   readonly notices: readonly string[] | undefined;
   readonly testID: string;
 }) {
-  return (notices ?? []).map(notice => (
-    <View
-      accessible
-      accessibilityLabel={`${t('apiKeyProvider.noticeLabel')}, ${notice}`}
-      key={notice}
-      style={styles.box}
-      testID={testID}
-    >
-      <AppSymbol
-        name="exclamationmark.triangle.fill"
-        color={appColors.warning}
-      />
-      <Text style={styles.text}>{notice}</Text>
+  if (!notices?.length) return null;
+  return (
+    <View style={styles.box}>
+      {notices.map(notice => (
+        <View
+          accessible
+          accessibilityLabel={`${t('apiKeyProvider.noticeLabel')}, ${notice}`}
+          key={notice}
+          style={styles.row}
+          testID={testID}
+        >
+          <AppSymbol
+            name="exclamationmark.triangle.fill"
+            color={appColors.warning}
+          />
+          <Text style={styles.text}>{notice}</Text>
+        </View>
+      ))}
     </View>
-  ));
+  );
 }
 
 const styles = StyleSheet.create({
   box: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
     gap: appSpacing.compact,
     padding: appSpacing.cozy,
     borderRadius: appRadii.control,
     backgroundColor: appColors.warningSurface,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: appSpacing.compact,
   },
   text: { flex: 1, color: appColors.text, fontSize: appFontSizes.subhead },
 });

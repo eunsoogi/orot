@@ -23,6 +23,15 @@ export function conversationPhotoSurface(
   };
   return {
     ...surface,
+    /** Unsent attachment state for the active session before a conversation switch. */
+    activeAttachments() {
+      const id = activeId();
+      return {
+        photos:
+          id !== false && Boolean(surface.directPhotoDrafts.read(id)?.length),
+        documents: surface.directPhotoDrafts.documents.all().length > 0,
+      };
+    },
     clear(dispose = false) {
       retireAcceptedPhotoPresentation(surface.directPhotoDrafts);
       surface.photoDrafts.clear().catch(() => {});

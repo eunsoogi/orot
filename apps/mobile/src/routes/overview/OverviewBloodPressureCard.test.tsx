@@ -1,4 +1,3 @@
-import '../testSupport/mockChartKit';
 import { render, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import { formatDateTime } from '../../i18n';

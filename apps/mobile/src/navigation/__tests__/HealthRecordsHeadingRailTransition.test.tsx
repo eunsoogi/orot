@@ -12,7 +12,7 @@ import {
   View,
   type HostInstance,
 } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { loadEmptyHealthRecordsMedicationData } from '../../healthkit/healthRecordsMedicationLibrary';
 import { HealthRecordsRoute } from '../../routes/HealthRecordsRoute';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
@@ -80,7 +80,7 @@ test('the reachable Health Records screen has one current owner across a short r
   };
   setWindow(physical.windowBounds);
   const view = await render(
-    <SafeAreaInsetsContext.Provider value={ordinary.safeAreaInsets}>
+    <MeasuredInsetsFixture value={ordinary.safeAreaInsets}>
       <NavigationRouteAdapter
         controller={controller}
         compactChrome
@@ -101,7 +101,7 @@ test('the reachable Health Records screen has one current owner across a short r
           )
         }
       </NavigationRouteAdapter>
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   try {
     const listID = 'health-records-scroll';

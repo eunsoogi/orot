@@ -1,6 +1,11 @@
+import {
+  nativeHealthPlot,
+  nativeHealthPlots,
+  nativePlotModel,
+} from '../../ui/charts/testSupport/nativeHealthPlotFixture';
 import '../../../test-support/mocks/chartRenderers';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { HealthRecordsLineChart } from '../HealthRecordsLineChart';
 import { mapBloodPressureCorrelation } from '../bloodPressure/mapper';
 import { correlation } from '../bloodPressure/testSupport';
@@ -11,7 +16,7 @@ test.each([
   ['steps', 'step_count', '72걸음'],
   ['body_mass', 'body_mass', '72 kg'],
 ] as const)(
-  'keeps the selected %s observation exact and passes all measurements to the library',
+  'keeps the selected %s observation exact and passes all measurements to the native plot',
   async (category, concept, expectedValue) => {
     const observations = Array.from({ length: 100 }, (_, index) =>
       healthObservation(
@@ -31,25 +36,32 @@ test.each([
       'layout',
       { nativeEvent: { layout: { width: 320 } } },
     );
-    const chart = () =>
-      screen.getByTestId('line-renderer', { includeHiddenElements: true });
-    expect(chart().props.showDots).toBe(true);
-    expect(chart().props.data).toHaveLength(1);
+    const chart = () => nativePlotModel(nativeHealthPlot('line'));
+    expect(
+      chart()
+        .lines.filter(line => !line.bridge)
+        .flatMap(line => line.points),
+    ).toHaveLength(1);
+    expect(chart().rows).toHaveLength(1);
     await result.rerender(
       <HealthRecordsLineChart
         category={category}
         observations={observations.slice(0, 2)}
       />,
     );
-    expect(chart().props.data).toHaveLength(2);
+    expect(chart().rows).toHaveLength(2);
     await result.rerender(
       <HealthRecordsLineChart
         category={category}
         observations={observations}
       />,
     );
-    expect(chart().props.data).toHaveLength(100);
-    expect(chart().props.decimation).toBe(false);
+    expect(chart().rows).toHaveLength(100);
+    expect(
+      chart()
+        .lines.filter(line => !line.bridge)
+        .flatMap(line => line.points),
+    ).toHaveLength(100);
     const selected = screen.getByTestId('health-record-chart-' + category);
     expect(selected.props.accessibilityLabel).toContain(expectedValue);
     expect(selected.props.accessibilityLabel).toContain('출처: 건강 앱');
@@ -79,13 +91,11 @@ test('passes irregular instants to the scale and exposes both pressure values', 
     'layout',
     { nativeEvent: { layout: { width: 138 } } },
   );
-  const chart = screen.getByTestId('line-renderer', {
-    includeHiddenElements: true,
-  });
-  expect(chart.props.data.map((row: { x: number }) => row.x)).toEqual(
+  const chart = nativeHealthPlot('line');
+  expect(nativePlotModel(chart).rows.map(row => row.x)).toEqual(
     [1, 4, 11].map(day => Date.parse(measuredAt(day))),
   );
-  expect(chart.props.formatXLabel(Date.parse(measuredAt(4)), 1)).toBe('');
+  expect(nativePlotModel(chart).xTicks[1]!.label).toBe('');
   expect(
     screen.getByTestId('health-record-chart-blood_pressure').props
       .accessibilityLabel,
@@ -131,11 +141,9 @@ test('keeps mixed blood-pressure units on separate scales and in the selected de
     { nativeEvent: { layout: { width: 320 } } },
   );
 
-  const plots = screen.getAllByTestId('line-renderer', {
-    includeHiddenElements: true,
-  });
+  const plots = nativeHealthPlots('line');
   expect(plots).toHaveLength(2);
-  expect(plots.map(plot => plot.props.series[0].label)).toEqual([
+  expect(plots.map(plot => nativePlotModel(plot).series[0]!.label)).toEqual([
     '수축기',
     '수축기',
   ]);
@@ -169,10 +177,8 @@ test('keeps the native plot and exact selected values at large text', async () =
   );
   expect(screen.getByText(/수축기 \(실선\) \(mmHg\)/)).toBeTruthy();
   expect(screen.getByText(/이완기 \(점선\) \(mmHg\)/)).toBeTruthy();
-  const chart = screen.getByTestId('line-renderer', {
-    includeHiddenElements: true,
-  });
-  expect(chart.props.height).toBe(400);
+  const chart = nativeHealthPlot('line');
+  expect(StyleSheet.flatten(chart.props.style).height).toBe(400);
   const selected = screen.getByTestId('health-record-chart-blood_pressure');
   expect(selected.props.accessibilityLabel).toContain('120 mmHg');
   expect(selected.props.accessibilityLabel).toContain('80 mmHg');

@@ -24,6 +24,8 @@ type ProviderDiagnosticsBridge = {
   /** Resolves once the first At a Glance frame is on the screen. Only a build
    * that keeps the record of the latest starts has it. */
   awaitFirstDisplay?(): Promise<unknown>;
+  /** Resolves when native retires the startup window's observation. */
+  awaitColdOverviewEnd?(): Promise<unknown>;
 };
 
 type ScopedOptIn =

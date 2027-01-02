@@ -1,4 +1,4 @@
-import { IOS_LIBRARY_PATH } from '@op-engineering/op-sqlite';
+import { databaseLibraryPath } from './officialDatabaseClient';
 import {
   getDatabaseFileState,
   setDatabaseAsideWithoutKey,
@@ -23,7 +23,10 @@ async function savePendingInitialization(): Promise<void> {
  * meanwhile (a restore that finished) is never replaced.
  * Only a permitted start removes the last-seen date, without waiting for it. */
 export async function permitFreshLocalStorage(): Promise<void> {
-  const state = await getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH);
+  const state = await getDatabaseFileState(
+    DATABASE_NAME,
+    databaseLibraryPath(),
+  );
   if (state !== 'missing')
     throw new Error('The stored database is no longer missing.');
   const key = await keyStore.getSecret();
@@ -45,11 +48,16 @@ export async function permitFreshLocalStorage(): Promise<void> {
  * database beside the old photos and documents, so they are moved first. */
 export async function permitFreshLocalStorageWithoutKey(): Promise<void> {
   if ((await keyStore.getSecret()) !== null) return;
-  const state = await getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH);
+  const state = await getDatabaseFileState(
+    DATABASE_NAME,
+    databaseLibraryPath(),
+  );
   if (state === 'partial')
     throw new Error('Only a part of the stored database is left.');
   if (state === 'missing') {
-    if (!(await setDatabaseAsideWithoutKey(DATABASE_NAME, IOS_LIBRARY_PATH)))
+    if (
+      !(await setDatabaseAsideWithoutKey(DATABASE_NAME, databaseLibraryPath()))
+    )
       return;
     await savePendingInitialization();
     forgetStoredRecordsSeenDate().catch(() => undefined);
@@ -60,7 +68,10 @@ export async function permitFreshLocalStorageWithoutKey(): Promise<void> {
   try {
     await savePendingInitialization();
     // Native code reads the key once more directly before the first move.
-    moved = await setDatabaseAsideWithoutKey(DATABASE_NAME, IOS_LIBRARY_PATH);
+    moved = await setDatabaseAsideWithoutKey(
+      DATABASE_NAME,
+      databaseLibraryPath(),
+    );
   } finally {
     // Keep the original outcome; a marker left pending beside a present
     // database permits nothing.

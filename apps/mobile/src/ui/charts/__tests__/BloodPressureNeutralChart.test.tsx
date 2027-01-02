@@ -1,3 +1,11 @@
+import {
+  nativeHealthPlot,
+  nativePlotModel,
+} from '../testSupport/nativeHealthPlotFixture';
+import {
+  mountedRangeDrawings,
+  mountedRangeMarks,
+} from '../testSupport/rangeDrawing';
 import '../../../../test-support/mocks/chartRenderers';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { processColor } from 'react-native';
@@ -8,8 +16,8 @@ import { day, rangeData } from '../testSupport/bloodPressureRangeFixture';
 import type { ChartData } from '../types';
 
 const { danger, primaryText, secondary } = appColorPalettes.light;
-// react-native-svg stores colours in processed form.
-const svg = (hex: string) => ({ payload: processColor(hex), type: 0 });
+// Native drawing colors use standard React Native processing.
+const ink = processColor;
 
 const overview = (data: ChartData) => (
   <ChartPlot
@@ -46,21 +54,16 @@ test('Records keeps solid and dashed lines in neutral colours, never danger', as
       title="혈압"
     />,
   );
-  const series = screen.getByTestId('line-renderer', {
-    includeHiddenElements: true,
-  }).props.series as { color: string; strokeDasharray?: number[] }[];
+  const series = nativePlotModel(nativeHealthPlot('line')).lines;
   const colors = series.map(item => item.color);
   expect(colors).not.toContain(danger);
   expect(colors).toContain(primaryText);
   expect(colors).toContain(secondary);
-  expect(
-    series.find(item => item.color === secondary)?.strokeDasharray,
-  ).toEqual([5, 3]);
+  expect(series.find(item => item.color === secondary)?.dash).toEqual([5, 3]);
 });
 
 test('Home draws systolic filled and diastolic hollow, with shape legend', async () => {
   await render(overview(rangeData(128, 82)));
-  const hidden = { includeHiddenElements: true };
   expect(screen.getByText('● 수축기')).toHaveStyle({
     color: appColors.primaryText,
     fontSize: 12,
@@ -71,23 +74,26 @@ test('Home draws systolic filled and diastolic hollow, with shape legend', async
     fontSize: 12,
     fontWeight: '600',
   });
-  expect(screen.getByTestId('chart-range-span', hidden).props.stroke).toEqual(
-    svg(primaryText),
-  );
-  expect(screen.getByTestId('chart-range-single', hidden).props.fill).toEqual(
-    svg(primaryText),
-  );
-  expect(
-    screen.getByTestId('chart-range-span-outline', hidden).props.stroke,
-  ).toEqual(svg(secondary));
-  expect(screen.getByTestId('chart-range-mean-tick', hidden)).toBeTruthy();
-  const diamond = screen.getByTestId('chart-range-single-outline', hidden);
-  expect(diamond.props.stroke).toEqual(svg(secondary));
-  // The hollow mark is filled with the card surface, not the page background.
-  expect(diamond.props.fill).toEqual(svg(appColorPalettes.light.surface));
-  expect(
-    screen.queryAllByTestId('chart-range-horizontal-guide', hidden),
-  ).toHaveLength(2);
+  expect(mountedRangeMarks('span')[0]?.color).toEqual(ink(primaryText));
+  expect(mountedRangeMarks('single')[0]?.color).toEqual(ink(primaryText));
+  const outlines = mountedRangeMarks('outline');
+  expect(outlines).toHaveLength(2);
+  const [capsule, diamond] = outlines;
+  expect(capsule).toMatchObject({
+    kind: 'outline',
+    color: ink(secondary),
+    outline: 1.8,
+  });
+  expect(capsule?.high).not.toEqual(capsule?.low);
+  expect(capsule?.mean).toEqual(expect.any(Number));
+  expect(diamond).toMatchObject({
+    kind: 'outline',
+    color: ink(secondary),
+    contrast: ink(appColorPalettes.light.surface),
+    outline: 1.8,
+  });
+  expect(diamond?.high).toEqual(diamond?.low);
+  expect(mountedRangeDrawings().flatMap(plot => plot.guides)).toHaveLength(2);
 });
 
 test('selects and reads one day at a time with both components', async () => {
@@ -129,10 +135,10 @@ test('the chart looks the same for any value apart from its numbers (AC-H1)', as
         .replace(/-?\d+(\.\d+)?/gu, '#'),
     );
     expect(JSON.stringify(view.toJSON())).not.toContain(
-      `"payload":${String(processColor(danger))}`,
+      `"color":${String(processColor(danger))}`,
     );
     expect(JSON.stringify(view.toJSON())).toContain(
-      `"payload":${String(processColor(primaryText))}`,
+      `"color":${String(processColor(primaryText))}`,
     );
     await view.unmount();
   }
@@ -157,50 +163,32 @@ test('Overview joins measured days for both components and never selects a gap',
   );
 
   const hidden = { includeHiddenElements: true };
+  const drawing = mountedRangeDrawings()[0]!;
   const getLines = (id: string) =>
-    screen.getAllByTestId(`chart-daily-range-trend-${id}`, hidden);
+    drawing.trends.filter(trend => trend.seriesId === id);
   const systolic = getLines('systolic');
   const diastolic = getLines('diastolic');
-  for (const lines of [systolic, diastolic]) {
-    expect(
-      lines.map(line => line.props.strokeDasharray?.map(Number) ?? []),
-    ).toEqual([[], [4, 4], []]);
-  }
-  expect(systolic.map(line => line.props.x1)).toEqual(
-    diastolic.map(line => line.props.x1),
-  );
-  expect(systolic.map(line => line.props.x2)).toEqual(
-    diastolic.map(line => line.props.x2),
-  );
+  for (const lines of [systolic, diastolic])
+    expect(lines.map(line => line.gap)).toEqual([false, true, false]);
+  expect(systolic.map(line => line.x1)).toEqual(diastolic.map(line => line.x1));
+  expect(systolic.map(line => line.x2)).toEqual(diastolic.map(line => line.x2));
   expect(screen.getAllByTestId('chart-range-bucket', hidden)).toHaveLength(8);
-  expect(
-    screen.getAllByTestId('chart-daily-range-min-max', hidden),
-  ).toHaveLength(2);
+  const daily = drawing.marks.filter(mark => mark.kind === 'daily');
+  expect(daily.filter(mark => mark.high !== mark.low)).toHaveLength(2);
   expect(screen.getByText('이완기')).toBeTruthy();
   expect(screen.getByText('수축기')).toBeTruthy();
   expect(screen.queryByText('점선: 측정 공백')).toBeNull();
-  expect(systolic[0]?.props.stroke).toEqual(
-    svg(overviewPressureColors.light.systolic),
+  expect(systolic[0]?.color).toEqual(
+    ink(overviewPressureColors.light.systolic),
   );
-  expect(diastolic[0]?.props.stroke).toEqual(
-    svg(overviewPressureColors.light.diastolic),
+  expect(diastolic[0]?.color).toEqual(
+    ink(overviewPressureColors.light.diastolic),
   );
-  const squares = screen.getAllByTestId(
-    'chart-daily-range-hollow-square',
-    hidden,
-  );
+  const squares = daily.filter(mark => mark.hollow);
   expect(squares).toHaveLength(4);
-  expect(squares[0]?.props.fill).toEqual(
-    svg(appColorPalettes.light.background),
-  );
-  expect(
-    screen
-      .getAllByTestId('chart-range-horizontal-guide', hidden)
-      .map(line => line.props.strokeDasharray?.map(Number)),
-  ).toEqual([
-    [2, 3],
-    [2, 3],
-  ]);
+  expect(squares[0]?.contrast).toEqual(ink(appColorPalettes.light.background));
+  expect(drawing.guides).toHaveLength(2);
+  expect(drawing.dashedGuides).toBe(true);
 
   const plot = () => screen.getByTestId('pressure-plot');
   expect(plot().props.accessibilityLabel).toContain('12월 11일 기록 없음');

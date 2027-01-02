@@ -7,9 +7,8 @@
 import './mocks/conversationExecution';
 import './mocks/ownedMemoryDatabase';
 import './mocks/safeArea';
-jest.mock('react-native-keychain', () => ({
+jest.mock('../src/storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(async () => true),
   resetGenericPassword: jest.fn(async () => true),

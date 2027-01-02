@@ -5,7 +5,7 @@ import {
 } from '../testSupport/localScreenReads';
 import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 /** The display-only revision stamp: total changes plus schema and data versions. */
 const displayStamp = (sql: string) =>

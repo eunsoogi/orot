@@ -10,7 +10,7 @@ import { useOverviewMetrics } from './useOverviewMetrics';
 
 let mockFocused = true;
 let mockCheckpoint: { value: string } | null = null;
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(
     () => mockFocused,
   ),

@@ -44,7 +44,6 @@ export class NativeChatModel extends BaseChatModel<NativeChatModelCallOptions> {
     return 'orot-native';
   }
 
-  /* eslint-disable no-dupe-class-members -- These overloads preserve LangChain's includeRaw result inference. */
   /** Route LangChain's standard API to this provider's declared format capability or JSON fallback.
    * The returned runnable uses the private call path so prompts and results never enter callbacks. */
   override withStructuredOutput<RunOutput extends Record<string, any> = Record<string, any>>(
@@ -73,7 +72,6 @@ export class NativeChatModel extends BaseChatModel<NativeChatModelCallOptions> {
       (options) => this.resolveInvocationOptions(options as this['ParsedCallOptions']),
     ) as Runnable<BaseLanguageModelInput, RunOutput | { raw: BaseMessage; parsed: RunOutput }>;
   }
-  /* eslint-enable no-dupe-class-members */
 
   /** Keep raw messages and ambient tracers private while allowing opted-in metadata callbacks.
    * No cache or retry wrapper may skip or duplicate the provider's single dispatch. */

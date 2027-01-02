@@ -1,5 +1,5 @@
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../officialDatabaseClient';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -32,7 +32,7 @@ export const syntheticObservation = healthObservation(
 
 /**
  * A file-backed synthetic store behind the production canonical wrappers:
- * the shipping op-sqlite JS scheduler, `guardCanonicalConnection` and its
+ * the shipping the native owner JS scheduler, `guardCanonicalConnection` and its
  * exclusive native-settlement admission. SQL runs on Node's JS thread, so
  * durations show scheduling and admission, not SQLCipher or device speed.
  */

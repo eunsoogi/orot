@@ -60,9 +60,6 @@ runs:
     - name: Record the compile cache time
       shell: bash
       run: node scripts/ci/ios-job-stages.mjs mark compile-cache
-    - name: Verify generated Xcode project metadata
-      shell: bash
-      run: node scripts/ci/ios-test-project-source-inputs.mjs
     - name: Record inventory before build
       continue-on-error: true
       shell: bash

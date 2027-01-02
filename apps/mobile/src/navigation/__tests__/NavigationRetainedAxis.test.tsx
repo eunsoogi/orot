@@ -1,7 +1,10 @@
 import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  MeasuredFixtureProvider,
+  defaultMeasuredFixtureMetrics,
+} from '../../../test-support/measuredLayoutFixture';
 import { NavigationActionBar } from '../NavigationActionBar';
 import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
 import { NavigationViewport } from '../NavigationViewport';
@@ -43,15 +46,17 @@ test.each(['left', 'right'] as const)(
       );
     }
     await render(
-      <SafeAreaProvider>
-        <NavigationGeometryProvider>
+      <MeasuredFixtureProvider>
+        <NavigationGeometryProvider
+          initialLocalMetrics={defaultMeasuredFixtureMetrics}
+        >
           <DockedKeyboardContext.Provider
             value={{ visible: true, height: 324 }}
           >
             <Registered />
           </DockedKeyboardContext.Provider>
         </NavigationGeometryProvider>
-      </SafeAreaProvider>,
+      </MeasuredFixtureProvider>,
     );
     const sensor = screen.getByTestId('navigation-window-geometry-sensor', {
       includeHiddenElements: true,

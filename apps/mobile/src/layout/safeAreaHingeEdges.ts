@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Edge } from 'react-native-safe-area-context';
+import { type NavigationSurfaceEdge } from '../navigation/MeasuredNavigationSurface';
 
 /** Edges of a pane that face a hinge rather than the device's safe edge. */
 export interface SafeAreaHingeEdges {
@@ -23,9 +23,9 @@ export function useSafeAreaHingeEdges(): SafeAreaHingeEdges {
 
 /** Drops the safe-area edges that face a hinge. */
 export function withoutHingeEdges(
-  edges: readonly Edge[],
+  edges: readonly NavigationSurfaceEdge[],
   hinge: SafeAreaHingeEdges,
-): Edge[] {
+): NavigationSurfaceEdge[] {
   return edges.filter(
     edge =>
       !(edge === 'top' && hinge.top) && !(edge === 'bottom' && hinge.bottom),

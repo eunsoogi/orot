@@ -1,4 +1,4 @@
-import * as Keychain from 'react-native-keychain';
+import * as Keychain from '../../storage/deviceKeychain';
 import {
   chatGPTCredentialMutation,
   mutateChatGPTConsentCredential,
@@ -7,7 +7,7 @@ import { noSavedAccount } from '../noSavedAccount';
 import { OPENAI_RESPONSES_PROVIDER_ID } from '../openAiResponses/openAiResponsesIdentity';
 
 jest.mock(
-  'react-native-keychain',
+  '../../storage/deviceKeychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );

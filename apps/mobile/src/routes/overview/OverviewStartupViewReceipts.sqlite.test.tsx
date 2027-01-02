@@ -13,7 +13,7 @@ import { OverviewHealthPatternLauncher } from './OverviewHealthPatternLauncher';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(
     jest.fn(() => false),
     true,

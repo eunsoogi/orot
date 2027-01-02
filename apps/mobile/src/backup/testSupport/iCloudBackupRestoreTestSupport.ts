@@ -38,6 +38,9 @@ function fakeDatabase(version = 22, log: string[] = []): SqlDatabase {
         return { rows: [{ quick_check: 'ok' }] };
       return { rows: [] };
     }),
+    copyEncryptedTo: jest.fn(async () => {
+      log.push('copy encrypted');
+    }),
     closeAsync: jest.fn(async () => {
       log.push('close');
     }),
@@ -67,8 +70,8 @@ export function setup(
       log.push('cancel');
     }),
   };
-  const create = jest.fn(() => {
-    log.push('create');
+  const openRestored = jest.fn(() => {
+    log.push('openRestored');
     return fakeDatabase(version, log);
   });
   const openExisting = jest.fn(() => {
@@ -82,11 +85,11 @@ export function setup(
       log.push('key');
       return deviceKey;
     }),
-    driver: { create, openExisting },
+    driver: { openRestored, openExisting },
     currentSchemaVersion: 22,
     ...overrides,
   };
-  return { native, dependencies, log, create, openExisting };
+  return { native, dependencies, log, openRestored, openExisting };
 }
 
 export const codeOf = (promise: Promise<unknown>) =>

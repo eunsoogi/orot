@@ -1,15 +1,13 @@
+import {
+  nativeHealthPlot,
+  nativePlotModel,
+} from '../testSupport/nativeHealthPlotFixture';
+import { formatChartValue } from '../format';
 import { render, screen } from '@testing-library/react-native';
 import { ChartPlot } from '../ChartPlot';
 import type { ChartData } from '../types';
 
 // Observe the actual renderer callbacks without depending on native drawing.
-jest.mock('react-native-chart-kit/v2', () => {
-  const { View } = require('react-native');
-  return {
-    ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-    BarChart: (props: object) => <View {...props} testID="duration-renderer" />,
-  };
-});
 
 test.each([true, false])(
   'shares duration labels with details visibility %s',
@@ -38,10 +36,13 @@ test.each([true, false])(
         hideDetails={!showDetails}
       />,
     );
-    const renderer = screen.getByTestId('duration-renderer', {
-      includeHiddenElements: true,
+    const renderer = nativeHealthPlot('bar');
+    expect(nativePlotModel(renderer).yFormat).toMatchObject({
+      kind: 'duration',
+      minuteSuffix: '분',
+      hoursMinutes: '{hours}시간 {minutes}분',
     });
-    expect(renderer.props.formatYLabel(119.5)).toBe('2시간 0분');
+    expect(formatChartValue('sleep', 119.5, 'min')).toBe('2시간 0분');
     const target = screen.getByTestId(
       showDetails ? 'duration-chart-selected-point' : 'duration-chart-plot',
     );

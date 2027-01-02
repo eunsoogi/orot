@@ -1,5 +1,5 @@
 import type { RecordRepository } from '@orot/storage';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../../../storage/officialDatabaseClient';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { NativeSettledTransaction } from '../../../storage/nativeTransactionSettlement';
 import { secureDatabaseOpenFixture } from '../../../storage/testSupport/secureDatabaseOpenFixture';
@@ -9,7 +9,7 @@ import {
 } from './transcriptSqliteTestSupport';
 
 /** Run the real storage boot and report feature in the same module registry.
- * The native OP-SQLite and Keychain ports are synthetic; the adopted SQL
+ * The native the official native SQLite owner and Keychain ports are synthetic; the adopted SQL
  * connection, encrypted-storage facade logic and record operations are real. */
 export async function withCanonicalTranscriptEvidence(
   segments: readonly SyntheticSegment[],

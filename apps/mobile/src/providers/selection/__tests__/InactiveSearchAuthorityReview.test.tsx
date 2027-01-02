@@ -5,8 +5,7 @@ import {
   ACCESSIBLE,
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../../storage/deviceKeychain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { openMigrationSqlite } from '../../../../../../packages/storage/__tests__/migrationSqliteDatabase';
 import { apple } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
@@ -24,11 +23,10 @@ import { createSettingsConsentStorage } from '../../../storage/settingsConsentSt
 import ProviderSelectionScreen from '../ProviderSelectionScreen';
 import { providerSelectionStore } from '../keychainSelectionStore';
 
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../../storage/deviceKeychain', () => ({
   ACCESSIBLE: {
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'AccessibleWhenUnlockedThisDeviceOnly',
   },
-  STORAGE_TYPE: { RSA: 'KeystoreRSAECB' },
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(),
 }));
@@ -72,7 +70,7 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
   let password = '';
   const keychain = {
     service: 'synthetic-local-choice',
-    storage: STORAGE_TYPE.RSA,
+    storage: 'keychain' as const,
   };
   jest
     .mocked(getGenericPassword)

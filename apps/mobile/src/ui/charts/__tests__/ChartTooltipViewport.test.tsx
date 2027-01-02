@@ -1,8 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import {
-  SafeAreaInsetsContext,
-  type EdgeInsets,
-} from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../../test-support/measuredLayoutFixture';
+import type { NavigationGeometryInsets } from '../../../navigation/navigationGeometryContracts';
 import { StyleSheet } from 'react-native';
 import { NavigationContentFrameContext } from '../../../navigation/navigationContentFrame';
 import { NavigationOcclusionContext } from '../../../navigation/useNavigationContentInset';
@@ -38,7 +36,7 @@ const sample: ChartData = {
 type ViewportOptions = {
   frame: 'measured' | 'pending' | 'absent';
   clearance?: number;
-  safe?: Partial<EdgeInsets>;
+  safe?: Partial<NavigationGeometryInsets>;
 };
 
 function chart({ frame, clearance = 32, safe }: ViewportOptions) {
@@ -63,7 +61,7 @@ function chart({ frame, clearance = 32, safe }: ViewportOptions) {
     systemInsets: insets,
   });
   return (
-    <SafeAreaInsetsContext.Provider value={insets}>
+    <MeasuredInsetsFixture value={insets}>
       <NavigationContentFrameContext.Provider value={content}>
         <NavigationOcclusionContext.Provider value={occlusion}>
           <ChartTooltipHost testID="chart-host">
@@ -80,7 +78,7 @@ function chart({ frame, clearance = 32, safe }: ViewportOptions) {
           </ChartTooltipHost>
         </NavigationOcclusionContext.Provider>
       </NavigationContentFrameContext.Provider>
-    </SafeAreaInsetsContext.Provider>
+    </MeasuredInsetsFixture>
   );
 }
 

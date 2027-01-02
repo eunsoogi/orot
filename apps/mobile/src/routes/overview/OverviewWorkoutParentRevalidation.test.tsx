@@ -2,7 +2,7 @@ import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/observableFocus';
 import '../../../test-support/mocks/overviewDatabase';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { AppState } from 'react-native';
 import { t } from '../../i18n';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';

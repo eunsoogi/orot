@@ -1,4 +1,8 @@
-import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
+import {
+  databaseLibraryPath,
+  isSQLCipher,
+  open,
+} from '../src/storage/officialDatabaseClient';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { assertHealthPagination } from './healthPaginationAssertions';
 
@@ -21,7 +25,7 @@ export async function runHealthPaginationTestOperation(identifier: unknown) {
   ).join('');
   const database = open({
     name: identifier + '.db',
-    location: IOS_LIBRARY_PATH,
+    location: databaseLibraryPath(),
     encryptionKey,
   });
   try {
@@ -35,7 +39,7 @@ export async function runHealthPaginationTestOperation(identifier: unknown) {
       syntheticRecords: true,
     };
   } finally {
-    // op-sqlite drains pending work, closes this handle and deletes only its exact owned database name.
-    database.delete();
+    // The synthetic owner physically closes and deletes only its generated UUID file.
+    await database.deleteSynthetic!();
   }
 }

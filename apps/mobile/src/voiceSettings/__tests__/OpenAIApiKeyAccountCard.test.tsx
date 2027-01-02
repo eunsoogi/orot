@@ -155,23 +155,16 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
   const help = view.getByTestId('provider-account-help');
   expect(view.queryByTestId(`${id}-key`)).toBeNull();
   expect(view.getByRole('link')).toBeTruthy();
-  expect(view.getByTestId(`${id}-billing`)).toBeTruthy();
+  expect(view.queryByTestId(`${id}-billing`)).toBeNull();
   await fireEvent.press(view.getByTestId(`${id}-edit`));
   expect(view.getByLabelText(t('apiKeyProvider.apiKey', { provider }))).toBe(
     view.getByTestId(`${id}-key`),
   );
-  expect(view.getByTestId(`${id}-recipient`)).toHaveTextContent(
-    // The company name: each OpenAI feature reaches a differently named service.
-    t('apiKeyCard.recipient', { recipient: 'OpenAI' }),
-  );
-  expect(view.getByTestId(`${id}-billing`)).toHaveTextContent(
-    t('apiKeyCard.billing', { product: 'ChatGPT', billingEntity: 'OpenAI' }),
-  );
+  expect(view.queryByTestId(`${id}-recipient`)).toBeNull();
+  expect(view.queryByTestId(`${id}-billing`)).toBeNull();
   expect(view.getAllByTestId('provider-account-help')).toEqual([help]);
   expect(view.queryByTestId(`${id}-unsupported`)).toBeNull();
-  expect(
-    view.getAllByTestId(`${id}-notice`).map(line => line.props.children),
-  ).toEqual([t('apiKeyCard.openAIKeyIssuance')]);
+  expect(view.queryAllByTestId(`${id}-notice`)).toEqual([]);
   expect(view.getAllByPlaceholderText(t('apiKeyCard.placeholder'))).toEqual([
     view.getByTestId(`${id}-key`),
   ]);

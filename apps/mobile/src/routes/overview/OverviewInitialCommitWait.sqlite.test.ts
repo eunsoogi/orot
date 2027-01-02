@@ -1,4 +1,4 @@
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { open, type DB } from '../../storage/officialDatabaseClient';
 import { AppState } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -12,7 +12,7 @@ import {
   seedOverviewChartSamples,
 } from './testSupport/overviewReadOnlySnapshotFixture';
 
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../../storage/officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
 );
 

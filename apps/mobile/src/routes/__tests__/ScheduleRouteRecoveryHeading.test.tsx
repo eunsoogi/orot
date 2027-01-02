@@ -6,7 +6,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import type { CalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import type { CalendarBridge } from '../../calendar/types';
 import { t } from '../../i18n';
@@ -47,7 +47,7 @@ test('Schedule recovery adds Retry to its existing title without moving the open
   const controller = createNavigationController('schedule');
   const retry = jest.fn();
   const route = (state: 'loading' | 'failed') => (
-    <SafeAreaInsetsContext.Provider value={ordinary.safeAreaInsets}>
+    <MeasuredInsetsFixture value={ordinary.safeAreaInsets}>
       <NavigationRouteAdapter
         controller={controller}
         compactChrome
@@ -67,7 +67,7 @@ test('Schedule recovery adds Retry to its existing title without moving the open
           />
         )}
       </NavigationRouteAdapter>
-    </SafeAreaInsetsContext.Provider>
+    </MeasuredInsetsFixture>
   );
   const view = await render(route('loading'));
   const region = () =>

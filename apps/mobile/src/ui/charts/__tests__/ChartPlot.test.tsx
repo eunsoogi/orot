@@ -1,3 +1,8 @@
+import {
+  nativeHealthPlot,
+  nativeHealthPlots,
+  nativePlotModel,
+} from '../testSupport/nativeHealthPlotFixture';
 import '../../../../test-support/mocks/chartRenderers';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ChartPlot } from '../ChartPlot';
@@ -54,20 +59,15 @@ test('keeps blood-pressure line styles when series order changes', async () => {
   );
   expect(screen.getByText(/이완기 \(점선\)/)).toBeTruthy();
   expect(screen.getByText(/수축기 \(실선\)/)).toBeTruthy();
-  const series = screen.getByTestId('line-renderer', {
-    includeHiddenElements: true,
-  }).props.series;
-  expect(series[0].strokeDasharray).toEqual([5, 3]);
-  expect(series[1].strokeDasharray).toBeUndefined();
+  const lines = nativePlotModel(nativeHealthPlot('line')).lines;
+  expect(lines[0]!.dash).toEqual([5, 3]);
+  expect(lines[1]!.dash).toEqual([]);
 });
 
 test('shows compact endpoint labels and keeps a full date in selected details', async () => {
   await render(<ChartPlot {...props} kind="line" testID="pressure-chart" />);
-  const chart = screen.getByTestId('line-renderer', {
-    includeHiddenElements: true,
-  });
-  const labels = chart.props.data.map((row: { x: number }, index: number) =>
-    chart.props.formatXLabel(row.x, index),
+  const labels = nativePlotModel(nativeHealthPlot('line')).xTicks.map(
+    tick => tick.label,
   );
   expect(labels[1]).toBe('');
   expect(labels[0].length).toBeLessThan(16);
@@ -86,7 +86,7 @@ test('does not expose stale data after permission is revoked', async () => {
     />,
   );
   expect(screen.queryByText('수축기 (실선)')).toBeNull();
-  expect(screen.queryByTestId('line-renderer')).toBeNull();
+  expect(nativeHealthPlots('line')).toHaveLength(0);
 });
 
 test.each([

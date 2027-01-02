@@ -10,7 +10,7 @@ import {
   setup,
 } from '../testSupport/iCloudBackupRestoreTestSupport';
 
-jest.mock('@op-engineering/op-sqlite', () => ({ open: jest.fn() }));
+jest.mock('../../storage/officialDatabaseClient', () => ({ open: jest.fn() }));
 
 test('names the download, check and placing stages in order', async () => {
   const { dependencies, log } = setup();
@@ -78,7 +78,7 @@ test('a cancel during the download ends as cancelled without placing anything', 
     ),
   ).resolves.toBe('cancelled');
   expect(native.installRestore).not.toHaveBeenCalled();
-  expect(dependencies.driver.create).not.toHaveBeenCalled();
+  expect(dependencies.driver.openRestored).not.toHaveBeenCalled();
 });
 
 test('a cancel that arrives after the download finished discards it', async () => {

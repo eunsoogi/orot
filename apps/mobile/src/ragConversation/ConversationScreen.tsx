@@ -1,3 +1,4 @@
+import { showsComposerNotice } from './conversationSessionErrorState';
 import { createConversationScreenHeader } from './ConversationScreenHeader';
 import { conversationHistoryRecoveryProps } from './conversationHistoryRecoveryProps';
 import { useConversationPresentationSnapshot } from './useConversationPresentationSnapshot';
@@ -82,7 +83,7 @@ export function ConversationScreen({
     [ownsConversationPresentation, isEntryCurrent],
     onSend,
   );
-  const preflightError = session.errorSurface ? error : '';
+  const preflightError = showsComposerNotice(session.errorSurface) ? error : '';
   const { photo, focus, quickChoices, restart, ...composer } =
     useConversationScreenControls(
       store,
@@ -181,7 +182,7 @@ export function ConversationScreen({
               steeringInstructions={session.steeringInstructions}
               messages={projectQuickChoice(session, canPaint)}
               pendingMessage={pendingMessage}
-              error={preflightError ? '' : error}
+              error={session.errorSurface ? '' : error}
               unsavedCount={session.unsavedCount}
               retryingSave={session.retryingSave || busy}
               onRetrySave={() => store.retrySave(id)}

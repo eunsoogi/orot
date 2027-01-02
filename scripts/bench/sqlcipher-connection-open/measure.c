@@ -1,17 +1,14 @@
 // Synthetic host measurement of encrypted connection opens.
-// Compiled against the installed, patched SQLCipher amalgamation and opened
+// Linked against the application's official SQLCipher SwiftPM product and opened
 // exactly as the app's driver does: FULLMUTEX, read-only, sqlite3_key_v2 with a
 // random 64-character hexadecimal passphrase. The database is generated per run.
 // This is not a device measurement.
-#include <sqlite3.h>
+#define __STDC_WANT_LIB_EXT1__ 1
+#include <SQLCipher/sqlite3.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
-#ifdef OROT_SQLCIPHER_KDF_MEMO
-extern sqlite3_uint64 orot_sqlcipher_passphrase_derivations(void);
-#endif
 
 static double now_ms(void) {
     struct timespec value;
@@ -45,7 +42,8 @@ static int open_and_read(const char *path, const char *key, double *elapsed) {
     while (sqlite3_step(statement) == SQLITE_ROW)
         rows++;
     sqlite3_finalize(statement);
-    sqlite3_close_v2(db);
+    if (sqlite3_close(db) != SQLITE_OK)
+        return fail("close", db);
     *elapsed = now_ms() - started;
     return rows == 20 ? 0 : fail("read", NULL);
 }
@@ -81,14 +79,9 @@ int main(int argc, char **argv) {
             " INSERT INTO rows(body) SELECT printf('synthetic row %d', i) FROM n;",
             NULL, NULL, NULL) != SQLITE_OK)
         return fail("seed", writer);
-    sqlite3_close_v2(writer);
+    if (sqlite3_close(writer) != SQLITE_OK)
+        return fail("close writer", writer);
 
-#ifdef OROT_SQLCIPHER_KDF_MEMO
-    // Model a new app run: nothing derived for this file before the first reader.
-    extern void orot_sqlcipher_forget_derived_keys(void);
-    orot_sqlcipher_forget_derived_keys();
-    sqlite3_uint64 before = orot_sqlcipher_passphrase_derivations();
-#endif
     double first = 0;
     if (open_and_read(path, key, &first))
         return 1;
@@ -102,13 +95,8 @@ int main(int argc, char **argv) {
     printf("first_connection_ms=%.3f\n", first);
     printf("later_connections=%d median_ms=%.3f min_ms=%.3f max_ms=%.3f\n", later, times[later / 2],
            times[0], times[later - 1]);
-#ifdef OROT_SQLCIPHER_KDF_MEMO
-    printf("passphrase_derivations=%llu\n",
-           (unsigned long long)(orot_sqlcipher_passphrase_derivations() - before));
-#else
-    printf("passphrase_derivations=unavailable\n");
-#endif
-    memset(key, 0, sizeof key);
+    memset_s(key, sizeof key, 0, sizeof key);
+    memset_s(bytes, sizeof bytes, 0, sizeof bytes);
     free(times);
     remove(path);
     return 0;

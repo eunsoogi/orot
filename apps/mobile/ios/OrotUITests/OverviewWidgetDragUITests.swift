@@ -74,7 +74,7 @@ final class OverviewWidgetDragUITests: OrotFailFastTestCase {
         app.launchArguments = [
             "-OROT_E2E_PROBE", "medical-appointment-app-navigation", "-OROT_HOME_CONVERSATION_VISIT", "YES",
             "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-OROT_TEST_OVERVIEW_WIDGET_OBSERVATION", "YES",
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge",
+            "-UIPreferredContentSizeCategoryName", UITestConditions.standardContentSize,
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ] + extra
         app.launch()

@@ -4,9 +4,8 @@
 
 Orot's LangGraph saver implements the upstream `BaseCheckpointSaver` contract
 and writes checkpoint state through the app's existing SQLCipher connection.
-It adds no backend, hosted checkpoint service, or native bridge. The mobile app
-adds `fast-text-encoding@1.0.6` as a fallback for Hermes runtimes without
-`TextDecoder`.
+It adds no backend, hosted checkpoint service, or native bridge. The mobile app uses the UTF-8 `TextDecoder` and `TextEncoder`
+provided by Hermes in React Native 0.89.1.
 
 ## App integration
 
@@ -36,8 +35,11 @@ tables' rows for every namespace in one transaction.
 
 After a completed node's checkpoint is saved, reopening the database and
 resuming that thread continues from the saved state without running that node
-again. `PersistenceUITests/testUtf8CheckpointResumesWithoutRepeatingCompletedNode`
-verifies this across an app process restart in the `core` profile.
+again. `StatePersistenceIntegrationTests/testFreshEncryptedStorageMemoryAndCheckpoint`
+and `testStorageReadMemoryDeletionAndCheckpointResumeInNewProcess` verify this
+across distinct app processes in the Core native integration lane. The first
+phase also checks malformed UTF-8, fatal decoding, and split streaming input
+in the actual Hermes runtime.
 
 A node can run again if it fails or is interrupted after a local effect but
 before LangGraph saves its completed checkpoint. Checkpointing alone cannot

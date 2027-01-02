@@ -7,7 +7,7 @@ import {
   seedSyntheticMemory,
 } from '../testSupport/localScreenReads';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 const attempts = 8;
 // Upper bound for the tool loop to finish one more call; a live loop needs a

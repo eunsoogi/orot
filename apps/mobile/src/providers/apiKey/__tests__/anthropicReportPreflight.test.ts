@@ -1,5 +1,5 @@
 import { externalReportOutputRequest } from '@orot/model-runtime';
-import { getGenericPassword } from 'react-native-keychain';
+import { getGenericPassword } from '../../../storage/deviceKeychain';
 import { resolveSettingsConsentTarget } from '../../../agent/execution/settingsConsentOwner';
 import { settingsConsentAuthority } from '../../../storage/settingsConsentAuthority';
 import { resolveSelectedAiProvider } from '../../selection/resolveSelectedAiProvider';
@@ -13,7 +13,7 @@ import {
 } from '../testSupport/syntheticApiHttp';
 
 jest.mock(
-  'react-native-keychain',
+  '../../../storage/deviceKeychain',
   () =>
     require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );

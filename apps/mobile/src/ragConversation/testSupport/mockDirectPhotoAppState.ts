@@ -3,7 +3,7 @@ import * as nativeProtection from '../../storage/nativeProtectedData';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 
-export function mockDirectPhotoAppState() {
+export function mockDirectPhotoAppState(permission = true) {
   const previousPhase = AppState.currentState;
   AppState.currentState = 'active';
   const phases = new Set<(phase: AppStateStatus) => void>();
@@ -37,8 +37,8 @@ export function mockDirectPhotoAppState() {
     currentPhase: () =>
       AppState.currentState === 'active' ? 'active' : 'background',
     protectedDataAvailable: async () => protectedData,
-    begin: async () => true,
-    isActive: async () => true,
+    begin: async () => permission,
+    isActive: async () => permission,
     end,
     subscribe(listener) {
       native.add(listener);

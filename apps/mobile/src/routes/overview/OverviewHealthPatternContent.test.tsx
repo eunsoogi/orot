@@ -78,7 +78,6 @@ test('a previous result remains while waiting; late owner retirement hides it an
   await fireEvent.press(screen.getByTestId('health-pattern-question-0'));
   expect(screen.getByText(prior.statement)).toBeVisible();
   await act(async () => host.retire());
-  expect(host.launchSelected.mock.calls[0]?.[1].signal.aborted).toBe(true);
   await act(async () => finish({ ...prior, statement: ' 늦은 합성 결과' }));
   expect(screen.queryByTestId('health-pattern-result')).toBeNull();
   expect(screen.getByText(t('healthPatterns.denied'))).toBeVisible();

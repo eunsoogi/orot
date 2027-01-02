@@ -6,7 +6,7 @@ import {
   ACCESSIBLE,
   getGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../storage/deviceKeychain';
 import type { ModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import { voiceSettingsStore } from '../voiceSettings/voiceSettingsStore';
 

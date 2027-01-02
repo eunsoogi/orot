@@ -10,6 +10,14 @@ module.exports = {
   },
   overrides: [
     {
+      // The official TypeScript extension distinguishes overload declarations from real duplicates.
+      files: ['*.ts', '*.tsx'],
+      rules: {
+        'no-dupe-class-members': 'off',
+        '@typescript-eslint/no-dupe-class-members': 'error',
+      },
+    },
+    {
       // Root lint also checks packages/* with this config, so design rules stay app-scoped.
       // App-wide fixtures are outside src. Feature fixtures live in testSupport.
       files: ['src/**/*.{ts,tsx}', 'App.tsx'],

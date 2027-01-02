@@ -78,6 +78,7 @@ enum ColdOverviewFlowHost {
         window.addSubview(splash)
         trace.appLaunched()
         trace.sceneConnected(root: window) { mounted = $0; return NSObject() }
+        expect(mounted == nil, "A covered startup enrolls a mount observer")
 
         var answered = false
         trace.afterFirstDisplay { answered = true }
@@ -89,7 +90,8 @@ enum ColdOverviewFlowHost {
         expect(shown == nil, "The splash is still on the screen")
         splash.removeFromSuperview()
         mounted?()
-        expect(shown != nil && !answered, "The first display is its frame, not the update before it")
+        wait { shown != nil }
+        expect(!answered, "The first display is its frame, not the update before it")
         shown?()
         expect(answered, "JavaScript is not asked at the first display")
         settle()
@@ -104,6 +106,32 @@ enum ColdOverviewFlowHost {
         wait { history.read().starts.first?.end == .left }
         let ended = history.read().starts
         expect(ended.count == 1 && ended[0].firstAfterInstall, "The end of a start is not the same start")
+        try ColdOverviewMountObservationHost.run(folder.appendingPathComponent("native"))
+        nilWindowFallback()
+    }
+
+    private static func nilWindowFallback() {
+        let trace = ColdOverviewTrace(applicationSupport: nil) { _ in nil }
+        var root: UIView? = UIView()
+        weak let releasedRoot = root
+        var enrolled = false
+        trace.sceneConnected(root: root!) { [weak root] _ in
+            guard root != nil else { return nil }
+            enrolled = true
+            return NSObject()
+        }
+        var ended = 0
+        trace.afterObservationEnds { ended += 1 }
+        trace.leftForeground(root: nil)
+        expect(ended == 0, "A missing unrelated window ends a live startup")
+        root = nil
+        expect(releasedRoot == nil, "The startup observer retains its root before reveal")
+        trace.leftForeground(root: nil)
+        trace.leftForeground(root: nil)
+        expect(ended == 1, "The missing startup window is not retired exactly once")
+        trace.receive(mark("entry", "reveal", "completed", 1), at: 50)
+        settle()
+        expect(!enrolled && ended == 1, "A late reveal reopens the released startup observer")
     }
 
     /// Lets the main queue finish what already waits in it.

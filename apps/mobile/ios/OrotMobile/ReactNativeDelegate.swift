@@ -3,10 +3,6 @@ import React
 import React_RCTAppDelegate
 
 class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
-    override func sourceURL(for _: RCTBridge) -> URL? {
-        bundleURL()
-    }
-
     override func bundleURL() -> URL? {
         #if OROT_TESTS
             // Native test products embed their own entry, including Debug provider fixtures;

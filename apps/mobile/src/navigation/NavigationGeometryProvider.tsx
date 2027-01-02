@@ -14,7 +14,6 @@ import {
   requireNativeComponent,
   StyleSheet,
   View,
-  type ViewProps,
 } from 'react-native';
 import {
   createNavigationGeometrySnapshot,
@@ -26,6 +25,12 @@ import { isAttachedRailReceipt } from './pendingAttachedRail';
 import { sameAttachedTallRailFootprint } from './retainedSidebarContraction';
 import { geometryUnderSystemSheet } from './systemSheetGeometry';
 import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
+import {
+  NavigationLocalSurfaceContext,
+  useNavigationLocalSurfaceOwner,
+  type NavigationLocalSurfaceInitialMetrics,
+  type LocalSurfaceViewProps,
+} from './NavigationLocalSurfaceContext';
 
 type NavigationGeometryReading =
   | (NavigationGeometryPayload & {
@@ -35,12 +40,11 @@ type NavigationGeometryReading =
     })
   | { readonly windowDetached: string };
 
-interface NavigationGeometryViewProps extends ViewProps {
+interface NavigationGeometryViewProps extends LocalSurfaceViewProps {
   readonly onGeometryChange: (
     event: NativeSyntheticEvent<NavigationGeometryReading>,
   ) => void;
 }
-
 const NativeNavigationGeometryView =
   Platform.OS === 'ios'
     ? requireNativeComponent<NavigationGeometryViewProps>(
@@ -66,8 +70,10 @@ const NavigationGeometryContext = createContext<NavigationWindowObservation>({
 /** Shares native window geometry with routes while keeping the sensor outside keyboard resizing. */
 export function NavigationGeometryProvider({
   children,
+  initialLocalMetrics,
 }: {
   readonly children: ReactNode;
+  readonly initialLocalMetrics?: NavigationLocalSurfaceInitialMetrics;
 }) {
   // Native delivery can batch a detach and reattachment before React paints.
   // Update the live witness before an already queued button event can run.
@@ -101,6 +107,7 @@ export function NavigationGeometryProvider({
     isReadingCurrent,
     readAttachedRailRevision,
   });
+  const local = useNavigationLocalSurfaceOwner(initialLocalMetrics);
   const { geometry, attachmentEpoch: committedEpoch } = observation;
   const actionAttachment = useMemo(
     () => ({ epoch: committedEpoch, isCurrent: isAttachmentCurrent }),
@@ -187,25 +194,30 @@ export function NavigationGeometryProvider({
   }, [geometry]);
 
   return (
-    <NavigationGeometryContext.Provider value={observation}>
-      <NavigationWindowActionAttachment.Provider value={actionAttachment}>
-        <View style={styles.fill}>
-          {children}
-          {NativeNavigationGeometryView ? (
-            <NativeNavigationGeometryView
-              collapsable={false}
-              onGeometryChange={onGeometryChange}
-              pointerEvents="none"
-              style={styles.sensor}
-              testID="navigation-window-geometry-sensor"
-            />
-          ) : null}
-        </View>
-      </NavigationWindowActionAttachment.Provider>
-    </NavigationGeometryContext.Provider>
+    <NavigationLocalSurfaceContext.Provider value={local.value}>
+      <NavigationGeometryContext.Provider value={observation}>
+        <NavigationWindowActionAttachment.Provider value={actionAttachment}>
+          <View
+            style={styles.fill}
+            experimental_onSafeAreaInsetsChange={local.receiveVisualInsets}
+          >
+            {children}
+            {NativeNavigationGeometryView ? (
+              <NativeNavigationGeometryView
+                collapsable={false}
+                onGeometryChange={onGeometryChange}
+                onLocalSurfaceChange={local.receive}
+                pointerEvents="none"
+                style={styles.sensor}
+                testID="navigation-window-geometry-sensor"
+              />
+            ) : null}
+          </View>
+        </NavigationWindowActionAttachment.Provider>
+      </NavigationGeometryContext.Provider>
+    </NavigationLocalSurfaceContext.Provider>
   );
 }
-
 /** Returns the latest edge-to-edge window geometry, or null before the native sensor reports it. */
 export function useNavigationGeometry(): NavigationGeometrySnapshot | null {
   return useContext(NavigationGeometryContext).geometry;
@@ -217,7 +229,6 @@ export function useNavigationGeometry(): NavigationGeometrySnapshot | null {
 export function useNavigationWindowObservation() {
   return useContext(NavigationGeometryContext);
 }
-
 /** Opening permission is separate from render geometry and current button ownership. */
 export function useIsNavigationModalPresenterDetached() {
   const { presentationDetached, readingWindowID, attachedWindowID } =
@@ -227,7 +238,6 @@ export function useIsNavigationModalPresenterDetached() {
     (readingWindowID !== undefined && readingWindowID !== attachedWindowID)
   );
 }
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   sensor: { ...StyleSheet.absoluteFill, zIndex: 1 },

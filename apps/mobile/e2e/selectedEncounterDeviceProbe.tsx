@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { NativeModules, StyleSheet, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { saveModelSettingsConsent } from '../src/agent/execution/saveModelSettingsConsent';
 import { settingsConsentRecipient } from '../src/agent/execution/settingsConsentRecipient';
 import { EncounterReviewPanel } from '../src/encounterReview/EncounterReviewPanel';
@@ -153,8 +156,8 @@ export function SelectedEncounterDeviceProbe() {
   }
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.screen}>
+    <MeasuredLocalLayout>
+      <MeasuredSurfaceContent style={styles.screen}>
         <AppText testID="selected-encounter-native-setup">{setup}</AppText>
         <AppText testID="selected-encounter-native-report">{report}</AppText>
         <AppText testID="selected-encounter-native-control">{control}</AppText>
@@ -197,8 +200,8 @@ export function SelectedEncounterDeviceProbe() {
             />
           </View>
         ) : null}
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }
 

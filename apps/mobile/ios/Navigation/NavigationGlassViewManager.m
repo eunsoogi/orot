@@ -198,8 +198,11 @@ RCT_EXPORT_VIEW_PROPERTY(bottomHeight, CGFloat)
 // Deliver window and reserved-region changes from the full-window geometry sensor.
 @interface RCT_EXTERN_MODULE (NavigationGeometryViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(onGeometryChange, RCTDirectEventBlock)
+RCT_EXPORT_VIEW_PROPERTY(onLocalSurfaceChange, RCTDirectEventBlock)
 @end
-
+@interface RCT_EXTERN_MODULE (NavigationLocalSurfaceViewManager, RCTViewManager)
+RCT_EXPORT_VIEW_PROPERTY(onLocalSurfaceChange, RCTDirectEventBlock)
+@end
 @interface OrotAppMetadata : NSObject <RCTBridgeModule>
 @end
 @implementation OrotAppMetadata

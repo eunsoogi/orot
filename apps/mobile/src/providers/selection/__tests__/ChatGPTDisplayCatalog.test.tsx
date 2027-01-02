@@ -1,3 +1,4 @@
+import { installDisplayCatalogKeychain } from '../../../../test-support/keychainMock';
 import '../../../../test-support/mocks/safeArea';
 import {
   act,
@@ -7,7 +8,10 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { providerFailure, providerSuccess } from '@orot/model-runtime';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../../storage/deviceKeychain';
 import {
   chatGPTCredentialMutation,
   readChatGPTConsentCredential,
@@ -17,8 +21,7 @@ import { resolveSelectedAiProvider } from '../resolveSelectedAiProvider';
 import type { ChatGPTSelectionServices } from '../chatGPTServices';
 import { createAppleSelectionOption } from '../options';
 import { createCredentialMutationOwner } from '../../../agent/execution/credentialMutation';
-
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../../storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'whenUnlockedThisDeviceOnly' },
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(),
@@ -29,7 +32,6 @@ jest.mock('../../chatGPTConsentIdentity', () => ({
 }));
 const apple = createAppleSelectionOption('available', 4096);
 const loadAppleOption = async () => apple;
-
 test('reopens the checked saved ChatGPT catalog without refreshing or selecting a different provider', async () => {
   const ownerID = 'synthetic-owner';
   const modelId = 'synthetic-plan-model';
@@ -61,19 +63,10 @@ test('reopens the checked saved ChatGPT catalog without refreshing or selecting 
     save: jest.fn(),
     clear: jest.fn(),
   };
-  const files = new Map<string, { username: string; password: string }>();
-  jest.mocked(getGenericPassword).mockImplementation(async options => {
-    const service = options?.service ?? '';
-    const item = files.get(service);
-    return item ? { ...item, service, storage: 'keychain' as never } : false;
-  });
-  jest
-    .mocked(setGenericPassword)
-    .mockImplementation(async (username, password, options) => {
-      const service = options?.service ?? '';
-      files.set(service, { username, password });
-      return { service, storage: 'keychain' as never };
-    });
+  const files = installDisplayCatalogKeychain(
+    getGenericPassword,
+    setGenericPassword,
+  );
   const listeners = new Set<() => void>();
   jest
     .mocked(chatGPTCredentialMutation.subscribe)

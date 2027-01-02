@@ -4,10 +4,8 @@ import { NavigationMotionContext } from '../../navigation/NavigationMotionContex
 import { ClassificationProgressRing } from '../ClassificationProgressRing';
 
 const arc = (prefix = 'classification-progress') =>
-  screen.getByTestId(`${prefix}-arc`);
+  screen.getByTestId(`${prefix}-arc`, { includeHiddenElements: true });
 const bar = () => screen.getByRole('progressbar');
-// A quarter of the ring's circumference (radius 44).
-const quarter = (2 * Math.PI * 44) / 4;
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -17,7 +15,11 @@ test('keeps the calendar classification look by default', async () => {
   );
   expect(bar().props.accessibilityLabel).toBe('일정 분류 중');
   expect(bar().props.accessibilityValue).toEqual({ min: 0, max: 100, now: 25 });
-  expect(arc().props.strokeDashoffset).toBeCloseTo(quarter * 4 * 0.75);
+  expect(arc().props.decoration).toMatchObject({
+    kind: 'progressRing',
+    fraction: 0.25,
+    rounded: false,
+  });
   expect(
     screen.queryByTestId('classification-progress-status-symbol'),
   ).toBeNull();
@@ -40,9 +42,11 @@ test('indeterminate shows a rotating quarter arc without a spoken value', async 
   expect(screen.getByTestId('diet-analysis-progress-number')).toHaveTextContent(
     '…',
   );
-  expect(arc('diet-analysis-progress').props.strokeDashoffset).toBeCloseTo(
-    quarter * 3,
-  );
+  expect(arc('diet-analysis-progress').props.decoration).toMatchObject({
+    kind: 'progressRing',
+    fraction: 0.25,
+    rounded: true,
+  });
   expect(loop).toHaveBeenCalledTimes(1);
 });
 
@@ -65,7 +69,7 @@ test('the warning tone draws amber and adds the symbol on large rings only', asy
   const view = await render(
     <ClassificationProgressRing classified={2} total={3} size={120} />,
   );
-  const active = arc().props.stroke;
+  const active = arc().props.inkColor;
   await view.rerender(
     <ClassificationProgressRing
       classified={2}
@@ -75,7 +79,7 @@ test('the warning tone draws amber and adds the symbol on large rings only', asy
       showStatusSymbol
     />,
   );
-  expect(arc().props.stroke).not.toEqual(active);
+  expect(arc().props.inkColor).not.toEqual(active);
   expect(
     screen.getByTestId('classification-progress-status-symbol'),
   ).toBeVisible();

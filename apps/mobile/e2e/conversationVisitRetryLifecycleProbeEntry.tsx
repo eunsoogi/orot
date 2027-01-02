@@ -1,7 +1,10 @@
 import '../src/agent/polyfills';
 import { useState } from 'react';
 import { AppRegistry, Button, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import { createConversationSessionOptions } from '../src/aiFeatures/integration/conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
@@ -181,7 +184,7 @@ function VisitRetryConversation() {
   }
 
   return (
-    <SafeAreaView style={styles.root}>
+    <MeasuredSurfaceContent style={styles.root}>
       <View style={styles.controls}>
         <Button
           title="Read retry result"
@@ -215,17 +218,17 @@ function VisitRetryConversation() {
           },
         }}
       />
-    </SafeAreaView>
+    </MeasuredSurfaceContent>
   );
 }
 
 function Probe() {
   return (
-    <SafeAreaProvider>
+    <MeasuredLocalLayout>
       <ConversationSessionsProvider options={sessionOptions}>
         <VisitRetryConversation />
       </ConversationSessionsProvider>
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 

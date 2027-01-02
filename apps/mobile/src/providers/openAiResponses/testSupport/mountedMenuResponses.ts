@@ -1,6 +1,9 @@
 import '../../../../test-support/mocks/deviceKeychain';
 import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../../storage/deviceKeychain';
 import {
   captureMealMenuModel,
   mealMenuClassificationModelStore,
@@ -66,14 +69,12 @@ export async function mountMenuResponses(connected: boolean) {
       password: JSON.stringify(menuResponsesRecord),
     });
   keychainRead.mockImplementation(
-    async ({ service } = {}) => (values.get(service ?? '') as never) || false,
+    async ({ service }) => (values.get(service ?? '') as never) || false,
   );
-  keychainWrite.mockImplementation(
-    async (username, password, { service } = {}) => {
-      values.set(service ?? '', { username, password });
-      return {} as never;
-    },
-  );
+  keychainWrite.mockImplementation(async (username, password, { service }) => {
+    values.set(service ?? '', { username, password });
+    return {} as never;
+  });
   await mealMenuClassificationModelStore.save(selection);
   await fixture.addMeal('a');
   const model = captureMealMenuModel();

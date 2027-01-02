@@ -20,8 +20,6 @@ const GLOBAL_BASENAMES = new Set([
   'package.json',
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
-  'Podfile',
-  'Podfile.lock',
   'Gemfile',
   'Gemfile.lock',
   'Package.swift',

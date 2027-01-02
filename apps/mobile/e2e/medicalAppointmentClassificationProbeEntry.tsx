@@ -3,7 +3,10 @@ import '../src/agent/polyfills';
 import 'react-native-get-random-values';
 import { useEffect, useState } from 'react';
 import { AppRegistry, NativeModules, Text, StyleSheet } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import {
   openSettingsConsentNativeStore,
@@ -77,8 +80,8 @@ function MedicalAppointmentClassificationProbeEntry() {
   }, []);
   return (
     <NavigationMotionContext.Provider value={reduceMotion}>
-      <SafeAreaProvider>
-        <SafeAreaView style={styles.root}>
+      <MeasuredLocalLayout>
+        <MeasuredSurfaceContent style={styles.root}>
           {input && reads ? (
             <ModelSettingsServicesContext.Provider value={input.services}>
               <SettingsConsentReadServicesContext.Provider value={reads}>
@@ -88,8 +91,8 @@ function MedicalAppointmentClassificationProbeEntry() {
           ) : (
             <Text testID="classification-consent-setup">{status}</Text>
           )}
-        </SafeAreaView>
-      </SafeAreaProvider>
+        </MeasuredSurfaceContent>
+      </MeasuredLocalLayout>
     </NavigationMotionContext.Provider>
   );
 }

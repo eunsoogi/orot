@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { fullScreenPhotoViewerStyles as styles } from './fullScreenPhotoViewerStyles';
 import { Modal, View, useColorScheme } from 'react-native';
 import {
-  SafeAreaProvider,
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+  MeasuredWindowLayout,
+  MeasuredSurfaceContent,
+  useMeasuredSurfaceInsets,
+} from '../navigation/MeasuredNavigationSurface';
 import { navigationText } from '../i18n/navigation';
-import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
 import {
   fullWindowOrientations,
   useModalCompactActionLane,
@@ -56,18 +55,16 @@ export function FullScreenPhotoViewer({
       onRequestClose={onClose}
       testID={photo.testID}
     >
-      <SafeAreaProvider>
-        <NavigationGeometryProvider>
-          <PhotoViewerStage
-            key={photo.photoURI}
-            {...photo}
-            onClose={onClose}
-            onError={onError}
-            closeLabel={closeLabel}
-            presentation={presentation}
-          />
-        </NavigationGeometryProvider>
-      </SafeAreaProvider>
+      <MeasuredWindowLayout>
+        <PhotoViewerStage
+          key={photo.photoURI}
+          {...photo}
+          onClose={onClose}
+          onError={onError}
+          closeLabel={closeLabel}
+          presentation={presentation}
+        />
+      </MeasuredWindowLayout>
     </Modal>
   );
 }
@@ -86,7 +83,7 @@ function PhotoViewerStage({
   readonly onError: () => void;
   readonly closeLabel: string;
 }) {
-  const insets = useSafeAreaInsets();
+  const insets = useMeasuredSurfaceInsets();
   const rail = useRetainedMeasuredModalRail(insets);
   const compact = useModalCompactActionLane();
   const owner = useOwnedModalCompactClose(
@@ -187,7 +184,7 @@ function PhotoViewerStage({
     </NavigationGlassSurface>
   );
   const controls = (
-    <SafeAreaView
+    <MeasuredSurfaceContent
       pointerEvents="box-none"
       edges={rail ? [] : ['bottom', 'left', 'right']}
       style={
@@ -202,7 +199,7 @@ function PhotoViewerStage({
       testID={testID + (recover ? '-rail-host' : '-controls')}
     >
       {close}
-    </SafeAreaView>
+    </MeasuredSurfaceContent>
   );
   return (
     <View

@@ -14,7 +14,10 @@ import {
 import { settingsConsentSlots } from '../../storage/settingsConsentStorage';
 import { launchDatabase } from '../../storage/testSupport/launchedDatabaseFixture';
 import { unifiedConsentChoicesStore } from '../../storage/unifiedConsentChoices';
-import { restoreFromBackup } from '../testSupport/plainSqliteBackup';
+import {
+  restoreFromBackup,
+  type PlainBackupDatabase,
+} from '../testSupport/plainSqliteBackup';
 
 // The gate reads its real store here, not the shared "already selected" setup.
 jest.mock('../../agent/execution/overseasTransferSelection', () =>
@@ -23,7 +26,6 @@ jest.mock('../../agent/execution/overseasTransferSelection', () =>
 const { existsSync } = require('node:fs') as {
   existsSync(path: string): boolean;
 };
-
 const consentTables = [
   'unified_consent_choices',
   'inference_consent_receipts',
@@ -114,7 +116,6 @@ test('a restore removes every stored transfer consent and leaves every other tab
     expect(report.consentsRemoved).toBe(true);
   });
 });
-
 const switchOff = "INSERT INTO meal_menu_auto_analysis VALUES (1, 'off', NULL)";
 test.each([
   ['nothing to remove', false, []],
@@ -164,34 +165,39 @@ test.each(consentTables)(
     );
   },
 );
-
 test('a restore stopped at any statement places no database', async () => {
   await withBackup(everyConsent, async filename => {
     const directory = filename.slice(0, filename.lastIndexOf('/'));
     let stopAt = 0;
-    let seen = 0;
-    const step = () => {
-      if (seen++ === stopAt) throw new Error('Synthetic interruption');
+    const steps: string[] = [];
+    const step = (name: string) => {
+      steps.push(name);
+      if (steps.length - 1 === stopAt)
+        throw new Error('Synthetic interruption');
     };
-    const stopping = (database: SqlDatabase): SqlDatabase => ({
+    const stopping = (database: PlainBackupDatabase): PlainBackupDatabase => ({
       ...database,
       execute: async (sql, bindings) => {
-        step();
+        step(sql);
         return database.execute(sql, bindings);
+      },
+      copyEncryptedTo: async target => {
+        step('copyEncryptedTo');
+        await database.copyEncryptedTo(target);
       },
       transaction: work =>
         database.transaction(tx =>
           work({
             ...tx,
             execute: async (sql, bindings) => {
-              step();
+              step(sql);
               return tx.execute(sql, bindings);
             },
           }),
         ),
     });
     for (; ; stopAt += 1) {
-      seen = 0;
+      steps.length = 0;
       const stopped = await restoreFromBackup(filename, stopping).then(
         () => false,
         () => true,
@@ -202,6 +208,16 @@ test('a restore stopped at any statement places no database', async () => {
     }
     // More than the copy alone: the removal was stopped at each statement too.
     expect(stopAt).toBeGreaterThan(consentTables.length * 2);
+    expect(steps).toHaveLength(stopAt);
+    expect(steps.slice(0, 2)).toEqual([
+      'PRAGMA main.user_version',
+      'copyEncryptedTo',
+    ]);
+    expect(steps.slice(-3)).toEqual([
+      'PRAGMA cipher_integrity_check',
+      'PRAGMA quick_check',
+      'PRAGMA main.user_version',
+    ]);
   });
 });
 

@@ -95,6 +95,19 @@ export function beginDatabaseTrace(
   );
 }
 
+export function settleTrace<T>(span: DatabaseTraceSpan, work: Promise<T>) {
+  return work.then(
+    value => {
+      span('settled');
+      return value;
+    },
+    error => {
+      span('failed');
+      throw error;
+    },
+  );
+}
+
 /** Trace one promise-returning unit whose admission is immediate. */
 export async function traceDatabaseWork<T>(
   kind: DatabaseTraceKind,

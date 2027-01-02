@@ -1,5 +1,5 @@
 import { useOptionalAiFeatureSharedNavigationState } from '../aiFeatures/integration/AiFeatureSharedNavigationState';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { useEffect, useState } from 'react';
 import ProviderSelectionFlow from '../providers/selection/ProviderSelectionFlow';
 import { useSettingsProviderOptions } from '../providers/selection/useSettingsProviderOptions';

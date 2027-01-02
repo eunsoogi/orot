@@ -160,36 +160,30 @@ export function createConversationSummaryIntegration(input: {
           select: input.selectText ?? input.selectedAi,
           consent: input.consent,
         });
-        const backgroundOrdinary =
-          !admission.current() &&
-          proposed?.intent === 'ordinary' &&
-          admission.retainedRouteCurrent?.() === true &&
-          (await originalObserver?.templateProposalOwner?.routing?.recheck(
-            operationSignal,
-          )) === true &&
-          admission.retainedRouteCurrent() &&
-          originalObserver?.templateProposalOwner?.routing?.current() === true;
+        const owner = originalObserver?.templateProposalOwner;
         if (
           operationSignal.aborted ||
-          (!admission.current() && !backgroundOrdinary) ||
+          !admission.current() ||
           originalObserver?.expectedConversationModel?.isCurrent?.() ===
             false ||
           proposed?.ownerChanged ||
           (proposed?.intent !== undefined &&
-            !backgroundOrdinary &&
-            !originalObserver?.templateProposalOwner?.current())
+            !(owner?.routing ?? owner)?.current())
         )
           return { status: 'failure', kind: 'cancelled' } as const;
-        if (proposed?.runPattern) return proposed.runPattern();
+        const compared = await proposed?.runPattern?.();
+        if (compared) return compared;
+        if (operationSignal.aborted)
+          return { status: 'failure', kind: 'cancelled' } as const;
         const target = conversationTemplateTarget(
           proposed?.intent,
           admission,
           Boolean(report),
         );
-        const withPreparedOpening =
-          !target && !backgroundOrdinary
-            ? bindPreparedTemplateOpening(observer, question, proposed)
-            : observer;
+        // An opening is bound only in front of the person; the answer goes on.
+        const withPreparedOpening = target
+          ? observer
+          : bindPreparedTemplateOpening(observer, question, proposed);
         // An action-only local proposal keeps the usual reviewed opening.
         const spentOpening =
           proposed?.spent && (target || !proposed.localActionOnly);

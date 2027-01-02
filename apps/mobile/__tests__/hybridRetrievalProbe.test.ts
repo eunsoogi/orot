@@ -1,5 +1,5 @@
 // This SQLite harness checks persistence semantics; XCTest remains the native SQLCipher/E5 proof.
-jest.mock('@op-engineering/op-sqlite', () => ({
+jest.mock('../src/storage/officialDatabaseClient', () => ({
   isSQLCipher: () => true,
 }));
 

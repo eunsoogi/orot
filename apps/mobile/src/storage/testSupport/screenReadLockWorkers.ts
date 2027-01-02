@@ -9,7 +9,7 @@ import { localDatabaseCommitWaitSql } from '../localDatabaseCommitWait';
 declare const __dirname: string;
 
 /**
- * Two SQLite connections on their own threads, like op-sqlite's one native
+ * Two SQLite connections on their own threads, like the native owner's one native
  * thread per connection: a slow read-only reader and the writer. The writer
  * answers synchronously (the main thread blocks on Atomics), so a COMMIT can
  * be synchronous as in the pinned driver, while the reader keeps running.
@@ -103,7 +103,7 @@ export function screenReadLockFixture(
     }
   }
 
-  /** An op-sqlite shaped writer: `commit` inside the callback is synchronous,
+  /** A native-owner-shaped writer: `commit` inside the callback is synchronous,
    * otherwise the driver commits right after the callback. */
   const native: SqlDatabase = {
     execute: async (sql, bindings) => {
@@ -142,7 +142,7 @@ export function screenReadLockFixture(
   };
 
   /** The reader handle. Each statement goes to the reader thread at once
-   * and waits there in arrival order, as in op-sqlite's native queue.
+   * and waits there in arrival order, as in the native owner's native queue.
    * `onHolding` runs once a statement holds its shared lock. */
   let nextId = 0;
   const handle = (onHolding?: () => void) => ({
