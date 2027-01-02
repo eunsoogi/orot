@@ -120,7 +120,6 @@ export function createSavedHealthSummaryReferences(
     readBookmarkedHistoricalHealthSummary:
       readBookmarkedHistoricalHealthSummary.bind(null, database),
     async bookmarkHealthSummary(input: BookmarkInput): Promise<boolean> {
-      if (!input.current()) return false;
       const confirmProtected =
         input.archive?.confirmProtected ?? input.confirmProtected;
       if (
