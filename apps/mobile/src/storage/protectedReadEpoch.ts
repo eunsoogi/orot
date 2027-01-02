@@ -6,6 +6,7 @@ import {
   createDatabaseAdmission,
   sharedAsyncSqlMethods,
   synchronousSqlHooks,
+  transactionAdmission,
 } from './databaseAdmission';
 import { commitAfterScreenReads } from './screenReadCommitGate';
 import {
@@ -166,11 +167,9 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     query,
     deleteTrace,
   });
-  const ordinaryTransaction: SqlDatabase['transaction'] = (
-    operation,
-    admit,
-  ) => {
+  const ordinaryTransaction: SqlDatabase['transaction'] = operation => {
     const span = beginDatabaseTrace('transaction');
+    const admit = transactionAdmission(operation);
     const run = async () => {
       if (!admit || (await admit())) await transaction(operation, span);
     };

@@ -15,7 +15,9 @@ test('same-selection refresh failures retain shown rows, until the choice or lea
     captureSentSaveSelection: () => () => choiceCurrent,
     retention: {
       activeLease: () => ({ id: 'stored-session', version }),
-    } as NonNullable<Parameters<typeof admittedDisplayLease>[1]['retention']>,
+    } as unknown as NonNullable<
+      Parameters<typeof admittedDisplayLease>[1]['retention']
+    >,
   });
   expect(owner).toBeDefined();
   const refreshing = {

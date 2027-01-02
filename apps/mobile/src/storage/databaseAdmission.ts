@@ -1,3 +1,5 @@
+import type { SqlDatabase } from '@orot/storage';
+
 /** Direct native work must finish before a scoped transaction begins.
  * Work admitted during that transaction waits for its terminal receipt. */
 export function createDatabaseAdmission() {
@@ -108,3 +110,27 @@ export const synchronousSqlHooks = new Set([
   'commitHook',
   'rollbackHook',
 ]);
+
+type TransactionBody = Parameters<SqlDatabase['transaction']>[0];
+
+const guardedTransactions = new WeakMap<
+  TransactionBody,
+  () => Promise<boolean>
+>();
+
+export function transactionAdmission(body: TransactionBody) {
+  return guardedTransactions.get(body);
+}
+
+/** Associate a protection check with one exact callback through SQL facades. */
+export function transactionWithAdmission(
+  database: SqlDatabase,
+  admission: () => Promise<boolean>,
+  body: TransactionBody,
+) {
+  const operation: TransactionBody = async tx => {
+    if (await admission()) await body(tx);
+  };
+  guardedTransactions.set(operation, admission);
+  return database.transaction(operation);
+}

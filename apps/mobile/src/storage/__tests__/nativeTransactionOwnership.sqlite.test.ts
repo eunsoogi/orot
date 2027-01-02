@@ -8,6 +8,7 @@ import {
   guardedNativeDatabase,
 } from '../protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
+import { transactionWithAdmission } from '../databaseAdmission';
 import {
   fixtureReceipt,
   gate,
@@ -33,7 +34,7 @@ test('a queued protected save refuses before issuing native BEGIN', async () => 
     await entered.wait;
     const previous = f.events.length;
     const save = jest.fn(async () => {});
-    const pending = owner.transaction(save, async () => unlocked);
+    const pending = transactionWithAdmission(owner, async () => unlocked, save);
     unlocked = false;
     release.release();
     await Promise.all([writer, pending]);

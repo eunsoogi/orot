@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { transactionWithAdmission } from './databaseAdmission';
 
 /** Check before setup, at writer entry, and again once the guarded queue admits the write. */
 export async function prepareReportBookmarkWrite(
@@ -15,7 +16,7 @@ export async function prepareReportBookmarkWrite(
   await ensure();
   if (!(await admitted())) return;
   return (write: Parameters<SqlDatabase['transaction']>[0]) =>
-    database.transaction(async tx => {
-      if (await admitted()) await write(tx);
-    }, admitted);
+    confirmProtected
+      ? transactionWithAdmission(database, admitted, write)
+      : database.transaction(write);
 }

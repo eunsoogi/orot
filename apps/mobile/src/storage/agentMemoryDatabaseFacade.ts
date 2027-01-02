@@ -13,8 +13,7 @@ export function agentMemoryDatabaseFacade(
   // Capture this connection, never the mutable active connection: an old facade cannot redirect after another open.
   const facade: SqlDatabase = {
     execute: (query, parameters) => connection.execute(query, parameters),
-    transaction: (operation, beforeBegin) =>
-      connection.transaction(operation, beforeBegin),
+    transaction: operation => connection.transaction(operation),
   };
   // No await separates lookup and publication; concurrent successful opens receive this same facade.
   facades.set(connection, facade);
