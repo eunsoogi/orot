@@ -64,7 +64,9 @@ export function HealthRecordsRoute({
     if (isObservationSelection(selection)) {
       return (
         <HealthRecordsDetailScreen
-          key={selection.category + '-' + selection.period}
+          // A new period stays in the same screen, so its selector slides and
+          // the list keeps its place.
+          key={selection.category}
           loadObservations={loadObservations}
           onBack={actions.onBack}
           onSelectionChange={onSelectionChange}
@@ -74,7 +76,6 @@ export function HealthRecordsRoute({
     }
     return (
       <HealthRecordsMedicationDetailScreen
-        key={selection.category + '-' + selection.period}
         loadMedicationData={loadMedicationData}
         onBack={actions.onBack}
         onSelectionChange={onSelectionChange}

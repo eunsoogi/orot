@@ -26,23 +26,6 @@ export const healthRecordsDetailStyles = StyleSheet.create({
     color: appColors.secondary,
     lineHeight: appLineHeights.subhead,
   },
-  periods: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
-  period: {
-    backgroundColor: appColors.surface,
-    borderColor: appColors.border,
-    borderRadius: appRadii.card,
-    borderWidth: 1,
-    paddingHorizontal: appSpacing.md,
-    paddingVertical: appSpacing.sm,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  selectedPeriod: {
-    backgroundColor: appColors.primaryAction,
-    borderColor: appColors.primaryAction,
-  },
-  periodText: { color: appColors.text, fontSize: appFontSizes.footnote },
-  selectedPeriodText: { color: appColors.onPrimary, fontWeight: '700' },
   summaryCard: {
     backgroundColor: appColors.surface,
     borderRadius: appRadii.lg,

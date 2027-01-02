@@ -99,7 +99,7 @@ test.each([320, 900])(
   },
 );
 
-test('matches the list glass and label styles only for workout detail', async () => {
+test('matches the list glass and label styles in every category detail', async () => {
   const selector = jest.spyOn(selectors, 'SectionGlassSelector');
   const view = await render(
     <HealthRecordsCategoryFilter selected="all" onSelect={jest.fn()} />,
@@ -108,7 +108,6 @@ test('matches the list glass and label styles only for workout detail', async ()
     layout: 'intrinsic',
     role: 'button',
   });
-  selector.mockClear();
   const selected = StyleSheet.flatten(screen.getByText('전체').props.style);
   const idle = StyleSheet.flatten(screen.getByText('운동').props.style);
   const tab = StyleSheet.flatten(
@@ -122,29 +121,25 @@ test('matches the list glass and label styles only for workout detail', async ()
       selection={{ category, period: 'all' }}
     />
   );
-  await view.rerender(detail('workouts'));
-  expect(selector.mock.calls[0][0]).toMatchObject({
-    layout: 'intrinsic',
-    role: 'radio',
-    selected: 'all',
-  });
-  selector.mockClear();
-  expect(StyleSheet.flatten(screen.getByText('전체').props.style)).toEqual(
-    selected,
-  );
-  expect(StyleSheet.flatten(screen.getByText('1개월').props.style)).toEqual(
-    idle,
-  );
-  expect(
-    StyleSheet.flatten(
-      screen.getByTestId('health-record-period-all').props.style,
-    ),
-  ).toEqual(tab);
-  await view.rerender(detail('steps'));
-  expect(selector).not.toHaveBeenCalled();
+  for (const category of ['workouts', 'steps'] as const) {
+    selector.mockClear();
+    await view.rerender(detail(category));
+    expect(selector.mock.calls[0][0]).toMatchObject({
+      layout: 'intrinsic',
+      role: 'radio',
+      selected: 'all',
+    });
+    expect(StyleSheet.flatten(screen.getByText('전체').props.style)).toEqual(
+      selected,
+    );
+    expect(StyleSheet.flatten(screen.getByText('1개월').props.style)).toEqual(
+      idle,
+    );
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('health-record-period-all').props.style,
+      ),
+    ).toEqual(tab);
+  }
   selector.mockRestore();
-  expect(screen.queryByTestId('health-record-period-filter')).toBeNull();
-  expect(screen.getByTestId('health-record-period-all')).toHaveStyle({
-    borderWidth: 1,
-  });
 });

@@ -1,11 +1,12 @@
 import { t } from '../../i18n';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { NavigationEdgeMenuScrollView } from '../../navigation/NavigationEdgeMenuScrollView';
 import { useNavigationEdgeMenu } from '../../navigation/navigationEdgeScroll';
 import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { AppText as Text } from '../../layout/AppText';
+import { SectionGlassSelector } from '../../layout/SectionGlassSelector';
 import { appColors } from '../../layout/appColors';
 import type { EvidenceSourceDetailSection } from './evidenceSourcePresentation';
 import { appSpacing } from '../../layout/appSpacing';
@@ -66,26 +67,27 @@ export function EvidenceSourceSections({
       showsHorizontalScrollIndicator={false}
       testID="ai-feature-source-selection"
     >
-      {sections.map((item, index) => (
-        <Pressable
-          key={`${item.title}-${index}`}
-          accessibilityRole="tab"
-          accessibilityLabel={`${item.title} ${index + 1}`}
-          accessibilityState={{ selected: selected === index }}
-          onPress={() => setSelected(index)}
-          style={[styles.tab, selected === index && styles.selected]}
-          testID={`ai-feature-source-section-${index}`}
-        >
-          <AppSymbol
-            name="doc.text"
-            size={18}
-            color={selected === index ? appColors.onPrimary : appColors.text}
-          />
-          <Text style={selected === index ? styles.selectedText : undefined}>
-            {item.title}
-          </Text>
-        </Pressable>
-      ))}
+      <SectionGlassSelector
+        options={sections.map((item, index) => ({
+          id: `${index}`,
+          title: item.title,
+          accessibilityLabel: `${item.title} ${index + 1}`,
+          leading: (
+            <AppSymbol
+              name="doc.text"
+              size={18}
+              color={
+                selected === index ? appColors.text : appColors.primaryText
+              }
+            />
+          ),
+        }))}
+        selected={`${selected}`}
+        onSelect={id => setSelected(Number(id))}
+        optionTestID={id => `ai-feature-source-section-${id}`}
+        glassTestID="ai-feature-source-selection-glass"
+        layout="intrinsic"
+      />
     </NavigationEdgeMenuScrollView>
   );
 
@@ -175,19 +177,7 @@ export function EvidenceSourceSections({
 
 const styles = StyleSheet.create({
   pageSections: { gap: appSpacing.lg },
-  tabs: { gap: appSpacing.sm, paddingVertical: appSpacing.xs },
-  tab: {
-    minHeight: 44,
-    paddingHorizontal: appSpacing.lg,
-    paddingVertical: appSpacing.compact,
-    borderRadius: appRadii.full,
-    backgroundColor: appColors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: appSpacing.sm,
-  },
-  selected: { backgroundColor: appColors.primaryAction },
-  selectedText: { color: appColors.onPrimary },
+  tabs: { paddingVertical: appSpacing.xs },
   section: {
     backgroundColor: appColors.surface,
     borderRadius: appRadii.xl,

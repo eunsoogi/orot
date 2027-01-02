@@ -120,10 +120,10 @@ test('uses only a bounded sibling tint and never translates or dims a glass ance
   const veil = screen.getByTestId('navigation-fade-veil', hidden);
   expect(veil.props.pointerEvents).toBe('none');
   expect(veil.props.accessibilityElementsHidden).toBe(true);
-  expect(opacity()).toBeGreaterThan(0);
-  expect(opacity()).toBeLessThan(1);
+  // Strong enough to notice, never strong enough to hide the incoming tab.
+  expect(opacity()).toBe(0.5);
   expect(pendingAnimations).toHaveLength(1);
-  expect(pendingAnimations[0]).toMatchObject({ toValue: 0, duration: 200 });
+  expect(pendingAnimations[0]).toMatchObject({ toValue: 0, duration: 240 });
 });
 
 test('an interrupted native fade clears only the decorative tint', async () => {

@@ -45,7 +45,6 @@ export const a2uiSurfaceStyles = StyleSheet.create({
     paddingHorizontal: appSpacing.md,
     borderRadius: appRadii.sm,
   },
-  selectedTab: { backgroundColor: appColors.primarySoft },
   body: { fontSize: appFontSizes.callout, flexShrink: 1 },
   caption: {
     fontSize: appFontSizes.footnote,

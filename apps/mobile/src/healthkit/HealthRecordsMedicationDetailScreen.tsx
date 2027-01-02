@@ -49,6 +49,9 @@ export function HealthRecordsMedicationDetailScreen({
   const [selectedMedicationId, setSelectedMedicationId] = useState<
     string | null
   >(null);
+  // Kept doses are only a part of the period until its own page arrives.
+  const refreshing =
+    loadState === 'loading' && cursor === null && rows.length > 0;
   const options = useMemo(
     () => buildHealthRecordsMedicationOptions(data, rows),
     [data, rows],
@@ -94,7 +97,7 @@ export function HealthRecordsMedicationDetailScreen({
     <AdaptiveColumns
       primary={
         <HealthRecordsDetailScrollLane>
-          {({ edge, navigationInset }) => (
+          {({ menu, edge, navigationInset }) => (
             <SectionList
               {...edge.indicatorProps}
               sections={sections}
@@ -111,6 +114,7 @@ export function HealthRecordsMedicationDetailScreen({
               ]}
               ListHeaderComponent={
                 <HealthRecordsDetailHeader
+                  menu={menu}
                   title={t('healthRecords.medicationDetailTitle')}
                   hasSharedNavigation={hasSharedNavigation}
                   loadState={loadState}
@@ -119,7 +123,7 @@ export function HealthRecordsMedicationDetailScreen({
                   onSelectionChange={onSelectionChange}
                   recordCount={rows.length}
                   observationCount={rows.length}
-                  hasMore={cursor !== null}
+                  hasMore={cursor !== null || refreshing}
                   selection={selection}
                 />
               }
@@ -175,7 +179,7 @@ export function HealthRecordsMedicationDetailScreen({
                 ) : null
               }
               ListFooterComponent={
-                cursor ? (
+                cursor || refreshing ? (
                   loadState === 'loading' ? (
                     <Text testID="health-records-detail-loading">
                       {t('healthRecords.loading')}

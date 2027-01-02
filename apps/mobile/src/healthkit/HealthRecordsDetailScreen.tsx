@@ -54,6 +54,11 @@ export function HealthRecordsDetailScreen({
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
   const pending = useRef(false);
+  const shownSource = useRef<object>(undefined);
+  const source = useMemo(
+    () => ({ loadObservations, category: selection.category }),
+    [loadObservations, selection.category],
+  );
   const now = useRef(new Date().toISOString()).current;
   // Later pages keep the period start of the first one, even after travel.
   const [timeZone] = useState(deviceTimeZone);
@@ -107,7 +112,10 @@ export function HealthRecordsDetailScreen({
         setCursor(page.nextCursor && !passedPeriod ? page.nextCursor : null);
         setLoadState('ready');
       } catch {
-        if (request === generation.current) setLoadState('failed');
+        if (request !== generation.current) return;
+        // A failed new period must not keep the previous period's rows.
+        if (!after) setObservations([]);
+        setLoadState('failed');
       } finally {
         if (request === generation.current) {
           pending.current = false;
@@ -119,25 +127,36 @@ export function HealthRecordsDetailScreen({
   );
 
   useEffect(() => {
-    const reset = () => {
-      // A committed deletion invalidates both the visible page and its in-flight continuation.
+    const restart = () => {
       generation.current += 1;
       pending.current = false;
-      setObservations([]);
       setCursor(null);
       reload(null);
     };
+    const reset = () => {
+      // A committed deletion invalidates both the visible page and its in-flight continuation.
+      setObservations([]);
+      restart();
+    };
     const unsubscribeClear = subscribeLocalDataClear(reset);
     const unsubscribeDeletion = subscribeLocalSourceDeletion(reset);
-    reset();
+    // A period change keeps the loaded rows that also belong to the new period,
+    // so the list does not blank or lose its position while the page is read.
+    // Rows of another category or source never stay.
+    if (shownSource.current === source) restart();
+    else reset();
+    shownSource.current = source;
     return () => {
       // Reject reads from the previous period before its rows can enter this list.
       generation.current += 1;
       unsubscribeClear();
       unsubscribeDeletion();
     };
-  }, [reload]);
+  }, [reload, source]);
 
+  // Kept rows are only a part of the period until its own page arrives.
+  const refreshing =
+    loadState === 'loading' && cursor === null && observations.length > 0;
   const title = t('healthRecords.categoryDetailTitle', {
     category: healthRecordCategoryTitle(selection.category),
   });
@@ -169,7 +188,7 @@ export function HealthRecordsDetailScreen({
               onRetry={() => {
                 reload(null);
               }}
-              hasMore={cursor !== null}
+              hasMore={cursor !== null || refreshing}
             />
           }
           ListEmptyComponent={
@@ -180,7 +199,7 @@ export function HealthRecordsDetailScreen({
             ) : undefined
           }
           ListFooterComponent={
-            cursor ? (
+            cursor || refreshing ? (
               loadState === 'failed' ? (
                 <AppButton
                   onPress={() => {

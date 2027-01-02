@@ -5,7 +5,7 @@ import type { HealthRecordPeriod } from './healthRecordsLibraryModel';
 import { AppSymbol } from '../layout/AppSymbol';
 import { healthRecordCategoryPresentation } from './healthRecordCategoryPresentation';
 import { healthRecordCategoryTitle } from './healthRecordsLibraryModel';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
@@ -82,53 +82,26 @@ export function HealthRecordsDetailHeader({
       <Text style={styles.description}>
         {t('healthRecords.detailDescription')}
       </Text>
-      {selection.category === 'workouts' ? (
-        <View accessibilityRole="radiogroup">
-          <NavigationEdgeMenuScrollView
-            {...menu}
-            showsHorizontalScrollIndicator={false}
-            testID="health-record-period-filter"
-          >
-            <SectionGlassSelector
-              options={healthRecordPeriods.map(id => ({
-                id,
-                title: healthRecordPeriodTitle(id),
-              }))}
-              selected={selection.period}
-              onSelect={selectPeriod}
-              optionTestID={id => `health-record-period-${id}`}
-              glassTestID="health-record-period-selection-glass"
-              layout="intrinsic"
-              role="radio"
-            />
-          </NavigationEdgeMenuScrollView>
-        </View>
-      ) : (
-        <View accessibilityRole="radiogroup" style={styles.periods}>
-          {healthRecordPeriods.map(period => (
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ selected: selection.period === period }}
-              key={period}
-              onPress={() => selectPeriod(period)}
-              style={[
-                styles.period,
-                selection.period === period && styles.selectedPeriod,
-              ]}
-              testID={'health-record-period-' + period}
-            >
-              <Text
-                style={[
-                  styles.periodText,
-                  selection.period === period && styles.selectedPeriodText,
-                ]}
-              >
-                {healthRecordPeriodTitle(period)}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
+      <View accessibilityRole="radiogroup">
+        <NavigationEdgeMenuScrollView
+          {...menu}
+          showsHorizontalScrollIndicator={false}
+          testID="health-record-period-filter"
+        >
+          <SectionGlassSelector
+            options={healthRecordPeriods.map(id => ({
+              id,
+              title: healthRecordPeriodTitle(id),
+            }))}
+            selected={selection.period}
+            onSelect={selectPeriod}
+            optionTestID={id => `health-record-period-${id}`}
+            glassTestID="health-record-period-selection-glass"
+            layout="intrinsic"
+            role="radio"
+          />
+        </NavigationEdgeMenuScrollView>
+      </View>
       <View style={styles.summaryCard}>
         <View
           style={[

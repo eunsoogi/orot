@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { appRadii } from '../../../layout/appRadii';
 import {
   NavigationContentFrameContext,
   type NavigationContentFrame,
@@ -77,9 +76,20 @@ test('only the measured full-width source selector bleeds through its rail, with
     right: 0,
   });
   const second = screen.getByTestId('ai-feature-source-section-1');
-  expect(second).toHaveStyle({ borderRadius: appRadii.full, minHeight: 44 });
+  expect(second).toHaveStyle({ minHeight: 44 });
+  expect(second.props.accessibilityLabel).toBe('합성 둘째 자료 2');
+  const first = screen.getByTestId('ai-feature-source-section-0');
+  const frames = [0, 120].map(x => ({ x, y: 4, width: 120, height: 44 }));
+  await fireEvent(first, 'layout', { nativeEvent: { layout: frames[0] } });
+  await fireEvent(second, 'layout', { nativeEvent: { layout: frames[1] } });
   await fireEvent.press(second);
-  expect(second).toHaveStyle({ borderRadius: appRadii.full, minHeight: 44 });
+  // The shared capsule slides from the tab that was selected.
+  expect(
+    screen.getByTestId('ai-feature-source-selection-glass', {
+      includeHiddenElements: true,
+    }).props.selectionTarget,
+  ).toMatchObject({ ...frames[1], animated: true, origin: frames[0] });
+  expect(screen.getByRole('tab', { selected: true })).toBe(second);
   expect(screen.getByText('합성 둘째 값')).toBeVisible();
 
   await layout('ai-feature-source-selection-owner', 250);

@@ -17,7 +17,9 @@ interface NavigationContentTransitionProps {
   readonly children: ReactNode;
 }
 
-const incomingTint = 0.24;
+// Half strength is clearly visible as a fade; a quarter was not. The content
+// under it stays readable from the first frame, so it never becomes a cover.
+const incomingTint = 0.5;
 
 /** Change the visible root and its action owner together. Fade only a sibling
  * tint on the incoming route: its content remains visible and native glass
@@ -53,8 +55,8 @@ export function NavigationContentTransition({
     veilOpacity.setValue(incomingTint);
     const reveal = Animated.timing(veilOpacity, {
       toValue: 0,
-      duration: 200,
-      easing: Easing.out(Easing.cubic),
+      duration: 240,
+      easing: Easing.out(Easing.quad),
       useNativeDriver: true,
       isInteraction: false,
     });

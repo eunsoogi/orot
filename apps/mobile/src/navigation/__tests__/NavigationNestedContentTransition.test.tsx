@@ -25,7 +25,7 @@ test('fades only on a real root-tab change', async () => {
       timing.mock.calls.filter(
         ([, config]) =>
           config.toValue === 0 &&
-          config.duration === 200 &&
+          config.duration === 240 &&
           config.isInteraction === false &&
           config.useNativeDriver,
       );
