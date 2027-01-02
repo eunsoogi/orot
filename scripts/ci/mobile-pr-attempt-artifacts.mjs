@@ -96,9 +96,11 @@ async function artifact(readJson, download, repository, run, name, file, optiona
 }
 
 const selectionJob = (job) => job.name === 'Select Unit Test scope';
+const parsedTime = (value) => (typeof value === 'string' ? Date.parse(value) : NaN);
+const sameTime = (a, b) => Number.isFinite(parsedTime(a)) && parsedTime(a) === parsedTime(b);
 
 /** /attempts/{n}/jobs assigns inherited jobs new IDs and run_attempt n while copying
- * their original execution timestamps, conclusion, and runner verbatim. */
+ * their original execution timestamps, conclusion, and positive runner ID verbatim. */
 function sameJobExecution(current, previous) {
   return Boolean(
     current &&
@@ -108,11 +110,11 @@ function sameJobExecution(current, previous) {
     previous.status === 'completed' &&
     typeof current.conclusion === 'string' &&
     current.conclusion === previous.conclusion &&
-    Number.isFinite(Date.parse(current.started_at ?? '')) &&
-    Number.isFinite(Date.parse(current.completed_at ?? '')) &&
-    current.started_at === previous.started_at &&
-    current.completed_at === previous.completed_at &&
-    (current.runner_id ?? null) === (previous.runner_id ?? null),
+    sameTime(current.started_at, previous.started_at) &&
+    sameTime(current.completed_at, previous.completed_at) &&
+    Number.isSafeInteger(current.runner_id) &&
+    current.runner_id > 0 &&
+    current.runner_id === previous.runner_id,
   );
 }
 

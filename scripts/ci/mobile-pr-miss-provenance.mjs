@@ -32,6 +32,7 @@ export function trustPrEvidenceRun(run, repository) {
     run.repository?.full_name !== repository ||
     run.head_repository?.fork !== false ||
     !Number.isSafeInteger(run.repository?.id) ||
+    run.repository.id <= 0 ||
     run.repository.id !== run.head_repository.id ||
     !SHA.test(run.head_sha) ||
     !Number.isSafeInteger(run.run_attempt) ||
@@ -62,6 +63,7 @@ const sameRepoPull = (pull, run) =>
   Number.isSafeInteger(pull?.number) &&
   pull.number > 0 &&
   Number.isSafeInteger(run?.repository?.id) &&
+  run.repository.id > 0 &&
   pull.head?.repo?.id === run.repository.id &&
   pull.base?.repo?.id === run.repository.id;
 
@@ -71,15 +73,15 @@ const sameRepoPull = (pull, run) =>
  * immutable SHA pair. */
 async function matchingPull(run, report, readPull) {
   if (
+    !Array.isArray(run.pull_requests) ||
     !Number.isSafeInteger(report.prNumber) ||
     report.prNumber <= 0 ||
     !SHA.test(report.baseSha) ||
     report.headSha !== run.head_sha
   )
     invalid('pull identity');
-  const inlinePulls = run.pull_requests ?? [];
-  const pull = inlinePulls.length
-    ? inlinePulls.find(({ number }) => number === report.prNumber)
+  const pull = run.pull_requests.length
+    ? run.pull_requests.find(({ number }) => number === report.prNumber)
     : await readPull(report.prNumber);
   if (!pull || pull.number !== report.prNumber || !sameRepoPull(pull, run))
     invalid('pull identity');
@@ -154,9 +156,9 @@ export function createPrAttemptReader({ repository, readJson, download }) {
         if (plan.mode !== 'selected') invalid('authoritative comparison missing');
         archivedPrPlanTests(plan);
         await checkedPrMerge(readJson, repository, plan.revision, run.head_sha);
-        const inlinePulls = run.pull_requests ?? [];
-        let hasPull = inlinePulls.some((pull) => sameRepoPull(pull, run));
-        if (!hasPull && !inlinePulls.length) {
+        if (!Array.isArray(run.pull_requests)) invalid('selected-only pull identity');
+        let hasPull = run.pull_requests.some((pull) => sameRepoPull(pull, run));
+        if (!hasPull && !run.pull_requests.length) {
           const associated = await readJson(`repos/${repository}/commits/${run.head_sha}/pulls`);
           hasPull = Array.isArray(associated) && associated.some((pull) => sameRepoPull(pull, run));
         }
