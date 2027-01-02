@@ -13,6 +13,14 @@ const {
   toRepoRelativePath,
   writeLineMapForFile,
 } = require('./test-map-support.cjs');
+const {
+  evictMismatchedJestCodeCache,
+  readJestCachedCompiledCode,
+  readVerifiedCachedLineMap,
+  resolveJestCompiledCachePath,
+  writeOutputLineMap,
+  writeVerifiedLineMap,
+} = require('./test-map-cache.cjs');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const mobileRoot = path.join(repoRoot, 'apps/mobile');
@@ -127,18 +135,12 @@ function trackedMapPath(filename, cacheDir) {
   return cacheDir && isTrackedSourcePath(relPath) ? relPath : null;
 }
 
-function hasCachedLineMap(file) {
-  try {
-    const map = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return (
-      Array.isArray(map.lineStarts) &&
-      Array.isArray(map.origLines) &&
-      map.lineStarts.length > 0 &&
-      map.lineStarts.length === map.origLines.length
-    );
-  } catch {
-    return false;
-  }
+function extractTransformOutput(result, filename) {
+  const code = typeof result === 'string' ? result : result.code;
+  const map = typeof result === 'object' && result !== null ? result.map : null;
+  const isKo = isKoCatalogFile(filename);
+  const compiledCode = isKo ? code + buildI18nProxyFooter() : code;
+  return { code, map, isKo, compiledCode };
 }
 
 function cacheKey(delegate, sourceText, filename, options, mode, mapDir, sharedMaps) {
@@ -154,21 +156,30 @@ function cacheKey(delegate, sourceText, filename, options, mode, mapDir, sharedM
   return hash.digest('hex');
 }
 
-/** Keep sidecars outside the per-run artifact directory, keyed like compiled code. */
-function supplyLineMap(delegate, sourceText, filename, options, output, mapDir, cached, key) {
+/** Keep sidecars outside the per-run artifact directory, keyed and verified against Jest's cache. */
+function supplyLineMap(delegate, sourceText, filename, options, output, cached, key, relPath) {
   if (fs.existsSync(output)) return;
-  if (!hasCachedLineMap(cached)) {
-    const result = delegate.process(sourceText, filename, options);
-    const code = typeof result === 'string' ? result : result.code;
-    const map = typeof result === 'object' && result !== null ? result.map : null;
-    writeLineMapForFile(mapDir, filename, code, map, cached);
-    preparedTransform = { key, result };
-  }
-  fs.mkdirSync(path.dirname(output), { recursive: true });
-  // The checkout and RUNNER_TEMP can be on different filesystems.
-  const temp = output + '.' + globalThis.process.pid;
-  fs.copyFileSync(cached, temp);
-  fs.renameSync(temp, output);
+  const jestCodePath = resolveJestCompiledCachePath(filename, key, options, mobileRoot);
+  const cachedCode = readJestCachedCompiledCode(jestCodePath);
+  const isKoCatalog = isKoCatalogFile(filename);
+  const verified = readVerifiedCachedLineMap({
+    cachedPath: cached,
+    key,
+    relPath,
+    sourceText,
+    compiledCode: cachedCode,
+    isKoCatalog,
+  });
+  if (verified) return writeOutputLineMap(output, verified);
+  const result = delegate.process(sourceText, filename, options);
+  const { code, map, compiledCode } = extractTransformOutput(result, filename);
+  // Evict Jest's cached code only when a checksum-valid body disagrees with fresh compilation;
+  // keep it intact when only the companion line table was missing or corrupted.
+  if (cachedCode !== null && cachedCode !== compiledCode)
+    evictMismatchedJestCodeCache(jestCodePath);
+  const ctx = { cachedPath: cached, outputPath: output, key, relPath, sourceText, code };
+  writeVerifiedLineMap({ ...ctx, compiledCode, sourceMap: map });
+  preparedTransform = { key, result };
 }
 
 function process(sourceText, filename, options) {
@@ -178,20 +189,25 @@ function process(sourceText, filename, options) {
   const cacheDir = lineMapCacheDir(mapDir);
   const prepared = preparedTransform;
   preparedTransform = null;
-  const result =
-    cacheDir &&
-    prepared?.key === cacheKey(delegate, sourceText, filename, options, mode, mapDir, true)
-      ? prepared.result
-      : delegate.process(sourceText, filename, options);
+  const key = cacheDir
+    ? cacheKey(delegate, sourceText, filename, options, mode, mapDir, true)
+    : null;
+  const usedPrepared = Boolean(key && prepared?.key === key);
+  const result = usedPrepared ? prepared.result : delegate.process(sourceText, filename, options);
   if (!mapDir) return result;
-  const code = typeof result === 'string' ? result : result.code;
-  const map = typeof result === 'object' && result !== null ? result.map : null;
-  if (!trackedMapPath(filename, cacheDir)) writeLineMapForFile(mapDir, filename, code, map);
-  if (isKoCatalogFile(filename)) {
-    const wrapped = code + buildI18nProxyFooter();
-    return typeof result === 'string' ? wrapped : { ...result, code: wrapped };
+  const { code, map, isKo, compiledCode } = extractTransformOutput(result, filename);
+  const relPath = trackedMapPath(filename, cacheDir);
+  if (relPath && !usedPrepared) {
+    // Refresh cached and output line tables when process() bypasses preparedTransform.
+    const cachedPath = path.join(cacheDir, key + '.json');
+    const outputPath = lineMapFilePath(mapDir, relPath);
+    const ctx = { cachedPath, outputPath, key, relPath, sourceText, code };
+    writeVerifiedLineMap({ ...ctx, compiledCode, sourceMap: map });
+  } else if (!relPath) {
+    writeLineMapForFile(mapDir, filename, code, map);
   }
-  return result;
+  if (!isKo) return result;
+  return typeof result === 'string' ? compiledCode : { ...result, code: compiledCode };
 }
 
 function getCacheKey(sourceText, filename, options) {
@@ -206,7 +222,7 @@ function getCacheKey(sourceText, filename, options) {
   if (relPath) {
     const output = lineMapFilePath(mapDir, relPath);
     const cached = path.join(cacheDir, key + '.json');
-    supplyLineMap(delegate, sourceText, filename, options, output, mapDir, cached, key);
+    supplyLineMap(delegate, sourceText, filename, options, output, cached, key, relPath);
   }
   return key;
 }

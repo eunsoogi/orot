@@ -149,9 +149,14 @@ jobs:
         continue-on-error: true
         if: ${{ inputs.main_map_cache_save && steps.main_map_cache.outputs.key != '' && steps.restore_main_map.outputs.cache-hit != 'true' }}
         run: |
-          size=$(du -sk "$OROT_JEST_CACHE_DIR" | cut -f1)
+          set -euo pipefail
+          [[ -n "${OROT_JEST_CACHE_DIR:-}" && -d "$OROT_JEST_CACHE_DIR" ]] || exit 0
+          raw=$(du -sk "$OROT_JEST_CACHE_DIR") || exit 0
+          size=${raw%%[[:space:]]*}
           printf 'Main test-map cache: %s KiB before compression\n' "$size"
-          if (( size <= 160 * 1024 )); then echo 'save=true' >> "$GITHUB_OUTPUT"; fi
+          if [[ "$size" =~ ^[0-9]+$ ]] && (( size > 0 && size <= 160 * 1024 )); then
+            echo 'save=true' >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Save the main test-map cache
         if: ${{ steps.main_map_size.outputs.save == 'true' }}
