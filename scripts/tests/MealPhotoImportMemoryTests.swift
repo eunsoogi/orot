@@ -29,7 +29,7 @@ final class MealPhotoImportMemoryTests: XCTestCase {
         let root = temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let photo = try MealPhotoStampFixtures.jpeg(width: 640, height: 480, white: 0.5)
-        let loaders: [MealPhotoOriginalLoader] = [{ $0(photo) }, { $0(nil) }, { $0(photo) }, { $0(Data("text".utf8)) }]
+        let loaders: [MealPhotoOriginalLoader] = [{ $0(photo); return nil }, { $0(nil); return nil }, { $0(photo); return nil }, { $0(Data("text".utf8)); return nil }]
         var progress: [Int] = []
         let results = run(MealPhotoImporter(store: MealPhotoFileStore(rootDirectory: root)), loaders, onProgress: { progress.append($0) })
         // A failed photo is done too, so the count always reaches the total.
@@ -43,7 +43,7 @@ final class MealPhotoImportMemoryTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let photo = try MealPhotoStampFixtures.jpeg(width: 640, height: 480, white: 0.5)
         var loaded = 0
-        let loaders = [MealPhotoOriginalLoader](repeating: { loaded += 1; $0(photo) }, count: 5)
+        let loaders = [MealPhotoOriginalLoader](repeating: { loaded += 1; $0(photo); return nil }, count: 5)
         let store = MealPhotoFileStore(rootDirectory: root)
         XCTAssertEqual(run(MealPhotoImporter(store: store), loaders, isCurrent: { loaded < 2 }).count, 0)
         XCTAssertEqual(loaded, 2)
@@ -54,7 +54,7 @@ final class MealPhotoImportMemoryTests: XCTestCase {
         let owner = MealAlbumRetrySelection()
         var reads = [0, 0, 0]
         let originals = reads.indices.map { index -> MealPhotoOriginalLoader in
-            { loaded in reads[index] += 1; loaded(nil) }
+            { loaded in reads[index] += 1; loaded(nil); return nil }
         }
         let initial = owner.retainFailures([
             ["status": "stored"], ["status": "failed", "reason": "read_failed"], ["status": "stored"],
@@ -65,7 +65,7 @@ final class MealPhotoImportMemoryTests: XCTestCase {
         let id = try XCTUnwrap(initial[1]["retryId"] as? String)
         let batch = try XCTUnwrap(owner.begin([id]))
         XCTAssertNil(owner.begin([id]))
-        batch[0].loader { _ in }
+        _ = batch[0].loader { _ in }
         XCTAssertEqual(reads, [0, 1, 0])
         let failed = owner.finish(batch, results: [["status": "failed", "reason": "read_failed"]])
         XCTAssertEqual(failed[0]["retryId"] as? String, id)
@@ -78,6 +78,7 @@ final class MealPhotoImportMemoryTests: XCTestCase {
         let recoveredID = try XCTUnwrap(recovered[0]["retryId"] as? String)
         let successful = try XCTUnwrap(owner.begin([recoveredID]))
         XCTAssertEqual(owner.finish(successful, results: [["status": "stored"]])[0]["status"] as? String, "stored")
+        owner.release([recoveredID]) // exact accepted-result acknowledgement
         XCTAssertNil(owner.begin([recoveredID]))
     }
 
@@ -95,11 +96,12 @@ final class MealPhotoImportMemoryTests: XCTestCase {
             return UUID().uuidString.lowercased()
         }
         let originals: [MealPhotoOriginalLoader] = [
-            { $0(photo) },
+            { $0(photo); return nil },
             { loaded in
                 firstWasStored = ((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []).count == 2
                 owner.release(ids)
                 loaded(photo)
+                return nil
             },
         ]
         let initial = owner.retainFailures(
@@ -125,7 +127,7 @@ final class MealPhotoImportMemoryTests: XCTestCase {
         let sampler = FootprintSampler()
         let results = run(
             MealPhotoImporter(store: MealPhotoFileStore(rootDirectory: root)),
-            [MealPhotoOriginalLoader](repeating: { $0(live.copy(photo)) }, count: count),
+            [MealPhotoOriginalLoader](repeating: { $0(live.copy(photo)); return nil }, count: count),
         )
         XCTAssertEqual(results.count, count)
         if MealPhotoStampFixtures.hostSupportsProtectedMealPhotoStore() {

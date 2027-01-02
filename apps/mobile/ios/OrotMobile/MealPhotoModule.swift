@@ -10,7 +10,8 @@ public final class MealPhotoModule: RCTEventEmitter {
     let store = MealPhotoFileStore()
     let cardStamps = MealPhotoCardBatch()
     private let capture = MealPhotoCapture()
-    private let albumRetries = MealAlbumRetrySelection()
+    let albumRetries = MealAlbumRetrySelection()
+    let albumImports = MealPhotoImportRegistry()
     let work = DispatchQueue(label: "orot.meal-photo", qos: .userInitiated)
     let previewQueue = DispatchQueue(label: "orot.meal-photo.preview", qos: .userInitiated, attributes: .concurrent)
     private let visualSimilarityQueue = DispatchQueue(label: "orot.meal-photo.visual-similarity", qos: .utility)
@@ -32,7 +33,7 @@ public final class MealPhotoModule: RCTEventEmitter {
     }
 
     override public func supportedEvents() -> [String]! {
-        ["MealPhotoCardStamp", "MealPhotoImportProgress"]
+        ["MealPhotoCardStamp", "MealPhotoImportProgress", "MealPhotoImportReady"]
     }
 
     @objc override public static func requiresMainQueueSetup() -> Bool {
@@ -49,14 +50,6 @@ public final class MealPhotoModule: RCTEventEmitter {
     @objc(requestCameraAccess:rejecter:)
     public func requestCameraAccess(_ resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
         AVCaptureDevice.requestAccess(for: .video) { granted in resolve(granted) }
-    }
-
-    /// Resolves with one result per selected photo, or an empty list when cancelled.
-    @objc(pickPhotos:rejecter:)
-    public func pickPhotos(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
-        present(reject: reject) { [weak self] capture, presenter in
-            capture.pickPhotos(from: presenter, completion: Self.importCompletion(owner: self, retainFailures: true, resolve: resolve))
-        }
     }
 
     /// Resolves with one result for the shot, or an empty list when cancelled.
@@ -159,7 +152,7 @@ public final class MealPhotoModule: RCTEventEmitter {
     }
 
     /// Teardown cancels the request without importing bytes into a retired bridge's store.
-    private static func importCompletion(owner: MealPhotoModule?, retainFailures: Bool = false, resolve: @escaping RCTPromiseResolveBlock) -> MealPhotoCapture.Completion {
+    private static func importCompletion(owner: MealPhotoModule?, resolve: @escaping RCTPromiseResolveBlock) -> MealPhotoCapture.Completion {
         { [weak owner] originals in
             guard let owner else {
                 resolve([Any]())
@@ -176,48 +169,17 @@ public final class MealPhotoModule: RCTEventEmitter {
                     owner?.sendEvent(withName: "MealPhotoImportProgress", body: ["done": done, "total": originals.count])
                 },
                 completion: { [weak owner] results in
-                    guard let owner else {
+                    guard owner != nil else {
                         importer.discard(results)
                         return resolve([Any]())
                     }
-                    resolve(retainFailures ? owner.albumRetries.retainFailures(results, originals: originals) : results)
+                    resolve(results)
                 },
             )
         }
     }
 
-    @objc(retryPickedPhotos:resolver:rejecter:)
-    public func retryPickedPhotos(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
-        work.async { [weak self] in
-            guard let self, let batch = albumRetries.begin(ids) else { resolve([Any]()); return }
-            let importer = MealPhotoImporter(store: store)
-            importer.importEach(
-                batch.map(\.loader), on: work,
-                isCurrent: { [weak self] in self?.albumRetries.current(batch) == true },
-                onProgress: { [weak self] done in
-                    guard batch.count > 1 else { return }
-                    self?.sendEvent(withName: "MealPhotoImportProgress", body: ["done": done, "total": batch.count])
-                },
-                completion: { [weak self] results in
-                    guard let self else {
-                        importer.discard(results)
-                        return resolve([Any]())
-                    }
-                    resolve(albumRetries.finish(batch, results: results))
-                },
-            )
-        }
-    }
-
-    @objc(releasePickedPhotos:resolver:rejecter:)
-    public func releasePickedPhotos(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
-        work.async { [weak self] in
-            self?.albumRetries.release(ids)
-            resolve(NSNull())
-        }
-    }
-
-    private func present(reject: @escaping RCTPromiseRejectBlock, _ start: @escaping (MealPhotoCapture, UIViewController) -> Void) {
+    func present(reject: @escaping RCTPromiseRejectBlock, _ start: @escaping (MealPhotoCapture, UIViewController) -> Void) {
         DispatchQueue.main.async {
             guard !self.capture.isActive, let presenter = Self.activePresenter() else {
                 reject("MEAL_PHOTO_UNAVAILABLE", "The photo picker is unavailable.", nil)

@@ -159,17 +159,35 @@ export function DietExportProgress() {
 export function DietProgress({
   exporting,
   adding,
+  operationId,
+  cancel,
 }: {
   readonly exporting: boolean;
   readonly adding: boolean;
+  readonly operationId?: string;
+  readonly cancel?: () => void;
 }) {
-  const importing = useMealPhotoImportProgress(adding);
+  const importing = useMealPhotoImportProgress(adding, operationId);
   if (exporting) return <DietExportProgress />;
-  if (!importing) return null;
+  if (!importing && !cancel) return null;
   return (
     <View style={[styles.box, styles.progress]} testID="diet-import-progress">
-      <AppButtonProgress color={appColors.secondary} />
-      <Text style={[styles.text, styles.grow]}>{importing}</Text>
+      {importing ? (
+        <>
+          <AppButtonProgress color={appColors.secondary} />
+          <Text style={[styles.text, styles.grow]}>{importing}</Text>
+        </>
+      ) : null}
+      {cancel ? (
+        <AppButton
+          accessibilityLabel={t('diet.import.cancel')}
+          title={t('diet.cancel')}
+          onPress={cancel}
+          variant="cancel"
+          size="compact"
+          testID="diet-import-cancel"
+        />
+      ) : null}
     </View>
   );
 }

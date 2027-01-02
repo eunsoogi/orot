@@ -78,6 +78,8 @@ export function MealDetailContent({
     <>
       <MealDetailNoticeSlot
         adding={add.busy}
+        operationId={add.operationId}
+        cancel={add.cancel}
         detailNotice={
           noticeMessage
             ? {

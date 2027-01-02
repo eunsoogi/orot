@@ -1,3 +1,4 @@
+import type { AlbumImportOperation } from './albumImportOperation';
 import type { DietRepository } from './dietRepository';
 import { dietErrorMessage, type AddPhotoSource } from './mealPhotoAdd';
 import type { PreparedMealPhoto } from './mealRegistration';
@@ -22,11 +23,31 @@ export async function addPhotosWithRetry(
   photos: readonly PreparedMealPhoto[],
   source: AddPhotoSource,
   askToRetrySave: (message: string, source: AddPhotoSource) => Promise<boolean>,
+  ready?: () => Promise<boolean>,
+  operation?: AlbumImportOperation,
 ): ReturnType<DietRepository['addPhotos']> {
   for (;;) {
+    if (ready && !(await ready())) {
+      await repository.discardPhotos(
+        photos.map(photo => photo.id),
+        operation?.signal.aborted,
+      );
+      return [];
+    }
     try {
-      return await repository.addPhotos(mealId, photos);
+      return await repository.addPhotos(
+        mealId,
+        photos,
+        operation?.acceptPhotos,
+      );
     } catch (error) {
+      if (ready && !(await ready())) {
+        await repository.discardPhotos(
+          photos.map(photo => photo.id),
+          operation?.signal.aborted,
+        );
+        return [];
+      }
       const retryable = !finalFailures.has((error as Error | null)?.name ?? '');
       const retry =
         retryable &&

@@ -351,6 +351,8 @@
 		4D3A1F000000000000000004 /* MealPhotoFileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */; };
 		4D3A1F000000000000000005 /* MealPhotoProcessorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */; };
 		4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001006 /* MealPhotoImporter.swift */; };
+		457100000000000000000002 /* MealPhotoModule+AlbumImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457100000000000000001002 /* MealPhotoModule+AlbumImport.swift */; };
+		457100000000000000000001 /* MealPhotoImportRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457100000000000000001001 /* MealPhotoImportRun.swift */; };
 		451100000000000000000001 /* MealPhotoLockWait.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451100000000000000001001 /* MealPhotoLockWait.swift */; };
 		3271A0000000000000000001 /* ProtectedFileDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001001 /* ProtectedFileDirectory.swift */; };
 		3271A0000000000000000002 /* StagedProtectedFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001002 /* StagedProtectedFiles.swift */; };
@@ -1077,6 +1079,8 @@
 		4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoFileStoreTests.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoProcessorTests.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001006 /* MealPhotoImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoImporter.swift; path = OrotMobile/MealPhotoImporter.swift; sourceTree = "<group>"; };
+		457100000000000000001002 /* MealPhotoModule+AlbumImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MealPhotoModule+AlbumImport.swift"; path = "OrotMobile/MealPhotoModule+AlbumImport.swift"; sourceTree = "<group>"; };
+		457100000000000000001001 /* MealPhotoImportRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoImportRun.swift; path = OrotMobile/MealPhotoImportRun.swift; sourceTree = "<group>"; };
 		451100000000000000001001 /* MealPhotoLockWait.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoLockWait.swift; path = OrotMobile/MealPhotoLockWait.swift; sourceTree = "<group>"; };
 		3271A0000000000000001001 /* ProtectedFileDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedFileDirectory.swift; path = OrotMobile/ProtectedFileDirectory.swift; sourceTree = "<group>"; };
 		3271A0000000000000001002 /* StagedProtectedFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StagedProtectedFiles.swift; path = OrotMobile/StagedProtectedFiles.swift; sourceTree = "<group>"; };
@@ -1646,6 +1650,8 @@
 				4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */,
 				4D3A1F000000000000001003 /* MealPhotoProcessor.swift */,
 				4D3A1F000000000000001006 /* MealPhotoImporter.swift */,
+				457100000000000000001002 /* MealPhotoModule+AlbumImport.swift */,
+				457100000000000000001001 /* MealPhotoImportRun.swift */,
 				451100000000000000001001 /* MealPhotoLockWait.swift */,
 				3271A0000000000000001001 /* ProtectedFileDirectory.swift */,
 				3271A0000000000000001002 /* StagedProtectedFiles.swift */,
@@ -2792,6 +2798,8 @@
 				4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */,
 				4D3A1F000000000000000003 /* MealPhotoProcessor.swift in Sources */,
 				4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */,
+				457100000000000000000002 /* MealPhotoModule+AlbumImport.swift in Sources */,
+				457100000000000000000001 /* MealPhotoImportRun.swift in Sources */,
 				451100000000000000000001 /* MealPhotoLockWait.swift in Sources */,
 				3271A0000000000000000001 /* ProtectedFileDirectory.swift in Sources */,
 				3271A0000000000000000002 /* StagedProtectedFiles.swift in Sources */,
