@@ -19,7 +19,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureLocalData } from '../localData';
 import type { SelectedAiResolution } from '../provider';
 import { createRagConversationService } from '../ragConversationService';
-import { apple } from './featureServiceFixtures';
+import { apple, settingsOnlyConsent } from './featureServiceFixtures';
 import {
   syntheticFileModel,
   type FileTurnHooks,
@@ -187,7 +187,7 @@ export function selectedFileTurn(
   };
 
   const service = createRagConversationService({
-    consent: { authorize: hooks.authorize ?? (async () => 'authorized') },
+    consent: settingsOnlyConsent(hooks.authorize),
     queryConsent: { authorize: async () => 'authorized' },
     externalEvidence: { search: jest.fn() },
     registry: hooks.registry ?? new LocalEvidenceReferenceRegistry(),

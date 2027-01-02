@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
@@ -15,7 +16,9 @@ import { ConversationScreen } from '../../../ragConversation/ConversationScreen'
 import { ConversationSessionsProvider } from '../../../ragConversation/ConversationSessionsContext';
 import * as sessions from '../../../ragConversation/conversationSessions';
 import { entryIntentSender } from '../../../ragConversation/entryIntentSender';
+import { eraseEarlierRetiredAgentMemories } from '../../../storage/agentMemoryTextErasure';
 import { completeCanonicalLocalStorageSetup } from '../../../storage/canonicalLocalStorageSetup';
+import { installFirstWriteSchema } from '../../../storage/firstWriteSchema';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import * as starts from '../../../storage/conversationSessionStarts';
 import { installEarlierToolPeriodInserts } from '../../../storage/testSupport/earlierToolPeriodInserts';
@@ -69,10 +72,23 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
     const repository = createRecordRepository(db);
     await completeCanonicalLocalStorageSetup(db, repository, () => true);
     const storage: Store = createConversationArtifactStorage(db);
+    await storage.currentGeneration();
+    // The setup leaves this part out for a database without an owner.
+    await db.transaction(installFirstWriteSchema);
+    await eraseEarlierRetiredAgentMemories(db);
     await storage.interruptRecoveredRequests();
     return { db, repository, storage };
   };
   let live = await start();
+  let approved = true;
+  const consent = {
+    authorize: (async () =>
+      approved
+        ? 'authorized'
+        : 'renewal_required') as ExecutionConsentPort['authorize'],
+    isAuthorizationCurrent: () => approved,
+    subscribeAuthorizationInvalidation: () => () => {},
+  };
   jest
     .spyOn(coldServices, 'createColdConversationServices')
     .mockImplementation(dependencies =>
@@ -91,7 +107,7 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
   };
   /** One run of the app over what the file holds. */
   const launch = async () => {
-    const services = conversationServices(live as never);
+    const services = conversationServices(live as never, {}, consent);
     const options = services.conversationSessionOptions();
     const store = sessions.createConversationSessions(options);
     await store.synchronizeModel();
@@ -143,13 +159,18 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
     },
     launch,
     count,
+    /** The person withdraws the consent to send records to the model. */
+    withdrawConsent() {
+      approved = false;
+    },
+    consent,
     model: script,
     bodies,
     /** The model requests after a point, without the names of this one run. */
     sentSince: (from: number) => bodies.slice(from).map(withoutRunNames),
     /** The app pauses the question after its lookup, before the next request,
-     * and never hears from the person again. */
-    async askAndStop(app: App) {
+     * and never hears from the person again, unless the person goes on at once. */
+    async askAndStop(app: App, onPaused = () => false) {
       let pause = () => {};
       script.beforeLookup(() => pause());
       await app.ask(lookupQuestion, {
@@ -157,7 +178,7 @@ export async function healthLookupApp(model: SelectableModel, lookup: Lookup) {
           pause = request;
         },
         openWorkflowContinuation: live.storage.openWorkflowContinuation,
-        onWorkflowPaused: async () => false,
+        onWorkflowPaused: async () => onPaused(),
       });
       expect(script.looked()).toBe(true);
     },

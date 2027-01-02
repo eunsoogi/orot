@@ -7,7 +7,6 @@ import {
 import { createInlineVisitReview } from '../../../nextVisitQuestions/inlineVisitReview';
 import { theme } from '../../../nextVisitQuestions/testSupport/fixtures';
 import type { ConversationScreenProps } from '../../../ragConversation/ConversationScreenProps';
-import type { ConversationVisitQuestions } from '../../../ragConversation/conversationVisitQuestions';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { setup } from '../../../ragConversation/testSupport/continuousSessionFixture';
@@ -58,10 +57,6 @@ export async function fixture() {
   const retention = await setup();
   const sessionOptions = { retention: retention.options.retention };
   const store = createConversationSessions(sessionOptions);
-  type Validate = ConversationVisitQuestions['validateSource'];
-  const sourceValid = jest.fn<ReturnType<Validate>, Parameters<Validate>>(
-    async () => true,
-  );
   type Prepare = NonNullable<ConversationScreenProps['prepareVisitQuestions']>;
   const prepare = jest.fn<ReturnType<Prepare>, Parameters<Prepare>>(
     async (question, _history, signal, observer, context) => {
@@ -92,7 +87,6 @@ export async function fixture() {
             [],
             () => 'question-1',
           ),
-          validateSource: sourceValid,
         },
       };
     },
@@ -122,7 +116,6 @@ export async function fixture() {
           identity: { id: 'question-1', expectedRevision: 'saved-1' },
         })),
         caveats: [],
-        validateSource: sourceValid,
         memoryStatus: 'saved',
       }),
     },
@@ -144,7 +137,6 @@ export async function fixture() {
     confirmPresentationProtection,
     store,
     prepare,
-    sourceValid,
     loadAppointment,
     database: retention.database,
     protect(next: boolean) {

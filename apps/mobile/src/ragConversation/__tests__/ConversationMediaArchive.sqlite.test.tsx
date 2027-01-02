@@ -73,13 +73,10 @@ test.each([false, true])(
       await act(() => photo.store.setDraft(photo.session().id, prompt));
       await fireEvent.press(live.getByRole('button', { name: '사진 첨부' }));
       await fireEvent.press(live.getByTestId('rag-conversation-send'));
-      if (revoke) {
-        await waitFor(() => expect(current).toBe(false));
-        expect(live.queryByText(answer)).toBeNull();
-      } else {
-        await live.findByText(answer);
-        expect(live.getByTestId(sourceButton)).toBeEnabled();
-      }
+      await live.findByText(answer);
+      expect(live.getByTestId(sourceButton)).toBeEnabled();
+      // Only what would still be sent needs the consent, not this answer.
+      expect(current).toBe(!revoke);
       await live.unmount();
       photo.close();
       db.reopen();
@@ -87,11 +84,6 @@ test.each([false, true])(
       const raw = await db.database.execute(
         'SELECT tool_sources FROM conversation_direct_photo_replies',
       );
-      if (revoke) {
-        expect(current).toBe(false);
-        expect(raw.rows).toHaveLength(0);
-        return;
-      }
       expect(raw.rows).toHaveLength(1);
       expect(JSON.stringify(raw.rows)).toContain(record.id);
       expect(JSON.stringify(raw.rows)).not.toMatch(

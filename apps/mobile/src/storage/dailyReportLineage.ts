@@ -57,17 +57,6 @@ export function parseDailyReportLineage(
   return stableJson(expected) === stableJson(actual) ? lineage : null;
 }
 
-/** Native calendar bindings are separate; these descriptors retain only original local rows. */
-export function retainedDailyReportRecords(
-  lineage: readonly DailyReportLineage[],
-) {
-  return lineage.map(item => ({
-    kind: item.kind,
-    id: item.localId,
-    revision: item.revision,
-  }));
-}
-
 /** Validate the saved output and its complete local/native source binding together. */
 export function validateDailyReportSave(input: DailyReportSave) {
   const checked = validateDailyReportCompletion(

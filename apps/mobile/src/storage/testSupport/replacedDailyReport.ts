@@ -2,6 +2,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { tapCatalogRow } from '../../generatedReports/retainedReportTap';
 import type { GeneratedReportRow } from '../../generatedReports/types';
+import { invalidateDailyReportRun } from '../dailyReportInvalidation';
 import { createDailyReportStorage } from '../dailyReportStorage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { dailyReportRecoveryFixture } from './dailyReportRecoveryFixture';
@@ -15,7 +16,8 @@ export async function replacedDay(database: SqlDatabase, unproven = false) {
   const { candidate } = await dailyReportRecoveryFixture(database);
   const store = createDailyReportStorage(database);
   expect(await store.save(candidate)).toEqual({ status: 'saved' });
-  if (unproven) await store.invalidate(first);
+  if (unproven)
+    await database.transaction(tx => invalidateDailyReportRun(tx, first));
   const { report } = candidate.result;
   expect(
     await store.save({

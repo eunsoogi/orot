@@ -123,7 +123,6 @@ test('weekday and weekend workout clocks use exact first and last complete local
       expect(comparison.lower.pairs[0]?.outcomeDate).toBe('2025-03-07');
       expect(comparison.upper.pairs.at(-1)?.outcomeReferences).toHaveLength(2);
       active = false;
-      expect(await result.reproveScope(signal)).toBe(false);
       await expect(read(plan, scope, input)).resolves.toEqual({
         status: 'denied',
       });
@@ -138,7 +137,6 @@ test('weekday and weekend workout clocks use exact first and last complete local
     const beforeDeletion = await read(plan, scope, input);
     if (beforeDeletion.status !== 'ready') throw Error(beforeDeletion.status);
     await repository.delete('health_observation', 'workout-clock-1');
-    expect(await beforeDeletion.reproveScope(signal)).toBe(false);
     const remaining = await read(plan, scope, input);
     if (remaining.status !== 'ready') throw Error(remaining.status);
     const reduced = compareHealthPattern(

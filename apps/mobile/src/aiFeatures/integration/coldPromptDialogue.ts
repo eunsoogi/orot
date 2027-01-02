@@ -2,10 +2,7 @@ import type { HistoricalDialogueParent } from '../../storage/protectedPromptHist
 import { isObject } from '../../ragConversation/taskHistory';
 import { priorDialogue } from '../../ragConversation/priorDialogue';
 import { stableJson } from './evidenceUtils';
-import {
-  remoteDialogueGuard,
-  remoteDialogueOwner,
-} from './remoteDialogueGuard';
+import { remoteDialogueOwner } from './remoteDialogueOwner';
 import { sessionBlockReader } from '../../carriedSummary/sessionBlock';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { ConversationColdResumeDescriptor } from '../../storage/conversationColdResumeDescriptor';
@@ -70,18 +67,17 @@ export async function withColdSelectedContext<T>(
   };
 }
 
-export type ColdDialogueCurrent = (
-  signal: AbortSignal,
-  parents?: readonly HistoricalDialogueParent[],
-) => Promise<boolean>;
-
-export async function createColdPromptDialogueGuard(
+/** The saved dialogue must be the one the saved invocation was built from, and
+ * the same model choice and account must continue it. Whether an earlier turn
+ * changed or was removed since is not asked: the request goes on with what it
+ * read. */
+export async function assertColdPromptDialogue(
   completion: unknown,
-  data: AiFeatureLocalData,
-  lease: { id: string; version: number; requestId?: string },
-  invocation?: {
+  invocation: {
     selected: Parameters<typeof remoteDialogueOwner>[0];
     context: import('@orot/model-runtime').JsonObject;
+    data: Pick<AiFeatureLocalData, 'openConversationArtifactStorage'>;
+    lease: { id: string; version: number };
   },
 ) {
   if (
@@ -90,7 +86,7 @@ export async function createColdPromptDialogueGuard(
     !('version' in completion)
   )
     throw new Error('Cold dialogue contract unavailable.');
-  const context = invocation?.context;
+  const { context, data, lease } = invocation;
   const summary = isObject(context) ? context.priorDialogueSummary : undefined;
   if (
     completion.version !== 3 &&
@@ -114,59 +110,34 @@ export async function createColdPromptDialogueGuard(
       completion.priorDialogue.length !== parents.length) ||
     !('historySources' in completion) ||
     !Array.isArray(completion.historySources) ||
-    completion.historySources.length ||
-    !data.openConversationArtifactStorage
+    completion.historySources.length
   )
     throw new Error('Cold dialogue scope is unsupported.');
-  const storage = await data.openConversationArtifactStorage();
-  let remote: ReturnType<typeof remoteDialogueGuard> | undefined;
-  if (completion.version === 3) {
-    const proof = 'remoteDialogue' in completion && completion.remoteDialogue;
-    const owner =
-      invocation && (await remoteDialogueOwner(invocation.selected));
-    if (
-      !owner ||
-      !isObject(proof) ||
-      typeof proof.generation !== 'string' ||
-      typeof proof.digest !== 'string' ||
-      typeof proof.covered !== 'number' ||
-      !Number.isSafeInteger(proof.covered) ||
-      proof.covered < 0 ||
-      proof.covered + completion.priorDialogue.length !== parents.length ||
-      (proof.covered
-        ? typeof summary !== 'string' || !summary
-        : summary !== undefined) ||
-      stableJson(priorDialogue(context)) !==
-        stableJson(completion.priorDialogue)
-    )
-      throw new Error('Cold remote dialogue no longer matches the invocation.');
-    const { generation, covered, digest } = proof;
-    remote = remoteDialogueGuard(
-      storage,
-      lease,
-      owner,
-      { generation, covered, digest },
-      parents,
-      typeof summary === 'string' ? summary : undefined,
-    );
-  }
-  // The resume descriptor/checkpoint owner provides the exact durable lease.
-  // No source definitions or old aliases are reintroduced for prompt-only text.
-  const current: ColdDialogueCurrent = async (signal, expected) =>
-    (!expected ||
-      (expected.length === parents.length &&
-        expected.every(
-          (row, index) =>
-            row.id === parents[index]!.id &&
-            row.createdAt === parents[index]!.createdAt,
-        ))) &&
-    (remote
-      ? remote(signal)
-      : storage.protectedPromptHistoryIsCurrent(
-          lease.id,
-          lease.version,
-          parents,
-          signal,
-        ));
-  return current;
+  if (completion.version === 2) return;
+  const proof = 'remoteDialogue' in completion && completion.remoteDialogue;
+  const owner = await remoteDialogueOwner(invocation.selected);
+  const storage = await data.openConversationArtifactStorage?.();
+  if (
+    !owner ||
+    !storage ||
+    !isObject(proof) ||
+    typeof proof.generation !== 'string' ||
+    !(await storage.promptRouteIsCurrent(
+      {
+        sessionId: lease.id,
+        version: lease.version,
+        routeKey: owner.routeKey,
+      },
+      proof.generation,
+    )) ||
+    typeof proof.covered !== 'number' ||
+    !Number.isSafeInteger(proof.covered) ||
+    proof.covered < 0 ||
+    proof.covered + completion.priorDialogue.length !== parents.length ||
+    (proof.covered
+      ? typeof summary !== 'string' || !summary
+      : summary !== undefined) ||
+    stableJson(priorDialogue(context)) !== stableJson(completion.priorDialogue)
+  )
+    throw new Error('Cold remote dialogue no longer matches the invocation.');
 }

@@ -67,7 +67,6 @@ async function run(selection: JsonValue | undefined, question: string) {
       budget: DEFAULT_MULTI_AGENT_BUDGET,
     },
     consent: { authorize: async () => 'authorized' as const },
-    revalidateEvidence: async () => true,
   };
   const result = await runMultiAgentWorkflow(workflow);
   expect(generate).toHaveBeenCalledTimes(1);

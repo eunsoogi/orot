@@ -94,7 +94,6 @@ export interface EncounterDiagnosticFailure {
     | 'workflow_invalid_output'
     | 'workflow_budget_exceeded'
     | 'workflow_consent_required'
-    | 'workflow_stale_evidence'
     | 'workflow_cancelled'
     | 'workflow_needs_clarification';
 }

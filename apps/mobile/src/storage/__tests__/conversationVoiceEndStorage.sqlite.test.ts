@@ -2,7 +2,6 @@ import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase
 import { createDailyReportIdentity } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
-import { conversationPreviewSchemaSnapshot } from '../conversationPreviewSchema';
 import { setupConversationVoiceEndMarkers } from '../conversationVoiceEndStorage';
 
 const owner = 'voice-owner';
@@ -122,7 +121,7 @@ test('invalid receipt content and superseded leases cannot write voice-end histo
   });
 });
 
-test('an unrelated protected preview schema fingerprint stays compatible when only the voice sidecar is installed', async () => {
+test('the voice sidecar reads a session through an index when it is installed later', async () => {
   await withMigratedDatabase(async f => {
     const storage = createConversationArtifactStorage(f.database);
     await storage.currentGeneration();
@@ -130,10 +129,7 @@ test('an unrelated protected preview schema fingerprint stays compatible when on
       'DROP TRIGGER conversation_voice_end_markers_session_removed',
     );
     await f.database.execute('DROP TABLE conversation_voice_end_markers');
-    const before = await conversationPreviewSchemaSnapshot(f.database);
-    expect(before).not.toBeNull();
     await f.database.transaction(setupConversationVoiceEndMarkers);
-    expect(await conversationPreviewSchemaSnapshot(f.database)).toEqual(before);
     const plan = await f.database.execute(
       'EXPLAIN QUERY PLAN SELECT id, created_at FROM conversation_voice_end_markers WHERE session_id = ? ORDER BY created_at, id',
       [owner],

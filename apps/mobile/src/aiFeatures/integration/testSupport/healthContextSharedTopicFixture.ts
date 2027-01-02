@@ -198,7 +198,6 @@ export async function call(
     read,
     registry,
     options.feature ?? 'rag',
-    (options.feature ?? 'rag') === 'rag',
     async () => window,
   );
   const result = await tool.search(request(input, options.request));

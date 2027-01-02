@@ -1,4 +1,4 @@
-import { settleWorkflowOperation } from './workflowOperationJournal';
+import { afterConsent } from './afterConsent';
 import { currentConversationRequest } from './conversationHistorySizing';
 import { conversationWirePlan } from './conversationWireSizing';
 import { bindLiveScoutGrant, prepareModelToolOffers } from './modelToolOffers';
@@ -18,6 +18,9 @@ import {
   type VerifiedModelReplay,
 } from './verifiedModelReplay';
 
+/** The app's own operation record refused the step. The provider and its settings are fine. */
+const journalUnavailable = { status: 'unavailable', errorCode: 'internal_error' } as const;
+
 export class AuthorizationPaused extends Error {}
 export function isAuthorizationPaused(error: unknown): boolean {
   return error instanceof AuthorizationPaused;
@@ -35,7 +38,6 @@ export async function journaledModelCall<TResult>(
     signal: AbortSignal,
     request: LanguageModelRequest,
   ) => Promise<ModelCallOutcome | 'ready' | undefined>,
-  revalidateRejectedCompletion?: () => Promise<boolean>,
   decideVerifiedReplay?: VerifiedModelReplay,
 ): Promise<ModelCallOutcome | undefined> {
   const { options, signal, activeModelOperation: operation } = context;
@@ -50,7 +52,12 @@ export async function journaledModelCall<TResult>(
   const currentRequest = currentConversationRequest(context.activeConversationTask, initialRequest);
   const offer = options.refreshExternalToolOffers
     ? await prepareModelToolOffers(options, currentRequest, signal)
-    : { request: currentRequest, current: undefined, accepts: undefined };
+    : {
+        request: currentRequest,
+        current: undefined,
+        accepts: undefined,
+        picksExternal: undefined,
+      };
   if (!offer)
     return signal.aborted
       ? { status: 'cancelled', providerStop: 'not_started' }
@@ -68,19 +75,25 @@ export async function journaledModelCall<TResult>(
       return { status: 'unavailable', errorCode: 'invalid_request' };
     if (offer.accepts && !(await offer.accepts(outcome.response)))
       return { status: 'unavailable', errorCode: 'invalid_request' };
-    if (confirmOffer?.() === false) return { status: 'consent_required' };
+    // A finished answer is kept after a withdrawal; a tool it asks for is not run.
+    const asksForTool =
+      outcome.response.toolCalls.length > 0 || (await offer.picksExternal?.(outcome.response));
+    if (asksForTool && confirmOffer?.() === false) return { status: 'consent_required' };
     if (live && offer.current && options.task?.retireStagedNativeCallback)
       bindLiveScoutGrant(outcome.response, offer.current);
     return outcome;
   };
 
-  const authorize = (asked: AbortSignal) =>
-    size.authorize(request, consent, asked, providerOwnedReport);
+  const consented = afterConsent(context);
+  const ready = (asked: AbortSignal) =>
+    consented.before(() => (prepare ? prepare(asked, request) : 'ready'));
+  const authorize = async (asked: AbortSignal) =>
+    consented.confirm(asked, await size.authorize(request, consent, asked, providerOwnedReport));
 
   if (!journal || !operation) {
     request = await size.plan(request);
     if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
-    const prepared = prepare ? await prepare(signal, request) : 'ready';
+    const prepared = await ready(signal);
     if (prepared !== 'ready') return prepared;
     return checked(
       await callModel(
@@ -101,7 +114,7 @@ export async function journaledModelCall<TResult>(
   const operationId = `${operation.operationKey}:call-${++operation.callIndex}`;
   const evidenceReferences = referencesFromBatch(context.currentEvidence);
   const binding = await size.bind(journal, operationId, request, evidenceReferences);
-  if (!binding) return { status: 'unavailable', errorCode: 'invalid_request' };
+  if (!binding) return journalUnavailable;
   const { steering } = binding;
   request = binding.request;
   if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
@@ -133,7 +146,7 @@ export async function journaledModelCall<TResult>(
       false,
     );
   }
-  if (record.status !== 'ready') return { status: 'unavailable', errorCode: 'invalid_request' };
+  if (record.status !== 'ready') return journalUnavailable;
   const approval =
     options.checkpointer && journal.loadPrepared
       ? context.pause?.approvalSignal(signal)
@@ -162,7 +175,7 @@ export async function journaledModelCall<TResult>(
       throw new AuthorizationPaused();
     };
     await approval?.returned();
-    const prepared = prepare ? await prepare(approvalSignal, request) : 'ready';
+    const prepared = await ready(approvalSignal);
     if (approvalSignal.aborted && !signal.aborted && options.checkpointer) pauseAuthorization();
     if (prepared !== 'ready') return prepared;
     const { request: sent, grant } = await authorize(approvalSignal);
@@ -178,8 +191,7 @@ export async function journaledModelCall<TResult>(
       ...identity,
       revision: record.revision,
     });
-    if (claimed.status !== 'claimed')
-      return { status: 'unavailable', errorCode: 'invalid_request' };
+    if (claimed.status !== 'claimed') return journalUnavailable;
     if (confirmOffer?.() === false) return { status: 'consent_required' };
     const live = liveModelSteering(context, operationId, sent, consent, prepare);
     let outcome: ModelCallOutcome;
@@ -214,8 +226,7 @@ export async function journaledModelCall<TResult>(
           status: 'cancelled',
           providerStop: 'underlying_call_unconfirmed',
         };
-      if (keepDecision && !grant.isCurrent()) return { status: 'consent_required' };
-      const stored = await settleWorkflowOperation(journal, {
+      const stored = await journal.complete({
         ...identity,
         claim: claimed.claim,
         result: JSON.stringify({
@@ -223,21 +234,13 @@ export async function journaledModelCall<TResult>(
           liveSteeringReserved: context.midTurnSteeringBudget?.used === true,
         }),
       });
-      if (stored === 'denied') {
-        // A stale source may refuse the journal write, independently of the provider.
-        if (revalidateRejectedCompletion && !(await revalidateRejectedCompletion())) return;
-        return { status: 'unavailable', errorCode: 'invalid_request' };
-      }
-      if (stored === 'durable') await steering?.acknowledge(operationId);
-      if (stored === 'live-only' && !grant.isCurrent()) return { status: 'consent_required' };
-      if (keepDecision || stored === 'live-only')
-        return { ...outcome, confirmAuthorization: grant.isCurrent };
+      if (!stored) return journalUnavailable;
+      await steering?.acknowledge(operationId);
     }
     // Close the record of a cut reply without its text. The second request is a new
     // operation, which an open record would refuse, also after the app was closed.
     const cut = ending && cutReplyRecord(outcome);
-    if (cut)
-      await settleWorkflowOperation(journal, { ...identity, claim: claimed.claim, result: cut });
+    if (cut) await journal.complete({ ...identity, claim: claimed.claim, result: cut });
     // Any other unconfirmed failure leaves the durable intent untouched and cannot be replayed.
     return outcome;
   } finally {

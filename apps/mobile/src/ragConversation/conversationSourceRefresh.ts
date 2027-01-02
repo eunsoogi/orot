@@ -9,7 +9,9 @@ import type { createConversationSessionRestoreState } from './conversationSessio
 import type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 import { filterHealthDerivedMessages } from './conversationHealthDeletion';
 
-/** Withhold cached answers synchronously and reload only surviving durable turns. */
+/** Withhold saved answers synchronously and reload only surviving durable turns.
+ * A request that is running, or an answer that still waits for its save, was
+ * made from records it already read: it stays, whatever was deleted since. */
 export function refreshConversationSources(input: {
   snapshot: ConversationSnapshot;
   event?: SourceDeletionEvent;
@@ -26,61 +28,55 @@ export function refreshConversationSources(input: {
 }) {
   const { snapshot, options, requests, restoration, update } = input;
   const [origin, deletedIds] = input.event ?? [];
-  for (const session of snapshot.sessions) requests.clearSteering(session.id);
-  if (origin === 'healthkit') {
-    for (const session of snapshot.sessions) {
-      restoration.invalidatePage(session.id);
-      requests.discardOpenings(session.id);
-    }
+  const working = (session: ConversationSession) =>
+    session.busy ||
+    Boolean(session.pendingMessage) ||
+    Boolean(session.unsavedCount);
+  for (const session of snapshot.sessions)
+    if (!working(session)) requests.clearSteering(session.id);
+  const scoped = snapshot.sessions.filter(
+    session => origin === 'healthkit' || working(session),
+  );
+  if (scoped.length) {
+    for (const session of scoped) restoration.invalidatePage(session.id);
     const restrict = (session: ConversationSession) => ({
       historyLoading: false,
       savedHistoryDisplay: undefined,
       joinedHistory: undefined,
       currentDisplayMessages: undefined,
       historyLoadFailed: session.historyLoading || session.historyLoadFailed,
-      messages: filterHealthDerivedMessages(session.messages, deletedIds).map(
-        message => ({ ...message, steeringInstructions: undefined }),
-      ),
+      messages: filterHealthDerivedMessages(
+        session.messages,
+        deletedIds,
+        message =>
+          message.id === session.pendingMessage?.id ||
+          Boolean(
+            message.toolMessageId &&
+            requests.awaitsSave(session.id, message.toolMessageId),
+          ),
+      ).map(message => ({ ...message, steeringInstructions: undefined })),
       // A treatment card may depend on a deleted health source; its result must be reopened and revalidated.
       taskCards: session.taskCards?.filter(
         card => card.task.kind !== 'treatment',
       ),
-      steeringInstructions: [],
-      steeringAvailable: false,
-      steeringSubmitting: false,
-      steeringError: false,
-      artifactContinuation: null,
-      ...(session.pendingMessage
-        ? {
-            pendingMessage: {
-              ...session.pendingMessage,
-              content: '',
-              initialResponse: undefined,
-              previousOutputs: undefined,
-              withholdHealthBody: true,
-              deletedHealthIds:
-                deletedIds &&
-                (!session.pendingMessage.withholdHealthBody ||
-                  session.pendingMessage.deletedHealthIds)
-                  ? new Set([
-                      ...(session.pendingMessage.deletedHealthIds ?? []),
-                      ...deletedIds,
-                    ])
-                  : undefined,
-              toolEvents: session.pendingMessage.toolEvents?.filter(
-                event => event.inputSummary.sourceKind === 'external_medical',
-              ),
-            },
-          }
-        : {}),
+      ...(working(session)
+        ? {}
+        : {
+            steeringInstructions: [],
+            steeringAvailable: false,
+            steeringSubmitting: false,
+            steeringError: false,
+            artifactContinuation: null,
+          }),
     });
     input.apply({
-      sessions: snapshot.sessions.map(session => ({
-        ...session,
-        ...restrict(session),
-      })),
+      sessions: snapshot.sessions.map(session =>
+        scoped.includes(session)
+          ? { ...session, ...restrict(session) }
+          : session,
+      ),
     });
-    for (const session of snapshot.sessions) {
+    for (const session of scoped) {
       if (session.id === input.deferReloadId) continue;
       // Re-run only an already pending restore to fence its earlier storage read.
       const durableId = options.retention?.activeIdentity(session.id);
@@ -96,10 +92,13 @@ export function refreshConversationSources(input: {
       )
         input.refreshTasks(session.id, durableId).catch(() => {});
     }
+  }
+  if (origin === 'healthkit') {
     input.refreshTitles?.().catch(() => {});
     return;
   }
   for (const session of snapshot.sessions) {
+    if (scoped.includes(session)) continue;
     requests.abandon(session.id);
     requests.forgetSaves(session.id);
     const reload = session.id !== input.deferReloadId;

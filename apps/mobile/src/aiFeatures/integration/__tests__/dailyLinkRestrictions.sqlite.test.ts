@@ -27,7 +27,7 @@ const receipt = (name: DailyLinkName, evidenceId = 'e1') =>
         : { items: [{ index: 0, linkedAt, via: 'o' }] };
 
 test.each(linkCalls)(
-  '%s runs once per domain without per-report prompts and fails closed on stale sources',
+  '%s runs once per domain without per-report prompts and stops when its request ends',
   async name => {
     const calendar = createDailyReportCalendarWindow({
       localDate: '2035-01-01',
@@ -38,7 +38,7 @@ test.each(linkCalls)(
     const db = openSqliteTestDatabase(':memory:');
     try {
       const { database } = db;
-      const { memories, memory } = await prepareLinkedRows(database);
+      await prepareLinkedRows(database);
       const day = calendar.context;
       const snapshot = await readDailyReportSnapshot(database, day, {});
       const row = dailyReadAt(snapshot, [[0]], day, 0);
@@ -46,7 +46,6 @@ test.each(linkCalls)(
       const transaction = jest.spyOn(database, 'transaction');
       const controller = new AbortController();
       let current = true;
-      let renewed = true;
       const start = () =>
         dailyLinkSession(
           { database },
@@ -54,8 +53,6 @@ test.each(linkCalls)(
           snapshot,
           [[0]],
           new Map([[0, row]]),
-          undefined,
-          () => current && !controller.signal.aborted,
         );
       const call = (
         session: ReturnType<typeof start>,
@@ -69,7 +66,6 @@ test.each(linkCalls)(
             : { query: 'linked' },
           controller.signal,
           () => current,
-          async () => renewed,
         );
       const ready = async () => {
         const session = start();
@@ -87,12 +83,12 @@ test.each(linkCalls)(
         return session;
       };
       const stale = await ready();
-      renewed = false;
+      current = false;
       transaction.mockClear();
       expect(await call(stale, name)).toBeUndefined();
       expect(transaction).not.toHaveBeenCalled();
       stale.close();
-      renewed = true;
+      current = true;
       const active = await ready();
       expect(await call(active, name)).toEqual(receipt(name));
       expect(active.isEligible(name)).toBe(false);
@@ -100,19 +96,10 @@ test.each(linkCalls)(
         items: [],
         reason: 'no_matching_records_in_daily_report_window',
       });
-      expect(await active.recheck()).toBe(true);
-      current = false;
-      expect(await active.recheck()).toBe(false);
       active.close();
-      current = true;
       expect(active.isEligible(name)).toBe(false);
-      expect(await active.recheck()).toBe(false);
       const refreshed = await ready();
       expect(await call(refreshed, name)).toEqual(receipt(name));
-      if (name === r.memory || name === r.memorySource) {
-        await memories.tombstone(memory.id);
-      } else controller.abort();
-      expect(await refreshed.recheck()).toBe(false);
       refreshed.close();
     } finally {
       jest.restoreAllMocks();

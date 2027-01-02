@@ -117,7 +117,6 @@ function runAt(
     initialEvidence: evidence,
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
   return runMultiAgentWorkflow(options);
 }

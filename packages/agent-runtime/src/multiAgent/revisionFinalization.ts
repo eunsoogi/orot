@@ -6,7 +6,7 @@ import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-ru
 import { fitsRoutedAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
 import type { TaskResponderInput } from './contracts';
 import { executionLimit } from './executionLimits';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidence } from './evidenceModelCall';
 import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
 import { declaredResultNote } from './declaredResultTools';
 import { nativeToolMessagesForRequest, withNativeTools } from './nativeTools';
@@ -196,7 +196,7 @@ export async function prepareRevisionFinalization<TResult>(
   }
   // Same outstanding native callback is included in the decision. Only a live completed,
   // exact decision may go on to a fresh request without repeating that callback.
-  const outcome = await callModelWithEvidenceFreshness(context, decisionRequest);
+  const outcome = await callModelWithEvidence(context, decisionRequest);
   return groups && partition
     ? { outcome, groups, mergeValues: partition.mergeValues, finalInput }
     : final.status === 'ready'

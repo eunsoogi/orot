@@ -46,9 +46,6 @@ export async function conversationActionRecoveryFixture(
     [owner.attempt, owner.claimed],
   );
   const binding = await coldCheckpointBinding(db, manifest);
-  const { rows } = await db.execute(
-    'SELECT value FROM conversation_journal_epoch WHERE id = 1',
-  );
   const stage: ConversationActionRecoveryStage = {
     version: 1,
     submittedInput: null,
@@ -56,7 +53,6 @@ export async function conversationActionRecoveryFixture(
     ownerProcessId: '11111111-1111-4111-8111-111111111111',
     attempt: owner.attempt,
     claimed: owner.claimed,
-    epoch: Number(rows[0]!.value),
     operationKey: 'tool-1',
     sourceRequestId: 'request',
     checkpointId: binding!.checkpointId as string,

@@ -201,9 +201,7 @@ test.each([
         { intent: 'conversation', entryKey: 'ordinary' },
       );
       const saved = scenario === 'saved';
-      expect(generate).toHaveBeenCalledTimes(
-        scenario === 'route retired before dispatch' ? 0 : 1,
-      );
+      expect(generate).toHaveBeenCalledTimes(1);
       expect(search).not.toHaveBeenCalled();
       expect(JSON.stringify(result)).not.toMatch(
         /Private synthetic answer|Untrusted claim/,

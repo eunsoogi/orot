@@ -89,7 +89,6 @@ test('returns dated memory and notes only from the called lookup, without malfor
     repository: dependencies.repository,
     rag: dependencies.rag,
     buildChunks: async () => [chunk],
-    currentTime: () => now,
     store,
   });
   if (prepared.status !== 'ready')
@@ -241,10 +240,4 @@ test('returns dated memory and notes only from the called lookup, without malfor
           !('value' in operation),
       ),
   ).toBe(true);
-  expect(
-    dependencies.queryService.searchMemory.mock.calls.length,
-  ).toBeGreaterThanOrEqual(1);
-  expect(dependencies.queryService.searchMemory.mock.calls).toEqual(
-    expect.arrayContaining([['지난 진료 기억', expect.any(Number)]]),
-  );
 });

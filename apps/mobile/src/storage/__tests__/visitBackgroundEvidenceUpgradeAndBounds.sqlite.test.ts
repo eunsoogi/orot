@@ -87,10 +87,9 @@ test.each([8, 24])(
           background,
           5,
         ),
-        validate: async () => true,
+        retained: seeded.retained,
         register: registerSource,
         registry,
-        signal,
       });
       const legacyJson = JSON.stringify({
         id: VISIT_TURN_ID,

@@ -2,15 +2,7 @@ import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
 import {
   sleepQueryColumns,
   sleepStageConflictProof,
-  sleepConflictStage,
 } from './healthPatternSleepStages';
-import {
-  capturePatternMembership,
-  patternMembershipSignal,
-} from './scopedPatternMembership';
-import { scopedRowPredicate } from './scopedMutationSql';
-import { currentEvidenceCondition } from '../evidenceCandidateScope';
-import { readScopedObservationMembers } from './readScopedObservationMembers';
 import { sleepEpisodeBreakMilliseconds } from '../../routes/overview/overviewSleepEpisode';
 import {
   maximumEpisodeMembers,
@@ -37,7 +29,7 @@ export type { PatternSleepEpisode };
 
 /** Reuse the Overview episode separator and native HealthKit asleep namespace.
  * Build interval unions and episode envelopes in SQL. Nothing here fills gaps,
- * exposes contributor IDs, or treats a midnight-truncated fragment as a night. */
+ * reads contributor IDs, or treats a midnight-truncated fragment as a night. */
 export function readHealthPatternSleepEpisodes(
   tx: SqlExecutor,
   days: readonly HealthContextDay[],
@@ -62,7 +54,7 @@ export async function readHealthPatternSleepNights(
   };
 }
 
-/** Selection is the only path to public contributor IDs; local protected proof is separate. It runs the same cohort
+/** Selection is the only path to contributor IDs. It runs the same cohort
  * predicates and returns IDs only for already observed selected outcome days. */
 export async function readPatternSleepProjection(
   tx: SqlExecutor,
@@ -106,21 +98,8 @@ async function readSleepRows(
       ]),
     );
   const dateParameter = window.dataAvailableThrough ? '?4' : '?3';
-  const cutoff = window.dataAvailableThrough ? `AND ${ingestion} <= ?3` : '';
-  const parameters = [
-    paddedUpper,
-    paddedLower,
-    ...(window.dataAvailableThrough
-      ? [localQueryTimestampKey(window.dataAvailableThrough)]
-      : []),
-  ];
-  const intervalScope = `${start} < ?1 AND (${start} >= ?2 OR ${end} > ?2)
-        AND ${end} > ${start} AND ${sleepScope}`;
-  const asleep = `json_extract(r.payload_json, '$.value.kind') = 'text'
-        AND ${stage} IN ('1','3','4','5','asleepUnspecified','asleepCore','asleepDeep','asleepREM')`;
   const { rows } = await tx.execute(
     `SELECT e.onset_ms, e.onset_key, e.wake_ms, e.asleep_ms, e.member_count, e.deep_ms, e.rem_ms
-      ${patternMembershipSignal(tx) ? ', e.sensor AS scope_sensor' : ''}
       ${selectedOutcomeDates ? ', e.member_sensor, e.member_ids' : ''},
       ${sleepStageConflictProof({
         start,
@@ -129,7 +108,7 @@ async function readSleepRows(
         sleepScope,
         sleepSource,
         stage,
-        cutoff,
+        cutoff: window.dataAvailableThrough ? `AND ${ingestion} <= ?3` : '',
       })}
     FROM (WITH intervals AS MATERIALIZED (
       SELECT CAST(round((julianday(r.effective_at) - 2440587.5) * 86400000) AS INTEGER) AS start_ms,
@@ -139,7 +118,11 @@ async function readSleepRows(
           THEN ${sleepSource} END AS sensor, ${stageLabel} AS label
         ${selectedOutcomeDates ? ', r.id AS member_id' : ''}
       FROM health_observations r
-      WHERE ${intervalScope} AND ${asleep} ${cutoff}
+      WHERE ${start} < ?1 AND (${start} >= ?2 OR ${end} > ?2)
+        AND ${end} > ${start} AND ${sleepScope}
+        AND json_extract(r.payload_json, '$.value.kind') = 'text'
+        AND ${stage} IN ('1','3','4','5','asleepUnspecified','asleepCore','asleepDeep','asleepREM')
+        ${window.dataAvailableThrough ? `AND ${ingestion} <= ?3` : ''}
       LIMIT ${maximumIntervals + 1}
     ), admitted AS (
       SELECT * FROM intervals WHERE (SELECT count(*) FROM intervals) <= ${maximumIntervals}
@@ -176,68 +159,14 @@ async function readSleepRows(
           AND wake_ms < json_extract(coverage.value, '$[1]'))`
         : ''
     })) e`,
-    [...parameters, ...(selectedWindows ? [selectedWindows] : [])],
+    [
+      paddedUpper,
+      paddedLower,
+      ...(window.dataAvailableThrough
+        ? [localQueryTimestampKey(window.dataAvailableThrough)]
+        : []),
+      ...(selectedWindows ? [selectedWindows] : []),
+    ],
   );
-  if (patternMembershipSignal(tx)) {
-    // The asleep cohort establishes all shoulder and source consistency.
-    // Conflict-only rows depend on the actual same-sensor episode envelopes.
-    const episodes = rows.map(row => [
-      row.onset_ms,
-      row.wake_ms,
-      row.scope_sensor,
-    ]);
-    const valid = episodes.every(
-      ([onset, wake, sensor]) =>
-        typeof onset === 'number' &&
-        Number.isFinite(onset) &&
-        typeof wake === 'number' &&
-        Number.isFinite(wake) &&
-        typeof sensor === 'string',
-    );
-    const bindings = [...parameters, JSON.stringify(episodes)];
-    const membershipQuery = (
-      rowSource: string,
-      includeCurrent: boolean,
-    ) => `SELECT r.id, r.effective_at, r.recorded_at, r.ingested_at, r.payload_json
-      FROM ${rowSource} r
-      WHERE ${includeCurrent ? intervalScope : intervalScope.replace(currentEvidenceCondition('health_observation'), '1')} ${cutoff}
-        AND ((${asleep}) OR (
-          ${sleepConflictStage(stage)} AND EXISTS (
-            SELECT 1 FROM json_each(${dateParameter}) e
-            WHERE ${sleepSource} = json_extract(e.value, '$[2]')
-              AND round((julianday(r.effective_at) - 2440587.5) * 86400000) < json_extract(e.value, '$[1]')
-              AND round((julianday(${finish}) - 2440587.5) * 86400000) > json_extract(e.value, '$[0]')
-          ))) ORDER BY r.id`;
-    await capturePatternMembership(
-      tx,
-      'sleep',
-      [
-        paddedUpper,
-        paddedLower,
-        window.dataAvailableThrough ?? null,
-        selectedWindows ?? null,
-        // The witness must bind the original dynamic conflict envelopes.
-        JSON.stringify(episodes),
-      ],
-      (key, signal) =>
-        valid
-          ? readScopedObservationMembers(
-              tx,
-              membershipQuery('health_observations', true),
-              bindings,
-              signal,
-              key,
-            )
-          : Promise.resolve(undefined),
-      valid
-        ? scopedRowPredicate({
-            table: 'health_observations',
-            recordKind: 'health_observation',
-            parameters: bindings,
-            query: membershipQuery,
-          })
-        : undefined,
-    );
-  }
   return rows;
 }

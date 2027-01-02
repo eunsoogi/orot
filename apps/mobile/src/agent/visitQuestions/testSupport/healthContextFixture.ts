@@ -16,8 +16,6 @@ import { trackVisitQuestionRemovals } from '../../../storage/visitQuestionRemova
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { prepareVisitQuestionContext } from '../evidenceService';
 import { saveReviewedVisitQuestions } from '../persistence';
-import { ownedSqliteFixtureDatabase } from '../../../storage/testSupport/nativeTransactionOwnershipFixture';
-import { completeCanonicalLocalStorageSetup } from '../../../storage/canonicalLocalStorageSetup';
 import { localEvidenceFingerprint } from '../evidence';
 import { appointment, now } from './persistenceFixtures';
 import type { SaveReviewedVisitQuestionsInput } from '../persistence';
@@ -32,40 +30,13 @@ export const periodWindow = {
 export async function visitHealthFixture(
   topic: HealthContextTopic = 'measurements',
   path = ':memory:',
-  owned = false,
 ) {
   const opened = openSqliteTestDatabase(path);
-  const database = owned
-    ? ownedSqliteFixtureDatabase(opened.database)
-    : opened.database;
-  let current = true;
-  let untrack: (() => void) | undefined;
+  const database = opened.database;
+  await runMigrations(database);
+  await database.transaction(setupVisitQuestionPeriods);
+  const untrack = await trackVisitQuestionRemovals(database);
   const records = createRecordRepository(database);
-  try {
-    await runMigrations(database);
-    if (owned) {
-      await completeCanonicalLocalStorageSetup(
-        database,
-        records,
-        () => current,
-        () => current,
-        {
-          canDrain: () => false,
-          registerStop: callback => {
-            untrack = callback;
-          },
-        },
-      );
-    } else {
-      await database.transaction(setupVisitQuestionPeriods);
-      untrack = await trackVisitQuestionRemovals(database);
-    }
-  } catch (error) {
-    current = false;
-    untrack?.();
-    opened.close();
-    throw error;
-  }
   await records.put('appointment', appointment);
   const observation = healthObservation(
     'period-observation',
@@ -136,19 +107,19 @@ export async function visitHealthFixture(
         status: 'available',
         appointment,
       }),
-      searchMemory: async () => ({ status: 'available', hits: [], limit: 3 }),
     },
     rag: { index: jest.fn(), search: jest.fn(async () => []) },
     buildChunks,
     readHealthContext: read,
     resolveHealthContextWindow:
       createLocalEvidenceData(database).resolveHealthContextWindow,
-    currentTime: () => now,
   });
   if (prepared.status !== 'ready')
     throw new Error('Synthetic appointment was not prepared.');
-  const item = await prepared.reloadPersonalEvidence(original);
-  if (!item) throw new Error('Synthetic health period was not captured.');
+  const item = await prepared.loadCitedSource({
+    ...original,
+    content: alias.content,
+  });
   const question = {
     identity: { id: 'synthetic-health-question' },
     questionText:
@@ -185,7 +156,6 @@ export async function visitHealthFixture(
       now,
       repository: records,
       evidence: prepared.evidence,
-      revalidateEvidence: prepared.revalidateEvidence,
       ...overrides,
       questions,
     });
@@ -200,10 +170,8 @@ export async function visitHealthFixture(
     });
   return {
     ...opened,
-    database,
     close: () => {
-      current = false;
-      untrack?.();
+      untrack();
       opened.close();
     },
     records,

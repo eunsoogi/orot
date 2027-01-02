@@ -1,11 +1,5 @@
 import { answerRewritten, markCloses } from './rewrittenAnswer';
 import { reportSourceEdited } from './savedReportSourceEdits';
-import {
-  createConversationAncestryTraversal,
-  type ConversationSharedAncestry,
-  type ConversationAncestryParent,
-} from './conversationSharedAncestry';
-import type { BoundParentDigest } from './boundParentDigest';
 import { assertBatchedHistoryRecords } from './batchedHistoryRecords';
 import type { ReadOnlyPeriodValidation } from './readOnlyPeriodValidation';
 import {
@@ -28,7 +22,6 @@ import {
 } from './conversationArtifactCodec';
 import { assertConversationSourcesNotRemoved } from './conversationArtifactDependencies';
 import { assertConversationSummaryParent } from './conversationSummaryParent';
-import { validateDailyReportArtifact } from './dailyReportArtifactValidation';
 import { assertRetainedEvidenceCurrent } from './retainedEvidenceFreshness';
 import { assertTreatmentAttribution } from '../treatmentContext/attribution';
 import { assertConversationRequestSource } from './conversationRequestSources';
@@ -42,39 +35,16 @@ export async function assertConversationArtifactCurrent(
   tx: SqlExecutor,
   database: SqlDatabase,
   artifact: ConversationArtifact,
-  requireGeneration: boolean,
   validatePeriod?: ReadOnlyPeriodValidation,
   collectValidated?: (artifact: ConversationArtifact) => void,
   profileHistoryValidation = false,
   canBatchOrdinary?: () => boolean,
-  boundParentDigest?: BoundParentDigest,
-  boundParentDecode?: typeof decodeConversationArtifact,
-  sharedAncestry?: ConversationSharedAncestry,
 ) {
   const history = createManualHistoryRepository(database);
-  // New report-bound turns must still belong to the active revision at commit.
-  // A previously committed turn can be reopened using its original record lineage.
-  if (requireGeneration && artifact.dailyReport) {
-    const target = artifact.dailyReport;
-    const active = await validateDailyReportArtifact(
-      tx,
-      target.runId,
-      history,
-      true,
-    );
-    if (
-      active?.context.identity.key !== target.identity.key ||
-      active.revision !== target.revision
-    )
-      throw new RetainedSourceInvalidError(
-        'The selected report changed before saving.',
-      );
-  }
   // A typed report kept after a source edit stays readable as saved text, but
   // is closed here even when a later edit restores the original value. Its
   // descendants are closed through the parent query below.
   if (
-    !requireGeneration &&
     (artifact.possibilityOriginal || artifact.visitQuestions) &&
     (
       await tx.execute(
@@ -92,20 +62,17 @@ export async function assertConversationArtifactCurrent(
       .rows.length
   )
     throw new RetainedSourceInvalidError('The saved answer was rewritten.');
-  const ancestry = createConversationAncestryTraversal(
-    tx,
-    requireGeneration || collectValidated || canBatchOrdinary
-      ? undefined
-      : sharedAncestry,
-  );
+  const path = new Set<string>();
+  let visited = 0;
   const measureCost = profileHistoryValidation
     ? measureHistoryValidationCost
     : undefined;
-  const visit = async (
-    current: ConversationArtifact,
-    expectedParent?: ConversationAncestryParent,
-  ): Promise<void> => {
-    ancestry.enter(current.id);
+  const visit = async (current: ConversationArtifact): Promise<void> => {
+    if (path.has(current.id) || path.size >= 16 || ++visited > 128)
+      throw new RetainedSourceInvalidError(
+        'Conversation ancestry is cyclic or too large.',
+      );
+    path.add(current.id);
     const finishAuthority = profileHistoryValidation
       ? startHistoryValidationCost('artifact_source_authority')
       : undefined;
@@ -118,11 +85,11 @@ export async function assertConversationArtifactCurrent(
       throw error;
     }
     const batched =
-      !requireGeneration && ancestry.depth === 1 && canBatchOrdinary?.()
+      path.size === 1 && canBatchOrdinary?.()
         ? await assertBatchedHistoryRecords(tx, current, canBatchOrdinary)
         : false;
     if (batched) {
-      ancestry.leave(current.id, expectedParent);
+      path.delete(current.id);
       collectValidated?.(current);
       return;
     }
@@ -151,7 +118,6 @@ export async function assertConversationArtifactCurrent(
           throw error;
         }
       } else if (isGeneratedConversationSource(source)) {
-        if (ancestry.reuse(source)) continue;
         // Observe this original await without adding a promise or changing its owner.
         const finishRead = profileHistoryValidation
           ? startHistoryValidationCost('artifact_parent_row')
@@ -173,14 +139,11 @@ export async function assertConversationArtifactCurrent(
         }
         const row = result.rows[0];
         const raw = row?.result_json;
-        const decodeParent = boundParentDecode ?? decodeConversationArtifact;
         const parent = measureCost
-          ? measureCost('artifact_parent_decode', () => decodeParent(raw))
-          : decodeParent(raw);
-        const digest = (validated: ConversationArtifact) =>
-          boundParentDigest && typeof raw === 'string'
-            ? boundParentDigest(raw, validated, source.revision)
-            : fingerprint(validated);
+          ? measureCost('artifact_parent_decode', () =>
+              decodeConversationArtifact(raw),
+            )
+          : decodeConversationArtifact(raw);
         if (
           !parent ||
           parent.id !== row?.id ||
@@ -188,15 +151,16 @@ export async function assertConversationArtifactCurrent(
           parent.createdAt !== row.created_at ||
           parent.citations === undefined ||
           (measureCost
-            ? measureCost('artifact_parent_fingerprint', () => digest(parent))
-            : digest(parent)) !== source.revision
+            ? measureCost('artifact_parent_fingerprint', () =>
+                fingerprint(parent),
+              )
+            : fingerprint(parent)) !== source.revision
         )
           throw new RetainedSourceInvalidError(
             'The generated conversation changed or was removed.',
           );
-        await visit(parent, source);
+        await visit(parent);
       } else {
-        // Existing parents keep scoped deletion guards rather than a new turn's global lease.
         // Observe this original await without adding a promise or changing its owner.
         const finishRead = profileHistoryValidation
           ? startHistoryValidationCost('artifact_retained_source')
@@ -206,7 +170,7 @@ export async function assertConversationArtifactCurrent(
             tx,
             [source],
             history,
-            requireGeneration && ancestry.depth === 1,
+            false,
             undefined,
             validatePeriod,
           );
@@ -224,7 +188,7 @@ export async function assertConversationArtifactCurrent(
         current.treatmentContext,
         current.sources,
       );
-    ancestry.leave(current.id, expectedParent);
+    path.delete(current.id);
     collectValidated?.(current);
   };
   await visit(artifact);

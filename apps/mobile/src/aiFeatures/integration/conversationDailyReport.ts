@@ -48,7 +48,7 @@ export function createConversationDailyReport(input: {
           prior.runId !== regenerate.runId ||
           prior.revision !== regenerate.revision)
       )
-        return { status: 'failure', kind: 'stale_evidence' };
+        return { status: 'failure', kind: 'unavailable' };
       const expectedRunId =
         regenerate?.runId ??
         (prior.status === 'stale' ? prior.runId : undefined);
@@ -80,45 +80,54 @@ export function createConversationDailyReport(input: {
       if (signal.aborted) return { status: 'failure', kind: 'cancelled' };
       if (generated.status === 'failed')
         return dailyReportConversationFailure(generated.code);
-      // A committed operation is not by itself a current read or source
-      // admission. Temporary failure reuses the existing explicit retry
-      // path, never a false stale decision or a fabricated retained answer.
-      const unconfirmed = () =>
-        dailyReportConversationFailure('source_unconfirmed_after_dispatch');
-      const saved = await input.feature.lookup(identity, signal);
+      // The answer is the report as it was saved. A record that changed since
+      // it was read does not matter here.
+      const saved = await input.feature.lookup(
+        identity,
+        signal,
+        'overview-presentation',
+      );
       if (signal.aborted) return { status: 'failure', kind: 'cancelled' };
-      if (saved.status === 'error') return unconfirmed();
+      if (saved.status === 'error')
+        return { status: 'failure', kind: 'retrieval_failed' };
+      // Another report of the day replaced this one, or it was deleted.
       if (saved.status !== 'saved' || saved.runId !== generated.runId)
-        return { status: 'failure', kind: 'stale_evidence' };
+        return { status: 'failure', kind: 'unavailable' };
       const target = { identity, runId: saved.runId, revision: saved.revision };
-      // `saved` is the current source proof for this revision; reuse it as
-      // the resolver's opening proof instead of rereading every cited record.
       const resolved = await input.sources(
         identity,
         saved.runId,
         saved.revision,
         signal,
-        undefined,
+        'as-saved',
         saved,
       );
       if (signal.aborted) return { status: 'failure', kind: 'cancelled' };
-      if (resolved.status === 'unavailable') return unconfirmed();
       if (resolved.status !== 'current')
-        return { status: 'failure', kind: 'stale_evidence' };
+        return {
+          status: 'failure',
+          kind:
+            resolved.status === 'unavailable'
+              ? 'retrieval_failed'
+              : 'unavailable',
+        };
       const answer = conversationDailyReportText(saved);
-      // Display-only layout, computed once while the revision is verified.
+      // Display-only layout.
       const dailyReportSections = dailyReportSectionDisplay(saved);
-      // Capture cited source identities before retention; the exact report reference additionally
-      // guards the full input lineage on restore, including uncited records and calendar changes.
+      // Capture cited source identities before retention.
       if (observer?.onRetentionCandidate) {
-        // The initial resolver already proved this exact revision. A deferred
-        // local retry must reprove the same target, not run the model again.
+        // A deferred local retry saves the same report. One that was deleted or
+        // replaced meanwhile has nothing left to save.
         const prepare = async (
           captureSignal: AbortSignal,
           retry = false,
         ): Promise<ConversationRetentionCandidate> => {
           if (retry) {
-            const current = await input.feature.lookup(identity, captureSignal);
+            const current = await input.feature.lookup(
+              identity,
+              captureSignal,
+              'overview-presentation',
+            );
             if (captureSignal.aborted || current.status === 'error')
               throw new Error('The saved Daily report could not be read.');
             if (
@@ -127,13 +136,12 @@ export function createConversationDailyReport(input: {
               current.revision !== target.revision
             )
               throw new RetainedSourceInvalidError(
-                'The saved Daily report changed before saving.',
+                'The saved Daily report was replaced or deleted.',
               );
           }
-          const captured = await captureEvidenceSources(
+          const captured = captureEvidenceSources(
             resolved.sources,
             input.registry,
-            captureSignal,
           );
           if (captureSignal.aborted)
             throw new Error('Answer capture was cancelled.');

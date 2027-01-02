@@ -179,8 +179,6 @@ export async function mountVisitDeletionScope(
         ...outcome,
         visitQuestions: {
           ...visit,
-          validateSource: (reference: typeof saved.item) =>
-            saved.prepared.revalidateEvidence([reference]),
           review: {
             ...visit.review,
             items: visit.review.items.map(item => ({
@@ -210,7 +208,6 @@ export async function mountVisitDeletionScope(
     saved: readSaved.mock.calls.length,
     questionList: questionRows.list,
     questionRow: questionRows.get,
-    citationChecks: generated.sourceValid.mock.calls.length,
     appointment: readAppointment.mock.calls.length,
     appointmentList: appointments.list.mock.calls.length,
   });

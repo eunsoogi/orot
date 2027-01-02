@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../aiFeatures/integration/testSupport/sourcesOpen';
 import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
@@ -108,9 +109,9 @@ test('saves once in real SQLite and keeps the original words as unreviewed, unkn
     const hit = found.items.find(item => item.content.includes('수술'))!;
     expect(hit).toBeDefined();
     expect(JSON.stringify(found)).not.toContain(id);
-    expect(await registry.revalidateEvidence([hit], signal)).toBe(true);
+    expect(await sourcesOpen(registry, [hit], signal)).toBe(true);
     await records.manualHistory.delete(id);
-    expect(await registry.revalidateEvidence([hit], signal)).toBe(false);
+    expect(await sourcesOpen(registry, [hit], signal)).toBe(false);
     await expect(
       saveConversationHealthHistory(database, input, signal),
     ).rejects.toThrow('removed');

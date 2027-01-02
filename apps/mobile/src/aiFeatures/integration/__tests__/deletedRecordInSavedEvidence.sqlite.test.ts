@@ -144,7 +144,6 @@ test.each(
         inventory: kept,
         modelChunk: kept,
         searchCandidate: kept,
-        modelGuardPasses: kept,
       });
   }),
 );

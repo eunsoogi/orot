@@ -47,7 +47,6 @@ test.each(['rag', 'disease', 'visit'] as const)(
       f.read,
       f.registry,
       feature,
-      false,
       f.resolve,
     );
     expect(tool.parseInput({})).not.toHaveProperty('days');
@@ -68,7 +67,7 @@ test.each(['rag', 'disease', 'visit'] as const)(
 test('empty availability and missing capability never invent a recent period; restricted scopes never resolve', async () => {
   const f = fixture();
   const empty = jest.fn(async () => null);
-  const tool = createHealthContextTool(f.read, f.registry, 'rag', false, empty);
+  const tool = createHealthContextTool(f.read, f.registry, 'rag', empty);
   expect(await tool.search(f.request)).toMatchObject({ items: [] });
   expect(f.read).not.toHaveBeenCalled();
   await expect(

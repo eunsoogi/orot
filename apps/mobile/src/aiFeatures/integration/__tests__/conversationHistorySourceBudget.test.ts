@@ -28,11 +28,9 @@ test('preserves all dialogue and source lineage beyond former local quotas in SQ
       answer: `answer-${index} ${'답😀'.repeat(1100)}`,
       sources: refs.slice(index * 3, index * 3 + 3),
     }));
-    const revalidateSession = jest.fn(async (..._args: unknown[]) => true);
     const discovery = {
       readSession: async () => ({ items: turns, unavailableCount: 0 }),
       activeSessionVersion: async () => 0,
-      revalidateSession,
     };
     const registry = new LocalEvidenceReferenceRegistry();
     const result = await loadConversationHistory({
@@ -46,8 +44,6 @@ test('preserves all dialogue and source lineage beyond former local quotas in SQ
       registry,
       signal: new AbortController().signal,
     });
-    expect(revalidateSession).toHaveBeenCalledTimes(1);
-    expect(revalidateSession.mock.calls[0]?.[2]).toEqual([...turns].reverse());
     expect(result.priorTurns).toEqual(
       turns.map(({ question, answer }) => ({ question, answer })),
     );

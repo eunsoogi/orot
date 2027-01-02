@@ -5,10 +5,7 @@ import { healthObservation } from '../../../../../../packages/storage/__tests__/
 import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { healthPatternPlanFor } from '../healthPatternCatalog';
 import { eligibleHealthPatternPlans } from '../healthPatternEligibility';
-import {
-  confirmHealthPatternRecommendationGeneration,
-  readCommittedHealthPatternRecommendations,
-} from '../healthPatternSummary';
+import { readCommittedHealthPatternRecommendations } from '../healthPatternSummary';
 import {
   expectPointWeekparts,
   nonWeekpartPlans,
@@ -97,10 +94,6 @@ test('admits cold and warm exact aggregates share eligibility without detailed o
     expect(
       queries.find(sql => sql.includes('observations AS MATERIALIZED')),
     ).toContain('blood_pressure_diastolic');
-    expect(await confirmHealthPatternRecommendationGeneration(cold)).toBe(true);
-    expect(
-      await confirmHealthPatternRecommendationGeneration({ ...cold }),
-    ).toBe(false);
     await reader(window, ['measurements']);
     queries.length = 0;
     const result = await read();
@@ -122,9 +115,6 @@ test('admits cold and warm exact aggregates share eligibility without detailed o
     expect(await read()).toEqual({ status: 'cancelled' });
     owner = true;
     await records.put('health_observation', make(0, 9));
-    expect(await confirmHealthPatternRecommendationGeneration(cold)).toBe(
-      false,
-    );
     expect(nonWeekpartPlans(await read())).toHaveLength(4);
     for (let day = 1; day <= 8; day++) {
       const row = make(1, day);

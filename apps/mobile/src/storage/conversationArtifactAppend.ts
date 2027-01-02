@@ -1,29 +1,22 @@
-import { assertPossibilityPhotoAttestationCurrent } from './possibilityPhotoAttestationCurrent';
-import { reportCalendarTransaction } from './reportCalendarTransactionTiming';
-import type { SqlDatabase } from '@orot/storage';
+import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import { readConversationGeneration } from './conversationGeneration';
 import {
   decodeConversationArtifact,
   serializeConversationArtifact,
   type ConversationArtifact,
 } from './conversationArtifactCodec';
+import { closeSavedAnswer } from './closeForDeletedRecord';
+import { assertDialogueOfSession } from './conversationHistoricalDialogue';
 import { appendConversationSourceRows } from './conversationArtifactSourceRows';
 import { enqueueStatementMemory } from './userStatementMemoryJobs';
+import { assertTreatmentAttribution } from '../treatmentContext/attribution';
+import { assertVisitKept } from './keptVisit';
 import { appendTreatmentTaskCard } from './conversationTaskCards';
-import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
-import { assertHistoricalDialogueParentsCurrent } from './conversationHistoricalDialogue';
 import { assertConversationNotCancelled } from './conversationArtifactCancellation';
 import { commitConversationRequest } from './conversationRequestStorage';
 import { createSymptomSummaryStorage } from './symptomSummaryStorage';
 import { isGeneratedSummarySource } from '../conversationTools/conversationArtifactSources';
-import { withWritePeriodCalculations } from './writePeriodCalculationScope';
 import { beginConversationSave } from './conversationSaveDiagnostic';
-import { withWriteTypedFingerprints } from './writeTypedFingerprintScope';
-import { canProveFinalTypedEvidence } from './finalTypedConversationEvidence';
-import { createConversationArtifactFinalSeal } from './conversationArtifactFinalSeal';
-import { scopedConversationWriter } from './scopedConversationArtifactProof';
-import { admitConversationWriter } from './scopedCanonicalWriterIdentity';
-import { insertConversationArtifactRow } from './scopedCanonicalWriterStatements';
 import { NativeTransactionControlError } from './officialDatabaseFacade';
 
 /** A failed COMMIT may be retried only when its exact native owner proves
@@ -36,21 +29,21 @@ function isCommitBusy(error: unknown) {
   );
 }
 
-/** Keep validation, dependency indexes and completion in the same transaction.
+/** Keep the conversation's own removal checks, dependency indexes and completion
+ * in the same transaction. The answer states what its request read at the start,
+ * so records that changed or were deleted since then never refuse it. Questions
+ * for a visit that the person removed are the one exception.
  * The diagnostic brackets only the existing work and never admits or repairs it. */
 export function createConversationArtifactAppend(
   database: SqlDatabase,
   ensure: () => Promise<void>,
 ) {
-  const transaction = (work: Parameters<SqlDatabase['transaction']>[0]) =>
-    reportCalendarTransaction(database, 'report_calendar_conversation', work);
   async function attempt(
     serialize: () => string,
     signal: AbortSignal | undefined,
     expectedSessionVersion: number,
     canRetry: boolean,
     mediaCurrent?: () => boolean,
-    scoped?: ReturnType<typeof scopedConversationWriter>,
   ): Promise<void> {
     let reachedCommit = false;
     const diagnostic = beginConversationSave();
@@ -59,13 +52,12 @@ export function createConversationArtifactAppend(
       const serialized = serialize();
       const decoded = decodeConversationArtifact(serialized);
       if (!decoded) throw new Error('The conversation output cannot be saved.');
-      const scopedWriter = scoped?.checkDecoded(decoded, signal);
       // Install the parent lifecycle guards without materializing unrelated summary rows.
       if (decoded.sources.some(isGeneratedSummarySource))
         await createSymptomSummaryStorage(database).prepareRetentionGuards();
       assertConversationNotCancelled(signal);
       diagnostic?.advance('admission');
-      await transaction(async tx => {
+      await database.transaction(async tx => {
         diagnostic?.advance('authority');
         let callbackOutcome: 'completed' | 'failed' = 'completed';
         try {
@@ -89,53 +81,13 @@ export function createConversationArtifactAppend(
             )
               throw new Error('Conversation session was removed.');
           };
-          const assertLineage = () =>
-            withWritePeriodCalculations(
-              tx,
-              validate =>
-                withWriteTypedFingerprints(tx, () =>
-                  assertConversationArtifactCurrent(
-                    tx,
-                    database,
-                    decoded,
-                    true,
-                    (writer, source, required) =>
-                      required && scopedWriter?.owns(source)
-                        ? scopedWriter.validate(writer, source)
-                        : validate(writer, source, required),
-                  ),
-                ),
-              diagnostic?.beginPeriod,
-            );
           await assertAuthority();
           const checkMedia = () => {
             if (mediaCurrent && (!mediaCurrent() || signal?.aborted))
               throw new Error('Media turn retired.');
           };
-          const lateProof =
-            !!scopedWriter || canProveFinalTypedEvidence(tx, decoded);
-          const seal = createConversationArtifactFinalSeal({
-            tx,
-            decoded,
-            serialized,
-            expectedSessionVersion,
-            assertAuthority,
-            assertLineage,
-            scopedWriter,
-            checkMedia,
-            signal,
-            advance: () => diagnostic?.advance('lineage'),
-            markCommit: () => {
-              reachedCommit = true;
-            },
-          });
-          if (!lateProof) {
-            diagnostic?.advance('lineage');
-            await assertLineage();
-          }
           diagnostic?.advance('persist');
           assertConversationNotCancelled(signal);
-          await admitConversationWriter(tx, decoded, expectedSessionVersion);
           const existing = await tx.execute(
             'SELECT result_json FROM conversation_artifacts WHERE id = ?',
             [decoded.id],
@@ -143,12 +95,6 @@ export function createConversationArtifactAppend(
           if (existing.rows.length) {
             if (existing.rows[0]?.result_json !== serialized)
               throw new Error('A different output already owns this identity.');
-            if (decoded.historicalDialogueParents?.length)
-              await assertHistoricalDialogueParentsCurrent(
-                tx,
-                decoded.sessionId,
-                decoded.historicalDialogueParents,
-              );
             assertConversationNotCancelled(signal);
             await commitConversationRequest(
               tx,
@@ -156,45 +102,53 @@ export function createConversationArtifactAppend(
               expectedSessionVersion,
               'existing',
             );
-            if (mediaCurrent && !lateProof) {
+            if (mediaCurrent) {
               checkMedia();
               tx.commit();
             }
-            if (lateProof) {
-              // An identical legacy save may have no request writes. Promote
-              // its snapshot to a writer without firing any row triggers.
-              await tx.execute(
-                'UPDATE conversation_artifact_generation SET generation = generation WHERE 0',
-              );
-              await seal();
-            }
             return;
           }
-          await insertConversationArtifactRow(tx, decoded, serialized);
+          if (decoded.visitQuestions)
+            await assertVisitKept(tx, decoded.visitQuestions.appointmentId);
+          // Who made a diagnosis or a plan is a statement of the saved text, so
+          // it still has to match the record that it names.
+          if (decoded.treatmentContext)
+            await assertTreatmentAttribution(
+              tx,
+              createManualHistoryRepository(database),
+              decoded.treatmentContext,
+              decoded.sources,
+            );
+          await assertDialogueOfSession(
+            tx,
+            decoded.sessionId,
+            decoded.historicalDialogueParents,
+          );
+          await tx.execute(
+            'INSERT INTO conversation_artifacts (id, session_id, created_at, result_json) VALUES (?, ?, ?, ?)',
+            [decoded.id, decoded.sessionId, decoded.createdAt, serialized],
+          );
           if (decoded.treatmentContext)
             await appendTreatmentTaskCard(tx, decoded);
           await appendConversationSourceRows(tx, decoded, serialized);
-          // An earlier invalidation rolls back this write; a later one cascades the indexed edge.
-          if (decoded.historicalDialogueParents?.length)
-            await assertHistoricalDialogueParentsCurrent(
-              tx,
-              decoded.sessionId,
-              decoded.historicalDialogueParents,
-            );
-          // The late proof checks cancellation again before handing control to the driver.
           assertConversationNotCancelled(signal);
           await commitConversationRequest(tx, decoded, expectedSessionVersion);
+          await closeSavedAnswer(tx, decoded);
           await enqueueStatementMemory(tx, decoded);
-          if (lateProof) await seal();
-          else if (mediaCurrent) {
+          // The save's own writes must leave its conversation and request in place.
+          if (decoded.status === 'complete') {
+            await assertAuthority();
+            await commitConversationRequest(
+              tx,
+              decoded,
+              expectedSessionVersion,
+              'verify-completed',
+            );
+          }
+          assertConversationNotCancelled(signal);
+          if (mediaCurrent) {
             checkMedia();
             tx.commit();
-          } else if (decoded.possibilityPhotoSources) {
-            await assertPossibilityPhotoAttestationCurrent(
-              tx,
-              decoded.possibilityPhotoSources,
-            );
-            assertConversationNotCancelled(signal);
           }
         } catch (error) {
           callbackOutcome = 'failed';
@@ -215,15 +169,8 @@ export function createConversationArtifactAppend(
         !signal.aborted &&
         isCommitBusy(error)
       ) {
-        // Reprove the exact same request and all its sources after a rolled-back commit.
-        await attempt(
-          serialize,
-          signal,
-          expectedSessionVersion,
-          false,
-          undefined,
-          scoped,
-        );
+        // Write the exact same request once more after a rolled-back commit.
+        await attempt(serialize, signal, expectedSessionVersion, false);
         return;
       }
       throw error;
@@ -243,7 +190,6 @@ export function createConversationArtifactAppend(
       expectedSessionVersion,
       !mediaCurrent,
       mediaCurrent,
-      scopedConversationWriter(value, expectedSessionVersion),
     );
   };
 }

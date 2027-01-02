@@ -10,19 +10,17 @@ import {
   isVisitConversationEvidenceReference,
 } from './visitConversationArtifactSource';
 import { stableJson } from './evidenceUtils';
-import { RetainedSourceInvalidError } from './retainedSourceError';
+import type { RetainedMaterial } from './retainedMaterial';
 
-/** Capture candidate sources with the validator from the same generation and keep their durable identities. */
-export async function captureConversationVisitCandidates(input: {
+/** Keep the durable identities of candidate sources as the same generation read them. */
+export function captureConversationVisitCandidates(input: {
   readonly target: EvidenceItem;
   readonly candidates: readonly NextVisitQuestion<VisitQuestionEvidenceItem>[];
-  readonly validate: (
+  readonly retained: (
     reference: VisitQuestionEvidenceItem,
-    signal: AbortSignal,
-  ) => Promise<boolean>;
+  ) => RetainedMaterial | undefined;
   readonly register: AiFeatureServices['registerVisitQuestionSource'];
   readonly registry: LocalEvidenceReferenceRegistry;
-  readonly signal: AbortSignal;
 }) {
   const aliases = new Map<string, EvidenceItem>();
   for (const question of input.candidates)
@@ -32,29 +30,11 @@ export async function captureConversationVisitCandidates(input: {
     ]) {
       const key = stableJson(reference);
       if (!aliases.has(key)) {
-        if (
-          input.registry.resolve(reference) &&
-          !(await input.validate(reference, input.signal))
-        ) {
-          const result = await input.registry.readSource(
-            reference,
-            input.signal,
-          );
-          if (result.status === 'changed' || result.status === 'missing')
-            throw new RetainedSourceInvalidError(
-              'The original visit evidence changed before saving.',
-            );
-          throw new Error(
-            'The original visit evidence could not be validated.',
-          );
-        }
         aliases.set(
           key,
           input.registry.resolve(reference)
             ? reference
-            : input.register(reference, signal =>
-                input.validate(reference, signal),
-              ),
+            : input.register(reference, input.retained(reference)),
         );
       }
     }
@@ -67,10 +47,9 @@ export async function captureConversationVisitCandidates(input: {
       visitConversationAliases.push(alias);
     else regularAliases.push(alias);
   }
-  const captured = await captureConversationSources(
+  const captured = captureConversationSources(
     [input.target, ...regularAliases],
     input.registry,
-    input.signal,
   );
   const mapping = new Map<string, EvidenceReference>(captured.mapping);
   const sources: ConversationArtifactSource[] = [...captured.sources];
@@ -78,10 +57,9 @@ export async function captureConversationVisitCandidates(input: {
   for (const alias of visitConversationAliases) {
     const key = JSON.stringify(alias);
     if (mapping.has(key)) continue;
-    const retained = await captureVisitConversationEvidenceSource(
+    const retained = captureVisitConversationEvidenceSource(
       alias,
       input.registry,
-      input.signal,
     );
     mapping.set(key, retained.original);
     const sourceKey = stableJson(retained.source);

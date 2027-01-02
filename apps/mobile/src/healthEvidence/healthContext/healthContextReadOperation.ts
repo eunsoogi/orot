@@ -1,9 +1,3 @@
-import { retireScopedHealthReportReceipt } from './scopedHealthReportReceipt';
-import {
-  scopedHealthContextReader,
-  registerScopedHealthContextReaderAlias,
-  disposeScopedHealthContextReader,
-} from './scopedHealthContextReader';
 import {
   createHealthContextCalendarScope,
   type HealthContextCalendarScope,
@@ -49,7 +43,6 @@ export function registerHealthContextReadOwner(
     const calendar = sharedCalendar ?? createHealthContextCalendarScope();
     const scoped = readWithCache(cache, calendar);
     const clearDiagnostic = () => {
-      disposeScopedHealthContextReader(scoped);
       if (!sharedCache) endReportCalculationDiagnostic(cache);
       if (!sharedCalendar) calendar.dispose();
     };
@@ -113,48 +106,6 @@ export function registerHealthContextReadOwner(
             ),
         ),
     );
-    registerScopedHealthContextReaderAlias(read, run => {
-      const scopedMembers = scopedHealthContextReader(scoped, run);
-      if (!scopedMembers || disposed) return;
-      const scopedRead: HealthContextReader = async (...args) => {
-        const report = await guarded(
-          args[2],
-          () => reader(...args),
-          signal => scopedMembers(args[0], args[1], signal, args[3]),
-        );
-        if (disposed) retireScopedHealthReportReceipt(report);
-        return report;
-      };
-      registerHealthContextTopicReader(
-        scopedRead,
-        async (window, topics, signal, trace, moving) => {
-          const reports = await guarded(
-            signal,
-            () =>
-              readHealthContextTopics(
-                reader,
-                window,
-                topics,
-                signal,
-                trace,
-                moving,
-              ),
-            current =>
-              readHealthContextTopics(
-                scopedMembers,
-                window,
-                topics,
-                current,
-                trace,
-                moving,
-              ),
-          );
-          if (disposed) reports.forEach(retireScopedHealthReportReceipt);
-          return reports;
-        },
-      );
-      return scopedRead;
-    });
     return {
       read,
       dispose() {
@@ -175,57 +126,4 @@ export function beginHealthContextReadOperation(
   shared?: CommittedReportScope,
 ): Operation | undefined {
   return owners.get(reader)?.(signal, shared);
-}
-
-/** Capture-only issuance pins the factory registration, not a mutable reader lookup.
- * Re-registration revokes both unopened and already-open calculation leases. */
-export function capturedHealthContextReadOwner(reader: HealthContextReader) {
-  const owner = owners.get(reader);
-  if (!owner) return undefined;
-  return {
-    key: owner as object,
-    current: () => owners.get(reader) === owner,
-    open(signal: AbortSignal): Operation | undefined {
-      if (signal.aborted || owners.get(reader) !== owner) return undefined;
-      const operation = owner(signal);
-      let active = true;
-      const current = () => active && owners.get(reader) === owner;
-      const captured: HealthContextReader = (...args) =>
-        current() ? operation.read(...args) : reader(...args);
-      registerScopedHealthContextReaderAlias(captured, run => {
-        const scopedMembers = scopedHealthContextReader(operation.read, run);
-        if (!scopedMembers || !current()) return;
-        const scopedRead: HealthContextReader = async (...args) => {
-          const report = await (current()
-            ? scopedMembers(...args)
-            : reader(...args));
-          if (!current()) retireScopedHealthReportReceipt(report);
-          return report;
-        };
-        registerHealthContextTopicReader(
-          scopedRead,
-          async (window, topics, topicSignal, trace, moving) => {
-            const reports = await readHealthContextTopics(
-              current() ? scopedMembers : reader,
-              window,
-              topics,
-              topicSignal,
-              trace,
-              moving,
-            );
-            if (!current()) reports.forEach(retireScopedHealthReportReceipt);
-            return reports;
-          },
-        );
-        return scopedRead;
-      });
-      return {
-        read: captured,
-        dispose() {
-          active = false;
-          operation.dispose();
-        },
-      };
-    },
-  };
 }

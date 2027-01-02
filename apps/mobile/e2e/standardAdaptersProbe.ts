@@ -206,7 +206,6 @@ async function runHermesToolMessageGraphProbe() {
     initialEvidence: { items: [], coverage: [], conflicts: [] },
     tools: [tool],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   });
   if (
     result.status !== 'result' ||

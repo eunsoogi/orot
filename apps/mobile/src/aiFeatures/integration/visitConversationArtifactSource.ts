@@ -36,40 +36,18 @@ export function isVisitConversationEvidenceReference(
  * path; `captureEvidenceSources` keeps refusing `conversation_evidence` for
  * all non-Visit callers.
  */
-export async function captureVisitConversationEvidenceSource(
+export function captureVisitConversationEvidenceSource(
   ref: EvidenceReference,
   registry: LocalEvidenceReferenceRegistry,
-  signal: AbortSignal,
-): Promise<{
+): {
   readonly original: EvidenceReference;
   readonly source: VisitConversationArtifactSource;
-}> {
-  if (signal.aborted) throw new Error('Saving was cancelled.');
+} {
   const original = registry.resolve(ref);
   const parsed = original && parseConversationLocator(original.locator);
   if (!original || !parsed || original.sourceKind !== 'personal_record')
     throw new RetainedSourceInvalidError(
-      'The cited source changed before saving.',
-    );
-  const read = await registry.readSource(ref, signal);
-  if (signal.aborted) throw new Error('Saving was cancelled.');
-  if (read.status === 'missing' || read.status === 'changed')
-    throw new RetainedSourceInvalidError(
-      'The cited source changed before saving.',
-    );
-  if (read.status !== 'available')
-    throw new Error('The cited source changed before saving.');
-  if (
-    read.document.sourceKind !== 'conversation_evidence' ||
-    read.document.source.kind !== parsed.kind ||
-    read.document.source.id !== parsed.id ||
-    read.document.source.revision !== parsed.revision ||
-    read.document.source.occurredAt !== parsed.occurredAt ||
-    read.retainedSourceCurrent?.() === false ||
-    !(await registry.revalidateEvidence([ref], signal))
-  )
-    throw new RetainedSourceInvalidError(
-      'The cited source changed before saving.',
+      'The cited source cannot be retained.',
     );
   if (parsed.kind === 'meal_record') {
     if (

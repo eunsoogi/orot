@@ -20,13 +20,7 @@ export async function savedHealthSummaryCurrent(
 ) {
   try {
     await withWritePeriodCalculations(tx, async validate => {
-      await assertConversationArtifactCurrent(
-        tx,
-        database,
-        artifact,
-        false,
-        validate,
-      );
+      await assertConversationArtifactCurrent(tx, database, artifact, validate);
       await assertRetainedEvidenceCurrent(
         tx,
         original.sources,

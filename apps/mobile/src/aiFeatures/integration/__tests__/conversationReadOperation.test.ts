@@ -1,4 +1,3 @@
-import { fingerprint } from '../evidenceUtils';
 import {
   registerConversationReadOperation,
   withConversationReadOperation,
@@ -87,64 +86,42 @@ test.each([false, true])(
         JSON.stringify({ enabled, summaryReads: reads.length, aggregates }),
       );
       for (const cacheState of ['warm', 'cold-generation'] as const) {
-        for (const mode of ['capture', 'session'] as const) {
-          if (cacheState === 'cold-generation') {
-            // An unrelated future record changes the dataset generation, not any
-            // retained report's exact period or revision. Both sides start cold.
-            await f.repository.put('health_observation', {
-              ...f.inside,
-              id: `outside-${mode}`,
-              effectiveAt: '2027-01-01T00:00:00Z',
-              recordedAt: '2027-01-01T00:00:00Z',
-              ingestedAt: '2027-01-01T00:00:00Z',
-            });
-          }
-          aggregates = 0;
-          transactions = 0;
-          reads.length = 0;
-          if (mode === 'capture') {
-            const pending = await f.discovery.captureOwner!.prepare(
-              graph.items.map(row => ({
-                id: row!.id,
-                revision: fingerprint(row!),
-              })),
-              new AbortController().signal,
-            );
-            expect(await pending.finish()).toBe('current');
-          } else {
-            const page = await f.discovery.readSession({
-              sessionId: 'session',
-              ids,
-              signal: new AbortController().signal,
-            });
-            expect(page.items).toHaveLength(6);
-          }
-          expect(reads).toHaveLength(63);
-          const expected =
-            enabled && mode === 'session'
-              ? // Five warm committed base entries now seed storage and hydration alike.
-                [cacheState === 'warm' ? 2 : 12, 2]
-              : cacheState === 'warm'
-                ? enabled
-                  ? [26, 3]
-                  : [36, 8]
-                : mode === 'capture' && !enabled
-                  ? [46, 13]
-                  : [36, 8];
-          // Custom sources retain the original strict hydration path; capture is unchanged.
-          if (mode === 'session' && !enabled) expected[0]! -= 12;
-          expect([aggregates, transactions]).toEqual(expected);
-          console.info(
-            JSON.stringify({
-              enabled,
-              cacheState,
-              mode,
-              summaryReads: reads.length,
-              aggregates,
-              transactions,
-            }),
-          );
+        if (cacheState === 'cold-generation') {
+          // An unrelated future record changes the dataset generation, not any
+          // retained report's exact period or revision. Both sides start cold.
+          await f.repository.put('health_observation', {
+            ...f.inside,
+            id: 'outside-session',
+            effectiveAt: '2027-01-01T00:00:00Z',
+            recordedAt: '2027-01-01T00:00:00Z',
+            ingestedAt: '2027-01-01T00:00:00Z',
+          });
         }
+        aggregates = 0;
+        transactions = 0;
+        reads.length = 0;
+        const page = await f.discovery.readSession({
+          sessionId: 'session',
+          ids,
+          signal: new AbortController().signal,
+        });
+        expect(page.items).toHaveLength(6);
+        expect(reads).toHaveLength(63);
+        // Five warm committed base entries seed storage and hydration alike.
+        // Custom sources keep the strict hydration path.
+        const expected = enabled
+          ? [cacheState === 'warm' ? 2 : 12, 2]
+          : [24, 8];
+        expect([aggregates, transactions]).toEqual(expected);
+        console.info(
+          JSON.stringify({
+            enabled,
+            cacheState,
+            summaryReads: reads.length,
+            aggregates,
+            transactions,
+          }),
+        );
       }
     } finally {
       f.database.transaction = transaction;

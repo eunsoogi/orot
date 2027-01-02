@@ -5,7 +5,6 @@ type HistoryFailureCode =
   | 'history_page_unavailable'
   | 'history_turn_unavailable'
   | 'history_session_changed'
-  | 'history_sources_stale'
   | 'history_cancelled';
 
 /** Closed local failure categories preserve the failed boundary without source identifiers. */

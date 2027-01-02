@@ -1,3 +1,4 @@
+import { retainedDocument } from './retainedMaterial';
 import { conversationToolDescriptions } from '../../conversationTools/conversationToolDeclarations';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import {
@@ -157,21 +158,14 @@ export function createArtifactSourceTool(
         throw new Error('Artifact source exceeds the requested size.');
       const item = addProviderJsonEvidence(registry, {
         reference: original,
+        retained: retainedDocument(document),
         value,
         readSource,
         validate: async signal =>
           (await readSource(signal)).status === 'available',
       });
-      // Identifier scanning is asynchronous; verify both the source and parent after it finishes.
-      if (
-        !(await registry.revalidateEvidence([item], request.signal)) ||
-        !(await discovery.revalidatePage(
-          [{ id: lineage.parentId, revision: lineage.parentRevision }],
-          request.signal,
-        )) ||
-        request.signal.aborted
-      )
-        throw new Error('Artifact source changed or is unavailable.');
+      if (request.signal.aborted)
+        throw new Error('Artifact source is unavailable.');
       return {
         items: [item],
         conflicts: [],

@@ -1,23 +1,15 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/safeArea';
 import { submitOverviewPrompt as submit } from '../testSupport/submitOverviewPrompt';
-import { withUnownedBookmarkCatalogFixture } from '../../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { createRecordRepository } from '@orot/storage';
 import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
-import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../testSupport/featureServiceFixtures';
 import {
   conversationTemplateAdapters,
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
-import { createConversationVisitTurn } from '../conversationVisitTurn';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
-import { openSavedGeneratedReportReferences } from '../../../memory/openSavedGeneratedReportReferences';
 import { t } from '../../../i18n';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import {
@@ -25,6 +17,7 @@ import {
   installTypedVisitReviewedSave,
   saveTypedVisitReview,
 } from '../testSupport/typedVisitReviewedSave';
+import { roundTripVisitTurn } from '../testSupport/roundTripVisitTurn';
 
 jest.mock('../../../memory/openSavedGeneratedReportReferences');
 jest.mock('../visitQuestionsRouteOperations', () =>
@@ -63,66 +56,23 @@ test.each(
       return { status: 'answer', answer: ordinaryAnswer, citations: [] };
     };
     const consent = { authorize: jest.fn(async () => 'authorized' as const) };
-    const feature = await createMountedShortcutRoundTrip(async database => {
-      const repository = createRecordRepository(database);
-      if (!(await repository.get('appointment', appointment.id)))
-        await repository.put('appointment', {
-          ...appointment,
-          effectiveAt: '2035-11-01T00:00:00Z',
-        });
-      const selectedRecord = (await repository.get(
-        'appointment',
-        appointment.id,
-      ))!;
-      installTypedVisitReviewedSave(repository, selectedRecord);
-      const data = localData([]).data;
-      const dependencies = {
-        ragRunner,
-        externalQueryConsent: { authorize: async () => 'denied' as const },
-        loadLocalData: async () => ({
-          ...data,
-          openConversationArtifactStorage: async () =>
-            createConversationArtifactStorage(database),
-          repository: {
-            ...data.repository,
-            readRecord: repository.get.bind(repository),
-          },
-        }),
-      };
-      const services = createAiFeatureServices(consent, dependencies);
-      const prepareVisitQuestionTurn = createConversationVisitTurn({
-        loadLocalData: dependencies.loadLocalData,
-        registry: new LocalEvidenceReferenceRegistry(),
-        loadSaved: async () => ({
-          status: 'ready',
-          appointmentId: appointment.id,
-          questions: [],
-          caveats: [],
-          restorationNotice: '',
-        }),
-        registerSource: services.registerVisitQuestionSource,
-      });
-      jest
-        .mocked(defaultVisitQuestionRouteOperations.loadAppointment)
-        .mockResolvedValue(selectedRecord);
-      jest
-        .mocked(openSavedGeneratedReportReferences)
-        .mockResolvedValue(
-          withUnownedBookmarkCatalogFixture(
-            createConversationArtifactStorage(database),
-          ),
-        );
-      return {
-        services: { ...services, prepareVisitQuestionTurn },
-        dependencies,
+    const feature = await createMountedShortcutRoundTrip(database =>
+      roundTripVisitTurn(
+        database,
         consent,
-      };
-    });
+        {
+          ragRunner,
+          externalQueryConsent: { authorize: async () => 'denied' as const },
+        },
+        installTypedVisitReviewedSave,
+      ),
+    );
     jest
       .mocked(defaultVisitQuestionRouteOperations.generate)
       .mockImplementation(async input => {
         await input.beforeResearch?.();
         return {
+          retainedSource: () => undefined,
           status: 'ready',
           questions: [
             {
@@ -135,7 +85,6 @@ test.each(
             },
           ],
           caveats: [],
-          validateSource: async () => true,
         };
       });
     jest.mocked(conversationExecutionNative).mockReturnValue({

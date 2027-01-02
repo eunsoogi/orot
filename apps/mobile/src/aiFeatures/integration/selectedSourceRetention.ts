@@ -12,7 +12,6 @@ export function selectedSourceRetention(
   input: Parameters<SelectedRecordingRunner>[0],
   selected: ReturnType<typeof requireSelectedAi>,
   registry: LocalEvidenceReferenceRegistry,
-  protectedCurrent: () => Promise<boolean>,
 ): {
   readonly retention: ConversationRetentionBridge;
   readonly getArchived: () => CommittedConversationCitations | undefined;
@@ -29,7 +28,6 @@ export function selectedSourceRetention(
         question,
         ...model,
         signal,
-        protectedCurrent,
       }),
       getArchived: () => undefined,
     };
@@ -43,7 +41,7 @@ export function selectedSourceRetention(
       onRetentionCandidate:
         observer.onRetentionCandidate &&
         (async (candidate, saveSignal) => {
-          if (saveSignal.aborted || !(await protectedCurrent()))
+          if (saveSignal.aborted)
             throw new Error('Selected recording expired before retention.');
           const committed =
             observer.selectedMaterial || observer.selectedHealthRecords

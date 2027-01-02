@@ -194,18 +194,17 @@ export function createConversationColdRequest(
           messages: withoutColdRecovery(latest, bubble.id, result.outcome),
         });
       }
-    } catch {
+    } catch (error) {
       if (current()) {
         const eligible = await cold
           .inspect(identity, controller.signal)
           .catch(() => undefined);
-        const changed = await cold.sourcesChanged(identity).catch(() => false);
+        const kind = await cold
+          .failure(identity, error)
+          .catch(() => 'unavailable' as const);
         if (current())
           input.update(id, {
-            ...generationError(
-              changed ? 'stale_evidence' : 'unavailable',
-              request,
-            ),
+            ...generationError(kind, request),
             ...(!eligible
               ? {
                   messages: withoutColdRecovery(input.find(id), bubble.id),

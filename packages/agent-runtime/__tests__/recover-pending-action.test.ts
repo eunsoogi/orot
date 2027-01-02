@@ -56,7 +56,6 @@ function fixture() {
       },
     ],
     operationJournal: { loadPrepared },
-    revalidateEvidence: jest.fn(async () => true),
   } as unknown as MultiAgentWorkflowOptions<unknown>;
   const state = {
     ...initialState(options),
@@ -83,7 +82,7 @@ test('reconstructs an exact committed pending result without executing', async (
   expect(f.execute).not.toHaveBeenCalled();
 });
 
-test.each(['owner', 'ordinal', 'denied', 'missing', 'deleted', 'aborted'] as const)(
+test.each(['owner', 'ordinal', 'denied', 'missing', 'aborted'] as const)(
   'never dispatches when pending reconciliation is unavailable: %s',
   async (mode) => {
     const f = fixture();
@@ -92,7 +91,6 @@ test.each(['owner', 'ordinal', 'denied', 'missing', 'deleted', 'aborted'] as con
     if (mode === 'ordinal') f.state.pendingOperation.operationKey = 'tool-2';
     if (mode === 'denied') f.authorize.mockResolvedValue(false);
     if (mode === 'missing') f.recover.mockResolvedValue(undefined as never);
-    if (mode === 'deleted') (f.options.revalidateEvidence as jest.Mock).mockResolvedValue(false);
     if (mode === 'aborted') controller.abort();
     expect(await recoverPendingAction(f.state, f.options, controller.signal)).toBeUndefined();
     expect(f.execute).not.toHaveBeenCalled();

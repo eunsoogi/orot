@@ -8,7 +8,7 @@ import type { AppleFoundationModelsNativeBridge } from '../../provider-apple/src
 import { DEFAULT_MULTI_AGENT_BUDGET, runMultiAgentWorkflow, type EvidenceSearchTool } from '../src';
 import { coverage, item, output, task, toolId } from './auditedLocalStagedCompletionInputs';
 
-test.each(['current', 'stale', 'deadline', 'selective', 'unreadable'] as const)(
+test.each(['current', 'deadline', 'selective', 'unreadable'] as const)(
   'the bounded native writer follows the exact last checked drain (%s)',
   async (mode) => {
     const calls: LanguageModelRequest[] = [];
@@ -16,7 +16,6 @@ test.each(['current', 'stale', 'deadline', 'selective', 'unreadable'] as const)(
     const leases = new Map<string, string>();
     let reads = 0;
     let scouts = 0;
-    let current = true;
     const selective = mode === 'selective';
     let enterDrain!: () => void;
     let releaseDrain!: () => void;
@@ -74,7 +73,6 @@ test.each(['current', 'stale', 'deadline', 'selective', 'unreadable'] as const)(
           enterDrain();
           await released;
           if (mode === 'deadline') return 'deadline';
-          if (mode === 'stale') current = false;
         }
         return 'drained';
       },
@@ -137,7 +135,6 @@ test.each(['current', 'stale', 'deadline', 'selective', 'unreadable'] as const)(
       tools: [tool],
       consent: { authorize: async () => 'renewal_required' },
       initialEvidence: { items: [], coverage: [], conflicts: [] },
-      revalidateEvidence: async () => current,
       execution: {
         operationRunId: 'synthetic-progress',
         providerId: provider.id,
@@ -182,13 +179,7 @@ test.each(['current', 'stale', 'deadline', 'selective', 'unreadable'] as const)(
       'drain:read-2',
       ...(mode === 'current' || selective ? ['writer'] : []),
     ]);
-    expect(result.status).toBe(
-      mode === 'current' || selective
-        ? 'result'
-        : mode === 'stale'
-          ? 'stale_evidence'
-          : 'unavailable',
-    );
+    expect(result.status).toBe(mode === 'current' || selective ? 'result' : 'unavailable');
     if (mode === 'current' || selective) expect(result.checkpoint.modelCalls).toBe(5);
     expect(leases.size).toBe(0);
   },

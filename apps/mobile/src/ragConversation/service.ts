@@ -21,7 +21,6 @@ import type { ConversationGraphInvocation } from './conversationWorkflowContinua
 import { providerDiagnostic } from '../providers/diagnostics';
 import { conversationWorkflowOutcome } from './conversationWorkflowOutcome';
 import { conversationReplyRules } from './conversationReplyRules';
-import { revalidateWithLocalDeletionGuard } from '../aiFeatures/integration/deletionAwareEvidence';
 import { liveTurnContext } from './conversationWorkflowContext';
 import type { RagConversationOutcome } from './outcome';
 import { bufferPossibilityStream } from './possibilityStreamBoundary';
@@ -149,13 +148,6 @@ export async function runRagConversationTurn(
           options.proveCanonicalHealthPromptEvidence,
         ),
         initialEvidence,
-        revalidateEvidence: (references, signal) =>
-          revalidateWithLocalDeletionGuard(
-            references,
-            signal,
-            options.workflow.revalidateEvidence,
-            options.resolveLocalEvidenceIdentity,
-          ),
       },
       bufferPossibilityStream(options.entryIntent, invocation),
       options.continuation,

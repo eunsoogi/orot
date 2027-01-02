@@ -6,11 +6,14 @@ import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import { pressAlertButton } from '../../../test-support/pressAlertButton';
 import { captureConversationToolSources } from '../../aiFeatures/integration/captureConversationToolSources';
-import type { SaveCall } from '../../aiFeatures/integration/testSupport/rememberingModel';
-import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
+import {
+  modelReply,
+  type SaveCall,
+} from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { t } from '../../i18n';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
+import { approvedStatementSaves as saves } from '../testSupport/approvedStatementSaves';
 import { conversationInApp } from '../testSupport/conversationInApp';
 import { getRagConversationCopy } from '../copy';
 import { departingApp } from '../testSupport/departingApp';
@@ -24,25 +27,6 @@ import { submitPossibilityFixture as submit } from '../testSupport/semanticPossi
 
 type Change = 'leave' | 'lock' | 'stop' | 'expire';
 
-const project = '저는 라일락 프로젝트의 표지를 수채화로 만들어요.';
-const saves = {
-  current: {
-    words: `${project} 이 내용을 기억해 줘.`,
-    call: { name: ids.currentStatement, arguments: { statement: project } },
-  },
-  prior: {
-    before: [project],
-    words: '아까 한 이야기를 남겨 둘 수 있을까요?',
-    call: { name: ids.priorStatement, arguments: { userMessage: project } },
-  },
-  history: {
-    words: '작년에 수술을 받은 것 같아요.',
-    call: {
-      name: ids.statedMemory,
-      arguments: { userMessage: '작년에 수술을 받은 것 같아요.' },
-    },
-  },
-} as const;
 const models = [APPLE_PROVIDER_ID, 'anthropic-api'] as const;
 
 async function runMountedStatementSave(
@@ -204,7 +188,11 @@ describe('approved statement and past health history saves across departure, loc
       expect(r.whileAwayMessages.slice(0, r.messagesBefore.length)).toEqual(
         r.messagesBefore,
       );
-      expect(r.last?.content).toBe(saved());
+      // After a return the turn goes on, and a history save is then told in the
+      // model's own answer, as without a departure.
+      if (save === 'history' && (change === 'leave' || change === 'lock'))
+        expect(r.last?.content).toContain(modelReply);
+      else expect(r.last?.content).toBe(saved());
       expect(r.last?.incomplete).toBeFalsy();
       expect(r.error).toBe('');
     },

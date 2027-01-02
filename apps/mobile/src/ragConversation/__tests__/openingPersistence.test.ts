@@ -156,8 +156,7 @@ test('rejects malformed persisted opening metadata while old artifacts remain co
   }
 });
 
-// Deletion while research continues must revoke both visible and deferred metadata.
-test('health deletion blocks late opening callbacks and clears retained metadata', async () => {
+test('a health deletion leaves the running answer and its opening as they are', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -175,10 +174,6 @@ test('health deletion blocks late opening callbacks and clears retained metadata
         'healthkit',
         new Set(['synthetic-deleted-record']),
       );
-      observer!.onTaskStreamEvent!({ ...event, callId: 'late' });
-      expect(
-        store.getSnapshot().sessions[0]?.pendingMessage?.initialResponse,
-      ).toBeUndefined();
       await observer!.onRetentionCandidate!(
         {
           question: 'question',
@@ -197,11 +192,16 @@ test('health deletion blocks late opening callbacks and clears retained metadata
         healthSources: [],
       };
     });
-    expect((await storage.read('id-2'))?.initialResponse).toBeUndefined();
-    expect((await storage.read('id-2'))?.answer).toBe('independent answer');
+    expect(await storage.read('id-2')).toMatchObject({
+      answer: 'independent answer',
+      initialResponse: opening,
+    });
     expect(
-      store.getSnapshot().sessions[0]?.messages.at(-1)?.initialResponse,
-    ).toBeUndefined();
+      store
+        .getSnapshot()
+        .sessions[0]?.messages.find(message => message.initialResponse)
+        ?.initialResponse,
+    ).toEqual(opening);
     store.dispose();
   } finally {
     f.close();

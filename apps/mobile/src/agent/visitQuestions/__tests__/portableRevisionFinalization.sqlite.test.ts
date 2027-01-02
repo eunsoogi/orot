@@ -17,7 +17,6 @@ test.each([
   'ready',
   'bad-decision',
   'cancel',
-  'stale',
   'next-lookup',
   'next-lookup-fits',
   'known-small-context',
@@ -25,13 +24,10 @@ test.each([
   'repeated-malformed',
   'correction-fits-with-prior-answer',
   'correction-over-budget',
-  'correction-stale',
   'unoffered-final-tool',
 ] as const)('Visit exercises exact portable phases: %s', async mode => {
   const f = await visitHealthFixture();
   const controller = new AbortController();
-  let retired = false,
-    postAnswerChecks = 0;
   const events: { status: string }[] = [];
   try {
     const requests: LanguageModelRequest[] = [];
@@ -79,7 +75,6 @@ test.each([
               ),
             ).toBe(true);
             if (mode === 'cancel') controller.abort();
-            if (mode === 'stale') retired = true;
             if (mode === 'bad-decision')
               return complete({
                 decision: 'ready_to_finalize',
@@ -160,18 +155,7 @@ test.each([
       'on-device',
     );
     const result = await runVisitQuestionWorkflow({
-      prepared: {
-        ...f.prepared,
-        revalidateEvidence: async (...args) => {
-          if (
-            mode === 'correction-stale' &&
-            requests.length === 3 &&
-            ++postAnswerChecks > 1
-          )
-            return false;
-          return !retired && (await f.prepared.revalidateEvidence(...args));
-        },
-      },
+      prepared: f.prepared,
       selection: selected.selection,
       signal: controller.signal,
       providerOptions: [
@@ -206,17 +190,9 @@ test.each([
       expect(requests).toHaveLength(2);
       expect(result.status).toBe('budget_exceeded');
       expect(events.filter(e => e.status === 'completed')).toHaveLength(2);
-    } else if (
-      mode === 'correction-over-budget' ||
-      mode === 'correction-stale'
-    ) {
+    } else if (mode === 'correction-over-budget') {
       expect(requests).toHaveLength(3);
-      expect(result.status).toBe(
-        mode === 'correction-over-budget'
-          ? 'budget_exceeded'
-          : 'refresh_required',
-      );
-      if (mode === 'correction-stale') expect(postAnswerChecks).toBe(2);
+      expect(result.status).toBe('budget_exceeded');
     } else if (
       mode === 'unoffered-final-tool' ||
       mode === 'repeated-malformed'
@@ -233,11 +209,7 @@ test.each([
     } else {
       expect(requests).toHaveLength(2);
       expect(result.status).toBe(
-        mode === 'cancel'
-          ? 'cancelled'
-          : mode === 'stale'
-            ? 'refresh_required'
-            : 'rejected_output',
+        mode === 'cancel' ? 'cancelled' : 'rejected_output',
       );
     }
   } finally {

@@ -52,7 +52,7 @@ it('still rejects a removed imported observation', async () => {
 });
 
 it.each(['unchanged', 'deleted', 'changed'])(
-  'checks HealthKit evidence at save: %s',
+  'saves a question on a HealthKit record that is %s since the analysis',
   async state => {
     const store = makeStore({
       appointment: [appointment],
@@ -81,18 +81,8 @@ it.each(['unchanged', 'deleted', 'changed'])(
         memoryStatus: 'not_searched',
       },
     });
-    if (state === 'unchanged') {
-      await saving;
-      expect(store.list('visit_question')).toHaveLength(1);
-    } else {
-      expect((await saving).refused).toEqual([
-        {
-          id: candidate.identity!.id,
-          reason: state === 'deleted' ? 'source_deleted' : 'evidence_changed',
-        },
-      ]);
-      expect(store.list('visit_question')).toHaveLength(0);
-    }
+    expect((await saving).refused).toEqual([]);
+    expect(store.list('visit_question')).toHaveLength(1);
   },
 );
 

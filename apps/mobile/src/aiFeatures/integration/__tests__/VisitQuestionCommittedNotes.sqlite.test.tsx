@@ -78,7 +78,6 @@ describe.each(['Conversation', 'Overview'] as const)('%s', place => {
         appointmentId: appointment.id,
         ownerKey: 'committed-notes-owner',
         loadSaved,
-        registry,
         signal: new AbortController().signal,
         candidates: [],
         loadAppointment: async () =>

@@ -33,7 +33,9 @@ test.each(['abort', 'generation'] as const)(
             },
           });
         });
-      await expect(scope.readMany(['turn-0'])).rejects.toThrow();
+      if (mode === 'abort')
+        await expect(scope.readMany(['turn-0'])).rejects.toThrow();
+      else expect(await scope.readMany(['turn-0'])).toEqual([null]);
       expect(injected).toBe(true);
       expect(
         (

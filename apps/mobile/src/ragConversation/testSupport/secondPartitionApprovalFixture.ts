@@ -3,6 +3,7 @@ import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
+import { installFirstWriteSchema } from '../../storage/firstWriteSchema';
 import { createConversationWorkflowContinuationStore } from '../../storage/conversationWorkflowContinuationStore';
 const { partitionFixture } = jest.requireActual<{
   partitionFixture(): {
@@ -21,6 +22,8 @@ export async function secondPartitionApprovalFixture() {
 
   const requests = createConversationArtifactStorage(connection.database);
   await requests.createSession('session', await requests.currentGeneration());
+  // What the app installs at every start.
+  await connection.database.transaction(installFirstWriteSchema);
   const f = partitionFixture();
   await connection.database.execute(
     "INSERT INTO source_records (id, ingested_at, payload_json) VALUES ('source-0', '2026-11-14T00:00:00Z', '{}')",
@@ -38,12 +41,6 @@ export async function secondPartitionApprovalFixture() {
     ...f.options,
     execution: { ...f.options.execution, remoteProcessing: true },
     consent,
-    revalidateEvidence: async () =>
-      (
-        await connection.database.execute(
-          "SELECT id FROM source_records WHERE id = 'source-0'",
-        )
-      ).rows.length === 1,
   };
   await requests.startRequest({
     id: 'request',

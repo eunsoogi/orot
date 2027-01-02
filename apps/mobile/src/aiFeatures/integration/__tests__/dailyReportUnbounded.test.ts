@@ -64,7 +64,6 @@ test('rejects a request above the selected context budget without asking consent
   if (selected.status !== 'ready') throw new Error('fixture');
   const authorize = jest.fn(async () => 'authorized' as const);
   const generate = jest.spyOn(provider, 'generate');
-  const revalidate = jest.fn(async () => true);
   const input = {
     selected: {
       ...selected,
@@ -73,16 +72,14 @@ test('rejects a request above the selected context budget without asking consent
     consent: dailyTestConsent(authorize),
     facts: [{ text: 'x'.repeat(80_000), role: 'evidence' as const }],
     signal: new AbortController().signal,
-    revalidate,
   };
   expect(await runDailyGraphFixture(input)).toMatchObject({
     status: 'budget_exceeded',
   });
   expect(authorize).not.toHaveBeenCalled();
   expect(generate).not.toHaveBeenCalled();
-  expect(revalidate).toHaveBeenCalled();
 
-  // The in-budget route still authorizes its exact payload and rechecks source revisions.
+  // The in-budget route still authorizes its exact payload.
   const admitted = {
     ...input,
     facts: [{ text: 'Synthetic admitted fact', role: 'evidence' as const }],
@@ -93,12 +90,6 @@ test('rejects a request above the selected context budget without asking consent
   expect(JSON.stringify(authorize.mock.calls[0])).toContain(
     'Synthetic admitted fact',
   );
-  expect(revalidate).toHaveBeenCalled();
-  revalidate.mockResolvedValue(false);
-  expect(await runDailyGraphFixture(admitted)).toMatchObject({
-    status: 'stale_evidence',
-  });
-  expect(generate).toHaveBeenCalledTimes(1);
 });
 
 test('default service keeps slow provider selection alive without a preparation deadline', async () => {

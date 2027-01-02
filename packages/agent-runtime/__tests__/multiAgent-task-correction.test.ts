@@ -44,7 +44,7 @@ test.each(['text', 'structured', 'structured without example'] as const)(
     expect(JSON.stringify(tuple)).not.toContain('Synthetic current context');
     expect(JSON.stringify(tuple)).not.toContain(rejected);
     const resumed = await runMultiAgentWorkflow(options, { config });
-    expect(resumed.status).toBe('stale_evidence');
+    expect(resumed.status).toBe('unavailable');
     expect(generate).toHaveBeenCalledTimes(2);
   },
 );
@@ -97,7 +97,7 @@ test.each(['deadline', 'caller'] as const)(
     expect(correctionSignal?.aborted).toBe(true);
     expect(result.checkpoint.terminal).toBe(true);
     const resumed = await runMultiAgentWorkflow(runOptions, { config, resumeFrom: saved });
-    expect(resumed.status).toBe('stale_evidence');
+    expect(resumed.status).toBe('unavailable');
     finish(response('valid'));
     await pending;
     expect(result.status).toBe(mode === 'deadline' ? 'budget_exceeded' : 'cancelled');
@@ -105,32 +105,21 @@ test.each(['deadline', 'caller'] as const)(
   },
 );
 
-test.each(['stale_evidence', 'consent_required'] as const)(
-  'stops the sole correction before dispatch when evidence or approval changed (%s)',
-  async (outcome) => {
-    const generate = jest.fn(async () => response('invalid'));
-    const options = fixture(generate, outcome === 'consent_required');
-    let fresh = true;
-    let consentCalls = 0;
-    const result = await runMultiAgentWorkflow({
-      ...options,
-      execution: { ...options.execution, remoteProcessing: true },
-      consent: {
-        authorize: async () => {
-          if (++consentCalls === 2) {
-            if (outcome === 'consent_required') return 'denied';
-            fresh = false;
-          }
-          return 'authorized';
-        },
-      },
-      revalidateEvidence: async () => fresh,
-    });
-    expect(result.status).toBe(outcome);
-    expect(consentCalls).toBe(2);
-    expect(generate).toHaveBeenCalledTimes(1);
-  },
-);
+test('stops the sole correction before dispatch when approval was withdrawn', async () => {
+  const generate = jest.fn(async () => response('invalid'));
+  const options = fixture(generate, true);
+  let consentCalls = 0;
+  const result = await runMultiAgentWorkflow({
+    ...options,
+    execution: { ...options.execution, remoteProcessing: true },
+    consent: {
+      authorize: async () => (++consentCalls === 2 ? 'denied' : 'authorized'),
+    },
+  });
+  expect(result.status).toBe('consent_required');
+  expect(consentCalls).toBe(2);
+  expect(generate).toHaveBeenCalledTimes(1);
+});
 
 test('a correction-guidance exception stays terminal rather than accepting or regenerating invalid output', async () => {
   const generate = jest.fn(async () => response('invalid'));

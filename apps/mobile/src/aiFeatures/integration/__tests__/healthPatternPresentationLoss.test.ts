@@ -14,7 +14,6 @@ import {
 } from '../../../providers/selection/chatGPTServices';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { notifyLocalDataCleared } from '../../../storage/localDataClearEvents';
-import { settingsConsentAuthority } from '../../../storage/settingsConsentAuthority';
 import { apiCredentialMutation } from '../../../voiceSettings/voiceConsentIdentity';
 import { subscribeHealthPatternPresentationLoss } from '../healthPatternPresentationLoss';
 
@@ -30,7 +29,6 @@ const changes: ReadonlyArray<readonly [string, () => unknown]> = [
   ['account mutation', () => chatGPTCredentialMutation.begin()()],
   ['selection', () => providerSelectionStore.clear()],
   ['voice credential', () => apiCredentialMutation.begin()()],
-  ['consent', () => settingsConsentAuthority('conversation').revoke()],
   ['data clear', notifyLocalDataCleared],
   ...apiKeyProviders.map(
     descriptor =>

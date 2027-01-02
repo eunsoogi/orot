@@ -5,6 +5,7 @@ import type { RecordRepository } from '@orot/storage';
 import type { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
+import type { ConsultedWireMode } from './consultedWireStages';
 
 export const calfNote = '평소보다 길게 걸은 뒤 종아리가 잠깐 불편했어요';
 export const reportedAdvice =
@@ -97,34 +98,6 @@ export const unsupportedSparseAnswer = {
   unknowns: '다른 단서는 없어요.',
   nextSteps: '심리적 불편감을 진료에서 확인해 보세요.',
 };
-
-export const consultedWirePhases = {
-  result: ['read', 'write'],
-  'stock-sparse-reported-advice': ['read', 'write'],
-  'stock-rich': ['read', 'write'],
-  'stock-unbound-facts': ['read', 'write', 'repair'],
-  'stock-unsupported-focus': ['read', 'write', 'repair'],
-  'legacy-result': ['scout', 'callback', 'read', 'retire', 'write'],
-  'stock-no-observations': ['read', 'scout'],
-  'stock-final-refusal': ['read', 'write'],
-  'stock-native-assets-lost': ['read', 'write'],
-  'stock-native-assets-retired': ['read', 'write'],
-  'stock-native-overflow': ['read', 'write'],
-  'stock-retired-before-read': [],
-  'stock-retired-after-read': ['read'],
-  'stock-retired-during-write': ['read', 'write'],
-  'unsolicited-period': ['scout', 'callback', 'cancel'],
-  deadline: ['scout', 'callback', 'read', 'retire'],
-  'sdk-refusal': ['scout', 'sdk-refusal'],
-  'final-refusal': ['scout', 'callback', 'read', 'retire', 'write'],
-  'no-observed-facts': ['scout', 'callback', 'read', 'retire', 'scout'],
-  'revoked-before-write': ['scout', 'callback', 'read', 'retire'],
-} satisfies Record<string, readonly string[]>;
-
-export type ConsultedWireMode = keyof typeof consultedWirePhases;
-export const consultedWireModes = Object.keys(
-  consultedWirePhases,
-) as ConsultedWireMode[];
 
 const conversationToolList: readonly string[] = offerConversationTools({
   feature: 'disease-possibility',

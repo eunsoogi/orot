@@ -100,13 +100,8 @@ export function registerSavedGeneratedSources(
               signal,
             ))) ??
           readSource(signal, 'saved-source'),
-        validate: async (signal, context) =>
-          (
-            await readSource(
-              signal,
-              context.savedSource ? 'saved-source' : undefined,
-            )
-          ).status === 'available',
+        validate: async (signal, scope) =>
+          (await readSource(signal, scope)).status === 'available',
       }),
       content: '질문 생성에 사용한 이전 AI 결과',
     };

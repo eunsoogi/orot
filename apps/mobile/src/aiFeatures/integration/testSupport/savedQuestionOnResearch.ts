@@ -9,6 +9,52 @@ import { candidate } from '../../../agent/visitQuestions/testSupport/persistence
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
 
+type SaveInput = Parameters<typeof saveVisitQuestionRoute>[0];
+
+/** Save reviewed questions through the production route, over a visit that is
+ * already prepared and has no evidence of its own. */
+export function saveQuestionsOfPreparedVisit(input: {
+  readonly prepared: { readonly appointment: SaveInput['appointment'] };
+  readonly records: ReturnType<typeof createRecordRepository>;
+  readonly questions: SaveInput['questions'];
+  readonly resolveSource: SaveInput['resolveSource'];
+}) {
+  const { prepared, records: repository } = input;
+  const { appointment } = prepared;
+  const evidence = {
+    batch: { items: [], coverage: [], conflicts: [] },
+    metadataByCitation: new Map(),
+    memoryStatus: 'no_matching_current_memory' as const,
+  };
+  return saveVisitQuestionRoute(
+    {
+      appointment,
+      questions: input.questions,
+      caveats: [],
+      expectedSavedQuestions: [],
+      resolveSource: input.resolveSource,
+    },
+    async () => ({
+      prepareUpcomingVisitQuestionContext: async () =>
+        ({
+          ...prepared,
+          evidence,
+          saveReviewedQuestions: (questions: SaveInput['questions']) =>
+            saveReviewedVisitQuestions({
+              appointmentId: appointment.id,
+              expectedSavedQuestions: [],
+              expectedAppointmentRevision:
+                visitAppointmentRevision(appointment),
+              questions,
+              evidence,
+              repository,
+              now: '2026-10-07T04:00:00.000Z',
+            }),
+        }) as never,
+    }),
+  );
+}
+
 /** Find one saved publication with the research tool, and save a reviewed visit
  * question that cites it through the production route. */
 export async function saveQuestionOnResearch(database: SqlDatabase) {
@@ -60,52 +106,11 @@ export async function saveQuestionOnResearch(database: SqlDatabase) {
   const prepared = preparedContext();
   const records = createRecordRepository(database);
   await records.put('appointment', prepared.appointment);
-  const result = await saveVisitQuestionRoute(
-    {
-      appointment: prepared.appointment,
-      questions: [{ ...candidate, citations: [source] }],
-      caveats: [],
-      expectedSavedQuestions: [],
-      resolveSource: services.resolveSource,
-      validateGeneratedArtifact: (reference, currentSignal) =>
-        generated.validate([reference], currentSignal),
-    },
-    async () => ({
-      prepareUpcomingVisitQuestionContext: async options => {
-        const evidence = {
-          batch: { items: [], coverage: [], conflicts: [] },
-          metadataByCitation: new Map(),
-          memoryStatus: 'no_matching_current_memory' as const,
-        };
-        const revalidateEvidence = async (items: typeof candidate.citations) =>
-          (
-            await Promise.all(
-              items.map(item =>
-                options.validateGeneratedArtifact!(item, {} as never),
-              ),
-            )
-          ).every(Boolean);
-        return {
-          ...prepared,
-          evidence,
-          revalidateEvidence,
-          saveReviewedQuestions: (questions: readonly (typeof candidate)[]) =>
-            saveReviewedVisitQuestions({
-              appointmentId: prepared.appointment.id,
-              expectedSavedQuestions: [],
-              expectedAppointmentRevision: visitAppointmentRevision(
-                prepared.appointment,
-              ),
-              questions,
-              evidence,
-              repository: records,
-              now: '2026-10-07T04:00:00.000Z',
-              revalidateEvidence,
-            }),
-        } as never;
-      },
-    }),
-  );
+  const result = await saveQuestionsOfPreparedVisit({
+    ...{ prepared, records },
+    questions: [{ ...candidate, citations: [source] }],
+    resolveSource: services.resolveSource,
+  });
   expect(result.questions).toHaveLength(1);
   const questionId = 'synthetic-question-1';
   expect(await records.get('visit_question', questionId)).toMatchObject({

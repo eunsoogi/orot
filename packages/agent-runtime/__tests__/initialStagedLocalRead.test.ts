@@ -16,7 +16,6 @@ test.each([
   'no-tools',
   'smaller-window',
   'narrow',
-  'retired',
   'empty',
   'positive',
   'zero-tool',
@@ -55,7 +54,6 @@ test.each([
     conflicts: [],
   }));
   const foreign = jest.fn();
-  const revalidateEvidence = jest.fn(async () => mode !== 'retired');
   const context = {
     options: {
       ...(mode === 'journal' && { journalVerifiedModelDecisions: true }),
@@ -108,7 +106,6 @@ test.each([
         },
         { id: 'other', execution: 'external_read_only', search: foreign },
       ],
-      revalidateEvidence,
     },
     signal: controller.signal,
     timedOut: () => false,
@@ -135,10 +132,6 @@ test.each([
     toolCalls: 0,
     evidenceReferences: [expect.objectContaining({ evidenceId: 'e1' })],
   });
-  expect(revalidateEvidence).toHaveBeenCalledWith(
-    [expect.objectContaining({ evidenceId: 'e1' })],
-    controller.signal,
-  );
   const evidence = context.currentEvidence;
   const input = {
     request: 'synthetic',

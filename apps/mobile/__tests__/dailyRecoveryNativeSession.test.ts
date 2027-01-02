@@ -73,15 +73,19 @@ test.each(['save', 'cancel', 'delete', 'revoke'] as const)(
         savedStatus: 'missing',
       });
       if (action !== 'save') await reopened.invalidate(action);
+      // A deleted source does not take back the report made from it. The strict
+      // read for a later request still tells that a source is gone.
+      const saves = action === 'save' || action === 'delete';
       const afterRestart = createDailyRecoveryNativeSession(store);
       expect(await afterRestart.resume()).toMatchObject({
-        status: action === 'save' ? 'saved' : 'unavailable',
-        savedStatus: action === 'save' ? 'saved' : 'missing',
+        status: saves ? 'saved' : 'unavailable',
+        savedStatus:
+          { save: 'saved', delete: 'stale' }[action as string] ?? 'missing',
       });
       const repeated = await afterRestart.resume();
       expect(repeated).toMatchObject({
         status: 'unavailable',
-        savedRevision: action === 'save' ? 1 : null,
+        savedRevision: saves ? 1 : null,
       });
     } finally {
       db.close();

@@ -17,7 +17,7 @@ test.each([
   'final stage read',
   'during save',
 ] as const)(
-  'native calendar change %s rejects local recovery without a provider',
+  'a native calendar change %s leaves the local recovery to save the report',
   async when => {
     const c = openSqliteTestDatabase(':memory:');
     const native = calendarFixture();
@@ -49,7 +49,6 @@ test.each([
           },
         },
       };
-      prepared.snapshot.dispose();
       let changed = false;
       const database = failTransactionQuery(
         c.database,
@@ -72,18 +71,15 @@ test.each([
         },
         'unused',
       );
-      const recovery = createDailyReportLocalRecovery(database, native.read);
+      const recovery = createDailyReportLocalRecovery(database);
       const signal = new AbortController().signal;
       expect(await recovery.stage(bound, witness, signal)).toEqual({
-        status:
-          when === 'during stage' || when === 'final stage read'
-            ? 'unavailable'
-            : 'staged',
+        status: 'staged',
       });
       if (when === 'before resume') native.revoke();
-      expect(await recovery.resume(candidate.runId, witness, signal)).toEqual({
-        status: 'unavailable',
-      });
+      expect(
+        await recovery.resume(candidate.runId, witness, signal),
+      ).toMatchObject({ status: 'saved' });
       expect(
         JSON.stringify(
           (
@@ -93,12 +89,11 @@ test.each([
           ).rows,
         ),
       ).not.toContain('Synthetic report');
-      // Existing calendar save guard invalidates a write if native permission changes after its INSERT.
       await expect(
         createDailyReportStorage(c.database, native.read).lookup(
           candidate.context.identity,
         ),
-      ).resolves.not.toMatchObject({ status: 'saved' });
+      ).resolves.toMatchObject({ status: 'saved' });
       expect(native.listeners.size).toBe(0);
     } finally {
       c.close();

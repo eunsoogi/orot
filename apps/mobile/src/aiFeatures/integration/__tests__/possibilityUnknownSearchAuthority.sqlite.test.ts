@@ -23,7 +23,7 @@ test.each([
   'record delete',
   'conversation delete',
   'journal write refused',
-] as const)('%s during the pending external claim remains terminal', mode =>
+] as const)('pending search authority after %s', mode =>
   withMigratedDatabase(async ({ database }) => {
     const world = await possibilityServiceFixture(database);
     await world.start();
@@ -60,10 +60,29 @@ test.each([
         throw unknown();
       });
     const result = await app.send();
-    expect(result.status).not.toBe('answer');
     expect(app.search).toHaveBeenCalledTimes(2);
-    expect(app.saves).toEqual([]);
-    expect(await world.reopened()).toBeFalsy();
+    // The search was already in flight and the turn still owns what it read.
+    // An ordinary record change is not a withdrawal of dispatch authority.
+    const continues = mode === 'record edit' || mode === 'record delete';
+    if (continues) {
+      expect(result.status).toBe('answer');
+      expect(app.saves).toEqual(['saved']);
+      // Changed-source answers remain available in the person's archive
+      // even when the model-use read quarantines their dependencies.
+      const [shown] = await world.artifacts.readSessionPresentationMany(
+        'session',
+        0,
+        ['request'],
+      );
+      expect(shown?.answer).toEqual(expect.any(String));
+      if (mode === 'record delete') expect(await world.reopened()).toBeFalsy();
+    } else {
+      expect(result.status).not.toBe('answer');
+      expect(app.saves).toEqual([]);
+      expect(await world.reopened()).toBeFalsy();
+    }
+    // Terminal requests never close as an optional gap. Finished answers
+    // erase the private working journal after the closed search is used.
     expect(
       (
         await database.execute(

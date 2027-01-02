@@ -9,7 +9,7 @@ import {
   type MultiAgentProgressEvent,
   type MultiAgentResponderStreamEvent,
 } from '../src';
-import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
+import { callModelWithEvidence } from '../src/multiAgent/evidenceModelCall';
 import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
 import {
   delta,
@@ -141,7 +141,7 @@ describe.each(kinds)('%s', (...kind) => {
         activeModelOperation: { operationKey: 'model', callIndex: 0 },
       }) as unknown as RuntimeContext<unknown>;
     const send = (context = open()) =>
-      callModelWithEvidenceFreshness(context, {
+      callModelWithEvidence(context, {
         messages: [{ role: 'user', content: 'Synthetic input.' }],
       });
     const closed = open();

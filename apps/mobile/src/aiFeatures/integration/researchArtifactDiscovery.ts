@@ -89,7 +89,6 @@ export function createResearchArtifactDiscovery(
     return !signal?.aborted && item ? detail(item) : null;
   };
   return {
-    revalidatePage: storage.revalidatePage,
     readUnavailableMetadata: async (id: string) => {
       const value = identity(id);
       return value === null ? null : storage.readUnavailableMetadata(value);

@@ -1,4 +1,3 @@
-import { visitAppointmentRevision } from '../../../agent/visitQuestions/visitAppointmentRevision';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { assignFixtureQuestionIds } from '../testSupport/visitQuestionFixtureIdentity';
 import {
@@ -15,8 +14,7 @@ import { createAiFeatureServices } from '../featureServices';
 import { localData, consent } from '../testSupport/featureServiceFixtures';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import * as contextLoader from '../visitQuestionsContextLoader';
-import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
-import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
+import { saveQuestionsOfPreparedVisit } from '../testSupport/savedQuestionOnResearch';
 import { selectedOption } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { visitQuestionToolOffer } from '../../../agent/visitQuestions/visitToolOffer';
 import { onDeviceReportRoute } from '../testSupport/onDeviceReportRoute';
@@ -70,7 +68,7 @@ test.each(generatedVisitModes)(
       const services = createAiFeatureServices(consent, {
         loadLocalData: async () => data,
       });
-      const generated = await services.generatedArtifactTools!();
+      await services.generatedArtifactTools!();
       const production = prepareGeneratedVisitProductionProvider(
         connection.database,
         guided,
@@ -157,9 +155,6 @@ test.each(generatedVisitModes)(
         );
       if (result.status !== 'ready') throw new Error('No generated question');
       const source = result.questions[0]!.citations[0]!;
-      expect(
-        await result.validateSource(source, new AbortController().signal),
-      ).toBe(true);
       expect(services.resolveSource(source)).toMatchObject({
         sourceKind: 'generated_artifact',
         sourceId: 'uncited-turn',
@@ -167,61 +162,13 @@ test.each(generatedVisitModes)(
       expect(JSON.stringify(requests)).not.toContain('private-turn');
       expect(JSON.stringify(requests)).not.toContain('uncited-turn');
       expect(result.questions[0]?.generatedArtifactContext).toHaveLength(2);
-      expect(
-        await generated.validate([source], new AbortController().signal),
-      ).toBe(true);
       const records = createRecordRepository(connection.database);
       await records.put('appointment', prepared.appointment);
-      const saved = await saveVisitQuestionRoute(
-        {
-          appointment: prepared.appointment,
-          questions: assignFixtureQuestionIds(result.questions),
-          caveats: [],
-          expectedSavedQuestions: [],
-          resolveSource: services.resolveSource,
-          validateGeneratedArtifact: async (reference, signal) =>
-            generated.validate([reference], signal),
-        },
-        async () => ({
-          prepareUpcomingVisitQuestionContext: async options => {
-            const evidence = {
-              batch: { items: [], coverage: [], conflicts: [] },
-              metadataByCitation: new Map(),
-              memoryStatus: 'no_matching_current_memory' as const,
-            };
-            const revalidateEvidence = async (
-              items: (typeof result.questions)[number]['citations'],
-            ) =>
-              (
-                await Promise.all(
-                  items.map(item =>
-                    options.validateGeneratedArtifact!(item, {} as never),
-                  ),
-                )
-              ).every(Boolean);
-            return {
-              ...prepared,
-              evidence,
-              revalidateEvidence,
-              saveReviewedQuestions: (
-                reviewed: readonly import('../../../agent/visitQuestions/taskContract').VisitQuestionCandidate[],
-              ) =>
-                saveReviewedVisitQuestions({
-                  appointmentId: prepared.appointment.id,
-                  expectedSavedQuestions: [],
-                  expectedAppointmentRevision: visitAppointmentRevision(
-                    prepared.appointment,
-                  ),
-                  questions: reviewed,
-                  evidence,
-                  repository: records,
-                  now: '2026-10-07T04:00:00.000Z',
-                  revalidateEvidence,
-                }),
-            } as never;
-          },
-        }),
-      );
+      const saved = await saveQuestionsOfPreparedVisit({
+        ...{ prepared, records },
+        questions: assignFixtureQuestionIds(result.questions),
+        resolveSource: services.resolveSource,
+      });
       expect(saved.questions).toHaveLength(3);
       const questionId = 'synthetic-question-0';
       expect(await records.get('visit_question', questionId)).toMatchObject({
@@ -240,9 +187,6 @@ test.each(generatedVisitModes)(
       await storage.deleteSession('session');
       expect(await records.get('visit_question', questionId)).toEqual(kept);
       await storage.deleteSession('uncited-session');
-      expect(
-        await generated.validate([source], new AbortController().signal),
-      ).toBe(false);
       expect(await records.get('visit_question', questionId)).toEqual(kept);
     });
   },

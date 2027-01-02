@@ -4,10 +4,7 @@ import { createExecutionConsentRegistry } from '../../execution/consentRegistry'
 import { visitBaseConsentScope } from '../../execution/inferenceConsentScopes';
 import { analysisWorkflowBudget } from '../../evidenceWorkflowBudget';
 import { prepareDirectOverviewVisitEvidence } from '../directOverviewVisitEvidence';
-import {
-  createVisitQuestionTaskResponder,
-  type VisitQuestionEvidenceItem,
-} from '../taskContract';
+import { createVisitQuestionTaskResponder } from '../taskContract';
 import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { makeProvider } from '../testSupport/workflowFixtures';
 import { now } from '../testSupport/persistenceFixtures';
@@ -68,10 +65,6 @@ test('direct Visit prefetch keeps a dense material topic under the same unbounde
         initialEvidence: { items: [], coverage: [], conflicts: [] },
         tools: [{ ...tool, search }],
         consent: createExecutionConsentRegistry(async () => false),
-        revalidateEvidence: async references =>
-          f.prepared.revalidateEvidence(
-            references as readonly VisitQuestionEvidenceItem[],
-          ),
       },
       signal,
     );
@@ -152,7 +145,6 @@ test.each([
           initialEvidence: { items: [], coverage: [], conflicts: [] },
           tools: [{ ...f.prepared.overviewHealthContextTool!, search }],
           consent: createExecutionConsentRegistry(async () => false),
-          revalidateEvidence: async () => true,
         },
         new AbortController().signal,
       );

@@ -99,7 +99,6 @@ test.each([true, false])(
       initialEvidence: { items: [], coverage: [], conflicts: [] },
       tools: [tool],
       consent: { authorize: async () => 'authorized' },
-      revalidateEvidence: async () => true,
       task: {
         taskType: 'native-partial-fixture',
         taskVersion: '1',

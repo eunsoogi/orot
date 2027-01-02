@@ -136,8 +136,6 @@ test.each(['exact', 'missing', 'null'] as const)(
           expect(row).toBeDefined();
           const pick = await picker!.pick(row!);
           expect((await pick?.read())?.content).toContain('Synthetic report');
-          const held = await pick!.holdRevision();
-          expect(held?.current()).toBe(true);
           // The actual owner publishes a successor while the old pick exists.
           // Re-use checks retire it; the same original remains on display.
           expect(
@@ -158,9 +156,7 @@ test.each(['exact', 'missing', 'null'] as const)(
               },
             }),
           ).toEqual({ status: 'saved' });
-          expect(held?.current()).toBe(false);
           expect(await pick!.read()).toBeUndefined();
-          held?.dispose();
           expect(
             await archive.readSavedGeneratedReportReference(
               artifactId,

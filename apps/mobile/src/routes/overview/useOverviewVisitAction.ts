@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { withScopedConversationPresentation } from '../../ragConversation/scopedConversationRetention';
 import type { Appointment } from '@orot/domain';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
@@ -122,11 +121,7 @@ export function useOverviewVisitAction({
         sessionId: session.id,
         prepare: async (...args) => {
           settlement ??= captureSettlement(appointment, session.id);
-          const result = await withScopedConversationPresentation(
-            args[2],
-            settlement.holdScopedRetention,
-            () => prepare(...args),
-          );
+          const result = await prepare(...args);
           cause = visitOutcomeCopy(result);
           answered = result.status === 'answer';
           observed.scope =
@@ -157,9 +152,9 @@ export function useOverviewVisitAction({
         if (acceptedCurrent())
           setTerminalResult({ appointment, scope: observed.scope });
       } else {
-        const verified = await settlement?.settle();
+        const verified = settlement?.settle();
         if (!verified && acceptedCurrent()) {
-          // The recheck of an answer names no cause; only the card tells it.
+          // A missing owned result names no new failure; only the card tells it.
           if (answered) failed(appointment);
           else fail(cause, outcome, appointment);
         }

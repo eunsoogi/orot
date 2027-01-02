@@ -16,6 +16,7 @@ test.each([490, 500])(
           reference,
           content: 'synthetic record',
           validate: async () => true,
+          retained: { records: [] },
           readSource: async () => ({
             status: 'available',
             document: { sourceKind: 'personal_record', records: [] },

@@ -24,10 +24,10 @@ function event(
   return { ...base, ...overrides };
 }
 
-function bridge(findEvent: CalendarBridge['findEvent']): CalendarBridge {
+function bridge(): CalendarBridge {
   return {
     requestAccessAndListUpcomingEvents: jest.fn(),
-    findEvent,
+    findEvent: jest.fn(),
     addEventStoreListener: jest.fn(() => ({ remove: jest.fn() })),
   };
 }
@@ -68,7 +68,7 @@ describe('Calendar evidence boundary', () => {
   });
 
   it('does not claim complete coverage for an older bridge with no native metadata', async () => {
-    const calendar = bridge(jest.fn());
+    const calendar = bridge();
     jest.mocked(calendar.requestAccessAndListUpcomingEvents).mockResolvedValue({
       access: 'fullAccess',
       events: [event('legacy')],
@@ -104,13 +104,7 @@ describe('Calendar evidence boundary', () => {
 
   it('keeps event identifiers local while exposing only title and time to the model', () => {
     const selected = event('private-calendar-id-1');
-    const batch = createCalendarEvidenceBatch(
-      bridge(jest.fn()),
-      [selected],
-      0,
-      0,
-      1,
-    );
+    const batch = createCalendarEvidenceBatch([selected], 0, 0, 1);
 
     expect(batch.evidence.items).toHaveLength(1);
     expect(batch.evidence.items[0]?.sourceId).toBe('ios-calendar');
@@ -128,83 +122,16 @@ describe('Calendar evidence boundary', () => {
     });
   });
 
-  it('requires a current full-access match for the same occurrence and snapshot', async () => {
-    const selected = event('event-occurrence-1');
-    const findEvent = jest.fn(async () => ({
-      access: 'fullAccess' as const,
-      event: selected,
-    }));
-    const batch = createCalendarEvidenceBatch(
-      bridge(findEvent),
-      [selected],
-      0,
-      0,
-      1,
-    );
-
-    await expect(
-      batch.revalidateEvidence(
-        batch.evidence.items,
-        new AbortController().signal,
-      ),
-    ).resolves.toBe(true);
-    expect(findEvent).toHaveBeenCalledWith(
-      'event-occurrence-1',
-      '2035-06-02T00:00:00.000Z',
-      null,
-    );
-  });
-
-  it.each([
-    [
-      'permission is no longer full',
-      { access: 'writeOnly' as const, event: null },
-    ],
-    [
-      'the occurrence disappeared',
-      { access: 'fullAccess' as const, event: null },
-    ],
-    [
-      'the snapshot changed',
-      {
-        access: 'fullAccess' as const,
-        event: event('event-occurrence-1', {
-          calendarEventSnapshot: {
-            ...event('event-occurrence-1').calendarEventSnapshot,
-            title: '다른 일정',
-          },
-        }),
-      },
-    ],
-  ])('rejects a candidate when %s', async (_name, result) => {
-    const selected = event('event-occurrence-1');
-    const batch = createCalendarEvidenceBatch(
-      bridge(jest.fn(async () => result)),
-      [selected],
-      0,
-      0,
-      1,
-    );
-
-    await expect(
-      batch.revalidateEvidence(
-        batch.evidence.items,
-        new AbortController().signal,
-      ),
-    ).resolves.toBe(false);
-  });
-
   it('refuses to build an oversized or malformed batch', () => {
     const selected = Array.from({ length: 9 }, (_, index) =>
       event(`event-${index + 1}`),
     );
-    const calendar = bridge(jest.fn());
 
-    expect(() =>
-      createCalendarEvidenceBatch(calendar, selected, 0, 0, 2),
-    ).toThrow(RangeError);
-    expect(() =>
-      createCalendarEvidenceBatch(calendar, [selected[0]!], 0, 1, 1),
-    ).toThrow(RangeError);
+    expect(() => createCalendarEvidenceBatch(selected, 0, 0, 2)).toThrow(
+      RangeError,
+    );
+    expect(() => createCalendarEvidenceBatch([selected[0]!], 0, 1, 1)).toThrow(
+      RangeError,
+    );
   });
 });

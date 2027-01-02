@@ -1,10 +1,9 @@
-import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
-import { stableEvidenceReference } from './stableEvidenceReference';
 import { prepareConversationContinuation } from './prepareConversationContinuation';
 import type { ConversationColdReconstruction } from '../../storage/conversationContinuationCapture';
-import { createEvidenceRefusal } from './evidenceRefusal';
 import { captureColdRagConversationState } from './coldRagConversationState';
-import { namingReadMemories, readMemories } from './readMemories';
+import { answerReads } from './answerReads';
+import { dialogueReads } from './dialogueReads';
+import { namingWhatWasRead, readMemories } from './readMemories';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { FreshConversationHistory } from './freshConversationDialogue';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -29,6 +28,17 @@ export function liveRagConversationCapture(
     publicSearch?: import('./coldConversationSearch').ColdConversationSearch;
   },
 ): ConversationColdReconstruction {
+  const dialogueOf = ({
+    history,
+    reportReferences,
+    entryContext,
+  }: ReturnType<typeof completion>) =>
+    dialogueReads({
+      historySources: history.sources,
+      reportReferences,
+      historicalDialogueParents: history.historicalDialogueParents,
+      entryContext: entryContext ?? null,
+    });
   const capture: ConversationColdReconstruction = async input => {
     const saved = completion();
     // Preserve all token and chooser state together; otherwise refuse recovery.
@@ -48,6 +58,7 @@ export function liveRagConversationCapture(
       knownCallIds: input.knownCallIds,
       sessionId: state.sessionId,
       operationRunId: input.options.execution.operationRunId,
+      dialogue: dialogueOf(saved),
     });
     return {
       ...reconstruction,
@@ -89,28 +100,36 @@ export function liveRagConversationCapture(
     };
   };
   return input =>
-    namingReadMemories(
+    namingWhatWasRead(
       () =>
         readMemories(
           state.registry.snapshot().entries,
           input.evidenceBatches ?? [],
         ),
+      () => {
+        if (!input.evidenceBatches) throw new Error('Unknown evidence.');
+        return answerReads(
+          state.registry,
+          [input.options.initialEvidence, ...input.evidenceBatches],
+          dialogueOf(completion()),
+        );
+      },
       () => capture(input),
     );
 }
 
 /** Keep the capture closure attached to the same retained owner that opens the graph store. */
-export async function prepareLiveRagContinuation(
+export function prepareLiveRagContinuation(
   observer: Parameters<typeof prepareConversationContinuation>[0],
   selected: Parameters<typeof prepareConversationContinuation>[1],
   selectedAi: Parameters<typeof prepareConversationContinuation>[2],
   state: Omit<
     Parameters<typeof liveRagConversationCapture>[0],
     'sessionId' | 'origin'
-  > & { scopedRun?: ScopedHealthRun },
+  >,
   completion: Parameters<typeof liveRagConversationCapture>[1],
 ) {
-  const continuation = await prepareConversationContinuation(
+  return prepareConversationContinuation(
     observer,
     selected,
     selectedAi,
@@ -123,35 +142,4 @@ export async function prepareLiveRagContinuation(
       completion,
     ),
   );
-  if (!continuation) return undefined;
-  const { persisted } = continuation;
-  return {
-    ...continuation,
-    ...(state.scopedRun && {
-      liveScopedAuthority: {
-        async capture(
-          identity: import('@orot/agent-runtime').WorkflowOperationIdentity,
-          tx: import('@orot/storage').SqlExecutor,
-        ) {
-          const run = state.scopedRun!;
-          const current = async (
-            borrowed: import('@orot/storage').SqlExecutor,
-          ) =>
-            run.current() &&
-            !state.signal.aborted &&
-            identity.evidenceReferences.every(
-              reference =>
-                reference.sourceKind === 'external_medical' ||
-                run.coversAlias(stableEvidenceReference(reference)),
-            ) &&
-            (await run.proveReadPrefix(borrowed));
-          return (await current(tx)) ? { current } : undefined;
-        },
-      },
-    }),
-    evidenceRefusal: createEvidenceRefusal(
-      state.registry,
-      async () => (await persisted.sourcesChanged?.()) ?? false,
-    ),
-  };
 }

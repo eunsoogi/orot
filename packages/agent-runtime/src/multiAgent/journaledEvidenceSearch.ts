@@ -1,5 +1,4 @@
 import { ExternalReadOutcomeUnknownError } from './externalReadFailure';
-import { settleWorkflowOperation } from './workflowOperationJournal';
 import type {
   EvidenceBatch,
   EvidenceSearchOutcome,
@@ -60,10 +59,9 @@ export async function journaledEvidenceSearch<TResult>(
       (request.executionLimits !== 'unbounded' &&
         utf8ByteLength(saved.result) > request.maxPayloadBytes) ||
       batch.readMetadata !== undefined ||
-      validateEvidenceBatch(batch, request.allowedScope, context.options.execution.budget) ||
-      !(await context.options.revalidateEvidence(referencesFromBatch(batch), context.signal))
+      validateEvidenceBatch(batch, request.allowedScope, context.options.execution.budget)
     ) {
-      throw new Error('Completed evidence is no longer current.');
+      throw new Error('Completed evidence is not valid.');
     }
     return batch;
   }
@@ -137,7 +135,7 @@ export async function journaledEvidenceSearch<TResult>(
           current() &&
           (await journal.closeUnknownExternal?.(completion, current)) &&
           current()
-        : (await settleWorkflowOperation(journal, { ...completion, result: raw })) !== 'denied';
+        : await journal.complete({ ...completion, result: raw });
       if (!settled) throw new Error('External evidence could not be saved safely.');
     }
     return result;

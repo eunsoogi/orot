@@ -43,6 +43,4 @@ export type SelectedConversationFile = {
   /** Checks the lock state anew for each press on the source. Never the check of
    * the turn, which one lock ends for good. */
   readonly citationProtection?: (current: () => boolean) => Promise<boolean>;
-  readonly confirm?: never;
-  readonly holdRevision?: never;
 };

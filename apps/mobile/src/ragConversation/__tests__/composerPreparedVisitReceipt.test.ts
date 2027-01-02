@@ -24,7 +24,6 @@ const generated = {
       [],
       () => 'q',
     ),
-    validateSource: async () => true,
   },
 } satisfies DisplayMessage;
 

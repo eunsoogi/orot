@@ -5,6 +5,7 @@ import {
   firstJPEG,
   openPhotoAnalysis,
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
+import { readClearGeneration } from '../../../storage/conversationGeneration';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createDailyReportDeadlineContext } from '../dailyReportDeadline';
 import { generateDailyReportWithCalendar } from '../dailyReportGenerationRun';
@@ -42,6 +43,10 @@ export async function savedDaily(
     calendarTestObservation,
   );
   const storage = createDailyReportStorage(f.archive);
+  let clearGeneration: number | null = null;
+  await f.archive.transaction(async tx => {
+    clearGeneration = await readClearGeneration(tx);
+  });
   await f.approve('analysis', extra?.meal === true);
   if (extra?.meal)
     await addMeal(f, 'synthetic-lunch', 'a', '2035-01-01T02:15:00.000Z');
@@ -53,9 +58,10 @@ export async function savedDaily(
     day: calendar.context,
     includesSystemCalendar: false,
     signal: f.photo.controller.signal,
-    run: supplement =>
+    run: async supplement =>
       generateDailyReportWithCalendar(
         {
+          clearGeneration,
           data: createLocalEvidenceData(f.archive),
           storage: {
             ...storage,

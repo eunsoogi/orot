@@ -31,7 +31,6 @@ test('the real Visit transcript retains question actions but not a Memory bookma
         [],
         () => 'generated-candidate',
       ),
-      validateSource: async () => true,
     },
   };
   const store = {

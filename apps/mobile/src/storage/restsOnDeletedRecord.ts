@@ -42,11 +42,6 @@ async function listDeletedRecords(
   return new Set(gone.length ? await listSourcesOutOfUse(sql, gone) : []);
 }
 
-export const namesDeletedRecord = async (
-  sql: SqlExecutor,
-  ids: readonly string[],
-) => (await listDeletedRecords(sql, ids)).size > 0;
-
 /** The app's setup makes the catalog of saved answers, which holds the links of
  * all saved results, and the marks. Before it no result was ever stored here. */
 const savedResultsLinked = async (sql: SqlExecutor) =>
@@ -110,16 +105,6 @@ type SavedResult = Readonly<{ kind: string; id: string }>;
 /** The ID of a result in the line of saved results. */
 const resultNode = ({ kind, id }: SavedResult) =>
   kind === 'generated_conversation' ? id : `${kind}:${id}`;
-
-/** Whether one of these saved results, or any result that it was built on, used
- * a record that was deleted: it is gone, or marked as deleted while the deletion
- * is not finished. An edited record does not count. A result in between that is
- * gone counts too, because nothing tells any more what it used. */
-export const resultsRestOnDeletedRecord = async (
-  sql: SqlExecutor,
-  sources: readonly SavedResult[] | undefined,
-): Promise<boolean> =>
-  (await listSavedResultsOnDeletedRecord(sql, sources ?? [])).size > 0;
 
 /** Which of these saved results that is true for. */
 export async function listSavedResultsOnDeletedRecord<T extends SavedResult>(

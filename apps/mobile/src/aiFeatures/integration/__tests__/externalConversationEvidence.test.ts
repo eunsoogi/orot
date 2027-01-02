@@ -1,5 +1,4 @@
 import { createExternalConversationEvidence } from '../externalConversationEvidence';
-import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
 
 const publication = {
   provider: 'Europe PMC' as const,
@@ -62,16 +61,6 @@ test('denial sends nothing and approved references are confined to their exact t
       reference,
     ),
   ).toBe(false);
-  const localResolver = jest.fn(() => undefined);
-  await expect(
-    revalidateWithLocalDeletionGuard(
-      [reference],
-      request.signal,
-      async refs => refs.every(run.validates),
-      localResolver,
-    ),
-  ).resolves.toBe(true);
-  expect(localResolver).not.toHaveBeenCalled();
 });
 
 test('uses available abstracts before applying the bounded medical-context result limit', async () => {

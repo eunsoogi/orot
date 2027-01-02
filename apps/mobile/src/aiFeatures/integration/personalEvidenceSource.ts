@@ -1,7 +1,3 @@
-import {
-  validatePersonalEvidenceScope,
-  type PersonalEvidenceScopeProof,
-} from './scopedPersonalEvidenceProof';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { EvidenceChunk } from '@orot/rag';
 import type {
@@ -12,15 +8,14 @@ import {
   citesNamedSources,
   type UnloadedSources,
 } from '../../healthEvidence/unloadedSources';
-import { currentPersonalEvidenceRecord } from './currentPersonalEvidenceRecord';
 import { guardDoseMedicationSource } from './doseSourceGuard';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { fingerprint } from './evidenceUtils';
-import type { ReadValidationChunks } from './evidenceValidationContext';
 import type { StaleEvidenceArtifact } from './localData';
-import { personalEvidenceLocalSourceId } from './evidenceSearchChunkProjection';
-import { personalChunkReproof } from './personalChunkReproof';
+import { chunkUnchanged, type CurrentChunkReaders } from './chunkUnchanged';
 import { createPersonalSourceReaders } from './personalSourceReader';
+import { retainedRecords } from './retainedMaterial';
+import { linkedDoseMedication } from '../../healthEvidence/doseMedicationLink';
 
 export interface PersonalRecordShape {
   readonly id: string;
@@ -48,17 +43,14 @@ function evidenceReviewState(
 type RecordsById = ReadonlyMap<string, readonly LocalHealthEvidenceRecord[]>;
 
 /** Everything a record's own proof needs, whichever route cites the record. */
-export interface PersonalEvidenceSources {
+export interface PersonalEvidenceSources extends CurrentChunkReaders {
   readonly records: readonly LocalHealthEvidenceRecord[];
-  readonly loadCurrentPersistedChunks: () => Promise<readonly EvidenceChunk[]>;
-  readonly loadCurrentPersistedChunksFor?: ReadValidationChunks;
   readonly loadCurrentStaleArtifacts: () => Promise<
     readonly StaleEvidenceArtifact[]
   >;
   readonly repository: LocalHealthEvidenceRepository;
   /** Without it, a source that has no row here refuses its record. */
   readonly unloadedSources?: UnloadedSources;
-  readonly scopeCurrent?: PersonalEvidenceScopeProof;
 }
 
 /** Index one record and hide its identifiers before any record is cited. */
@@ -76,6 +68,25 @@ export function indexPersonalRecord(
     registry.registerSensitiveIdentifier(sourceId);
 }
 
+/** The record with its loaded sources and the medication a dose names. */
+function citedRecords(
+  { records }: PersonalEvidenceSources,
+  recordsById: RecordsById,
+  entry: LocalHealthEvidenceRecord,
+  sourceIds: readonly string[],
+) {
+  const cited = new Map(
+    [
+      entry,
+      ...sourceIds.flatMap(id => recordsById.get(id) ?? []),
+      linkedDoseMedication(entry, records),
+    ].flatMap(item =>
+      item ? [[personalRecordKey(item.kind, item.record.id), item]] : [],
+    ),
+  );
+  return [...cited.values()];
+}
+
 /** The exact reference of one record with the readers and the validator that
  * prove it again. It holds no text for a model or a search index. */
 export function personalEvidenceSource(
@@ -86,11 +97,7 @@ export function personalEvidenceSource(
 ) {
   const record = entry.record as PersonalRecordShape;
   const linkedIds = record.provenance?.sourceRecordIds ?? [];
-  const sourceId = personalEvidenceLocalSourceId(
-    record.id,
-    linkedIds,
-    persisted,
-  );
+  const sourceId = persisted?.metadata.sourceId ?? linkedIds[0] ?? record.id;
   const sourceCandidates = recordsById.get(sourceId) ?? [];
   const sourceEntry =
     sourceCandidates.find(candidate => candidate.kind === 'source_record') ??
@@ -149,91 +156,79 @@ export function personalEvidenceSource(
       reference,
       readSource: doseSource.readSource,
       openSaved: personalSource.openSaved,
-      validate: personalChunkReproof(
-        input,
-        entry,
-        persisted,
-        async (signal, currentChunk, context) => {
-          if (signal.aborted) return false;
-          if (!(await doseSource.validate(signal))) return false;
-          const current = await currentPersonalEvidenceRecord(
-            input,
-            entry,
-            signal,
-            context,
-          );
-          if (!current || fingerprint(current) !== recordFingerprint)
-            return false;
-          if (persisted && !(await currentChunk())) return false;
-          for (const sourceRecordId of sourceIdsToValidate) {
-            const candidates = recordsById.get(sourceRecordId) ?? [];
-            // IDs are only locally unique per table; exclude only this exact kind-and-ID pair.
-            const dependencies = candidates.filter(
-              candidate =>
-                candidate.kind !== entry.kind ||
-                candidate.record.id !== record.id,
-            );
-            if (dependencies.length === 0) {
-              const isSelfReference = candidates.some(
-                candidate =>
-                  candidate.kind === entry.kind &&
-                  candidate.record.id === record.id,
-              );
-              if (isSelfReference) continue;
-            }
-            if (
-              dependencies.length === 0 &&
-              candidates.length === 0 &&
-              ownSample
-            ) {
-              continue;
-            }
-            if (unloadedSources && isUnloaded(sourceRecordId)) {
-              const present = await context.once(unloadedSources, () =>
-                unloadedSources.readPresent(),
-              );
-              if (!present.has(sourceRecordId)) return false;
-              continue;
-            }
-            if (dependencies.length !== 1) return false;
-            const expected = dependencies[0];
-            if (!expected) return false;
-            const currentSource = await input.repository.readRecord(
-              expected.kind,
-              sourceRecordId,
-              signal,
-            );
-            if (
-              !currentSource ||
-              fingerprint(currentSource) !== fingerprint(expected.record)
-            ) {
-              return false;
-            }
-          }
-          if (record.provenance?.origin === 'derived') {
-            const currentStaleKeys = await context.once(
-              input.loadCurrentStaleArtifacts,
-              async () =>
-                new Set(
-                  (await input.loadCurrentStaleArtifacts()).map(artifact =>
-                    personalRecordKey(artifact.kind, artifact.id),
-                  ),
-                ),
-            );
-            if (currentStaleKeys.has(personalRecordKey(entry.kind, record.id)))
-              return false;
-          }
-          return (
-            !signal.aborted &&
-            (await validatePersonalEvidenceScope(
-              input.scopeCurrent,
-              signal,
-              context,
-            )) &&
-            !signal.aborted
-          );
-        },
+      retained: retainedRecords(
+        citedRecords(input, recordsById, entry, sourceIdsToValidate),
       ),
+      validate: async (signal: AbortSignal) => {
+        let present: ReadonlySet<string> | undefined;
+        if (signal.aborted) return false;
+        if (!(await doseSource.validate(signal))) return false;
+        const current = await input.repository.readRecord(
+          entry.kind,
+          record.id,
+          signal,
+        );
+        if (!current || fingerprint(current) !== recordFingerprint)
+          return false;
+        if (
+          persisted &&
+          !(await chunkUnchanged(input, entry, persisted, signal))
+        )
+          return false;
+        for (const sourceRecordId of sourceIdsToValidate) {
+          const candidates = recordsById.get(sourceRecordId) ?? [];
+          // IDs are only locally unique per table; exclude only this exact kind-and-ID pair.
+          const dependencies = candidates.filter(
+            candidate =>
+              candidate.kind !== entry.kind ||
+              candidate.record.id !== record.id,
+          );
+          if (dependencies.length === 0) {
+            const isSelfReference = candidates.some(
+              candidate =>
+                candidate.kind === entry.kind &&
+                candidate.record.id === record.id,
+            );
+            if (isSelfReference) continue;
+          }
+          if (
+            dependencies.length === 0 &&
+            candidates.length === 0 &&
+            ownSample
+          ) {
+            continue;
+          }
+          if (unloadedSources && isUnloaded(sourceRecordId)) {
+            present ??= await unloadedSources.readPresent();
+            if (!present.has(sourceRecordId)) return false;
+            continue;
+          }
+          if (dependencies.length !== 1) return false;
+          const expected = dependencies[0];
+          if (!expected) return false;
+          const currentSource = await input.repository.readRecord(
+            expected.kind,
+            sourceRecordId,
+            signal,
+          );
+          if (
+            !currentSource ||
+            fingerprint(currentSource) !== fingerprint(expected.record)
+          ) {
+            return false;
+          }
+        }
+        if (record.provenance?.origin === 'derived') {
+          const stale = await input.loadCurrentStaleArtifacts();
+          if (
+            stale.some(
+              ({ kind, id }) => kind === entry.kind && id === record.id,
+            )
+          )
+            return false;
+        }
+        return !signal.aborted;
+      },
     },
   };
 }

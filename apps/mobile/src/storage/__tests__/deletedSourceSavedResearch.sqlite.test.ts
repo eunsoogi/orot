@@ -113,9 +113,6 @@ test('research built on research, and on a kept summary, stays as well', () =>
       );
       await deleteInApp(f);
       await research.rebuildSearchIndex();
-      await expect(
-        f.save('later', { sources: [source], citations: [source.reference] }),
-      ).rejects.toThrow();
     },
     async opened => {
       await expectShown(opened);

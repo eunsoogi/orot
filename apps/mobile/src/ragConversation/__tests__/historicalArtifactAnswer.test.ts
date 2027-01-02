@@ -39,38 +39,6 @@ function generatedFixture(answerKind: 'grounded' | 'prior_output') {
           allowedScope: { sourceKinds: ['generated_artifact' as const] },
         },
       },
-      readHistoricalArtifact: async () => ({
-        status: 'available' as const,
-        document: {
-          sourceKind: 'generated_artifact' as const,
-          metadata: {
-            type: 'symptom_summary',
-            id: 'saved',
-            originFeature: 'symptom_summary',
-            originSession: null,
-            createdAt: '2035-01-01T00:00:00Z',
-            eventTime: null,
-            revision: '1',
-            providerId: 'provider',
-            modelId: 'model',
-            completion: 'complete' as const,
-            review: 'unreviewed' as const,
-          },
-          sourceStatus: 'current' as const,
-          analysis: {
-            hypotheses: [
-              {
-                title: '이전 요약',
-                summary: '저장된 이전 결과',
-                uncertainty: '확인되지 않음',
-                missingData: [],
-                supportingEvidence: [],
-                contraryEvidence: [],
-              },
-            ],
-          },
-        },
-      }),
     },
   };
 }

@@ -231,7 +231,6 @@ describe('optional evidence fallback for reviewed memory and public web search',
         selected: {} as never,
         signal: new AbortController().signal,
         run,
-        stale: v => v,
       }),
     ).rejects.toThrow('internal photo abort');
     expect(run).not.toHaveBeenCalled();

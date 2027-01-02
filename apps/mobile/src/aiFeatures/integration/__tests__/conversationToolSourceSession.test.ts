@@ -1,3 +1,4 @@
+import { retainedMemory } from '../retainedMaterial';
 import {
   withMigratedDatabase,
   withReopenableDatabase,
@@ -26,6 +27,7 @@ test('a tool-only conversation captures source lineage through the real session 
     const alias = registry.add({
       reference: original,
       content: record.text,
+      retained: retainedMemory(record),
       validate: async () => true,
       readSource: async () => ({
         status: 'available',

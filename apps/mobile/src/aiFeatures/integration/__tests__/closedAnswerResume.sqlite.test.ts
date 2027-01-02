@@ -217,8 +217,8 @@ test.each(
     try {
       if (close) await f.closeNow();
       const { sent, result } = await f.resume();
-      expect(turnsIn(sent.join(), places)).toEqual(close ? [] : ['own']);
-      if (!close) expect(result).toMatchObject({ status: 'completed' });
+      expect(turnsIn(sent.join(), places)).toEqual(['own']);
+      expect(result).toMatchObject({ status: 'completed' });
     } finally {
       f.end();
     }

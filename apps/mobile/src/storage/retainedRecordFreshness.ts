@@ -19,7 +19,6 @@ import {
   readRetainedRecordRows,
   retainedRecordKey,
 } from './retainedRecordRows';
-import { writeTypedFingerprint } from './writeTypedFingerprintScope';
 import { currentRetainedTranscriptAncestors } from './retainedTranscriptAncestors';
 
 type RetainedRow = { readonly serialized: string; readonly stale: boolean };
@@ -145,9 +144,9 @@ export async function assertRetainedRecordsCurrent(
     if (savedReportId && record.kind === 'appointment' && !stale) continue;
     const correctedDisplay =
       savedReportId && record.kind === 'health_observation' && !stale;
-    const digest =
-      writeTypedFingerprint(tx, record, serialized) ??
-      (correctedDisplay ? fingerprint(JSON.parse(serialized)) : undefined);
+    const digest = correctedDisplay
+      ? fingerprint(JSON.parse(serialized))
+      : undefined;
     // A saved report can accept a revision mismatch only when its exact
     // dependency survived an observed quantity correction in this database.
     if (

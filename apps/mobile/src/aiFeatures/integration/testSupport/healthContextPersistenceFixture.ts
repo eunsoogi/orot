@@ -104,7 +104,6 @@ export async function healthContextFixture(
       ],
     },
     registry,
-    signal,
   );
   const saved: SavedSymptomSummary = {
     ...captured,

@@ -124,8 +124,6 @@ test('typed model-selected Possibilities renders and commits its validated repor
             },
             id: selection.providerId,
           },
-          revalidateEvidence: (refs, abortSignal) =>
-            f.registry.revalidateEvidence(refs, abortSignal),
           execution: {
             ...canonical.options.workflow.execution,
             ...selection,

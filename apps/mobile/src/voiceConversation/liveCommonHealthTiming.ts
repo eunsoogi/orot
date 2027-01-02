@@ -9,7 +9,6 @@ type Stage =
   | 'evidence_lookup'
   | 'result_projection'
   | 'result_confirmation'
-  | 'source_reproof'
   | 'native_handoff';
 
 const noTiming = () => {};

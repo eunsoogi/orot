@@ -6,12 +6,8 @@ import type {
   ConversationSession,
   PendingTurn,
 } from './conversationSessionTypes';
-import {
-  conversationEvidenceRejectsDraft,
-  type RagConversationOutcome,
-} from './outcome';
+import type { RagConversationOutcome } from './outcome';
 import type { ColdConversationSourceOwner } from '../aiFeatures/integration/coldConversationSourceResolvers';
-import { answerUsesDeletedHealthEvidence } from './conversationHealthDeletion';
 
 /** Replace only the adopted interrupted bubble; never append another question/answer pair.
  * The controller must still verify its current owner immediately before applying this pure result.
@@ -41,12 +37,7 @@ export function replaceColdConversationAnswer(input: {
     owner.requestId !== input.requestId ||
     !session.messages.some(
       message => message.id === input.userMessageId && message.role === 'user',
-    ) ||
-    (session.pendingMessage?.withholdHealthBody &&
-      answerUsesDeletedHealthEvidence(
-        outcome,
-        session.pendingMessage.deletedHealthIds,
-      ))
+    )
   )
     return undefined;
   // A resumed report or reply is announced like one that was never interrupted.
@@ -96,13 +87,14 @@ export function withoutColdRecovery(
   responseId: number,
   outcome?: RagConversationOutcome,
 ) {
-  const rejectDraft = outcome && conversationEvidenceRejectsDraft(outcome);
+  const rejectDraft =
+    outcome?.status === 'failure' && outcome.discardUnverifiedDraft === true;
   return session.messages.flatMap(message => {
     if (message.id !== responseId) return [message];
     if (rejectDraft) {
       const pending = session.pendingMessage;
       const opening =
-        pending?.id === responseId && !pending.withholdHealthBody
+        pending?.id === responseId
           ? (pending.initialResponse ?? message.initialResponse)
           : undefined;
       // Preserve only the independently reviewed opening on its exact original turn.
@@ -140,7 +132,7 @@ export function coldOutcomeFailure(
   );
 }
 
-/** Promote only the matching pending preview, retaining deletion withholding across pause/Stop. */
+/** Promote only the matching pending preview across pause/Stop. */
 export function coldPreviewPatch(
   session: ConversationSession,
   message: DisplayMessage,
@@ -148,17 +140,8 @@ export function coldPreviewPatch(
   const pending = session.pendingMessage;
   if (pending?.id !== message.id) return {};
   return {
-    content: pending.withholdHealthBody ? '' : pending.content,
+    content: pending.content,
     sourceOwner: pending.sourceOwner ?? message.sourceOwner,
-    ...(pending.withholdHealthBody
-      ? {
-          citations: [],
-          healthSources: [],
-          toolEvents: pending.toolEvents?.filter(
-            event => event.inputSummary.sourceKind === 'external_medical',
-          ),
-        }
-      : {}),
   };
 }
 

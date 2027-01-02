@@ -98,12 +98,9 @@ export function createPreparedContext(): ReadyContext {
     query: '합성 검사 결과',
     evidence: collection(initial),
     searchEvidence: async () => collection(supplemental),
-    revalidateEvidence: async () => true,
+    retainedSource: () => undefined,
+    completeEvidence: item => item,
     loadCitedSource: async item => item,
-    reloadPersonalEvidence: async reference =>
-      [initial, supplemental].find(
-        item => item.evidenceId === reference.evidenceId,
-      ),
   };
 }
 

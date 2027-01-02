@@ -40,15 +40,10 @@ type Mode =
   | 'healthy'
   | 'partial'
   | 'unavailable'
-  | 'retired'
-  | 'deleted-before-scout'
   | 'refusal'
   | 'no-alternative';
 async function run(mode: Mode) {
-  let current = true;
   let pulled = false;
-  let emptyChecks = 0;
-  let healthChecks = 0;
   const calls: LanguageModelRequest[] = [];
   const events: string[] = [];
   const originals = new Map<string, LanguageModelResponse>();
@@ -123,12 +118,7 @@ async function run(mode: Mode) {
   const external = jest.fn(async () => batch([]));
   const healthTool = tool(toolId, async () => {
     events.push('health-read');
-    if (mode === 'retired') current = false;
-    const rows = ['healthy', 'refusal', 'administrative-health', 'deleted-before-scout'].includes(
-      mode,
-    )
-      ? [health]
-      : [];
+    const rows = ['healthy', 'refusal', 'administrative-health'].includes(mode) ? [health] : [];
     return batch(rows, mode === 'partial' || mode === 'unavailable' ? mode : undefined);
   });
   const documentTool = tool(docId, async (request) => {
@@ -174,11 +164,6 @@ async function run(mode: Mode) {
     ],
     consent: { authorize: async () => 'renewal_required' },
     initialEvidence: batch([]),
-    async revalidateEvidence(refs) {
-      if (!refs.length) emptyChecks += 1;
-      if (refs.some((ref) => ref.evidenceId === health.evidenceId)) healthChecks += 1;
-      return current && !(mode === 'deleted-before-scout' && healthChecks >= 2);
-    },
     execution: {
       operationRunId: 'synthetic-consulted-research',
       providerId: provider.id,
@@ -199,7 +184,7 @@ async function run(mode: Mode) {
   };
   const result = await runMultiAgentWorkflow(options);
   expect(external).not.toHaveBeenCalled();
-  return { result, events, calls, retire, emptyChecks, healthChecks };
+  return { result, events, calls, retire };
 }
 test.each(['document-only', 'administrative-health'] as const)(
   'only a checked insufficient read can return to bounded document research: %s',
@@ -220,11 +205,9 @@ test.each(['document-only', 'administrative-health'] as const)(
     });
     expect(tested.calls).toHaveLength(4);
     expect(tested.retire).toHaveBeenCalledTimes(1);
-    expect(tested.emptyChecks).toBeGreaterThan(1);
-    if (mode === 'administrative-health') expect(tested.healthChecks).toBeGreaterThan(2);
   },
 );
-test.each(['partial', 'unavailable', 'retired', 'deleted-before-scout', 'no-alternative'] as const)(
+test.each(['partial', 'unavailable', 'no-alternative'] as const)(
   'an ineligible read does not trigger alternate provider dispatch: %s',
   async (mode) => {
     const tested = await run(mode);

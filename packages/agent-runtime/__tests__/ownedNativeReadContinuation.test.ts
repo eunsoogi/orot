@@ -12,16 +12,10 @@ import {
 } from '../src';
 import { coverage, item, output, task, toolId } from './auditedLocalStagedCompletionInputs';
 
-test.each([
-  ['current', 'streamed'],
-  ['stale', 'streamed'],
-  ['current', 'complete'],
-  ['stale', 'complete'],
-] as const)(
-  'graph owns one exact native quote and closes callback history (%s, %s)',
-  async (mode, transport) => {
+test.each(['streamed', 'complete'] as const)(
+  'graph owns one exact native quote and closes callback history (%s)',
+  async (transport) => {
     const wires: LanguageModelRequest[] = [];
-    let current = true;
     const bridge: AppleFoundationModelsNativeBridge = {
       async getAvailability() {
         return { status: 'available', nativeContextAdmission: true, contextWindowTokens: 8192 };
@@ -42,7 +36,6 @@ test.each([
             toolCallId: 'quote-callback',
             result: { index: 0, quoteSelectionPending: true },
           });
-          current = mode === 'current';
           return output({ ranges: [{ start: 0, end: 5 }] });
         }
         expect(JSON.stringify(wire.messages)).not.toContain('quote-callback');
@@ -124,7 +117,6 @@ test.each([
       },
       consent: { authorize: async () => 'renewal_required' },
       initialEvidence: { items: [], coverage: [], conflicts: [] },
-      revalidateEvidence: async () => current,
       prepareOwnedNativeReadContinuation: async () => ({
         format: {
           name: 'ExactQuote',
@@ -133,13 +125,12 @@ test.each([
         instruction: 'Select an exact range.',
         data: { text: 'PRIVATE_SYNTHETIC_EXCERPT' },
         receipt: { index: 0, quoteSelectionPending: true },
-        revalidate: async () => current,
         settle: settled,
       }),
     });
-    expect(result.status).toBe(mode === 'current' ? 'result' : 'stale_evidence');
-    expect(wires).toHaveLength(mode === 'current' ? 3 : 2);
-    expect(settled).toHaveBeenCalledTimes(mode === 'current' ? 1 : 0);
+    expect(result.status).toBe('result');
+    expect(wires).toHaveLength(3);
+    expect(settled).toHaveBeenCalledTimes(1);
   },
 );
 
@@ -225,7 +216,6 @@ test('cloud model with toolCalling and structuredOutput runs the same owned quot
     },
     consent: { authorize: async () => 'authorized' },
     initialEvidence: { items: [], coverage: [], conflicts: [] },
-    revalidateEvidence: async () => true,
     prepareOwnedNativeReadContinuation: async () => ({
       format: {
         name: 'ExactQuote',

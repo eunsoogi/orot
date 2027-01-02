@@ -17,7 +17,7 @@ import {
   usesOverviewConsultedResult,
   usesConsultedPossibilityResult,
 } from './routedPossibilityExperimentOwners';
-import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/localEvidenceIdentity';
 import { appDataReads } from '../conversationTools/appDataReads';
 import { createOwnedRepeatedHealthReadProof } from './ownedRepeatedHealthReadProof';
 import { isLivePossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';

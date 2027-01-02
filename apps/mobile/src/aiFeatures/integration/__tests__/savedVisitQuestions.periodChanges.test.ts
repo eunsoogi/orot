@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { commitHealthKitChanges } from '../../../healthkit/commitHealthKitChanges';
 import {
   visitHealthFixture,
@@ -58,10 +59,7 @@ test.each(['addition', 'update'] as const)(
         await f.registry.readSource(citation, new AbortController().signal),
       ).toEqual({ status: 'changed' });
       expect(
-        await f.registry.revalidateEvidence(
-          [citation],
-          new AbortController().signal,
-        ),
+        await sourcesOpen(f.registry, [citation], new AbortController().signal),
       ).toBe(false);
       // Displaying history never relaxes the strict original-version path used for fresh evidence.
       await expect(
@@ -121,10 +119,10 @@ test('retains a working current citation when another question period changes', 
       scope,
       report: await f.read(periodWindow, ['activity']),
     });
-    const activity = await f.prepared.reloadPersonalEvidence(
-      registry.resolve(alias)!,
-    );
-    if (!activity) throw new Error('Activity period was not captured.');
+    const activity = await f.prepared.loadCitedSource({
+      ...registry.resolve(alias)!,
+      content: alias.content,
+    });
     const activityQuestion = {
       ...f.question,
       identity: { id: 'synthetic-health-activity' },
@@ -142,13 +140,15 @@ test('retains a working current citation when another question period changes', 
       throw new Error('The reviewed list was hidden.');
     expect(restored.questions).toHaveLength(2);
     expect(
-      await f.registry.revalidateEvidence(
+      await sourcesOpen(
+        f.registry,
         restored.questions[0]!.citations,
         new AbortController().signal,
       ),
     ).toBe(true);
     expect(
-      await f.registry.revalidateEvidence(
+      await sourcesOpen(
+        f.registry,
         restored.questions[1]!.citations,
         new AbortController().signal,
       ),
@@ -232,10 +232,7 @@ test.each(['failing', 'missing', 'never settling'] as const)(
           .status,
       ).toBe('unavailable');
       expect(
-        await f.registry.revalidateEvidence(
-          [citation],
-          new AbortController().signal,
-        ),
+        await sourcesOpen(f.registry, [citation], new AbortController().signal),
       ).toBe(false);
     } finally {
       f.close();

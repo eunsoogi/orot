@@ -73,6 +73,12 @@ test.each([
   expect(archive(reason)?.activity).toBe(activity);
 });
 
+test('a refused consent restores the deleted-record explanation', () => {
+  const activity = t('ragConversation.failureReadRecordDeleted');
+  expect(restore('read-record-deleted')?.activity).toBe(activity);
+  expect(archive('read-record-deleted')?.activity).toBe(activity);
+});
+
 test('a completed answer is not labeled unknown even with legacy metadata', () => {
   const [user, answer] = conversationRestoredMessages(
     [

@@ -116,6 +116,7 @@ test('Daily Summary selection itself refuses the selected model before its data 
     get data() {
       return denied();
     },
+    clearGeneration: null,
     get storage() {
       return denied();
     },
@@ -146,7 +147,6 @@ test('health-pattern recommendation preserves the eligible deterministic questio
     readCommittedHealthPatternSummary: async () => ({
       status: 'unavailable' as const,
     }),
-    confirmPreparedHealthPatternSummary: jest.fn(async () => true),
   };
   const tools = jest.fn(syntheticHealthPatternTools());
   const { selectedAiForReport } = createFeatureSelectors(undefined);
@@ -177,7 +177,6 @@ test('health-pattern recommendation preserves the eligible deterministic questio
       })),
     },
   });
-  expect(prepared.confirmPreparedHealthPatternSummary).toHaveBeenCalled();
   expect(availability).toHaveBeenCalled();
   expect(tools).not.toHaveBeenCalled();
   expect(result.length).toBeGreaterThan(0);

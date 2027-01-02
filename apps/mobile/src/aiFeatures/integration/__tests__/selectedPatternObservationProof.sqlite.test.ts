@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { chunkStructuredRecord } from '@orot/rag';
 import { createRecordRepository } from '@orot/storage';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
@@ -9,7 +10,7 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 
 test.each(['changed metadata', 'removed', 'cancelled'] as const)(
-  'the same-proof selected observation reuse rechecks the full record on every operation (%s)',
+  'opening a selected observation compares the full record every time (%s)',
   async condition => {
     const f = openFinalSaveSqlite(true);
     try {
@@ -31,21 +32,14 @@ test.each(['changed metadata', 'removed', 'cancelled'] as const)(
       if (!evidence) throw new Error('Expected selected original records');
       const references = [...evidence.references.values()];
       const proof = () =>
-        evidence.registry.revalidateEvidence(references, controller.signal);
-      const initialReads: string[] = [];
-      f.hooks.beforeStatement = sql => {
-        if (sql.includes('FROM health_observations')) initialReads.push(sql);
-      };
+        sourcesOpen(evidence.registry, references, controller.signal);
       await expect(proof()).resolves.toBe(true);
-      expect(initialReads).toHaveLength(1);
-      expect(initialReads[0]).toContain('admitted AS MATERIALIZED');
-      f.hooks.beforeStatement = undefined;
-      let batches = 0;
       f.hooks.afterStatement = sql => {
-        if (sql.includes('admitted AS MATERIALIZED')) {
-          batches++;
-          if (condition === 'cancelled') controller.abort();
-        }
+        if (
+          condition === 'cancelled' &&
+          sql.includes('FROM health_observations')
+        )
+          controller.abort();
       };
       if (condition === 'changed metadata') {
         // ingestedAt is not in a chunk: only the full record proof detects this.
@@ -63,12 +57,12 @@ test.each(['changed metadata', 'removed', 'cancelled'] as const)(
         await records.delete('health_observation', first.id);
       }
       await expect(proof()).resolves.toBe(false);
-      expect(batches).toBe(1);
-      // Evidence state was not reused by a new operation or generation.
+      // The other record is unchanged and still opens.
       f.hooks.afterStatement = undefined;
       if (condition !== 'cancelled') {
         expect(
-          await evidence.registry.revalidateEvidence(
+          await sourcesOpen(
+            evidence.registry,
             [references[1]!],
             controller.signal,
           ),
@@ -81,10 +75,10 @@ test.each(['changed metadata', 'removed', 'cancelled'] as const)(
 );
 
 test.each([
-  'canonical deletion during batch',
-  'canonical edit after last cached member',
+  'deletion after the first read',
+  'edit after the first read',
 ] as const)(
-  'the same selected certificate retires before returning when there is a %s',
+  'a selected record does not open as it was cited after a %s',
   async edge => {
     const f = openFinalSaveSqlite(true);
     let mutation: Promise<unknown> | undefined;
@@ -98,9 +92,7 @@ test.each([
         provenance: {
           ...reportObservation.provenance,
           sourceRecordIds:
-            edge === 'canonical edit after last cached member'
-              ? [first.id]
-              : [],
+            edge === 'edit after the first read' ? [first.id] : [],
         },
       };
       for (const row of [first, second])
@@ -114,29 +106,17 @@ test.each([
       if (!evidence) throw Error('Missing selected receipt');
       const a = evidence.references.get(first.id)!;
       const b = evidence.references.get(second.id)!;
-      const selected =
-        edge === 'canonical deletion during batch' ? [a, b] : [b];
+      const selected = edge === 'deletion after the first read' ? [a, b] : [b];
       // Without the write in between, the same check accepts the evidence.
       await expect(
-        evidence.registry.revalidateEvidence(selected, signal),
+        sourcesOpen(evidence.registry, selected, signal),
       ).resolves.toBe(true);
       const originalRevision = independentReadMutation(f.database);
-      let readsBeforeWrite = 0;
       f.hooks.afterStatement = sql => {
-        if (mutation) return;
-        if (sql.includes('FROM health_observations')) readsBeforeWrite++;
-        if (
-          edge === 'canonical deletion during batch' &&
-          sql.includes('admitted AS MATERIALIZED')
-        ) {
+        if (mutation || !sql.includes('FROM health_observations')) return;
+        if (edge === 'deletion after the first read') {
           mutation = owner.delete('health_observation', second.id);
-        }
-        // Selected B read and chunk already happened. Its linked A is checked
-        // separately using the existing repository, whose row remains unchanged.
-        if (
-          edge === 'canonical edit after last cached member' &&
-          /FROM health_observations WHERE id = \? .*ORDER BY id/s.test(sql)
-        ) {
+        } else {
           const revision = new Date(
             Date.parse(second.ingestedAt) + 60000,
           ).toISOString();
@@ -147,22 +127,15 @@ test.each([
           mutation = owner.put('health_observation', edited);
         }
       };
-      const accepted = await evidence.registry.revalidateEvidence(
-        selected,
-        signal,
-      );
+      const accepted = await sourcesOpen(evidence.registry, selected, signal);
       expect(mutation).toBeDefined();
-      // The edit comes after the selected record and its linked record were read.
-      expect(readsBeforeWrite).toBe(
-        edge === 'canonical deletion during batch' ? 1 : 2,
-      );
       await mutation;
       expect(independentReadMutation(f.database)).not.toBe(originalRevision);
       expect(accepted).toBe(false);
       f.hooks.afterStatement = undefined;
-      await expect(
-        evidence.registry.revalidateEvidence([a], signal),
-      ).resolves.toBe(true);
+      await expect(sourcesOpen(evidence.registry, [a], signal)).resolves.toBe(
+        true,
+      );
     } finally {
       await mutation?.catch(() => undefined);
       f.close();

@@ -26,6 +26,6 @@ export async function confirmStoredVisitLink(input: {
     });
   };
   return input.waits
-    ? readBetweenWrites(input.admission.database, input.signal, read)
+    ? readBetweenWrites(input.admission.database, read, input.signal)
     : read();
 }

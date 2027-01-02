@@ -13,11 +13,16 @@ import {
   decodeConversationResumeBoundary,
   isSafeConversationResumePhase,
 } from './conversationWorkflowResumeBoundary';
+import type { AnswerReads } from '../aiFeatures/integration/answerReads';
+import {
+  refuseSnapshotOfDeletedRecord,
+  saveWaitingReads,
+} from './conversationWaitingReads';
 import { refuseSnapshotOfUnusableMemory } from './memoriesInSnapshot';
 import { createConversationWorkflowResumeStorage } from './conversationWorkflowResumeStorage';
 import type { ConversationContinuationIdentity } from './conversationWorkflowContinuationIdentity';
 
-/** Storage only: opening data grants no permission. Claim requires fresh reconstruction/source checks.
+/** Storage only: opening data grants no permission. Claim requires the exact saved reconstruction.
  * A disappeared process never permits takeover of a claimed or uncertain external operation. */
 export function createConversationColdResumeStorage(database: SqlDatabase) {
   async function matches(
@@ -32,7 +37,6 @@ export function createConversationColdResumeStorage(database: SqlDatabase) {
         : undefined;
     return owner &&
       owner.status === status &&
-      owner.epoch === d.sourceEpoch &&
       owner.manifest === stableJson(d.manifest) &&
       owner.question === d.request &&
       (owner.input_json ?? null) === d.submittedInput &&
@@ -66,23 +70,11 @@ export function createConversationColdResumeStorage(database: SqlDatabase) {
     return (
       !!owner &&
       row?.payload === payload &&
-      row.epoch === owner.epoch &&
       checkpoint?.checkpointId === d.checkpointId &&
       row.checkpoint_binding === checkpoint.bytes
     );
   }
   return {
-    /** Capture before reading source snapshots; any intervening mutation invalidates save. */
-    async sourceEpoch() {
-      await setupConversationColdResume(database);
-      return Number(
-        (
-          await database.execute(
-            'SELECT value FROM conversation_journal_epoch WHERE id = 1',
-          )
-        ).rows[0].value,
-      );
-    },
     /** Save after the durable safe boundary, before marking the active request interrupted. */
     async save(descriptor: ConversationColdResumeDescriptor) {
       const payload = encodeColdResume(descriptor);
@@ -101,16 +93,19 @@ export function createConversationColdResumeStorage(database: SqlDatabase) {
           if (
             old.attempt === d.attempt &&
             (previous.payload !== payload ||
-              previous.checkpoint_binding !== checkpoint.bytes ||
-              previous.epoch !== owner.epoch)
+              previous.checkpoint_binding !== checkpoint.bytes)
           )
             throw new Error('Cold resume boundary is immutable.');
         }
         await refuseSnapshotOfUnusableMemory(sql, d.reconstruction);
+        const reads = d.reconstruction.reads as unknown as
+          AnswerReads | undefined;
+        await refuseSnapshotOfDeletedRecord(sql, d.manifest.requestId, reads);
+        await saveWaitingReads(sql, d.manifest.requestId, reads);
         await sql.execute(
           `INSERT OR REPLACE INTO conversation_cold_resumes
-          (request_id, payload, checkpoint_binding, epoch) VALUES (?, ?, ?, ?)`,
-          [d.manifest.requestId, payload, checkpoint.bytes, owner.epoch],
+          (request_id, payload, checkpoint_binding) VALUES (?, ?, ?)`,
+          [d.manifest.requestId, payload, checkpoint.bytes],
         );
       });
     },

@@ -4,7 +4,7 @@ const known: Readonly<Record<string, Outcome>> = {
   'The task responder returned malformed structured output.': 'task_json',
   'The task requires a source-kind lookup before its final answer.':
     'task_required_source',
-  'The allowlisted evidence search did not produce valid current evidence.':
+  'The allowlisted evidence search did not produce valid evidence.':
     'task_read_rejected',
   'The read selection was invalid.': 'staged_scout_rejected',
   'The task responder returned an invalid envelope: consulted_shape.':

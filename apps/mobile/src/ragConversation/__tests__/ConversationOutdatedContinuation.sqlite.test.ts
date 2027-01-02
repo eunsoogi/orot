@@ -1,4 +1,4 @@
-import { getRagConversationFailureCopy } from '../copy';
+import { t } from '../../i18n';
 import {
   pausedAnswer as answer,
   pausedConversationFixture,
@@ -16,102 +16,28 @@ describe.each([
 ])(
   'an answer waiting for a decision ($place model)',
   ({ remoteProcessing }) => {
-    test('ends with the outdated message after any stored record changed, then answers a new question', async () => {
-      const f = await pausedConversationFixture(remoteProcessing);
-      try {
-        expect(f.calls).toHaveLength(0);
-        await f.editUnrelatedRecord();
-        expect(
-          (
-            await f.database.execute(
-              'SELECT DISTINCT status FROM conversation_operation_journal',
-            )
-          ).rows,
-        ).toEqual([{ status: 'invalidated' }]);
-
-        await f.resume();
-
-        expect(f.calls).toHaveLength(0);
-        expect(f.session().error).toBe(
-          getRagConversationFailureCopy('stale_evidence'),
-        );
-        expect(await f.checkpointsSincePause()).toBe(1);
-
-        await f.ask(nextQuestion);
-        expect(f.calls).toHaveLength(1);
-        expect(f.session().messages.at(-1)).toMatchObject({
-          role: 'assistant',
-          content: expect.stringContaining(answer),
-        });
-      } finally {
-        f.close();
-      }
-    });
-
-    // The evidence check before the graph refuses these, so no checkpoint is added.
     test.each([
+      'addRecord',
+      'editUnrelatedRecord',
       'changeCitedValue',
-      'deleteCitedRecord',
       'deleteUnrelatedRecord',
     ] as const)(
-      'says that the records changed after %s, without a model call',
+      'continues with the records it had read after %s',
       async change => {
-        const f = await pausedConversationFixture(remoteProcessing);
-        try {
-          await f[change]();
-          await f.resume();
-          expect(f.calls).toHaveLength(0);
-          expect(f.session().error).toBe(
-            getRagConversationFailureCopy('stale_evidence'),
-          );
-          expect(await f.checkpointsSincePause()).toBe(0);
-          await f.ask(nextQuestion);
-          expect(f.session().messages).toContainEqual(
-            expect.objectContaining({ role: 'user', content: nextQuestion }),
-          );
-        } finally {
-          f.close();
-        }
-      },
-    );
-
-    test.each([
-      ['changeCitedValue', 'stale_evidence'],
-      ['deleteCitedRecord', 'stale_evidence'],
-      ['failReads', 'unavailable'],
-    ] as const)(
-      'after %s inside the workflow, the answer ends as %s',
-      async (change, kind) => {
-        const f = await pausedConversationFixture(remoteProcessing);
-        try {
-          f.duringWorkflow(f[change]);
-          await f.resume();
-          expect(f.calls).toHaveLength(0);
-          expect(await f.claims()).toBe(1);
-          expect(f.session().error).toBe(getRagConversationFailureCopy(kind));
-        } finally {
-          f.close();
-        }
-      },
-    );
-
-    // The final check of the report refuses the turn too, and names the same reason.
-    test.each([
-      ['changeCitedValue', 'stale_evidence'],
-      ['deleteCitedRecord', 'stale_evidence'],
-      ['replaceReport', 'stale_evidence'],
-      ['failReads', 'retrieval_failed'],
-    ] as const)(
-      'after %s, a question about a daily report ends as %s',
-      async (change, kind) => {
         for (const inside of [false, true]) {
-          const f = await pausedConversationFixture(remoteProcessing, true);
+          const f = await pausedConversationFixture(remoteProcessing);
           try {
             if (inside) f.duringWorkflow(f[change]);
             else await f[change]();
             await f.resume();
-            expect(f.calls).toHaveLength(0);
-            expect(f.session().error).toBe(getRagConversationFailureCopy(kind));
+            expect(f.calls).toHaveLength(1);
+            expect(f.session().error ?? '').toBe('');
+            expect(f.session().messages.at(-1)).toMatchObject({
+              role: 'assistant',
+              content: expect.stringContaining(answer),
+            });
+            await f.ask(nextQuestion);
+            expect(f.calls).toHaveLength(2);
           } finally {
             f.close();
           }
@@ -119,16 +45,102 @@ describe.each([
       },
     );
 
-    test('does not say that records changed when they could not be read', async () => {
+    test.each([
+      'changeCitedValue',
+      'deleteUnrelatedRecord',
+      'replaceReport',
+    ] as const)(
+      'continues a question about a daily report after %s',
+      async change => {
+        for (const inside of [false, true]) {
+          const f = await pausedConversationFixture(remoteProcessing, true);
+          try {
+            if (inside) f.duringWorkflow(f[change]);
+            else await f[change]();
+            await f.resume();
+            expect(f.calls).toHaveLength(1);
+            expect(f.session().error ?? '').toBe('');
+          } finally {
+            f.close();
+          }
+        }
+      },
+    );
+
+    test.each([false, true])(
+      'ends when a record that it had read is deleted (about a daily report: %s)',
+      async aboutDailyReport => {
+        const f = await pausedConversationFixture(
+          remoteProcessing,
+          aboutDailyReport,
+        );
+        try {
+          expect(await f.storedWork()).not.toEqual([]);
+          await f.deleteCitedRecord();
+          expect(await f.storedWork()).toEqual([]);
+          await f.resume();
+          expect(f.calls).toHaveLength(0);
+          expect(f.session().error).toBe(
+            t('ragConversation.failureReadRecordDeleted'),
+          );
+          await f.ask(nextQuestion);
+          expect(f.calls).toHaveLength(1);
+        } finally {
+          f.close();
+        }
+      },
+    );
+
+    test('ends with the saved report that it is about', async () => {
+      const f = await pausedConversationFixture(remoteProcessing, true);
+      try {
+        const before = await f.storedWork();
+        expect(before).not.toEqual([]);
+        const deleteReport = (commit: boolean) =>
+          f.database.transaction(async tx => {
+            await tx.execute('DELETE FROM symptom_summary_runs');
+            if (!commit) throw new Error('Synthetic failure.');
+          });
+        // The report and the stored work go together or not at all.
+        await expect(deleteReport(false)).rejects.toThrow('Synthetic failure.');
+        expect(await f.storedWork()).toEqual(before);
+        await deleteReport(true);
+        expect(await f.storedWork()).toEqual([]);
+        await f.resume();
+        expect(f.calls).toHaveLength(0);
+        expect(f.session().error).toBe(
+          t('ragConversation.failureReadRecordDeleted'),
+        );
+        expect(f.session().messages).toContainEqual(
+          expect.objectContaining({ role: 'user' }),
+        );
+      } finally {
+        f.close();
+      }
+    });
+
+    test('goes on when a record that it had read is deleted after Continue', async () => {
+      const f = await pausedConversationFixture(remoteProcessing);
+      try {
+        f.duringWorkflow(f.deleteCitedRecord);
+        await f.resume();
+        expect(f.calls).toHaveLength(1);
+        expect(f.session().messages.at(-1)).toMatchObject({
+          content: expect.stringContaining(answer),
+        });
+        expect(await f.storedWork()).toEqual([]);
+      } finally {
+        f.close();
+      }
+    });
+
+    test('needs no further read of the records', async () => {
       const f = await pausedConversationFixture(remoteProcessing);
       try {
         await f.failReads();
         await f.resume();
-        expect(f.calls).toHaveLength(0);
-        expect(f.session().error).toBe(
-          getRagConversationFailureCopy('unavailable'),
-        );
-        expect(await f.checkpointsSincePause()).toBe(0);
+        expect(f.calls).toHaveLength(1);
+        expect(f.session().error ?? '').toBe('');
       } finally {
         f.close();
       }

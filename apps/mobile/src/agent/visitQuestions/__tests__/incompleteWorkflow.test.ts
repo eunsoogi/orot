@@ -67,9 +67,6 @@ it('returns source-free clarification questions after a completed empty search',
         question.kind === 'clarification' && question.citations.length === 0,
     ),
   ).toBe(true);
-  expect(prepared.revalidateEvidence).toHaveBeenCalledWith([], {
-    allowEmpty: true,
-  });
 });
 
 it('preserves exact citations alongside clarification after partial retrieval', async () => {

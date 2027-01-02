@@ -17,14 +17,8 @@ const window = {
 
 const generation =
   'SELECT mutations, deletions FROM health_context_generation WHERE singleton = 1';
-const changeAt = {
-  'during-aggregation': 1,
-  'after-report-probe': 2,
-  'after-last-transaction-probe': 3,
-} as const;
-type Boundary = keyof typeof changeAt;
 
-async function setup(boundary?: Boundary) {
+async function setup(changeAfterReport = false) {
   const fixture = openOpSqliteFileQueue();
   await runMigrations(fixture.database);
   await ensureHealthContextGeneration(fixture.database);
@@ -38,7 +32,6 @@ async function setup(boundary?: Boundary) {
     ),
   );
   const checks: string[] = [];
-  let trip = 0;
   let changed = false;
   const database: SqlDatabase = {
     ...fixture.database,
@@ -54,8 +47,7 @@ async function setup(boundary?: Boundary) {
             const result = await tx.execute(sql, params);
             if (sql === generation) {
               checks.push('transaction');
-              trip += 1;
-              if (boundary && !changed && trip === changeAt[boundary]) {
+              if (changeAfterReport && !changed) {
                 changed = true;
                 await tx.execute(
                   'UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + 1 WHERE singleton = 1',
@@ -70,7 +62,7 @@ async function setup(boundary?: Boundary) {
   return { fixture, database, checks };
 }
 
-test('ordinary heart-rate report skips only the cold cache probe and retains generation checks in and after the transaction', async () => {
+test('ordinary heart-rate report reads its generation once, and a repeat only checks the cache', async () => {
   const { fixture, database, checks } = await setup();
   try {
     let expected: HealthContextReport | undefined;
@@ -80,12 +72,7 @@ test('ordinary heart-rate report skips only the cold cache probe and retains gen
     expect(expected?.quantities[0]?.concept).toBe('heart_rate');
     const read = createHealthContextReader(database);
     expect(await read(window, ['measurements'])).toEqual(expected);
-    expect(checks).toEqual([
-      'transaction',
-      'transaction',
-      'transaction',
-      'outer',
-    ]);
+    expect(checks).toEqual(['transaction']);
     checks.length = 0;
     expect(await read(window, ['measurements'])).toEqual(expected);
     expect(checks).toEqual(['outer']);
@@ -94,26 +81,17 @@ test('ordinary heart-rate report skips only the cold cache probe and retains gen
   }
 });
 
-test.each([
-  ['during-aggregation', 'Health context changed during aggregation.'],
-  ['after-report-probe', 'Health context changed during aggregation.'],
-  [
-    'after-last-transaction-probe',
-    'Health context changed before publication.',
-  ],
-] as const)(
-  'a generation change %s rejects the old report',
-  async (boundary, message) => {
-    const { fixture, database } = await setup(boundary);
-    try {
-      const read = createHealthContextReader(database);
-      await expect(read(window, ['measurements'])).rejects.toThrow(message);
-      // A successful subsequent request did not receive a stale cache entry.
-      const successor = await read(window, ['measurements']);
-      expect(successor.quantities[0]?.concept).toBe('heart_rate');
-      expect(successor.deletionGeneration).toBe(1);
-    } finally {
-      await fixture.close();
-    }
-  },
-);
+test('a change right after the report was read leaves that report usable, and the next request reads again', async () => {
+  const { fixture, database } = await setup(true);
+  try {
+    const read = createHealthContextReader(database);
+    const report = await read(window, ['measurements']);
+    expect(report.quantities[0]?.concept).toBe('heart_rate');
+    expect(report.deletionGeneration).toBe(0);
+    const successor = await read(window, ['measurements']);
+    expect(successor.quantities[0]?.concept).toBe('heart_rate');
+    expect(successor.deletionGeneration).toBe(1);
+  } finally {
+    await fixture.close();
+  }
+});

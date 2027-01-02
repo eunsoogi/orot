@@ -45,9 +45,7 @@ export async function validateColdRagBatches(
             },
       ),
     ) ||
-    signal.aborted ||
-    (references.length &&
-      !(await options.revalidateEvidence(references, signal)))
+    signal.aborted
   )
     throw new Error('Cold evidence no longer satisfies current policy.');
   const actual = new Set(

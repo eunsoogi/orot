@@ -163,11 +163,7 @@ test('attributes a terminal append to owned phases and separates awaited SQL fro
       heldTicks: body.heldTicks - sql.heldTicks,
       hostMs: body.hostMs - sql.hostMs,
     };
-    // Lineage validation is nested in body and must not be subtracted twice.
-    const exclusivePhases = toolAppendPhases.filter(
-      phase => phase !== 'lineage_validation',
-    );
-    const outsideOwnedPhases = exclusivePhases.reduce((outside, phase) => {
+    const outsideOwnedPhases = toolAppendPhases.reduce((outside, phase) => {
       const time = clock.duration(phase);
       return {
         heldTicks: outside.heldTicks - time.heldTicks,

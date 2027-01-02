@@ -18,7 +18,6 @@ export function conversationOpeningDelivery(input: {
   const eligible = () => {
     const pending = input.pending();
     return pending &&
-      !pending.withholdHealthBody &&
       (!pending.initialResponse || pending.initialResponse.source === 'receipt')
       ? pending
       : null;

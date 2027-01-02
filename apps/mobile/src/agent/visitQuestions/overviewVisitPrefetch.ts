@@ -3,11 +3,11 @@ import { appDataReads } from '../../conversationTools/appDataReads';
 import { conversationGeneratedTools } from '../../aiFeatures/integration/conversationGeneratedTools';
 import type { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
-import type { CaptureVisitPeriodEmpty } from './overviewVisitPeriodEmptyProof';
+import type { ReadVisitPeriodEmpty } from './overviewVisitPeriodEmpty';
 
 type DirectOverviewPrefetch = {
   readonly tools: readonly EvidenceSearchTool[];
-  readonly capture?: CaptureVisitPeriodEmpty;
+  readonly readEmpty?: ReadVisitPeriodEmpty;
 };
 
 const stockTools = new WeakSet<EvidenceSearchTool>();
@@ -53,7 +53,7 @@ export function overviewVisitPrefetch(
     readonly generatedTools?: readonly EvidenceSearchTool[];
     readonly prepared: {
       readonly overviewHealthContextTool?: EvidenceSearchTool;
-      readonly captureOverviewEmptyPeriod?: CaptureVisitPeriodEmpty;
+      readonly readOverviewEmptyPeriod?: ReadVisitPeriodEmpty;
     };
   },
   buildTools: (
@@ -65,7 +65,7 @@ export function overviewVisitPrefetch(
   const snapshot = [...(original ?? [])];
   const prefetch = {
     tools: buildTools(input.prepared.overviewHealthContextTool),
-    capture: input.prepared.captureOverviewEmptyPeriod,
+    readEmpty: input.prepared.readOverviewEmptyPeriod,
   };
   prefetchCatalogs.set(
     prefetch,

@@ -25,7 +25,7 @@ test('stores actual submission, accepted and applied observation times once and 
     const journal = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     await journal.loadOrCreate(identity);
     await journal.begin({ ...identity, revision: 0 });
@@ -101,7 +101,7 @@ test('boundary acknowledge timestamps only newly applied input and never invents
     const journal = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     await journal.steering!.enqueue('boundary', 'Synthetic update');
     await journal.steering!.bind(identity.operationId, {
@@ -143,7 +143,7 @@ test('legacy receipts have no fabricated times and a fenced late receipt cannot 
     const journal = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     await f.connection.database.execute(
       'INSERT INTO conversation_steering VALUES (?, ?, ?, ?, ?, ?)',

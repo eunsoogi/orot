@@ -9,9 +9,7 @@ import type {
   MultiAgentRunResult,
   MultiAgentWorkflowOptions,
 } from './contracts';
-import { referencesFromBatch, validateEvidenceBatch } from './evidence';
-import { observeUntilAbort } from './modelCall';
-import { deferEvidenceAdapter } from './modelCallFreshness';
+import { validateEvidenceBatch } from './evidence';
 import { canceled, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowResultPublication } from './workflowResultPublication';
@@ -52,7 +50,7 @@ export async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
       options.initialEvidence.items.some((item) => item.sourceKind === 'external_medical'))
   ) {
     return {
-      status: 'stale_evidence',
+      status: 'unavailable',
       reason: 'Start a fresh local analysis without a retained native tool producer.',
       checkpoint: nonResumableCheckpoint(initialState(options)),
     };
@@ -70,18 +68,15 @@ export async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
   if (options.checkpointer && hasExplicitCheckpointSelector(invocation.config)) {
     // Caller selectors can make state validation and graph resume inspect different snapshots.
     return {
-      status: 'stale_evidence',
+      status: 'unavailable',
       reason: 'A checkpoint selector cannot be used for a persisted run.',
       checkpoint: nonResumableCheckpoint(initialState(options)),
     };
   }
   const resumed = invocation.resumeFrom ? resumeState(invocation.resumeFrom, options) : undefined;
-  if (
-    invocation.resumeFrom &&
-    (!resumed || (await options.operationJournal?.refreshRecovery?.()) === false)
-  ) {
+  if (invocation.resumeFrom && !resumed) {
     return {
-      status: 'stale_evidence',
+      status: 'unavailable',
       reason: 'The saved run cannot be safely resumed; start a fresh run.',
       checkpoint: nonResumableCheckpoint(initialState(options)),
     };
@@ -132,8 +127,8 @@ export async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
         canceled(context);
         return failureResult(context.outcome!, nonResumableCheckpoint(start));
       }
-      if (persisted.status === 'stale') {
-        stop(context, persisted.reason, 'stale_evidence');
+      if (persisted.status === 'not_resumable') {
+        stop(context, persisted.reason, 'unavailable');
         return failureResult(context.outcome!, nonResumableCheckpoint(persisted.state));
       }
       if (persisted.status === 'resumed') {
@@ -151,12 +146,7 @@ export async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
       );
       if (!restored) {
         if (runControl.signal.aborted) canceled(context);
-        else
-          stop(
-            context,
-            'Saved evidence could not be restored at the same source revisions.',
-            'stale_evidence',
-          );
+        else stop(context, 'Saved evidence could not be restored.', 'unavailable');
         return failureResult(context.outcome!, checkpointFromState(start));
       }
       context.currentEvidence = restored;
@@ -169,20 +159,6 @@ export async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
       if (invalid) {
         stop(context, invalid, 'invalid_output');
         return failureResult(context.outcome!, checkpointFromState(start));
-      }
-      const references = referencesFromBatch(options.initialEvidence);
-      if (references.length > 0) {
-        const freshness = await observeUntilAbort(
-          deferEvidenceAdapter(runControl.signal, () =>
-            options.revalidateEvidence(references, runControl.signal),
-          ),
-          runControl.signal,
-        );
-        if (freshness.kind === 'cancelled') canceled(context);
-        else if (freshness.kind === 'error' || !freshness.value) {
-          stop(context, 'Initial evidence was no longer current at run start.', 'stale_evidence');
-        }
-        if (context.outcome) return failureResult(context.outcome, checkpointFromState(start));
       }
     }
 
@@ -218,6 +194,7 @@ export async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
     return failureResult(context.outcome!, nonResumableCheckpoint(start));
   } catch {
     if (runControl.signal.aborted) canceled(context, 'underlying_call_unconfirmed');
+    else if (context.withheld) throw context.withheld.error;
     else stop(context, 'The workflow could not complete safely.', 'unavailable');
     return failureResult(context.outcome!, nonResumableCheckpoint(start));
   } finally {

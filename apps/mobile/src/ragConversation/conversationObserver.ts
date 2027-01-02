@@ -135,7 +135,6 @@ export type RagConversationObserver = Pick<
   readonly selectedMaterial?: {
     readonly signal: AbortSignal;
     isCurrent(): boolean;
-    holdRevision: import('../aiFeatures/integration/recordingRevisionHold').HoldRecordingRevision;
     identity(): SelectedMaterialIdentity;
     read(): Promise<
       (SelectedMaterialIdentity & { content: string }) | undefined
@@ -144,14 +143,12 @@ export type RagConversationObserver = Pick<
   /** Exactly the rows a person ticked in the picker, each pinned to its content. */
   readonly selectedHealthRecords?: Pick<
     NonNullable<RagConversationObserver['selectedMaterial']>,
-    'signal' | 'isCurrent' | 'holdRevision'
+    'signal' | 'isCurrent'
   > & {
     readonly records: readonly import('../healthEvidence/selectedHealthRecords').SelectedHealthRecord[];
   };
   readonly selectedLocalFile?: import('./conversationFileTurnTypes').SelectedConversationFile;
   readonly selectedRecordingTranscript?: {
-    /** Live picker selection only. Recheck at each protected provider handoff. */
-    readonly holdRevision?: import('../aiFeatures/integration/recordingRevisionHold').HoldRecordingRevision;
     readonly sourceId: string;
     readonly signal: AbortSignal;
     readonly isCurrent: () => boolean;

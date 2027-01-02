@@ -13,8 +13,6 @@ export class MultiAgentPauseController {
   /** Whether a later run could continue the wait of the current step. */
   savableWait = true;
   private returning?: Promise<void>;
-  private deciding?: Promise<void>;
-  private recoveryCheck?: () => Promise<boolean>;
   private requested = false;
   private deferredNativeToolDrain = false;
   private provedCooperativePause = false;
@@ -39,30 +37,9 @@ export class MultiAgentPauseController {
     return !this.savableWait && this.awaitReturn !== undefined;
   }
 
-  /** The original journal checks current durable eligibility before interrupting a live wait. */
-  setRecoveryCheck(check?: () => Promise<boolean>) {
-    this.recoveryCheck = check;
-  }
-
   requestPause(): void {
-    if (this.returning || this.deciding) return;
+    if (this.returning) return;
     this.requested = true;
-    const check = this.recoveryCheck;
-    if (!check) {
-      this.applyPause();
-      return;
-    }
-    this.deciding = Promise.resolve()
-      .then(check)
-      .catch(() => false)
-      .then((recoverable) => {
-        if (!recoverable) this.savableWait = false;
-        this.deciding = undefined;
-        this.applyPause();
-      });
-  }
-
-  private applyPause() {
     if (!this.staysOpen) this.interruptWaits();
     else if (this.approvalWaits.size) this.untilReturn();
   }
@@ -89,12 +66,11 @@ export class MultiAgentPauseController {
     const onAbort = () => controller.abort();
     parent.addEventListener('abort', onAbort, { once: true });
     this.approvalWaits.add(controller);
-    if (parent.aborted || (this.requested && !this.deciding && !this.staysOpen)) controller.abort();
+    if (parent.aborted || (this.requested && !this.staysOpen)) controller.abort();
     return {
       signal: controller.signal,
       /** Holds a wait that stays open while the app is away. */
       returned: async () => {
-        if (this.deciding) await observeUntilAbort(this.deciding, controller.signal);
         if (this.requested && !this.staysOpen) controller.abort();
         while (this.requested && this.staysOpen && !controller.signal.aborted)
           await observeUntilAbort(this.untilReturn(), controller.signal);

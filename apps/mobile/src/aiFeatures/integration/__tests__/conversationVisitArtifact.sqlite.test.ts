@@ -194,7 +194,6 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
       appointmentId: appointment.id,
       ownerKey: 'session:turn',
       candidates: restored!.visitQuestions!.candidates,
-      registry: freshRegistry,
       signal: new AbortController().signal,
       loadAppointment: async () =>
         await records.get('appointment', appointment.id),

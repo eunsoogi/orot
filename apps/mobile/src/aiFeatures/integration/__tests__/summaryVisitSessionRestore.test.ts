@@ -1,3 +1,4 @@
+import { retainedFixtureSpan } from '../testSupport/retainedFixtureSpan';
 import * as appointmentLoader from '../visitQuestionAppointment';
 import {
   healthContextFixture,
@@ -87,7 +88,7 @@ test('restores saved summary and source-backed question candidate in one session
         status: 'ready',
         questions: [candidate],
         caveats: [],
-        validateSource: async () => true,
+        retainedSource: retainedFixtureSpan,
       },
     } as unknown as Parameters<
       typeof prepareConversationVisitRetention
@@ -149,6 +150,7 @@ test('restores saved summary and source-backed question candidate in one session
           appointmentId: appointment.id,
           questions: [],
           caveats: [],
+          retainedSource: retainedFixtureSpan,
         }) as never,
     });
     const turns = await options.restoreSession!(

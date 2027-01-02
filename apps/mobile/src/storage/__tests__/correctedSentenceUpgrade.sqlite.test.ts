@@ -101,9 +101,10 @@ test('the update closes earlier results over a corrected sentence once, and dele
       before,
       once,
     );
+    // Notes of the app about one run of it. They hold no saved result.
     expect(Object.keys(gone).sort()).toEqual([
-      'conversation_journal_epoch',
       'recent_catalog_revision_v1',
+      'recent_record_deletions',
     ]);
     expect(carried_summary).toHaveLength(1);
     expect(carried_summary_sources?.length).toBeGreaterThan(0);
@@ -125,13 +126,18 @@ test('the update closes earlier results over a corrected sentence once, and dele
     expect(await s.listed()).toContainEqual(pastRecord('v0,v2'));
     expect(await readCarriedSummary(f.db)).toBeUndefined();
 
-    // A second start changes neither the schema nor a stored row.
+    // A second start changes neither the schema nor a stored row, except for
+    // those notes about the start before.
     const settled = await storedRows(f.db);
     await reopened(path, async db => {
       const version = await db.execute('PRAGMA schema_version');
       await launch(db);
       expect(await db.execute('PRAGMA schema_version')).toEqual(version);
-      expect(await storedRows(db)).toBe(settled);
+      const now = await storedRows(db);
+      expect(missing(now, settled)).toEqual({});
+      expect(Object.keys(missing(settled, now))).toEqual([
+        'recent_record_deletions',
+      ]);
     });
   }));
 

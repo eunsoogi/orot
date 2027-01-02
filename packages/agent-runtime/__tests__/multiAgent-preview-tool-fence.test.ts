@@ -12,7 +12,7 @@ test.each([false, true])(
       },
     });
     expect(f.searchDomain).not.toHaveBeenCalled();
-    expect(result.status).toBe('stale_evidence');
+    expect(result.status).toBe('unavailable');
     expect(JSON.stringify(result)).not.toContain('private synthetic content');
   },
 );

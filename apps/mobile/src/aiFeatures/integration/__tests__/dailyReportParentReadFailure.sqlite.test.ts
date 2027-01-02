@@ -12,10 +12,7 @@ import {
 import { createCalendarBridge } from '../../../calendar/calendarBridge';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { validateDailyReportArtifact } from '../../../storage/dailyReportArtifactValidation';
-import {
-  prepareReportCalendar,
-  reportCalendarIsCurrent,
-} from '../dailyReportSystemCalendar';
+import { prepareReportCalendar } from '../dailyReportSystemCalendar';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 
 jest.mock('../../../calendar/calendarBridge', () => ({
@@ -41,12 +38,8 @@ test.each([
     });
     if (window.status !== 'ready') throw new Error('Calendar fixture window');
     const projected = await prepareReportCalendar(window.context, native.read);
-    try {
-      expect(projected.facts).toHaveLength(1);
-      expect(projected.binding.revision).toMatch(/^[a-f0-9]{64}$/);
-    } finally {
-      projected.snapshot.dispose();
-    }
+    expect(projected.facts).toHaveLength(1);
+    expect(projected.binding.revision).toMatch(/^[a-f0-9]{64}$/);
     await withMigratedDatabase(async ({ database }) => {
       await createRecordRepository(database).put(
         'health_observation',
@@ -124,8 +117,6 @@ test.each([
       } finally {
         bridge.mockRestore();
       }
-      const calendarCurrent = await reportCalendarIsCurrent(result.context);
-      expect(calendarCurrent).toBe(mode !== 'changed range');
       // Only an actual changed range can retire the saved original. Temporary
       // read failure masks that read and leaves durable admission untouched.
       expect(await raw()).toEqual(original);

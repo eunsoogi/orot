@@ -25,7 +25,6 @@ const scenarios = [
   ['foreign', 'rejected_output', 3, 64_000, true],
   ['unsafe', 'rejected_output', 2, 64_000, true],
   ['unsupported-value', 'ready', 2, 64_000, true],
-  ['stale', 'refresh_required', 2, 64_000, true],
   ['declined', 'consent_required', 0, 64_000, true],
 ] as const;
 
@@ -72,15 +71,10 @@ test.each(scenarios)(
     if (mode === 'unsupported-value')
       final.value.questions[0].rationale = '검사에서 혈압이 343 mmHg였어요.';
 
-    let retained = true;
-    jest
-      .mocked(prepared.revalidateEvidence)
-      .mockImplementation(async () => retained);
     const requests: ApiHttpRequest[] = [];
     const transport: ApiHttpStreamTransport = async function* (request) {
       const ordinal = requests.push(request);
       const id = `synthetic-partial-visit-${ordinal}`;
-      if (mode === 'stale' && ordinal === 2) retained = false;
       yield { type: 'open' };
       yield streamFrame({ type: 'response.created', response: { id } });
       const output =

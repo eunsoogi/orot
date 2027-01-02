@@ -204,15 +204,3 @@ it('aborts native transport immediately when the credential revision changes', a
   ).toBe(false);
   expect(cancel).toHaveBeenCalledTimes(1);
 });
-it('does not transmit calendar evidence that changed before runtime validation', async () => {
-  const option = createCalendarDecisionsOption('gpt-6-luna', 7);
-  const options = input([event(0)], {
-    provider: option.provider,
-    modelId: option.modelId,
-  });
-  jest
-    .spyOn(options.bridge, 'findEvent')
-    .mockResolvedValue({ access: 'fullAccess', event: null });
-  expect((await classifyCalendarEvents(options)).status).toBe('unavailable');
-  expect(post).not.toHaveBeenCalled();
-});

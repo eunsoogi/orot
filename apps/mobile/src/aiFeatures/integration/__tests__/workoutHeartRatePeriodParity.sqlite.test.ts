@@ -1,5 +1,6 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/ownedMemoryDatabase';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { withOverviewHeartRateView } from '../../../conversationTools/overviewHeartRateView';
 import { formatHeartRateBpm } from '../../../i18n/heartRateDisplay';
@@ -172,11 +173,11 @@ test('the same partial period agrees with Overview across a correction, deletion
       expect(batch.coverage[0]).toMatchObject({ returnedCount: 1, gaps: [] });
       expect(JSON.stringify(batch)).not.toContain('membershipRevision');
       await expect(
-        lane.registry.revalidateEvidence([item], lane.signal),
+        sourcesOpen(lane.registry, [item], lane.signal),
       ).resolves.toBe(true);
       index++;
       await expect(
-        lane.registry.revalidateEvidence([item], lane.signal),
+        sourcesOpen(lane.registry, [item], lane.signal),
       ).resolves.toBe(false);
     }
     expect((await lane.overview()).result).toEqual({ status: 'emptyVisible' });
@@ -234,7 +235,7 @@ test.each([{ sampleCount: 5 }, { mean: 105.25 }])(
         ...change,
       });
       await expect(
-        lane.registry.revalidateEvidence(batch.items, lane.signal),
+        sourcesOpen(lane.registry, batch.items, lane.signal),
       ).resolves.toBe(false);
     } finally {
       lane.close();

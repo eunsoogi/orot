@@ -57,7 +57,7 @@ it.each([source.id, original.id])(
 );
 
 it.each(['unchanged', 'source_deleted', 'prior_deleted', 'prior_changed'])(
-  'checks corrected transcript evidence at save: %s',
+  'saves a question on a corrected transcript whatever changed since: %s',
   async state => {
     const store = makeStore({
       appointment: [appointment],
@@ -91,18 +91,7 @@ it.each(['unchanged', 'source_deleted', 'prior_deleted', 'prior_changed'])(
         memoryStatus: 'not_searched',
       },
     });
-    if (state === 'unchanged') {
-      await saving;
-      expect(store.list('visit_question')).toHaveLength(1);
-    } else {
-      expect((await saving).refused).toEqual([
-        {
-          id: candidate.identity!.id,
-          reason:
-            state === 'prior_changed' ? 'evidence_changed' : 'source_deleted',
-        },
-      ]);
-      expect(store.list('visit_question')).toHaveLength(0);
-    }
+    expect((await saving).refused).toEqual([]);
+    expect(store.list('visit_question')).toHaveLength(1);
   },
 );

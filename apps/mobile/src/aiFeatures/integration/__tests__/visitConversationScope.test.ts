@@ -22,17 +22,14 @@ test('a run whose photo lease retired is not offered, and omission lines stay lo
     questions: [],
     unreadCoverage: [],
   } as unknown as Parameters<typeof visitRouteGenerationResult>[0];
-  const validate = async () => true;
-  const evidence = (current: boolean) => ({
+  const retainedSource = () => undefined;
+  const evidence = {
     includesMeals: false,
     notices: () => ['사진 1장(첨부 날짜 2026-12-07)을 반영하지 못했어요.'],
-    current: () => current,
-  });
+    maySend: () => true,
+  };
   expect(
-    visitRouteGenerationResult(ready, [], validate, evidence(false)),
-  ).toEqual(expect.objectContaining({ status: 'refresh_required' }));
-  expect(
-    visitRouteGenerationResult(ready, [], validate, evidence(true)),
+    visitRouteGenerationResult(ready, [], retainedSource, evidence),
   ).toEqual(
     expect.objectContaining({
       status: 'ready',

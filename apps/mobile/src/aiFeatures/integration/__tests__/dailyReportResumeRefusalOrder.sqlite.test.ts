@@ -6,7 +6,6 @@ import {
 } from '../testSupport/pausedReportDay';
 import { t } from '../../../i18n';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
-import * as refreshes from '../dailyReportSnapshotRefresh';
 import * as changes from '../testSupport/pausedReportChanges';
 import {
   calls,
@@ -17,7 +16,7 @@ import {
 } from '../testSupport/pausedReportRefusal';
 
 type Change = changes.PausedReportChange;
-const { stale, consent, general, readFailed, stopped } = resumeTexts;
+const { consent, general, stopped } = resumeTexts;
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -25,8 +24,6 @@ const ordered: [string, string, Change][] = [
   ['another model', general, changes.anotherModel],
   ['withdrawn consent', consent, changes.consentChanges.withdrawn!],
   ['another day', general, changes.anotherDay],
-  ['a changed meal', stale, changes.mealRenamed],
-  ['a failed read', readFailed, changes.recordReadFails],
   ['an inactive app', general, changes.appInactive],
 ];
 const pairs = ordered.flatMap(([first, text, a], index) =>
@@ -62,23 +59,6 @@ test('cloud: withdrawn consent comes before an unannounced lock', async () => {
     },
   });
   expect(error).toBe(consent);
-});
-
-test('no health record is read once an earlier reason is known', async () => {
-  const inspected = jest.fn();
-  const create = refreshes.createDailyReportSnapshotRefresh;
-  await refusal('cloud', {
-    async change(day, report) {
-      await changes.consentChanges.withdrawn!(day, report);
-      jest
-        .spyOn(refreshes, 'createDailyReportSnapshotRefresh')
-        .mockImplementation((...args) => {
-          inspected();
-          return create(...args);
-        });
-    },
-  });
-  expect(inspected).not.toHaveBeenCalled();
 });
 
 test.each(pausedReportModels)(
@@ -173,7 +153,7 @@ test.each(pausedReportModels)(
 );
 
 test.each(pausedReportModels)(
-  '%s: a photo deleted after the last check does not read as a stop',
+  '%s: a photo deleted after the claim does not stop the report',
   async kind => {
     await withPausedReport(
       kind,
@@ -182,8 +162,8 @@ test.each(pausedReportModels)(
         claim.change = () => day.photos.remove('1');
         report.resume()!();
         await report.pending;
-        expect(report.session().error).toBe(stale);
-        expect(day.reports).toHaveLength(0);
+        expect(report.output()?.status).toBe('completed');
+        expect(day.reports).toHaveLength(1);
       },
     );
   },

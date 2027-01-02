@@ -1,8 +1,8 @@
 import {
   createSettingsConsentAuthorization,
-  supportsSettingsConsentScope,
   type SettingsConsentOwner,
 } from '../agent/execution/settingsConsentAuthorization';
+import { supportsSettingsConsentScope } from '../agent/execution/settingsConsentScope';
 import type { SettingsConsentReadServices } from '../agent/execution/SettingsConsentReadServices';
 import {
   SETTINGS_CONSENT_CATALOG_VERSION,

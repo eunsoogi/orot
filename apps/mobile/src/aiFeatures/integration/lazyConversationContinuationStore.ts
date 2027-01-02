@@ -21,15 +21,17 @@ export function lazyConversationContinuationStore(
     get operationJournal() {
       return ready().operationJournal;
     },
-    async initialize(options, signal, snapshotEvidence, authority) {
+    async initialize(options, signal, snapshotEvidence) {
       if (store)
         throw new Error('Continuation storage is already initialized.');
       store = await open();
-      await store.initialize(options, signal, snapshotEvidence, authority);
+      await store.initialize(options, signal, snapshotEvidence);
       onReady?.(store);
     },
     paused: (checkpoint, reason) => ready().paused(checkpoint, reason),
     claim: signal => ready().claim(signal),
-    sourcesChanged: async () => (await store?.sourcesChanged?.()) ?? false,
+    get captureDeletedConsentRetirement() {
+      return ready().captureDeletedConsentRetirement;
+    },
   };
 }

@@ -56,14 +56,9 @@ test.each(late)(
   async (_case, change) => {
     const run = await savedDaily('손등의 붉은 부위', change);
     try {
-      expect(run.result).toMatchObject(
-        change
-          ? { status: 'failed', code: 'source_unconfirmed_after_dispatch' }
-          : { status: 'completed' },
-      );
-      // A fenced run reads as stale and shows no report body.
-      expect(run.status).toBe(change ? 'stale' : 'saved');
-      expect(run.loaded.includes('손등의 붉은 부위')).toBe(!change);
+      expect(run.result.status).toBe('completed');
+      expect(run.status).toBe('saved');
+      expect(run.loaded).toContain('손등의 붉은 부위');
     } finally {
       run.f.close();
     }
@@ -167,7 +162,7 @@ test.each([
   'revision',
   'abort',
 ] as const)(
-  'initial photo inventory failure cannot lend retired evidence to Disease (%s)',
+  'a failed first photo inventory leaves Disease without photos (%s)',
   async state => {
     const f = await openPhotoAnalysis();
     let available = true;
@@ -215,12 +210,16 @@ test.each([
         signal: f.photo.controller.signal,
         now: visitNow,
         run,
-        stale: () => 'stale',
       });
-      if (state === 'unavailable') {
+      if (state === 'unavailable' || state === 'revision') {
         await expect(report).resolves.toBe('synthetic text report');
         expect(run).toHaveBeenCalledTimes(1);
-        expect(run).toHaveBeenCalledWith([], expect.any(Array), []);
+        expect(run).toHaveBeenCalledWith(
+          [],
+          expect.any(Array),
+          [],
+          expect.any(Function),
+        );
       } else {
         await expect(report).rejects.toThrow(/no such column/u);
         expect(run).not.toHaveBeenCalled();

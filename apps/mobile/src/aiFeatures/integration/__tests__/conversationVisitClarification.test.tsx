@@ -42,7 +42,7 @@ const question =
 const clarification =
   '진료에서 가장 확인하고 싶은 증상이나 궁금한 점을 알려 주세요.';
 
-test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
+test.each(['ready', 'clarification', 'invalid'] as const)(
   'renders the %s result of the canned visit choice through its real workflow',
   async mode => {
     const context = preparedContext();
@@ -64,12 +64,6 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
     const evidenceId =
       createVisitQuestionEvidenceAliases(initial).aliasBatch(toolBatch)
         .items[0]!.evidenceId;
-    // Keep the appointment admitted. Only the selected current source can fail at presentation.
-    let sourceIsCurrent = true;
-    const validate = jest.fn(
-      async (references: readonly unknown[]) =>
-        references.length === 0 || sourceIsCurrent,
-    );
     jest
       .mocked(loadVisitQuestionAppointment)
       .mockResolvedValue(context.appointment);
@@ -78,7 +72,6 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
         ...context,
         evidence: { ...context.evidence, batch: initial },
         searchEvidence,
-        revalidateEvidence: validate,
       }),
     } as never);
     const citation = mode === 'invalid' ? 'synthetic-unissued' : evidenceId;
@@ -122,12 +115,7 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
     });
     // Feed a second synthetic structured Visit result only after the user's goal.
     const outputs = [lookup, JSON.stringify(final), JSON.stringify(final)];
-    const { provider: synthetic, requests } = makeProvider(
-      outputs,
-      (_request, call) => {
-        if (mode === 'stale' && call === 1) sourceIsCurrent = false;
-      },
-    );
+    const { provider: synthetic, requests } = makeProvider(outputs);
     const provider = onDeviceReportRoute(synthetic);
     const { selection, option } = selectedOption(provider, 'on-device');
     const consent = {
@@ -194,14 +182,11 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
         expect(screen.getByTestId('inline-visit-review')).toBeTruthy(),
       );
       expect(screen.getByText(question)).toBeTruthy();
-      expect(validate.mock.calls.some(([refs]) => refs.length > 0)).toBe(true);
     } else {
       const expected =
         mode === 'clarification'
           ? clarification
-          : mode === 'stale'
-            ? t('ragConversation.failureStaleEvidence')
-            : t('ragConversation.failureValidation');
+          : t('ragConversation.failureValidation');
       await waitFor(() => expect(screen.getByText(expected)).toBeTruthy());
       expect(screen.queryByTestId('inline-visit-review')).toBeNull();
       expect(screen.queryByText(question)).toBeNull();

@@ -5,7 +5,7 @@ import { executionLimit } from './executionLimits';
 import type { JsonValue, LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import { isEvidenceIndependentResult } from './evidenceIndependentResult';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidence } from './evidenceModelCall';
 import { callLookupAnswer, isLookupAnswer } from './lookupAnswer';
 import { withNativeTools } from './nativeTools';
 import { fitOverflowingNativeReads } from './fitOverflowingNativeReads';
@@ -81,7 +81,7 @@ export async function callConversationalResponder<TResult>(
         },
       })
     : onTaskText;
-  const outcome = await callModelWithEvidenceFreshness(
+  const outcome = await callModelWithEvidence(
     context,
     lookup ?? compact ?? offered,
     lookup ? undefined : observer,
@@ -115,7 +115,7 @@ export async function callConversationalResponder<TResult>(
   // versions also used their compact lookup after a completed generation.
   const interrupted = outcome.resumeWithRequiredEvidence === true;
   const useCompact = interrupted || !context.options.task.fullLookupAfterCompletion;
-  const requiredOutcome = await callModelWithEvidenceFreshness(
+  const requiredOutcome = await callModelWithEvidence(
     context,
     (useCompact && retry) || withNativeTools(context, nextState, request, true),
     // The mandatory tool-selection call has no displayable final answer. Its tokens

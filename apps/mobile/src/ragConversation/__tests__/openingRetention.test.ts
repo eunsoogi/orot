@@ -29,18 +29,3 @@ test('invalid optional opening cannot prevent final answer persistence', async (
   expect(append.mock.calls[0]![0]).toMatchObject({ answer: 'a' });
   expect(append.mock.calls[0]![0]).not.toHaveProperty('initialResponse');
 });
-
-test('revocation clears failed-save metadata and fences late recapture', async () => {
-  const append = jest.fn(async (_value: ConversationArtifact) => {});
-  append.mockRejectedValueOnce(new Error('synthetic write failure'));
-  const { turn } = fixture(append);
-  turn.retainOpening(opening);
-  await expect(
-    turn.save(candidate, new AbortController().signal),
-  ).rejects.toThrow();
-  turn.discardOpening();
-  turn.retainOpening({ ...opening, text: 'late' });
-  await turn.retry();
-  expect(append.mock.calls[1]![0]).toMatchObject({ answer: 'a' });
-  expect(append.mock.calls[1]![0].initialResponse).toBeUndefined();
-});

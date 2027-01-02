@@ -195,7 +195,10 @@ export function createConversationPhotoImageSend(input: {
             : { status: 'unavailable' };
         },
       });
-      return current() ? result : { status: 'cancelled' };
+      // An answer that arrived stays, also when the grant ended meanwhile.
+      return current() || (result.status === 'answer' && !ownerSignal.aborted)
+        ? result
+        : { status: 'cancelled' };
     } catch {
       return { status: current() ? 'unavailable' : 'cancelled' };
     } finally {

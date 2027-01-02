@@ -71,6 +71,21 @@ export function createEarlierContinuation(input: {
     async earlierRequestReady(request: EarlierRequest, signal: AbortSignal) {
       return Boolean(await ready(request, signal));
     },
+    /** Why it cannot go on, and whether that is because a record that it read is
+     * gone. That is stored, so a new start of the app knows it too. */
+    async earlierRequestFailure({ requestId, conversation }: EarlierRequest) {
+      const kind = await cold
+        ?.failure({
+          requestId,
+          sessionId: conversation.id,
+          sessionVersion: conversation.version,
+        })
+        .catch(() => undefined);
+      return {
+        recordDeleted: kind === 'read_record_deleted',
+        text: getRagConversationFailureCopy(kind ?? 'unavailable'),
+      };
+    },
     /** The conversation that runs or finished the request in this app run. */
     earlierRequestSession(request: EarlierRequest) {
       const session = attached(request.conversation);
@@ -128,6 +143,5 @@ export function createEarlierContinuation(input: {
         running.delete(key);
       }
     },
-    earlierRequestFailure: getRagConversationFailureCopy('unavailable'),
   };
 }

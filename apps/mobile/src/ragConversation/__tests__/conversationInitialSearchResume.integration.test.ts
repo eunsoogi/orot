@@ -57,9 +57,6 @@ test('initial query approval pauses before a planner or search and resumes the s
     const options = {
       ...workflowOptions(provider, external.tool),
       initialSearch: { toolId: external.tool.id, input: { topics: ['sleep'] } },
-      revalidateEvidence: async (
-        refs: readonly Parameters<typeof external.validates>[0][],
-      ) => refs.every(ref => external.validates(ref)),
     };
     await requests.startRequest({
       id: 'request',

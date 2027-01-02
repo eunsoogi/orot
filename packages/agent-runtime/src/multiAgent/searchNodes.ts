@@ -22,10 +22,9 @@ import type { WorkflowState } from './state';
 import { canonicalJson, utf8ByteLength } from './protocol';
 import { invokePreparedEvidenceSearch, prepareEvidenceSearch } from './prepareEvidenceSearch';
 import { toolProviderStop } from './evidenceToolModelBudget';
-import { deferEvidenceAdapter } from './modelCallFreshness';
+import { deferEvidenceAdapter } from './evidenceModelCall';
 import { observeUntilAbort } from './modelCall';
 import type { Runtime } from '@langchain/langgraph/web';
-import { evidenceIsFresh } from './toolResultEvidenceFreshness';
 import { settleNativeEvidenceRead } from './settleNativeEvidenceRead';
 export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
   const executeSearch = async (state: WorkflowState, runtime: Runtime) => {
@@ -40,7 +39,7 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       stop(
         context,
         'The checkpoint did not contain a safe evidence-search handoff.',
-        'stale_evidence',
+        'unavailable',
       );
       return completeState();
     }
@@ -70,7 +69,7 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       if (!accept()) return completeState();
       if (fenced.kind === 'cancelled') canceled(context, 'not_started');
       else if (fenced.kind !== 'value')
-        stop(context, 'The conversation input could not be prepared safely.', 'stale_evidence');
+        stop(context, 'The conversation input could not be prepared safely.', 'unavailable');
       if (fenced.kind !== 'value') return completeState();
     }
     reportProgress(context, {
@@ -113,7 +112,7 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
           context,
           searched.value.status === 'consent_required'
             ? 'User approval is required before the external evidence query can run.'
-            : 'The allowlisted evidence search did not produce valid current evidence.',
+            : 'The allowlisted evidence search did not produce valid evidence.',
           searched.value.status === 'invalid_input' ? 'invalid_output' : searched.value.status,
         );
         return completeState();
@@ -193,7 +192,6 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       coverage: [...context.currentEvidence.coverage, ...batch.coverage],
       conflicts: [...context.currentEvidence.conflicts, ...batch.conflicts],
     };
-    if (!(await evidenceIsFresh(context, combined))) return completeState();
     context.currentEvidence = combined;
     if (toolStatus === 'completed') {
       rememberCompletedConversationRead(context, tool.id, batch);

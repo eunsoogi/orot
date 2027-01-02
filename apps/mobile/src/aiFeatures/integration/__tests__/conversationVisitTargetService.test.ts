@@ -102,23 +102,11 @@ test('passes the intended current visit as revalidated evidence and never substi
       appointment.calendarEventIdentifier,
     );
     if (!item || !observed) throw new Error('Missing target evidence');
-    expect(
-      await observed.workflow.revalidateEvidence(
-        [item],
-        new AbortController().signal,
-      ),
-    ).toBe(true);
     await records.put('appointment', { ...appointment, status: 'cancelled' });
-    expect(
-      await observed.workflow.revalidateEvidence(
-        [item],
-        new AbortController().signal,
-      ),
-    ).toBe(false);
     const consentCalls = jest.mocked(consent.authorize).mock.calls.length;
     await expect(
       services.sendRagMessage('다시 질문', [], undefined, undefined, context),
-    ).resolves.toEqual({ status: 'failure', kind: 'stale_evidence' });
+    ).resolves.toEqual({ status: 'failure', kind: 'visit_no_appointment' });
     expect(runner).toHaveBeenCalledTimes(1);
     expect(jest.mocked(consent.authorize)).toHaveBeenCalledTimes(consentCalls);
   });

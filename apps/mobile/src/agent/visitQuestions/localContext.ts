@@ -1,5 +1,4 @@
 import type { VisitQuestionCaveat } from '@orot/domain';
-import { visitConversationSources } from './conversationSources';
 import type {
   AgentMemoryService,
   AgentMemoryStoreView,
@@ -31,12 +30,10 @@ import {
   DEFAULT_MULTI_AGENT_BUDGET,
   type OutboundProcessingRequest,
 } from '@orot/agent-runtime';
-import { runScopedVisitQuestionWorkflow as runVisitQuestionWorkflow } from './scopedVisitQuestionWorkflow';
+import { runVisitQuestionWorkflow } from './workflow';
 import { createBoundedVisitQuestionChunkBuilder } from './boundedEvidenceChunks';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
-import type { VisitQuestionEvidenceItem } from './taskContract';
-import type { VisitQuestionEvidenceMetadata } from './evidence';
 
 let localMemoryEmbedder: LocalE5EmbeddingProvider | null = null;
 
@@ -51,10 +48,6 @@ export async function prepareUpcomingVisitQuestionContext(input: {
   readonly signal?: AbortSignal;
   /** A save asks whether the database may be used before it reads anything. */
   readonly forSave?: boolean;
-  readonly validateGeneratedArtifact?: (
-    citation: VisitQuestionEvidenceItem,
-    metadata: VisitQuestionEvidenceMetadata,
-  ) => Promise<boolean>;
 }) {
   if (input.signal?.aborted) return { status: 'cancelled' as const };
   if (input.forSave) {
@@ -112,8 +105,6 @@ export async function prepareUpcomingVisitQuestionContext(input: {
     rag,
     readHealthContext: localData.readHealthContext,
     resolveHealthContextWindow: localData.resolveHealthContextWindow,
-    validateGeneratedArtifact: input.validateGeneratedArtifact,
-    conversation: visitConversationSources,
     buildChunks: createBoundedVisitQuestionChunkBuilder(async () =>
       createLocalEvidenceData(
         await secureDatabase.openLocalAgentMemoryDatabase(),
@@ -146,7 +137,6 @@ export async function prepareUpcomingVisitQuestionContext(input: {
         onMemoryRetired: () =>
           notifyCommittedAgentMemoryVisibility(localDatabase),
         now: new Date().toISOString(),
-        revalidateEvidence: prepared.revalidateEvidence,
       });
     },
   };

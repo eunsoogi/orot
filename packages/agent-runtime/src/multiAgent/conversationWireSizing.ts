@@ -180,7 +180,6 @@ export async function planConversationWire<TResult>(
           request,
           afterBase,
           result.request,
-          identity.evidenceReferences,
         ))
       )
         throw new Error('The prepared context is no longer current.');
@@ -211,13 +210,7 @@ export function conversationWirePlan<TResult>(context: RuntimeContext<TResult>) 
       baseRequest: LanguageModelRequest,
       evidenceReferences: WorkflowOperationIdentity['evidenceReferences'],
     ) {
-      const binding = await bindCurrentModelSteering(
-        context,
-        journal,
-        operationId,
-        baseRequest,
-        evidenceReferences,
-      );
+      const binding = await bindCurrentModelSteering(context, journal, operationId, baseRequest);
       if (!binding || context.signal.aborted) return;
       return {
         ...binding,

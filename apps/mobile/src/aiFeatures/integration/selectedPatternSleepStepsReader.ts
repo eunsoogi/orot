@@ -1,4 +1,3 @@
-import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
@@ -50,7 +49,7 @@ export function createSelectedPatternSleepStepsReader(
       database,
       owner,
       input,
-      async (tx, current, signal) => {
+      async (tx, current) => {
         const episodes = await readHealthPatternSleepEpisodes(tx, days, window);
         if (!current() || !episodes.length) return;
         const steps = await readHealthPatternStepMembership(
@@ -72,7 +71,7 @@ export function createSelectedPatternSleepStepsReader(
           scope,
           metric,
           dates,
-          signal,
+          input.signal,
         );
         if (!sleep || !current() || sleep.episodes.length !== dates.size)
           return;
@@ -80,13 +79,12 @@ export function createSelectedPatternSleepStepsReader(
           tx,
           scope,
           stepDates,
-          signal,
+          input.signal,
         );
         return current() && observed?.days.length === stepDates.size
           ? { sleep, observed }
           : undefined;
       },
-      patternScopedSelection(plan.id, scope.window, ['sleep', 'steps']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, observed } = snapshot.value;
@@ -96,18 +94,13 @@ export function createSelectedPatternSleepStepsReader(
       input,
     );
     if (!evidence) return nonComparable;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return { status: 'denied' };
     const sleepSeries = await projectSelectedPatternSleepEvidence({
-      database,
-      owner,
       scope,
       operand: sleep,
       evidence,
       snapshot,
     });
     const stepsSeries = await projectSelectedPatternStepEvidence(
-      database,
       observed,
       scope,
       evidence,
@@ -119,7 +112,6 @@ export function createSelectedPatternSleepStepsReader(
       status: 'ready',
       registry: evidence.registry,
       reproveSourceOwner: snapshot.reproveSourceOwner,
-      reproveScope: snapshot.reproveScope,
       exposure: beforeBed ? stepsSeries : sleepSeries,
       outcome: beforeBed ? sleepSeries : stepsSeries,
     };

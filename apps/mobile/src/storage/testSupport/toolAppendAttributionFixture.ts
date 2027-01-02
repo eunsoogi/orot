@@ -6,7 +6,6 @@ export const toolAppendPhases = [
   'decode',
   'admission',
   'body',
-  'lineage_validation',
   'settlement',
 ] as const;
 type Phase = (typeof toolAppendPhases)[number];

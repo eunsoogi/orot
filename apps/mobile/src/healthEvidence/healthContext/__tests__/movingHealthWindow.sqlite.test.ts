@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../../aiFeatures/integration/testSupport/sourcesOpen';
 import { captureConversationSources } from '../../../aiFeatures/integration/captureConversationSources';
 import { restoreColdConversationRegistry } from '../../../aiFeatures/integration/restoreColdConversationRegistry';
 import { localData } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
@@ -16,7 +17,7 @@ import {
   withMovingHealthFixture,
 } from '../testSupport/healthToolLatency/movingHealthFixture';
 
-test('a repeated days call includes the five same-turn checks and keeps the measured period', async () => {
+test('a repeated days call reads no topic again and keeps the measured period', async () => {
   jest.useFakeTimers({ now: Date.parse(firstEnd) });
   try {
     await withMovingHealthFixture(async ({ call }) => {
@@ -26,7 +27,7 @@ test('a repeated days call includes the five same-turn checks and keeps the meas
       expectReuse(first, second);
       expect(second.timeline.counts).toMatchObject({
         transactions: 0,
-        generationReads: 6,
+        generationReads: 1,
         topicReads: 1,
       });
       expectRecalculation(await call(later, { days: 8 }), later);
@@ -119,7 +120,7 @@ test('a new reader, a second database and an app wipe cannot inherit prior resul
   });
 });
 
-test('capture and cold conversation restoration use the actual fixed window and validate later edits', async () => {
+test('capture and cold conversation restoration use the actual fixed window, also after a record is deleted', async () => {
   await withMovingHealthFixture(async ({ call, database, records }) => {
     const first = await call(firstEnd);
     const second = await call(later);
@@ -128,7 +129,6 @@ test('capture and cold conversation restoration use the actual fixed window and 
     const { sources } = await captureConversationSources(
       second.batch.items,
       second.registry,
-      signal,
     );
     expect(sources).toHaveLength(5);
     const window = { toExclusive: firstEnd, dataAvailableThrough: firstEnd };
@@ -152,10 +152,10 @@ test('capture and cold conversation restoration use the actual fixed window and 
       document: { scope: { window }, report: { window } },
     });
     await records.delete('health_observation', initialRecord.id);
-    expect(await restored.revalidateEvidence([item], signal)).toBe(false);
-    await expect(restoreColdConversationRegistry(input)).rejects.toThrow(
-      'changed',
-    );
+    expect(await sourcesOpen(restored, [item], signal)).toBe(false);
+    const continued = await restoreColdConversationRegistry(input);
+    expect(continued.snapshot()).toEqual(first.registry.snapshot());
+    expect(await sourcesOpen(continued, [item], signal)).toBe(false);
   });
 });
 

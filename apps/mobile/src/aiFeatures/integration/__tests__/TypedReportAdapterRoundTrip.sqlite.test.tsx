@@ -19,7 +19,6 @@ import {
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
-import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { window } from '../testSupport/healthContextPersistenceFixture';
@@ -29,6 +28,7 @@ import {
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
 import { dailyTestConsent } from '../testSupport/dailyTestConsent';
+import { giveDailyReportDatabase } from '../testSupport/dailyReportOpeners';
 
 jest.mock('../openDailyReportDatabase');
 
@@ -129,7 +129,7 @@ test.each(
           recordedAt: at,
           ingestedAt: at,
         });
-      jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
+      giveDailyReportDatabase(database);
       const data: AiFeatureLocalData = {
         ...localData([]).data,
         readHealthContext: createHealthContextReader(database),

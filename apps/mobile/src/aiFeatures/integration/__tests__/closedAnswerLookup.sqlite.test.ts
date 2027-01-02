@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/deviceKeychain';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { createPassiveVisitGeneratedDiscovery } from '../../../agent/visitQuestions/overviewVisitPrefetch';
 import { prepare as prepareRecordingReview } from '../../../conversationTools/testSupport/recordingReviewFixtures';
@@ -94,9 +95,9 @@ test('an answer that closes after the lookup is not sent, and still opens on the
     const own = found.items.find(({ content }) =>
       JSON.stringify(content).includes('ANSWER-OWN-TEXT'),
     )!;
-    expect(await registry.revalidateEvidence([own], signal)).toBe(true);
+    expect(await sourcesOpen(registry, [own], signal)).toBe(true);
     await f.closeNow();
-    expect(await registry.revalidateEvidence([own], signal)).toBe(false);
+    expect(await sourcesOpen(registry, [own], signal)).toBe(false);
     const discovery =
       await closedAnswerData(f).conversationArtifactDiscovery!(registry);
     expect(await discovery.readForModel('own', signal)).toBeNull();

@@ -160,7 +160,6 @@ export function selectedPatternServiceFixture(
       });
       return {
         status: 'ready' as const,
-        reproveScope: async () => true,
         reproveSourceOwner: async () => true,
         registry,
         exposure: series('steps', [0, 20, 30, 40, 500, 600, 700, 800]),

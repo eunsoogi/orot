@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import {
   chosen,
   other,
@@ -35,13 +36,13 @@ it('reads only the selected saved recording current text and produces revision-b
     expect(result.items).toHaveLength(1);
     expect(result.items[0]?.content).toContain('selected revision');
     expect(JSON.stringify(result)).not.toMatch(/outdated|foreign|audio-source/);
-    expect(
-      await registry.revalidateEvidence(result.items, request().signal),
-    ).toBe(true);
+    expect(await sourcesOpen(registry, result.items, request().signal)).toBe(
+      true,
+    );
     await correct();
-    expect(
-      await registry.revalidateEvidence(result.items, request().signal),
-    ).toBe(false);
+    expect(await sourcesOpen(registry, result.items, request().signal)).toBe(
+      false,
+    );
   }));
 
 it('rejects invented model source, foreign scope and revoked owner before protected reads', () =>

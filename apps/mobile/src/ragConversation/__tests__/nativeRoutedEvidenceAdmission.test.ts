@@ -147,7 +147,6 @@ async function run(evidenceItems: readonly EvidenceItem[]) {
       allowedScope: scope,
       budget,
     },
-    revalidateEvidence: async () => true,
   });
   const estimateCalls = estimate.mock.calls.length;
   estimate.mockRestore();

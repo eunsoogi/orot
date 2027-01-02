@@ -64,13 +64,6 @@ test.each(
   expect(asked).toHaveLength(1);
 });
 
-test('records that change during the wait are refused', async () => {
-  const { result, asked } = run({ stale: true, silentMs: tenMinutes });
-  await jest.advanceTimersByTimeAsync(tenMinutes);
-  expect(await result).toMatchObject({ status: 'stale_evidence' });
-  expect(asked).toHaveLength(1);
-});
-
 test.each([false, true])(
   'unfinished text stays private and nothing shown changes during the wait, remote=%s',
   async (remote) => {

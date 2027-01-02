@@ -4,9 +4,14 @@ import type { LocalMemoryHit } from '@orot/agent-runtime';
 import { HealthObservationSchema } from '@orot/domain';
 import type { RecordRepository, RecordKind } from '@orot/storage';
 import type { EvidenceChunk, HybridEvidenceSearchHit } from '@orot/rag';
+import {
+  retainedRecords,
+  type RetainedMaterial,
+} from '../../aiFeatures/integration/retainedMaterial';
 import type { VisitQuestionEvidenceItem } from './taskContract';
 import { readVisitEvidenceSnapshots } from './evidenceSourceSnapshots';
 import { localEvidenceFingerprint } from './localEvidenceFingerprint';
+import { sensorPeriodTopic } from './sensorPeriodTopic';
 
 export { localEvidenceFingerprint } from './localEvidenceFingerprint';
 
@@ -40,14 +45,14 @@ export interface VisitQuestionEvidenceMetadata {
     readonly id: string;
     readonly revision: string;
   };
-  /** Keeps each reviewed-memory citation tied to the bounded local query that found it. */
-  readonly memorySearchQuery?: string;
+  /** What an answer built on this source keeps of it when it is saved. */
+  readonly retained?: RetainedMaterial;
   /** Other text of this same version that the question was written from. */
   readonly shownContents?: readonly string[];
-  /** A user-entered history entry; it has no record row. */
-  readonly manualHistory?: { readonly id: string; readonly revision: string };
   /** The records that one overview or sensor summary was made from. */
   readonly members?: readonly VisitQuestionEvidence[];
+  /** The period topic to read instead of this row of a sensor series. */
+  readonly sensorTopic?: import('../../healthEvidence/healthContext/types').HealthContextTopic;
   readonly healthObservationConflict?: {
     readonly conceptKey: string;
     readonly effectiveAt: string;
@@ -74,7 +79,7 @@ export const VISIT_QUESTION_RECORD_KINDS: Readonly<
   transcript_segment: 'transcript_segment',
 };
 
-function healthObservationConflictFact(record: unknown) {
+function healthObservationMetadata(record: unknown) {
   const parsed = HealthObservationSchema.safeParse(record);
   if (!parsed.success) {
     throw new Error(
@@ -91,14 +96,18 @@ function healthObservationConflictFact(record: unknown) {
         }
       : observation.value;
 
+  const sensorTopic = sensorPeriodTopic(observation);
   return {
-    // These fingerprints stay in local metadata; the provider receives only a generic conflict notice.
-    conceptKey: localEvidenceFingerprint({
-      observationKind: observation.observationKind,
-      concept: observation.concept.normalize('NFC').trim().toLowerCase(),
-    }),
-    effectiveAt: observation.effectiveAt,
-    valueFingerprint: localEvidenceFingerprint(value),
+    ...(sensorTopic ? { sensorTopic } : {}),
+    healthObservationConflict: {
+      // These fingerprints stay in local metadata; the provider receives only a generic conflict notice.
+      conceptKey: localEvidenceFingerprint({
+        observationKind: observation.observationKind,
+        concept: observation.concept.normalize('NFC').trim().toLowerCase(),
+      }),
+      effectiveAt: observation.effectiveAt,
+      valueFingerprint: localEvidenceFingerprint(value),
+    },
   };
 }
 
@@ -108,6 +117,14 @@ function reviewState(
   if (state === 'reviewed' || state === 'unreviewed') return state;
   return 'unknown';
 }
+
+/** What an answer keeps of a source that its visit questions were read from. */
+export const retainedVisitSource = (
+  metadata: VisitQuestionEvidenceMetadata | undefined,
+): RetainedMaterial | undefined =>
+  metadata?.healthContextSource
+    ? { period: metadata.healthContextSource }
+    : metadata?.retained;
 
 export function visitQuestionCitationKey(
   item: VisitQuestionEvidenceItem,
@@ -132,6 +149,7 @@ export async function mapRagHitToVisitQuestionEvidence(
     evidenceRecord,
     sourceIds: linkedSourceRecordIds,
     snapshots,
+    records,
   } = await readVisitEvidenceSnapshots(repository, recordKind, {
     evidenceId: chunk.metadata.evidenceId,
     sourceRecordIds: chunk.metadata.sourceRecordIds,
@@ -151,14 +169,12 @@ export async function mapRagHitToVisitQuestionEvidence(
     sourceDates: date ? [{ sourceId: chunk.metadata.sourceId, date }] : [],
     recordKind,
     evidenceRecordId: chunk.metadata.evidenceId,
+    retained: retainedRecords(records),
     ...(recordKind === 'evidence_span'
       ? { evidenceSpanId: chunk.metadata.evidenceId }
       : {}),
     ...(recordKind === 'health_observation'
-      ? {
-          healthObservationConflict:
-            healthObservationConflictFact(evidenceRecord),
-        }
+      ? healthObservationMetadata(evidenceRecord)
       : {}),
   };
   const item: VisitQuestionEvidenceItem = {

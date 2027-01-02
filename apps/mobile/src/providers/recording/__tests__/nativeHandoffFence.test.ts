@@ -39,11 +39,6 @@ function testRemoteProvider() {
   return { provider, generate };
 }
 
-function witness(current: boolean) {
-  const dispose = jest.fn();
-  return { witness: { current: () => current, dispose }, dispose };
-}
-
 /** A wrapper or copy keeps the stock id but is not the fenced instance. */
 function copiedStockAdapter() {
   const generate = jest.fn(appleFoundationModelsProvider.generate);
@@ -84,15 +79,13 @@ test.each(['on-device', 'private-cloud-compute'] as const)(
   },
 );
 
-test('a copied fenced adapter never dispatches a timestamp-held recording turn', async () => {
+test('a copied fenced adapter never dispatches a recording turn', async () => {
   const { copy, generate } = copiedStockAdapter();
   const stock = jest.spyOn(appleFoundationModelsProvider, 'generate');
-  const held = witness(true);
   const guarded = guardSelectedRecordingProvider(
     copy,
     async () => true,
     () => true,
-    async () => held.witness,
   );
   const result = await guarded.generate(request);
   expect(result.ok).toBe(false);
@@ -110,36 +103,30 @@ describe.each([
     },
   ],
 ])('%s provider without a native fence', (_name, make) => {
-  test('dispatches once while the held recording witness is current', async () => {
+  test('dispatches once while the chosen recording is current', async () => {
     const { provider, generate } = make();
-    const held = witness(true);
     const guarded = guardSelectedRecordingProvider(
       provider,
       async () => true,
       () => true,
-      async () => held.witness,
     );
     const result = await guarded.generate(request);
     expect(result.ok).toBe(true);
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(held.dispose).toHaveBeenCalledTimes(1);
   });
 
   test.each([
-    ['the held witness is stale', true, false],
-    ['the protected source changed', false, true],
-  ])('dispatches nothing when %s', async (_case, source, fresh) => {
+    ['the choice was retired', true, false],
+    ['protected data is locked', false, true],
+  ])('dispatches nothing when %s', async (_case, unlocked, chosen) => {
     const { provider, generate } = make();
-    const held = witness(fresh);
     const guarded = guardSelectedRecordingProvider(
       provider,
-      async () => source,
-      () => true,
-      async () => held.witness,
+      async () => unlocked,
+      () => chosen,
     );
     const result = await guarded.generate(request);
     expect(result.ok).toBe(false);
     expect(generate).not.toHaveBeenCalled();
-    expect(held.dispose).toHaveBeenCalled();
   });
 });

@@ -71,11 +71,6 @@ test.each([
     { status: 'failure', kind: 'validation_failed' },
   ],
   [
-    'refresh_required',
-    undefined,
-    { status: 'failure', kind: 'stale_evidence' },
-  ],
-  [
     'consent_required',
     undefined,
     { status: 'failure', kind: 'consent_required' },

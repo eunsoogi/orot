@@ -157,7 +157,7 @@ test.each([
         /synthetic-tracker|older-first|partial-first/,
       );
       expect(hasHeartRateAnswerSource(result.items, registry)).toBe(true);
-      const execution = bundle.prepareExecution({
+      bundle.prepareExecution({
         selected: {
           status: 'ready',
           selection: { providerId: apple.provider.id, modelId: apple.modelId },
@@ -170,12 +170,9 @@ test.each([
         operationRunId: owner.operationRunId,
         consent,
       });
-      await expect(
-        execution.revalidateEvidence(result.items, signal),
-      ).resolves.toBe(true);
       const {
         sources: [captured],
-      } = await captureConversationSources(result.items, registry, signal);
+      } = captureConversationSources(result.items, registry);
       if (!captured || !('records' in captured))
         throw new Error('Expected exact comparison rows.');
       expect(captured.records.map(record => record.id).sort()).toEqual([
@@ -193,9 +190,6 @@ test.each([
 
       if (scenario === 'same-display-source-change') {
         await put('older-first', 7, 0, 65.82);
-        await expect(
-          execution.revalidateEvidence(result.items, signal),
-        ).resolves.toBe(false);
       }
     } finally {
       fixture.close();

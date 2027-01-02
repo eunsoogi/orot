@@ -1,4 +1,3 @@
-import type { SqlDatabase } from '@orot/storage';
 import {
   projectSelectedPatternStepOperand,
   type SelectedStepOperand,
@@ -9,7 +8,6 @@ import type { SelectedPatternEvidence } from './selectedPatternObservationRegist
 
 /** Group exactly one already selected complete civil day into its protected citation. */
 export function projectSelectedPatternStepEvidence(
-  database: SqlDatabase,
   steps: SelectedStepOperand,
   scope: HealthPatternSeries['scope'],
   { registry, references, current }: SelectedPatternEvidence,
@@ -20,7 +18,7 @@ export function projectSelectedPatternStepEvidence(
     steps,
     scope,
     day =>
-      registerSelectedPatternMemberGroup(database, registry, {
+      registerSelectedPatternMemberGroup(registry, {
         idPrefix: 'selected-pattern-steps:',
         locatorKind: 'selected_pattern_step_members',
         content: 'App-verified selected step interval contributors.',

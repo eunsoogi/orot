@@ -85,7 +85,7 @@ test.each(['continue', 'deleted', 'foreign'] as const)(
           signal: f.controller.signal,
           readKnownCallIds: async () => [],
         });
-      if (mode !== 'continue') {
+      if (mode === 'foreign') {
         await expect(restore()).rejects.toThrow();
         expect(search).toHaveBeenCalledTimes(1);
         return;

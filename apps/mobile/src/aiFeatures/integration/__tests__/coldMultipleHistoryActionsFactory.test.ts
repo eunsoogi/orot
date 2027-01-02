@@ -141,7 +141,7 @@ test.each([true, false] as const)(
           }),
         });
       const result = await resume();
-      expect(result.status).toBe(allowed ? 'result' : 'stale_evidence');
+      expect(result.status).toBe(allowed ? 'result' : 'unavailable');
       expect(fresh.confirmHistorySave).toHaveBeenCalledTimes(allowed ? 2 : 1);
       expect(observer.confirmHistorySave).toHaveBeenCalledTimes(2);
       expect(save).toHaveBeenCalledTimes(2);

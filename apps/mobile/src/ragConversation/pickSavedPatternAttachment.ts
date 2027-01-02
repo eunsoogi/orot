@@ -4,6 +4,7 @@ import {
   readSavedPatternAttachment,
   selectedPatternView,
 } from '../storage/savedPatternAttachment';
+import { readBetweenWrites } from '../storage/readBetweenWrites';
 import { selectedPatternText } from './selectedPatternText';
 import type { SelectedMaterialIdentity } from './conversationObserver';
 
@@ -56,18 +57,12 @@ export async function pickSavedPatternAttachment(input: {
     identity: () => ({ ...parent }),
     /** True once a check found the original changed or gone. */
     retired: () => retired,
-    async recheck() {
-      return Boolean(await recheck());
-    },
-    async holdRevision() {
-      const next = await recheck();
-      if (next) return { current: next.live, dispose: () => {} };
-    },
-    async read() {
-      const next = await recheck();
-      if (!next) return;
-      const content = selectedPatternText(next.result.pattern);
-      if (content && next.live()) return { ...parent, content };
-    },
+    read: () =>
+      readBetweenWrites(database, async () => {
+        const next = await recheck();
+        if (!next) return;
+        const content = selectedPatternText(next.result.pattern);
+        return content && next.live() ? { ...parent, content } : undefined;
+      }),
   };
 }

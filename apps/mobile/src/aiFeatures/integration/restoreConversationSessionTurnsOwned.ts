@@ -118,7 +118,6 @@ export async function restoreConversationSessionTurnsOwned(
                 ...turn.visitQuestions,
                 ownerKey: `${sessionId}:${turn.id}`,
                 loadSaved: input.loadSavedVisitQuestions,
-                registry: input.registry,
                 signal,
               })
             : undefined;

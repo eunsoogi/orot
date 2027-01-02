@@ -187,7 +187,6 @@ test.each([
     'ragConversation.failureProviderResponseMalformed',
   ],
   ['validation_failed', 'ragConversation.failureValidation'],
-  ['stale_evidence', 'ragConversation.failureStaleEvidence'],
 ] as const)('a comparison that ended with %s names it', async (kind, key) => {
   const host = fixture();
   host.launchSelected.mockResolvedValue({ status: 'failed', kind });

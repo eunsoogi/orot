@@ -5,6 +5,7 @@ import {
   mayContinueHere,
   readableJson as json,
 } from './conversationRequestContinuation';
+import { forgetRecentDeletions } from './recentDeletions';
 import { replaceTriggerDefinition } from './triggerDefinition';
 
 /** The reviewed memories in the evidence that a private snapshot holds. Its
@@ -44,7 +45,7 @@ const readings = (step = '1') =>
       json_each(${json('saved.boundary')}, '$.readMemories') memory`,
   ].join('\n    UNION ALL ');
 
-const tables = [
+export const recoveryTables = [
   'conversation_requests',
   'conversation_artifact_sources',
   'conversation_tool_dependencies',
@@ -64,7 +65,7 @@ const tables = [
 /** What continues a request: full model inputs and results. The question, the
  * answer, its preview and what the person typed are not touched. The claims of
  * an action recovery go with it. */
-const eraseRecovery = (requests: string) => [
+export const eraseRecovery = (requests: string) => [
   `UPDATE conversation_operation_journal
     SET status = 'invalidated', input = NULL, refs = NULL, result = NULL, claim = NULL
     WHERE request_id ${requests}`,
@@ -78,6 +79,12 @@ const eraseRecovery = (requests: string) => [
 const waiting = 'recovery_of_deleted_memory';
 const waitingFor = (id: string) =>
   `marker_table = '${waiting}' AND kind = 'conversation_request' AND source_id = ${id}`;
+
+/** The marker of a request that ran when the person deleted a record. Unlike a
+ * memory it leaves a paused request alone until the app ends. */
+export const emptiedAtStart = 'recovery_of_deleted_record';
+const emptiedNow = (id: string) =>
+  `marker_table IN ('${waiting}', '${emptiedAtStart}') AND kind = 'conversation_request' AND source_id = ${id}`;
 
 const ownSteps =
   '(step.session_id, step.message_id) = (NEW.session_id, NEW.id)';
@@ -162,9 +169,9 @@ export async function eraseRetiredMemoryRecovery(
   // The app creates all of these at startup. Without them nothing was journaled.
   const present = await tx.execute(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (SELECT value FROM json_each(?))",
-    [JSON.stringify(tables)],
+    [JSON.stringify(recoveryTables)],
   );
-  if (present.rows.length !== tables.length) return;
+  if (present.rows.length !== recoveryTables.length) return;
   const { rows } = await tx.execute(concernedRequests, [memoryId]);
   const erased: string[] = [];
   const writing: string[] = [];
@@ -185,10 +192,10 @@ export async function eraseRetiredMemoryRecovery(
 /** Waiting requests that stopped, once no earlier process can continue them. */
 const stoppedWaiting = `SELECT source_id AS id FROM typed_deletion_markers
   LEFT JOIN conversation_requests request ON request.id = source_id
-  WHERE ${waitingFor('source_id')} AND request.status IS NOT 'active'
+  WHERE ${emptiedNow('source_id')} AND request.status IS NOT 'active'
     AND NOT (request.status IS 'interrupted' AND ${continuesFromSnapshot('source_id')})`;
 
-const running = `status = 'active' AND EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${waitingFor('conversation_requests.id')})`;
+const running = `status = 'active' AND EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${emptiedNow('conversation_requests.id')})`;
 
 /** Empty them at startup. A request that ran when the app ended stops here as
  * interruptRecoveredRequests would stop it later, so that opening the database
@@ -202,13 +209,14 @@ export async function endWaitingRequests(tx: SqlExecutor) {
   await eraseRequests(tx, ids);
   for (const id of ids)
     await tx.execute(
-      `DELETE FROM typed_deletion_markers WHERE ${waitingFor('?')}`,
+      `DELETE FROM typed_deletion_markers WHERE ${emptiedNow('?')}`,
       [id],
     );
 }
 
 /** Without such a request this writes nothing. */
 export async function eraseStoppedWaitingRequests(database: SqlDatabase) {
+  await forgetRecentDeletions(database);
   const { rows } = await database.execute(
     `${stoppedWaiting} UNION ALL SELECT id FROM conversation_requests WHERE ${running}`,
   );

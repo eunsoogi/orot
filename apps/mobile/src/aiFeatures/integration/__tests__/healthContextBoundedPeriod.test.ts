@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import {
   MAX_MULTI_AGENT_BUDGET,
   validateEvidenceBatch,
@@ -39,7 +40,6 @@ function fixture() {
     read,
     registry,
     'rag',
-    false,
     async () => available,
   );
   const allowedScope: EvidenceSearchRequest['allowedScope'] = {
@@ -132,7 +132,7 @@ test.each([
   for (const item of batch.items)
     expect(item.effectiveTime).toBe(period.fromInclusive);
   await expect(
-    f.registry.revalidateEvidence(batch.items, new AbortController().signal),
+    sourcesOpen(f.registry, batch.items, new AbortController().signal),
   ).resolves.toBe(true);
 });
 

@@ -2,7 +2,7 @@ import type { LocalMemoryHit } from '@orot/agent-runtime';
 import type { EvidenceSearchRuntime } from '@orot/agent-runtime';
 import { AGENT_MEMORY_NAMESPACE } from '@orot/agent-memory';
 import type { LocalE5RagService } from '../../../rag/localE5RagService';
-import type { VisitQuestionEvidenceRepository } from '../evidenceRevalidation';
+import type { VisitQuestionEvidenceRepository } from '../visitEvidencePorts';
 import { searchVisitQuestionEvidence } from '../evidenceSearch';
 import type { VisitQuestionSearchSource } from '../evidenceSearch';
 import { createVisitQuestionEvidenceSearchTools } from '../evidenceTools';

@@ -28,7 +28,6 @@ export async function materialSizes(database: SqlDatabase, size: CoverageSize) {
       createHealthContextReader(database),
       new LocalEvidenceReferenceRegistry(),
       feature,
-      false,
       async () => coverageWindow(size),
     ).search({
       input: { topics: [...topics], detail: 'summary' },

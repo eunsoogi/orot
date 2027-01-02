@@ -9,7 +9,8 @@ import { applyWorkflowStreamEvent } from '../agent/workflowActivity';
 import { layoutSkeletonPublisher } from './ownedLayoutSkeleton';
 import { progressCopy } from './conversationProgress';
 import { getRagConversationCopy } from './copy';
-import { unresolvedToolActivityWarning } from './conversationError';
+import { requestError } from './conversationError';
+import { t } from '../i18n';
 import type {
   ConversationSession,
   PendingTurn,
@@ -50,25 +51,13 @@ export function createConversationTurnActivity(input: {
           retain: input.retained?.retainDelivery,
         });
   const layout = layoutSkeletonPublisher(input);
-  const releaseScopedActivity = input.retained?.beginScopedToolActivity();
   let events: readonly ConversationToolEvent[] = input.initialToolEvents ?? [];
   let writing = Promise.resolve();
   const failedCalls = new Set<string>();
-  let healthBodyWithheld = false;
   const copy = getRagConversationCopy();
   const toolMessageId =
     input.retained?.toolMessageId ?? `response-${input.responseId}`;
-  const metadata = (withholdHealthBody = false) => {
-    healthBodyWithheld ||= withholdHealthBody;
-    return {
-      toolEvents: healthBodyWithheld
-        ? events.filter(
-            event => event.inputSummary.sourceKind === 'external_medical',
-          )
-        : events,
-      toolMessageId,
-    };
-  };
+  const metadata = () => ({ toolEvents: events, toolMessageId });
   const publishToolMetadata = conversationToolMetadataPublisher(
     input,
     toolMessageId,
@@ -128,17 +117,16 @@ export function createConversationTurnActivity(input: {
     },
     setLayoutCurrent: layout.setCurrent,
     async flush() {
-      try {
-        await writing;
-        if (failedCalls.size && input.current()) {
-          const warning = unresolvedToolActivityWarning(
-            input.find(input.id),
+      await writing;
+      if (failedCalls.size && input.current()) {
+        input.update(
+          input.id,
+          requestError(
+            t('ragConversation.conversation.toolActivitySaveFailed'),
+            'activity',
             input.request,
-          );
-          if (warning) input.update(input.id, warning);
-        }
-      } finally {
-        await releaseScopedActivity?.();
+          ),
+        );
       }
     },
     observer: {
@@ -158,7 +146,7 @@ export function createConversationTurnActivity(input: {
               id: input.responseId,
               content: pending.content,
               activity: progressCopy(event, copy),
-              ...metadata(pending?.withholdHealthBody),
+              ...metadata(),
             },
           });
       },
@@ -174,12 +162,8 @@ export function createConversationTurnActivity(input: {
           return;
         }
         if (event.type === 'steering_applied') {
-          // Archive only the owning visible generation, never a late callback or withheld health body.
-          if (
-            input.current() &&
-            pending?.id === input.responseId &&
-            !pending.withholdHealthBody
-          ) {
+          // Archive only the owning visible generation, never a late callback.
+          if (input.current() && pending?.id === input.responseId) {
             input.update(input.id, {
               pendingMessage: {
                 ...pending,
@@ -225,11 +209,7 @@ export function createConversationTurnActivity(input: {
           if (before !== input.activity.getSnapshot())
             input.activityChanged?.();
         }
-        if (
-          input.current() &&
-          pending?.id === input.responseId &&
-          !pending.withholdHealthBody
-        )
+        if (input.current() && pending?.id === input.responseId)
           input.update(
             input.id,
             {

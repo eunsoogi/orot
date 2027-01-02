@@ -1,6 +1,5 @@
 import { providerFailure } from '@orot/model-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import type { CalendarEvent } from '../../calendar/types';
 import { classifyCalendarEvents } from '../classificationWorkflow';
 import {
   event,
@@ -28,19 +27,6 @@ describe('bounded Calendar classification workflow', () => {
       consent: { authorize },
       onProgress: value => progress.push(value.completedBatches),
     });
-    jest
-      .spyOn(options.bridge, 'findEvent')
-      .mockImplementation(async identifier => {
-        trace.push(`lookup:${identifier}`);
-        return {
-          access: 'fullAccess' as const,
-          event:
-            events.find(
-              value => value.calendarEventIdentifier === identifier,
-            ) ?? null,
-        };
-      });
-
     const result = await classifyCalendarEvents(options);
 
     expect(result.status).toBe('complete');
@@ -49,18 +35,7 @@ describe('bounded Calendar classification workflow', () => {
     expect(result.candidates[1]?.classification).toBe('uncertain');
     expect(generate).toHaveBeenCalledTimes(2);
     expect(authorize).toHaveBeenCalledTimes(2);
-    const checksForBatch = (batch: readonly CalendarEvent[]) => [
-      ...batch.map(value => `lookup:${value.calendarEventIdentifier}`),
-      'consent',
-      ...batch.map(value => `lookup:${value.calendarEventIdentifier}`),
-      'provider',
-      ...batch.map(value => `lookup:${value.calendarEventIdentifier}`),
-      ...batch.map(value => `lookup:${value.calendarEventIdentifier}`),
-    ];
-    expect(trace).toEqual([
-      ...checksForBatch(events.slice(0, 8)),
-      ...checksForBatch(events.slice(8)),
-    ]);
+    expect(trace).toEqual(['consent', 'provider', 'consent', 'provider']);
     expect(progress).toEqual([1, 2]);
     for (const [request] of generate.mock.calls) {
       expect(request.messages).toHaveLength(4);

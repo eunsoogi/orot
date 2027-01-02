@@ -1,8 +1,4 @@
-import type {
-  EvidenceBatch,
-  EvidenceItem,
-  EvidenceReference,
-} from '@orot/agent-runtime';
+import type { EvidenceBatch, EvidenceItem } from '@orot/agent-runtime';
 import { calendarSnapshotsEqual } from '../calendar/calendarSnapshot';
 import type { CalendarBridge, CalendarEvent } from '../calendar/types';
 import type {
@@ -20,10 +16,6 @@ export interface CalendarEvidenceBatch {
   readonly evidence: EvidenceBatch;
   readonly batchIndex: number;
   readonly batchCount: number;
-  revalidateEvidence(
-    references: readonly EvidenceReference[],
-    signal: AbortSignal,
-  ): Promise<boolean>;
 }
 
 export interface CalendarCandidateSet {
@@ -55,7 +47,6 @@ export async function readUpcomingCalendarCandidates(
  * batch coverage describes only these items, not the entire Calendar history.
  */
 export function createCalendarEvidenceBatch(
-  bridge: CalendarBridge,
   events: readonly CalendarEvent[],
   startIndex: number,
   batchIndex: number,
@@ -92,54 +83,7 @@ export function createCalendarEvidenceBatch(
       },
     ],
   };
-  const byEvidenceId = new Map(
-    indexed.map(({ event, item }) => [item.evidenceId, event]),
-  );
-
-  return {
-    events,
-    evidence,
-    batchIndex,
-    batchCount,
-    async revalidateEvidence(references, signal) {
-      // Each occurrence is re-read by its EventKit identifier and occurrence time before model use.
-      for (const reference of references) {
-        if (signal.aborted || reference.sourceKind !== 'personal_record')
-          return false;
-        const event = byEvidenceId.get(reference.evidenceId);
-        const item = items.find(
-          candidate => candidate.evidenceId === reference.evidenceId,
-        );
-        if (
-          !event ||
-          !item ||
-          item.sourceId !== reference.sourceId ||
-          item.sourceRevision !== reference.sourceRevision ||
-          item.evidenceRevision !== reference.evidenceRevision
-        ) {
-          return false;
-        }
-        try {
-          const current = await bridge.findEvent(
-            event.calendarEventIdentifier,
-            event.calendarEventSnapshot.occurrenceDate,
-            event.calendarEventSnapshot.floatingOccurrenceAt ?? null,
-          );
-          if (
-            signal.aborted ||
-            current.access !== 'fullAccess' ||
-            !current.event ||
-            !calendarEventsMatch(event, current.event)
-          ) {
-            return false;
-          }
-        } catch {
-          return false;
-        }
-      }
-      return references.length > 0;
-    },
-  };
+  return { events, evidence, batchIndex, batchCount };
 }
 
 export function calendarEventsMatch(

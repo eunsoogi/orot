@@ -118,7 +118,6 @@ export function conversationWorkflowEvidenceCache<T>(
         )
       )
         throw new Error('Original evidence is not available for continuation.');
-      // Runtime separately revalidates each exact revision before this cached content can be used.
       return {
         items: references.map(reference =>
           items.get(stableEvidenceReference(reference))!,

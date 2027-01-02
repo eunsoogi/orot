@@ -1,6 +1,8 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/localAndMemoryStorage';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
+import { tablesIn } from '../deletableRecords';
+import { setupRecentDeletions } from '../recentDeletions';
 import { citedRecords } from '../testSupport/recordsForVisitQuestions';
 import { withSavedReports } from '../testSupport/savedReportsOverOneRecord';
 import {
@@ -22,17 +24,20 @@ jest.mock('../../rag/localE5RagService', () => ({
 test.each(
   Object.entries(citedRecords).flatMap(([name, { closing, harmless }]) => [
     ...Object.entries(closing).map(
-      ([how, [change, ...[during, later = during]]]) =>
-        [name, how, change, [during, later]] as const,
+      ([how, change]) => [name, how, change, true] as const,
     ),
     ...Object.entries(harmless).map(
-      ([how, change]) => [name, how, change, ['saved', 'saved']] as const,
+      ([how, change]) => [name, how, change, false] as const,
     ),
   ]),
-)('a question that cites %s: %s', (name, how, change, expected) =>
+)('a question that cites %s: %s', (name, how, change, closes) =>
   withSavedReports(
-    // The app's setup makes this table before the triggers that use it.
-    f => f.db.transaction(setupVisitQuestionPeriods),
+    // The app's setup makes these tables before the triggers that use them.
+    f =>
+      f.db.transaction(async tx => {
+        await setupVisitQuestionPeriods(tx);
+        await setupRecentDeletions(tx, await tablesIn(tx));
+      }),
     async opened => {
       const { repository, database, data } = opened;
       Object.assign(data, createLocalEvidenceData(database));
@@ -50,9 +55,13 @@ test.each(
         ...{ id: 'during', source, beforeWrite },
       });
       const later = await saveQuestion(opened, { id: 'later', source });
-      expect([during, later]).toEqual(expected);
+      expect([during, later]).toEqual(['saved', 'saved']);
+      if (closes)
+        for (const id of ['during', 'later'])
+          expect(await readersOf(opened, id)).toEqual([]);
+      else expect(await readersOf(opened, 'later')).toContain(everyReader[0]);
       expect(await readersOf(opened, 'earlier')).toEqual(
-        expected[0] !== 'saved'
+        closes
           ? []
           : // The memory store refuses an ID that it names itself and that a
             // mark names, whatever the kind.
@@ -84,7 +93,7 @@ test.each(['marked by the first step', 'marked by the second step', 'deleted'])(
         const row = await opened.repository.get('visit_question', 'earlier');
         expect(JSON.stringify(row)).not.toContain('"inside"');
         expect(await readersOf(opened, 'earlier')).toHaveLength(4);
-        await closing[how]![0](opened);
+        await closing[how]!(opened);
         // Nothing links the memory to the marked record itself.
         expect(await readersOf(opened, 'earlier')).toEqual(
           how === 'deleted' ? [] : ['the memory of the visit'],

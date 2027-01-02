@@ -65,11 +65,10 @@ export function createResearchInputTracker(
         return;
       }
       for (const [index, id] of ids.entries()) {
-        const detail = await discovery.read(`research-${id}`, signal);
-        if (!detail) {
-          incomplete = true;
-          continue;
-        }
+        // The result found for this answer counts as it was stored. A record
+        // that changed meanwhile does not take it away.
+        const detail = await discovery.openSaved(`research-${id}`);
+        if (!detail) continue;
         const meta = detail.metadata;
         const key = stableJson([meta.id, meta.revision]);
         const existing = retained.get(key);
@@ -125,23 +124,11 @@ export function createResearchInputTracker(
         }),
       );
     },
-    async capture(signal: AbortSignal) {
+    capture() {
       if (incomplete || scopeUnavailable())
         throw new Error('Research input lineage is unavailable.');
-      // Snapshot the set before awaiting reads, so later concurrent searches cannot alter this query's ancestry.
       const references = [...inputs.values()];
-      return (await captureEvidenceSources(references, registry, signal))
-        .sources;
-    },
-    async revalidate(signal: AbortSignal) {
-      const references = [...inputs.values()];
-      return (
-        !incomplete &&
-        !scopeUnavailable() &&
-        !signal.aborted &&
-        (!references.length ||
-          (await registry.revalidateEvidence(references, signal)))
-      );
+      return captureEvidenceSources(references, registry).sources;
     },
   };
 }

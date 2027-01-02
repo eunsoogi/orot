@@ -7,6 +7,11 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { coldCheckpointBinding } from './conversationColdResumeBinding';
 import type { ConversationResumeManifest } from './conversationWorkflowResumeStorage';
+import type { AnswerReads } from '../aiFeatures/integration/answerReads';
+import {
+  refuseSnapshotOfDeletedRecord,
+  saveWaitingReads,
+} from './conversationWaitingReads';
 import { refuseSnapshotOfUnusableMemory } from './memoriesInSnapshot';
 import { setupConversationActionRecovery } from './conversationActionRecoverySchema';
 
@@ -20,7 +25,6 @@ export interface ConversationActionRecoveryStage {
   ownerProcessId: string;
   attempt: number;
   claimed: 0 | 1;
-  epoch: number;
   operationKey: string;
   sourceRequestId: string;
   checkpointId: string;
@@ -41,11 +45,10 @@ export async function actionRecoveryStageMatches(
   const m = d.manifest;
   const owner = (
     await sql.execute(
-      `SELECT r.question, r.input_json, w.manifest, w.attempt, w.claimed, e.value AS epoch
+      `SELECT r.question, r.input_json, w.manifest, w.attempt, w.claimed
     FROM conversation_requests r JOIN conversation_workflow_resumes w ON w.request_id = r.id
     JOIN conversation_artifact_sessions s ON s.id = r.session_id
     JOIN conversation_artifact_generation g ON g.singleton = 1
-    JOIN conversation_journal_epoch e ON e.id = 1
     WHERE r.id = ? AND r.session_id = ? AND r.session_version = ?
     AND (r.status = 'active' OR (? = 1 AND r.status = 'interrupted'))
     AND COALESCE(r.interruption_reason, '') != 'user-stopped' AND s.hidden = 0 AND s.version = r.session_version
@@ -58,7 +61,6 @@ export async function actionRecoveryStageMatches(
     owner.manifest !== stableJson(m) ||
     owner.attempt !== d.attempt ||
     owner.claimed !== d.claimed ||
-    owner.epoch !== d.epoch ||
     (owner.input_json ?? null) !== d.submittedInput
   )
     return false;
@@ -108,8 +110,6 @@ export async function stageConversationActionRecovery(
     !d.checkpointId ||
     !Number.isSafeInteger(d.attempt) ||
     d.attempt < 0 ||
-    !Number.isSafeInteger(d.epoch) ||
-    d.epoch < 0 ||
     !Number.isSafeInteger(d.preparedRevision) ||
     d.preparedRevision < 0 ||
     ![0, 1].includes(d.claimed) ||
@@ -162,10 +162,15 @@ export async function stageConversationActionRecovery(
     ).rows[0];
     if (old && old.payload !== payload)
       throw new Error('Action recovery stage is immutable.');
-    await refuseSnapshotOfUnusableMemory(sql, d.reconstruction.reconstruction);
+    const reconstruction = d.reconstruction.reconstruction as
+      { readonly reads?: unknown } | undefined;
+    await refuseSnapshotOfUnusableMemory(sql, reconstruction);
+    const reads = reconstruction?.reads as AnswerReads | undefined;
+    await refuseSnapshotOfDeletedRecord(sql, d.manifest.requestId, reads);
+    await saveWaitingReads(sql, d.manifest.requestId, reads);
     await sql.execute(
-      "INSERT OR IGNORE INTO conversation_action_recovery VALUES (?, ?, 'staged', NULL, ?)",
-      [d.manifest.requestId, payload, d.epoch],
+      "INSERT OR IGNORE INTO conversation_action_recovery VALUES (?, ?, 'staged', NULL)",
+      [d.manifest.requestId, payload],
     );
     if (signal.aborted) throw new Error('Action recovery staging cancelled.');
   });

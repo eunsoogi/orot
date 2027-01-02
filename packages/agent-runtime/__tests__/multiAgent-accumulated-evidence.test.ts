@@ -70,18 +70,12 @@ test('legacy callers keep their existing count bound', async () => {
   expect(f.model.generate).not.toHaveBeenCalled();
 });
 
-test.each(['stale', 'denied'])(
-  'count opt-out preserves %s protection before model dispatch',
-  async (kind) => {
-    const f = fixture();
-    if (kind === 'stale') f.options.revalidateEvidence = jest.fn(async () => false);
-    else f.options.consent = { authorize: jest.fn(async () => 'renewal_required') };
-    expect((await runMultiAgentWorkflow(f.options)).status).toBe(
-      kind === 'stale' ? 'stale_evidence' : 'consent_required',
-    );
-    expect(f.model.generate).not.toHaveBeenCalled();
-  },
-);
+test('count opt-out preserves denied protection before model dispatch', async () => {
+  const f = fixture();
+  f.options.consent = { authorize: jest.fn(async () => 'renewal_required') };
+  expect((await runMultiAgentWorkflow(f.options)).status).toBe('consent_required');
+  expect(f.model.generate).not.toHaveBeenCalled();
+});
 
 test('research after a large selected report keeps a bounded search page and all prior references', async () => {
   const f = fixture(true, true);

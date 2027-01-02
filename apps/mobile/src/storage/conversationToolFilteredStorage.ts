@@ -30,7 +30,7 @@ export function createFilteredToolPeriodStorage(
       await ensure();
       let result!: Awaited<ReturnType<typeof readFilteredToolPeriod>>;
       await database.transaction(async tx => {
-        result = await readFilteredToolPeriod(tx, source, false);
+        result = await readFilteredToolPeriod(tx, source);
       });
       return result;
     },

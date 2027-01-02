@@ -36,7 +36,6 @@ export async function openConversationRecovery(
     if (
       saved.manifest.requestId !== identity.requestId ||
       saved.checkpointId !== descriptor.stage.checkpointId ||
-      saved.sourceEpoch !== descriptor.stage.epoch ||
       saved.attempt !== descriptor.stage.attempt
     )
       return undefined;

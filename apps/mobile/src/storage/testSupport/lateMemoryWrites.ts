@@ -45,6 +45,11 @@ export type Flow = (
 export const removeSourceOf = (database: SqlDatabase, state: State) =>
   new SqlCipherAgentMemoryStorage(database).markSourceRemoved(states[state].id);
 
+/** An answer goes on with what it read, so its ledger of model calls may still
+ * name the text while it runs. `left` shows that the ledger ends with it. */
+const ledgerOfRunningAnswer =
+  /conversation_(?:operation_journal|steering_bindings)\b/;
+
 /** A flow that repeats without end fails here instead of filling the disk. */
 const mostCalls = 1000;
 
@@ -60,7 +65,8 @@ interface Options {
  * the memory list, and no product check is skipped. `left` lists the calls after
  * which text stayed on the device: at the statement that recorded any end of the
  * request, right after the deletion when it paused, or once the app was killed
- * during or after the flow and opened its database again. `written` lists the text that a flow wrote after the deletion.
+ * during or after the flow and opened its database again. `written` lists the text that a
+ * flow wrote after the deletion, outside the ledger of its own model calls.
  * `outcomes` are the ends of the flows. `meanwhile` runs right after the
  * deletion, while the request still runs, and returns what it found.
  * With `sourceOnly` the source of the memory goes at that call instead. The
@@ -132,6 +138,7 @@ async function sweep(
         if (
           deleted &&
           !own &&
+          !ledgerOfRunningAnswer.test(sql) &&
           JSON.stringify(parameters ?? '').includes(secret)
         )
           written.push(sql.replace(/\s+/g, ' ').slice(0, 60));
@@ -164,7 +171,8 @@ async function sweep(
       if (!whenKilled) return;
       const atTheEnd = await committedContent(connection);
       for (const place of placesHoldingText(atTheEnd.rows))
-        if (!places.includes(place)) written.push(place);
+        if (!places.includes(place) && !ledgerOfRunningAnswer.test(place))
+          written.push(place);
       files = { whenKilled, atTheEnd };
       if (sourceOnly) {
         copyFileSync(file('run'), file('listed'));

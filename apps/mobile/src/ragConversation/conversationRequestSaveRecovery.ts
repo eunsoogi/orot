@@ -13,7 +13,6 @@ type SaveCopy =
   | 'answerSaveFailed'
   | 'answerSaveSourceUnavailable'
   | 'answerSaveRetry'
-  | 'answerSaveSourceChanged'
   | 'unsavedAnswersRemain';
 
 /** Keep failed writes until explicitly retried or their owning conversation is removed. */
@@ -56,10 +55,6 @@ export function createConversationRequestSaveRecovery(
     /** An answer that is not stored yet, but that a retry can still store. */
     awaitsSave: (id: number, turnId: string) =>
       Boolean(pending.get(id)?.some(turn => turn.toolMessageId === turnId)),
-    discardOpenings(id: number) {
-      // Includes deferred/failed saves after the visible request has already settled.
-      for (const turn of observed.get(id) ?? []) turn.discardOpening();
-    },
     observer(
       id: number,
       turn: Turn,
@@ -169,7 +164,7 @@ export function createConversationRequestSaveRecovery(
           update(id, {
             unsavedCount: turns.length,
             ...saveError(
-              turn.hasPending() ? 'answerSaveRetry' : 'answerSaveSourceChanged',
+              turn.hasPending() ? 'answerSaveRetry' : 'answerSaveFailed',
               turn,
             ),
           });

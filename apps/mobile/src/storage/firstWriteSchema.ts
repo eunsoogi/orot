@@ -19,6 +19,7 @@ import { installConversationOperationJournal } from './conversationOperationJour
 import { setupConversationReadingPositionSchema } from './conversationReadingPositionSchema';
 import { installConversationSteering } from './conversationSteeringSchema';
 import { installConversationWorkflowCheckpointGuards } from './conversationWorkflowCheckpointGuards';
+import { setupWaitingReads } from './conversationWaitingReads';
 import { setupConversationWorkflowResume } from './conversationWorkflowResumeSchema';
 import { closeResultsOverCorrectedTranscripts } from './correctedTranscriptResults';
 import { setupDailyReportPending } from './dailyReportPendingSchema';
@@ -109,6 +110,7 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     setupConversationActionRecovery,
     setupConversationActionRecoveryClaims,
     setupRetiredMemoryRecovery,
+    setupWaitingReads,
     // Watches conversations, daily reports, recaps and visits.
     setupCarriedSummary,
     // Once. Needs the current triggers of every saved result and of the summary.

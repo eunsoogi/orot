@@ -171,7 +171,6 @@ export function VisitQuestionPersistenceProbe({
       },
       repository,
       now: new Date().toISOString(),
-      revalidateEvidence: async references => references.length === 0,
     });
     // Reload through the actual restoration adapter so the native test can compare persisted IDs.
     setRevision(value => value + 1);

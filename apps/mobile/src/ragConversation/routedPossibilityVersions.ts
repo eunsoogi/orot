@@ -12,7 +12,7 @@ import type {
   TaskResponderContract,
   TaskResponderInput,
 } from '@orot/agent-runtime';
-import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/localEvidenceIdentity';
 import { createOwnedRepeatedHealthReadProof } from './ownedRepeatedHealthReadProof';
 import {
   chooseExplicitPossibilityVersion,

@@ -140,7 +140,6 @@ test('verified sleep episodes pair with following day first and last workout clo
         expect(result.registry.resolve(first.references[0]!)?.evidenceId).toBe(
           'next-workout-2',
         );
-        expect(await result.reproveScope(signal)).toBe(true);
       }
     }
     active = false;

@@ -5,8 +5,8 @@ import {
   parseConversationLocator,
 } from '../../agent/visitQuestions/conversationEvidence';
 import {
+  conversationSourceUnchanged,
   readConversationEvidenceSource,
-  visitConversationSources,
 } from '../../agent/visitQuestions/conversationSources';
 import {
   isVisitConversationSource,
@@ -37,7 +37,7 @@ export async function restoreVisitConversationSources(
     if (!parsed) return false;
     let valid: boolean;
     try {
-      valid = await visitConversationSources.validate(parsed);
+      valid = await conversationSourceUnchanged(parsed);
     } catch {
       return false;
     }
@@ -48,8 +48,7 @@ export async function restoreVisitConversationSources(
       readSource: readSignal =>
         readConversationEvidenceSource(parsed, readSignal),
       validate: async validateSignal =>
-        !validateSignal.aborted &&
-        (await visitConversationSources.validate(parsed)),
+        !validateSignal.aborted && (await conversationSourceUnchanged(parsed)),
     });
     mapping.set(stableJson(source.reference), referenceOnly(item));
   }
@@ -107,6 +106,6 @@ export function restoreVisitToolSource(
       readConversationEvidenceSource(visitSource, readSignal),
     validate: async validateSignal =>
       !validateSignal.aborted &&
-      (await visitConversationSources.validate(visitSource)),
+      (await conversationSourceUnchanged(visitSource)),
   });
 }

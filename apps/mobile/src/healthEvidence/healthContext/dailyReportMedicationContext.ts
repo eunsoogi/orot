@@ -1,7 +1,3 @@
-import {
-  recordDailyReadMembership,
-  type DailySnapshotMembership,
-} from './dailyReportSourceMembership';
 import { utf8ByteLength } from '../../aiFeatures/integration/evidenceUtils';
 import { parseRecord, STORAGE_TABLES } from '@orot/storage';
 import type { SqlExecutor } from '@orot/storage';
@@ -36,7 +32,6 @@ export async function readDailyReportMedicationContext(
   values: readonly LocalHealthEvidenceRecord[],
   scope: EvidenceCandidateScope,
   cutoff: string,
-  membership?: DailySnapshotMembership,
 ) {
   const links = new Map<string, Link>();
   for (const item of values) {
@@ -62,13 +57,10 @@ export async function readDailyReportMedicationContext(
           .slice(offset, offset + linkPageSize)
           .map(link => [link.id, link]),
       );
-      const predicate = 'AND r.id IN (SELECT value FROM json_each(?))';
-      const linkIds = JSON.stringify([...page.keys()]);
-      recordDailyReadMembership(membership, kind, scope, predicate, [linkIds]);
       // A single JSON binding preserves the original bind count for large source scopes.
       const { rows } = await tx.execute(
         `SELECT r.id, r.payload_json FROM ${STORAGE_TABLES[kind].table} r WHERE r.id IN (SELECT value FROM json_each(?)) AND ${selected.sql}`,
-        [linkIds, ...selected.parameters],
+        [JSON.stringify([...page.keys()]), ...selected.parameters],
       );
       for (const row of rows) {
         if (typeof row.payload_json !== 'string') continue;

@@ -2,7 +2,7 @@ import type { ExecutionConsentPort, OutboundProcessingRequest } from '../src';
 import { createEuropePmcEvidenceSearchTool } from '../src';
 import { authorizeModelCall } from '../src/multiAgent/modelAuthorization';
 import { callModel, dispatchAuthorizedModelCall } from '../src/multiAgent/modelCall';
-import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
+import { callModelWithEvidence } from '../src/multiAgent/evidenceModelCall';
 import { guardProviderAuthorization } from '../src/multiAgent/authorizedProvider';
 import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
 import { makeProvider, workflowOptions, reference } from './multiAgent-external-evidence-fixtures';
@@ -58,27 +58,22 @@ test.each(['revocation', 'account replacement', 'model replacement'])(
   },
 );
 
-test('freshness wrapper retains live fence across asynchronous source validation', async () => {
+test('consent withdrawn while the request is prepared prevents the dispatch', async () => {
   const f = fixture();
   const context = {
     options: {
       ...f.options,
       consent: f.consent,
-      revalidateEvidence: async () => {
-        f.revoke();
-        return true;
-      },
     },
     signal: f.signal,
     timedOut: () => false,
+    beforeTaskStream: async () => f.revoke(),
     currentEvidence: {
       ...f.options.initialEvidence,
       items: [{ ...reference, content: 'Synthetic' }],
     },
-  } as RuntimeContext<unknown>;
-  expect((await callModelWithEvidenceFreshness(context, f.request))?.status).toBe(
-    'consent_required',
-  );
+  } as unknown as RuntimeContext<unknown>;
+  expect((await callModelWithEvidence(context, f.request))?.status).toBe('consent_required');
   expect(f.generate).not.toHaveBeenCalled();
 });
 
@@ -159,21 +154,18 @@ test.each([false, true])(
         execution: { ...f.options.execution, remoteProcessing },
         consent: f.consent,
         photoInput: { evidenceIds: ['synthetic-photo'], consent: photoConsent },
-        revalidateEvidence: async () => {
-          if (photoApproved) photoCurrent = false;
-          return true;
-        },
       },
       signal: f.signal,
       timedOut: () => false,
+      beforeTaskStream: async () => {
+        photoCurrent = false;
+      },
       currentEvidence: {
         ...f.options.initialEvidence,
         items: [{ ...reference, content: 'Synthetic' }],
       },
-    } as RuntimeContext<unknown>;
-    expect((await callModelWithEvidenceFreshness(context, f.request))?.status).toBe(
-      'consent_required',
-    );
+    } as unknown as RuntimeContext<unknown>;
+    expect((await callModelWithEvidence(context, f.request))?.status).toBe('consent_required');
     expect(photoApproved).toBe(true);
     expect(f.generate).not.toHaveBeenCalled();
   },

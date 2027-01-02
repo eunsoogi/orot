@@ -47,7 +47,7 @@ test('explicit recovery saves a staged candidate once with no remote execution d
   }
 });
 
-test('source deletion purges pending text and prevents local resume', async () => {
+test('a report that waits for its save is saved after its source is deleted', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   try {
     const { candidate, witness } = await dailyReportRecoveryFixture(
@@ -63,19 +63,15 @@ test('source deletion purges pending text and prevents local resume', async () =
       candidate.lineage[0]!.localId,
     );
     expect(await recovery.resume(candidate.runId, witness, signal)).toEqual({
-      status: 'unavailable',
+      status: 'saved',
     });
-    const rows = await connection.database.execute(
-      'SELECT candidate_json FROM daily_report_pending',
-    );
-    expect(JSON.stringify(rows.rows)).not.toContain('Synthetic report');
     expect(
       (
         await connection.database.execute(
           'SELECT run_id FROM daily_report_revisions',
         )
       ).rows,
-    ).toHaveLength(0);
+    ).toHaveLength(1);
   } finally {
     connection.close();
   }

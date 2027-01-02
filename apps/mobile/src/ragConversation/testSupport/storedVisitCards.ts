@@ -178,7 +178,6 @@ export const saveVisitQuestions = (
               appointmentId: prepared.appointment.id,
               expectedAppointmentRevision: prepared.appointmentRevision,
               evidence: prepared.evidence,
-              revalidateEvidence: prepared.revalidateEvidence,
               repository: records,
               now,
             }),

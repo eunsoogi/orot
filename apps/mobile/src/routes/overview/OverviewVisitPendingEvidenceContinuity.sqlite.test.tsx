@@ -17,7 +17,7 @@ import { expectVisitAfterRestart } from './testSupport/overviewVisitRestart';
 describe.each(visitModelKinds)('%s', model => {
   describe.each([true, false])('saved question: %s', savedQuestion => {
     test.each(['before retention', 'after retention'] as const)(
-      'rejects changed evidence %s through an intervening inactive phase',
+      'keeps the question when evidence changes %s through an intervening inactive phase',
       async boundary => {
         const app = captureOverviewAppState();
         let before: unknown;
@@ -60,28 +60,19 @@ describe.each(visitModelKinds)('%s', model => {
             async afterCreate(scene) {
               const { f, storage } = scene;
               expect(changed).toBe(true);
-              // Only the late mutation happens after the accepted turn was retained.
-              expect(await storage.listCompletionIdentities()).toHaveLength(
-                boundary === 'after retention' ? 1 : 0,
-              );
+              expect(await storage.listCompletionIdentities()).toHaveLength(1);
               expect(await f.records.list('visit_question')).toEqual(before);
-              expect(screen.queryByText(generated)).toBeNull();
-              await visitCard.failedGeneration(
-                savedQuestion,
-                boundary === 'after retention' ? undefined : 'staleEvidence',
-              );
-              if (model === 'on-device' && boundary === 'after retention') {
+              await visitCard.generated(generated);
+              if (model === 'on-device') {
                 await expectVisitAfterRestart(scene, {
                   home: savedQuestion ? [f.question.questionText] : [],
-                  conversation: [],
+                  conversation: [generated],
                   homeAbsent: [generated],
                 });
               }
             },
           });
-          expect(result.outcome.status).toBe(
-            boundary === 'after retention' ? 'answer' : 'failure',
-          );
+          expect(result.outcome.status).toBe('answer');
         } finally {
           app.restore();
         }

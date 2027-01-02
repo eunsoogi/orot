@@ -1,7 +1,3 @@
-import {
-  recordDailyReadMembership,
-  type DailySnapshotMembership,
-} from './dailyReportSourceMembership';
 import type {
   DailyReportSourceCoverage,
   TranscriptEvidenceSegment,
@@ -38,7 +34,6 @@ export async function readDailyReportTranscripts(
   tx: SqlExecutor,
   calendar: DailyReportCalendarWindow,
   scope: EvidenceCandidateScope,
-  membership?: DailySnapshotMembership,
 ): Promise<{
   values: LocalHealthEvidenceRecord[];
   revisions: SnapshotRevisionInput[];
@@ -56,14 +51,6 @@ export async function readDailyReportTranscripts(
   ];
   const ofDay = `${spoken} >= ? AND ${spoken} < ? AND ${ingestion} <= ?`;
   const segments = candidateScopeCondition('transcript_segment', scope);
-  recordDailyReadMembership(
-    membership,
-    'transcript_segment',
-    scope,
-    `AND ${ofDay}`,
-    day,
-  );
-  membership?.transcriptFamilies('revision', scope, `AND ${ofDay}`, day);
   const rows = (
     await tx.execute(
       `SELECT r.id, r.payload_json FROM ${STORAGE_TABLES.transcript_segment.table} r
@@ -76,23 +63,14 @@ export async function readDailyReportTranscripts(
   ).rows;
   // Recordings of the day without any transcript are only counted.
   const recordings = candidateScopeCondition('source_record', scope);
-  const audioDay = `AND json_extract(r.payload_json, '$.sourceKind') = 'audio_recording' AND ${ofDay}`;
-  const noTranscript = `AND NOT EXISTS (SELECT 1 FROM ${STORAGE_TABLES.transcript_segment.table} t
-            WHERE json_extract(t.payload_json, '$.recordingSourceId') = r.id)`;
-  recordDailyReadMembership(
-    membership,
-    'source_record',
-    scope,
-    `${audioDay} ${noTranscript}`,
-    day,
-    'count',
-  );
-  membership?.transcriptFamilies('recording-count', scope, audioDay, day);
   const [untranscribed] = (
     await tx.execute(
       `SELECT count(*) AS count FROM ${STORAGE_TABLES.source_record.table} r
         WHERE ${recordings.sql}
-          ${audioDay} ${noTranscript}`,
+          AND json_extract(r.payload_json, '$.sourceKind') = 'audio_recording'
+          AND ${ofDay}
+          AND NOT EXISTS (SELECT 1 FROM ${STORAGE_TABLES.transcript_segment.table} t
+            WHERE json_extract(t.payload_json, '$.recordingSourceId') = r.id)`,
       [...recordings.parameters, ...day],
     )
   ).rows;

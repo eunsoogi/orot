@@ -114,7 +114,7 @@ export const noRelevantQuoteCases = [
   ['unfinished quote', false, false, 'provider_output_length'],
   ['invalid range', false, false, 'malformed_output'],
   ['malformed empty reply', false, false, 'malformed_output'],
-  ['actual source deletion', false, false, null],
+  ['actual source deletion', true, true, null],
   ['select unread same-document sibling only', true, false, 'malformed_output'],
   ['select unrelated import parent only', true, false, 'malformed_output'],
   ['select independently delivered short excerpt', true, true, null],

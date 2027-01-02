@@ -76,6 +76,5 @@ export function fixture(
     },
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
 }

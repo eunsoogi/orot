@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
@@ -126,7 +127,6 @@ test('the stock catalog rejects revised transcript lineage even when the selecte
           ],
         },
         transcript,
-        signal,
       );
       expect(captured.sources).toHaveLength(1);
       expect(captured.sources[0]).toMatchObject({
@@ -205,9 +205,7 @@ test('the stock catalog rejects revised transcript lineage even when the selecte
           hypotheses: [{ summary: 'Synthetic retained interpretation' }],
         },
       });
-      expect(await transcript.revalidateEvidence([oldReference], signal)).toBe(
-        false,
-      );
+      expect(await sourcesOpen(transcript, [oldReference], signal)).toBe(false);
       const stillCurrent = await verifyCurrentSummary();
       // Inspect a fresh tool invocation as well: a stored derivative must not
       // become transferable just because the parent payload is byte-identical.
@@ -215,19 +213,15 @@ test('the stock catalog rejects revised transcript lineage even when the selecte
         data,
         new LocalEvidenceReferenceRegistry(),
       );
-      const admitted = await fresh.search(generatedRequest).then(
-        outcome =>
-          'items' in outcome &&
-          outcome.items.some(item =>
-            item.content.includes('Synthetic retained interpretation'),
-          ),
-        (error: unknown) => {
-          expect(error).toMatchObject({
-            message: 'A saved summary changed during search.',
-          });
-          return false;
-        },
-      );
+      const admitted = await fresh
+        .search(generatedRequest)
+        .then(
+          outcome =>
+            'items' in outcome &&
+            outcome.items.some(item =>
+              item.content.includes('Synthetic retained interpretation'),
+            ),
+        );
       expect({ stillCurrent, admitted }).toEqual({
         stillCurrent: false,
         admitted: false,

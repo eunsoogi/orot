@@ -27,7 +27,7 @@ test.each(['completed', 'interrupted'] as const)(
       const journal = await createConversationOperationJournal(
         database,
         { ...identity, operationRunId: 'run-request' },
-        async () => true,
+        () => true,
       );
       const operation = {
         operationId: 'call-1',

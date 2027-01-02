@@ -154,15 +154,10 @@ export async function prepareTextOffer(request: TextOfferInput) {
       : {}),
   });
   try {
-    const prepared = conversationRunWorkflow(
-      mutation.execution,
-      async () => true,
-      Boolean(request.priorAnswer),
-      {
-        eager: { status: 'consent_required' },
-        chargeEagerSearch: false,
-      },
-    );
+    const prepared = conversationRunWorkflow(mutation.execution, {
+      eager: { status: 'consent_required' },
+      chargeEagerSearch: false,
+    });
     const actions = 'actions' in prepared ? (prepared.actions ?? []) : [];
     const declared = prepared.declaredResultTools ?? [];
     const task = bindCurrentConversationTask({

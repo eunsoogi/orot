@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { createRecordRepository } from '@orot/storage';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { compareHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
@@ -91,8 +92,8 @@ test('observed local weekdays and weekends use exactly the owned mass/paired pre
     );
     if (!summary) throw Error('missing protected aggregate');
     const offers = weekdayQuantityAvailability(
-      summary.summary.days,
-      summary.summary.quantities,
+      summary.days,
+      summary.quantities,
       () => true,
     );
     expect(offers).toHaveLength(3);
@@ -158,9 +159,7 @@ test('observed local weekdays and weekends use exactly the owned mass/paired pre
             ? 'high'
             : 'low';
       expect(result.registry.resolve(alias)?.evidenceId).toBe(prefix + '-2');
-      expect(await result.registry.revalidateEvidence([alias], signal)).toBe(
-        true,
-      );
+      expect(await sourcesOpen(result.registry, [alias], signal)).toBe(true);
     }
     const pressure = healthPatternPlanFor(
       'systolic-pressure',
@@ -172,7 +171,6 @@ test('observed local weekdays and weekends use exactly the owned mass/paired pre
     if (old.status !== 'ready') throw Error(old.status);
     for (const day of weekendDays.slice(3))
       await repository.delete('health_observation', 'low-' + day);
-    expect(await old.reproveScope(signal)).toBe(false);
     const remaining = await read(pressure, scope, {
       signal,
       isCurrent: current,

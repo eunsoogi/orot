@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../aiFeatures/integration/testSupport/sourcesOpen';
 import type { EvidenceBatch } from '@orot/agent-runtime';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
@@ -105,10 +106,7 @@ test('several matches return only what the picker shows, and no transcript', () 
     );
     expect(read).not.toHaveBeenCalled();
     expect(
-      await registry.revalidateEvidence(
-        batch.items,
-        new AbortController().signal,
-      ),
+      await sourcesOpen(registry, batch.items, new AbortController().signal),
     ).toBe(true);
   }));
 
@@ -162,7 +160,8 @@ test('a deleted recording is unavailable and retires its candidate', () =>
     const batch = await ask({});
     await removeRecording(database, chosen);
     expect(
-      await registry.revalidateEvidence(
+      await sourcesOpen(
+        registry,
         [batch.items[0]!],
         new AbortController().signal,
       ),

@@ -76,7 +76,11 @@ it.each([
     });
     const ragRunner = jest.fn(runRagConversationTurn);
     const send = createRagConversationService({
-      consent: fake.consent,
+      consent: {
+        ...fake.consent,
+        isAuthorizationCurrent: () => true,
+        subscribeAuthorizationInvalidation: () => () => {},
+      },
       queryConsent: { authorize: async () => 'authorized' },
       externalEvidence: { search: outer },
       loadLocalData: async () => ({
@@ -117,7 +121,8 @@ it.each([
         isCurrent: () => current,
       },
     });
-    expect(read).toHaveBeenCalledTimes(1);
+    // Once when the question starts, and once for the tool.
+    expect(read).toHaveBeenCalledTimes(2);
     expect(read.mock.calls[0]?.[2]).toMatchObject({
       selection: 'saved_recording_transcript',
       sourceIds: [chosen],

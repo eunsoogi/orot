@@ -48,7 +48,6 @@ test('keeps protected storage order and excludes all rows for contradictory or s
     question,
   }));
   const readProtectedPromptHistory = jest.fn(async () => selected);
-  const protectedPromptHistoryIsCurrent = jest.fn(async () => false);
   const input = {
     messages: [],
     session: { id: 'fixture-session', version: 5 },
@@ -57,7 +56,6 @@ test('keeps protected storage order and excludes all rows for contradictory or s
     data: {
       openConversationArtifactStorage: async () => ({
         readProtectedPromptHistory,
-        protectedPromptHistoryIsCurrent,
       }),
     },
     signal,
@@ -90,12 +88,4 @@ test('keeps protected storage order and excludes all rows for contradictory or s
     'stale expected question',
     'missing expected question',
   ]);
-  expect(protectedPromptHistoryIsCurrent).not.toHaveBeenCalled();
-  await expect(result?.dialogueOwnerIsCurrent?.()).resolves.toBe(false);
-  expect(protectedPromptHistoryIsCurrent).toHaveBeenCalledWith(
-    'fixture-session',
-    5,
-    parents,
-    signal,
-  );
 });

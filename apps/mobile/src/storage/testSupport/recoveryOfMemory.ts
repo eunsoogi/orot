@@ -1,6 +1,7 @@
 import type { SqlDatabase } from '@orot/storage';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
+import { retainedMemory } from '../../aiFeatures/integration/retainedMaterial';
 import { contents, memoryRecord, secret } from './deletedMemoryText';
 
 const at = '2026-10-05T00:00:00.000Z';
@@ -11,7 +12,8 @@ export const addEvidence = (
   id: string,
   words: string,
 ) => {
-  const record = memoryRecord(id, 'withdrawn');
+  const stored = memoryRecord(id, 'withdrawn');
+  const record = { ...stored, vector: new Float32Array(stored.vector) };
   const revision = fingerprint({ text: record.text, meta: record.meta });
   const reference = {
     sourceKind,
@@ -26,13 +28,11 @@ export const addEvidence = (
   return registry.add({
     reference,
     content: words,
+    retained: retainedMemory(record),
     validate: async () => true,
     readSource: async () => ({
       status: 'available',
-      document: {
-        sourceKind: 'reviewed_memory',
-        record: { ...record, vector: new Float32Array(record.vector) },
-      },
+      document: { sourceKind: 'reviewed_memory', record },
     }),
   });
 };
@@ -72,12 +72,12 @@ export const readings = {
           },
         ],
       },
-    )}', '{}', 'Partial answer')`,
+    )}', 'Partial answer')`,
   ],
   'continuation data': (request, memory) => [
     `conversation_cold_resumes VALUES ('${request}', '${JSON.stringify({
       reconstruction: reconstruction(memory, `${secret} evidence`, true),
-    })}', '{}', 0)`,
+    })}', '{}')`,
   ],
   'recovery data of a save': (request, memory) => [
     `conversation_action_recovery VALUES ('${request}', '${JSON.stringify({
@@ -85,7 +85,7 @@ export const readings = {
       reconstruction: {
         reconstruction: reconstruction(memory, `${secret} evidence`, true),
       },
-    })}', 'committed', 'entry', 0)`,
+    })}', 'committed', 'entry')`,
     `conversation_action_recovery_claims VALUES ('${request}', '{"stage":"${secret}"}', 'process', 1)`,
   ],
 } satisfies Record<string, (request: string, memory: string) => string[]>;
@@ -133,7 +133,7 @@ export const snapshots = {
       attempt: 0,
       checkpointId: 'checkpoint',
       reconstruction: reconstruction(memory, 'Other evidence', false),
-    })}', '{}', 0)`,
+    })}', '{}')`,
   ],
   'a finished save': (request, memory = 'memory') => [
     owner(request, 0, false),
@@ -145,7 +145,7 @@ export const snapshots = {
       reconstruction: {
         reconstruction: reconstruction(memory, 'Other evidence', false),
       },
-    })}', 'committed', 'entry', 0)`,
+    })}', 'committed', 'entry')`,
   ],
 } satisfies Record<string, (request: string, memory?: string) => string[]>;
 

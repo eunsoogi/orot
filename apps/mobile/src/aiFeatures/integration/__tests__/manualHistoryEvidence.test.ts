@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
@@ -82,7 +83,7 @@ test('searches current manual history and invalidates citations after correction
       expect(hit).toBeDefined();
       expect(JSON.stringify(found)).not.toContain(original.id);
       expect(registry.resolve(hit!)?.evidenceId).toBe(original.id);
-      expect(await registry.revalidateEvidence([hit!], signal)).toBe(true);
+      expect(await sourcesOpen(registry, [hit!], signal)).toBe(true);
       const source = await registry.readSource(hit!, signal);
       expect(source).toMatchObject({
         status: 'available',
@@ -109,7 +110,7 @@ test('searches current manual history and invalidates citations after correction
         details: 'Synthetic corrected details.',
         effectiveDate: { status: 'known', date: '2021-03-04' },
       });
-      expect(await registry.revalidateEvidence([hit!], signal)).toBe(false);
+      expect(await sourcesOpen(registry, [hit!], signal)).toBe(false);
       const updated = await loadFeatureEvidenceSnapshot(
         data,
         new LocalEvidenceReferenceRegistry(),

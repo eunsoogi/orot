@@ -3,7 +3,6 @@ import {
   candidate,
 } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { generateConversationVisitQuestions } from '../conversationVisitQuestions';
-import { createInlineVisitReview } from '../../../nextVisitQuestions/inlineVisitReview';
 import type { SelectedAiResolution } from '../provider';
 import type { VisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 
@@ -14,13 +13,13 @@ test('uses the selected visit and submitted request when creating a review', asy
     authorize: jest.fn(async () => 'authorized' as const),
     isAuthorizationCurrent: jest.fn(() => false),
   };
-  const validateSource = jest.fn(async () => true);
+  const retainedSource = () => undefined;
   const loadAppointment = jest.fn(async () => appointment);
   const generate = jest.fn(async () => ({
     status: 'ready' as const,
     questions: [candidate],
     caveats: [],
-    validateSource,
+    retainedSource,
   }));
   const loadSaved = jest.fn(async () => ({
     status: 'ready' as const,
@@ -59,7 +58,7 @@ test('uses the selected visit and submitted request when creating a review', asy
   expect(result.status).toBe('ready');
   if (result.status !== 'ready') throw new Error('expected review');
   expect(result.review.items[0]?.selected).toBe(false);
-  expect(result.generation.validateSource).toBe(validateSource);
+  expect(result.generation.retainedSource).toBe(retainedSource);
 });
 
 test('does not invoke the provider when the selected visit is absent', async () => {
@@ -96,7 +95,6 @@ test('resolves the next confirmed visit for the generic conversation action', as
         status: 'ready',
         questions: [candidate],
         caveats: [],
-        validateSource: async () => true,
       }),
     } as unknown as VisitQuestionRouteOperations,
     loadSaved: async () => ({
@@ -114,35 +112,6 @@ test('resolves the next confirmed visit for the generic conversation action', as
   expect(result.status).toBe('ready');
   expect(loadAppointment).toHaveBeenCalledWith(expect.any(String), undefined);
   expect(resolveSelectedAi).toHaveBeenCalledTimes(1);
-});
-
-test('rejects regeneration after the appointment changes without replacing the draft', async () => {
-  const review = createInlineVisitReview(
-    'session:turn',
-    [],
-    [candidate],
-    [],
-    () => 'draft',
-  );
-  const generate = jest.fn();
-  const result = await generateConversationVisitQuestions({
-    ownerKey: 'session:turn',
-    appointmentId: appointment.id,
-    request: '요청',
-    expectedAppointment: appointment,
-    operations: {
-      loadAppointment: async () => ({ ...appointment, clinicLabel: 'changed' }),
-      generate,
-    } as unknown as VisitQuestionRouteOperations,
-    loadSaved: jest.fn(),
-    resolveSelectedAi: async () => selected,
-    confirmConsent: async () => true,
-    isCurrentOwner: () => true,
-    signal: new AbortController().signal,
-  });
-  expect(result.status).toBe('appointment_changed');
-  expect(generate).not.toHaveBeenCalled();
-  expect(review.items[0]?.question.identity?.id).toBe('draft');
 });
 
 test.each([undefined, 'deleted', ''])(
@@ -212,7 +181,6 @@ test('a newly earlier visit does not replace the appointment during an admitted 
     status: 'ready' as const,
     questions: [candidate],
     caveats: [],
-    validateSource: async () => true,
   }));
   const prepare = generateConversationVisitQuestions({
     ownerKey: 'same-owned-turn',

@@ -1,4 +1,4 @@
-import { supportsSettingsConsentScope } from '../../agent/execution/settingsConsentAuthorization';
+import { supportsSettingsConsentScope } from '../../agent/execution/settingsConsentScope';
 import { publicMedicalSearchConsentScope } from '../../agent/execution/inferenceConsentScopes';
 import { settingsConsentRecipient } from '../../agent/execution/settingsConsentRecipient';
 import { APPLE_PCC_PROVIDER_ID } from '../../providers/selection/privateCloudCompute';

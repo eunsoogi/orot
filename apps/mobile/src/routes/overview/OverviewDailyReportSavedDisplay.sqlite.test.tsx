@@ -10,6 +10,7 @@ import {
 import { AppState } from 'react-native';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { invalidateDailyReportRun } from '../../storage/dailyReportInvalidation';
 import { withoutSavedReportChecks } from '../../storage/testSupport/withoutSavedReportChecks';
 import {
   dailyArtifactFixture,
@@ -84,7 +85,9 @@ test('a saved daily report reopens with no source lookup or check', async () => 
       await reopened.unmount();
     });
     // An actual source invalidation retains its positive display receipt.
-    await fixture.reportStorage.invalidate(saved.runId);
+    await fixture.database.transaction(tx =>
+      invalidateDailyReportRun(tx, saved.runId),
+    );
     await withoutSavedReportChecks(async () => {
       const marked = await render(dashboard());
       expect(await screen.findByTestId(body)).toBeVisible();

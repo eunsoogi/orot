@@ -85,4 +85,3 @@ export const validOverviewStepChangeSource = evidence.validSource;
 export const overviewStepChangeContent = evidence.content;
 export const registerOverviewStepChangeEvidence = evidence.register;
 export const restoreOverviewStepChangeEvidence = evidence.restore;
-export const validOverviewComparisonReference = evidence.validReference;

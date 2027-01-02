@@ -3,12 +3,6 @@ import type { SqlExecutor, SqlResult, SqlTransaction } from '@orot/storage';
 export function protectedSqlRead(query: string): boolean {
   if (/^PRAGMA (?:schema_version|data_version|compile_options)$/i.test(query))
     return true;
-  // Stock catalog introspection is read-only under the same native authorizer.
-  // Accept only the actual single-identifier form, never a setting or suffix.
-  if (
-    /^PRAGMA (?:table_info|index_info)\([A-Za-z_][A-Za-z0-9_]*\)$/i.test(query)
-  )
-    return true;
   return (
     /^[\t \r\n]*SELECT\b/i.test(query) &&
     !query.includes(';') &&

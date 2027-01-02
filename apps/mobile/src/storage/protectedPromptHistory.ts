@@ -1,4 +1,4 @@
-import { answerMarkedClosed, readClosedToModelUse } from './closedToModelUse';
+import { answerMarkedClosed } from './closedToModelUse';
 import {
   CLOSED_PROMPT_TURNS_SQL,
   closedPromptTurns,
@@ -9,8 +9,6 @@ import { inNewestSession } from './conversationSessionStarts';
 import {
   VOICE_CALL_LEFT_OUT_SQL,
   VOICE_CALL_READING_SQL,
-  voiceCallMarkerSql,
-  voiceCallPartReadable,
 } from './voiceCallLineage';
 import {
   inConversationOrder,
@@ -192,39 +190,6 @@ export function createProtectedPromptHistory(
           !expectedIds.length &&
           (recentShown > 4 || Math.min(recentShown, 4) + calls > 4),
       };
-    },
-    /** Recheck only the active owner and admitted committed identities, never sources. */
-    async protectedPromptHistoryIsCurrent(
-      sessionId: string,
-      version: number,
-      parents: readonly HistoricalDialogueParent[],
-      signal: AbortSignal,
-    ) {
-      if (signal.aborted) return false;
-      await ensure();
-      if (signal.aborted) return false;
-      const ids = parents.map(({ id }) => id);
-      const closed = await readClosedToModelUse(database, ids);
-      if (signal.aborted || closed.size) return false;
-      const { rows } = await database.execute(
-        `SELECT * FROM (WITH owner AS (${owner}), wanted AS (
-          SELECT json_extract(value,'$.id') AS id, json_extract(value,'$.createdAt') AS created_at
-          FROM json_each(?)
-        )
-        SELECT 1 AS current FROM owner o WHERE NOT EXISTS (
-          SELECT 1 FROM wanted w WHERE NOT EXISTS (
-            SELECT 1 FROM conversation_artifacts a
-            WHERE a.session_id=o.id AND a.id=w.id AND a.created_at=w.created_at AND ${reusable}
-          ) AND NOT EXISTS (
-            SELECT 1 FROM conversation_voice_end_markers m
-            JOIN conversation_voice_observed_captions c ON c.session_id=m.session_id AND c.marker_id=m.id
-            WHERE m.session_id=o.id AND m.id=${voiceCallMarkerSql('w.id')} AND m.created_at=w.created_at
-              AND ${voiceCallPartReadable('w.id', 'm.id')}
-          )
-        ))`,
-        [sessionId, version, JSON.stringify(parents)],
-      );
-      return !signal.aborted && rows[0]?.current === 1;
     },
   };
   return {

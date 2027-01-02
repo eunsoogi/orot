@@ -1,4 +1,3 @@
-import { confirmAgentMemoryEvidenceIncarnation } from '../../storage/agentMemoryEvidenceIncarnation';
 import { oncePerSentence } from '../../memory/noteSubject';
 import { isProviderVisibleMemory } from '../../memory/providerVisibleMemory';
 import { isAgentMemoryProvenance } from '@orot/agent-memory';
@@ -12,6 +11,7 @@ import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { EvidenceChunk } from '@orot/rag';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { fingerprint } from './evidenceUtils';
+import { retainedMemory } from './retainedMaterial';
 
 interface ValidMemoryMetadata {
   readonly kind: AgentMemoryKind;
@@ -55,14 +55,6 @@ function visitMemoryIdentifiers(
       }
     }
   }
-}
-
-export function memorySensitiveIdentifiers(
-  records: readonly PersistedMemoryRecord[],
-) {
-  const identifiers: string[] = [];
-  visitMemoryIdentifiers(records, id => identifiers.push(id));
-  return identifiers;
 }
 
 /** Registers memory and linked-record IDs before any local text can reach a model payload. */
@@ -145,6 +137,7 @@ export async function buildMemoryEvidence(input: {
       {
         reference,
         content: record.text,
+        retained: retainedMemory(record),
         async readSource(signal) {
           // Reopen the persisted memory on citation tap instead of exposing the generation-time copy.
           if (signal.aborted) return { status: 'unavailable' };
@@ -168,15 +161,12 @@ export async function buildMemoryEvidence(input: {
               };
         },
         async validate(signal) {
-          if (!(await confirmAgentMemoryEvidenceIncarnation(record, signal)))
-            return false;
           const current = (await input.storage.listRecords()).find(
             candidate => candidate.id === record.id,
           );
           return Boolean(
             current &&
             fingerprint(persistedSnapshot(current)) === revision &&
-            (await confirmAgentMemoryEvidenceIncarnation(record, signal)) &&
             !signal.aborted,
           );
         },

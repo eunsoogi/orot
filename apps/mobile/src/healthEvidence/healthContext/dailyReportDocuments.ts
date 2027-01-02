@@ -1,4 +1,3 @@
-import { recordDailyReadMembership } from './dailyReportSourceMembership';
 import {
   compareTimestamps,
   type DailyReportSourceCoverage,
@@ -72,14 +71,14 @@ export async function readDailyReportDocuments(
   ];
   // Only documents of the day are read; older history never takes their place.
   const ofDay = `((${examKey} >= ? AND ${examKey} < ?) OR (${ingestion} >= ? AND ${ingestion} < ?))`;
-  const scopeTail = `AND json_extract(r.payload_json, '$.sourceKind') = 'medical_document' AND ${ingestion} <= ?`;
-  const scoped = `${selected.sql} ${scopeTail}`;
+  const scoped = `${selected.sql}
+          AND json_extract(r.payload_json, '$.sourceKind') = 'medical_document'
+          AND ${ingestion} <= ?`;
   const scopedParameters = [
     ...selected.parameters,
     localQueryTimestampKey(calendar.generationCutoff),
   ];
   const inventory = await readOptionalDailyDocumentInventory(
-    'inventory',
     scope,
     options,
     () =>
@@ -101,19 +100,8 @@ export async function readDailyReportDocuments(
       },
     };
   const { rows } = inventory;
-  const capture = (tail: string, mode: 'content' | 'count') =>
-    recordDailyReadMembership(
-      options.membership,
-      'source_record',
-      scope,
-      `${scopeTail} AND ${tail}`,
-      [localQueryTimestampKey(calendar.generationCutoff), ...day, ...day],
-      mode,
-    );
-  capture(ofDay, 'content');
   // Documents of other days are only counted, never read.
   const outsideInventory = await readOptionalDailyDocumentInventory(
-    'outside-day-count',
     scope,
     options,
     () =>
@@ -123,7 +111,6 @@ export async function readDailyReportDocuments(
         [...scopedParameters, ...day, ...day],
       ),
   );
-  if (outsideInventory) capture(`NOT ${ofDay}`, 'count');
   let outside = Number(outsideInventory?.rows[0]?.count ?? 0);
   if (outsideInventory && !rows.length && !outside)
     return { values, revisions };
@@ -161,25 +148,19 @@ export async function readDailyReportDocuments(
       outside++;
       continue;
     }
-    const spanTail = `AND json_extract(r.payload_json, '$.sourceRecordId') = ? AND ${ingestion} <= ?`;
-    const spanParameters = [
-      document.id,
-      localQueryTimestampKey(calendar.generationCutoff),
-    ];
-    recordDailyReadMembership(
-      options.membership,
-      'evidence_span',
-      scope,
-      spanTail,
-      spanParameters,
-    );
     const read = (
       await tx.execute(
         `SELECT r.id, r.payload_json FROM ${STORAGE_TABLES.evidence_span.table} r
-          WHERE ${spans.sql} ${spanTail}
+          WHERE ${spans.sql}
+            AND json_extract(r.payload_json, '$.sourceRecordId') = ?
+            AND ${ingestion} <= ?
           ORDER BY coalesce(json_extract(r.payload_json, '$.pageNumber'), 0),
             coalesce(json_extract(r.payload_json, '$.locator.startOffset'), 0), r.id`,
-        [...spans.parameters, ...spanParameters],
+        [
+          ...spans.parameters,
+          document.id,
+          localQueryTimestampKey(calendar.generationCutoff),
+        ],
       )
     ).rows.flatMap(span => {
       const value = payload(span);

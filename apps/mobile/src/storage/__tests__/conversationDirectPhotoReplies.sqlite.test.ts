@@ -66,14 +66,6 @@ test('restart displays only the caption, photo marker and bounded reply under th
       await store.readProtectedPromptHistory('owned', 0, [id], signal),
     ).toEqual([]);
     expect(
-      await store.protectedPromptHistoryIsCurrent(
-        'owned',
-        0,
-        [{ id, createdAt }],
-        signal,
-      ),
-    ).toBe(false);
-    expect(
       (await store.listTimeline('owned', 0, undefined, 10, true)).items,
     ).toEqual([{ id, createdAt, version: 0, kind: 'turn' }]);
     expect(await store.readSessionPresentationMany('foreign', 0, [id])).toEqual(

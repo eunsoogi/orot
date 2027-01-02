@@ -1,3 +1,4 @@
+import { retainedRecords } from '../aiFeatures/integration/retainedMaterial';
 import type {
   EvidenceBatch,
   EvidenceItem,
@@ -109,6 +110,7 @@ async function candidate(
   if (!record) return undefined;
   const revision = fingerprint(record);
   return registry.add({
+    retained: retainedRecords([{ kind: 'source_record', record }]),
     reference: {
       sourceKind: 'personal_record',
       sourceId: row.id,

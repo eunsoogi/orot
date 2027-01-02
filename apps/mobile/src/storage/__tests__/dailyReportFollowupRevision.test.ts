@@ -15,7 +15,7 @@ import { localData } from '../../aiFeatures/integration/testSupport/featureServi
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createDailyReportStorage } from '../dailyReportStorage';
 
-test('rejects an old report-bound answer after revision while original evidence stays current', async () => {
+test('keeps an answer about a report that was revised while it was written', async () => {
   await withReopenableDatabase(async connection => {
     const repository = createRecordRepository(connection.database);
     const reports = createDailyReportStorage(connection.database);
@@ -165,12 +165,7 @@ test('rejects an old report-bound answer after revision while original evidence 
       revision: 2,
     });
 
-    let appendAccepted = true;
-    try {
-      await conversations.append(lateTurn);
-    } catch {
-      appendAccepted = false;
-    }
+    await conversations.append(lateTurn);
     const unchanged = await repository.get('health_observation', cited.id);
     connection.reopen();
     await prepareBorrowedDatabase(connection.database);
@@ -180,7 +175,12 @@ test('rejects an old report-bound answer after revision while original evidence 
     const reopened = await reopenedStorage.read(lateTurn.id);
     expect(await reopenedStorage.read(historical.id)).toEqual(historical);
     const registry = new LocalEvidenceReferenceRegistry();
+    const reopenedRecords = createRecordRepository(connection.database);
     const data = Object.assign(localData([]).data, {
+      repository: {
+        ...localData([]).data.repository,
+        readRecord: reopenedRecords.get.bind(reopenedRecords),
+      },
       openConversationArtifactStorage: async () => reopenedStorage,
       conversationArtifactDiscovery: async () =>
         createConversationArtifactDiscovery({
@@ -200,20 +200,19 @@ test('rejects an old report-bound answer after revision while original evidence 
     );
     expect(turns).toMatchObject([
       { entryIntent: 'possibilities', dailyReport: historical.dailyReport },
+      { answer: lateTurn.answer, dailyReport: lateTurn.dailyReport },
     ]);
     const active = await createDailyReportStorage(connection.database).lookup(
       identity,
     );
     const actual = {
-      appendAccepted,
       reopenedAnswer: reopened?.answer ?? null,
       activeReportRunId: active.status === 'saved' ? active.runId : null,
       originalEvidenceUnchanged:
         unchanged !== null && fingerprint(unchanged) === sourceRevision,
     };
     expect(actual).toEqual({
-      appendAccepted: false,
-      reopenedAnswer: null,
+      reopenedAnswer: lateTurn.answer,
       activeReportRunId: 'daily-report-two',
       originalEvidenceUnchanged: true,
     });

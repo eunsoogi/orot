@@ -63,9 +63,6 @@ export function sleepStageProjection(row: {
 /** The current HealthKit day query admits the same source, bounds and
  * generation for conflict flags only. In-bed is a container, not a conflicting
  * stage; an intersecting unknown or awake observation withholds stage facts. */
-export const sleepConflictStage = (stage: string) =>
-  `coalesce(${stage}, '') NOT IN ('0','inBed','3','4','5','asleepCore','asleepDeep','asleepREM')`;
-
 export function sleepStageConflictProof(
   input: Readonly<
     Record<
@@ -86,7 +83,7 @@ export function sleepStageConflictProof(
       SELECT 1 FROM health_observations r
       WHERE ${start} < ?1 AND (${start} >= ?2 OR ${end} > ?2)
         AND ${end} > ${start} AND ${sleepScope} AND ${sleepSource} = e.sensor
-        AND ${sleepConflictStage(stage)}
+        AND coalesce(${stage}, '') NOT IN ('0','inBed','3','4','5','asleepCore','asleepDeep','asleepREM')
         AND round((julianday(r.effective_at) - 2440587.5) * 86400000) < e.wake_ms
         AND round((julianday(${finish}) - 2440587.5) * 86400000) > e.onset_ms
         ${cutoff}

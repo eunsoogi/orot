@@ -54,7 +54,6 @@ export function liveOutsideConsentTurn(input: {
       task: ragConversationTask,
       request: '',
       tools: [],
-      revalidateEvidence: async () => false,
     },
     outsideConsent: { status: outsideConsent.status, call },
   };

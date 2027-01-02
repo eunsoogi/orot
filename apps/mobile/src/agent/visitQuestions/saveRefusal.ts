@@ -1,7 +1,6 @@
-/** Why one new question was not saved. A cited record or note is gone, what it
- * quotes changed, or the text holds a date or value that no evidence has. */
-export type VisitQuestionRefusalReason =
-  'source_deleted' | 'evidence_changed' | 'unsupported_value';
+/** Why one new question was not saved: its text holds a date or value that the
+ * sources it was written from do not have. */
+export type VisitQuestionRefusalReason = 'unsupported_value';
 
 export interface RefusedVisitQuestion {
   readonly id: string;

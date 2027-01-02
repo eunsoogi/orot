@@ -88,7 +88,7 @@ describe('source deletion references and stale writes', () => {
     await database.closeAsync?.();
   });
 
-  it('rejects replayed dependent inserts, citation inserts, and updates after reopening', async () => {
+  it('rejects replayed dependent inserts and updates after reopening', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'orot-source-write-fence-'));
     const databasePath = join(directory, 'database.sqlite');
     const database = createDatabase(databasePath);
@@ -147,11 +147,6 @@ describe('source deletion references and stale writes', () => {
       }),
     ).rejects.toThrow('Deleted evidence cannot be reinserted.');
     await expect(
-      reopenedRepository.transaction((writer) =>
-        writer.put('visit_question', { ...staleQuestion, id: 'replayed-question' }),
-      ),
-    ).rejects.toThrow('Deleted evidence cannot be reinserted.');
-    await expect(
       reopenedRepository.put('encounter', {
         ...retainedEncounter,
         provenance: { origin: 'derived', sourceRecordIds: [source.id] },
@@ -160,6 +155,12 @@ describe('source deletion references and stale writes', () => {
     expect(await reopenedRepository.get('encounter', staleEncounter.id)).toBeNull();
     // The list outlives its source, but the source cannot return through it.
     expect(await reopenedRepository.get('visit_question', staleQuestion.id)).toEqual(staleQuestion);
+    // A question that a model built before the deletion is saved as well.
+    await reopenedRepository.put('visit_question', { ...staleQuestion, id: 'late-question' });
+    expect(await reopenedRepository.get('visit_question', 'late-question')).toMatchObject({
+      questionText: staleQuestion.questionText,
+    });
+    expect(await reopenedRepository.sourceRecords.get(source.id)).toBeNull();
     await reopenedDatabase.closeAsync?.();
     rmSync(directory, { recursive: true, force: true });
   });

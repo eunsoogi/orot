@@ -22,8 +22,7 @@ type SummaryDiscovery = Awaited<
   ReturnType<NonNullable<AiFeatureLocalData['summaryArtifactDiscovery']>>
 >;
 
-/** The matches that pass the check of the finished page before any is read. A
- * summary that already fails it must not refuse the unrelated ones. */
+/** The matches whose own sources still stand when the search reads them. */
 async function usableSummaries<T extends { id: string; revision: string }>(
   discovery: Pick<SummaryDiscovery, 'revalidatePage'>,
   matches: readonly T[],
@@ -91,7 +90,6 @@ export function createSummaryArtifactTool(
         signal: request.signal,
       });
       const items: EvidenceItem[] = [];
-      const parents: { id: string; revision: string }[] = [];
       const registrations: Array<() => void> = [];
       let omitted = page.unavailableCount;
       let lastEmittedId: string | undefined;
@@ -105,9 +103,15 @@ export function createSummaryArtifactTool(
       for (const metadata of usable) {
         const detail = await read(metadata.id, request.signal);
         if (!detail || detail.metadata.revision !== metadata.revision) {
-          // It passed the check of the page before: a record that was marked as
-          // deleted since then refuses the page below.
-          if (!detail) parents.push(metadata);
+          omitted += 1;
+          continue;
+        }
+        // Another detail read can admit a measurement after the page check.
+        // Check this exact summary again before returning it as model evidence.
+        if (
+          !options.referenceOnly &&
+          !(await discovery.revalidatePage([metadata], request.signal))
+        ) {
           omitted += 1;
           continue;
         }
@@ -137,6 +141,9 @@ export function createSummaryArtifactTool(
         const itemInput = {
           reference: pagedArtifactReference(metadata, () => null, 'unreviewed'),
           content: body,
+          ...(metadata.inputLineage !== 'complete' && {
+            retained: { incompleteLineage: true as const },
+          }),
           readSource,
           validate: async (signal: AbortSignal) =>
             (await readSource(signal)).status === 'available' &&
@@ -156,7 +163,6 @@ export function createSummaryArtifactTool(
             throw new Error('Artifact metadata exceeds the requested size.');
         }
         items.push(item);
-        parents.push({ id: metadata.id, revision: metadata.revision });
         lastEmittedId = metadata.id;
         registrations.push(() => {
           for (const section of compact ? [] : detail.content.hypotheses) {
@@ -179,16 +185,6 @@ export function createSummaryArtifactTool(
           }
         });
       }
-      if (
-        items.length &&
-        !(await registry.revalidateEvidence(items, request.signal))
-      )
-        throw new Error('A saved summary changed during search.');
-      if (
-        items.length &&
-        !(await discovery.revalidatePage(parents, request.signal))
-      )
-        throw new Error('A saved summary changed during search.');
       if (request.signal.aborted)
         throw new Error('Artifact search was cancelled.');
       for (const register of registrations) register();

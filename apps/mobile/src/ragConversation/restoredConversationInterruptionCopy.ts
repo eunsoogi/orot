@@ -6,6 +6,8 @@ import type { ConversationRecoveryReason } from './conversationExecutionLease';
 export function restoredConversationInterruptionCopy(
   reason: ConversationRecoveryReason | undefined,
 ): string | undefined {
+  if (reason === 'read-record-deleted')
+    return t('ragConversation.failureReadRecordDeleted');
   if (
     !reason ||
     reason === 'process-interrupted' ||

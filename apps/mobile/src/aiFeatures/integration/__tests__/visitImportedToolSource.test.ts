@@ -1,3 +1,4 @@
+import { retainedRecords } from '../retainedMaterial';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { chunkStructuredRecord } from '@orot/rag';
@@ -22,13 +23,12 @@ test.each([
   'wrong_source',
   'wrong_revision',
   'wrong_locator',
-  'denied',
   'wrong_source_revision',
   'other_import',
   'collision',
   'abort',
 ])(
-  'imported visit tool source retains only exact current evidence: %s',
+  'an imported visit source opens only as the exact current record: %s',
   async state => {
     return withMigratedDatabase(async connection => {
       const records = createRecordRepository(connection.database);
@@ -98,12 +98,12 @@ test.each([
           : {}),
       };
       const registry = new LocalEvidenceReferenceRegistry();
+      const repository = createLocalHealthEvidenceRepository(
+        connection.database,
+      );
       if (state === 'abort') {
         const controller = new AbortController();
         controller.abort();
-        const repository = createLocalHealthEvidenceRepository(
-          connection.database,
-        );
         const read = jest.spyOn(repository, 'readRecord');
         await expect(
           readImportedVisitSource(repository, reference, controller.signal),
@@ -111,15 +111,27 @@ test.each([
         expect(read).not.toHaveBeenCalled();
         return;
       }
+      if (state !== 'unchanged') {
+        const opened = await readImportedVisitSource(
+          repository,
+          reference,
+          new AbortController().signal,
+        );
+        expect(opened.status).not.toBe('available');
+        return;
+      }
       const service = createVisitQuestionSourceService(registry, async () => ({
         ...localData([]).data,
-        repository: createLocalHealthEvidenceRepository(connection.database),
+        repository,
       }));
       const source = createConversationVisitToolSource(
         registry,
         service.registerVisitQuestionSource,
-      )(reference, async () => state !== 'denied');
-      const capture = captureConversationToolSources(
+      )(
+        reference,
+        retainedRecords([{ kind: 'health_observation', record: observation }]),
+      );
+      const captured = await captureConversationToolSources(
         {
           version: 1,
           operationRunId: 'run',
@@ -132,11 +144,6 @@ test.each([
         },
         registry,
       );
-      if (state !== 'unchanged') {
-        await expect(capture).rejects.toThrow();
-        return;
-      }
-      const captured = await capture;
       expect(captured.dependencies).toHaveLength(1);
       expect(captured.dependencies[0]).toMatchObject({
         records: [{ kind: 'health_observation', id: observation.id }],

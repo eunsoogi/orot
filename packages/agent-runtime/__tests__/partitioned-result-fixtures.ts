@@ -59,7 +59,6 @@ export function partitionFixture() {
     request: 'Summarize every supplied source.',
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: jest.fn(async () => true),
     initialEvidence: {
       items: records,
       coverage: records.map((item) => ({

@@ -55,19 +55,15 @@ export function createPatternRecommendations(
     readonly SuggestedHealthPatternPlan[]
   > {
     const ownerCurrent = () => !signal.aborted && isCurrent() === true;
-    const summaryCurrent = async () =>
-      ownerCurrent() &&
-      (await prepared.confirmPreparedHealthPatternSummary(summary)) &&
-      ownerCurrent();
-    const fallback = async () =>
-      (await summaryCurrent())
+    const fallback = () =>
+      ownerCurrent()
         ? selectHealthPatternQuestions(eligibleHealthPatternPlans(summary))
         : [];
     try {
-      if (summary.status !== 'ready' || !(await summaryCurrent())) return [];
+      if (summary.status !== 'ready' || !ownerCurrent()) return [];
       const task = patternRecommendationTask(summary);
       const selection = captureSelection();
-      if (!task || !selection?.()) return await fallback();
+      if (!task || !selection?.()) return fallback();
       const selected = await selectedAi(
         signal,
         () => ownerCurrent() && selection(),
@@ -80,10 +76,10 @@ export function createPatternRecommendations(
           ? isSettingsOnlyExecutionConsent(consent) &&
             account?.isCurrent() !== false
           : selected.onDeviceSelectionWitness?.isCurrent() === true);
-      if (!selectedCurrent()) return await fallback();
+      if (!selectedCurrent()) return fallback();
       const registry = new LocalEvidenceReferenceRegistry();
       const shared = await tools({ selected, registry });
-      if (!selectedCurrent()) return await fallback();
+      if (!selectedCurrent()) return fallback();
       const generatedArtifacts = shared.tools.some(
         tool => tool.sourceKind === 'generated_artifact',
       );
@@ -115,22 +111,9 @@ export function createPatternRecommendations(
         provider: warmConversationProviderGuard(
           selected.provider,
           selectedCurrent,
-          summaryCurrent,
         ),
         tools: shared.tools,
         declaredResultTools: shared.declaredResultTools,
-        revalidateEvidence: async (
-          references: Parameters<typeof registry.revalidateEvidence>[0],
-          revalidationSignal: AbortSignal,
-        ) =>
-          selectedCurrent() &&
-          (await summaryCurrent()) &&
-          (references.length === 0 ||
-            (await registry.revalidateEvidence(
-              references,
-              revalidationSignal,
-            ))) &&
-          selectedCurrent(),
       };
       const native = selectedAppleReportContext(selected);
       if (native) bindNativeReportContext(owner.execution, native);
@@ -144,9 +127,7 @@ export function createPatternRecommendations(
         },
         { signal },
       );
-      if (!selectedCurrent() || result.status !== 'result')
-        return await fallback();
-      if (!(await summaryCurrent()) || !selectedCurrent()) return [];
+      if (!selectedCurrent() || result.status !== 'result') return fallback();
       const local = eligibleHealthPatternPlans(summary);
       const proposals = new Map(result.value.map(plan => [plan.id, plan]));
       const preferred = new Set(proposals.keys());
@@ -162,11 +143,7 @@ export function createPatternRecommendations(
         },
       );
     } catch {
-      try {
-        return await fallback();
-      } catch {
-        return [];
-      }
+      return fallback();
     }
   }
 

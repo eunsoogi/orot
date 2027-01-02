@@ -20,7 +20,7 @@ test('only the exact pending claim closes without saving a result or reopening d
     const journal = await createConversationOperationJournal(
       database,
       owner,
-      async () => true,
+      () => true,
     );
     expect(await journal.loadOrCreate(operation)).toEqual({
       status: 'ready',
@@ -53,7 +53,7 @@ test('only the exact pending claim closes without saving a result or reopening d
     const restored = await createConversationOperationJournal(
       database,
       owner,
-      async () => true,
+      () => true,
     );
     expect(await restored.loadOrCreate(operation)).toEqual({
       status: 'closed_unknown',
@@ -85,7 +85,7 @@ test('a still pending dispatch after restart remains pending and cannot be taken
     const journal = await createConversationOperationJournal(
       database,
       owner,
-      async () => true,
+      () => true,
     );
     await journal.loadOrCreate(operation);
     expect(await journal.begin({ ...operation, revision: 0 })).toMatchObject({
@@ -94,7 +94,7 @@ test('a still pending dispatch after restart remains pending and cannot be taken
     const restarted = await createConversationOperationJournal(
       database,
       owner,
-      async () => true,
+      () => true,
     );
     expect(await restarted.loadOrCreate(operation)).toEqual({
       status: 'pending',

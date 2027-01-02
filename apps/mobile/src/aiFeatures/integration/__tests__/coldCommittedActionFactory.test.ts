@@ -129,7 +129,7 @@ test.each([true, false, 'repause'] as const)(
           }),
         });
       }
-      expect(result.status).toBe(allowed ? 'result' : 'stale_evidence');
+      expect(result.status).toBe(allowed ? 'result' : 'unavailable');
       expect(fresh.confirmHistorySave).toHaveBeenCalledTimes(
         mode === 'repause' ? 2 : 1,
       );

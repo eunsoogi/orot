@@ -1,12 +1,10 @@
 import type { Appointment } from '@orot/domain';
 import { chunkStructuredRecord } from '@orot/rag';
 import type { RecordKind, RecordRepository } from '@orot/storage';
-import { createVisitQuestionEvidenceRevalidator } from '../../../agent/visitQuestions/evidenceRevalidation';
 import { createVisitQuestionEvidenceCollection } from '../../../agent/visitQuestions/evidenceCollection';
 import {
   appointment as appointmentFixture,
   evidenceSpan as evidenceSpanFixture,
-  now,
   sourceRecord as sourceRecordFixture,
 } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import type { AiFeatureLocalData } from '../localData';
@@ -78,7 +76,7 @@ describe('visit-question source registration', () => {
     expect(scenario.readRecord).not.toHaveBeenCalled();
   });
 
-  it('refuses a citation after the current appointment revision changes', async () => {
+  it('opens the appointment as it is now after it changed', async () => {
     const scenario = await sourceScenario();
     scenario.setCurrentAppointment({
       ...appointmentFixture,
@@ -90,11 +88,15 @@ describe('visit-question source registration', () => {
         scenario.registered,
         new AbortController().signal,
       ),
-    ).resolves.toEqual({ status: 'changed' });
-    expect(scenario.querySource).not.toHaveBeenCalled();
+    ).resolves.toMatchObject({
+      status: 'available',
+      document: {
+        records: [{ record: { effectiveAt: '2026-11-02T09:00:00+09:00' } }],
+      },
+    });
   });
 
-  it('refuses a citation after the appointment has been deleted', async () => {
+  it('reports a deleted appointment as a missing record', async () => {
     const scenario = await sourceScenario();
     scenario.setCurrentAppointment(null);
 
@@ -103,8 +105,7 @@ describe('visit-question source registration', () => {
         scenario.registered,
         new AbortController().signal,
       ),
-    ).resolves.toEqual({ status: 'changed' });
-    expect(scenario.querySource).not.toHaveBeenCalled();
+    ).resolves.toEqual({ status: 'missing' });
   });
 });
 
@@ -167,25 +168,6 @@ async function sourceScenario(options: { withLinkedSource?: boolean } = {}) {
   if (!citation)
     throw new Error('Expected #30 to map the appointment citation.');
 
-  const revalidate = createVisitQuestionEvidenceRevalidator({
-    appointment: initialAppointment,
-    query: '다음 진료에서 확인할 질문',
-    metadataByCitation: collection.metadataByCitation,
-    queryService: {
-      queryNextConfirmedCalendarAppointment: jest.fn(async () => ({
-        status: currentAppointment ? 'available' : 'missing',
-        appointment: currentAppointment,
-      })),
-      searchMemory: jest.fn(),
-    } as never,
-    repository: recordRepository as never,
-    buildChunks: jest.fn(async () =>
-      currentAppointment
-        ? [chunkStructuredRecord('appointment', currentAppointment)]
-        : [],
-    ),
-    currentTime: () => now,
-  });
   const readRecord = jest.fn(async (kind: RecordKind, id: string) => {
     if (id !== recordId) return null;
     if (kind === 'appointment') return currentAppointment;
@@ -227,10 +209,7 @@ async function sourceScenario(options: { withLinkedSource?: boolean } = {}) {
         repository: { readInventory: jest.fn(), readRecord, querySource },
       }) as unknown as AiFeatureLocalData,
   );
-  const registered = sourceService.registerVisitQuestionSource(
-    citation,
-    async signal => !signal.aborted && (await revalidate([citation])),
-  );
+  const registered = sourceService.registerVisitQuestionSource(citation);
 
   return {
     citation,

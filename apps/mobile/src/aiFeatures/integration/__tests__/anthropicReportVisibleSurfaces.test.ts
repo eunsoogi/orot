@@ -216,7 +216,6 @@ test('cold routed Disease request resolves the stock report selection and cites 
       },
       consent: { authorize },
       tools: [evidence],
-      revalidateEvidence: async () => true,
     },
   });
   expect(result).toMatchObject({

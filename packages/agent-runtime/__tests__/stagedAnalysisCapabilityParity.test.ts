@@ -95,7 +95,6 @@ function makeOptions(
     initialEvidence: { items: [], coverage: [], conflicts: [] },
     tools: [tool],
     consent: { authorize },
-    revalidateEvidence: async () => true,
     execution: {
       operationRunId: 'synthetic-parity-run',
       providerId: provider.id,

@@ -73,8 +73,8 @@ function modelResult(items: readonly EvidenceItem[], truncated: boolean) {
  * again. Every tool result is checked against the typed turn's existing
  * consent for this recipient and data kind before it is sent; without it the
  * tool returns its declined result. Model arguments never set the scope: the
- * host's allowed scope bounds every read. Any loss of ownership, Settings
- * grant or selected model ends the turn without an answer.
+ * host's allowed scope bounds every read. A loss of ownership, Settings grant
+ * or selected model stops the next request, never an answer that arrived.
  */
 export async function runConversationMediaToolTurn(input: {
   readonly media: ConversationMediaTools;
@@ -85,7 +85,7 @@ export async function runConversationMediaToolTurn(input: {
   readonly isCurrent: () => boolean;
 }): Promise<ConversationMediaToolOutcome> {
   const { media, signal } = input;
-  // Keep the exact authorized request objects across batches and through save.
+  // Keep the exact authorized request objects across batches.
   const witnesses: (() => boolean)[] = [];
   const mediaConsentCurrent = () => {
     try {
@@ -199,20 +199,14 @@ export async function runConversationMediaToolTurn(input: {
     );
     let reads = 0;
     for (let round = 0; ; round += 1) {
-      if (!current()) return { status: 'cancelled' };
-      if (!step) return { status: 'unavailable' };
-      if (step.kind === 'answer') {
+      if (step?.kind === 'answer') {
+        // Nothing more is sent, so a later loss of the grant leaves the answer.
         const text = step.text.trim();
         if (!text) return { status: 'unavailable' };
         const citations = [...cited.values()];
-        if (!(await media.revalidateEvidence(citations, signal)))
-          return current()
-            ? { status: 'unavailable' }
-            : { status: 'cancelled' };
         const mediaSources = citations.length
           ? await media.capture(citations, signal)
           : undefined;
-        if (!current()) return { status: 'cancelled' };
         return {
           ...(mediaSources && { mediaSources }),
           status: 'answer',
@@ -221,6 +215,8 @@ export async function runConversationMediaToolTurn(input: {
           ...(witnesses.length && { mediaConsentCurrent }),
         };
       }
+      if (!current()) return { status: 'cancelled' };
+      if (!step) return { status: 'unavailable' };
       if (
         declaredResults.settled() ||
         reads >= MAX_TOOL_ROUNDS ||

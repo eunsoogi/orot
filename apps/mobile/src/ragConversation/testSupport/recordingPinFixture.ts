@@ -1,3 +1,5 @@
+import { currentRecordingProtection } from '../conversationRecordingPickerPage';
+
 // Hook tests isolate native storage. The guarded SQLite suite exercises the real pin.
 export async function pinRecordingTranscript() {
   let live = true;
@@ -7,6 +9,6 @@ export async function pinRecordingTranscript() {
     retire: () => {
       live = false;
     },
-    hold: async () => (live ? { current, dispose: () => {} } : undefined),
+    check: async () => (await currentRecordingProtection()) === true && live,
   };
 }

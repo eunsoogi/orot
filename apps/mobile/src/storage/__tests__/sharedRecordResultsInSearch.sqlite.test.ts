@@ -190,7 +190,7 @@ test.each(['deleted', 'changed', 'closed'] as const)(
   },
 );
 
-test('research search still refuses a real change during search, but does not misdiagnose a reader error as a change', async () => {
+test('research search goes on after a deletion during search', async () => {
   let ids: Record<string, string> = {};
   await withSavedReports(
     async f => {
@@ -209,42 +209,9 @@ test('research search still refuses a real change during search, but does not mi
           return [];
         },
       });
-      await expect(
-        searchPages(data, createResearchArtifactTool),
-      ).rejects.toThrow('A research snapshot changed during search.');
+      const pages = await searchPages(data, createResearchArtifactTool);
+      expect(mutated).toBe(true);
+      expect(pages.flatMap(page => page.ids)).toContain(ids.unrelated);
     },
   );
-  await withSavedReports(saveSharedAndUnrelatedResults, async ({ data }) => {
-    Object.assign(data, {
-      findIdentifiers: async () => [],
-      loadStaleArtifacts: async () => [],
-    });
-    const registry = new LocalEvidenceReferenceRegistry();
-    const originalAdd = registry.add.bind(registry);
-    let injected = false;
-    jest.spyOn(registry, 'add').mockImplementation(input => {
-      if (!injected && input.reference.sourceKind === 'generated_artifact') {
-        injected = true;
-        return originalAdd({
-          ...input,
-          validate: async () => {
-            throw new Error('Synthetic reader failure.');
-          },
-        });
-      }
-      return originalAdd(input);
-    });
-    const tool = createResearchArtifactTool(data, registry);
-    await expect(
-      tool.search({
-        operationRunId: 'run',
-        operationKey: 'search',
-        input: { query: sharedWord },
-        allowedScope: { sourceKinds: ['generated_artifact'] },
-        resultLimit: 8,
-        maxPayloadBytes: 200_000,
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toThrow('Research discovery scope is unavailable.');
-  });
 });

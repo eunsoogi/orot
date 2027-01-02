@@ -10,8 +10,9 @@ export async function restoreConversationSummarySource(
   data: AiFeatureLocalData,
   signal: AbortSignal,
   mode?: 'saved-source',
+  discoveryRegistry = registry,
 ) {
-  const discovery = await data.summaryArtifactDiscovery?.(registry);
+  const discovery = await data.summaryArtifactDiscovery?.(discoveryRegistry);
   if (!discovery || signal.aborted) return null;
   const read = async (readSignal: AbortSignal, saved?: 'saved-source') => {
     const result = saved
@@ -44,13 +45,8 @@ export async function restoreConversationSummarySource(
         reference: source.reference,
         content: '',
         readSource: read,
-        validate: async (current, context) =>
-          (
-            await read(
-              current,
-              context.savedSource ? 'saved-source' : undefined,
-            )
-          ).status === 'available',
+        validate: async (current, scope) =>
+          (await read(current, scope)).status === 'available',
       }),
     ),
   };

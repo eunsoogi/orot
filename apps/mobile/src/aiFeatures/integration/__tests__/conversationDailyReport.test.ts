@@ -112,7 +112,7 @@ test.each([
       { ...displayed, runId: 'different-run' },
     ]) {
       const { result, feature } = await press(retired);
-      expect(result).toEqual({ status: 'failure', kind: 'stale_evidence' });
+      expect(result).toEqual({ status: 'failure', kind: 'unavailable' });
       expect(feature.start).not.toHaveBeenCalled();
     }
     const { result, feature } = await press(displayed);
@@ -126,7 +126,7 @@ test.each([
   },
 );
 
-test('changed report lineage never produces a normal answer or retained turn', async () => {
+test('a report that was replaced meanwhile never becomes an answer or retained turn', async () => {
   const { run, sources, release } = setup();
   sources.mockResolvedValue({ status: 'stale' });
   const observer = { onRetentionCandidate: jest.fn() };
@@ -137,7 +137,7 @@ test('changed report lineage never produces a normal answer or retained turn', a
       new AbortController().signal,
       observer,
     ),
-  ).toEqual({ status: 'failure', kind: 'stale_evidence' });
+  ).toEqual({ status: 'failure', kind: 'unavailable' });
   expect(observer.onRetentionCandidate).not.toHaveBeenCalled();
   expect(release).toHaveBeenCalled();
 });

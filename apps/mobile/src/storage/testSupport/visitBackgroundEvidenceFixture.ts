@@ -1,3 +1,7 @@
+import {
+  retainedRecords,
+  type RetainedMaterial,
+} from '../../aiFeatures/integration/retainedMaterial';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import {
   appointment,
@@ -84,9 +88,17 @@ export async function seedPriorAiResultsForVisit(
   const allSpans = [evidenceSpan, ...extraSpans];
   const allSources = [sourceRecord, ...extraRecords];
   const citationItems: VisitQuestionEvidenceItem[] = [];
+  const read = new Map<string, RetainedMaterial>();
   for (let i = 0; i < allSpans.length; i += 1) {
     const sr = (await records.get('source_record', allSources[i].id))!;
     const sp = (await records.get('evidence_span', allSpans[i].id))!;
+    read.set(
+      sp.id,
+      retainedRecords([
+        { kind: 'source_record', record: sr },
+        { kind: 'evidence_span', record: sp },
+      ]),
+    );
     citationItems.push({
       sourceKind: 'personal_record',
       sourceId: sr.id,
@@ -104,6 +116,7 @@ export async function seedPriorAiResultsForVisit(
     records,
     data: buildVisitTestLocalData(database, storage),
     citationItems,
+    retained: (item: VisitQuestionEvidenceItem) => read.get(item.evidenceId),
   };
 }
 

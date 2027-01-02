@@ -169,7 +169,6 @@ export function makeParityTurnOptions(
       provider,
       tools: [healthTool],
       consent: { authorize },
-      revalidateEvidence: async () => true,
       execution: {
         operationRunId: 'synthetic-possibility-parity',
         providerId: provider.id,

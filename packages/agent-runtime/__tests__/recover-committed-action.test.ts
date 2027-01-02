@@ -45,7 +45,6 @@ function fixture() {
       { id: 'save', version: '1', parseInput: (v: unknown) => v, authorize, execute, recover },
     ],
     operationJournal: { loadPrepared },
-    revalidateEvidence: jest.fn(async () => true),
   } as unknown as MultiAgentWorkflowOptions<unknown>;
   const state = {
     ...initialState(options),

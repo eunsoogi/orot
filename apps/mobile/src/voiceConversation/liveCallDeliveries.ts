@@ -35,9 +35,8 @@ export async function recordCallDelivery(input: {
   readonly registry: LocalEvidenceReferenceRegistry;
   /** Only the items whose text is in the result. */
   readonly references: readonly EvidenceReference[];
-  readonly signal: AbortSignal;
 }) {
-  const { call, data, registry, references, signal } = input;
+  const { call, data, registry, references } = input;
   // An empty result gives the call nothing that could be closed later.
   if (!references.length) return { giving() {}, async settled() {} };
   let id: string | undefined;
@@ -47,11 +46,7 @@ export async function recordCallDelivery(input: {
     .catch(() => undefined);
   try {
     const fromOrder = await nextLine(call.callId);
-    const { sources } = await captureConversationSources(
-      references,
-      registry,
-      signal,
-    );
+    const { sources } = captureConversationSources(references, registry);
     id = await storage?.recordVoiceDelivery({
       markerId: `voice-end:${call.callId}`,
       key: call.challengeId,

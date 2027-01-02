@@ -54,7 +54,6 @@ test.each([
   ['consent_required', 'consent_required'],
   ['cancelled', 'cancelled'],
   ['invalid_output', 'validation_failed'],
-  ['stale_evidence', 'stale_evidence'],
   ['budget_exceeded', 'budget_exceeded'],
   ['unavailable', 'unavailable'],
 ] as const)(

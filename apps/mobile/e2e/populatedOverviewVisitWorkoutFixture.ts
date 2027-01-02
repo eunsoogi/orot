@@ -53,7 +53,6 @@ export async function seedPopulatedOverviewVisitWorkout(
     },
     repository: records,
     now: now.toISOString(),
-    revalidateEvidence: async citations => citations.length === 0,
   });
   const startDate = new Date(now.getTime() - 3_600_000).toISOString();
   const endDate = new Date(now.getTime() - 1_800_000).toISOString();

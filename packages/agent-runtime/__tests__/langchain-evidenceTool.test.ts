@@ -26,10 +26,6 @@ describe('LangChain evidence search boundary', () => {
       },
       undefined,
     );
-    expect(context.revalidateEvidence).toHaveBeenCalledWith(
-      batch.items.map(({ content: _content, ...reference }) => reference),
-      context.signal,
-    );
   });
 
   it.each([
@@ -108,7 +104,6 @@ describe('LangChain evidence search boundary', () => {
       status: 'consent_required',
     });
     expect(context.reserveSearch).toHaveBeenCalledWith(external);
-    expect(context.revalidateEvidence).not.toHaveBeenCalled();
   });
 
   it('maps thrown domain failures without exposing exception text', async () => {

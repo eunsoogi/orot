@@ -104,8 +104,6 @@ async function runPublicFixture(forceMissingAbstract = false) {
       },
     ],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async references =>
-      references.every(reference => external.validates(reference)),
   });
   transport.assertComplete();
   return { result, modelCalls, batch, requestedQuery };

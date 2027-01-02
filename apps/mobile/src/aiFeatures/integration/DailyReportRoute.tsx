@@ -199,7 +199,7 @@ export function DailyReportRoute(props: DailyReportRouteProps) {
       ) : null}
       {failure && failure !== 'report_read_failed' ? (
         <AppText accessibilityRole="alert">
-          {dailyReportFailureMessage(failure, !!saved, hasTodaySelector)}
+          {dailyReportFailureMessage(failure, !!saved)}
         </AppText>
       ) : null}
       <DailyReportLocalRecovery

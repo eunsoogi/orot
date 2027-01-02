@@ -2,8 +2,8 @@ import { VisitQuestionConversationSourceSchema } from '@orot/domain';
 import type { VisitQuestionConversationSource } from '@orot/domain';
 import { conversationSourceItem } from '../../agent/visitQuestions/conversationEvidence';
 import {
+  conversationSourceUnchanged,
   readConversationEvidenceSource,
-  visitConversationSources,
 } from '../../agent/visitQuestions/conversationSources';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
@@ -33,9 +33,7 @@ export function savedConversationCitations(
       readSource: signal => readConversationEvidenceSource(source, signal),
       ...visitMealCitationOpening(reference.locator),
       async validate(signal) {
-        return (
-          !signal.aborted && (await visitConversationSources.validate(source))
-        );
+        return !signal.aborted && (await conversationSourceUnchanged(source));
       },
     });
   });

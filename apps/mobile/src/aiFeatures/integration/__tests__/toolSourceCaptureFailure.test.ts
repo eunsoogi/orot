@@ -12,7 +12,7 @@ test.each([
   'reviewed_memory',
   'generated_artifact',
 ] as const)(
-  'unchanged source guards still reject a missing %s while emitting only kind/category',
+  'a %s without material to keep is rejected while emitting only kind/category',
   async kind => {
     const report = jest.fn();
     setDiagnostics({ report });
@@ -46,9 +46,7 @@ test.each([
           : kind === 'reviewed_memory'
             ? 'tool_capture_memory'
             : 'tool_capture_generated',
-        kind === 'generated_artifact'
-          ? 'tool_parent_changed'
-          : 'tool_cited_changed',
+        kind === 'generated_artifact' ? 'tool_generated_identity' : 'other',
       ],
     ]);
     expect(JSON.stringify(report.mock.calls)).not.toContain('private');

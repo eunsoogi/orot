@@ -1,11 +1,8 @@
 import { providerSuccess } from '@orot/model-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import {
-  guardConversationHistoryProvider,
-  guardHistory,
-} from '../conversationHistoryProviderGuard';
+import { guardConversationHistoryProvider } from '../conversationHistoryProviderGuard';
 
-test('rechecks before a streamed dispatch and leaves no-history execution unchanged', async () => {
+test('a request that no longer owns its dispatch never reaches the model', async () => {
   const stream = jest.fn(async function* () {
     yield providerSuccess({ type: 'text_delta' as const, text: 'synthetic' });
   });
@@ -28,8 +25,6 @@ test('rechecks before a streamed dispatch and leaves no-history execution unchan
     ),
     stream,
   };
-  const execution = { provider };
-  expect(guardHistory(execution, () => false, false)).toBe(execution);
   const guarded = guardConversationHistoryProvider(provider, () => false);
   const events = [];
   for await (const event of guarded.stream!({ messages: [] }))

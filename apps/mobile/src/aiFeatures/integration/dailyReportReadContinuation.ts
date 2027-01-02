@@ -1,5 +1,4 @@
 import type { ReportModelFact } from './dailyReportModelAnalysis';
-import { appDataReads } from '../../conversationTools/appDataReads';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { dailyReadAt, type DailyRead } from './dailyReportReadPolicy';
@@ -21,51 +20,6 @@ export function collectDailyReadOffers(
     available.set(read.name, indexes);
   });
   return { admitted, available };
-}
-
-/** Same admitted snapshot for ordinary reads, additional document reads and the
- * native predispatch fence. A removed duplicate supplies no new permissions. */
-export function dailySnapshotReadSession(
-  snapshot: DailyReportSnapshotResult,
-  groups: readonly (readonly number[])[],
-  day: DailyReportCalendarWindow,
-  completeProjectedIndexes: readonly number[],
-) {
-  const { admitted, available } = collectDailyReadOffers(snapshot, groups, day);
-  const used: DailyRead[] = [];
-  const projected = new Set(completeProjectedIndexes);
-  const present: DailyRead[] = [];
-  for (const [name, indexes] of available) {
-    if (name !== appDataReads.health && name !== appDataReads.personal)
-      continue;
-    const remaining = indexes.filter(index => {
-      const members = groups[index]!;
-      const symptom =
-        members.length === 1 &&
-        snapshot.values[members[0]!]!.kind === 'symptom_entry';
-      if (!projected.has(index) || (name === appDataReads.personal && !symptom))
-        return true;
-      present.push(admitted.get(index)!);
-      return false;
-    });
-    if (remaining.length) available.set(name, remaining);
-    else available.delete(name);
-  }
-  return {
-    admitted,
-    available,
-    used,
-    matches(fresh: DailyReportSnapshotResult) {
-      return [...used, ...present].every(initial => {
-        const row = dailyReadAt(fresh, groups, day, initial.index);
-        return (
-          row?.name === initial.name &&
-          row.stamp === initial.stamp &&
-          row.span?.text === initial.span?.text
-        );
-      });
-    },
-  };
 }
 
 /** Deferred excerpts retain their original ordinal; only a checked graph quote

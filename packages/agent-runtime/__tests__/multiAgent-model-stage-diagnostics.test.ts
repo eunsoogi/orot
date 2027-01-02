@@ -6,7 +6,7 @@ import { makeProvider, workflowOptions } from './multiAgent-external-evidence-fi
 test('stage diagnostics expose neither returned data nor thrown errors', async () => {
   const observer = jest.fn();
   const value = { private: 'synthetic medical content' };
-  await expect(observeModelStage(observer, 'evidence_check', async () => value)).resolves.toBe(
+  await expect(observeModelStage(observer, 'tool_search_wait', async () => value)).resolves.toBe(
     value,
   );
   const error = new Error('synthetic credential');
@@ -16,8 +16,8 @@ test('stage diagnostics expose neither returned data nor thrown errors', async (
     }),
   ).rejects.toBe(error);
   expect(observer.mock.calls).toEqual([
-    ['evidence_check', 'started'],
-    ['evidence_check', 'completed'],
+    ['tool_search_wait', 'started'],
+    ['tool_search_wait', 'completed'],
     ['consent_wait', 'started'],
     ['consent_wait', 'completed'],
   ]);

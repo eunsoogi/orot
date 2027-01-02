@@ -98,3 +98,7 @@ export const writes: Record<string, Flow> = {
 // app is in `deletionDuringPause`.
 export const byTheApp = (written: readonly string[]) =>
   written.filter(place => !place.includes('conversation_operation_journal'));
+
+// A preview is the answer as far as it was shown. It stays like a saved answer.
+export const besidesTheAnswer = (places: readonly string[]) =>
+  places.filter(place => !place.includes('conversation_request_previews'));

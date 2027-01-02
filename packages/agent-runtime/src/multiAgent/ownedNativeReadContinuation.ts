@@ -6,7 +6,7 @@ import type {
   MultiAgentWorkflowOptions,
 } from './contracts';
 import { executionLimit } from './executionLimits';
-import { callModelWithEvidenceFreshness, deferEvidenceAdapter } from './modelCallFreshness';
+import { callModelWithEvidence, deferEvidenceAdapter } from './evidenceModelCall';
 import { closeOwnedNativeToolHistory, nativeToolMessagesForRequest } from './nativeToolMessages';
 import { observeUntilAbort } from './operationObservation';
 import { canonicalJson } from './protocol';
@@ -19,7 +19,6 @@ export interface OwnedNativeReadContinuation {
   readonly instruction: string;
   readonly data: JsonObject;
   readonly receipt: JsonObject;
-  revalidate(signal: AbortSignal): Promise<boolean>;
   settle(
     response: LanguageModelResponse,
     signal: AbortSignal,
@@ -32,7 +31,7 @@ export type PrepareOwnedNativeReadContinuation = (input: {
   readonly input: JsonObject;
   readonly checkedBatch: EvidenceBatch;
   readonly signal: AbortSignal;
-}) => Promise<OwnedNativeReadContinuation | { readonly status: 'stale_evidence' } | undefined>;
+}) => Promise<OwnedNativeReadContinuation | undefined>;
 
 export function validOwnedNativeReadContinuation<T>(
   options: MultiAgentWorkflowOptions<T>,
@@ -84,10 +83,6 @@ export async function runOwnedNativeReadContinuation<T>(
   const { signal } = context;
   let modelCalls = state.modelCalls;
   const done = () => ({ modelCalls });
-  const stale = () => {
-    stop(context, 'The owned native read is no longer current.', 'stale_evidence');
-    return done();
-  };
   const invalid = () => {
     stop(context, 'The owned native read did not produce a valid selection.', 'invalid_output');
     return done();
@@ -132,13 +127,9 @@ export async function runOwnedNativeReadContinuation<T>(
       }),
     );
     if (plan.kind === 'cancelled' || signal.aborted) return aborted();
-    if (plan.kind !== 'value' || !matched()) return stale();
+    if (plan.kind !== 'value' || !matched()) return invalid();
     if (plan.value === undefined) return;
-    if ('status' in plan.value) return stale();
     const owned = plan.value;
-    const before = await observe(() => owned.revalidate(signal));
-    if (before.kind === 'cancelled' || signal.aborted) return aborted();
-    if (before.kind !== 'value' || before.value !== true || !matched()) return stale();
     if (modelCalls + 1 >= executionLimit(state.budget, 'maxModelCalls')) {
       stop(context, 'The model call budget was exhausted.', 'budget_exceeded');
       return done();
@@ -154,7 +145,7 @@ export async function runOwnedNativeReadContinuation<T>(
     };
     modelCalls++;
     reportProgress(context, { type: 'model_started', phase: 'revised_response' });
-    const answer = await callModelWithEvidenceFreshness(context, wire);
+    const answer = await callModelWithEvidence(context, wire);
     if (signal.aborted) return aborted();
     if (!answer) return context.outcome ? done() : invalid();
     if (answer.status !== 'response') {
@@ -167,9 +158,6 @@ export async function runOwnedNativeReadContinuation<T>(
       !matched()
     )
       return invalid();
-    const after = await observe(() => owned.revalidate(signal));
-    if (after.kind === 'cancelled' || signal.aborted) return aborted();
-    if (after.kind !== 'value' || after.value !== true || !matched()) return stale();
     const settled = await observe(() =>
       owned.settle(answer.response, signal, context.currentEvidence),
     );

@@ -3,6 +3,7 @@ import type { JsonObject } from '@orot/model-runtime';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { ConversationContinuationIdentity } from '../../storage/conversationWorkflowContinuationIdentity';
 import type { ColdRagCompletion } from './coldRagCompletion';
+import { dialogueReads } from './dialogueReads';
 import type { restoreColdRagConversationFactory } from './restoreColdRagConversationFactory';
 
 /** Only the retained owner of the exact request can continue it. */
@@ -40,10 +41,11 @@ export const coldRunCapture =
       !generated.artifactPagingSnapshot
     )
       throw new Error('Cold paging reconstruction unavailable.');
+    const current = factory.currentCompletion?.() ?? completion;
     return {
-      ...(await factory.capture(batches)),
+      ...(await factory.capture(batches, dialogueReads(current))),
       completion: {
-        ...(factory.currentCompletion?.() ?? completion),
+        ...current,
         localRetrievalFailed:
           completion.localRetrievalFailed || localRetrievalFailed(),
       } as unknown as JsonObject,

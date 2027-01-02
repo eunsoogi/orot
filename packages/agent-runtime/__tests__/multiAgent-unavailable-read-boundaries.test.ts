@@ -75,7 +75,6 @@ function run(
     initialEvidence,
     tools: [tool],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
     task: {
       taskType: 'unavailable-read-boundary-fixture',
       taskVersion: '1',

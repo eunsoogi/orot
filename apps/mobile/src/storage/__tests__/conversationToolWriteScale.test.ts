@@ -173,8 +173,6 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
         ['storage', 'tool_event_write_admission', 'started'],
         ['storage', 'tool_event_write_admission', 'completed'],
         ['storage', 'tool_event_write_body', 'started'],
-        ['storage', 'tool_event_write_lineage_validation', 'started'],
-        ['storage', 'tool_event_write_lineage_validation', 'completed'],
         ['storage', 'tool_event_write_body', 'completed'],
         ['storage', 'tool_event_write_settlement', 'started'],
         ['storage', 'tool_event_write_settlement', 'completed'],
@@ -190,14 +188,12 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
         }),
       );
       expect(preparation).toHaveBeenCalledTimes(2);
-      expect(profile.get('deletion-fence')?.calls).toBe(1);
-      expect(profile.get('record-read')?.calls).toBe(1);
       expect(profile.get('dependency-index')?.calls).toBe(1);
       // The owning schema installs policy before the write; warm writes must not repeat DDL.
       expect(schemaCalls).toBe(0);
       // The owner fence and prior event share one read in the owning transaction.
       expect(activeTransactions).toBe(1);
-      expect([...profile.values()].reduce((n, p) => n + p.calls, 0)).toBe(6);
+      expect([...profile.values()].reduce((n, p) => n + p.calls, 0)).toBe(4);
       const indexed = await database.execute(
         'SELECT count(*) AS count FROM conversation_tool_dependencies',
       );

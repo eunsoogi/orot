@@ -22,10 +22,9 @@ import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthC
 import {
   readReportCalendar,
   prepareReportCalendar,
-  reportCalendarIsCurrent,
 } from '../dailyReportSystemCalendar';
 
-test('projects plans without titles or canceled activity, and disposes native state', async () => {
+test('projects plans without titles or canceled activity', async () => {
   const native = calendarFixture();
   const day = createDailyReportCalendarWindow({
     localDate: '2035-01-01',
@@ -38,21 +37,6 @@ test('projects plans without titles or canceled activity, and disposes native st
   expect(JSON.stringify(prepared.facts)).not.toContain('Private');
   expect(prepared.facts[0]?.text).toContain('미확정');
   expect(prepared.facts[0]?.text).toContain('실제 진료 여부는 확인되지');
-  expect(
-    await reportCalendarIsCurrent(
-      { systemCalendar: prepared.binding },
-      native.read,
-    ),
-  ).toBe(true);
-  native.change();
-  expect(await prepared.snapshot.revalidate()).toBe(false);
-  expect(
-    await reportCalendarIsCurrent(
-      { systemCalendar: prepared.binding },
-      native.read,
-    ),
-  ).toBe(false);
-  prepared.snapshot.dispose();
   expect(native.listeners.size).toBe(0);
 });
 
@@ -110,7 +94,6 @@ test('real SQLite retains separate calendar provenance and keeps the saved repor
       result.context.interval.toExclusive,
     );
     nativeRead.dispose();
-    expect(await reportCalendarIsCurrent(result.context)).toBe(true);
     expect(
       (
         await createDailyReportStorage(connection.database).lookup(
@@ -139,11 +122,7 @@ test('real SQLite retains separate calendar provenance and keeps the saved repor
       source => source.sourceKind === 'generated_artifact',
     );
     expect(citation).toBeDefined();
-    const retained = await captureConversationSources(
-      [citation!],
-      registry,
-      new AbortController().signal,
-    );
+    const retained = captureConversationSources([citation!], registry);
     expect(retained.sources[0]).toMatchObject({
       kind: 'generated_summary',
       id: result.runId,
@@ -166,12 +145,7 @@ test('real SQLite retains separate calendar provenance and keeps the saved repor
     const markers = 'SELECT id FROM conversation_invalid_summaries';
     expect((await db.execute(markers)).rows).toEqual([]);
     // The strict lookup keeps it: its citation is retained, today reuses it.
-    const signal = new AbortController().signal;
-    const kept = await captureConversationSources(
-      [citation!],
-      registry,
-      signal,
-    );
+    const kept = captureConversationSources([citation!], registry);
     expect(kept.sources[0]).toMatchObject({ id: result.runId });
     expect((await store.lookup(result.context.identity)).status).toBe('saved');
     expect(await run(request())).toMatchObject({ status: 'reused' });
@@ -179,7 +153,7 @@ test('real SQLite retains separate calendar provenance and keeps the saved repor
   });
 });
 
-test('calendar changes during exact consent prevent provider execution and persistence', async () => {
+test('a calendar change during consent leaves the report going', async () => {
   const native = calendarFixture();
   await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
@@ -194,15 +168,12 @@ test('calendar changes during exact consent prevent provider execution and persi
         return 'authorized';
       },
     );
-    expect(await run(request())).toEqual({
-      status: 'failed',
-      code: 'source_revision_changed',
-    });
-    expect(generate).not.toHaveBeenCalled();
+    expect((await run(request())).status).toBe('completed');
+    expect(generate).toHaveBeenCalledTimes(1);
     expect(
       (await connection.database.execute('SELECT id FROM symptom_summary_runs'))
         .rows,
-    ).toHaveLength(0);
+    ).toHaveLength(1);
     expect(native.listeners.size).toBe(0);
   });
 });
@@ -236,5 +207,4 @@ test('title matching does not assert personal purpose and excludes English subst
   expect(prepared.facts[0]?.text).toContain('제목 1건');
   expect(prepared.facts[0]?.text).toContain('개인 진료 계획으로 단정하지');
   expect(prepared.facts[0]?.modelText).toContain('unrelated work');
-  prepared.snapshot.dispose();
 });

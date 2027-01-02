@@ -216,6 +216,9 @@ test.each(dailyDocumentToolCases)(
         });
         expect(wire.prompt).not.toContain(reportObservation.id);
         expect(requests).toHaveLength(2);
+      } else if (mode === 'deleted') {
+        expect(result.status).toBe('completed');
+        expect(persisted.heads).toHaveLength(1);
       } else if (mode === 'old-date') {
         expect(result.status).toBe('completed');
         expect(requests).toHaveLength(1);

@@ -134,11 +134,9 @@ export function createColdConversationSourceResolvers() {
       signal: AbortSignal,
     ) {
       const alias = copy(reference);
-      return guarded(owner, signal, async entry => {
-        if (!(await entry.registry.revalidateEvidence([alias], signal)))
-          return undefined;
-        return entry.registry.resolve(alias);
-      });
+      return guarded(owner, signal, async entry =>
+        entry.registry.resolve(alias),
+      );
     },
     async resolveToolSource(
       owner: ColdConversationSourceOwner,

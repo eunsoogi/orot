@@ -7,8 +7,6 @@ import { readHealthMedicationPage } from './healthMedicationPages';
 import type { HealthMedicationPage, HealthMedicationPageRequest } from './healthMedicationPages';
 import type { HealthObservationCursor, HealthObservationPage } from './healthObservationPages';
 import type { HealthObservationPageFilter } from './healthObservationPageFilter';
-import { RecordIdSchema } from '@orot/domain';
-import { everyRecordMarkedDeleted } from './deletionMarks';
 import type { RecordKind, RecordMap, SyncCheckpoint } from './contracts';
 import {
   deleteStoredRecord,
@@ -29,7 +27,6 @@ import {
 } from './sourceDeletionReferences';
 import type { TypedSourceDeletionReader } from './sourceDeletionReferences';
 import type { SqlDatabase, SqlExecutor } from './sql';
-import { hasExactSourceDeletionReferences } from './sourceDeletionMembership';
 import { readSyncCheckpoint } from './syncCheckpointRead';
 import {
   createPersistedEvidenceSnapshotReader,
@@ -75,13 +72,6 @@ export interface RecordRepository extends RecordWriter, TypedSourceDeletionReade
   ): Promise<DeletedLocalDataReferences>;
   hasStoredRecordId(recordId: string): Promise<boolean>;
   listSourceDeletionReferences(sourceRecordId: string): Promise<readonly string[]>;
-  /** Exact read-only membership under the same cascade predicate; no descendant enumeration. */
-  hasSourceDeletionReferences?(
-    sourceRecordId: string,
-    referenceIds: readonly string[],
-    signal: AbortSignal,
-  ): Promise<boolean>;
-  listDeletedSourceReferenceIds(referenceIds: readonly string[]): Promise<readonly string[]>;
 }
 function createRecordWriter(executor: SqlExecutor): RecordWriter {
   return {
@@ -166,9 +156,6 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
     hasStoredRecordId(recordId) {
       return readStoredRecordIdPresence(database, recordId);
     },
-    hasSourceDeletionReferences(sourceRecordId, referenceIds, signal) {
-      return hasExactSourceDeletionReferences(database, sourceRecordId, referenceIds, signal);
-    },
     async listSourceDeletionReferences(sourceRecordId) {
       const references = await readSourceDeletionSnapshot(database, sourceRecordId);
       return [...new Set(references.map((reference) => reference.id))].sort();
@@ -176,25 +163,6 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
     async listTypedSourceDeletionReferences(sourceRecordId, observe) {
       return readSourceDeletionSnapshot(database, sourceRecordId, observe, {
         useIndexedHealthCandidates: true,
-      });
-    },
-    async listDeletedSourceReferenceIds(referenceIds) {
-      // Checkpoint resume must reject deleted identities without loading their former content.
-      const normalizedIds = [
-        ...new Set(referenceIds.map((referenceId) => RecordIdSchema.parse(referenceId))),
-      ].sort();
-      if (normalizedIds.length === 0) return [];
-      const result = await database.execute(
-        `SELECT requested.value AS source_id FROM json_each(?) AS requested
-         WHERE ${everyRecordMarkedDeleted('requested.value')}
-         ORDER BY requested.value`,
-        [JSON.stringify(normalizedIds)],
-      );
-      return result.rows.map((row) => {
-        if (typeof row.source_id !== 'string') {
-          throw new Error('A deleted source reference ID is invalid.');
-        }
-        return RecordIdSchema.parse(row.source_id);
       });
     },
   });

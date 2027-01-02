@@ -3,12 +3,13 @@ import { pausedReportModels } from '../testSupport/pausedReportDay';
 import * as changes from '../testSupport/pausedReportChanges';
 import {
   refusal,
+  withPausedReport,
   resumeTexts,
   type RefusalCase as Case,
 } from '../testSupport/pausedReportRefusal';
 
 type Change = changes.PausedReportChange;
-const { stale, consent, general, readFailed } = resumeTexts;
+const { consent, general } = resumeTexts;
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -22,18 +23,6 @@ const named = (
       [`${prefix} ${name}`, { ...options, change }] as [string, Case],
   );
 const everyModel: [string, string, Case][] = [
-  ...named('a record', changes.recordChanges).map(
-    ([name, test]) => [name, stale, test] as [string, string, Case],
-  ),
-  [
-    'a record deleted after the claim',
-    stale,
-    { change: changes.recordDeleted, claimed: true },
-  ],
-  ...named('a used', changes.supplementChanges, {
-    photo: true,
-    meal: true,
-  }).map(([name, test]) => [name, stale, test] as [string, string, Case]),
   ['another model', general, { change: changes.anotherModel }],
   ['the same model saved', general, { change: changes.sameModelSaved }],
   ['another day', general, { change: changes.anotherDay }],
@@ -49,7 +38,6 @@ const everyModel: [string, string, Case][] = [
     { change: changes.appInactive, claimed: true },
   ],
   ['an unannounced lock', general, { change: changes.lockSeenByPauseOnly }],
-  ['a failed read', readFailed, { change: changes.recordReadFails }],
 ];
 
 test.each(
@@ -60,6 +48,32 @@ test.each(
   const { error, draft } = await refusal(kind, test);
   expect(error).toBe(text);
   expect(draft).toBe('');
+});
+
+test.each(
+  pausedReportModels.flatMap(kind =>
+    [
+      ...named('a record', changes.recordChanges),
+      [
+        'a record deleted after the claim',
+        { change: changes.recordDeleted, claimed: true },
+      ] as [string, Case],
+      ...named('a used', changes.supplementChanges, {
+        photo: true,
+        meal: true,
+      }),
+    ].map(([name, test]) => [kind, name, test] as const),
+  ),
+)('%s: %s leaves the paused report going', async (kind, _name, test) => {
+  await withPausedReport(kind, test, async (day, report, claim) => {
+    const press = report.resume()!;
+    if (test.claimed) claim.change = () => test.change(day, report);
+    else await test.change(day, report);
+    press();
+    await report.pending;
+    expect(report.output()?.status).toBe('completed');
+    expect(day.reports).toHaveLength(1);
+  });
 });
 
 test.each([

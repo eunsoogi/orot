@@ -9,12 +9,12 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
 import { apple } from '../testSupport/featureServiceFixtures';
-import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import {
   providerSuccess,
   type LanguageModelExecutionOptions,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
+import { giveDailyReportDatabase } from '../testSupport/dailyReportOpeners';
 
 jest.mock('../openDailyReportDatabase');
 
@@ -89,7 +89,7 @@ test.each(['opening', 'report'] as const)(
     const consent = { authorize: jest.fn(async () => 'authorized' as const) };
     const feature = await createMountedShortcutRoundTrip(async database => {
       const repository = await seedReportObservation(database);
-      jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
+      giveDailyReportDatabase(database);
       const data = reportRoundTripData(database, repository);
       const dependencies = reportRoundTripDependencies(provider, data);
       return {

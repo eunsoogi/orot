@@ -46,10 +46,8 @@ test('save checks copied historical ownership without recalculating historical m
     const parent = { ...artifact('parent'), sources: f.saved.sources };
     await storage.append(parent);
     await storage.append(artifact('foreign', 'other'));
-    const previous = calculations;
-    expect(previous).toBeGreaterThan(0);
     await storage.append({ ...artifact('child'), ...context('parent') });
-    expect(calculations).toBe(previous);
+    expect(calculations).toBe(0);
     expect(
       (
         await f.database.execute(
@@ -74,9 +72,7 @@ test('save checks copied historical ownership without recalculating historical m
         },
       ],
     };
-    await expect(storage.append(stale)).rejects.toThrow(
-      'The cited health period changed',
-    );
+    await storage.append(stale);
     const revision = fingerprint(parent);
     const parentReference = {
       sourceKind: 'generated_artifact' as const,
@@ -88,7 +84,6 @@ test('save checks copied historical ownership without recalculating historical m
       reviewState: 'unknown' as const,
       locator: { kind: 'generated_artifact', type: 'conversation_turn' },
     };
-    const beforeExplicit = calculations;
     await storage.append({
       ...artifact('explicit-prior-output'),
       ...context(parent.id),
@@ -102,7 +97,7 @@ test('save checks copied historical ownership without recalculating historical m
       ],
       citations: [parentReference],
     });
-    expect(calculations).toBeGreaterThan(beforeExplicit);
+    expect(calculations).toBe(0);
     await expect(
       storage.append({ ...artifact('cross-owner'), ...context('foreign') }),
     ).rejects.toThrow();
@@ -114,6 +109,7 @@ test('save checks copied historical ownership without recalculating historical m
       ).rows,
     ).toEqual([
       { id: 'child' },
+      { id: 'child-with-current-evidence' },
       { id: 'explicit-prior-output' },
       { id: 'foreign' },
       { id: 'parent' },
@@ -131,7 +127,7 @@ test('save checks copied historical ownership without recalculating historical m
 });
 
 test.each(['edit-restore', 'delete-reinsert'] as const)(
-  'final save rejects %s ABA at the same historical identity and rolls back the new edge',
+  'an answer that read an earlier answer is saved after %s of that earlier answer',
   async change => {
     const f = await healthContextFixture();
     try {
@@ -159,20 +155,21 @@ test.each(['edit-restore', 'delete-reinsert'] as const)(
           [parent.id, parent.sessionId, parent.createdAt, raw],
         );
       }
-      await expect(
-        storage.append({ ...artifact('child'), ...context(parent.id) }),
-      ).rejects.toThrow('A historical conversation was removed.');
+      await storage.append({ ...artifact('child'), ...context(parent.id) });
       expect(
-        (await f.database.execute('SELECT id FROM conversation_artifacts'))
-          .rows,
-      ).toEqual([{ id: 'parent' }]);
+        (
+          await f.database.execute(
+            'SELECT id FROM conversation_artifacts ORDER BY id',
+          )
+        ).rows,
+      ).toEqual([{ id: 'child' }, { id: 'parent' }]);
       expect(
         (
           await f.database.execute(
             'SELECT artifact_id FROM conversation_artifact_sources',
           )
         ).rows,
-      ).toEqual([]);
+      ).toEqual([{ artifact_id: 'child' }]);
     } finally {
       f.close();
     }

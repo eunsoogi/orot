@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
@@ -90,9 +91,7 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
     expect(selected.item.content).not.toContain(
       appointment.calendarEventIdentifier,
     );
-    expect(await registry.revalidateEvidence([selected.item], signal)).toBe(
-      true,
-    );
+    expect(await sourcesOpen(registry, [selected.item], signal)).toBe(true);
 
     const clock = jest.spyOn(Date, 'now').mockImplementation(now);
     let nativeEpoch = '00000000-0000-4000-8000-000000000001';
@@ -158,9 +157,7 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
       expect(providerResult).not.toContain(appointment.id);
       expect(providerResult).not.toContain(appointment.calendarEventIdentifier);
       nativeEpoch = '00000000-0000-4000-8000-000000000002';
-      expect(await registry.revalidateEvidence(result.items, signal)).toBe(
-        false,
-      );
+      expect(await sourcesOpen(registry, result.items, signal)).toBe(false);
       const retired = await tool.search(request);
       expect('items' in retired && retired.items).toEqual([]);
     } finally {
@@ -175,9 +172,7 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
       id: 'synthetic-manual-first',
       effectiveAt: '2035-06-01T07:00:00.000Z',
     });
-    expect(await registry.revalidateEvidence([selected.item], signal)).toBe(
-      false,
-    );
+    expect(await sourcesOpen(registry, [selected.item], signal)).toBe(false);
     expect(await next()).toEqual({ status: 'unavailable' });
     await records.delete('appointment', 'synthetic-manual-first');
 
@@ -195,10 +190,10 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
       appointment.calendarEventIdentifier,
     );
     expect(JSON.stringify(item)).not.toContain(source.id);
-    expect(await registry.revalidateEvidence([item], signal)).toBe(true);
+    expect(await sourcesOpen(registry, [item], signal)).toBe(true);
     expect((await registry.readSource(item, signal)).status).toBe('available');
     await records.put('appointment', { ...appointment, status: 'cancelled' });
-    expect(await registry.revalidateEvidence([item], signal)).toBe(false);
+    expect(await sourcesOpen(registry, [item], signal)).toBe(false);
     expect(
       await prepareConversationVisitTarget({
         data,
@@ -209,7 +204,7 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
       }),
     ).toBeNull();
     await records.put('appointment', appointment);
-    expect(await registry.revalidateEvidence([item], signal)).toBe(true);
+    expect(await sourcesOpen(registry, [item], signal)).toBe(true);
     await records.put('appointment', {
       ...appointment,
       clinicLabel: '가'.repeat(10_000),
@@ -222,10 +217,10 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
       now,
     });
     expect(large?.content).toContain('가'.repeat(10_000));
-    expect(await registry.revalidateEvidence([large!], signal)).toBe(true);
+    expect(await sourcesOpen(registry, [large!], signal)).toBe(true);
     await records.put('appointment', appointment);
     await records.delete('source_record', source.id);
-    expect(await registry.revalidateEvidence([item], signal)).toBe(false);
+    expect(await sourcesOpen(registry, [item], signal)).toBe(false);
     expect((await registry.readSource(item, signal)).status).toBe('missing');
     expect(
       await prepareConversationVisitTarget({

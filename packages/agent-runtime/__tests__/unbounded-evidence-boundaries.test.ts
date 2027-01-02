@@ -20,7 +20,6 @@ test('unbounded search admits large input and evidence while still rejecting sou
   expect(result.status).toBe('result');
   expect(result.batch.items[0].content).toHaveLength(70_000);
   expect(search.mock.calls).toHaveLength(1);
-  expect(context.revalidateEvidence).toHaveBeenCalledTimes(1);
   const broadened = createLangChainEvidenceTool(
     {
       ...f.domain,

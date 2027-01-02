@@ -43,7 +43,7 @@ test.each([false, true])(
   },
 );
 
-test('retired selection and revoked evidence both prevent dispatch', async () => {
+test('a retired selection prevents dispatch; a record changed after the start does not', async () => {
   const before = fixture();
   expect(before.prepare()).toBe(true);
   before.retire();
@@ -62,9 +62,9 @@ test('retired selection and revoked evidence both prevent dispatch', async () =>
       signal: after.signal,
       isCurrent: after.isCurrent,
     }),
-  ).resolves.toEqual({ status: 'failed', kind: 'stale_evidence' });
+  ).resolves.toMatchObject({ status: 'ready' });
   expect(after.reads).toHaveBeenCalledTimes(1);
-  expect(after.generate).not.toHaveBeenCalled();
+  expect(after.generate).toHaveBeenCalledTimes(1);
 });
 
 test('same native selection label does not readmit a retired physical selection witness', async () => {

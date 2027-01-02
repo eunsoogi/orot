@@ -4,30 +4,25 @@ import { buildVisitContext } from './visitContext';
 import type { Appointment } from '@orot/domain';
 import { checkedUpcomingCalendarAppointment } from './appointmentFreshness';
 import type { LocalE5RagService } from '../../rag/localE5RagService';
-import {
-  createVisitQuestionEvidenceRevalidator,
-  type RevalidateVisitEvidence,
-  type VisitQuestionChunkBuilder,
-  type VisitQuestionQueryPort,
-} from './evidenceRevalidation';
-import { visitQuestionCitationKey } from './evidence';
+import type {
+  VisitQuestionChunkBuilder,
+  VisitQuestionQueryPort,
+} from './visitEvidencePorts';
+import { retainedVisitSource, visitQuestionCitationKey } from './evidence';
+import { retainVisitMemories } from './visitMemoryRetention';
+import type { RetainedMaterial } from '../../aiFeatures/integration/retainedMaterial';
 import { visitAppointmentRevision } from './visitAppointmentRevision';
 import { selectedVisitQuery } from './selectedVisitQuery';
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import { hasConflictingHealthObservations } from './evidenceCollection';
 import type { VisitQuestionEvidenceItem } from './taskContract';
-import type { VisitQuestionEvidenceMetadata } from './evidence';
 import type {
-  EvidenceReference,
   EvidenceSearchRuntime,
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
-import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
 import { createVisitHealthContext } from './healthContext';
-import type { VisitConversationSourcePort } from './conversationEvidence';
 import { createCitedSources, type CitedSourcePorts } from './citedSource';
-import { reloadPersonalVisitEvidence } from './reloadPersonalEvidence';
 import {
   searchVisitQuestionEvidence,
   type VisitQuestionSearchSource,
@@ -53,9 +48,7 @@ export type VisitQuestionContextResult =
       readonly evidence: VisitQuestionEvidenceCollection;
       readonly healthContextTool?: EvidenceSearchTool;
       readonly overviewHealthContextTool?: EvidenceSearchTool;
-      readonly scopedHealthRun?: import('../../healthEvidence/healthContext/scopedHealthRun').ScopedHealthRun;
-      readonly disposeHealthContextProof?: () => Promise<void>;
-      readonly captureOverviewEmptyPeriod?: import('./overviewVisitPeriodEmptyProof').CaptureVisitPeriodEmpty;
+      readonly readOverviewEmptyPeriod?: import('./overviewVisitPeriodEmpty').ReadVisitPeriodEmpty;
       readonly searchEvidence: (
         query: string,
         maxEvidenceItems: number,
@@ -64,10 +57,14 @@ export type VisitQuestionContextResult =
         runtime?: EvidenceSearchRuntime,
         documentsOnly?: boolean,
       ) => Promise<VisitQuestionEvidenceCollection>;
-      readonly revalidateEvidence: RevalidateVisitEvidence;
-      readonly reloadPersonalEvidence: (
-        reference: EvidenceReference,
-      ) => Promise<VisitQuestionEvidenceItem | undefined>;
+      /** What an answer built on this source keeps of it when it is saved. */
+      readonly retainedSource: (
+        item: VisitQuestionEvidenceItem,
+      ) => RetainedMaterial | undefined;
+      /** All facts of a period that the model read in a shorter form. */
+      readonly completeEvidence: (
+        item: VisitQuestionEvidenceItem,
+      ) => VisitQuestionEvidenceItem;
       readonly loadCitedSource: ReturnType<
         typeof createCitedSources
       >['loadCitedSource'];
@@ -83,16 +80,9 @@ export async function prepareVisitQuestionContext(input: {
   readonly memory?: CitedSourcePorts['memory'];
   readonly rag: VisitQuestionRagPort;
   readonly buildChunks: VisitQuestionChunkBuilder;
-  readonly currentTime?: () => string;
   readonly readHealthContext?: HealthContextReader;
   readonly resolveHealthContextWindow?: ResolveHealthContextWindow;
-  readonly validateGeneratedArtifact?: (
-    citation: VisitQuestionEvidenceItem,
-    metadata: VisitQuestionEvidenceMetadata,
-  ) => Promise<boolean>;
   readonly signal?: AbortSignal;
-  /** Conversation photos and meals: a current check and a reload for save. */
-  readonly conversation?: VisitConversationSourcePort;
 }): Promise<VisitQuestionContextResult> {
   if (!Number.isFinite(Date.parse(input.now))) {
     throw new Error(
@@ -148,7 +138,6 @@ export async function prepareVisitQuestionContext(input: {
         input.readHealthContext,
         metadataByCitation,
         input.resolveHealthContextWindow,
-        input.signal,
       )
     : undefined;
   let hasMaterialConflict = initialEvidence.batch.conflicts.length > 0;
@@ -172,8 +161,7 @@ export async function prepareVisitQuestionContext(input: {
       signal,
     });
     const searched = await projectVisitSensorEvidence({
-      collection: raw,
-      repository: input.repository,
+      collection: await retainVisitMemories(raw, input.memory),
       periodTool: healthContext?.tool,
       metadata: metadataByCitation,
       signal,
@@ -197,20 +185,8 @@ export async function prepareVisitQuestionContext(input: {
       },
     };
   };
-  const revalidateEvidence = createVisitQuestionEvidenceRevalidator({
-    appointment,
-    query,
-    metadataByCitation,
-    queryService,
-    repository: input.repository,
-    buildChunks,
-    currentTime: input.currentTime ?? (() => new Date().toISOString()),
-    validateHealthContext: healthContext?.validate,
-    validateGeneratedArtifact: input.validateGeneratedArtifact,
-    validateConversationSource: input.conversation?.validate,
-  });
-  const { loadCitedSource, stillCurrentForSave } = createCitedSources(
-    { ...input, reloadPeriod: healthContext?.reloadCited },
+  const { loadCitedSource } = createCitedSources(
+    { ...input, loadPeriod: healthContext?.loadCited },
     metadataByCitation,
   );
   return {
@@ -224,26 +200,10 @@ export async function prepareVisitQuestionContext(input: {
     ...healthContext?.visitTools,
     searchEvidence,
     loadCitedSource,
-    async reloadPersonalEvidence(reference) {
-      if (parseHealthContextScope(reference.locator))
-        return healthContext?.reload(reference);
-      const mapped = await reloadPersonalVisitEvidence(
-        input.repository,
-        buildChunks,
-        reference,
-      );
-      if (!mapped) return undefined;
-      metadataByCitation.set(
-        visitQuestionCitationKey(mapped.item),
-        mapped.metadata,
-      );
-      return mapped.item;
-    },
-    async revalidateEvidence(citations, options) {
-      const current = options?.atSave
-        ? await stillCurrentForSave(citations)
-        : await revalidateEvidence(citations, options);
-      return current && !input.signal?.aborted;
-    },
+    retainedSource: item =>
+      retainedVisitSource(
+        metadataByCitation.get(visitQuestionCitationKey(item)),
+      ),
+    completeEvidence: item => healthContext?.complete(item) ?? item,
   };
 }

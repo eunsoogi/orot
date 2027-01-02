@@ -139,7 +139,6 @@ export function createConversationAnswerMemory(
           tx,
           database,
           artifact!,
-          false,
           validate,
         );
         return input.current() ? { raw, answer: artifact!.answer } : undefined;

@@ -185,7 +185,7 @@ async function parent(
       value.visitQuestions
     )
       return refuse?.();
-    await assertConversationArtifactCurrent(tx, db, value, false, period);
+    await assertConversationArtifactCurrent(tx, db, value, period);
   } else {
     const value = decodeSavedSymptomSummary(row.payload);
     if (
@@ -219,7 +219,6 @@ export async function readDailyLink(
   // Initial discovery distinguishes a refused candidate from an absent row.
   // Returned-link rechecks omit this callback and keep their strict behavior.
   refuse?: () => undefined,
-  transaction?: SqlExecutor,
 ) {
   let result: LinkedRow | undefined;
   if (!current()) return;
@@ -243,6 +242,6 @@ export async function readDailyLink(
       refuse();
     }
   };
-  await (transaction ? read(transaction) : db.transaction(read));
+  await db.transaction(read);
   return current() ? result : undefined;
 }

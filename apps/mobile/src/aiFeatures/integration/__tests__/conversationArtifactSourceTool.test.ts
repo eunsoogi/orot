@@ -163,7 +163,8 @@ test('follows a conversation source through its own catalog and revokes it when 
       await storage.deleteSession('session');
       return [];
     });
-    await expect(tool.search(request)).rejects.toThrow('unavailable');
+    // This search had read the answer; the next one finds it gone.
+    expect(await tool.search(request)).toMatchObject({ items: [{}] });
     await expect(tool.search(request)).rejects.toThrow('unavailable');
   });
 });

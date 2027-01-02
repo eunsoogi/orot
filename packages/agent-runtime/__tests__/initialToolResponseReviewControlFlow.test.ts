@@ -1,11 +1,11 @@
 import { consumeNativeToolCall } from '../src/multiAgent/nativeTools';
 import { reviewInitialToolResponse } from '../src/multiAgent/initialToolResponseReview';
-import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
+import { callModelWithEvidence } from '../src/multiAgent/evidenceModelCall';
 import { standardSearchFixture } from './multiAgent-standard-search-fixtures';
 import type { WorkflowState } from '../src/multiAgent/state';
 
-jest.mock('../src/multiAgent/modelCallFreshness', () => ({
-  callModelWithEvidenceFreshness: jest.fn(),
+jest.mock('../src/multiAgent/evidenceModelCall', () => ({
+  callModelWithEvidence: jest.fn(),
 }));
 
 /** Graph pause sentinels must retain object identity; treating them as preview failure dispatches tools. */
@@ -14,7 +14,7 @@ test.each(['approval pause', 'unexpected failure'])(
   async (message) => {
     const run = standardSearchFixture(true);
     const sentinel = new Error(message);
-    jest.mocked(callModelWithEvidenceFreshness).mockRejectedValueOnce(sentinel);
+    jest.mocked(callModelWithEvidence).mockRejectedValueOnce(sentinel);
     const context = {
       options: run.options,
       signal: new AbortController().signal,
@@ -34,7 +34,7 @@ test.each(['approval pause', 'unexpected failure'])(
 );
 
 test('photo-bound tasks skip optional text review without weakening or invoking photo consent', async () => {
-  jest.mocked(callModelWithEvidenceFreshness).mockClear();
+  jest.mocked(callModelWithEvidence).mockClear();
   const run = standardSearchFixture(true);
   const authorize = jest.fn(async () => 'renewal_required' as const);
   const context = {
@@ -51,14 +51,14 @@ test('photo-bound tasks skip optional text review without weakening or invoking 
     accepted: false,
     modelCalls: 1,
   });
-  expect(callModelWithEvidenceFreshness).not.toHaveBeenCalled();
+  expect(callModelWithEvidence).not.toHaveBeenCalled();
   expect(authorize).not.toHaveBeenCalled();
   expect(run.provider.generate).not.toHaveBeenCalled();
 });
 
 /** Tasks can opt out; the runtime must not turn a disabled feature into a review call. */
 test('a task without the preview opt-in never invokes the review helper', async () => {
-  jest.mocked(callModelWithEvidenceFreshness).mockClear();
+  jest.mocked(callModelWithEvidence).mockClear();
   const run = standardSearchFixture(true);
   const onTaskStreamEvent = jest.fn();
   const context = {
@@ -81,6 +81,6 @@ test('a task without the preview opt-in never invokes the review helper', async 
   });
   expect(result?.phase).toBe('evidence_search');
   expect(result?.modelCalls).toBe(1);
-  expect(callModelWithEvidenceFreshness).not.toHaveBeenCalled();
+  expect(callModelWithEvidence).not.toHaveBeenCalled();
   expect(onTaskStreamEvent).not.toHaveBeenCalled();
 });

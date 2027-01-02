@@ -9,7 +9,6 @@ import { createDailyReportLocalRecovery } from '../../storage/dailyReportLocalRe
 import type { createDailyReportRecoveryOwnerReader } from '../../agent/execution/dailyReportRecoveryOwnerReader';
 import { createDailyReportRecoveryRequestScope } from './dailyReportRecoveryRequestScope';
 import { stableJson } from './evidenceUtils';
-import type { ReportCalendarReader } from './dailyReportSystemCalendar';
 
 export interface DailyReportRecoveryTarget {
   readonly runId: string;
@@ -39,7 +38,6 @@ export function createDailyReportRecoveryActionsReader(
   return function createDailyReportRecoveryActions(input: {
     database(): Promise<SqlDatabase>;
     currentIdentity(timeZone: string): DailyReportIdentity | null;
-    calendarReader?: ReportCalendarReader;
   }) {
     return {
       async pendingRecovery(
@@ -75,10 +73,7 @@ export function createDailyReportRecoveryActionsReader(
         )
           return unavailable;
         const db = await input.database();
-        const recovery = createDailyReportLocalRecovery(
-          db,
-          input.calendarReader,
-        );
+        const recovery = createDailyReportLocalRecovery(db);
         try {
           if (signal.aborted) return unavailable;
           const candidates = await readDailyReportPending(db, identity.key);

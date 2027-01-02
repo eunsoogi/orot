@@ -106,11 +106,9 @@ test('selected canonical SQLite quantity rows include only the two chosen exact 
     expect(
       compareHealthPattern(plan, result.exposure, result.outcome),
     ).toMatchObject({ status: 'difference', outcomeDifference: 36 });
-    expect(await result.reproveScope(signal)).toBe(true);
     launchCurrent = false;
     expect(await result.reproveSourceOwner(signal)).toBe(true);
     await repository.delete('health_observation', 'diastolic-1');
-    expect(await result.reproveScope(signal)).toBe(false);
     expect(await result.reproveSourceOwner(signal)).toBe(true);
     current = false;
     expect(await result.reproveSourceOwner(signal)).toBe(false);
@@ -218,7 +216,6 @@ test('Steps uses precisely grouped same-day packets, including recorded 0, and r
       compareHealthPattern(plan, result.exposure, result.outcome),
     ).toMatchObject({ status: 'difference', outcomeDifference: 4 });
     await sample(3, 'overlap', 20, '08:15', '09:15');
-    expect(await result.reproveScope(signal)).toBe(false);
     await expect(read(plan, scope, args)).resolves.toEqual({
       status: 'non-comparable',
     });

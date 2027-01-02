@@ -1,11 +1,9 @@
 import {
-  scopedPhysicalColumns,
-  type ScopedHealthMembers,
-} from './healthContext/scopedHealthMembers';
-import {
   isAppleDerivedHeartRateCategory,
   classifyAppleDerivedHeartRate,
   localQueryTimestampKey,
+  localQueryTimestampKeyExpression,
+  type AppleDerivedHeartRateCategory,
   type SqlDatabase,
   type SqlExecutor,
 } from '@orot/storage';
@@ -14,10 +12,7 @@ import {
   typedHeartRateMaxSourceBytes,
 } from './typedHeartRateWindow';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
-import {
-  typedHeartRateSelection,
-  type TypedHeartRateCategory,
-} from './typedHeartRateSelection';
+import { currentEvidenceCondition } from './evidenceCandidateScope';
 import { ensureMemoryOnlyTempStore } from '../storage/memoryOnlyTempStore';
 import { provePreinstalledHealthGeneration } from './healthContext/preinstalledHealthGeneration';
 import {
@@ -27,10 +22,11 @@ import {
 import {
   checkHealthEvidenceAbort,
   decodeHealthEvidenceRecord,
-} from './healthEvidenceRecordRow';
+} from './localEvidenceQueries';
 import { visitTypedHeartRateRows } from './typedHeartRateRows';
 
-export type { TypedHeartRateCategory } from './typedHeartRateSelection';
+export type TypedHeartRateCategory =
+  'ordinary_average' | AppleDerivedHeartRateCategory;
 type Period = { readonly fromInclusive: string; readonly toExclusive: string };
 type Owner = { readonly current: () => boolean; readonly signal: AbortSignal };
 
@@ -126,7 +122,6 @@ export async function readTypedHeartRateSnapshot(
   maximumCandidates?: number,
   /** Only the enclosing typed context supplies its same-transaction start generation and checks it again after the read. */
   startGeneration?: Awaited<ReturnType<typeof readHealthContextGeneration>>,
-  scoped?: ScopedHealthMembers,
 ) {
   if (
     category !== 'ordinary_average' &&
@@ -178,13 +173,6 @@ export async function readTypedHeartRateSnapshot(
     },
   );
   if (!fits) return null;
-  await scoped?.read(
-    tx,
-    'typed_heart_rate',
-    'health_observation',
-    `SELECT ${scopedPhysicalColumns} FROM health_observations r WHERE ${condition} ORDER BY r.id`,
-    parameters,
-  );
   checkHealthEvidenceAbort(signal);
   if (!sourceReferences.length || !Number.isFinite(mean)) return null;
   return Object.freeze({
@@ -198,6 +186,23 @@ export async function readTypedHeartRateSnapshot(
     deletionGeneration: generation.deletionGeneration,
     generation,
   });
+}
+
+function typedHeartRateSelection(
+  category: TypedHeartRateCategory,
+  from: string,
+  to: string,
+) {
+  const at = localQueryTimestampKeyExpression('r.effective_at');
+  // Exactly the same candidate membership is used for bounds and the complete read.
+  const condition = `json_extract(r.payload_json, '$.concept') = ?
+        AND json_extract(r.payload_json, '$.observationKind') = 'measurement'
+        AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
+        AND json_extract(r.payload_json, '$.value.unit') = 'count/min'
+        AND ${currentEvidenceCondition('health_observation')}
+        AND (${at}) >= ? AND (${at}) < ?`;
+  const concept = category === 'ordinary_average' ? 'heart_rate' : category;
+  return { condition, at, parameters: [concept, from, to] };
 }
 
 /** No protected row contents cross the bridge if the entire explicit selection is too large. */

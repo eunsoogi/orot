@@ -11,8 +11,6 @@ export interface ConversationPendingMessage {
   id: number;
   content: string;
   activity: string;
-  withholdHealthBody?: boolean;
-  deletedHealthIds?: ReadonlySet<string>;
   toolMessageId?: string;
   toolEvents?: readonly import('@orot/agent-runtime').ConversationToolEvent[];
 }

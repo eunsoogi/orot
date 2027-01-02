@@ -188,7 +188,6 @@ test('same-day and following-day workout pressure questions keep exact distinct 
     const next = await run(nextPlans[0]!);
     if (next.status !== 'ready') throw Error(next.status);
     await repository.delete('health_observation', 'bp-diastolic-8');
-    expect(await next.reproveScope(signal)).toBe(false);
 
     expect(eligibleHealthPatternPlans(await suggest())).not.toContain(plans[0]);
     const after = await run(plans[0]!);

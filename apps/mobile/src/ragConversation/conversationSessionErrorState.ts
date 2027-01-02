@@ -30,11 +30,7 @@ export const conversationSessionErrorState = {
                 : {}),
               // An error never inherits the kind or owner of the one it replaces.
               ...(change.error !== undefined
-                ? {
-                    errorKind: undefined,
-                    generationFailureKind: undefined,
-                    errorIntent: undefined,
-                  }
+                ? { errorKind: undefined, errorIntent: undefined }
                 : {}),
               ...change,
             }

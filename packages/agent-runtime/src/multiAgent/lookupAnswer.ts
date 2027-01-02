@@ -1,6 +1,6 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { ModelCallOutcome, ModelTextObserver } from './modelCall';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidence } from './evidenceModelCall';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import type { VerifiedModelReplay } from './verifiedModelReplay';
@@ -46,12 +46,7 @@ export async function callLookupAnswer<T>(
   replay?: VerifiedModelReplay,
   display?: ModelTextObserver,
 ): Promise<{ outcome: ModelCallOutcome | undefined; state: WorkflowState; recovered?: never }> {
-  const outcome = await callModelWithEvidenceFreshness(
-    context,
-    offered,
-    lookupObserver(display),
-    replay,
-  );
+  const outcome = await callModelWithEvidence(context, offered, lookupObserver(display), replay);
   if (context.midTurnSteeringBudget?.used) state = { ...state, modelCalls: state.modelCalls + 1 };
   context.midTurnSteeringBudget = undefined;
   return { outcome, state };

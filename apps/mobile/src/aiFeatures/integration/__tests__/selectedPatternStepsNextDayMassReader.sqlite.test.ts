@@ -192,7 +192,6 @@ test('Steps compare with next local day’s exact singleton body-mass point, not
           ?.selectedReferenceCount,
     ).toBe(12);
     await mass(3, 'new-second-mass', 64, '04:00');
-    expect(await result.reproveScope(signal)).toBe(false);
     await expect(read(plan, scope, issued)).resolves.toEqual({
       status: 'non-comparable',
     });

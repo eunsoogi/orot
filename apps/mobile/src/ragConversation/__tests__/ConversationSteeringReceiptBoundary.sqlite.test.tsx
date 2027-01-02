@@ -17,7 +17,7 @@ test('an applied live receipt becomes Read without waiting for the independent v
       sessionVersion: 0,
       operationRunId: 'run',
     },
-    async () => true,
+    () => true,
   );
   const steering = journal.steering!;
   let session = {

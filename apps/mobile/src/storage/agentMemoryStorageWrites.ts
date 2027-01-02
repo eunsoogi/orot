@@ -1,6 +1,4 @@
 import { attestNewMemoryPeriods } from './agentMemoryPeriodAttestation';
-import { admitMemoryWriter } from './scopedCanonicalWriterIdentity';
-import { agentMemoryDeleteSql } from './scopedCanonicalWriterStatements';
 import { citedMemoryPeriods } from './citedMemoryPeriods';
 import { attestNonPeriodVisitMemory } from './nonPeriodVisitMemoryAttestation';
 import {
@@ -126,16 +124,16 @@ export async function commitAgentMemoryWrites(
         }
         return { scopedFences };
       });
-      await admitMemoryWriter(transaction, writes);
       await timeSqlWork(observe, 'batch-record-writes', async () => {
         for (const [id, record] of writes) {
           if (record)
             changed =
               (await insertAgentMemoryRecord(transaction, record)) || changed;
           else {
-            const deleted = await transaction.execute(agentMemoryDeleteSql, [
-              id,
-            ]);
+            const deleted = await transaction.execute(
+              'DELETE FROM agent_memory_records WHERE id = ?',
+              [id],
+            );
             changed = (deleted.rowsAffected ?? 0) > 0 || changed;
           }
         }

@@ -1,5 +1,4 @@
 import type { AiFeatureServices } from './featureServices';
-import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { loadVisitQuestionAppointment } from './visitQuestionAppointment';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import {
@@ -14,7 +13,6 @@ export async function restoreConversationVisitQuestions(input: {
   readonly appointmentId: string;
   readonly ownerKey: string;
   readonly loadSaved: AiFeatureServices['loadSavedVisitQuestions'];
-  readonly registry: LocalEvidenceReferenceRegistry;
   readonly signal: AbortSignal;
   readonly candidates: readonly NextVisitQuestion<VisitQuestionEvidenceItem>[];
   /** Notes stored with the candidates; absent for turns made before them. */
@@ -56,9 +54,5 @@ export async function restoreConversationVisitQuestions(input: {
       ),
       savedNotes: questionListNotes(saved),
     },
-    validateSource: (
-      reference: import('../../agent/visitQuestions/taskContract').VisitQuestionEvidenceItem,
-      signal: AbortSignal,
-    ) => input.registry.revalidateEvidence([reference], signal),
   };
 }

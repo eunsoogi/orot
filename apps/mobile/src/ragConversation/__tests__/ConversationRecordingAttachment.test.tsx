@@ -50,12 +50,7 @@ test('one explicit selected audio ID is bound only to the admitted send', async 
   expect(result.current.selected).toBeNull();
   const scope = provider.mock.calls[0]![3]?.selectedRecordingTranscript;
   expect(provider).toHaveBeenCalledTimes(1);
-  expect(Object.keys(scope!)).toEqual([
-    'sourceId',
-    'holdRevision',
-    'signal',
-    'isCurrent',
-  ]);
+  expect(Object.keys(scope!)).toEqual(['sourceId', 'signal', 'isCurrent']);
   expect(scope?.sourceId).toBe('selected');
   expect(scope?.isCurrent()).toBe(true);
   await act(async () => release());
@@ -95,7 +90,7 @@ test('root away and back in one batch invalidates a held list response', async (
   expect(result.current.page.rows).toEqual([]);
 });
 
-test('deleting the selected source revokes a started observer, while unrelated deletion does not', async () => {
+test('deleting the selected source leaves a started question running', async () => {
   const { store, selected } = fixture();
   mockRead.mockResolvedValue([selected]);
   const { result } = await renderHook(() =>
@@ -129,7 +124,7 @@ test('deleting the selected source revokes a started observer, while unrelated d
   await act(async () =>
     notifyLocalSourceDeleted('local', new Set([selected.key])),
   );
-  expect([sent?.isCurrent(), sent?.signal.aborted]).toEqual([false, true]);
+  expect([sent?.isCurrent(), sent?.signal.aborted]).toEqual([true, false]);
   await act(async () => release());
 });
 

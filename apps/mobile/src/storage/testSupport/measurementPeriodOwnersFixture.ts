@@ -1,7 +1,7 @@
 import type { SavedPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { appendConversationPeriod } from '../conversationPeriodCutoff';
 import { setupPeriodRecordMarks } from '../periodRecordMarks';
-import { appendResearchInputs } from '../researchArtifactInputs';
+import { indexResearchInputs } from '../researchArtifactInputs';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
 import { completeSavedMemorySources } from '../savedMemorySourceSetup';
 import {
@@ -69,7 +69,7 @@ export async function savePeriodInEveryOwner(
         }),
       ],
     );
-    await appendResearchInputs(tx, f.db, 1, [source]);
+    await indexResearchInputs(tx, 1, [source]);
   });
   await createVoiceDeliveryStorage(f.db, async () => {}).recordVoiceDelivery({
     markerId: 'call-1',

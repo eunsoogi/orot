@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../../aiFeatures/integration/testSupport/sourcesOpen';
 import { materialValues } from '../../../aiFeatures/integration/materialValues';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import {
@@ -112,17 +113,11 @@ test('delivers selected dose events, their times and amounts from SQLite to mode
     expect(result.items[0]?.content).not.toContain('medication-1');
     expect(result.items[0]?.content).not.toContain('Example B');
     expect(
-      await registry.revalidateEvidence(
-        result.items,
-        new AbortController().signal,
-      ),
+      await sourcesOpen(registry, result.items, new AbortController().signal),
     ).toBe(true);
     await records.delete('dose_event', 'taken');
     expect(
-      await registry.revalidateEvidence(
-        result.items,
-        new AbortController().signal,
-      ),
+      await sourcesOpen(registry, result.items, new AbortController().signal),
     ).toBe(false);
     await database.execute(
       'INSERT INTO transcript_artifact_staleness (transcript_id, artifact_kind, artifact_id, superseded_segment_id, current_segment_id, invalidated_at) VALUES (?, ?, ?, ?, ?, ?)',

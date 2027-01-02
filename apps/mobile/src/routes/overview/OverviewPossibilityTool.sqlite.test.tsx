@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import { toolCallingBundle } from '../../conversationTools/testSupport/toolCallingModel';
 import '../../../test-support/mocks/ownedMemoryDatabase';
+import { sourcesOpen } from '../../aiFeatures/integration/testSupport/sourcesOpen';
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
@@ -210,11 +211,7 @@ test.each(['live', 'reopened'] as const)(
         expect(items[0]?.content).toContain(answer.observations);
         expect(items[0]?.content).not.toContain(f.inside.id);
         expect(generate).toHaveBeenCalledTimes(1);
-        const captured = await captureConversationSources(
-          items,
-          f.registry,
-          signal,
-        );
+        const captured = await captureConversationSources(items, f.registry);
         expect(captured.sources).toHaveLength(1);
         expect(captured.sources[0]).toMatchObject({
           kind: 'generated_conversation',
@@ -222,10 +219,10 @@ test.each(['live', 'reopened'] as const)(
         });
         generation = null;
         await act(() => protection.protect(false));
-        expect(await f.registry.revalidateEvidence(items, signal)).toBe(false);
+        expect(await sourcesOpen(f.registry, items, signal)).toBe(false);
         generation = '00000000-0000-4000-8000-000000000002';
         await act(() => protection.protect(true));
-        expect(await f.registry.revalidateEvidence(items, signal)).toBe(false);
+        expect(await sourcesOpen(f.registry, items, signal)).toBe(false);
         await act(async () => {
           await f.repository.delete('health_observation', f.inside.id);
         });

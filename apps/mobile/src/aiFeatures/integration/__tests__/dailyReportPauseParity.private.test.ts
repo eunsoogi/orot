@@ -154,11 +154,10 @@ test.each(kinds)(
       .mockImplementation(async input =>
         input.run(
           dailyReportSupplement({
+            maySend: () => true,
             observations: [],
             presentation: { sources: [], omission: note },
             day: input.day,
-            current: () => true,
-            reprove: async () => true,
           }),
         ),
       );

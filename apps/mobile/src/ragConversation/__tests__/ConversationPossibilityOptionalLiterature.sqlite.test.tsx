@@ -106,6 +106,10 @@ test.each(literatureModes)(
         expect(source).not.toBeUndefined();
         await fireEvent.press(source!);
         expect(open).toHaveBeenCalledTimes(1);
+      } else if (mode.startsWith('stale-local')) {
+        expect(result).toMatchObject({ status: 'answer' });
+        expect(generate).toHaveBeenCalledTimes(2);
+        expect(await screen.findByText(answer.observations)).toBeTruthy();
       } else {
         expect(result.status).not.toBe('answer');
         expect(screen.queryByText(answer.observations)).toBeNull();
@@ -117,9 +121,7 @@ test.each(literatureModes)(
           'unknown-error',
           'withdrawn',
           'denied',
-          'stale-local',
           'withdrawn-bibliography',
-          'stale-local-bibliography',
         ].includes(mode)
       )
         expect(generate).toHaveBeenCalledTimes(1);

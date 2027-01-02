@@ -8,7 +8,6 @@ import { witness } from './fakeLiveCommonNative';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { fixture } from './liveResponsesProtectedFixture';
 import * as review from '../../voiceSettings/liveRegisteredReadConsent';
-import * as freshness from '../../aiFeatures/integration/refreshHealthContextRead';
 
 export function observeRegisteredReads(
   data: Awaited<ReturnType<typeof fixture>>,
@@ -21,7 +20,6 @@ export function observeRegisteredReads(
       decision = await original(...args);
       return decision;
     });
-  const refresh = jest.spyOn(freshness, 'refreshHealthContextRead');
   const read = data.read.getMockImplementation()!;
   const permits: (EvidenceSearchRequest | undefined)[] = [];
   data.read.mockImplementation((...args) => {
@@ -37,12 +35,7 @@ export function observeRegisteredReads(
     expect(reviewed).toHaveBeenCalledTimes(1);
     expect(reviewed.mock.calls[0]![1].request).toBe(expected);
     expect(decision?.status).toBe('allowed');
-    expect(refresh).toHaveBeenCalledTimes(1);
-    const [first, second] = data.read.mock.invocationCallOrder;
-    const [check] = refresh.mock.invocationCallOrder;
-    expect(first).toBeLessThan(check!);
-    expect(second).toBeGreaterThan(check!);
-    const [initial, recheck] = data.read.mock.calls;
+    const [initial] = data.read.mock.calls;
     // Check the callback directly without referencing a dynamic code constructor.
     expect(initial).toHaveLength(4);
     expect(typeof initial![3]).toBe('function');
@@ -51,21 +44,14 @@ export function observeRegisteredReads(
       ['measurements'],
       expected.signal,
     ]);
-    expect(refresh.mock.calls[0]![0].scope.window).toBe(initial![0]);
-    expect(refresh.mock.calls[0]![0].scope.topic).toBe('measurements');
-    expect(recheck).toEqual([initial![0], ['measurements'], expected.signal]);
-    expect(permits).toHaveLength(2);
-    expect(permits[0]).toBe(expected);
-    expect(permits[1]).toBe(expected);
+    expect(permits).toEqual([expected]);
   }
 
   return {
     reviewed,
-    refresh,
     expectAllowedRead,
     restore() {
       data.read.mockImplementation(read);
-      refresh.mockRestore();
       reviewed.mockRestore();
     },
   };

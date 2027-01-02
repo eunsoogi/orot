@@ -15,7 +15,7 @@ import {
   openDatabase,
 } from '../../../storage/testSupport/vectorStore';
 import { searchVisitQuestionEvidence } from '../evidenceSearch';
-import type { VisitQuestionEvidenceRepository } from '../evidenceRevalidation';
+import type { VisitQuestionEvidenceRepository } from '../visitEvidencePorts';
 
 jest.mock('../../../rag/localE5NativeBackend', () => ({
   localE5NativeBackend: {},

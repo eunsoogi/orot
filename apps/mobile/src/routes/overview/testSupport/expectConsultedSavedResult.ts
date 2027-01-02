@@ -8,8 +8,8 @@ import {
   calfNote,
   reportedAdvice,
   sparseRecordedSymptom,
-  type ConsultedWireMode,
 } from './consultedSparseFactsFixture';
+import type { ConsultedWireMode } from './consultedWireStages';
 
 type Fixture = Awaited<ReturnType<typeof openFixture>>;
 type Model = { modelId: string; providerId: string };

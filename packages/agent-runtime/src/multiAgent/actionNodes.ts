@@ -197,11 +197,8 @@ export function createActionNodes<TResult>(context: RuntimeContext<TResult>) {
           coverage: [...context.currentEvidence.coverage, ...batch.coverage],
           conflicts: [...context.currentEvidence.conflicts, ...batch.conflicts],
         };
-        if (
-          exceedsEvidenceCapacity(state.budget, combined.items.length) ||
-          !(await context.options.revalidateEvidence(referencesFromBatch(combined), context.signal))
-        ) {
-          stop(context, 'The committed action evidence is unavailable.', 'stale_evidence');
+        if (exceedsEvidenceCapacity(state.budget, combined.items.length)) {
+          stop(context, 'The evidence item budget was exceeded.', 'budget_exceeded');
           return completeState();
         }
         if (

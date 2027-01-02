@@ -1,4 +1,3 @@
-import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
 import { conversationToolDescriptions } from '../../conversationTools/conversationToolDeclarations';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
@@ -32,13 +31,11 @@ export const CONVERSATION_DOCUMENT_TOOL_ID = appDataReads.documents;
  * current excerpts: each document's best excerpt first (ranked by the query,
  * then by confirmed exam date, date-unknown last), then further pages. Every excerpt keeps its app-authored header
  * (title, examDate or examDateStatus unknown, importedAt), and it passes the
- * same run consent, source scope and current-source revalidation as every
- * other local tool; nothing here widens the run's allowed scope.
+ * same run consent and source scope as every other local tool; nothing here widens the run's allowed scope.
  */
 export function createConversationDocumentTool(
   data: AiFeatureLocalData,
   registry: LocalEvidenceReferenceRegistry,
-  scopedRun?: ScopedHealthRun,
 ): EvidenceSearchTool {
   const tool = createLocalEvidenceSearchTool({
     id: CONVERSATION_DOCUMENT_TOOL_ID,
@@ -70,7 +67,6 @@ export function createConversationDocumentTool(
             : {}),
         },
         true,
-        scopedRun,
       ),
   });
   return {

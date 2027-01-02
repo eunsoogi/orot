@@ -14,7 +14,7 @@ test('history exposes only completed receipts for the exact active session, neve
         sessionVersion: 0,
         operationRunId: 'run',
       },
-      async () => true,
+      () => true,
     );
     const beforeSubmit = Date.now();
     await journal.steering!.enqueue('s1', 'Synthetic instruction');
@@ -70,10 +70,15 @@ test('history exposes only completed receipts for the exact active session, neve
         controller.signal,
       ),
     ).toEqual([]);
-    await f.connection.database.execute(
-      'UPDATE conversation_journal_epoch SET value=value+1',
-    );
+    const setHidden = (hidden: 0 | 1) =>
+      f.connection.database.execute(
+        'UPDATE conversation_artifact_sessions SET hidden=? WHERE id=?',
+        [hidden, 'session'],
+      );
+    await setHidden(1);
     expect(await read()).toEqual([]);
+    await setHidden(0);
+    expect(await read()).toHaveLength(1);
     await storage.removeOwnedSession('session', 0);
     expect(await read()).toEqual([]);
   } finally {

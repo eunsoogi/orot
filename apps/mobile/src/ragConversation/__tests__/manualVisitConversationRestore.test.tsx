@@ -1,3 +1,4 @@
+import { retainedFixtureSpan } from '../../aiFeatures/integration/testSupport/retainedFixtureSpan';
 import '../../../test-support/mocks/focusedRoute';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
@@ -96,7 +97,7 @@ test('restores a source-validated visit and its official answer after reopening 
         status: 'ready',
         questions: [candidate],
         caveats: [],
-        validateSource: async () => true,
+        retainedSource: retainedFixtureSpan,
       },
     } as unknown as Parameters<
       typeof prepareConversationVisitRetention
@@ -168,7 +169,6 @@ test('restores a source-validated visit and its official answer after reopening 
           appointmentId: restored.visitQuestions.appointmentId,
           ownerKey: 'saved:turn',
           candidates: restored.visitQuestions.candidates,
-          registry: freshRegistry,
           signal: new AbortController().signal,
           loadAppointment: async (_now, appointmentId) => {
             const query = selectedVisitQuery(

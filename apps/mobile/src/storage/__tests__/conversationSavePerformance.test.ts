@@ -97,13 +97,6 @@ test.each([100, 1000])(
         expect(
           calls('INSERT OR IGNORE INTO conversation_artifact_sources'),
         ).toBe(1);
-        // Count the combined read used by answer saves as well as tool writes.
-        expect(
-          calls(
-            'SELECT 1 FROM json_each(?) i WHERE EXISTS (SELECT 1 FROM source_deletion_tombstones',
-          ),
-        ).toBe(1);
-
         expect(turn.hasPending()).toBe(false);
         const saved = await storage.read('synthetic-turn');
         expect(saved?.id).toBe('synthetic-turn');

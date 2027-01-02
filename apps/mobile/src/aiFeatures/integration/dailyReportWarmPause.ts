@@ -16,9 +16,7 @@ import type {
   DailyReportServiceRequest,
 } from './dailyReportTypes';
 import type { DailyReportSupplement } from './dailyReportSupplement';
-import type { createDailyReportSnapshotRefresh } from './dailyReportSnapshotRefresh';
 import type { SelectedAiResolution } from './provider';
-import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 
 type CheckpointFactory = (
   identity: DailyReportWarmCheckpointIdentity,
@@ -29,11 +27,7 @@ type CheckpointFactory = (
 export async function dailyReportWarmPause(input: {
   readonly request: DailyReportServiceRequest;
   readonly selected: Extract<SelectedAiResolution, { status: 'ready' }>;
-  readonly initial: DailyReportSnapshotResult;
   readonly checkpoint: CheckpointFactory | undefined;
-  readonly inspect: () => ReturnType<
-    ReturnType<typeof createDailyReportSnapshotRefresh>['inspect']
-  >;
   readonly supplement?: DailyReportSupplement;
   readonly fingerprint: string;
   readonly dayCurrent: () => boolean;
@@ -70,14 +64,10 @@ export async function dailyReportWarmPause(input: {
   const proof = dailyReportResumeProof({
     ...input,
     settings,
-    active,
-    unlocked,
   });
-  const refuse = async (
-    ...known: Parameters<typeof proof.reason>
-  ): Promise<DailyReportResume> => ({
+  const refuse = async (): Promise<DailyReportResume> => ({
     status: 'failed',
-    code: await proof.reason(...known),
+    code: await proof.reason(),
   });
   const eligible = async () => current() && (await unlocked()) && current();
 
@@ -115,31 +105,21 @@ export async function dailyReportWarmPause(input: {
       request.signal,
     );
     if (proof.settingsChanged() || !(await eligible())) return await refuse();
-    const sources = await proof.sources();
-    if (sources.status !== 'current') return await refuse(sources);
-    const refreshed = sources.snapshot;
-    if (!pressedActive || !foreground() || !(await eligible()))
-      return await refuse(sources);
+    if (!pressedActive || !foreground()) return await refuse();
     // The one-use SQLite claim is consumed before either opening/final may start;
     // a cloud model still passes independent current Settings consent at real dispatch.
     if (
       !(await checkpoint.claim(foreground)) ||
-      !(await checkpoint.markDispatchPossible(
-        foreground,
-        refreshed.sourceSnapshot,
-      )) ||
+      !(await checkpoint.markDispatchPossible(foreground)) ||
       !(await eligible()) ||
       !foreground()
     )
-      return await refuse(undefined, refreshed);
+      return await refuse();
     // Foreground is required to start Continue. Thereafter its own lifetime
     // signal and protected-data proof, not AppState, fence permitted background.
     const dispatch = async () =>
       (await eligible()) &&
-      (await checkpoint.dispatchStillCurrent(
-        current,
-        refreshed.sourceSnapshot,
-      )) &&
+      (await checkpoint.dispatchStillCurrent(current)) &&
       (await eligible());
     const provider = dailyReportWarmProviderGuard(
       selected.provider,
@@ -151,7 +131,7 @@ export async function dailyReportWarmPause(input: {
     return {
       status: 'resumed',
       selected: resumed,
-      refusal: () => proof.reason(undefined, refreshed),
+      refusal: () => proof.reason(),
     };
   } catch {
     return refuse();

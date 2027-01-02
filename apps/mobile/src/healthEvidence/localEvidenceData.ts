@@ -1,4 +1,3 @@
-import { registerScopedPersonalReadOwner } from './scopedPersonalEvidenceRead';
 import { readMedicalDocumentAvailableFrom } from './medicalDocumentAvailability';
 import { createTypedHeartRateEvidenceReader } from './typedHeartRateEvidence';
 import { historyStalenessRead } from './historyObservationHydrationOwner';
@@ -31,6 +30,7 @@ import {
   type FindSavedRecordings,
 } from './savedRecordingCatalog';
 import { readMealTimeSource } from './mealTimeSource';
+import { wereDeleted, type WereDeleted } from '../storage/readRecordsDeleted';
 import { t } from '../i18n';
 import {
   createHealthContextReader,
@@ -38,6 +38,8 @@ import {
 } from './healthContext/reader';
 
 export interface LocalEvidenceData {
+  /** Whether something that a request read was deleted since. */
+  readonly wereDeleted?: WereDeleted;
   /** Exact ticked rows; optional so other evidence owners need no new port. */
   readonly readSelectedHealthRecords?: (
     ...args: Parameters<typeof readSelectedHealthRecords> extends [
@@ -159,7 +161,8 @@ export function createLocalEvidenceData(
     });
     return prepared;
   };
-  const data: LocalEvidenceData = {
+  return {
+    wereDeleted: wereDeleted(database),
     manualHistory,
     readMealTimeSource: (meal, signal) =>
       readMealTimeSource(database, meal, signal),
@@ -211,6 +214,4 @@ export function createLocalEvidenceData(
     findIdentifiers: (text, signal) =>
       findEvidenceIdentifiers(database, text, signal),
   };
-  registerScopedPersonalReadOwner(data, database);
-  return data;
 }

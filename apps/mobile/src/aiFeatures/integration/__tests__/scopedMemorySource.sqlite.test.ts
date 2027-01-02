@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
@@ -68,8 +69,6 @@ test('a reviewed memory is reachable through the saved parent only with the same
         ...toolsFor(undefined, discovery, registry),
         ...conversationGeneratedTools(discovery, registry, undefined).tools,
       ],
-      revalidateEvidence: (refs, active) =>
-        registry.revalidateEvidence(refs, active),
     });
     const lookup = async (
       name: string,
@@ -93,7 +92,7 @@ test('a reviewed memory is reachable through the saved parent only with the same
     };
     const reviewed = await lookup(appDataReads.memory, { query: '기억 내용' });
     expect(reviewed.content).toContain('기억 내용');
-    const captured = await captureEvidenceSources([reviewed], registry, signal);
+    const captured = captureEvidenceSources([reviewed], registry);
     const citation = captured.sources[0]!.reference;
     await storage.append({
       id: 'synthetic-summary',
@@ -134,6 +133,6 @@ test('a reviewed memory is reachable through the saved parent only with the same
     await expect(
       lookup(appDataReads.memorySource, { evidenceId }),
     ).rejects.toThrow();
-    expect(await registry.revalidateEvidence([detail], signal)).toBe(false);
+    expect(await sourcesOpen(registry, [detail], signal)).toBe(false);
   });
 });

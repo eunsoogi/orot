@@ -10,7 +10,6 @@ const expected = [
   'evidence_lookup',
   'result_projection',
   'result_confirmation',
-  'source_reproof',
   'native_handoff',
 ] as const;
 
@@ -70,8 +69,6 @@ export function liveCommonTimingFixture() {
       } else if (mode === 'stop-in-queue') {
         // Stop releases the pending native result without a completed handoff.
         expect(stages()).toEqual(expected.slice(0, -1));
-      } else if (mode === 'source-denied') {
-        expect(stages()).not.toContain('native_handoff');
       }
       const queue = samples().filter(
         ([, stage]) => stage === 'admission_queue',

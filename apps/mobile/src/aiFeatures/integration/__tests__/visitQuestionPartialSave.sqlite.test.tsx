@@ -1,16 +1,14 @@
 import '../testSupport/mockVisitSaveOwners';
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { watchAppSwitches } from '../../../routes/overview/testSupport/overviewAppSwitches';
 import { visitModelKinds } from '../../../routes/overview/testSupport/syntheticVisitReplies';
 import {
-  changedLine,
   countLine,
-  deletedLine,
   generalRefusal,
   problemLines,
   saveButton,
-  screenSourceChanged,
+  screenVisitChanged,
   typeInto,
   unsupportedLine,
 } from '../testSupport/visitQuestionSaveAssertions';
@@ -45,72 +43,65 @@ const stored = async (f: Fixture) =>
     .sort((a, b) => a.position! - b.position!)
     .map(row => row.questionText);
 
-type Refusal = readonly [
-  change: string,
-  texts: readonly string[],
-  beforeSave: (f: Fixture) => Promise<unknown>,
-  line: string,
-];
-const refusals: readonly Refusal[] = [
+const typed = '심박수 99회/분 기록은 다음 진료에서 어떻게 설명할까요?';
+const recordChanges = [
   [
     'the source was deleted',
-    questionTexts,
     (f: Fixture) => f.records.delete('health_observation', 'heart-rate'),
-    deletedLine,
   ],
-  [
-    'the quoted value changed',
-    quotingTexts,
-    (f: Fixture) => changeHeartRate(f, 88),
-    changedLine,
-  ],
-];
+  ['the quoted value changed', (f: Fixture) => changeHeartRate(f, 88)],
+] as const;
+type Place = Pick<
+  Parameters<typeof saveGeneratedVisitQuestions>[0],
+  'surface' | 'model'
+>;
+
+/** What the questions were written from may change before the person saves. */
+async function saveAllThree(
+  place: Place,
+  beforeSave: (f: Fixture) => Promise<unknown>,
+) {
+  const { rows, restored } = await saveGeneratedVisitQuestions({
+    ...{ ...place, ...three, texts: quotingTexts, beforeSave },
+    async afterSave({ f }) {
+      expect(await stored(f)).toEqual(quotingTexts);
+      expect([0, 1, 2].flatMap(problemLines)).toEqual([]);
+      expect(screen.queryByText(screenVisitChanged)).toBeNull();
+      expect(screen.queryByText(generalRefusal)).toBeNull();
+    },
+  });
+  expect(rows).toHaveLength(3);
+  if (restored.status !== 'ready') throw new Error(restored.status);
+  expect(restored.questions).toHaveLength(3);
+}
 
 /** The second of three questions is refused, the other two are saved. */
-async function saveTwoOfThree(
-  scene: Pick<
-    Parameters<typeof saveGeneratedVisitQuestions>[0],
-    'surface' | 'model'
-  >,
-  [, texts, beforeSave, line]: Refusal,
-) {
+async function saveTwoOfThree(place: Place) {
   const expectShownThroughout = watchAppSwitches();
   const { rows, restored } = await saveGeneratedVisitQuestions({
-    ...{ ...scene, ...three, texts, beforeSave },
+    ...{ ...place, ...three },
+    beforeSave: () => typeInto('text', 1, typed),
     async afterSave({ f, press, emit }) {
-      const kept = [texts[0], texts[2]];
-      expect(await stored(f)).toEqual(kept);
-      expect([0, 1, 2].map(problemLines)).toEqual([[], [line], []]);
+      expect(await stored(f)).toEqual([questionTexts[0], questionTexts[2]]);
+      expect([0, 1, 2].map(problemLines)).toEqual([[], [unsupportedLine], []]);
       expect(screen.getByText(countLine(1))).toBeVisible();
       expect(screen.queryByText(generalRefusal)).toBeNull();
-      if (scene.surface === 'question screen')
-        expect(screen.getByText(screenSourceChanged)).toBeVisible();
-      else
+      if (place.surface !== 'question screen')
         for (const index of [0, 1, 2])
           expect(
             screen.getByTestId(`inline-visit-select-${index}`),
           ).toBeChecked();
       // The card in Conversation listens to no app phase at all.
-      if (scene.surface === 'At a Glance')
-        await expectShownThroughout([texts[1]!, line, countLine(1)], emit);
+      if (place.surface === 'At a Glance')
+        await expectShownThroughout([unsupportedLine, countLine(1)], emit);
       expect(announce.mock.calls).toEqual([[countLine(1)]]);
 
       // The refused question is still there to save, and nothing is stored twice.
       const before = await f.records.list('visit_question');
       await press();
       expect(await f.records.list('visit_question')).toEqual(before);
-      expect(problemLines(1)).toEqual([line]);
+      expect(problemLines(1)).toEqual([unsupportedLine]);
       expect(announce).toHaveBeenCalledTimes(2);
-
-      // New words do not bring a deleted record back.
-      if (line !== deletedLine) return;
-      const reworded = '심박수 기록을 다음 진료에서 어떻게 이야기할까요?';
-      await typeInto('text', 1, reworded);
-      expect(problemLines(1)).toEqual([line]);
-      await press();
-      expect(problemLines(1)).toEqual([line]);
-      expect(screen.getByDisplayValue(reworded)).toBeVisible();
-      expect(await f.records.list('visit_question')).toEqual(before);
     },
   });
   expect(rows).toHaveLength(2);
@@ -120,23 +111,27 @@ async function saveTwoOfThree(
 
 // At a Glance runs once for each model below, 'account' included.
 const otherSurfaces = visitSaveSurfaces.filter(name => name !== 'At a Glance');
-// The only row that rewords a question with a deleted source on this screen.
-const deletedOnScreen = ['question screen', refusals[0]!] as const;
+// The paired rows leave this combination out.
+const deletedOnScreen = ['question screen', recordChanges[0]] as const;
 test.each(
-  [...pairRows(otherSurfaces, refusals), deletedOnScreen].map(
-    ([surface, refusal]) => [surface, ...refusal] as const,
+  [...pairRows(otherSurfaces, recordChanges), deletedOnScreen].map(
+    ([surface, change]) => [surface, ...change] as const,
   ),
-)('%s: saves the other questions when %s', (surface, ...refusal) =>
-  saveTwoOfThree({ surface }, refusal),
+)('%s: saves every question when %s', (surface, _how, change) =>
+  saveAllThree({ surface }, change),
+);
+test.each(otherSurfaces)(
+  '%s: saves the other questions when one is refused',
+  surface => saveTwoOfThree({ surface }),
 );
 
 describe.each(visitSaveSurfaces)('%s', surface => {
   test('stores nothing when the only question is refused, and keeps it', async () => {
     const { rows } = await saveGeneratedVisitQuestions({
       ...{ surface, earlier: 0, cites: [[2]], texts: [quoted] },
-      beforeSave: f => changeHeartRate(f, 88),
+      beforeSave: () => typeInto('text', 0, typed),
       async afterSave() {
-        expect(problemLines(0)).toEqual([changedLine]);
+        expect(problemLines(0)).toEqual([unsupportedLine]);
         expect(screen.getByText(countLine(1))).toBeVisible();
       },
     });
@@ -144,7 +139,6 @@ describe.each(visitSaveSurfaces)('%s', surface => {
   });
 
   test('names a typed value that the records do not hold, and saves the corrected text', async () => {
-    const typed = '심박수 99회/분 기록은 다음 진료에서 어떻게 설명할까요?';
     const { rows } = await saveGeneratedVisitQuestions({
       ...{ ...three, surface },
       beforeSave: () => typeInto('text', 1, typed),
@@ -152,7 +146,12 @@ describe.each(visitSaveSurfaces)('%s', surface => {
         expect(await stored(f)).toEqual([questionTexts[0], questionTexts[2]]);
         expect(problemLines(1)).toEqual([unsupportedLine]);
         expect(screen.getByDisplayValue(typed)).toBeVisible();
-        expect(screen.queryByText(screenSourceChanged)).toBeNull();
+        expect(screen.queryByText(screenVisitChanged)).toBeNull();
+        // The text is still the refused one.
+        await fireEvent.press(
+          screen.getByTestId('next-visit-question-priority-1'),
+        );
+        expect(problemLines(1)).toEqual([unsupportedLine]);
         await typeInto('text', 1, quoted);
         expect(problemLines(1)).toEqual([]);
         await press();
@@ -169,7 +168,7 @@ describe.each(visitSaveSurfaces)('%s', surface => {
   ])('saves nothing when the visit %s', async (_change, change) => {
     const line =
       surface === 'question screen'
-        ? screenSourceChanged
+        ? screenVisitChanged
         : '진료 일정이 바뀌었어요. 일정을 확인하고 질문을 다시 준비해 주세요.';
     const { rows } = await saveGeneratedVisitQuestions({
       ...{ ...three, surface },
@@ -198,7 +197,7 @@ describe.each(visitSaveSurfaces)('%s', surface => {
       async afterSave({ f, press }) {
         expect(await stored(f)).toEqual([]);
         expect(screen.getByText(line)).toBeVisible();
-        expect(screen.queryByText(screenSourceChanged)).toBeNull();
+        expect(screen.queryByText(screenVisitChanged)).toBeNull();
         expect(screen.queryByText(generalRefusal)).toBeNull();
         expect(announce.mock.calls).toEqual([[line]]);
         expect(screen.getByTestId(saveButton(surface))).toBeEnabled();
@@ -211,9 +210,13 @@ describe.each(visitSaveSurfaces)('%s', surface => {
 });
 
 test.each(
-  pairRows(visitModelKinds, refusals).map(
-    ([model, refusal]) => [model, ...refusal] as const,
+  pairRows(visitModelKinds, recordChanges).map(
+    ([model, change]) => [model, ...change] as const,
   ),
-)('%s: saves the other questions when %s', (model, ...refusal) =>
-  saveTwoOfThree({ surface: 'At a Glance', model }, refusal),
+)('%s: saves every question when %s', (model, _how, change) =>
+  saveAllThree({ surface: 'At a Glance', model }, change),
+);
+test.each(visitModelKinds)(
+  '%s: saves the other questions when one is refused',
+  model => saveTwoOfThree({ surface: 'At a Glance', model }),
 );

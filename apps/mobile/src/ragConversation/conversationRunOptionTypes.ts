@@ -5,9 +5,8 @@ import type {
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import type { ConversationWorkflowContinuation } from './conversationWorkflowContinuation';
-import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/localEvidenceIdentity';
 import type { createConversationDocumentRangeRecovery } from '../aiFeatures/integration/conversationDocumentRangeRecovery';
-import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
 import type { LocalE5RagService } from '../rag/localE5RagService';
 import type {
   GroundedRagAnswer,
@@ -70,10 +69,6 @@ export interface RagConversationRunOptions {
   readonly proveCanonicalMedicationSensorPromptEvidence?: (
     item: EvidenceItem,
   ) => boolean;
-  readonly readHistoricalArtifact?: (
-    reference: EvidenceReference,
-    signal: AbortSignal,
-  ) => Promise<EvidenceSourceReadResult>;
   readonly onValidatedEvidence?: (
     references: readonly EvidenceReference[],
   ) => void;

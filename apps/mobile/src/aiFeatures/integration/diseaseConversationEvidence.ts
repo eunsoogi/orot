@@ -53,8 +53,8 @@ export function usedPhotoLines(presentation: PhotoPresentation) {
  * are not used: when the period holds any, one app-written line says so.
  * Photo omissions stay app-written lines too, and neither line is sent to a
  * model. Without a protected image permission no image is sent and the run
- * goes on without photos. `stale` replaces a result whose used photo changed
- * during the run, so the caller never saves it. No consent prompt is shown.
+ * goes on without photos. The answer keeps the photos as they were read, even
+ * when one changes meanwhile. No consent prompt is shown.
  */
 export async function runWithDiseaseConversationPhotos<T>(input: {
   readonly selected: PhotoSelection;
@@ -65,8 +65,9 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
     photos: readonly string[],
     notices: readonly string[],
     usedPhotos: readonly string[],
+    /** False once the image grant was withdrawn; see the photo step. */
+    maySend: () => boolean,
   ) => Promise<T>;
-  readonly stale: (value: T) => T;
   readonly withOwnedPhotoSources?: (
     value: T,
     sources: PossibilityPhotoSources,
@@ -81,19 +82,14 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
   const mealLine = meals
     ? [t('evidenceSource.mealNotUsed', { count: meals })]
     : [];
-  let made: { value: T; used: boolean; live: () => boolean } | undefined;
-  let published = false;
-  let retained: PossibilityPhotoSources | undefined;
-  let admittedObservations: readonly PhotoObservation[] | undefined;
   // Distinguish failures thrown by the optional photo preparation step from
   // failures thrown by the caller's text analysis run itself.
   let runFailed = false;
   const { runWithConversationPhotos } =
     require('../../healthEvidence/conversationPhotoAnalysis') as typeof import('../../healthEvidence/conversationPhotoAnalysis');
-  let kept = false;
   let photoStepFailed = false;
   try {
-    kept = await runWithConversationPhotos<T>({
+    const made = await runWithConversationPhotos<T>({
       target: { kind: 'possibilities', mode: 'new' },
       period: {
         ...period,
@@ -105,7 +101,7 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
       signal,
       isCurrent: () => !signal.aborted,
       includes: () => true,
-      generate: async (observations, _signal, presentation, live) => {
+      generate: async (observations, presentation, maySend) => {
         try {
           const value = await input.run(
             photoLines(observations, presentation),
@@ -114,52 +110,40 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
               ...mealLine,
             ],
             usedPhotoLines(presentation),
+            maySend,
           );
-          made = { value, used: observations.length > 0, live };
-          admittedObservations = observations;
-          return value;
+          const sources = capturePossibilityPhotoSources(
+            observations,
+            presentation,
+          );
+          return input.withOwnedPhotoSources && sources
+            ? input.withOwnedPhotoSources(value, sources)
+            : value;
         } catch (error) {
           runFailed = true;
           throw error;
         }
       },
-      // Reached only after the step proves every used photo is still current.
-      publish: (_value, presentation) => {
-        published = true;
-        if (input.withOwnedPhotoSources && admittedObservations)
-          retained = capturePossibilityPhotoSources(
-            admittedObservations,
-            presentation,
-          );
-        return true;
-      },
     });
+    if (made) return made.value;
   } catch (error) {
     // Re-throw cancellations (including async AbortError before signal flips),
-    // retired protected-data/owner/revision failures, and main analysis errors.
+    // retired protected-data/owner failures, and main analysis errors.
     if (
       signal.aborted ||
       (error instanceof Error && error.name === 'AbortError') ||
       runFailed ||
-      made ||
       isRetiredPhotoInventoryFailure(error)
     )
       throw error;
     photoStepFailed = true;
   }
-  if (made)
-    // A used photo that changed during the run makes the result stale.
-    return !made.used || (kept && published && made.live())
-      ? retained && input.withOwnedPhotoSources
-        ? input.withOwnedPhotoSources(made.value, retained)
-        : made.value
-      : input.stale(made.value);
   // The optional image step retired or failed before generation: continue with text records
   // and surface a concise app-written limitation notice when photo reading failed.
   const notices = photoStepFailed
     ? [...mealLine, t('ragConversation.possibilityPhotoUnavailable')]
     : mealLine;
-  return input.run([], notices, []);
+  return input.run([], notices, [], () => true);
 }
 
 function photoLines(

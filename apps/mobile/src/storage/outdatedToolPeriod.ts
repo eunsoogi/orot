@@ -18,7 +18,7 @@ export async function hasOutdatedToolPeriod(
       if (source.kind === 'health_context_period')
         await assertSummaryPeriodCurrent(tx, source, false);
       else if (source.kind === 'filtered_medication_period')
-        await readFilteredToolPeriod(tx, source, false);
+        await readFilteredToolPeriod(tx, source);
     }
     return false;
   } catch (error) {

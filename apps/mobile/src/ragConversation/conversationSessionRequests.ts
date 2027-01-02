@@ -14,7 +14,7 @@ import { createConversationRequestDisposal } from './conversationRequestDisposal
 import { conversationHistoryPayload } from './conversationHistoryPayload';
 import { publishConversationAnswer } from './conversationDailyReportMemoryJobs';
 import * as requestStart from './conversationRequestStart';
-import { ownsOutcome, acceptMedia } from './conversationOutcomeOwnership';
+import { ownsOutcome } from './conversationOutcomeOwnership';
 import { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
 import { createConversationRequestLifetime } from './conversationRequestLifetime';
 import { startConversationRetainedRequest as startRetainedRequest } from './conversationPhotoRequestStart';
@@ -87,7 +87,6 @@ export function createConversationSessionRequests(
     },
     clearSteering: steering.clear,
     reserveUserMessageId: () => ++messageId,
-    discardOpenings: saveRecovery.discardOpenings,
     awaitsSave: saveRecovery.awaitsSave,
     ...createConversationRequestDisposal(ownership),
     async send(
@@ -184,7 +183,6 @@ export function createConversationSessionRequests(
           !ownsOutcome(current(), controllers.get(id) === controller, request)
         )
           return;
-        if (!acceptMedia(outcome, id, cancel)) return;
         completion.ended = finish.hasTerminalOutcome(outcome);
         lifetime.outcome(controller, outcome);
         if (outcome.status === 'failure' || outcome.status === 'unavailable') {

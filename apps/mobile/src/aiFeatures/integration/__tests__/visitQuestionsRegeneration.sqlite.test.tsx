@@ -122,7 +122,7 @@ describe.each(routes)('Visit Questions made again on the %s route', route => {
         await records.put('health_observation', { ...observation!, value });
       },
     ],
-  ])('are refused when a cited %s changes meanwhile', async (_name, change) => {
+  ])('are shown when a cited %s changes meanwhile', async (_name, change) => {
     await withScene(route, async scene => {
       await expectDraft(scene, '');
       await scene.save([regeneratedQuestions('').earlier]);
@@ -131,14 +131,11 @@ describe.each(routes)('Visit Questions made again on the %s route', route => {
       const changed = jest.fn(() => change(scene));
       const { outcome } = await scene.generate(' 다시', changed);
       expect(changed).toHaveBeenCalledTimes(1);
-      expect(outcome).toMatchObject({
-        status: 'failure',
-        kind: 'stale_evidence',
-      });
+      expect(outcome.status).toBe('answer');
       expect(await scene.saved()).toEqual(kept);
       expect(screen.getByText(kept[0]!.questionText)).toBeVisible();
       for (const text of Object.values(regeneratedQuestions(' 다시')))
-        expect(screen.queryByText(text)).toBeNull();
+        expect(await screen.findByText(text)).toBeVisible();
     });
   });
 });

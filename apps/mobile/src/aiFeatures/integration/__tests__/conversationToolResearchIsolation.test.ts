@@ -39,7 +39,7 @@ test('identical public tool call ids in separate conversations retain separate r
         'model',
         'record_conversation',
         { id: sessionId, version: 0 },
-        async () => [],
+        () => [],
       ).search(run.request);
       expect('status' in result).toBe(false);
     }

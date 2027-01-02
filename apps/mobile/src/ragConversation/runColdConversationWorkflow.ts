@@ -3,6 +3,7 @@ import {
   matchesConversationResumeInput,
   conversationResumeEvidence,
   conversationResumeJournal,
+  conversationResumeConsentRetirement,
   conversationResumeClaimValidation,
   resumeCheckResult,
 } from './conversationWorkflowResumeStages';
@@ -81,7 +82,6 @@ export async function runColdConversationWorkflow<T>(input: {
     signal,
     source,
     checkpoint: tuple.checkpoint,
-    state,
     validateSelection: () => input.validateSelection(signal),
   });
   // A claim uses the point up. Ask first what the run itself would refuse.
@@ -100,6 +100,12 @@ export async function runColdConversationWorkflow<T>(input: {
       input.onSteeringReady?.(operationJournal.steering);
     const continued = {
       ...durable,
+      ...conversationResumeConsentRetirement(
+        database,
+        d,
+        options,
+        claim.attempt,
+      ),
       beforeLocalAction: coldConversationActionCapture({
         database,
         descriptor: d,

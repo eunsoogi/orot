@@ -1,3 +1,4 @@
+import { retainedMembers } from './retainedMaterial';
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import type {
@@ -150,7 +151,9 @@ export function providerObservationEvidence(
       prefix: 'sensor_period_summary: ',
       value: group.content,
       readSource,
-      validate: signal => registry.revalidateEvidence(members, signal),
+      validate: async signal =>
+        (await readSource(signal)).status === 'available',
+      retained: retainedMembers(registry, members),
     });
     registerCanonicalSensorPromptEvidence(
       registry,

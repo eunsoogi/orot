@@ -6,8 +6,9 @@ import { decodeAgentMemoryRecord } from '../../../storage/agentMemoryStorageReco
 import { watchAppSwitches } from '../../../routes/overview/testSupport/overviewAppSwitches';
 import {
   countLine,
-  deletedLine,
   problemLines,
+  typeInto,
+  unsupportedLine,
 } from '../testSupport/visitQuestionSaveAssertions';
 import {
   expectButton,
@@ -45,7 +46,11 @@ const memories = async (f: Fixture) =>
   (await f.database.execute('SELECT id FROM agent_memory_records')).rows.length;
 
 async function refuseAndRejectMemory(f: Fixture) {
-  await f.records.delete('health_observation', 'heart-rate');
+  await typeInto(
+    'text',
+    1,
+    '심박수 99회/분 기록은 다음 진료에서 어떻게 설명할까요?',
+  );
   await f.database.execute(
     "CREATE TRIGGER no_memory BEFORE INSERT ON agent_memory_records BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END",
   );
@@ -65,7 +70,7 @@ describe.each(cards)('%s', surface => {
         );
         expect(await memories(f)).toBe(0);
         expectMarks(true, false, true);
-        expect(problemLines(1)).toEqual([deletedLine]);
+        expect(problemLines(1)).toEqual([unsupportedLine]);
         expect(screen.getByText(refusedLine)).toBeVisible();
         expect(screen.getByText(pendingLine)).toBeVisible();
         expect(screen.queryByText(savedLine)).toBeNull();

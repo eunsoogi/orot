@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../aiFeatures/integration/testSupport/sourcesOpen';
 import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
 import { withOverviewHeartRateView } from '../../conversationTools/overviewHeartRateView';
@@ -179,9 +180,9 @@ test.each(
         expect(hasHeartRateAnswerSource(answer.items, registry)).toBe(true);
         // A later change to the displayed rows retires the evidence.
         if (scenario === 'changed') await put('a1', 10, 71, 'a');
-        await expect(
-          registry.revalidateEvidence(answer.items, signal),
-        ).resolves.toBe(scenario === 'current');
+        await expect(sourcesOpen(registry, answer.items, signal)).resolves.toBe(
+          scenario === 'current',
+        );
         expect(reads).toBeGreaterThan(0);
       } else {
         expect(answer).toMatchObject({

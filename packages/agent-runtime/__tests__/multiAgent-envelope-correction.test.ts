@@ -88,7 +88,6 @@ function options(
     },
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
 }
 

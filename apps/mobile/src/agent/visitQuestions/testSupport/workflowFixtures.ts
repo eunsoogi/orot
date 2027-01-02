@@ -103,8 +103,8 @@ export function preparedContext(): ReadyContext & {
     initialEvidence,
     supplementalEvidence,
     searchEvidence: jest.fn(async () => collection(supplementalEvidence)),
-    revalidateEvidence: jest.fn(async () => true),
-    reloadPersonalEvidence: jest.fn(async () => initialEvidence),
+    retainedSource: () => undefined,
+    completeEvidence: item => item,
     loadCitedSource: jest.fn(async () => initialEvidence),
   };
 }

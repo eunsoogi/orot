@@ -1,14 +1,17 @@
 import type { SqlDatabase } from '@orot/storage';
 import { dateKey } from '../../healthEvidence/healthContext/calendarDate';
 import { selectedSleepMassMetric } from '../../healthEvidence/healthContext/healthPatternSleepMassCohorts';
-import { projectSelectedPatternBodyMassOperand } from '../../healthEvidence/healthContext/selectedPatternBodyMassOperand';
-import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
 import {
-  selectedPatternStockWindow,
-  readSelectedPatternMassSnapshot,
-} from './selectedPatternStockSnapshot';
+  projectSelectedPatternBodyMassOperand,
+  readSelectedPatternBodyMassOperand,
+} from '../../healthEvidence/healthContext/selectedPatternBodyMassOperand';
+import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
-import type { ProtectedPatternOwner } from './protectedPatternReadSnapshot';
+import {
+  readProtectedPatternSnapshot,
+  type ProtectedPatternOwner,
+} from './protectedPatternReadSnapshot';
 import {
   buildSelectedPatternRegistry,
   measuredRecords,
@@ -16,7 +19,6 @@ import {
 import { projectSelectedPatternSleepEvidence } from './selectedPatternSleepNightReceipt';
 
 const notComparable = { status: 'non-comparable' } as const;
-const denied = { status: 'denied' } as const;
 
 /** Only an explicit current selected question may resolve sleep/mass evidence.
  * The bounded app comparison uses one existing DB and one source registry. */
@@ -28,19 +30,31 @@ export function createSelectedPatternSleepMassReader(
     const sleepMetric = selectedSleepMassMetric(plan);
     if (!sleepMetric) return notComparable;
     const { window } = scope;
-    const validated = selectedPatternStockWindow(window, 92);
-    if (!validated) return notComparable;
-    const { formatter } = validated;
-    const snapshot = await readSelectedPatternMassSnapshot(
-      { database, owner, input, plan, scope, topics: ['quantity', 'sleep'] },
-      async (tx, current, signal, mass) => {
+    const { from, to, formatter } = validateHealthContextWindow(window);
+    if (
+      to - from > 92 * 86_400_000 ||
+      window.typedHeartRateCategory ||
+      window.doseHistory
+    )
+      return notComparable;
+    const snapshot = await readProtectedPatternSnapshot(
+      database,
+      owner,
+      input,
+      async (tx, current) => {
+        const mass = await readSelectedPatternBodyMassOperand(
+          tx,
+          scope,
+          input.signal,
+        );
+        if (!mass || !current()) return;
         const outcomeDates = new Set(mass.points.map(({ row }) => row.date));
         const sleep = await readSelectedPatternSleepOperand(
           tx,
           scope,
           sleepMetric,
           outcomeDates,
-          signal,
+          input.signal,
         );
         if (!sleep || !current()) return;
         const wakeDates = new Set(
@@ -67,12 +81,8 @@ export function createSelectedPatternSleepMassReader(
       input,
     );
     if (!evidence) return notComparable;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return denied;
     const { registry, references } = evidence;
     const exposure = await projectSelectedPatternSleepEvidence({
-      database,
-      owner,
       scope,
       operand: sleep,
       evidence,
@@ -89,7 +99,6 @@ export function createSelectedPatternSleepMassReader(
       registry,
       exposure,
       outcome,
-      reproveScope: snapshot.reproveScope,
       reproveSourceOwner: snapshot.reproveSourceOwner,
     };
   };

@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createManualHistoryRepository } from '@orot/storage';
 import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
@@ -159,9 +160,7 @@ test('searches retained AI output through scoped opaque references and invalidat
     if ('status' in third) throw new Error('Unexpected consent result');
     expect(third.items).toHaveLength(1);
     expect(third.coverage[0]?.nextCursor).toBeUndefined();
-    expect(await registry.revalidateEvidence(first.items, request.signal)).toBe(
-      true,
-    );
+    expect(await sourcesOpen(registry, first.items, request.signal)).toBe(true);
     const runner = jest.fn(
       async (options: Parameters<typeof runRagConversationTurn>[0]) => {
         const { execution } = options.workflow;
@@ -212,16 +211,17 @@ test('searches retained AI output through scoped opaque references and invalidat
       );
       return [];
     });
-    await expect(
-      follow.search({
-        ...request,
-        input: { evidenceId: sourceId },
-        allowedScope: { sourceKinds: ['personal_record'] },
-      }),
-    ).rejects.toThrow('changed or is unavailable');
-    expect(
-      await registry.revalidateEvidence(source.items, request.signal),
-    ).toBe(false);
+    // The result was deleted while its source was read: the read data stays.
+    const kept = await follow.search({
+      ...request,
+      input: { evidenceId: sourceId },
+      allowedScope: { sourceKinds: ['personal_record'] },
+    });
+    if ('status' in kept) throw new Error('Unexpected consent result');
+    expect(kept.items[0]?.content).toContain('Synthetic history');
+    expect(await sourcesOpen(registry, source.items, request.signal)).toBe(
+      false,
+    );
     await history.delete(entry.id);
     await expect(
       follow.search({
@@ -230,7 +230,7 @@ test('searches retained AI output through scoped opaque references and invalidat
         allowedScope: { sourceKinds: ['personal_record'] },
       }),
     ).rejects.toThrow('changed or is unavailable');
-    expect(await registry.revalidateEvidence(first.items, request.signal)).toBe(
+    expect(await sourcesOpen(registry, first.items, request.signal)).toBe(
       false,
     );
     expect(

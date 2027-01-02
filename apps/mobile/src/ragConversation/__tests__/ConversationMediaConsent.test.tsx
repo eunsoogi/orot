@@ -53,7 +53,7 @@ function scenario(mode: (typeof modes)[number]) {
       expect(turn.continuations).toHaveLength(mode === 'second read' ? 0 : 1);
       expect(current).toHaveBeenCalled();
       const answer = messages.find(m => m.role === 'assistant');
-      if (mode !== 'valid') {
+      if (mode === 'second read') {
         for (const message of messages.filter(m => m.role === 'assistant')) {
           expect(message.content).toBe('');
           expect(message.citations).toBeUndefined();
@@ -118,7 +118,7 @@ test.each(modes)(
     }
     if (result.status === 'answer') await retain.commit(result, () => true);
     else expect(result.status).toBe('cancelled');
-    expect(write).toHaveBeenCalledTimes(mode === 'valid' ? 1 : 0);
+    expect(write).toHaveBeenCalledTimes(mode === 'second read' ? 0 : 1);
     await check(session().currentDisplayMessages ?? []);
     store.dispose();
   },

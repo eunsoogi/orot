@@ -6,11 +6,7 @@ import {
   type PausedReportModel,
 } from './pausedReportDay';
 import { t } from '../../../i18n';
-import {
-  recordsReadAgain,
-  watchClaim,
-  type PausedReportChange,
-} from './pausedReportChanges';
+import { watchClaim, type PausedReportChange } from './pausedReportChanges';
 import { warmCheckpoints } from './pauseDailyConversation';
 
 export type RefusalCase = {
@@ -21,11 +17,9 @@ export type RefusalCase = {
 };
 /** The recorded texts for a refused resume, and the text of a stop. */
 export const resumeTexts = {
-  stale: t('ragConversation.failureStaleEvidence'),
   consent: t('ragConversation.failureConsentRequired'),
   overseasRow: t('ragConversation.failureOverseasTransferUnselected'),
   general: t('ragConversation.unavailable'),
-  readFailed: t('ragConversation.failureRetrieval'),
   stopped: t('ragConversation.progressCancelled'),
 };
 
@@ -77,7 +71,6 @@ async function pressAfter(
   const phases = (await warmCheckpoints(day.database)).map(row => row.phase);
   expect(phases).not.toContain('dispatch_possible');
   claim.change = undefined;
-  recordsReadAgain();
   report.recover();
   await report.ask();
   expect(report.output()).toBeDefined();

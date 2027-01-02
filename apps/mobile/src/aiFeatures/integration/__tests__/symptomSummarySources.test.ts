@@ -41,13 +41,9 @@ test('rejects a generated parent without a valid identity', async () => {
       },
     }),
   });
-  await expect(
-    captureEvidenceSources(
-      [referenceOnly(item)],
-      registry,
-      new AbortController().signal,
-    ),
-  ).rejects.toThrow('The generated source identity is invalid.');
+  expect(() => captureEvidenceSources([referenceOnly(item)], registry)).toThrow(
+    'The generated source identity is invalid.',
+  );
 });
 
 test('captures uncited model inputs as dependencies of the saved output', async () => {
@@ -87,7 +83,6 @@ test('captures uncited model inputs as dependencies of the saved output', async 
       ],
     },
     registry,
-    new AbortController().signal,
     refs,
   );
   expect(captured.sources.map(source => source.reference.evidenceId)).toEqual(
@@ -130,11 +125,7 @@ test.each([undefined, 'symptom_summary'] as const)(
         },
       ],
     };
-    const captured = await captureSymptomSummarySources(
-      analysis,
-      original,
-      new AbortController().signal,
-    );
+    const captured = await captureSymptomSummarySources(analysis, original);
     expect(captured.analysis.presentation).toBe(presentation);
     expect(
       captured.analysis.hypotheses[0]?.supportingEvidence[0]?.evidenceId,

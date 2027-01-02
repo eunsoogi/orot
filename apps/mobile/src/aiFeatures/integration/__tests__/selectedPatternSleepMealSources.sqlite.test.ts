@@ -1,6 +1,5 @@
-import { deleteMealRows, updateMeal } from '@orot/storage';
+import { deleteMealRows } from '@orot/storage';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
-import { confirmHealthPatternRecommendationGeneration } from '../../../healthEvidence/healthContext/healthPatternSummary';
 import { captureConversationSources } from '../captureConversationSources';
 import {
   lastMeal,
@@ -8,24 +7,6 @@ import {
   openMealNights,
 } from '../testSupport/selectedPatternMealNights';
 import { privateMenuName } from '../testSupport/selectedPatternMeals';
-
-test('a new meal time retires a prepared offer while a menu edit does not', async () => {
-  const f = await openMealNights();
-  try {
-    const edited = await f.meal('snack-3', 3, '12:00');
-    const summary = await f.summarize();
-    await updateMeal(f.database, { ...edited, menuItems: [] });
-    expect(await confirmHealthPatternRecommendationGeneration(summary)).toBe(
-      true,
-    );
-    await f.meal('later-3', 3, '20:00');
-    expect(await confirmHealthPatternRecommendationGeneration(summary)).toBe(
-      false,
-    );
-  } finally {
-    f.sqlite.close();
-  }
-});
 
 test('source pills open the exact meal and saving cites its time without reading the menu', async () => {
   const f = await openMealNights();
@@ -39,7 +20,6 @@ test('source pills open the exact meal and saving cites its time without reading
     const captured = await captureConversationSources(
       [...pair.exposureReferences, ...pair.outcomeReferences],
       result.registry,
-      mealTestSignal,
     );
     f.sqlite.hooks.afterStatement = undefined;
     const meals = traces.filter(sql => sql.includes('meal_'));

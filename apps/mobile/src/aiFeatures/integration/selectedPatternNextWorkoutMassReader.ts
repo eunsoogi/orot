@@ -4,14 +4,22 @@ import {
   shiftDate,
 } from '../../healthEvidence/healthContext/calendarDate';
 import { selectedNextWorkoutMassMetric } from '../../healthEvidence/healthContext/healthPatternNextWorkoutMassCohorts';
-import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
 import {
-  selectedPatternStockWindow,
-  readSelectedPatternMassSnapshot,
-} from './selectedPatternStockSnapshot';
+  projectSelectedPatternBodyMassOperand,
+  readSelectedPatternBodyMassOperand,
+} from '../../healthEvidence/healthContext/selectedPatternBodyMassOperand';
+import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
+import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
-import type { ProtectedPatternOwner } from './protectedPatternReadSnapshot';
-import { projectSelectedPatternWorkoutMassEvidence } from './selectedPatternWorkoutMassEvidence';
+import {
+  readProtectedPatternSnapshot,
+  type ProtectedPatternOwner,
+} from './protectedPatternReadSnapshot';
+import {
+  buildSelectedPatternRegistry,
+  measuredRecords,
+} from './selectedPatternObservationRegistry';
+import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 
 const notComparable = { status: 'non-comparable' } as const;
 
@@ -25,12 +33,25 @@ export function createSelectedPatternNextWorkoutMassReader(
     const workoutMetric = selectedNextWorkoutMassMetric(plan);
     if (!workoutMetric) return notComparable;
     const { window } = scope;
-    const validated = selectedPatternStockWindow(window, 92, true);
-    if (!validated) return notComparable;
-    const { formatter } = validated;
-    const snapshot = await readSelectedPatternMassSnapshot(
-      { database, owner, input, plan, scope, topics: ['quantity', 'workout'] },
-      async (tx, current, signal, mass) => {
+    const { from, to, formatter } = validateHealthContextWindow(window);
+    if (
+      to - from > 92 * 86_400_000 ||
+      window.dataAvailableThrough ||
+      window.typedHeartRateCategory ||
+      window.doseHistory
+    )
+      return notComparable;
+    const snapshot = await readProtectedPatternSnapshot(
+      database,
+      owner,
+      input,
+      async (tx, current) => {
+        const mass = await readSelectedPatternBodyMassOperand(
+          tx,
+          scope,
+          input.signal,
+        );
+        if (!mass || !current()) return;
         const outcomeDates = new Set(
           mass.points.map(({ row }) => shiftDate(row.date, -1)),
         );
@@ -39,7 +60,7 @@ export function createSelectedPatternNextWorkoutMassReader(
           scope,
           workoutMetric,
           outcomeDates,
-          signal,
+          input.signal,
         );
         if (!workout || !current()) return;
         const nextDates = new Set(
@@ -59,11 +80,32 @@ export function createSelectedPatternNextWorkoutMassReader(
       },
     );
     if (snapshot.status !== 'ready') return snapshot;
-    return projectSelectedPatternWorkoutMassEvidence(
+    const { workout, mass } = snapshot.value;
+    const evidence = await buildSelectedPatternRegistry(
       database,
-      scope,
+      [...workout.records, ...measuredRecords(mass.points)],
       input,
+    );
+    if (!evidence) return notComparable;
+    const { registry, references } = evidence;
+    const exposure = projectSelectedPatternWorkoutEvidence(
+      workout,
+      scope,
+      evidence,
       snapshot,
     );
+    const outcome = projectSelectedPatternBodyMassOperand(
+      mass,
+      scope,
+      references,
+    );
+    if (!exposure || !outcome) return notComparable;
+    return {
+      status: 'ready',
+      registry,
+      exposure,
+      outcome,
+      reproveSourceOwner: snapshot.reproveSourceOwner,
+    };
   };
 }

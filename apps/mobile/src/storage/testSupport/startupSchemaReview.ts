@@ -63,6 +63,11 @@ export const reviewedStatements: Readonly<Record<string, ReviewedStatements>> =
       reason:
         'Only an E2E helper runs it, to write an old database before startup.',
     },
+    [mobile + 'storage/withoutSourceEpoch.ts']: {
+      count: 2,
+      reason: 'Each caller gives the name and the columns of its table.',
+      installs: ['conversation_cold_resumes', 'conversation_action_recovery'],
+    },
     'packages/storage/src/sourceLinkedCheckpoints.ts': {
       count: 1,
       reason: 'The definitions come from a constant list.',

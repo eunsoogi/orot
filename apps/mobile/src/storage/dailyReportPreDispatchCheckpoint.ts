@@ -1,5 +1,3 @@
-import { cachedSchemaInstaller } from './schemaCookieReuse';
-import { readHealthContextGeneration } from '../healthEvidence/healthContext/generation';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 
 export interface DailyReportWarmCheckpointIdentity {
@@ -13,41 +11,18 @@ export interface DailyReportWarmCheckpointIdentity {
 const identifiers = (i: DailyReportWarmCheckpointIdentity) =>
   [i.requestId, i.sessionId, i.sessionVersion] as const;
 
-const warmCheckpointStatements = [
-  `CREATE TABLE IF NOT EXISTS daily_report_warm_checkpoints (
+export async function setupDailyReportWarmCheckpoints(db: SqlExecutor) {
+  await db.execute(`CREATE TABLE IF NOT EXISTS daily_report_warm_checkpoints (
     request_id TEXT PRIMARY KEY NOT NULL, fingerprint TEXT NOT NULL,
-    phase TEXT NOT NULL CHECK (phase IN ('armed', 'paused', 'claimed', 'dispatch_possible')))`,
-  `CREATE TRIGGER IF NOT EXISTS daily_report_warm_request_deleted
+    phase TEXT NOT NULL CHECK (phase IN ('armed', 'paused', 'claimed', 'dispatch_possible')))`);
+  await db.execute(`CREATE TRIGGER IF NOT EXISTS daily_report_warm_request_deleted
     AFTER DELETE ON conversation_requests BEGIN
-    DELETE FROM daily_report_warm_checkpoints WHERE request_id = OLD.id; END`,
-  `CREATE TRIGGER IF NOT EXISTS daily_report_warm_request_retired
+    DELETE FROM daily_report_warm_checkpoints WHERE request_id = OLD.id; END`);
+  await db.execute(`CREATE TRIGGER IF NOT EXISTS daily_report_warm_request_retired
     AFTER UPDATE OF status, interruption_reason ON conversation_requests
     WHEN NEW.status IN ('cancelled', 'completed') OR NEW.interruption_reason = 'user-stopped' BEGIN
-    DELETE FROM daily_report_warm_checkpoints WHERE request_id = NEW.id; END`,
-];
-export async function setupDailyReportWarmCheckpoints(db: SqlExecutor) {
-  for (const sql of warmCheckpointStatements) await db.execute(sql);
+    DELETE FROM daily_report_warm_checkpoints WHERE request_id = NEW.id; END`);
 }
-
-const warmCheckpointObjects = [
-  'daily_report_warm_checkpoints',
-  'daily_report_warm_request_deleted',
-  'daily_report_warm_request_retired',
-] as const;
-/** Canonical startup already installs these. A positive exact read-only cookie
- * avoids reissuing DDL after the live report's event witness was armed. */
-export const prepareDailyReportWarmCheckpointSchema = cachedSchemaInstaller(
-  setupDailyReportWarmCheckpoints,
-  {
-    names: warmCheckpointObjects,
-    verify: definitions =>
-      warmCheckpointObjects.every(
-        (name, index) =>
-          definitions.get(name) ===
-          warmCheckpointStatements[index]?.replace(' IF NOT EXISTS', ''),
-      ),
-  },
-);
 
 /** Persistent proof for a single warm owner, never a provider or cold-relaunch grant. */
 export function createDailyReportWarmCheckpoint(
@@ -73,10 +48,12 @@ export function createDailyReportWarmCheckpoint(
     operation: (tx: SqlExecutor) => Promise<boolean>,
   ) {
     if (!current()) return false;
-    prepared ??= prepareDailyReportWarmCheckpointSchema(db).catch(error => {
-      prepared = undefined;
-      throw error;
-    });
+    prepared ??= db
+      .transaction(setupDailyReportWarmCheckpoints)
+      .catch(error => {
+        prepared = undefined;
+        throw error;
+      });
     await prepared;
     if (!current()) return false;
     let accepted = false;
@@ -138,31 +115,13 @@ export function createDailyReportWarmCheckpoint(
         const after = (await confirm(tx)).rows[0];
         return after?.phase === 'claimed' && after.status === 'active';
       }),
-    dispatchStillCurrent: (
-      current: () => boolean,
-      source: { mutationGeneration: number; deletionGeneration: number },
-    ) =>
+    dispatchStillCurrent: (current: () => boolean) =>
       transact(current, async tx => {
-        const generation = await readHealthContextGeneration(tx);
         const row = (await confirm(tx)).rows[0];
-        return (
-          row?.status === 'active' &&
-          row.phase === 'dispatch_possible' &&
-          generation.mutationGeneration === source.mutationGeneration &&
-          generation.deletionGeneration === source.deletionGeneration
-        );
+        return row?.status === 'active' && row.phase === 'dispatch_possible';
       }),
-    markDispatchPossible: (
-      current: () => boolean,
-      source: { mutationGeneration: number; deletionGeneration: number },
-    ) =>
+    markDispatchPossible: (current: () => boolean) =>
       transact(current, async tx => {
-        const generation = await readHealthContextGeneration(tx);
-        if (
-          generation.mutationGeneration !== source.mutationGeneration ||
-          generation.deletionGeneration !== source.deletionGeneration
-        )
-          return false;
         const row = (await confirm(tx)).rows[0];
         if (
           row?.status !== 'active' ||

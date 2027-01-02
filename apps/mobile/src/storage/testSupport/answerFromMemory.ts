@@ -2,6 +2,8 @@ import type { ConsentDecision } from '@orot/agent-runtime';
 import { providerSuccess } from '@orot/model-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { captureColdRagConversationState } from '../../aiFeatures/integration/coldRagConversationState';
+import { conversationReadsDeleted } from '../../aiFeatures/integration/conversationReadsDeleted';
+import { refuseDeletedReads } from '../../aiFeatures/integration/refuseDeletedReads';
 import { buildMemoryEvidence } from '../../aiFeatures/integration/memoryEvidence';
 import {
   coldRagFactoryFixture,
@@ -9,6 +11,7 @@ import {
 } from '../../aiFeatures/integration/testSupport/coldRagFactoryFixture';
 import { runContinuableConversationWorkflow } from '../../ragConversation/conversationWorkflowContinuation';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
+import { wereDeleted } from '../readRecordsDeleted';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import type { Flow } from './lateMemoryWrites';
 
@@ -104,6 +107,10 @@ export const answerFromMemory =
       ...f.options,
       initialSearch: undefined,
       initialEvidence: evidence,
+      ...refuseDeletedReads(
+        f.options.consent,
+        conversationReadsDeleted(f.registry, wereDeleted(database)),
+      ),
       execution: {
         ...f.options.execution,
         allowedScope: {

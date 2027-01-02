@@ -97,35 +97,7 @@ test.each([
   },
 );
 
-test('a daily photo removed during generation fails the save proof and stays retired', async () => {
-  const f = await openPhotoAnalysis();
-  try {
-    await f.approve();
-    await f.add('1', [firstJPEG]);
-    let before: boolean | undefined;
-    let proved: boolean | undefined;
-    let after: boolean | undefined;
-    await runDailyReportWithSupplement({
-      ...base(f),
-      day: dailyDay,
-      includesSystemCalendar: false,
-      run: async supplement => {
-        expect(supplement?.facts).toHaveLength(1);
-        before = await supplement!.reprove();
-        await f.remove('1');
-        proved = await supplement!.reprove();
-        after = supplement!.current();
-      },
-    });
-    expect(before).toBe(true);
-    expect(proved).toBe(false);
-    expect(after).toBe(false);
-  } finally {
-    f.close();
-  }
-});
-
-test('a visit photo removed during generation asks for a refresh', async () => {
+test('a visit photo removed during generation keeps the drafts', async () => {
   const f = await openPhotoAnalysis();
   try {
     await f.approve();
@@ -147,10 +119,10 @@ test('a visit photo removed during generation asks for a refresh', async () => {
       visitRouteGenerationResult(
         { status: 'ready', questions: [] } as never,
         [],
-        async () => true,
+        () => undefined,
         seen!,
       ).status,
-    ).toBe('refresh_required');
+    ).toBe('ready');
   } finally {
     f.close();
   }

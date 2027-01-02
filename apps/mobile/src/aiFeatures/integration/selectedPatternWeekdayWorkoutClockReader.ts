@@ -6,8 +6,14 @@ import {
   weekdayWorkoutClockMetric,
 } from '../../healthEvidence/healthContext/healthPatternWeekdayWorkoutClock';
 import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
-import type { ProtectedPatternOwner } from './protectedPatternReadSnapshot';
-import { readSelectedPatternWholeDaySnapshot } from './selectedPatternStockSnapshot';
+import {
+  healthContextDays,
+  validateHealthContextWindow,
+} from '../../healthEvidence/healthContext/window';
+import {
+  readProtectedPatternSnapshot,
+  type ProtectedPatternOwner,
+} from './protectedPatternReadSnapshot';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
 import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
@@ -23,9 +29,20 @@ export function createSelectedPatternWeekdayWorkoutClockReader(
   return async (plan, scope, input) => {
     const metric = weekdayWorkoutClockMetric(plan);
     if (!metric) return nonComparable;
-    const snapshot = await readSelectedPatternWholeDaySnapshot(
-      { database, owner, input, plan, scope, topics: ['workout'] },
-      async (tx, current, signal, days) => {
+    const { from, to } = validateHealthContextWindow(scope.window);
+    if (
+      to - from > 57 * 86_400_000 ||
+      scope.window.typedHeartRateCategory ||
+      scope.window.doseHistory
+    )
+      return nonComparable;
+    const days = healthContextDays(scope.window).filter(day => !day.partial);
+    const snapshot = await readProtectedPatternSnapshot(
+      database,
+      owner,
+      input,
+      async (tx, current) => {
+        if (!days.length) return;
         const observed = await readHealthPatternWorkoutDays(
           tx,
           days,
@@ -48,7 +65,7 @@ export function createSelectedPatternWeekdayWorkoutClockReader(
           scope,
           metric,
           dates,
-          signal,
+          input.signal,
         );
         if (!clocks || !current() || clocks.days.length !== dates.size) return;
         return clocks;
@@ -61,10 +78,7 @@ export function createSelectedPatternWeekdayWorkoutClockReader(
       input,
     );
     if (!evidence) return nonComparable;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return { status: 'denied' };
     const exact = projectSelectedPatternWorkoutEvidence(
-      database,
       snapshot.value,
       scope,
       evidence,
@@ -76,7 +90,6 @@ export function createSelectedPatternWeekdayWorkoutClockReader(
       registry: evidence.registry,
       exposure: exact,
       outcome: exact,
-      reproveScope: snapshot.reproveScope,
       reproveSourceOwner: snapshot.reproveSourceOwner,
     };
   };

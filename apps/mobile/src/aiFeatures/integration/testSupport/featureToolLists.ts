@@ -73,6 +73,7 @@ const attached =
   async (request: ListedFor = {}) =>
     listed(
       await selectedSourceTools({
+        question: 'Synthetic question',
         attachment: { isCurrent: () => true, ...attachment } as never,
         selected: model(request),
         data: textData(),

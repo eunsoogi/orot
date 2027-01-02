@@ -1,11 +1,5 @@
-import { createBoundedVisitQuestionChunkBuilder } from '../../../agent/visitQuestions/boundedEvidenceChunks';
-import { createVisitQuestionEvidenceRevalidator } from '../../../agent/visitQuestions/evidenceRevalidation';
-import {
-  appointment,
-  now,
-} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
+import { sourcesOpen } from './sourcesOpen';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
-import { withLocalDeletionAwareRevalidation } from '../../../memory/deletionAwareEvidenceRevalidation';
 import { loadOverviewMetrics } from '../../../routes/overview/metricLoader';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { openSavedRecordSource } from '../openSavedRecordSource';
@@ -37,26 +31,7 @@ export async function observe(
   const data = createLocalEvidenceData(database);
   const local = { ...data, repository: evidence } as never;
   const registry = new LocalEvidenceReferenceRegistry();
-  const revalidate = createVisitQuestionEvidenceRevalidator({
-    appointment,
-    query: '합성',
-    metadataByCitation: live.collection.metadataByCitation,
-    queryService: {
-      queryNextConfirmedCalendarAppointment: async () => ({
-        status: 'available',
-        appointment,
-      }),
-      searchMemory: jest.fn(),
-    } as never,
-    repository: records as never,
-    buildChunks: createBoundedVisitQuestionChunkBuilder(async () => data),
-    currentTime: () => now,
-  });
   const service = createVisitQuestionSourceService(registry, async () => local);
-  const guard = withLocalDeletionAwareRevalidation(async () => true, {
-    openRecords: async () => records,
-    openMemoryDatabase: async () => database,
-  });
   const inventory = (await evidence.readInventory()).records;
   const candidates = (await data.readCandidates('합성표식', signal()))
     .candidates;
@@ -84,9 +59,7 @@ export async function observe(
       livePress: item
         ? shows(
             await registry.readSource(
-              service.registerVisitQuestionSource(item, async () =>
-                revalidate([item]),
-              ),
+              service.registerVisitQuestionSource(item),
               signal(),
             ),
             x.id,
@@ -105,7 +78,6 @@ export async function observe(
       inventory: has(inventory, x),
       modelChunk: chunks.length > 0,
       searchCandidate: has(candidates as never, x),
-      modelGuardPasses: item ? await guard([item], signal()) : 'n/a',
     };
   }
   const link = registerSavedSpanCitation({
@@ -150,7 +122,7 @@ export async function observe(
       await registry.readSource(link, signal(), 'saved-source'),
       'removed-span',
     ),
-    savedReuseValid: await registry.revalidateEvidence([link], signal()),
+    savedReuseValid: await sourcesOpen(registry, [link], signal()),
     savedLoadForModel: (await f.load(true)).status,
     atAGlance: Boolean(
       (await loadOverviewMetrics(database, new Date('2026-10-01T12:00:00Z')))

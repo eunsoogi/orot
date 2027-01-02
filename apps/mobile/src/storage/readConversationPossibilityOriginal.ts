@@ -118,13 +118,7 @@ export async function selectConversationPossibilityOriginal(
   if (presentation !== 'strict') {
     if (await savedReportAccessWithdrawn(tx, original.id)) return null;
   } else
-    await assertConversationArtifactCurrent(
-      tx,
-      database,
-      original,
-      false,
-      validate,
-    );
+    await assertConversationArtifactCurrent(tx, database, original, validate);
   return current()
     ? {
         raw,

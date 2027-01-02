@@ -165,18 +165,14 @@ test('meals are not used and get one local line', async () => {
   }
 });
 
-test('a used photo that changes during the run makes the report stale and unsaved', async () => {
+test('a lock during the run keeps the report', async () => {
   const f = await openPhotoAnalysis();
   try {
     await f.approve();
     await f.add('1', [firstJPEG]);
     const run = await routed(f, report, () => f.state.loseProtection());
     expect(run.options.conversationPhotoContext).toHaveLength(1);
-    expect(run.outcome).toEqual({
-      status: 'failure',
-      kind: 'stale_evidence',
-      discardUnverifiedDraft: true,
-    });
+    expect(run.outcome).toMatchObject({ status: 'answer' });
   } finally {
     f.close();
   }

@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import {
   captureSymptomSummarySources,
@@ -62,10 +63,7 @@ test('one selected overview returns bounded diverse facts with exact, revalidate
     meds.map(row => row.record.id),
   );
   expect(
-    await registry.revalidateEvidence(
-      result.items,
-      new AbortController().signal,
-    ),
+    await sourcesOpen(registry, result.items, new AbortController().signal),
   ).toBe(true);
   const analysis = {
     presentation: 'symptom_summary' as const,
@@ -80,11 +78,7 @@ test('one selected overview returns bounded diverse facts with exact, revalidate
       },
     ],
   };
-  const captured = await captureSymptomSummarySources(
-    analysis,
-    registry,
-    new AbortController().signal,
-  );
+  const captured = await captureSymptomSummarySources(analysis, registry);
   const capturedSource = captured.sources[0];
   expect(
     capturedSource && 'records' in capturedSource ? capturedSource.records : [],
@@ -160,7 +154,8 @@ test('one selected overview returns bounded diverse facts with exact, revalidate
   expect(outside.items).toEqual([]);
   (source.readRecord as jest.Mock).mockResolvedValueOnce(null);
   expect(
-    await registry.revalidateEvidence(
+    await sourcesOpen(
+      registry,
       [medicationGroup],
       new AbortController().signal,
     ),

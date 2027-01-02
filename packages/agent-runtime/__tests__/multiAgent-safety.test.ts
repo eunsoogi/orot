@@ -137,7 +137,6 @@ function optionsFor(
     initialEvidence: currentEvidence,
     tools: [localRecordSearch(async () => currentEvidence)],
     consent: { authorize: jest.fn(async () => 'authorized' as const) },
-    revalidateEvidence: jest.fn(async () => true),
     ...overrides,
   };
 }

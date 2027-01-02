@@ -1,6 +1,6 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { createEuropePmcEvidenceSearchTool } from '@orot/agent-runtime';
-import { callModelWithEvidenceFreshness } from '../../../../../packages/agent-runtime/src/multiAgent/modelCallFreshness';
+import { callModelWithEvidence } from '../../../../../packages/agent-runtime/src/multiAgent/evidenceModelCall';
 import type { RuntimeContext } from '../../../../../packages/agent-runtime/src/multiAgent/runtimeContext';
 import {
   makeProvider,
@@ -29,7 +29,7 @@ test('actual SQLite reconstructed steering reuses a completed call without new c
   const journal = await createConversationOperationJournal(
     fixture.connection.database,
     owner,
-    async () => true,
+    () => true,
   );
   try {
     await journal.steering!.enqueue('instruction', 'Use plain words');
@@ -57,9 +57,9 @@ test('actual SQLite reconstructed steering reuses a completed call without new c
       beforeTaskStream,
       activeModelOperation: { operationKey: 'model-1', callIndex: 0 },
     } as RuntimeContext<unknown>;
-    expect(
-      (await callModelWithEvidenceFreshness(context, request))?.status,
-    ).toBe('response');
+    expect((await callModelWithEvidence(context, request))?.status).toBe(
+      'response',
+    );
     expect(consent.authorize).toHaveBeenCalledWith(
       expect.objectContaining({ payload: bound }),
     );
@@ -72,7 +72,7 @@ test('actual SQLite reconstructed steering reuses a completed call without new c
     const restoredJournal = await createConversationOperationJournal(
       fixture.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     const restoredContext = {
       ...context,
@@ -80,7 +80,7 @@ test('actual SQLite reconstructed steering reuses a completed call without new c
       activeModelOperation: { operationKey: 'model-1', callIndex: 0 },
     };
     expect(
-      (await callModelWithEvidenceFreshness(restoredContext, request))?.status,
+      (await callModelWithEvidence(restoredContext, request))?.status,
     ).toBe('response');
     expect(generate).toHaveBeenCalledTimes(1);
     expect(consent.authorize).toHaveBeenCalledTimes(1);

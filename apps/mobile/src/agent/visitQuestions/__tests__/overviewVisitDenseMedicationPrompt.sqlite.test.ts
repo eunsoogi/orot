@@ -200,9 +200,7 @@ test.each([
         ).toBe(true);
         expect(cite?.sourceRevision).toBeTruthy();
         expect(cite?.evidenceRevision).toBeTruthy();
-        expect(
-          await fixture.prepared.reloadPersonalEvidence(cite!),
-        ).toMatchObject({
+        expect(await fixture.prepared.loadCitedSource(cite!)).toMatchObject({
           sourceId: cite!.sourceId,
           sourceRevision: cite!.sourceRevision,
           evidenceId: cite!.evidenceId,

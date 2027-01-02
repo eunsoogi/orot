@@ -1,4 +1,3 @@
-import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
@@ -13,19 +12,13 @@ export function bindHealthContextTool(
   >,
   registry: LocalEvidenceReferenceRegistry,
   feature: 'disease' | 'rag',
-  ownedRun?: ScopedHealthRun,
 ) {
   const read = data.readHealthContext;
   if (!read) return;
-  // Ordinary Conversation re-proves unexposed evidence; other features keep their single-read contract.
   return createHealthContextTool(
     read,
     registry,
     feature,
-    feature === 'rag',
     data.resolveHealthContextWindow,
-    undefined,
-    undefined,
-    ownedRun,
   );
 }

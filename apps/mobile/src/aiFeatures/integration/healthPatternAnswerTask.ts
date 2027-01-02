@@ -4,7 +4,6 @@ import {
   type TaskResponderContract,
   type TaskResponderInput,
   type MultiAgentWorkflowOptions,
-  type EvidenceReference,
   type WorkflowResultPublication,
 } from '@orot/agent-runtime';
 import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
@@ -126,8 +125,6 @@ export async function runHealthPatternPresentation(input: {
   consent: MultiAgentWorkflowOptions['consent'];
   plan: HealthPatternPlan;
   result: ComputedHealthPattern;
-  registry: LocalEvidenceReferenceRegistry;
-  references: readonly EvidenceReference[];
   window: HealthContextWindow;
   tools: HealthPatternToolSource;
   signal: AbortSignal;
@@ -140,8 +137,6 @@ export async function runHealthPatternPresentation(input: {
     consent,
     plan,
     result,
-    registry,
-    references,
     window,
     tools,
     signal: operationSignal,
@@ -150,7 +145,7 @@ export async function runHealthPatternPresentation(input: {
   } = input;
   const timeRange = healthPatternTimeRange(window);
   // The task only chooses a layout for the already computed comparison.
-  // Supply one scoped receipt, validated against every local member. The
+  // Supply one scoped receipt for all of its local members. The
   // displayed and saved result still owns all individual original citations.
   const aliases = new LocalEvidenceReferenceRegistry();
   const evidence = aliases.add({
@@ -166,8 +161,7 @@ export async function runHealthPatternPresentation(input: {
       reviewState: 'unknown',
     },
     content: 'App-computed result verified against all selected observations.',
-    validate: async signal =>
-      references.length > 0 && registry.revalidateEvidence(references, signal),
+    validate: async () => false,
     readSource: async () => ({ status: 'unavailable' }),
   });
   // Tool results join the same run registry, so validation traces every
@@ -178,6 +172,7 @@ export async function runHealthPatternPresentation(input: {
     operationRunId: operationRunId(),
     consent,
     registry: aliases,
+    wereDeleted: shared.wereDeleted,
     tools: shared.tools,
     declaredResultTools: shared.declaredResultTools,
     consentPurpose: 'symptom_summary',
@@ -213,11 +208,6 @@ export async function runHealthPatternPresentation(input: {
           },
         ],
       },
-      revalidateEvidence: async (citations, signal) =>
-        actionCurrent() &&
-        (await selectedCurrent()) &&
-        (await base.revalidateEvidence(citations, signal)) &&
-        actionCurrent(),
     },
     { signal: operationSignal },
     { publishValidatedResult: input.publish },

@@ -156,7 +156,6 @@ test.each(['recovered', 'remote'] as const)(
       expect.any(AbortSignal),
       undefined,
     );
-    expect(prepared.revalidateEvidence).toHaveBeenCalled();
     expect(result).toMatchObject({
       status: 'ready',
       questions: [{ citations: [current.supplementalEvidence] }],

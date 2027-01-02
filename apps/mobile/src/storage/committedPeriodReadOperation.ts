@@ -1,10 +1,4 @@
 import {
-  BoundReadWitnessUnavailable,
-  guardedBoundTransaction,
-  type BoundReadResultWitness,
-} from './boundReadResultWitness';
-import { withBoundPeriodRemovalPlan } from './boundPeriodRemovalPlan';
-import {
   reportCacheDecision,
   endReportCalculationDiagnostic,
 } from '../healthEvidence/healthContext/reportCalculationDiagnostic';
@@ -82,9 +76,6 @@ export function committedPeriodReadOperation(
       ) => Promise<void>,
       options: {
         rollbackOnFailure?: boolean;
-        /** Only the canonical, still-owned bound reader can opt into this plan. */
-        boundQuantityOwner?: () => boolean;
-        witness?: BoundReadResultWitness;
       } = {},
     ) {
       check();
@@ -102,46 +93,15 @@ export function committedPeriodReadOperation(
             return result;
           },
         };
-        // The history-page workspace retains its own separately gated TEMP
-        // prefix. Bound capture borrows only the read-only quantity expression.
         const measureCost = profileHistoryValidation
           ? measureHistoryValidationCost
           : undefined;
-        let supportsOrderedAggregate: boolean | undefined;
-        const owner = options.boundQuantityOwner;
         const restorationWorkspace = historyPage
           ? {
               acquireHeartPrefix: nativeHeartWorkoutPrefix(reportExecutor, tx),
               measureCost,
             }
-          : owner
-            ? {
-                indexedQuantity: async (
-                  days: number,
-                  family: 'all' | 'measurements' | 'activity',
-                ) => {
-                  // The index plan pays a latest-row seek per daily group.
-                  // Keep short/other scopes and unsupported engines on the original sweep.
-                  if (days < 7 || family !== 'measurements' || !owner())
-                    return false;
-                  if (supportsOrderedAggregate === undefined) {
-                    const result = await reportExecutor.execute(
-                      'SELECT sqlite_version() AS version',
-                    );
-                    const version = result.rows[0]?.version;
-                    const match =
-                      typeof version === 'string' &&
-                      /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
-                    supportsOrderedAggregate = Boolean(
-                      match &&
-                      (Number(match[1]) > 3 ||
-                        (Number(match[1]) === 3 && Number(match[2]) >= 44)),
-                    );
-                  }
-                  return supportsOrderedAggregate && owner();
-                },
-              }
-            : undefined;
+          : undefined;
         const validate: ReadOnlyPeriodValidation = async (
           executor,
           source,
@@ -190,17 +150,17 @@ export function committedPeriodReadOperation(
           }
           const after = await readHealthContextGeneration(tx);
           check();
-          if (!same(before, report) || !same(after, report))
-            throw new ReadScopeInvalidated(
-              'Health context changed during validation.',
-            );
           if (measureCost) {
             const current = report;
             measureCost('artifact_report_fingerprint', () =>
               assertSummaryPeriodReport(source, current, required),
             );
           } else assertSummaryPeriodReport(source, report, required);
-          pending.set(key, report);
+          // Records may change while this reads; only a report of one unchanged
+          // state is shared with later checks.
+          if (same(before, report) && same(after, report))
+            pending.set(key, report);
+          else pending.delete(key);
         };
         try {
           await work(tx, validate);
@@ -208,8 +168,7 @@ export function committedPeriodReadOperation(
         } catch (error) {
           // Tool snapshots explicitly retain their existing rollback contract.
           if (
-            (options.rollbackOnFailure ||
-              error instanceof BoundReadWitnessUnavailable) &&
+            options.rollbackOnFailure &&
             !(error instanceof ReadScopeInvalidated)
           )
             throw error;
@@ -219,32 +178,21 @@ export function committedPeriodReadOperation(
           failure = { error };
         }
       };
-      const witness = options.witness;
       const observation = observePeriodReadTransaction();
       const transaction = () =>
-        witness
-          ? guardedBoundTransaction(
-              database,
-              witness,
-              tx => withBoundPeriodRemovalPlan(tx, witness, () => execute(tx)),
-              observation?.acquire,
-            )
-          : database.transaction(
-              observation ? tx => execute(observation.acquire(tx)) : execute,
-            );
+        database.transaction(
+          observation ? tx => execute(observation.acquire(tx)) : execute,
+        );
       await (observation
         ? observation.settle(transaction, () => !failure)
         : transaction());
       if (failure) throw failure.error;
       check();
       const committed = await readHealthContextGeneration(database);
-      if (witness) await witness.sample(database);
       check();
-      for (const report of pending.values())
-        if (!same(report, committed))
-          throw new Error('Health context changed before read publication.');
       if (!disposed)
-        for (const [key, report] of pending) reports.set(key, report);
+        for (const [key, report] of pending)
+          if (same(report, committed)) reports.set(key, report);
     },
   };
 }

@@ -12,7 +12,7 @@ import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { makeProvider, selectedOption } from '../testSupport/workflowFixtures';
 import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
 import { now } from '../testSupport/persistenceFixtures';
-test.each(['qualified', 'stale', 'cancelled'] as const)(
+test.each(['qualified', 'cancelled'] as const)(
   'direct Overview prepares the actual canonical health period before asking the provider: %s',
   async mode => {
     jest.useFakeTimers({ now: new Date(now) });
@@ -31,12 +31,6 @@ test.each(['qualified', 'stale', 'cancelled'] as const)(
       const ranked = jest.fn(async () => {
         throw new Error('Do not replace canonical period with ranked search');
       });
-      const prove = jest.fn(
-        (...args: Parameters<typeof f.prepared.revalidateEvidence>) =>
-          mode === 'stale'
-            ? Promise.resolve(false)
-            : f.prepared.revalidateEvidence(...args),
-      );
       const { provider, requests } = makeProvider(
         [
           suggestionOutput(
@@ -45,7 +39,6 @@ test.each(['qualified', 'stale', 'cancelled'] as const)(
         ],
         request => {
           expect(read).toHaveBeenCalledTimes(1);
-          expect(prove).toHaveBeenCalled();
           expect(request.tools?.map(offered => offered.name)).toContain(
             'local-personal-records',
           );
@@ -59,7 +52,6 @@ test.each(['qualified', 'stale', 'cancelled'] as const)(
           ...f.prepared,
           overviewHealthContextTool: { ...tool, search: read },
           searchEvidence: ranked,
-          revalidateEvidence: prove,
         },
         ...onDeviceReport(provider),
         confirmConsent,
@@ -69,7 +61,6 @@ test.each(['qualified', 'stale', 'cancelled'] as const)(
       });
       const expectedStatus = {
         qualified: 'ready',
-        stale: 'refresh_required',
         cancelled: 'cancelled',
       }[mode];
       expect(read).toHaveBeenCalledTimes(1);
@@ -132,11 +123,6 @@ test.each([
             status: 'available',
             appointment: f.prepared.appointment,
           }),
-          searchMemory: async () => ({
-            status: 'available',
-            hits: [],
-            limit: 3,
-          }),
         },
         rag: {
           index: async () => {},
@@ -153,7 +139,6 @@ test.each([
         ),
         readHealthContext: f.read,
         resolveHealthContextWindow: localData.resolveHealthContextWindow,
-        currentTime: () => now,
       });
       if (prepared.status !== 'ready')
         throw new Error('Synthetic Visit preparation failed');

@@ -24,7 +24,7 @@ test('regeneration starts a separate turn without replacing prior edits or a com
     status: 'answer',
     answer: '준비했어요',
     citations: [],
-    visitQuestions: { appointment, review, validateSource: async () => true },
+    visitQuestions: { appointment, review },
   }));
   const message = store.getSnapshot().sessions[0]!.messages[1]!;
   const edited = inlineReviewUpdate(review, 'first-question', {
@@ -72,7 +72,7 @@ test('failed regeneration retries preparation before ordinary follow-up', async 
     status: 'answer',
     answer: '준비',
     citations: [],
-    visitQuestions: { appointment, review, validateSource: async () => true },
+    visitQuestions: { appointment, review },
   }));
   const message = store.getSnapshot().sessions[0]!.messages[1]!;
   const prepare = jest
@@ -111,7 +111,7 @@ test('cancelled regeneration keeps its appointment when an edited prompt is retr
     status: 'answer',
     answer: '준비',
     citations: [],
-    visitQuestions: { appointment, review, validateSource: async () => true },
+    visitQuestions: { appointment, review },
   }));
   const message = store.getSnapshot().sessions[0]!.messages[1]!;
   const prepare = jest

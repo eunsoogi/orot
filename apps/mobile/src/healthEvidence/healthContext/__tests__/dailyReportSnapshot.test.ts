@@ -8,7 +8,7 @@ import { createDailyReportCalendarWindow } from '../dailyReportWindow';
 import { readDailyReportSnapshot } from '../dailyReportSnapshot';
 import { isRankedDailyObservationStatement } from '../../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 
-test('a concurrent correction cannot mix values and revisions and rejects the old save', async () => {
+test('a concurrent correction cannot mix values and revisions, and the report made before it is saved', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(connection.database);
@@ -84,7 +84,7 @@ test('a concurrent correction cannot mix values and revisions and rejects the ol
           mode: { kind: 'initial' },
         })
       ).status,
-    ).toBe('stale');
+    ).toBe('saved');
     const fresh = await readDailyReportSnapshot(
       connection.database,
       calendar.context,
@@ -114,7 +114,7 @@ test('a concurrent correction cannot mix values and revisions and rejects the ol
           context: newContext,
           result: newResult,
           lineage: fresh.lineage,
-          mode: { kind: 'initial' },
+          mode: { kind: 'revise', expectedRunId: 'old' },
         })
       ).status,
     ).toBe('saved');

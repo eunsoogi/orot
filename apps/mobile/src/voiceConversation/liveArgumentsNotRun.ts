@@ -45,7 +45,7 @@ export async function answerArgumentsNotRun(input: {
     !native.attestTurn(call, ownedLiveTurnCatalog(registration.tools))
   )
     return;
-  const release = native.claim(call, liveArgumentsNotRun, () => () => {});
+  const release = native.claim(call, liveArgumentsNotRun);
   if (!release) return;
   try {
     await native.settle(call, liveArgumentsNotRun);

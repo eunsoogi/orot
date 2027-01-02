@@ -49,7 +49,7 @@ test('a failed write retries the same answer without another model call or dupli
 });
 
 test.each(['source', 'session'] as const)(
-  'a retry cannot restore output after its %s is deleted',
+  'a retry follows the deletion of its %s: only the session takes the answer with it',
   async removed => {
     const f = await healthContextFixture();
     try {
@@ -83,10 +83,17 @@ test.each(['source', 'session'] as const)(
           new AbortController().signal,
         ),
       ).rejects.toThrow();
-      if (removed === 'session') await storage.deleteSession('session');
-      else await f.repository.delete('health_observation', f.inside.id);
-      await expect(retention.retry()).rejects.toThrow();
-      expect(await storage.read('turn')).toBeNull();
+      if (removed === 'session') {
+        await storage.deleteSession('session');
+        await expect(retention.retry()).rejects.toThrow();
+        expect(await storage.read('turn')).toBeNull();
+      } else {
+        await f.repository.delete('health_observation', f.inside.id);
+        await retention.retry();
+        expect((await storage.list('session')).items).toMatchObject([
+          { id: 'turn' },
+        ]);
+      }
     } finally {
       f.close();
     }

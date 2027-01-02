@@ -109,7 +109,6 @@ test.each(
       visitQuestions: {
         appointment,
         review: createInlineVisitReview('synthetic', [], [], []),
-        validateSource: async () => true,
       },
     }));
     const authorize = jest.fn(async () => 'authorized' as const);

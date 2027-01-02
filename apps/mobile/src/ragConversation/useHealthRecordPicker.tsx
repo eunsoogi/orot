@@ -102,13 +102,12 @@ export function useHealthRecordPicker(scope: ComposerDocumentScope) {
       })),
       () => ticket.owns() && owner.current(),
     );
-    const witness = await pin.hold().catch(() => undefined);
-    witness?.dispose();
+    const usable = await pin.check().catch(() => false);
     // A pause, dismissal or a newer attempt owns the picker now.
     if (active.current !== ticket || !ticket.attaching) return;
     ticket.attaching = false;
     setAttaching(false);
-    if (!witness || !current()) {
+    if (!usable || !current()) {
       browser.refused(pin.retired());
       return;
     }
@@ -139,18 +138,12 @@ export function useHealthRecordPicker(scope: ComposerDocumentScope) {
   ) => {
     const { pin } = document;
     await held.send(document, onSend, {
-      ready: async () => {
-        const witness = await pin.hold();
-        const live = witness?.current() === true;
-        witness?.dispose();
-        return live;
-      },
+      ready: pin.check,
       observe: (signal, isCurrent) => ({
         selectedHealthRecords: {
           records: pin.records,
           signal,
           isCurrent,
-          holdRevision: pin.hold,
         },
       }),
     });

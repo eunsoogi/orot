@@ -9,7 +9,9 @@ import { replaceTriggerDefinition } from './triggerDefinition';
 import { setupConversationRecordGuards } from './conversationRecordGuards';
 import { setupSavedReportSourceEdits } from './savedReportSourceEdits';
 import {
+  removeUncommittedAnswers,
   retainBuiltResults,
+  retainCitingReports,
   setupConversationSourceWithdrawals,
   setupMarkedSummaryAnswers,
 } from './conversationSourceWithdrawals';
@@ -17,17 +19,24 @@ import { installAuthoredMemoryRetirementCleanup } from './authoredMemoryRetireme
 import { setupSavedGeneratedReportReferences } from './savedGeneratedReportReferences';
 import { type SqlExecutor } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../healthEvidence/healthContext/generation';
-import { conversationLogicalRemovalEvents } from './conversationLogicalRemoval';
+import { healthPeriodDeletionGuards } from './healthPeriodDependencies';
 import { setupConversationPeriods } from './conversationPeriodCutoff';
 import { setupConversationPeriodGuards } from './conversationPeriodGuards';
 import { setupPeriodRecordMarks } from './periodRecordMarks';
+import {
+  indexedMarkerPeriodTables,
+  markerPeriodContributorMatches,
+} from './markerPeriodContributors';
 import { setupVisitQuestionGeneratedSourceGuards } from './visitQuestionGeneratedSources';
 import { generatedConversationDescendants } from './generatedArtifactDescendants';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
 import { setupResearchInputGuards } from './researchInputGuards';
 import { setupConversationToolGuards } from './conversationToolGuards';
 import { setupToolPeriodPolicy } from './legacyToolPeriodQuarantine';
-import { ensureTypedDeletionMarkers } from './typedDeletionMarkers';
+import {
+  ensureTypedDeletionMarkers,
+  markerMatchesArtifactSource,
+} from './typedDeletionMarkers';
 import { setupConversationTaskCards } from './conversationTaskCards';
 import { setupConversationDerivedIndexes } from './conversationDerivedIndexes';
 import { setupConversationRequests } from './conversationRequestSchema';
@@ -168,8 +177,52 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await setupConversationSourceWithdrawals(tx);
   await setupMarkedSummaryAnswers(tx);
   await setupConversationRecordGuards(tx);
-  for (const item of await conversationLogicalRemovalEvents(tx))
-    await replaceTriggerDefinition(tx, item.sql);
+  const indexedPeriods = await indexedMarkerPeriodTables(tx);
+  const edges = 'conversation_artifact_sources';
+  for (const table of [
+    'source_deletion_tombstones',
+    'agent_memory_removed_sources',
+  ]) {
+    const guards = healthPeriodDeletionGuards();
+    const kinds: Record<string, string> = {
+      health_observations: 'health_observation',
+      medication_definitions: 'medication_definition',
+      medication_assertions: 'medication_assertion',
+      dose_events: 'dose_event',
+      symptom_entries: 'symptom_entry',
+    };
+    const matches = (name: string, contributor: string) =>
+      markerPeriodContributorMatches(
+        name,
+        'NEW.source_id',
+        table,
+        kinds[name],
+        contributor,
+        indexedPeriods.has(name),
+      );
+    const affectedRows = Object.keys(guards)
+      .map(name => matches(name, '1'))
+      .join(' OR ');
+    const committed = table === 'source_deletion_tombstones';
+    const cited = (recordKinds: string) =>
+      `${edges}.record_id = NEW.source_id AND ${edges}.record_kind ${recordKinds} AND ${markerMatchesArtifactSource(table, 'NEW.source_id', edges, 'identity')}`;
+    const records = cited(
+      "NOT IN ('generated_summary', 'generated_conversation', 'generated_research')",
+    );
+    // A staged marker precedes the deletion, which can still fail, so only
+    // the committed one closes the saved reports that cite the record.
+    const recordRemoval = committed
+      ? retainCitingReports(records, edges)
+      : removeUncommittedAnswers(
+          `SELECT artifact_id FROM ${edges} WHERE ${records}`,
+        );
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER conversation_logical_removal_${table} AFTER INSERT ON ${table} BEGIN
+      ${recordRemoval}
+      UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + 1 WHERE singleton = 1 AND (${affectedRows}); END`,
+    );
+  }
   await setupConversationPeriodGuards(tx);
   await setupPeriodRecordMarks(tx, 'generated_conversation');
   await setupPeriodRecordMarks(tx, 'voice_delivery');

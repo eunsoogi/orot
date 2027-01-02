@@ -1,5 +1,5 @@
 import { executionLimit } from './executionLimits';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidence } from './evidenceModelCall';
 import { canceled, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -70,7 +70,7 @@ export async function reviewInitialToolResponse<TResult>(
   let observed;
   try {
     observed = await observeUntilAbort(
-      callModelWithEvidenceFreshness(reviewContext, request).then(
+      callModelWithEvidence(reviewContext, request).then(
         (value) => ({ value }),
         (error) => ({ error }),
       ),

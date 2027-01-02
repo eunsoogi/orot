@@ -128,7 +128,6 @@ export function startPreparedRagOpening(
     observer,
     gate.port,
     signal,
-    context.current,
     allowA2UI,
     ordinaryEntry,
     possibilityReport ? true : undefined,

@@ -1,4 +1,3 @@
-import type { ColdDialogueCurrent } from './coldPromptDialogue';
 import type { JsonObject } from '@orot/model-runtime';
 import type { LocalActionTool } from '@orot/agent-runtime';
 import type { ConversationColdResumeDescriptor } from '../../storage/conversationColdResumeDescriptor';
@@ -34,7 +33,6 @@ export async function restoreColdConversationActions(
   input: {
     descriptor: ConversationColdResumeDescriptor;
     signal: AbortSignal;
-    dialogueCurrent?: ColdDialogueCurrent;
     currentHistory?: () => FreshConversationHistory;
     literatureOnly?: boolean;
   } & Pick<
@@ -67,12 +65,7 @@ export async function restoreColdConversationActions(
     observer.retentionSession.version !== d.manifest.sessionVersion
   )
     throw new Error('Cold action ownership changed.');
-  const completion = await readColdRagCompletion(
-    d.reconstruction,
-    registry,
-    signal,
-    input.dialogueCurrent,
-  );
+  const completion = readColdRagCompletion(d.reconstruction, registry, signal);
   const mutation = await prepareConversationMutation(signal, {
     baseExecution: input.baseExecution,
     readFacts: input.readFacts,

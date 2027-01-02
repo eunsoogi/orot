@@ -3,7 +3,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
 
-test('source deletion after a temporary write failure removes the now-invalid pending answer', async () => {
+test('a saved again answer is kept when its source was deleted after a temporary write failure', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -47,8 +47,8 @@ test('source deletion after a temporary write failure removes the now-invalid pe
     await f.repository.delete('health_observation', 'inside');
     await store.retrySave(1);
     expect(store.getSnapshot().sessions[0]?.unsavedCount).toBe(0);
-    expect(store.getSnapshot().sessions[0]?.error).toContain('원본이 변경');
-    expect(await storage.read('id-2')).toBeNull();
+    expect(store.getSnapshot().sessions[0]?.error).toBe('');
+    expect((await storage.list('id-1')).items).toMatchObject([{ id: 'id-2' }]);
     store.dispose();
   } finally {
     f.close();

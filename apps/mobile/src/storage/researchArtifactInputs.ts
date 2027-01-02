@@ -1,7 +1,4 @@
-import {
-  keepSavedPeriod,
-  type ReadOnlyPeriodValidation,
-} from './readOnlyPeriodValidation';
+import { keepSavedPeriod } from './readOnlyPeriodValidation';
 import {
   legacyResearchPeriodAvailable,
   markResearchPeriodPolicy,
@@ -82,20 +79,21 @@ export async function rebuildResearchSearch(
       }
       if (item) {
         try {
-          await appendResearchInputs(
+          await assertRetainedEvidenceCurrent(
             tx,
-            database,
-            row.id,
             item.inputSources,
+            createManualHistoryRepository(database),
+            true,
+            undefined,
             keepSavedPeriod,
           );
         } catch (error) {
           if (!(error instanceof RetainedSourceInvalidError)) throw error;
           // A cited AI result may be hidden or gone. The saved text stays and
           // only leaves the search; every read for new use checks again.
-          await indexResearchInputs(tx, item.id, item.inputSources);
           current = null;
         }
+        await indexResearchInputs(tx, item.id, item.inputSources);
       }
       const text = current
         ? JSON.stringify({
@@ -115,8 +113,8 @@ export async function rebuildResearchSearch(
 }
 
 /** A detail is unavailable if a cited input has changed or disappeared.
- * #3142: a changed period aggregate keeps the saved result; periods are
- * validated only when the result is saved. */
+ * #3142: a changed period aggregate keeps the saved result; the
+ * result is saved from what was read, whatever changed meanwhile. */
 export async function readCurrentResearch(
   tx: SqlExecutor,
   database: SqlDatabase,
@@ -182,29 +180,9 @@ export async function setupResearchInputs(tx: SqlExecutor) {
   }
 }
 
-/** Bind all admitted inputs and validate them in the same transaction as the research write. */
-export async function appendResearchInputs(
-  tx: SqlExecutor,
-  database: SqlDatabase,
-  id: number,
-  sources: readonly SavedSummarySource[],
-  validatePeriod?: ReadOnlyPeriodValidation,
-) {
-  if (!sources.length) return;
-  await assertRetainedEvidenceCurrent(
-    tx,
-    sources,
-    createManualHistoryRepository(database),
-    true,
-    undefined,
-    validatePeriod,
-  );
-  await indexResearchInputs(tx, id, sources);
-}
-
 /** Rebuild only typed dependency identities from an already decoded snapshot.
  * Quarantine blocks reuse, not the owner's later explicit source-deletion cascades. */
-async function indexResearchInputs(
+export async function indexResearchInputs(
   tx: SqlExecutor,
   id: number,
   sources: readonly SavedSummarySource[],

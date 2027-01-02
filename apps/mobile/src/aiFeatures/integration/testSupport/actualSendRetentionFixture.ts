@@ -71,11 +71,7 @@ export async function actualSendRetentionFixture(variant: string, samples = 0) {
       report: await data.readHealthContext!(window, [topic]),
       scope: { ...source.scope, topic, window },
     });
-    const captured = await captureConversationSources(
-      [item],
-      f.input.registry,
-      new AbortController().signal,
-    );
+    const captured = await captureConversationSources([item], f.input.registry);
     const row = {
       ...artifact,
       id: `direct-${index}`,

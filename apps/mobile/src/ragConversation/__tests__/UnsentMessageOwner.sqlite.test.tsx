@@ -16,9 +16,12 @@ import { photoTransport } from '../testSupport/earlierConversationFixture';
 import { mockDirectPhotoAppState } from '../testSupport/mockDirectPhotoAppState';
 import {
   attachPhoto,
+  cloud,
   input,
+  interrupted,
+  isAnswered,
   notSent,
-  photoReply,
+  onDevice,
   pressSend,
   preview,
   type,
@@ -36,7 +39,6 @@ jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
 }));
 
-const interrupted = t('ragConversation.photo.imageInterrupted');
 let f: Awaited<ReturnType<typeof unsentMessageScreen>>;
 let phone: ReturnType<typeof mockDirectPhotoAppState>;
 beforeEach(() => {
@@ -125,11 +127,6 @@ async function isBack(sent: number, reason = sent ? interrupted : notSent) {
   expect(f.draftsElsewhere()).toEqual([]);
 }
 
-const onDevice = { providerId: 'apple-foundation-models', modelId: 'system' };
-const cloud = {
-  providerId: 'chatgpt-plan:other:synthetic',
-  modelId: 'synthetic',
-};
 const orders = ['the Send', 'the screen'] as const;
 
 describe.each(moments)('a model is saved during: %s', moment => {
@@ -227,11 +224,8 @@ test.each([false, true])(
     await isBack(1);
     const again = photoTransport(true, { modelId: 'gpt-6.2-sol' });
     await pressSend();
-    expect(await screen.findByText(photoReply)).toBeTruthy();
+    await isAnswered();
     expect(again).toHaveBeenCalledTimes(1);
-    expect(input().props.value).toBe('');
-    expect(preview()).toBeNull();
-    expect(screen.queryByText(interrupted)).toBeNull();
   },
 );
 

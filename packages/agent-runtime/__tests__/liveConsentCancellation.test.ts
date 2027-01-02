@@ -1,7 +1,7 @@
 import { guardProviderAuthorization } from '../src/multiAgent/authorizedProvider';
 import { makeProvider } from './multiAgent-external-evidence-fixtures';
 
-test('revocation aborts the invocation-owned signal and discards a late native answer', async () => {
+test('revocation aborts the invocation-owned signal and keeps an answer that still arrives', async () => {
   const { provider } = makeProvider(['Synthetic']);
   let invalidated!: () => void;
   let complete!: (value: Awaited<ReturnType<typeof provider.generate>>) => void;
@@ -32,8 +32,8 @@ test('revocation aborts the invocation-owned signal and discards a late native a
   expect(nativeSignal?.aborted).toBe(true);
   expect(parent.signal.aborted).toBe(false);
   complete(await original(request));
-  await expect(call).rejects.toThrow();
-  expect(guarded.wasDenied()).toBe(true);
+  await expect(call).resolves.toMatchObject({ ok: true });
+  expect(guarded.wasDenied()).toBe(false);
   expect(stop).toHaveBeenCalledTimes(1);
 });
 

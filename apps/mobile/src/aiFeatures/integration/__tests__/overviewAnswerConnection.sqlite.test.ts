@@ -129,9 +129,9 @@ test.each(
     const apart = await answer(kind, step, { apart: true });
     const shared = await answer(kind, step);
     expect(apart.result.error).toBe('');
-    expect(apart.result.reads).toBeGreaterThan(1);
+    expect(apart.result.reads).toBeGreaterThan(0);
     expect(apart.opened).toBe(apart.result.reads);
-    // The same number of checks, screen, stored rows and model requests.
+    // The same number of reads, screen, stored rows and model requests.
     expect(shared.result).toEqual(apart.result);
     expect(shared).toMatchObject({
       opened: 1,
@@ -192,15 +192,14 @@ test.each(
   ),
 )(
   'an answer ends as before, with its connection closed, when %s: %s',
-  async (name, kind, during) => {
+  async (_name, kind, during) => {
     const apart = await answer(kind, daily, { apart: true, during });
     const shared = await answer(kind, daily, { during });
     expect(shared.result).toEqual(apart.result);
-    // Work that needs the file alone ends the connection; the checks after it
-    // are still made, through one new connection.
-    expect(shared.opened).toBe(name.startsWith('data') ? 2 : 1);
+    // Nothing is read again after the change.
     expect(shared).toMatchObject({
-      closed: shared.opened,
+      opened: 1,
+      closed: 1,
       left: 0,
       later: { open: 0 },
     });

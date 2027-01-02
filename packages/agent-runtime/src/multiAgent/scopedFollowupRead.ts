@@ -3,7 +3,7 @@ import { modelRequestWithoutScoutInventory } from './modelToolOffers';
 import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import { fitsRoutedAnalysisContext } from './analysisContextBudget';
 import { executionLimit } from './executionLimits';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidence } from './evidenceModelCall';
 import { consumeNativeToolCall } from './nativeTools';
 import { canonicalJson, parseJsonOutput, utf8ByteLength } from './protocol';
 import { completeState, stop, type RuntimeContext } from './runtimeContext';
@@ -84,7 +84,7 @@ export async function planScopedFollowupRead<TResult>(
   }
   stagedRuns.add(context);
   const attempted = { ...state, modelCalls: state.modelCalls + 1 };
-  const outcome = await callModelWithEvidenceFreshness(context, request);
+  const outcome = await callModelWithEvidence(context, request);
   if (!outcome) return { ...completeState(), modelCalls: attempted.modelCalls };
   if (outcome.status !== 'response')
     return {

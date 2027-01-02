@@ -7,7 +7,11 @@ import type { EvidenceChunk } from '@orot/rag';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
 import type { ProviderSelectionStore } from '../../../providers/selection/types';
 import type { LocalHealthEvidenceInventory } from '../../../healthEvidence/localEvidenceRepository';
-import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
+import type {
+  ExecutionConsentPort,
+  MultiAgentWorkflowOptions,
+} from '@orot/agent-runtime';
+import { markSettingsOnlyExecutionConsent } from '../../../agent/execution/settingsOnlyExecutionConsent';
 import type { AiFeatureLocalData } from '../localData';
 
 export const apple = createAppleSelectionOption('available', 4096);
@@ -199,4 +203,13 @@ export function localData(records: readonly PersistedMemoryRecord[]): {
       openConversationArtifactStorage: async () => conversationStorage as never,
     },
   };
+}
+
+/** The app takes the consent only from Settings and never asks during a run. */
+export function settingsOnlyConsent(
+  authorize: ExecutionConsentPort['authorize'] = async () => 'authorized',
+): ExecutionConsentPort {
+  const port = { authorize };
+  markSettingsOnlyExecutionConsent(port);
+  return port;
 }

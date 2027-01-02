@@ -1,8 +1,4 @@
 import {
-  conversationRequestCompleteSql,
-  conversationCompletionInsertSql,
-} from './scopedCanonicalWriterStatements';
-import {
   decodeConversationRecoveryReason,
   type ConversationRecoveryReason,
 } from '../ragConversation/conversationExecutionLease';
@@ -18,6 +14,7 @@ import {
   retainConversationRequestAdmission,
   type ConversationRequestAdmission,
 } from './conversationRequestAdmission';
+import { assertCompletionLink } from './conversationCompletionLink';
 import { insertActiveConversationRequest } from './insertActiveConversationRequest';
 import { fenceConversationRequest } from './conversationRequestFence';
 import { createReturnedQuestionStorage } from './conversationReturnedQuestionStorage';
@@ -78,15 +75,7 @@ export async function commitConversationRequest(
     )
   )
     throw new Error('Conversation request is no longer active.');
-  if (verifyCompleted) {
-    const completion = await tx.execute(
-      'SELECT 1 FROM conversation_completions WHERE request_id = ? AND session_id = ? AND message_id = ?',
-      [value.id, value.sessionId, value.id],
-    );
-    if (!completion.rows.length)
-      throw new Error('Conversation completion ownership changed.');
-    return;
-  }
+  if (verifyCompleted) return assertCompletionLink(tx, value);
   if (row.status === 'interrupted') return;
   if (value.status !== 'complete') {
     await tx.execute(
@@ -95,12 +84,15 @@ export async function commitConversationRequest(
     );
     return;
   }
-  await tx.execute(conversationRequestCompleteSql, [value.id]);
-  await tx.execute(conversationCompletionInsertSql, [
-    value.id,
-    value.sessionId,
-    value.id,
-  ]);
+  await tx.execute(
+    "UPDATE conversation_requests SET status = 'completed' WHERE id = ? AND status = 'active'",
+    [value.id],
+  );
+  await tx.execute(
+    'INSERT OR IGNORE INTO conversation_completions (request_id, session_id, message_id) VALUES (?, ?, ?)',
+    [value.id, value.sessionId, value.id],
+  );
+  await assertCompletionLink(tx, value);
 }
 /** Text-only checkpoint: attachment and transmitted OCR references require a separate input contract.
  * Checkpoints cannot resurrect a hidden, removed, or replaced session lease.

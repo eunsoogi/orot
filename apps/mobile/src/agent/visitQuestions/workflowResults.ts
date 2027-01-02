@@ -1,13 +1,11 @@
 import { stableEvidenceReference } from '../../aiFeatures/integration/stableEvidenceReference';
 import { hasUnsupportedDateOrValue } from './questionFacts';
-import { observeVisitEvidencePhase } from './evidencePhaseDiagnostics';
 import type {
   EvidenceCoverage,
   MultiAgentRunResult,
 } from '@orot/agent-runtime';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import type { VisitQuestionEvidenceAliases } from './evidenceAliases';
-import { validateVisitQuestionPresentation } from './presentation';
 import type {
   VisitQuestionCandidate,
   VisitQuestionEvidenceItem,
@@ -18,7 +16,7 @@ import { t } from '../../i18n';
 
 type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
 
-export type VisitQuestionWorkflowResult =
+type VisitQuestionWorkflowResult =
   | {
       readonly status: 'ready';
       readonly questions: readonly VisitQuestionCandidate[];
@@ -30,7 +28,6 @@ export type VisitQuestionWorkflowResult =
   | {
       readonly status:
         | 'needs_clarification'
-        | 'refresh_required'
         | 'rejected_output'
         | 'unavailable'
         | 'budget_exceeded';
@@ -46,18 +43,17 @@ export type VisitQuestionWorkflowResult =
 const SAFE_FAILURE_MESSAGE_KEYS = {
   needs_clarification:
     'visitQuestions.workflowResults.failure.needsClarification',
-  stale_evidence: 'visitQuestions.workflowResults.failure.staleEvidence',
   invalid_output: 'visitQuestions.workflowResults.failure.invalidOutput',
   budget_exceeded: 'visitQuestions.workflowResults.failure.budgetExceeded',
   unavailable: 'visitQuestions.generation.unavailable',
 } as const;
 
 /** Restores exact citations and maps runtime failures to app-owned localized copy. */
-export async function mapVisitQuestionWorkflowResult(input: {
+export function mapVisitQuestionWorkflowResult(input: {
   readonly result: MultiAgentRunResult<VisitQuestionTaskResult>;
   readonly aliases: VisitQuestionEvidenceAliases;
   readonly prepared: ReadyContext;
-}): Promise<VisitQuestionWorkflowResult> {
+}): VisitQuestionWorkflowResult {
   const { result, aliases, prepared } = input;
   if (result.status === 'cancelled') return { status: 'cancelled' };
   if (result.status === 'consent_required') {
@@ -105,11 +101,9 @@ export async function mapVisitQuestionWorkflowResult(input: {
           ? 'needs_clarification'
           : result.status === 'invalid_output'
             ? 'rejected_output'
-            : result.status === 'stale_evidence'
-              ? 'refresh_required'
-              : result.status === 'budget_exceeded'
-                ? 'budget_exceeded'
-                : 'unavailable',
+            : result.status === 'budget_exceeded'
+              ? 'budget_exceeded'
+              : 'unavailable',
       message,
       ...('providerErrorCode' in result && result.providerErrorCode
         ? { providerErrorCode: result.providerErrorCode }
@@ -125,9 +119,9 @@ export async function mapVisitQuestionWorkflowResult(input: {
     };
   }
 
-  // The saved list shows each question's own sources, and every one of them is
-  // restored and checked again below. The envelope only repeats them, so a
-  // different repeat does not refuse the list, whichever model wrote it.
+  // The saved list shows each question's own sources, restored below. The
+  // envelope only repeats them, so a different repeat does not refuse the list,
+  // whichever model wrote it.
   const generatedContext: VisitQuestionEvidenceItem[] = [];
   for (const reference of result.checkpoint.evidenceReferences) {
     if (reference.sourceKind !== 'generated_artifact') continue;
@@ -158,15 +152,8 @@ export async function mapVisitQuestionWorkflowResult(input: {
       }
       const key = stableEvidenceReference(original);
       if (aliases.isPeriodProjection?.(reference)) {
-        const canonical = await prepared.reloadPersonalEvidence(original);
-        if (!canonical || stableEvidenceReference(canonical) !== key)
-          return {
-            status: 'refresh_required',
-            message: t(SAFE_FAILURE_MESSAGE_KEYS.stale_evidence),
-            memoryStatus: prepared.evidence.memoryStatus,
-          };
         projected = true;
-        citations.set(key, canonical);
+        citations.set(key, prepared.completeEvidence(original));
       } else {
         unchanged.push(original);
         if (!citations.has(key)) citations.set(key, original);
@@ -194,28 +181,9 @@ export async function mapVisitQuestionWorkflowResult(input: {
         : {}),
     });
   }
-  const presentation = await observeVisitEvidencePhase(
-    'evidence_presentation',
-    () =>
-      validateVisitQuestionPresentation(
-        { status: 'suggestions', questions },
-        prepared.revalidateEvidence,
-      ),
-  );
-  if (presentation.status !== 'ready') {
-    if (presentation.status === 'refresh_required') {
-      // Recheck freshness after runtime completion before exposing a reviewable draft.
-      providerDiagnostic('visit', 'workflow', 'stale_evidence');
-    }
-    return {
-      status: presentation.status,
-      message: presentation.message,
-      memoryStatus: prepared.evidence.memoryStatus,
-    };
-  }
   return {
     status: 'ready',
-    questions: presentation.questions,
+    questions,
     appointmentContext: prepared.appointmentContext,
     memoryStatus: prepared.evidence.memoryStatus,
     // The runtime admits this marker only for validated local read failures.

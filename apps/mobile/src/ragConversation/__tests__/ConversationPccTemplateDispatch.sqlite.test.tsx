@@ -100,7 +100,6 @@ test.each(['owned', 'ordinary', 'denied'] as const)(
       visitQuestions: {
         appointment,
         review: createInlineVisitReview('synthetic', [], [], []),
-        validateSource: async () => true,
       },
     }));
     const authorize = jest.fn<

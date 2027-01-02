@@ -103,11 +103,10 @@ test.each(
               if (mode !== 'before decision') return journal;
               return {
                 ...journal,
-                // Hold the actual settlement boundary before any durable decision.
-                async settle() {
+                async complete() {
                   atDecision.open();
                   await finishDecision.wait;
-                  return 'denied' as const;
+                  return false;
                 },
               };
             },

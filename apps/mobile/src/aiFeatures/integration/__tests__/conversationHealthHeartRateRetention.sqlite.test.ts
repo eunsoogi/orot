@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/unlockedDevice';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { formatDateTime } from '../../../i18n';
 import { heartRateTransport } from '../testSupport/heartRateTransport';
 import {
@@ -90,9 +91,9 @@ test.each([
       if (scenario === 'deleted')
         await f.repository.delete('health_observation', record.id);
       if (scenario === 'corrected' || scenario === 'deleted')
-        await expect(
-          restored.revalidateEvidence([reference], signal),
-        ).resolves.toBe(false);
+        await expect(sourcesOpen(restored, [reference], signal)).resolves.toBe(
+          false,
+        );
       const read = jest.fn<ReturnType<typeof fresh>, Parameters<typeof fresh>>(
         async (...args) => {
           if (

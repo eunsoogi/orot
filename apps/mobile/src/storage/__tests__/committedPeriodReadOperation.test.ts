@@ -73,7 +73,7 @@ test('failed commit cannot publish reports even after generation rollback ABA', 
 });
 
 test.each(['cancel', 'query-error', 'generation'] as const)(
-  'preserves same-connection writes and withholds failed report: %s',
+  'preserves same-connection writes and caches no unproven report: %s',
   async mode => {
     const f = await fixture();
     const controller = new AbortController();
@@ -94,7 +94,9 @@ test.each(['cancel', 'query-error', 'generation'] as const)(
             'UPDATE health_context_generation SET mutations=mutations+1',
           );
       });
-      await expect(f.validate(scope)).rejects.toThrow();
+      // Records may change during the read. Only its cached report is dropped.
+      if (mode === 'generation') await f.validate(scope);
+      else await expect(f.validate(scope)).rejects.toThrow();
       expect(
         (await f.database.execute('SELECT * FROM synthetic_user_writes')).rows,
       ).toEqual([{ value: 1 }]);
@@ -110,7 +112,7 @@ test.each(['cancel', 'query-error', 'generation'] as const)(
   },
 );
 
-test('post-commit mutation rejects publication and disposed pending work cannot seed cache', async () => {
+test('a report outdated after commit and disposed pending work cannot seed cache', async () => {
   const f = await fixture();
   const scope = committedPeriodReadOperation(f.database);
   try {
@@ -125,7 +127,7 @@ test('post-commit mutation rejects publication and disposed pending work cannot 
         );
       }
     };
-    await expect(f.validate(scope)).rejects.toThrow('before read publication');
+    await f.validate(scope);
     const previous = f.count();
     await f.validate(scope);
     expect(f.count()).toBe(previous + 2);

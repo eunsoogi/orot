@@ -37,7 +37,7 @@ test.each([
   'mutated-symptom-native',
   'verbatim-symptom-narrow',
 ] as const)(
-  'the local Daily handoff reproves the exact owner after availability (%s)',
+  'the local Daily handoff keeps the exact owner after availability (%s)',
   async mode => {
     const connection = openSqliteTestDatabase(':memory:');
     try {
@@ -159,18 +159,13 @@ test.each([
       const completed =
         mode === 'accepted' ||
         mode === 'accepted-native' ||
-        (!!symptom && !replacesSymptom);
-      const calls =
-        mode === 'accepted' ||
-        mode === 'accepted-native' ||
-        (!!symptom && !replacesSymptom)
-          ? 2
-          : mode === 'context-limit' ||
-              mode === 'refused-native' ||
-              mode === 'mutated-native' ||
-              replacesSymptom
-            ? 1
-            : 0;
+        mode === 'mutated-native' ||
+        !!symptom;
+      const calls = completed
+        ? 2
+        : mode === 'context-limit' || mode === 'refused-native'
+          ? 1
+          : 0;
       expect(result).toMatchObject(
         completed
           ? { status: 'completed' }
@@ -181,26 +176,20 @@ test.each([
                   ? 'budget_exceeded'
                   : mode === 'cancelled'
                     ? 'cancelled'
-                    : mode === 'mutated-native' || replacesSymptom
-                      ? 'source_revision_changed'
-                      : mode === 'refused-native'
-                        ? 'provider_refused'
-                        : 'provider_unavailable',
+                    : mode === 'refused-native'
+                      ? 'provider_refused'
+                      : 'provider_unavailable',
             },
       );
       expect(generate).toHaveBeenCalledTimes(calls);
       expect(read.mock.invocationCallOrder[0]).toBeLessThan(
         available.mock.invocationCallOrder[0]!,
       );
-      if (mode === 'mutated-native' || replacesSymptom)
-        expect(read.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
-          generate.mock.invocationCallOrder[0]!,
-        );
       expect(save).toHaveBeenCalledTimes(completed ? 1 : 0);
       expect(authorize).not.toHaveBeenCalled();
       // Every native send is the private stream with the same Daily owner.
       expect(stream).toHaveBeenCalledTimes(generate.mock.calls.length);
-      for (const [index, [wire, , capacity]] of generate.mock.calls.entries()) {
+      for (const [wire, , capacity] of generate.mock.calls) {
         expectDailySdkDefault(wire, capacity);
         expect(takeDailyAppleRequest(wire)).toEqual({
           dailyOwner: runId,
@@ -208,13 +197,6 @@ test.each([
         });
         expect(takeDailyAppleRequest(wire)).toBeNull();
         expect(JSON.stringify(wire)).not.toContain(runId);
-        const ready = available.mock.invocationCallOrder[index]!;
-        const dispatched = generate.mock.invocationCallOrder[index]!;
-        expect(
-          read.mock.invocationCallOrder.some(
-            proof => ready < proof && proof < dispatched,
-          ),
-        ).toBe(true);
       }
       expect(route.stream).toHaveBeenCalledTimes(available.mock.calls.length);
       expect(route.graph).toHaveBeenCalledTimes(1);
@@ -225,7 +207,7 @@ test.each([
       expect(route.steps.get('invokeRevision')).toHaveBeenCalledTimes(
         completed ? 1 : 0,
       );
-      if (symptom && completed) {
+      if (symptom && !replacesSymptom) {
         const saved = await service(request);
         expect(saved).toMatchObject({
           status: 'reused',

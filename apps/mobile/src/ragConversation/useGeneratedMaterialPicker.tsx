@@ -117,26 +117,28 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
     documents.add(document);
   }
   /** A result that changed since it was chosen is never sent. A lock or a failed
-   * read during the check refuses this Send only. */
-  const recheck = async (document: ComposerDocument<'material'>) => {
-    const same = await document.choice.recheck().catch(() => false);
+   * read refuses this Send only. The running question keeps this one read. */
+  const readNow = async (document: ComposerDocument<'material'>) => {
+    const saved = await document.choice.read().catch(() => undefined);
     if (document.choice.retired()) documents.retire(document);
-    return same;
+    return saved;
   };
   const dispatch = (
     document: ComposerDocument<'material'>,
     onSend: ConversationScreenProps['onSend'],
   ) => {
-    const { choice } = document;
-    const { holdRevision, read, identity } = choice;
+    const { identity } = document.choice;
+    let saved: Awaited<ReturnType<typeof readNow>>;
     return held.send(document, onSend, {
-      ready: () => recheck(document),
+      async ready() {
+        saved = await readNow(document);
+        return saved !== undefined;
+      },
       observe: (signal, isCurrent) => ({
         selectedMaterial: {
           signal,
           isCurrent,
-          holdRevision,
-          read,
+          read: async () => saved,
           identity,
         },
       }),
@@ -152,12 +154,11 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
     intercept(onSend: ConversationScreenProps['onSend']) {
       if (!document) return !!page;
       if (documents.running(document)) return true;
-      const { choice, retired } = document;
+      const { retired } = document;
       // Report a blocked selection only on Send; the draft stays thumbnail-only.
-      if (retired || !choice.read) {
+      if (retired) {
         if (!store.directPhotoDrafts.paused())
           Alert.alert(t('ragConversation.material.blocked'));
-        if (!retired) recheck(document).catch(() => {});
       } else if (!current()) held.refuse();
       else dispatch(document, onSend).catch(() => {});
       return true;

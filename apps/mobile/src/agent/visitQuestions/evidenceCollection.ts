@@ -7,7 +7,11 @@ import {
   mapRagHitToVisitQuestionEvidence,
   visitQuestionCitationKey,
 } from './evidence';
-import type { VisitQuestionEvidenceMetadata } from './evidence';
+import type {
+  VisitQuestionEvidence,
+  VisitQuestionEvidenceMetadata,
+} from './evidence';
+import { VisitEvidenceMissingError } from './evidenceSourceSnapshots';
 import type { VisitQuestionEvidenceBatch } from './taskContract';
 
 export interface VisitQuestionEvidenceCollection {
@@ -53,13 +57,28 @@ export function hasConflictingHealthObservations(
   return false;
 }
 
+/** Reads the ranked rows. A row that was deleted after the ranking is not read. */
+async function readRankedEvidence(
+  repository: Pick<RecordRepository, 'get'>,
+  hits: readonly HybridEvidenceSearchHit[],
+): Promise<VisitQuestionEvidence[]> {
+  const read = await Promise.all(
+    hits.map(hit =>
+      mapRagHitToVisitQuestionEvidence(repository, hit).catch(error => {
+        if (error instanceof VisitEvidenceMissingError) return undefined;
+        throw error;
+      }),
+    ),
+  );
+  return read.filter(value => value !== undefined);
+}
+
 /** Keeps RAG, transcript, and reviewed Rememori hits inside one bounded evidence budget. */
 export async function createVisitQuestionEvidenceCollection(input: {
   readonly repository: Pick<RecordRepository, 'get'>;
   readonly recordHits: readonly HybridEvidenceSearchHit[];
   readonly transcriptHits: readonly HybridEvidenceSearchHit[];
   readonly memoryHits?: readonly LocalMemoryHit[];
-  readonly memorySearchQuery?: string;
   readonly memoryUnavailable?: boolean;
   readonly recordResultLimit: number;
   readonly transcriptResultLimit: number;
@@ -83,15 +102,13 @@ export async function createVisitQuestionEvidenceCollection(input: {
     throw new Error('Visit-question evidence needs a positive item limit.');
   }
 
-  const mappedRecords = await Promise.all(
-    input.recordHits.map(hit =>
-      mapRagHitToVisitQuestionEvidence(input.repository, hit),
-    ),
+  const mappedRecords = await readRankedEvidence(
+    input.repository,
+    input.recordHits,
   );
-  const mappedTranscripts = await Promise.all(
-    input.transcriptHits.map(hit =>
-      mapRagHitToVisitQuestionEvidence(input.repository, hit),
-    ),
+  const mappedTranscripts = await readRankedEvidence(
+    input.repository,
+    input.transcriptHits,
   );
   const mappedMemories = (input.memoryHits ?? [])
     .map(mapMemoryHitToVisitQuestionEvidence)
@@ -117,9 +134,7 @@ export async function createVisitQuestionEvidenceCollection(input: {
   const metadataByCitation = new Map(
     selected.map(value => [
       visitQuestionCitationKey(value.item),
-      value.item.sourceKind === 'reviewed_memory' && input.memorySearchQuery
-        ? { ...value.metadata, memorySearchQuery: input.memorySearchQuery }
-        : value.metadata,
+      value.metadata,
     ]),
   );
   const recordItems = items.filter(

@@ -47,30 +47,6 @@ test('first receipt observations survive save retry without replacing opening or
   });
 });
 
-test('source revocation strips a failed save and rejects late receipt recapture', async () => {
-  const { append, turn } = fixture();
-  append.mockRejectedValueOnce(new Error('synthetic write failure'));
-  turn.retainDelivery(delivery);
-  await expect(
-    turn.save(candidate, new AbortController().signal),
-  ).rejects.toThrow();
-  turn.discardOpening();
-  turn.retainDelivery(delivery);
-  await turn.retry();
-  expect(append.mock.calls[1]![0]).toMatchObject(candidate);
-  expect(append.mock.calls[1]![0].delivery).toBeUndefined();
-});
-
-test('revocation before deferred materialization cannot revive receipts', async () => {
-  const { append, turn } = fixture();
-  turn.retainDelivery(delivery);
-  turn.defer(async () => candidate);
-  turn.discardOpening();
-  turn.retainDelivery(delivery);
-  await turn.retry();
-  expect(append.mock.calls[0]![0]).not.toHaveProperty('delivery');
-});
-
 test('untrusted malformed optional delivery is omitted without losing the final artifact', () => {
   for (const invalid of [
     null,

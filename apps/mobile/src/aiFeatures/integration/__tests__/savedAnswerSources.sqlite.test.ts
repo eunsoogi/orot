@@ -1,6 +1,7 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/deviceKeychain';
 import '../../../../test-support/mocks/viewAnswerDatabase';
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { storeCalendarAccess } from '../../../storage/calendarAccessRecord';
 import {
   newestTurn,
@@ -71,9 +72,7 @@ test.each(
       }
       expect(JSON.stringify(app.shown())).toBe(shown);
       // Showing it to the person does not let a model use it.
-      expect(await app.registry.revalidateEvidence([reference], signal)).toBe(
-        false,
-      );
+      expect(await sourcesOpen(app.registry, [reference], signal)).toBe(false);
       app.store.dispose();
     } finally {
       await conversation.close();

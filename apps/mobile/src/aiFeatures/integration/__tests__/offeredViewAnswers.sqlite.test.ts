@@ -1,8 +1,6 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/deviceKeychain';
 import '../../../../test-support/mocks/viewAnswerDatabase';
-import type { EvidenceReference } from '@orot/agent-runtime';
-import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
 import { fileTurnModels } from '../testSupport/selectedFileTurnModels';
 import { offeredViews, viewAnswer } from '../testSupport/viewAnswerReplies';
 import { viewConversation } from '../testSupport/viewAnswerFixture';
@@ -15,7 +13,6 @@ import {
 jest.setTimeout(60_000);
 afterEach(() => jest.restoreAllMocks());
 
-const signal = new AbortController().signal;
 const personal = 'local-personal-records';
 const cases = fileTurnModels.flatMap(kind =>
   Object.keys(overviewViews).map(view => [view, kind] as const),
@@ -97,40 +94,3 @@ test.each(fileTurnModels)(
   },
   60_000,
 );
-
-test('the deletion check refuses a source kind without a case and a receipt that does not match', async () => {
-  const conversation = await viewConversation('on-device');
-  try {
-    const app = await conversation.launch();
-    const accepts = async (reference: EvidenceReference) => {
-      const ownCheck = jest.fn(async () => true);
-      const accepted = await revalidateWithLocalDeletionGuard(
-        [reference],
-        signal,
-        ownCheck,
-        value => value,
-      );
-      expect(ownCheck).toHaveBeenCalledTimes(accepted ? 1 : 0);
-      return accepted;
-    };
-    for (const view of Object.keys(overviewViews)) {
-      await app.askView({ tool: personal, view });
-      const [cited] = app.shown().at(-1)!.citations!;
-      const source = app.registry.resolve(cited!)!;
-      const locator = source.locator as Record<string, string>;
-      expect(await accepts(source)).toBe(true);
-      expect(
-        await accepts({
-          ...source,
-          locator: { ...locator, kind: 'overview_without_a_case' },
-        }),
-      ).toBe(false);
-      expect(await accepts({ ...source, evidenceId: 'another-record' })).toBe(
-        false,
-      );
-    }
-    app.store.dispose();
-  } finally {
-    await conversation.close();
-  }
-}, 60_000);

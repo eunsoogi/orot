@@ -42,8 +42,7 @@ async function revision(snapshot: CalendarRangeSnapshot) {
   return digest;
 }
 
-/** An initial native sample is not a publication guard. The owning operation
- * must still fully revalidate it and hold its listener through settlement.
+/** The calendar as the report reads it at its start.
  * Lost access is `withdrawn`, not a changed range: access governs only
  * reading the Calendar again, so it never proves the saved range changed. */
 export async function openReportCalendarCandidate(
@@ -140,29 +139,6 @@ export async function openReportCalendarGuard(
   return { status };
 }
 
-/** Keep a native change listener alive across the caller's asynchronous storage operation. */
-export async function acquireReportCalendarGuard(
-  context: Pick<DailyReportContext, 'systemCalendar'>,
-  read: ReportCalendarReader = readReportCalendar,
-  signal?: AbortSignal,
-) {
-  const opened = await openReportCalendarGuard(context, read, signal);
-  return opened.status === 'ready' ? opened.guard : null;
-}
-
-/** Reopening derived prose requires a fresh native read; unavailable access is never "unchanged". */
-export async function reportCalendarIsCurrent(
-  context: Pick<DailyReportContext, 'systemCalendar'>,
-  read: ReportCalendarReader = readReportCalendar,
-): Promise<boolean> {
-  const guard = await acquireReportCalendarGuard(context, read);
-  try {
-    return guard?.isCurrent() ?? false;
-  } finally {
-    guard?.dispose();
-  }
-}
-
 /** Find potentially relevant title labels locally without asserting personal purpose. A plan is never evidence of attendance. */
 export async function prepareReportCalendar(
   calendar: DailyReportCalendarWindow,
@@ -176,8 +152,7 @@ export async function prepareReportCalendar(
   );
   try {
     const digest = await revision(snapshot);
-    if (signal?.aborted || !snapshot.isCurrent())
-      throw new Error('Calendar changed during projection.');
+    if (signal?.aborted) throw new Error('Calendar read was cancelled.');
     const binding: DailyReportSystemCalendar = {
       ...calendar.interval,
       revision: digest,
@@ -227,11 +202,8 @@ export async function prepareReportCalendar(
       binding,
       source,
       facts,
-      snapshot,
-      revisionKey: stableJson(binding),
     };
-  } catch (error) {
+  } finally {
     snapshot.dispose();
-    throw error;
   }
 }

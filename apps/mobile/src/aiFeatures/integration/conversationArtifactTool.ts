@@ -78,7 +78,6 @@ export function createConversationArtifactTool(
         ...(options.referenceOnly ? {} : { forModel: true }),
       });
       const items: EvidenceItem[] = [];
-      const parents: { id: string; revision: string }[] = [];
       const registrations: Array<() => void> = [];
       let omitted = page.unavailableCount;
       let lastCursor: string | undefined;
@@ -110,15 +109,6 @@ export function createConversationArtifactTool(
             );
         for (const id of await data.findIdentifiers(body, request.signal))
           registry.registerSensitiveIdentifier(id);
-        const latest = await read(metadata.id, request.signal);
-        if (
-          !latest ||
-          latest.metadata.revision !== metadata.revision ||
-          latest.sourceStatus !== sourceStatus
-        ) {
-          omitted++;
-          continue;
-        }
         const readSource = pagedArtifactSourceReader(
           signal => discovery.read(metadata.id, signal),
           metadata,
@@ -154,7 +144,6 @@ export function createConversationArtifactTool(
             throw new Error('Artifact metadata exceeds the requested size.');
         }
         items.push(item);
-        parents.push({ id: metadata.id, revision: metadata.revision });
         lastCursor = page.itemCursors[index];
         if (full)
           registrations.push(() => {
@@ -175,16 +164,6 @@ export function createConversationArtifactTool(
       }
       if (request.signal.aborted)
         throw new Error('Conversation search was cancelled.');
-      if (
-        items.length &&
-        !(await registry.revalidateEvidence(items, request.signal))
-      )
-        throw new Error('A saved conversation changed during search.');
-      if (
-        items.length &&
-        !(await discovery.revalidatePage(parents, request.signal))
-      )
-        throw new Error('A saved conversation changed during search.');
       for (const register of registrations) register();
       const nextCursor = resumeCursor ?? page.nextCursor;
       const nextToken = nextCursor

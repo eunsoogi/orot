@@ -9,10 +9,10 @@ import {
  * write has settled. A read that nothing overlapped is final. */
 export async function readBetweenWrites<T>(
   database: SqlDatabase,
-  signal: AbortSignal,
   read: () => Promise<T | undefined>,
+  signal?: AbortSignal,
 ): Promise<T | undefined> {
-  while (!signal.aborted) {
+  while (!signal?.aborted) {
     const before = independentReadMutation(database);
     const result = await read();
     if (

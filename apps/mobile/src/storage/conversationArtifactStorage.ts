@@ -9,7 +9,6 @@ import { createConversationArtifactAppend } from './conversationArtifactAppend';
 import { readConversationGeneration as generation } from './conversationGeneration';
 import { createConversationWarmLeaseReader } from './conversationWarmLease';
 import { createSavedGeneratedReportReferences } from './savedGeneratedReportReferences';
-import { registerConversationStrictReaders } from './conversationStrictReadOwner';
 import { createPlainConversationContextReader } from './plainConversationContext';
 import { createConversationStoredPhotoLinks } from './conversationStoredPhotoLinks';
 import { createDirectPhotoReplyWriter } from './conversationDirectPhotoReplies';
@@ -229,6 +228,5 @@ export function createConversationArtifactStorage(
       );
     },
   };
-  registerConversationStrictReaders(storage);
   return storage;
 }

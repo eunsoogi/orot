@@ -17,12 +17,10 @@ jest.mock('../../../ragConversation/conversationExecutionNative', () =>
 
 it.each([
   'approved',
-  'changed-after-read',
   'clinical',
   'unsupported',
   'recipient',
   'locked',
-  'revision',
   'revoked',
   'denied',
   'retired',
@@ -33,7 +31,6 @@ it.each([
     mockProtection.mockResolvedValue(true);
     const fake = publicEvidenceFixture();
     let live = true,
-      revision = true,
       approved = true,
       recipient = fake.selected.recipient;
     const generated = jest.fn<
@@ -66,21 +63,17 @@ it.each([
         ],
       }),
     );
-    const read = jest.fn(async () => {
-      if (mode === 'changed-after-read') revision = false;
-      return {
-        type: 'symptom_summary' as const,
-        sourceId: 'secret-id',
-        revision: 'private-revision',
-        content: 'Synthetic approved projection',
-      };
-    });
+    const read = jest.fn(async () => ({
+      type: 'symptom_summary' as const,
+      sourceId: 'secret-id',
+      revision: 'private-revision',
+      content: 'Synthetic approved projection',
+    }));
     // What changes while the stored consent is checked, just before the send.
-    if (['recipient', 'locked', 'revision', 'retired'].includes(mode))
+    if (['recipient', 'locked', 'retired'].includes(mode))
       fake.authorize.mockImplementation(async () => {
         if (mode === 'recipient') recipient = 'changed';
         if (mode === 'locked') mockProtection.mockResolvedValue(false);
-        if (mode === 'revision') revision = false;
         if (mode === 'retired') live = false;
         return 'authorized';
       });
@@ -180,22 +173,13 @@ it.each([
           revision: 'private-revision',
         }),
         read,
-        holdRevision: async () =>
-          revision ? { current: () => revision, dispose: () => {} } : undefined,
       },
     });
-    if (mode === 'changed-after-read') {
-      expect(generated).toHaveBeenCalledTimes(1);
-      expect(JSON.stringify(generated.mock.calls)).not.toContain(
-        'Synthetic approved projection',
-      );
-      return;
-    }
     if (mode === 'clinical') {
       expect(result.status).toBe('insufficient');
       return;
     }
-    if (mode !== 'approved') {
+    if (mode !== 'approved' && mode !== 'parent-changed') {
       expect(generated).not.toHaveBeenCalled();
       expect(read).not.toHaveBeenCalled();
       return;

@@ -12,12 +12,7 @@ import type {
 } from './contracts';
 
 export type FailureStatus =
-  | 'needs_clarification'
-  | 'unavailable'
-  | 'invalid_output'
-  | 'budget_exceeded'
-  | 'consent_required'
-  | 'stale_evidence';
+  'needs_clarification' | 'unavailable' | 'invalid_output' | 'budget_exceeded' | 'consent_required';
 
 export type PrivateOutcome<TResult> =
   | { readonly status: 'result'; readonly value: TResult; readonly citations: EvidenceReference[] }
@@ -60,6 +55,8 @@ export interface RuntimeContext<TResult> {
   readonly beforeTaskStream?: MultiAgentInvocation['beforeTaskStream'];
   readonly beforeTaskInputChange?: MultiAgentInvocation['beforeTaskInputChange'];
   currentEvidence: EvidenceBatch;
+  /** The app's reason why nothing more of this run may be sent. The run ends with it. */
+  withheld?: { readonly error: unknown };
   /** Keeps the active source category so stop/cancel can close an in-flight search safely. */
   activeEvidenceSearchSourceKind?: Extract<
     MultiAgentProgressEvent,
@@ -181,7 +178,7 @@ export type AcceptedSearchObserver = (
   >,
 ) => void;
 
-/** Called only after the combined search result passes the current evidence fence. */
+/** Called only after the combined search result is accepted. */
 export function reportAcceptedSearch<TResult>(
   context: RuntimeContext<TResult>,
   batch?: EvidenceBatch,

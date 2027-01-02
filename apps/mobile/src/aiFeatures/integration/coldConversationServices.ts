@@ -10,7 +10,10 @@ import type { ConversationToolEvent } from '@orot/agent-runtime';
 import type { ConversationContinuationIdentity } from '../../storage/conversationWorkflowContinuationIdentity';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
-import { conversationSourcesChanged } from '../../storage/continuationSourcesChanged';
+import {
+  readRecordDeleted,
+  ReadRecordDeletedError,
+} from '../../storage/conversationWaitingReads';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import {
   createColdConversationSourceResolvers,
@@ -67,6 +70,16 @@ export function createColdConversationServices(
       return false;
     }
   }
+  /** A read of a conversation that was hidden since is left out. The answer goes on. */
+  const usableTurns = async ({
+    sessionId,
+    sessionVersion,
+  }: Pick<ColdConversationSourceOwner, 'sessionId' | 'sessionVersion'>) =>
+    (
+      await createConversationArtifactStorage(
+        await openDatabase(),
+      ).readToolTurnsSnapshot(sessionId, sessionVersion)
+    ).items;
   async function entry(
     event: ConversationToolEvent,
     sessionId: string,
@@ -105,9 +118,7 @@ export function createColdConversationServices(
         },
         origin: await savedOrigin(saved),
         events: coldConversationToolEvents(
-          await createConversationArtifactStorage(
-            await openDatabase(),
-          ).readToolTurns(identity.sessionId, identity.sessionVersion),
+          await usableTurns(identity),
           { ...identity, operationRunId: saved.manifest.operationRunId },
           saved.reconstruction.registry as unknown as EvidenceRegistrySnapshot,
           coldSnapshotResearchTarget(
@@ -119,8 +130,15 @@ export function createColdConversationServices(
         ),
       };
     },
-    sourcesChanged: async (identity: ConversationContinuationIdentity) =>
-      conversationSourcesChanged(await openDatabase(), identity.requestId),
+    /** Why an answer that could not be continued failed. */
+    failure: async (
+      identity: ConversationContinuationIdentity,
+      error?: unknown,
+    ) =>
+      error instanceof ReadRecordDeletedError ||
+      (await readRecordDeleted(await openDatabase(), identity.requestId))
+        ? 'read_record_deleted'
+        : 'unavailable',
     async stop(identity: ConversationContinuationIdentity) {
       await createConversationArtifactStorage(
         await openDatabase(),
@@ -158,9 +176,7 @@ export function createColdConversationServices(
               if (readSignal.aborted || !(await current(owner, readSignal)))
                 return false;
               const events = coldConversationToolEvents(
-                await createConversationArtifactStorage(
-                  await openDatabase(),
-                ).readToolTurns(owner.sessionId, owner.sessionVersion),
+                await usableTurns(owner),
                 owner,
                 registry.snapshot(),
                 (source, callId) => {

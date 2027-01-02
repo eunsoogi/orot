@@ -1,4 +1,3 @@
-import type { EvidenceReference } from '@orot/agent-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
@@ -9,23 +8,15 @@ import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 export function reframeConversationSteering(input: {
   database: SqlDatabase;
   keys: readonly string[];
-  live(sql: SqlExecutor, epoch: number): Promise<boolean>;
-  valid(evidence: readonly EvidenceReference[]): Promise<boolean>;
+  live(sql: SqlExecutor): Promise<boolean>;
 }) {
   const { database, keys } = input;
-  const epoch = async (sql: SqlExecutor) =>
-    (
-      await sql.execute(
-        'SELECT value FROM conversation_journal_epoch WHERE id = 1',
-      )
-    ).rows[0]?.value;
   return async (
     operationId: string,
     beforeBase: LanguageModelRequest,
     beforePayload: LanguageModelRequest,
     afterBase: LanguageModelRequest,
     afterPayload: LanguageModelRequest,
-    evidence: readonly EvidenceReference[],
   ) => {
     if (!operationId || operationId.length > 300) return false;
     const suffix = beforePayload.messages.slice(beforeBase.messages.length);
@@ -41,16 +32,9 @@ export function reframeConversationSteering(input: {
       }) !== stableJson(afterPayload)
     )
       return false;
-    const originalEpoch = await epoch(database);
-    if (typeof originalEpoch !== 'number' || !(await input.valid(evidence)))
-      return false;
     let accepted = false;
     await database.transaction(async tx => {
-      if (
-        (await epoch(tx)) !== originalEpoch ||
-        !(await input.live(tx, originalEpoch))
-      )
-        return;
+      if (!(await input.live(tx))) return;
       const journal = await tx.execute(
         'SELECT operation_id FROM conversation_operation_journal WHERE request_id=? AND run_id=? AND operation_id=?',
         [...keys, operationId],

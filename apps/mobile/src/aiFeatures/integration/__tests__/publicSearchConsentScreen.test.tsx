@@ -67,10 +67,6 @@ test.each(['missing', 'approved', 'wrong-recipient', 'revoked'] as const)(
       const web = createPublicWebEvidence({
         selected: fixture.selected,
         consent: scoped,
-        beforeDispatch: async () => {
-          if (state === 'revoked') live = false;
-          return true;
-        },
       });
       function start() {
         // Leave the screen interactive while its consent decision is pending.
@@ -102,18 +98,14 @@ test.each(['missing', 'approved', 'wrong-recipient', 'revoked'] as const)(
         <Harness />
       </MeasuredFixtureProvider>,
     );
+    if (state === 'revoked') live = false;
     await fireEvent.press(view.getByTestId('search'));
     expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
     expect(view.queryByText(/김테스트|170\/100/)).toBeNull();
     await waitFor(() =>
       expect(onResult).toHaveBeenCalledWith(
         expect.objectContaining({
-          status:
-            state === 'approved'
-              ? 'success'
-              : state === 'revoked'
-                ? 'unavailable'
-                : 'consent_required',
+          status: state === 'approved' ? 'success' : 'consent_required',
         }),
       ),
     );

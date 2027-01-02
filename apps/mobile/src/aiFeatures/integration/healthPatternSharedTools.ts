@@ -37,6 +37,7 @@ export interface HealthPatternTools {
   readonly tools: readonly EvidenceSearchTool[];
   /** The other offered tools, each with the result it declares. */
   readonly declaredResultTools: readonly DeclaredResultTool[];
+  readonly wereDeleted?: AiFeatureLocalData['wereDeleted'];
 }
 
 /** Builds the tool list of one Health Pattern model step. */
@@ -79,6 +80,7 @@ export function createHealthPatternToolSource(
       offer,
       tools: tools.map(datedReads),
       declaredResultTools: unboundToolResults(offer, tools),
+      wereDeleted: data.wereDeleted,
     };
   };
 }

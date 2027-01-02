@@ -57,7 +57,6 @@ test.each([
   'bad_body',
   'unstructured',
   'provider_denied',
-  'retired',
 ] as const)(
   'owned Overview Disease correction retains the stock evidence boundary (%s)',
   async mode => {
@@ -83,7 +82,6 @@ test.each([
         const both = result([sleep, symptom]);
         switch (mode) {
           case 'absent_with_exact_aliases':
-          case 'retired':
             return complete(both);
           case 'valid_outer':
             return complete({ ...both, citations: [sleep, symptom] });
@@ -146,9 +144,6 @@ test.each([
             ...options,
             workflow: {
               ...options.workflow,
-              revalidateEvidence: async (...args) =>
-                !(mode === 'retired' && calls >= 2) &&
-                options.workflow.revalidateEvidence(...args),
             },
           },
           invocation,

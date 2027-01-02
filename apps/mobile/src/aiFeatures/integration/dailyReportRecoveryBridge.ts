@@ -4,20 +4,17 @@ import type { DailyReportCalendarWindow } from '../../healthEvidence/healthConte
 import { readDailyReportRecoveryOwner } from '../../agent/execution/dailyReportRecoveryOwner';
 import { createDailyReportLocalRecovery } from '../../storage/dailyReportLocalRecovery';
 import { createDailyReportRecoveryRequestScope } from './dailyReportRecoveryRequestScope';
-import type { ReportCalendarReader } from './dailyReportSystemCalendar';
 
 /** Called only after final candidate validation and an actual local save error.
  * The calendar and run identity come from the running producer, not pending bytes.
  * Grant lookup failure is not recovery; no provider/authorize/retry occurs here. */
-export function createDailyReportRecoveryBridge(
-  database: SqlDatabase,
-  calendarReader?: ReportCalendarReader,
-) {
+export function createDailyReportRecoveryBridge(database: SqlDatabase) {
   return async (
     candidate: DailyReportSave,
     calendar: DailyReportCalendarWindow,
     runId: string,
     signal: AbortSignal,
+    clearGeneration: number | null,
   ) => {
     const scope = createDailyReportRecoveryRequestScope({
       activeRequest: () => ({
@@ -40,10 +37,11 @@ export function createDailyReportRecoveryBridge(
     try {
       return (
         (
-          await createDailyReportLocalRecovery(database, calendarReader).stage(
+          await createDailyReportLocalRecovery(database).stage(
             candidate,
             owner,
             signal,
+            clearGeneration,
           )
         ).status === 'staged'
       );

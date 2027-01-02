@@ -36,16 +36,13 @@ function heldStage() {
 }
 
 /** Synthetic actual SQL delegates establish ordering without timed sleep or a real model. */
-test('separates initial snapshot, fact projection and pre-dispatch reproof', async () => {
+test('separates the first snapshot from the fact projection, both before the model call', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   const snapshot = heldStage();
   const projection = heldStage();
-  const reproof = heldStage();
-  const postProvider = heldStage();
   let pending: ReturnType<ReturnType<typeof reportService>> | undefined;
   try {
     await prepareReportDatabase(connection.database);
-    let snapshotReads = 0;
     const database: SqlDatabase = {
       async execute(query, parameters) {
         if (query.includes('FROM manual_history_entries WHERE instr('))
@@ -58,10 +55,7 @@ test('separates initial snapshot, fact projection and pre-dispatch reproof', asy
             ...tx,
             async execute(query, parameters) {
               if (isRankedDailyObservationStatement(query)) {
-                snapshotReads += 1;
-                if (snapshotReads === 1) await snapshot.wait();
-                if (snapshotReads === 2) await reproof.wait();
-                if (snapshotReads === 5) await postProvider.wait();
+                await snapshot.wait();
               }
               return tx.execute(query, parameters);
             },
@@ -99,48 +93,15 @@ test('separates initial snapshot, fact projection and pre-dispatch reproof', asy
     expect(generate).not.toHaveBeenCalled();
     projection.release();
 
-    await reproof.entered;
+    await pending;
     expect(providerDiagnostic).toHaveBeenCalledWith(
       'daily_report',
       'daily_report_data_projection',
       'completed',
     );
-    expect(providerDiagnostic).toHaveBeenCalledWith(
-      'daily_report',
-      'daily_report_data_reproof',
-      'started',
-    );
-    expect(generate).not.toHaveBeenCalled();
-    reproof.release();
-    await postProvider.entered;
-    expect(generate).toHaveBeenCalledTimes(1);
-    expect(providerDiagnostic).toHaveBeenCalledWith(
-      'daily_report',
-      'daily_report_data_post_provider',
-      'started',
-    );
-    expect(providerDiagnostic).not.toHaveBeenCalledWith(
-      'daily_report',
-      'daily_report_data_post_provider',
-      'completed',
-    );
-    postProvider.release();
-    await pending;
-    expect(providerDiagnostic).toHaveBeenCalledWith(
-      'daily_report',
-      'daily_report_data_post_provider',
-      'completed',
-    );
-
-    expect(providerDiagnostic).toHaveBeenCalledWith(
-      'daily_report',
-      'daily_report_data_reproof',
-      'completed',
-    );
     expect(generate).toHaveBeenCalledTimes(1);
   } finally {
-    for (const stage of [snapshot, projection, reproof, postProvider])
-      stage.release();
+    for (const stage of [snapshot, projection]) stage.release();
     await pending;
     connection.close();
   }

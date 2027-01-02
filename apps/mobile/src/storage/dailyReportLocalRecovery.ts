@@ -3,19 +3,11 @@ import {
   cancelDailyReportPending,
 } from './dailyReportPendingPublication';
 import { parseDailyRecoveryCandidate as parseCandidate } from './dailyReportRecoveryCandidate';
-import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
-import {
-  acquireReportCalendarGuard,
-  type ReportCalendarReader,
-} from '../aiFeatures/integration/dailyReportSystemCalendar';
-import { readHealthContextGeneration } from '../healthEvidence/healthContext/generation';
 import { createDailyReportStorage } from './dailyReportStorage';
-import {
-  validateDailyReportSave,
-  retainedDailyReportRecords,
-} from './dailyReportLineage';
-import { assertRetainedRecordsCurrent } from './retainedRecordFreshness';
+import { validateDailyReportSave } from './dailyReportLineage';
+import { readClearGeneration } from './conversationGeneration';
 import { setupDailyReportPending } from './dailyReportPendingSchema';
 import type { DailyReportSave } from './dailyReportStorageTypes';
 import {
@@ -26,12 +18,8 @@ export type { DailyReportRecoveryWitness } from './dailyReportRecoveryWitness';
 const unavailable = { status: 'unavailable' as const };
 /** Local recovery retains only validated final output in the caller's encrypted database.
  * Repository transactions serialize writes; raw concurrent writes retain the underlying save contract. */
-export function createDailyReportLocalRecovery(
-  database: SqlDatabase,
-  calendarReader?: ReportCalendarReader,
-) {
-  const storage = createDailyReportStorage(database, calendarReader);
-  const history = createManualHistoryRepository(database);
+export function createDailyReportLocalRecovery(database: SqlDatabase) {
+  const storage = createDailyReportStorage(database);
   async function ensure(candidate?: DailyReportSave) {
     if (candidate) {
       const checked = validateDailyReportSave(candidate)!;
@@ -60,6 +48,7 @@ export function createDailyReportLocalRecovery(
     value: unknown,
     witness: DailyReportRecoveryWitness,
     signal: AbortSignal,
+    clearGeneration?: number | null,
   ) {
     let candidate: DailyReportSave | null = null;
     try {
@@ -70,13 +59,6 @@ export function createDailyReportLocalRecovery(
     if (!candidate || !matches(candidate, witness) || !current(witness, signal))
       return unavailable;
     await ensure(candidate);
-    const checked = validateDailyReportSave(candidate)!;
-    const guard = await acquireReportCalendarGuard(
-      checked.context,
-      calendarReader,
-      signal,
-    );
-    if (!guard) return unavailable;
     let cancellation: Promise<void> | undefined;
     const invalidate = () => {
       cancellation ??= cancelDailyReportPending(database, candidate.runId);
@@ -85,34 +67,13 @@ export function createDailyReportLocalRecovery(
     signal.addEventListener('abort', invalidate, { once: true });
     if (signal.aborted) invalidate();
     try {
-      if (
-        !(await guard.revalidate(signal)) ||
-        !guard.isCurrent() ||
-        !current(witness, signal)
-      )
-        return unavailable;
-      const generation = await readHealthContextGeneration(database);
-      if (
-        generation.mutationGeneration !==
-          checked.context.sourceSnapshot.mutationGeneration ||
-        generation.deletionGeneration !==
-          checked.context.sourceSnapshot.deletionGeneration
-      )
-        return unavailable;
+      if (!current(witness, signal)) return unavailable;
       await database.transaction(async tx => {
-        // Recheck SQL state after queue acquisition. Do not throw on invalid/cancel: no own writes yet.
-        const latest = await readHealthContextGeneration(tx);
-        if (stableJson(latest) !== stableJson(generation)) return;
-        // Validation precedes our writes. Preserve existing non-destructive quarantine audits.
-        try {
-          await assertRetainedRecordsCurrent(
-            tx,
-            retainedDailyReportRecords(candidate.lineage),
-            history,
-          );
-        } catch {
+        if (
+          clearGeneration !== undefined &&
+          (await readClearGeneration(tx)) !== clearGeneration
+        )
           return;
-        }
         const head = (
           await tx.execute(
             'SELECT active_run_id, deleted FROM daily_report_heads WHERE identity_key = ?',
@@ -136,13 +97,8 @@ export function createDailyReportLocalRecovery(
             stableJson(witness.identity),
           ],
         );
-        for (const item of candidate.lineage)
-          await tx.execute(
-            'INSERT OR IGNORE INTO daily_report_pending_sources VALUES (?, ?, ?, ?)',
-            [candidate.runId, item.kind, item.localId, item.revision],
-          );
       });
-      if (!current(witness, signal) || !guard.isCurrent()) {
+      if (!current(witness, signal)) {
         await cancel(candidate.runId);
         return unavailable;
       }
@@ -150,9 +106,9 @@ export function createDailyReportLocalRecovery(
         database,
         candidate,
         witness.identity,
-        () => current(witness, signal) && guard.isCurrent(),
+        () => current(witness, signal),
       );
-      if (!current(witness, signal) || !guard.isCurrent()) {
+      if (!current(witness, signal)) {
         await cancel(candidate.runId);
         return unavailable;
       }
@@ -161,7 +117,6 @@ export function createDailyReportLocalRecovery(
       return unavailable;
     } finally {
       signal.removeEventListener('abort', invalidate);
-      guard.dispose();
       await cancellation;
     }
   }
@@ -169,6 +124,7 @@ export function createDailyReportLocalRecovery(
     value: unknown,
     witness: DailyReportRecoveryWitness,
     signal: AbortSignal,
+    clearGeneration?: number | null,
   ) {
     const child = new AbortController();
     const abort = () => child.abort();
@@ -177,7 +133,12 @@ export function createDailyReportLocalRecovery(
     try {
       stop = witness.subscribeInvalidation(abort);
       if (!current(witness, signal)) abort();
-      return await stageCandidate(value, witness, child.signal);
+      return await stageCandidate(
+        value,
+        witness,
+        child.signal,
+        clearGeneration,
+      );
     } finally {
       stop();
       signal.removeEventListener('abort', abort);
@@ -189,6 +150,7 @@ export function createDailyReportLocalRecovery(
     signal: AbortSignal,
   ) {
     await ensure();
+    const clearGeneration = await readClearGeneration(database);
     const row = (
       await database.execute(
         'SELECT candidate_json, owner_json FROM daily_report_pending JOIN daily_report_pending_publication USING(run_id) WHERE run_id = ?',
@@ -220,21 +182,24 @@ export function createDailyReportLocalRecovery(
     try {
       stop = witness.subscribeInvalidation(abort);
       if (!current(witness, signal)) abort();
-      result = await storage.save(candidate, child.signal);
+      result = await storage.save(candidate, child.signal, clearGeneration);
     } finally {
       stop();
       signal.removeEventListener('abort', abort);
       if (child.signal.aborted || !current(witness, signal))
         await cancel(runId);
     }
-    // Operational save failures retain the only candidate; an explicit retry still revalidates it.
+    // Operational save failures retain the only candidate for an explicit retry.
     if (
       result.status === 'error' &&
       !child.signal.aborted &&
       current(witness, signal)
     ) {
-      // Recheck SQL, head, calendar and live owner before advertising another local attempt.
-      if ((await stage(candidate, witness, signal)).status === 'staged')
+      // Recheck the head and the live owner before advertising another local attempt.
+      if (
+        (await stage(candidate, witness, signal, clearGeneration)).status ===
+        'staged'
+      )
         return { status: 'retryable' as const };
     }
     await cancel(runId);

@@ -56,37 +56,32 @@ async function withPorts(
 }
 
 const outcomes = [
-  ['is unchanged', async () => undefined, undefined],
-  ['changed', change, 'evidence_changed'],
-  ['was deleted', remove, 'source_deleted'],
+  ['is unchanged', async () => undefined],
+  ['changed', change],
+  ['was deleted', remove],
 ] as const;
 
-describe.each(outcomes)('a cited record that %s', (_state, act, refused) => {
-  const expected = refused
-    ? { refused }
-    : { metadata: { recordKind: 'health_observation' } };
-
-  test('is judged by the version that an earlier AI answer names', () =>
+describe.each(outcomes)('a cited record that %s', (state, act) => {
+  test('stays the source that an earlier AI answer names', () =>
     withPorts(async (f, ports) => {
       const item = await answerCites(f);
       await act(f);
-      expect(await loadCitedSource(ports, item)).toMatchObject(expected);
+      const loaded = await loadCitedSource(ports, item);
+      expect(loaded.item.evidenceId).toBe(id);
+      if (state !== 'is unchanged') expect(loaded.item).toEqual(item);
     }));
 
-  test('is judged by the version that a visit read names', () =>
+  test('stays the source that a visit read names', () =>
     withPorts(async (f, ports) => {
-      const current = await loadCitedSource(ports, await answerCites(f));
-      if ('refused' in current) throw new Error(current.refused);
-      expect(current.item.evidenceRevision).toBe(
+      const { item } = await loadCitedSource(ports, await answerCites(f));
+      expect(item.evidenceRevision).toBe(
         localEvidenceFingerprint(await row(f)),
       );
       await act(f);
-      expect(await loadCitedSource(ports, current.item)).toMatchObject(
-        expected,
-      );
+      expect((await loadCitedSource(ports, item)).item).toEqual(item);
     }));
 
-  test('decides for the overview that was made from it', () =>
+  test('stays a member of the overview that was made from it', () =>
     withPorts(async (f, ports) => {
       const overview = cite('overview', 'version', 'version', {
         kind: 'health_overview',
@@ -94,18 +89,14 @@ describe.each(outcomes)('a cited record that %s', (_state, act, refused) => {
         references: [await answerCites(f)],
       });
       await act(f);
-      const loaded = await loadCitedSource(ports, overview);
-      if (refused) expect(loaded).toEqual({ refused });
-      // The save checks the members, and the question keeps the overview.
-      else
-        expect(loaded).toMatchObject({
-          item: overview,
-          metadata: { members: [{ item: { evidenceId: id } }] },
-        });
+      expect(await loadCitedSource(ports, overview)).toMatchObject({
+        item: overview,
+        metadata: { members: [{ item: { evidenceId: id } }] },
+      });
     }));
 });
 
-test('an entered history entry is current, corrected or deleted', () =>
+test('an entered history entry stays the source after a correction or deletion', () =>
   withPorts(async (f, ports) => {
     const history = createManualHistoryRepository(f.database);
     const input = {
@@ -117,22 +108,18 @@ test('an entered history entry is current, corrected or deleted', () =>
     const item = cite(entry.id, version, version, { kind: 'manual_history' });
     expect(await loadCitedSource(ports, item)).toMatchObject({
       item,
-      metadata: { manualHistory: { id: entry.id, revision: version } },
+      metadata: { sourceRecordIds: [entry.id] },
     });
     const next = await history.correct(entry.id, {
       ...input,
       details: '합성 다른 내용',
     });
-    expect(await loadCitedSource(ports, item)).toEqual({
-      refused: 'evidence_changed',
-    });
+    expect(await loadCitedSource(ports, item)).toMatchObject({ item });
     await history.delete(next.id);
-    expect(await loadCitedSource(ports, item)).toEqual({
-      refused: 'source_deleted',
-    });
+    expect(await loadCitedSource(ports, item)).toMatchObject({ item });
   }));
 
-test('a remembered note is current only in the version that was cited', () =>
+test('a remembered note stays the source in the version that was cited', () =>
   withPorts(async (f, ports) => {
     const memory = await f.memory();
     const evidenceId = await memory.remember({
@@ -151,8 +138,8 @@ test('a remembered note is current only in the version that was cited', () =>
     };
     expect(await loadCitedSource(withMemory, item)).toMatchObject({ item });
     const earlier = { ...item, evidenceRevision: 'earlier version' };
-    expect(await loadCitedSource(withMemory, earlier)).toEqual({
-      refused: 'evidence_changed',
+    expect(await loadCitedSource(withMemory, earlier)).toMatchObject({
+      item: earlier,
     });
     await memory.close();
   }));
@@ -161,7 +148,20 @@ test('a store that cannot be read is a failure, not a changed source', () =>
   withPorts(async (f, ports) => {
     const item = await answerCites(f);
     const note = { ...item, sourceKind: 'reviewed_memory' as const };
-    await expect(loadCitedSource(ports, note)).rejects.toThrow('notes');
+    await expect(
+      loadCitedSource(
+        {
+          ...ports,
+          memory: {
+            getById: async () => {
+              throw new Error('synthetic note failure');
+            },
+            listRecords: noRecords,
+          },
+        },
+        note,
+      ),
+    ).rejects.toThrow('synthetic note failure');
     await expect(
       loadCitedSource(
         {

@@ -14,7 +14,8 @@ export type ConversationRecoveryReason =
   | ConversationCheckpointPauseReason
   | 'user-stopped'
   | 'provider-failed'
-  | 'process-interrupted';
+  | 'process-interrupted'
+  | 'read-record-deleted';
 export function decodeConversationRecoveryReason(
   value: unknown,
 ): ConversationRecoveryReason | undefined {
@@ -30,6 +31,7 @@ export function decodeConversationRecoveryReason(
       'user-stopped',
       'provider-failed',
       'process-interrupted',
+      'read-record-deleted',
     ].includes(value)
     ? (value as ConversationRecoveryReason)
     : undefined;
@@ -244,6 +246,5 @@ export async function beginConversationExecutionLease(
     unsubscribe();
     if (acquired) adapter.end(requestId);
   };
-  // Cleanup also exists for interrupted or denied acquisitions.
   return Object.assign(release, { admitted: acquired && !interrupted });
 }

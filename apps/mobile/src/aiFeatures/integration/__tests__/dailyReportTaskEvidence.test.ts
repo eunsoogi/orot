@@ -16,7 +16,6 @@ test('Daily graph aliases retain exact current and baseline receipts without exp
   };
   const records = [current, prior];
   const snapshot = { revision: 'daily-snapshot-1', records };
-  const reprove = jest.fn(async () => snapshot);
   const result = prepareDailyReportTaskEvidence({
     snapshot,
     facts: [
@@ -33,8 +32,6 @@ test('Daily graph aliases retain exact current and baseline receipts without exp
         sources: [current],
       },
     ],
-    current: () => true,
-    reprove,
   });
   if (!result) throw new Error('Expected a checked Daily evidence set.');
   const [today, history] = result.initialEvidence.items;
@@ -44,22 +41,6 @@ test('Daily graph aliases retain exact current and baseline receipts without exp
   expect(JSON.stringify(result.initialEvidence)).not.toMatch(
     /local-private|revision-1|daily-snapshot-1/,
   );
-  const signal = new AbortController().signal;
-  expect(await result.revalidateEvidence([today!, history!], signal)).toBe(
-    true,
-  );
-  expect(reprove).toHaveBeenCalledTimes(1);
-  reprove.mockResolvedValueOnce({
-    ...snapshot,
-    records: [current, { ...prior, revision: 'replaced-history' }],
-  });
-  expect(await result.revalidateEvidence([history!], signal)).toBe(false);
-  expect(
-    await result.revalidateEvidence(
-      [{ ...today!, evidenceId: 'forged' }],
-      signal,
-    ),
-  ).toBe(false);
 });
 
 test('a deferred projection is selectable only after the graph admits the exact checked alias', async () => {
@@ -83,8 +64,6 @@ test('a deferred projection is selectable only after the graph admits the exact 
         sources: [record],
       },
     ],
-    current: () => true,
-    reprove: async () => snapshot,
   });
   if (!seed) throw new Error('Missing seed');
   const task = { request: 'Synthetic report', evidence: seed.initialEvidence };
@@ -116,7 +95,4 @@ test('a deferred projection is selectable only after the graph admits the exact 
     },
   };
   expect(seed.factsForTask(forged)[0]!.evidenceIds).toEqual([]);
-  expect(
-    await seed.revalidateEvidence([projection], new AbortController().signal),
-  ).toBe(true);
 });

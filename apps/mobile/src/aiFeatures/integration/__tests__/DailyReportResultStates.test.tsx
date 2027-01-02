@@ -135,7 +135,7 @@ test('a failed explicit regeneration keeps the existing saved revision available
   expect(screen.getByText('다시 요약하기')).toBeTruthy();
 });
 
-test('a source revision change after regeneration hides the prior saved report', async () => {
+test('a failed regeneration keeps the prior saved report shown', async () => {
   let lookups = 0;
   const feature = fixture(identity => {
     lookups += 1;
@@ -183,7 +183,7 @@ test('a source revision change after regeneration hides the prior saved report',
     cancel: jest.fn(),
     result: Promise.resolve({
       status: 'failed' as const,
-      code: 'source_revision_changed',
+      code: 'source_unavailable',
     }),
   }));
   await render(
@@ -198,14 +198,12 @@ test('a source revision change after regeneration hides the prior saved report',
   await screen.findByText('이전에 저장된 합성 기록');
   expect(screen.getByText('불러온 원본 기록 1건')).toBeTruthy();
   await fireEvent.press(screen.getByText('다시 요약하기'));
-  // A fresh unavailable lookup uses the existing unavailable-report copy.
-  await waitFor(() => expect(feature.lookup).toHaveBeenCalledTimes(2));
-  expect(feature.lookup.mock.calls[1]?.[2]).toBe('overview-presentation');
-  expect(await screen.findByText(t('dailyReport.staleShort'))).toBeVisible();
-  expect(screen.getByText(t('dailyReport.sourceError'))).toBeVisible();
+  expect(
+    await screen.findByText(t('dailyReport.failure.sourceUnavailable')),
+  ).toBeVisible();
+  expect(feature.lookup).toHaveBeenCalledTimes(1);
   expect(screen.getByText(t('dailyReport.regenerate'))).toBeEnabled();
-  expect(screen.queryByText('이전에 저장된 합성 기록')).toBeNull();
-  expect(screen.queryByText('불러온 원본 기록 1건')).toBeNull();
+  expect(screen.getByText('이전에 저장된 합성 기록')).toBeVisible();
   expect(feature.start).toHaveBeenCalledTimes(1);
 });
 

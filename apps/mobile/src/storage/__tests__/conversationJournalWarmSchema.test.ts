@@ -2,7 +2,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { createConversationOperationJournal } from '../conversationOperationJournal';
 import { conversationWorkflowContinuationFixture } from '../testSupport/conversationWorkflowContinuationFixture';
 
-test('warm claim and completion do not dispatch schema writes while late source tables gain invalidation', async () => {
+test('warm claims and completions dispatch no schema writes, and later record changes keep the answer', async () => {
   const f = await conversationWorkflowContinuationFixture();
   const database = f.connection.database;
   const dispatched: string[] = [];
@@ -31,7 +31,7 @@ test('warm claim and completion do not dispatch schema writes while late source 
         sessionVersion: 0,
         operationRunId: 'run',
       },
-      async () => true,
+      () => true,
     );
     const identity = {
       operationId: 'model:1',
@@ -60,20 +60,14 @@ test('warm claim and completion do not dispatch schema writes while late source 
         result: 'synthetic answer',
       }),
     ).toBe(true);
-    expect(schemaWrites()).toHaveLength(2);
-    expect(
-      schemaWrites().every(query =>
-        query.startsWith(
-          'CREATE TRIGGER IF NOT EXISTS journal_source_research_artifacts_',
-        ),
-      ),
-    ).toBe(true);
+    expect(schemaWrites()).toHaveLength(0);
     await database.execute(
       "DELETE FROM research_artifacts WHERE id = 'synthetic'",
     );
     dispatched.length = 0;
-    expect(await journal.loadOrCreate(identity)).toEqual({
-      status: 'invalidated',
+    expect(await journal.loadOrCreate(identity)).toMatchObject({
+      status: 'completed',
+      result: 'synthetic answer',
     });
     expect(schemaWrites()).toHaveLength(0);
   } finally {

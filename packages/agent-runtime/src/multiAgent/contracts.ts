@@ -17,7 +17,6 @@ import type { BaseCheckpointSaver, BaseStore } from '@langchain/langgraph/web';
 import type {
   AllowedEvidenceScope,
   EvidenceBatch,
-  EvidenceReference,
   EvidenceSourceKind,
   ExecutionConsentPort,
   MultiAgentExecutionIdentity,
@@ -107,7 +106,7 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   /** Explicitly identify non-factual conversation/clarification values. Only uncited, locally
    * valid results may bypass evidence coverage; required source kinds remain mandatory. */
   isEvidenceIndependentResult?(value: JsonValue, input: TaskResponderInput): boolean;
-  /** A task may validate a mixed result despite incomplete coverage; citations still bind and revalidate normally. */
+  /** A task may validate a mixed result despite incomplete coverage; citations still bind normally. */
   acceptsIncompleteEvidence?(value: JsonValue, input: TaskResponderInput): boolean;
   /** Continue a non-native research cycle with incomplete results for task-specific final validation. */
   readonly allowIncompleteEvidenceResearch?: boolean;
@@ -192,11 +191,14 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
     signal: AbortSignal,
   ) => Promise<ReadonlyMap<string, () => boolean>>;
   readonly consent: ExecutionConsentPort;
-  readonly revalidateEvidence: (
-    references: readonly EvidenceReference[],
+  /** Runs after the consent port answered about a request that leaves this device,
+   * and throws when it must not be sent any more. `approved` is that request, or
+   * undefined when a pause ended the question. */
+  readonly confirmAfterConsent?: (
+    evidence: EvidenceBatch,
     signal: AbortSignal,
-    boundary?: 'publication',
-  ) => Promise<boolean>;
+    approved?: import('./evidenceContracts').OutboundProcessingRequest,
+  ) => Promise<void>;
   readonly operationJournal?: import('./workflowOperationJournal').WorkflowOperationJournal;
   readonly journalVerifiedModelDecisions?: boolean; // Store only closed model replay decisions.
   readonly checkpointer?: BaseCheckpointSaver;

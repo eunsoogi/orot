@@ -22,7 +22,7 @@ import {
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
 
-test('native change during SQLite save rolls back the unpublished report', async () => {
+test('a calendar change during the SQLite save keeps the report', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   const database: SqlDatabase = {
@@ -47,23 +47,11 @@ test('native change during SQLite save rolls back the unpublished report', async
       calendarTestObservation,
     );
     const { run } = calendarReportService(database, native);
-    expect(await run(calendarTestRequest())).toEqual({
-      status: 'failed',
-      code: 'source_unconfirmed_after_dispatch',
-    });
-    // Calendar loss before commit rolls the publication back. The separate
-    // post-commit case below still requires the durable invalidation fence.
-    for (const table of [
-      'symptom_summary_runs',
-      'symptom_summary_sources',
-      'daily_report_revisions',
-      'daily_report_heads',
-      'conversation_invalid_summaries',
-    ]) {
-      expect((await database.execute(`SELECT * FROM ${table}`)).rows).toEqual(
-        [],
-      );
-    }
+    expect((await run(calendarTestRequest())).status).toBe('completed');
+    expect(
+      (await database.execute('SELECT identity_key FROM daily_report_heads'))
+        .rows,
+    ).toHaveLength(1);
     expect(native.listeners.size).toBe(0);
   } finally {
     connection.close();
@@ -100,6 +88,7 @@ test('a Stop prevents retired reads; an independent fresh lookup still invalidat
     const generate = jest.spyOn(model, 'generate');
     const result = await generateDailyReportWithCalendar(
       {
+        clearGeneration: null,
         data: createLocalEvidenceData(database),
         storage: {
           ...storage,
@@ -148,7 +137,6 @@ test('a Stop prevents retired reads; an independent fresh lookup still invalidat
       ).rows,
     ).toHaveLength(1);
   } finally {
-    external?.snapshot.dispose();
     connection.close();
   }
 });

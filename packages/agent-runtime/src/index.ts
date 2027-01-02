@@ -49,7 +49,7 @@ export {
 } from './multiAgent/externalReadFailure';
 export { observeUntilAbort } from './multiAgent/operationObservation';
 export { callModel } from './multiAgent/modelCall';
-export { deferEvidenceAdapter } from './multiAgent/modelCallFreshness';
+export { deferEvidenceAdapter } from './multiAgent/evidenceModelCall';
 export {
   withAuditedLocalStagedCompletion,
   type AuditedLocalStagedCompletion,
@@ -158,7 +158,6 @@ export type {
   WorkflowOperationJournal,
   WorkflowOperationIdentity,
   WorkflowOperationRecord,
-  WorkflowOperationSettlement,
   WorkflowSteeringAppliedReceipt,
 } from './multiAgent/workflowOperationJournal';
 export type { PreparedEvidenceSearch } from './multiAgent/evidenceContracts';

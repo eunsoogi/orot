@@ -113,17 +113,27 @@ test.each(retirements)(
         await retire(f, why);
         return [firstJPEG];
       });
-      expect(await f.run()).toBe(false);
+      // Losing a source photo omits it from the independent report.
+      const sourceDeleted = why === 'delete' || why === 'conversation deleted';
+      expect(await f.run()).toBe(sourceDeleted);
       expect(f.read).toHaveBeenCalledTimes(1);
       expect(f.photo.startPhotoResponse).not.toHaveBeenCalled();
-      expect(f.publish).not.toHaveBeenCalled();
+      if (sourceDeleted) {
+        expect(f.publish).toHaveBeenCalledTimes(1);
+        expect(f.publish).toHaveBeenCalledWith(
+          '나머지 자료',
+          expect.objectContaining({ sources: [] }),
+        );
+      } else {
+        expect(f.publish).not.toHaveBeenCalled();
+      }
     } finally {
       f.close();
     }
   },
 );
 test.each(retirements)(
-  '%s after dispatch prevents publication and never retries',
+  '%s while the text model works keeps its answer and never retries',
   async why => {
     const f = await openPhotoAnalysis();
     try {
@@ -133,9 +143,9 @@ test.each(retirements)(
         await retire(f, why);
         return '늦은 결과';
       });
-      expect(await f.run()).toBe(false);
+      expect(await f.run()).toBe(true);
       expect(f.photo.startPhotoResponse).toHaveBeenCalledTimes(1);
-      expect(f.publish).not.toHaveBeenCalled();
+      expect(f.publish).toHaveBeenCalledWith('늦은 결과', expect.any(Object));
     } finally {
       f.close();
     }

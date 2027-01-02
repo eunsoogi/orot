@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import {
   overviewMetricTool,
   selectedStepReader,
@@ -82,14 +83,10 @@ test('the live ordinary registry reads one Steps fact after exact native admissi
       ]);
       expect(JSON.stringify(result)).not.toContain('isolated-sensor');
       expect(JSON.stringify(result)).not.toContain('private-synthetic-steps');
-      expect(await registry.revalidateEvidence(result.items, signal)).toBe(
-        true,
-      );
+      expect(await sourcesOpen(registry, result.items, signal)).toBe(true);
       generation = '00000000-0000-4000-8000-000000000002';
       read.mockClear();
-      expect(await registry.revalidateEvidence(result.items, signal)).toBe(
-        false,
-      );
+      expect(await sourcesOpen(registry, result.items, signal)).toBe(false);
       expect(read).not.toHaveBeenCalled();
       expect((await generationSchema()).rows).toHaveLength(1);
     });

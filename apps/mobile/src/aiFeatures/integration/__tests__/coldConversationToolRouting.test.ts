@@ -67,10 +67,10 @@ async function fixture() {
       ],
     },
   ];
-  const readToolTurns = jest.fn(async () => turns);
+  const readToolTurnsSnapshot = jest.fn(async () => ({ items: turns }));
   jest
     .mocked(createConversationArtifactStorage)
-    .mockReturnValue({ readToolTurns } as unknown as ReturnType<
+    .mockReturnValue({ readToolTurnsSnapshot } as unknown as ReturnType<
       typeof createConversationArtifactStorage
     >);
   const execute = jest.fn(async () => ({
@@ -96,7 +96,15 @@ async function fixture() {
     services.resolveColdConversationToolSource(owner, source, signal, scope),
   ).resolves.toBeUndefined();
   await services.resume(owner, signal, {});
-  return { services, source, read, turns, readToolTurns, execute, signal };
+  return {
+    services,
+    source,
+    read,
+    turns,
+    readToolTurnsSnapshot,
+    execute,
+    signal,
+  };
 }
 beforeEach(() => jest.clearAllMocks());
 
@@ -110,7 +118,7 @@ test('normalizes persisted originals and checks exact request, version, run and 
       scope,
     ),
   ).resolves.toMatchObject(f.source);
-  expect(f.readToolTurns).toHaveBeenCalledWith(
+  expect(f.readToolTurnsSnapshot).toHaveBeenCalledWith(
     owner.sessionId,
     owner.sessionVersion,
   );
@@ -174,7 +182,8 @@ test.each(['delete-call', 'abort', 'session-generation'] as const)(
       scope,
     );
     await started;
-    if (mode === 'delete-call') f.readToolTurns.mockResolvedValue([]);
+    if (mode === 'delete-call')
+      f.readToolTurnsSnapshot.mockResolvedValue({ items: [] });
     if (mode === 'abort') controller.abort();
     if (mode === 'session-generation')
       f.execute.mockResolvedValue({ rows: [] });
@@ -186,7 +195,9 @@ test.each(['delete-call', 'abort', 'session-generation'] as const)(
 test('a strict unavailable parent never becomes an empty valid cold source snapshot', async () => {
   const f = await fixture();
   f.read.mockClear();
-  f.readToolTurns.mockRejectedValue(new Error('Synthetic unavailable parent'));
+  f.readToolTurnsSnapshot.mockRejectedValue(
+    new Error('Synthetic unavailable parent'),
+  );
   await expect(
     f.services.resolveColdConversationToolSource(
       owner,

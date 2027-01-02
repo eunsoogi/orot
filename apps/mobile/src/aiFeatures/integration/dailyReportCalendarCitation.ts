@@ -53,14 +53,11 @@ export function registerReportCalendarCitation(
         reviewState: 'unreviewed',
       },
       content: claims.map(claim => claim.text).join('\n'),
-      validate: async (signal, context) => {
-        const status = await check(
-          signal,
-          context.savedSource ? readSaved : lookup,
-        );
+      validate: async (signal, mode) => {
+        const status = await check(signal, mode ? readSaved : lookup);
         // Propagate saved-source lookup failures so readRegistrySource reports unavailable,
         // while model revalidation stays fail-closed (false).
-        if (status === 'unavailable' && context.savedSource)
+        if (status === 'unavailable' && mode)
           throw new Error('Saved report lookup failed.');
         return status === 'current';
       },

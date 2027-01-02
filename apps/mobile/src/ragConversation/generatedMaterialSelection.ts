@@ -10,6 +10,7 @@ import {
 } from '../storage/savedBookmarkIncarnations';
 import { readBookmarksClosedToQuestions } from '../storage/bookmarksClosedToQuestions';
 import { currentRecordingProtection } from './conversationRecordingPickerPage';
+import { readBetweenWrites } from '../storage/readBetweenWrites';
 import { selectedReferenceRecheck } from './selectedReferenceRecheck';
 import { listSavedPatternAttachments } from '../storage/savedPatternAttachment';
 import { pickSavedPatternAttachment } from './pickSavedPatternAttachment';
@@ -220,25 +221,13 @@ export async function generatedMaterialSelection(
         identity: () => ({ ...selected.parent }),
         /** True once a check found the original changed or gone. */
         retired: () => !check(selected),
-        async recheck() {
-          return Boolean(await fresh());
-        },
-        async holdRevision() {
-          const next = await fresh();
-          if (next)
-            return {
-              current: () => ticket === attempt && next.live(),
-              dispose: () => {},
-            };
-        },
-        async read() {
-          const next = await fresh(true);
-          if (next?.content && next.live())
-            return {
-              ...next.parent,
-              content: next.content,
-            };
-        },
+        read: () =>
+          readBetweenWrites(database, async () => {
+            const next = await fresh(true);
+            return next?.content && next.live()
+              ? { ...next.parent, content: next.content }
+              : undefined;
+          }),
       };
     },
   };

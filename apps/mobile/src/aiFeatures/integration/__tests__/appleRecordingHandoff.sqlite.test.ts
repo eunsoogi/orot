@@ -3,7 +3,8 @@ import type { AppleModelAvailability } from '@orot/provider-apple';
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import { guardSelectedRecordingProvider } from '../selectedRecordingProvider';
 import type { SqlDatabase } from '@orot/storage';
-import { holdPickedRecording } from '../../../ragConversation/testSupport/heldRecordingFixture';
+import { loadRecentSourceMaterial } from '../../../routes/recentSourceReader';
+import { pinRecordingTranscript } from '../../../ragConversation/recordingTranscriptPin';
 import {
   chosen,
   withRecordings,
@@ -42,6 +43,8 @@ it.each([
   ['stream', 'valid', 'on-device'],
   ['stream', 'corrected', 'on-device'],
   ['stream', 'protected-lock', 'on-device'],
+  ['generate', 'removed', 'on-device'],
+  ['stream', 'removed', 'private-cloud-compute'],
   ['generate', 'valid', 'private-cloud-compute'],
   ['stream', 'corrected', 'private-cloud-compute'],
 ] as const)(
@@ -54,19 +57,19 @@ it.each([
           release = resolve;
         });
         mockOwner = database;
-        const picked = await holdPickedRecording(chosen);
+        const row = (await loadRecentSourceMaterial()).find(
+          item => item.id === chosen,
+        )!;
+        const picked = await pinRecordingTranscript(row);
+        if (!picked) throw new Error('The recording cannot be picked.');
         let nativeProtected = true;
-        const nativeGenerate = jest.fn(async () => {
-          expect(picked.held()).toBe(true);
-          return response;
-        });
+        const nativeGenerate = jest.fn(async () => response);
         const nativeStream = jest.fn();
         const apple = new AppleFoundationModelsProvider(
           {
             getAvailability: () => wait,
             generate: nativeGenerate,
             async *stream() {
-              expect(picked.held()).toBe(true);
               nativeStream();
               yield { type: 'completed', response };
             },
@@ -78,8 +81,7 @@ it.each([
         const guarded = guardSelectedRecordingProvider(
           apple,
           protectedSample,
-          () => true,
-          picked.hold,
+          picked.current,
         );
         const iterator =
           mode === 'stream'
@@ -88,20 +90,17 @@ it.each([
         const pending = iterator
           ? iterator.next().then(value => value.value)
           : guarded.generate(request);
-        expect(picked.hold).not.toHaveBeenCalled();
         if (state === 'corrected') await correct();
         if (state === 'protected-lock') nativeProtected = false;
+        if (state === 'removed') picked.retire();
+        const sent = state === 'valid' || state === 'corrected';
         release({ status: 'available' });
-        await expect(pending).resolves.toMatchObject({ ok: state === 'valid' });
+        await expect(pending).resolves.toMatchObject({ ok: sent });
         await iterator?.return?.();
         expect(
           mode === 'generate' ? nativeGenerate : nativeStream,
-        ).toHaveBeenCalledTimes(state === 'valid' ? 1 : 0);
-        expect(picked.held()).toBe(false);
-        expect(picked.hold).toHaveBeenCalledTimes(1);
-        expect(protectedSample).toHaveBeenCalledTimes(
-          state === 'corrected' ? 0 : 1,
-        );
+        ).toHaveBeenCalledTimes(sent ? 1 : 0);
+        expect(protectedSample).toHaveBeenCalledTimes(1);
       },
       false,
       true,

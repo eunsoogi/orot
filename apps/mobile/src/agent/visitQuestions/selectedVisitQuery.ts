@@ -2,7 +2,7 @@ import { checkedUpcomingCalendarAppointment } from './appointmentFreshness';
 import type {
   VisitQuestionEvidenceRepository,
   VisitQuestionQueryPort,
-} from './evidenceRevalidation';
+} from './visitEvidencePorts';
 
 /** Revalidate the selected appointment by ID; never replace it with a different upcoming visit. */
 export function selectedVisitQuery(
@@ -12,7 +12,6 @@ export function selectedVisitQuery(
 ): VisitQuestionQueryPort {
   if (appointmentId === undefined) return query;
   return {
-    searchMemory: (...args) => query.searchMemory(...args),
     async queryNextConfirmedCalendarAppointment(now) {
       const checked = checkedUpcomingCalendarAppointment(
         appointmentId.trim()

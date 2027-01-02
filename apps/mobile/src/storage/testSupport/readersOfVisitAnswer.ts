@@ -6,9 +6,8 @@ import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData'
 import { closedAnswerData } from '../../aiFeatures/integration/testSupport/closedAnswerRoutes';
 import { readCarriedTurn } from '../carriedSummaryTurns';
 import { readClosedToModelUse } from '../closedToModelUse';
-import { assertHistoricalDialogueParentsCurrent } from '../conversationHistoricalDialogue';
 import { savedResultInUse } from '../savedResultInUse';
-import { savedAt, withSavedReports } from './savedReportsOverOneRecord';
+import { withSavedReports } from './savedReportsOverOneRecord';
 import {
   answerId as id,
   bookmarkVisitAnswer,
@@ -110,14 +109,6 @@ export async function usable({ database: db, storage }: Opened) {
         })
       ).items,
     ),
-    'parent of a new answer': await orRefused(async () => {
-      await db.transaction(tx =>
-        assertHistoricalDialogueParentsCurrent(tx, 'selected', [
-          { id, createdAt: savedAt },
-        ]),
-      );
-      return 'accepted';
-    }),
     'source of a new answer': (
       await db.execute(
         `SELECT 1 WHERE ${inUse('generated_conversation', '?')}`,
@@ -135,7 +126,6 @@ export const openTo = (left: readonly string[]) => ({
   'tool read': expect.any(Array),
   'tool search': true,
   'read that continues the conversation': left,
-  'parent of a new answer': 'accepted',
   'source of a new answer': 1,
   'closed to models': false,
 });
@@ -145,7 +135,6 @@ export const closedToAll = {
   'tool read': [],
   'tool search': false,
   'read that continues the conversation': [],
-  'parent of a new answer': 'refused',
   'source of a new answer': 0,
   'closed to models': true,
 };

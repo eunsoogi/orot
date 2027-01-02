@@ -1,5 +1,4 @@
 import { photoCitationArchive } from './directPhotoCitationArchive';
-import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { ConversationHistoryPresentation } from './conversationArchivePresentationRow';
 
@@ -150,8 +149,6 @@ export function createDirectPhotoReplyWriter(
           );
           return;
         }
-        if (archive)
-          await assertConversationArtifactCurrent(tx, database, archive, true);
         // The pinned native COMMIT is synchronous. Checking currentness then
         // leaving COMMIT to the native owner after its awaited callback would admit
         // revocation during that gap. There is no await between this check and publication.

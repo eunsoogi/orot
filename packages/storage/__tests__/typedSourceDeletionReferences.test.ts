@@ -128,16 +128,9 @@ test('exact membership agrees with the original family projection across multipl
     expect((await readTrustedOrderedPeriodIndexes(database)).size).toBe(5);
     expect(await repository.listTypedSourceDeletionReferences(source.id)).toEqual(stock);
     expect(await repository.listSourceDeletionReferences(source.id)).toEqual([...ids].sort());
-    const check = repository.hasSourceDeletionReferences;
-    if (!check) throw new Error('Missing exact membership port');
-    const signal = new AbortController().signal;
-    expect(await check(source.id, [...ids, source.id], signal)).toBe(true);
-    expect(await check(source.id, [...ids, 'nonmember'], signal)).toBe(false);
-    expect(await check(source.id, [], signal)).toBe(false);
     expect(await repository.sourceRecords.delete(source.id)).toBe(true);
     expect(await repository.get('encounter', 'other-segment-descendant')).not.toBeNull();
     expect(await repository.get('encounter', 'other-bundle-descendant')).not.toBeNull();
-    expect(await check(source.id, [source.id], signal)).toBe(false);
   } finally {
     await database.closeAsync?.();
   }

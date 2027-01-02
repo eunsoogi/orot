@@ -197,7 +197,7 @@ test.each(fileTurnModels)(
 );
 
 test.each(fileTurnModels)(
-  'a lock while the question is answered still ends that turn unsaved: %s',
+  'an answer that arrives after a lock and an unlock is shown and saved: %s',
   model =>
     withMigratedDatabase(async ({ database }) => {
       const device = departingApp();
@@ -213,11 +213,11 @@ test.each(fileTurnModels)(
         },
       });
       useRealProtection();
-      await expect(app.ask('txt')).resolves.not.toMatchObject({
+      await expect(app.ask('txt')).resolves.toMatchObject({
         status: 'answer',
       });
       expect(app.requests).toHaveLength(1);
-      expect(await storedRows(database)).not.toContain(fileClaim);
+      expect(await storedRows(database)).toContain(fileClaim);
       app.store.dispose();
     }),
 );

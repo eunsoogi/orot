@@ -1,6 +1,3 @@
-import { ANALYSIS_CONTEXT_TOKENS } from '@orot/agent-runtime';
-import { dailyNativeContextWindow } from './dailyReportContextBudget';
-import type { SelectedAiResolution } from './provider';
 import { dailyReportSleepContext } from './dailyReportSleepContext';
 import { dailyReportGuidance } from './dailyReportGuidance';
 import { dailyReportActions } from './dailyReportActions';
@@ -13,8 +10,7 @@ import {
 } from './dailyReportFacts';
 import { dailyReportSensorFacts } from './dailyReportSensorFacts';
 import { dailyReportPrimarySourceRecords } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
-import { dailyReportProviderProjection } from './dailyReportProjection';
-import { hasCompleteDailyObservationProjection } from './dailyReportReadPolicy';
+import { dailyReportProviderFacts } from './dailyReportProjection';
 import type { prepareReportCalendar } from './dailyReportSystemCalendar';
 import type {
   DailyReportRunInput,
@@ -37,11 +33,7 @@ export async function prepareDailyReportFacts(
       NonNullable<DailyReportRunInput['data']['readDailyReportSnapshot']>
     >
   >,
-  selected: Extract<SelectedAiResolution, { status: 'ready' }>,
 ) {
-  const proveProjection =
-    !!input.openNativeDailyDocumentOwner &&
-    dailyNativeContextWindow(selected) === ANALYSIS_CONTEXT_TOKENS;
   const conflicts = conflictingDailyReportIndexes(snapshot.values);
   const incomparable = incomparableDailyReportIndexes(snapshot.values);
   const sources = dailyReportPrimarySourceRecords(snapshot);
@@ -141,7 +133,7 @@ export async function prepareDailyReportFacts(
     ...sleepFacts,
     ...guidance,
   ];
-  const providerFacts = await dailyReportProviderProjection(
+  const providerFacts = await dailyReportProviderFacts(
     input.data,
     [
       ...snapshot.values,
@@ -150,8 +142,6 @@ export async function prepareDailyReportFacts(
     ],
     facts,
     request.signal,
-    undefined,
-    proveProjection,
   );
   return {
     required,
@@ -160,17 +150,6 @@ export async function prepareDailyReportFacts(
     facts,
     baselineFacts,
     sleepFacts,
-    completeProjectedIndexes: proveProjection
-      ? local.facts.flatMap((fact, index) =>
-          hasCompleteDailyObservationProjection(
-            providerFacts[index]!,
-            local.sourceIndexes[index]!.length,
-            fact.sensorSummary?.sampleCount,
-          )
-            ? [index]
-            : [],
-        )
-      : [],
     providerFacts: providerFacts.map(({ text }, index) => ({
       text,
       role:

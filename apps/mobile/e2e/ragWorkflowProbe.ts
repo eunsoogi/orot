@@ -172,9 +172,6 @@ export async function runRagWorkflowProbe(
               authorize: async () =>
                 controller.signal.aborted ? 'renewal_required' : 'authorized',
             },
-            revalidateEvidence: async (references, signal) =>
-              !signal.aborted &&
-              references.every(reference => external.validates(reference)),
           },
         },
         { signal: controller.signal },

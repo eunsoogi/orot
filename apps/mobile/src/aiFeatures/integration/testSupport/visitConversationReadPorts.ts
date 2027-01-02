@@ -37,6 +37,9 @@ export function grantedMealRecords() {
 export function describedSentPhotos() {
   type Input = Parameters<typeof runWithConversationPhotos<unknown>>[0];
   return {
+    ...jest.requireActual<
+      typeof import('../../../healthEvidence/conversationPhotoAnalysis')
+    >('../../../healthEvidence/conversationPhotoAnalysis'),
     runWithConversationPhotos: async (input: Input) => {
       const { openLocalAgentMemoryDatabase } = jest.requireMock<
         typeof import('../../../storage/secureDatabase')
@@ -49,7 +52,6 @@ export function describedSentPhotos() {
       );
       const value = await input.generate(
         rows.map(() => ({ id: 'p1', visualObservation: sent.observation })),
-        input.signal,
         {
           sources: rows.map(row => ({
             id: 'p1',
@@ -60,9 +62,8 @@ export function describedSentPhotos() {
           })),
         } as never,
         () => true,
-        async () => true,
       );
-      return input.publish(value, { sources: [] } as never);
+      return { value };
     },
   };
 }

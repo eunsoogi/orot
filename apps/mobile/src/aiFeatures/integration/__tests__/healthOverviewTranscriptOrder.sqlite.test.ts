@@ -63,19 +63,18 @@ test.each(cases)(
           require('../localData') as typeof import('../localData');
         const overview =
           require('../healthOverviewEvidence') as typeof import('../healthOverviewEvidence');
-        // Pin the real ordered projection and verify the unchanged freshness
-        // gate admits these current grouped audio ranges to the next request.
+        // Pin the real ordered projection and verify that these grouped audio
+        // ranges reach the next request.
         const project = jest.spyOn(overview, 'healthOverviewEvidence');
         try {
-          const { requests, outcome, transcriptReadAt } =
-            await runTranscriptToolFlow({
-              createServices: createAiFeatureServices,
-              overrides: { loadLocalData: openAiFeatureLocalData },
-              query: {
-                query: 'current health records',
-                view: 'health_overview',
-              },
-            });
+          const { requests, transcriptReadAt } = await runTranscriptToolFlow({
+            createServices: createAiFeatureServices,
+            overrides: { loadLocalData: openAiFeatureLocalData },
+            query: {
+              query: 'current health records',
+              view: 'health_overview',
+            },
+          });
           expect(project).toHaveBeenCalledTimes(1);
           const projected = project.mock.results[0];
           if (projected?.type !== 'return')
@@ -98,7 +97,6 @@ test.each(cases)(
           expect(wire.indexOf(included[0]!)).toBeLessThan(
             wire.indexOf(included[1]!),
           );
-          expect(outcome).not.toMatchObject({ kind: 'stale_evidence' });
         } finally {
           project.mockRestore();
         }

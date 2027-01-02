@@ -23,7 +23,6 @@ async function run(outputs: string[]) {
         ...prepared.evidence,
         batch: { ...prepared.evidence.batch, items: [sleepEvidence] },
       },
-      reloadPersonalEvidence: async () => sleepEvidence,
     },
     ...selected,
   });

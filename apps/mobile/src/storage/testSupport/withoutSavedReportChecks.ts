@@ -30,9 +30,6 @@ export async function withoutSavedReportChecks<T>(work: () => Promise<T>) {
     jest
       .spyOn(dailyValidation, 'validateDailyReportArtifact')
       .mockImplementation(never),
-    jest
-      .spyOn(calendar, 'acquireReportCalendarGuard')
-      .mockImplementation(never),
     jest.spyOn(calendar, 'openReportCalendarGuard').mockImplementation(never),
     // Generated content, citation range and lineage were validated at save.
     jest

@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
@@ -102,13 +103,13 @@ test('ordinary personal-record tool revalidates cited protected chunks without w
       const ownId = reference.evidenceId;
       expect(fixture.some(row => row.id === ownId)).toBe(true);
       chunkIds.length = 0;
-      expect(
-        await legacy.revalidateEvidence([fallback.items[0]!], signal),
-      ).toBe(true);
+      expect(await sourcesOpen(legacy, [fallback.items[0]!], signal)).toBe(
+        true,
+      );
       expect(chunkIds).toHaveLength(4);
       const baselineCount = chunkIds.length;
       chunkIds.length = 0;
-      expect(await owned.revalidateEvidence([item], signal)).toBe(true);
+      expect(await sourcesOpen(owned, [item], signal)).toBe(true);
       expect(chunkIds).toEqual([ownId]);
       expect(baselineCount).toBeGreaterThan(chunkIds.length);
       expect(await owned.readSource(item, signal)).toMatchObject({
@@ -124,7 +125,7 @@ test('ordinary personal-record tool revalidates cited protected chunks without w
       ).toEqual([]);
       expect(chunkIds).toHaveLength(0);
       await writer.delete('symptom_entry', ownId);
-      expect(await owned.revalidateEvidence([item], signal)).toBe(false);
+      expect(await sourcesOpen(owned, [item], signal)).toBe(false);
     },
   );
 });

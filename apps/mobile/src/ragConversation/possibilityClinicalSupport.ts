@@ -5,7 +5,7 @@ import type {
   TaskResponderInput,
 } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
-import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/localEvidenceIdentity';
 import { isLivePossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { composeMixedMedicationPossibility } from './possibilityBoundMedicationNarrative';

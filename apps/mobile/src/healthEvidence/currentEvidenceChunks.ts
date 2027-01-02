@@ -1,6 +1,5 @@
 import { defaultObservationEvidence } from './defaultObservationEvidence';
 import { readObservationPayloadBatch } from './currentObservationPayloadBatch';
-import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
 import { visitPeriodEvidenceAvailable } from '../storage/visitPeriodEvidencePolicy';
 import { STORAGE_TABLES } from '@orot/storage';
 import type { RecordKind, RecordMap, SqlDatabase } from '@orot/storage';
@@ -25,54 +24,15 @@ export interface EvidenceRecordIdentity {
 const observationBatchSize = 8;
 const observationKind = 'health_observation' as const;
 
-type CurrentObservation = Extract<
-  LocalHealthEvidenceRecord,
-  { kind: 'health_observation' }
->;
-
-export function readCurrentEvidenceChunks(
-  database: SqlDatabase,
-  identities: readonly EvidenceRecordIdentity[],
-  signal?: AbortSignal,
-  batchInitialObservationPayloads = false,
-): Promise<EvidenceChunk[]> {
-  return readEvidenceChunks(
-    database,
-    identities,
-    signal,
-    batchInitialObservationPayloads,
-  );
-}
-
-/** A single selected-observation SQL snapshot supplies both existing exact proofs. */
-export async function readCurrentPatternObservationProofs(
-  database: SqlDatabase,
-  identities: readonly EvidenceRecordIdentity[],
-  signal: AbortSignal,
-) {
-  if (identities.some(({ kind }) => kind !== observationKind))
-    throw new Error('Only selected observations can use the combined proof.');
-  const records = new Map<string, CurrentObservation['record']>();
-  const chunks = await readEvidenceChunks(
-    database,
-    identities,
-    signal,
-    true,
-    entry => records.set(entry.record.id, entry.record),
-  );
-  return { chunks, records };
-}
-
 /**
  * Rebuilds exact selected records only. Deleted rows, corrected transcript revisions,
  * and invalidated derived artifacts disappear from the result, invalidating citations.
  */
-async function readEvidenceChunks(
+export async function readCurrentEvidenceChunks(
   database: SqlDatabase,
   identities: readonly EvidenceRecordIdentity[],
-  signal: AbortSignal | undefined,
-  batchInitialObservationPayloads: boolean,
-  captureObservation?: (entry: CurrentObservation) => void,
+  signal?: AbortSignal,
+  batchInitialObservationPayloads = false,
 ): Promise<EvidenceChunk[]> {
   checkHealthEvidenceAbort(signal);
   const chunks: EvidenceChunk[] = [];
@@ -159,7 +119,6 @@ async function readEvidenceChunks(
       if (!row) continue;
       const entry = decodeHealthEvidenceRecord(kind, row);
       if (!(await visitPeriodEvidenceAvailable(transaction, entry))) continue;
-      if (entry.kind === observationKind) captureObservation?.(entry);
       if (entry.kind === 'transcript_segment') {
         const revision = await transaction.execute(
           "SELECT count(*) AS total FROM transcript_segments WHERE json_extract(payload_json, '$.transcriptId') = ? AND json_extract(payload_json, '$.revision') = ?",

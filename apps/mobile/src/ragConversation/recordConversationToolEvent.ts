@@ -1,8 +1,6 @@
 import { RejectedToolSourceError } from '../storage/toolEventWriteDiagnostic';
 import { observeToolRetention } from './conversationToolRetentionDiagnostic';
 import type { ConversationTurnRetentionInput } from './conversationTurnRetentionInput';
-import { bindScopedToolOwner } from '../storage/scopedToolWriter';
-import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 export async function recordConversationToolEvent(
   input: ConversationTurnRetentionInput,
   event: import('@orot/agent-runtime').ConversationToolEvent,
@@ -38,7 +36,6 @@ export async function recordConversationToolEvent(
     throw error;
   }
   try {
-    bindScopedToolOwner(captured.event, captured.dependencies, owner);
     await observeToolRetention('tool_event_write', () =>
       input.storage.appendToolEvent!({
         ...owner,
@@ -51,7 +48,6 @@ export async function recordConversationToolEvent(
         input.onToolEventStored!(captured.event, input.sessionId),
       );
   } catch (error) {
-    if (error instanceof RetainedSourceInvalidError) await discard();
     if (error instanceof RejectedToolSourceError && event.status !== 'started')
       await discard(true);
     throw error;

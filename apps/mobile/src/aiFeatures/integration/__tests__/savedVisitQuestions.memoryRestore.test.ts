@@ -80,7 +80,6 @@ test('restores a producer-saved reviewed-memory question without inventing a spa
     evidence,
     repository: records,
     now,
-    revalidateEvidence: async () => true,
   });
 
   const saved = store.list('visit_question')[0];

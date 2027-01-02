@@ -7,7 +7,7 @@ import type {
 import type { EvidenceSearchTool } from './evidenceContracts';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { executionLimit } from './executionLimits';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidence } from './evidenceModelCall';
 import { reportNativeToolDenial } from './nativeToolAdmissionDiagnostic';
 import { canonicalJson, utf8ByteLength } from './protocol';
 import {
@@ -82,7 +82,7 @@ export async function correctNativeRead<T>(
     correctingNativeRead: true as const,
     midTurnSteeringBudget: undefined,
   };
-  const result = await callModelWithEvidenceFreshness(correction, {
+  const result = await callModelWithEvidence(correction, {
     messages: [
       {
         role: 'system',

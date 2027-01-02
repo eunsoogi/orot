@@ -131,11 +131,6 @@ test('AC2: synthetic SQLite run calls records, memory, documents, and health too
           status: 'available',
           appointment,
         }),
-        searchMemory: async () => ({
-          status: 'available',
-          hits: [memoryHit],
-          limit: 3,
-        }),
       },
       rag: passThroughRag,
       buildChunks: createBoundedVisitQuestionChunkBuilder(
@@ -143,7 +138,6 @@ test('AC2: synthetic SQLite run calls records, memory, documents, and health too
       ),
       readHealthContext: createHealthContextReader(db.database),
       resolveHealthContextWindow: localEvidence.resolveHealthContextWindow,
-      currentTime: () => now,
     });
     if (prepared.status !== 'ready') throw new Error('Expected ready context.');
     const requests: LanguageModelRequest[] = [];
@@ -226,7 +220,6 @@ test('AC2: synthetic SQLite run calls records, memory, documents, and health too
         'health_context_period',
       ]),
     );
-    expect(await prepared.revalidateEvidence(cited)).toBe(true);
     const saved = await saveReviewedVisitQuestions({
       appointmentId: appointment.id,
       expectedAppointmentRevision: prepared.appointmentRevision,
@@ -238,7 +231,6 @@ test('AC2: synthetic SQLite run calls records, memory, documents, and health too
       evidence: prepared.evidence,
       repository: records,
       now,
-      revalidateEvidence: prepared.revalidateEvidence,
     });
     expect(saved.questions).toHaveLength(result.questions.length);
   } finally {

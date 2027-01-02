@@ -68,9 +68,8 @@ test('the actual Home action starts one typed request and displays the editable 
     });
     await screen.findByTestId('inline-visit-select-0');
     expect(f.prepare).toHaveBeenCalledTimes(1);
-    const checks = f.sourceValid.mock.calls.length;
     // As in the App, the conversation store owner applies deletions: an
-    // unnamed one withdraws the turn, and the card adds no check of its own.
+    // unnamed one withdraws the turn.
     const applied = subscribeLocalSourceDeletion(
       f.store.refreshAfterSourceDeletion,
     );
@@ -81,7 +80,6 @@ test('the actual Home action starts one typed request and displays the editable 
     await waitFor(() =>
       expect(screen.queryByTestId('inline-visit-select-0')).toBeNull(),
     );
-    expect(f.sourceValid).toHaveBeenCalledTimes(checks);
   } finally {
     await view.unmount();
     f.close();

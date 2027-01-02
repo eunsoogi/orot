@@ -1,31 +1,19 @@
-import { validateDailyReportSave } from './dailyReportLineage';
 import type { SqlDatabase } from '@orot/storage';
 import type { DailyReportSave } from './dailyReportStorageTypes';
 import type { DailyReportRecoveryWitness } from './dailyReportRecoveryWitness';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
-import { readHealthContextGeneration } from '../healthEvidence/healthContext/generation';
 
 /** Staging bytes are private until final checks and this commit succeed. This
- * durable marker is discoverability, never authority or a cached freshness proof. */
+ * durable marker is discoverability, never authority. */
 export async function publishDailyReportPending(
   database: SqlDatabase,
   candidate: DailyReportSave,
   identity: DailyReportRecoveryWitness['identity'],
   isCurrent: () => boolean,
 ) {
-  const checked = validateDailyReportSave(candidate);
-  if (!checked) return false;
   let published = false;
   await database.transaction(async tx => {
-    const generation = await readHealthContextGeneration(tx);
-    if (
-      !isCurrent() ||
-      generation.mutationGeneration !==
-        checked.context.sourceSnapshot.mutationGeneration ||
-      generation.deletionGeneration !==
-        checked.context.sourceSnapshot.deletionGeneration
-    )
-      return;
+    if (!isCurrent()) return;
     const row = (
       await tx.execute(
         'SELECT candidate_json, owner_json FROM daily_report_pending WHERE run_id = ?',
@@ -49,7 +37,7 @@ export async function publishDailyReportPending(
       );
       return;
     }
-    // A concurrent source invalidation may have removed the matching candidate.
+    // Another report of the day may have removed the matching candidate.
     published =
       inserted.rowsAffected === 1 ||
       !!(

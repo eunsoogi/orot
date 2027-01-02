@@ -29,7 +29,7 @@ const cases = waitingSteps.flatMap((waiting) =>
 
 describe.each(cases)('$step waiting for a decision ($recipient)', (waiting) => {
   test.each(Object.keys(contextFaults) as (keyof typeof contextFaults)[])(
-    'ends with the outdated-evidence result when its saved context is %s',
+    'ends with the unavailable result when its saved context is %s',
     async (fault) => {
       const run = await pausedAt(waiting.step, waiting);
       expect(run.first).toMatchObject({
@@ -42,8 +42,8 @@ describe.each(cases)('$step waiting for a decision ($recipient)', (waiting) => {
       const { result, checkpoints } = await run.resume();
 
       expect(result).toMatchObject({
-        status: 'stale_evidence',
-        reason: 'Prepared operation context is no longer current.',
+        status: 'unavailable',
+        reason: 'The prepared operation context could not be restored.',
         checkpoint: { phase: 'complete', terminal: true },
       });
       expect(result.checkpoint.awaitingAuthorization).toBeUndefined();
@@ -53,7 +53,7 @@ describe.each(cases)('$step waiting for a decision ($recipient)', (waiting) => {
 
       // The finished run is not a waiting run any more, so another attempt writes nothing.
       const again = await run.resume();
-      expect(again.result.status).toBe('stale_evidence');
+      expect(again.result.status).toBe('unavailable');
       expect(again.checkpoints).toBe(0);
       expect(run.dispatches()).toEqual(sent);
     },

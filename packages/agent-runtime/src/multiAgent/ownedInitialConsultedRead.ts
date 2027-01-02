@@ -6,8 +6,6 @@ import { canonicalJson, utf8ByteLength } from './protocol';
 import { canceled, stop, type RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import type { EvidenceSearchTool } from './evidenceContracts';
-import { evidenceIsFresh } from './toolResultEvidenceFreshness';
-import { referencesFromBatch } from './evidence';
 
 type OwnedRead = { toolId: string; accepted?: EvidenceBatch; researching?: true };
 const reads = new WeakMap<object, OwnedRead>();
@@ -83,27 +81,16 @@ export function beginOwnedInitialConsultedRead<T>(
   return { ...state, phase: 'evidence_search', selectedToolId: tool.id, evidenceReferences: [] };
 }
 
-/** Recheck the app's existing action/owner gate immediately before the
- * approved adapter can access protected storage, even with no source IDs yet. */
-export async function revalidateOwnedInitialConsultedRead<T>(
+/** Admits the approved read itself, or an alternate local read of the research that follows it. */
+export function admitsOwnedInitialConsultedRead<T>(
   context: RuntimeContext<T>,
   state: WorkflowState,
   tool: EvidenceSearchTool,
 ) {
   const read = reads.get(context);
-  if (read?.researching)
-    return (
-      !!read.accepted &&
-      permitsOwnedConsultedTool(context, tool) &&
-      !context.timedOut() &&
-      (await evidenceIsFresh(context, read.accepted)) &&
-      (await evidenceIsFresh(context, context.currentEvidence))
-    );
-  return (
-    firstOwnedRead(context, state, tool) &&
-    (await context.options.revalidateEvidence([], context.signal)) &&
-    !context.signal.aborted
-  );
+  return read?.researching
+    ? !!read.accepted && permitsOwnedConsultedTool(context, tool) && !context.timedOut()
+    : firstOwnedRead(context, state, tool);
 }
 
 function firstOwnedRead<T>(
@@ -156,12 +143,6 @@ export function ownedConsultedResearchInProgress<T>(context: RuntimeContext<T>) 
   return reads.get(context)?.researching === true;
 }
 
-/** Undisclosed sources still fence any alternate dispatch; they do not become citations. */
-export function ownedConsultedResearchReferences<T>(context: RuntimeContext<T>) {
-  const read = reads.get(context);
-  return read?.researching && read.accepted ? referencesFromBatch(read.accepted) : undefined;
-}
-
 function alternateLocalTool<T>(context: RuntimeContext<T>, tool: EvidenceSearchTool) {
   return (
     tool.id !== reads.get(context)?.toolId &&
@@ -178,13 +159,13 @@ export function permitsOwnedConsultedTool<T>(context: RuntimeContext<T>, tool: E
 }
 
 /** Continue the existing staged research only before the first provider call,
- * after a complete, fresh, successfully owned read proved insufficient. Never
+ * after a complete, successfully owned read proved insufficient. Never
  * disclose unqualified facts or turn the app read into a native callback. */
-export async function beginOwnedConsultedResearch<T>(
+export function beginOwnedConsultedResearch<T>(
   context: RuntimeContext<T>,
   state: WorkflowState,
   batch: EvidenceBatch,
-): Promise<EvidenceBatch | undefined> {
+): EvidenceBatch | undefined {
   const read = reads.get(context);
   const current = () =>
     !context.signal.aborted &&
@@ -202,8 +183,6 @@ export async function beginOwnedConsultedResearch<T>(
     !context.options.tools.some((tool) => alternateLocalTool(context, tool)) ||
     state.toolCalls >= executionLimit(state.budget, 'maxToolCalls') ||
     state.modelCalls + 3 > executionLimit(state.budget, 'maxModelCalls') ||
-    !current() ||
-    !(await evidenceIsFresh(context, batch)) ||
     !current()
   )
     return;

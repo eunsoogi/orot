@@ -1,5 +1,4 @@
 import { hasHeartRateAnswerSource } from './heartRateAnswerReuse';
-import { validateCaptureHistory } from './evidenceCaptureBatch';
 import { readSelectedConversationHistory } from './readSelectedConversationHistory';
 import { ConversationHistoryFailure } from './conversationHistoryFailure';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -29,16 +28,6 @@ export function prepareConversationHistory(
       .filter(message => message.role === 'user')
       .map(message => message.content),
   };
-}
-
-/** An empty history has no source to revalidate. */
-export function conversationHistoryIsCurrent(
-  registry: LocalEvidenceReferenceRegistry,
-  references: readonly EvidenceReference[],
-  signal: AbortSignal,
-) {
-  if (!references.length) return true;
-  return validateCaptureHistory(registry, references, signal);
 }
 
 /** Prepare the same validated reports for model dispatch and durable retention. */
@@ -75,7 +64,8 @@ export async function conversationHistorySources(input: {
   priorTurns: readonly { question: string; answer: string }[];
   omitted: boolean;
   excludedQuestions: readonly string[];
-  recoveredOwnerIsCurrent?: () => Promise<boolean>;
+  /** Some requested turns could not be used and were left out. */
+  recovered?: true;
 }> {
   const expected = (input.retainedHistory ?? []).slice().reverse();
   const session = input.session;
@@ -123,22 +113,10 @@ export async function conversationHistorySources(input: {
       throw new ConversationHistoryFailure('history_turn_unavailable');
     if (!(await ownerIsCurrent()))
       throw new ConversationHistoryFailure('history_session_changed');
-    if (
-      selected.length &&
-      !(await discovery.revalidateSession(
-        session.id,
-        session.version,
-        selected,
-        input.signal,
-      ))
-    )
-      throw new ConversationHistoryFailure('history_sources_stale');
-    if (recover && !(await ownerIsCurrent()))
-      throw new ConversationHistoryFailure('history_session_changed');
     return selected;
   };
   let selected;
-  let recovered = false;
+  let recovered: true | undefined;
   try {
     selected = await select(false);
   } catch (error) {
@@ -147,11 +125,9 @@ export async function conversationHistorySources(input: {
     if (
       !input.recoverImplicitHistory ||
       !(error instanceof ConversationHistoryFailure) ||
-      ![
-        'history_page_unavailable',
-        'history_turn_unavailable',
-        'history_sources_stale',
-      ].includes(error.code) ||
+      !['history_page_unavailable', 'history_turn_unavailable'].includes(
+        error.code,
+      ) ||
       !(await ownerIsCurrent())
     )
       throw error;
@@ -198,12 +174,6 @@ export async function conversationHistorySources(input: {
           reviewState: 'unreviewed',
         },
         content: '',
-        capture: discovery.captureOwner
-          ? {
-              owner: discovery.captureOwner,
-              identity: { id: turn.id, revision: turn.revision, session },
-            }
-          : undefined,
         readSource,
         validate: async signal =>
           (await readSource(signal)).status === 'available',
@@ -240,6 +210,6 @@ export async function conversationHistorySources(input: {
     priorTurns,
     omitted: excludedQuestions.length > 0,
     excludedQuestions,
-    ...(recovered ? { recoveredOwnerIsCurrent: ownerIsCurrent } : {}),
+    ...(recovered ? { recovered } : {}),
   };
 }

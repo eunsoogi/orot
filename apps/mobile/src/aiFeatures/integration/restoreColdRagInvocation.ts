@@ -27,6 +27,7 @@ export interface ColdRagInput {
   observer?: RagConversationObserver;
   signal: AbortSignal;
   readKnownCallIds(): Promise<readonly string[]>;
+  owner?: () => Promise<boolean>;
 }
 
 /** Admit only the exact saved invocation before resolving provider, source or execution adapters. */

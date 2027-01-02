@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { materialValues } from '../materialValues';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -75,9 +76,9 @@ test('bulk projection binds every source while keeping sample arrays local and o
     status: 'available',
     document: { sourceKind: 'personal_record', records: f.records },
   });
-  expect(await f.registry.revalidateEvidence(items, signal)).toBe(true);
+  expect(await sourcesOpen(f.registry, items, signal)).toBe(true);
   f.deleted.add('sample-1');
-  expect(await f.registry.revalidateEvidence(items, signal)).toBe(false);
+  expect(await sourcesOpen(f.registry, items, signal)).toBe(false);
 });
 
 test('a single model-selected sample still aggregates, while an explicit host-bound record can stay exact', () => {

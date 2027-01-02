@@ -160,8 +160,6 @@ export const ragConversationKo = {
     '원본을 확인할 수 없어 답변을 저장하지 못했어요.',
   'ragConversation.conversation.answerSaveRetry':
     '답변을 저장하지 못했어요. 다시 시도해 주세요.',
-  'ragConversation.conversation.answerSaveSourceChanged':
-    '원본이 변경되어 답변을 저장할 수 없어요.',
   'ragConversation.conversation.deleteFailed':
     '대화를 삭제하지 못했어요. 다시 시도해 주세요.',
   'ragConversation.conversation.restoreFailed':

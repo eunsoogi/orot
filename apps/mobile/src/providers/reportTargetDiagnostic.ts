@@ -11,7 +11,6 @@ export type ReportTargetDiagnostic =
   | 'report_target_source_unavailable'
   | 'report_target_item_payload'
   | 'report_target_batch_payload'
-  | 'report_target_recheck'
   | 'report_target_resolver_missing';
 
 /** Fixed preflight reasons only; a sink failure must not change source validation. */

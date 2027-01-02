@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { registerReportCalendarCitation } from '../dailyReportCalendarCitation';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
@@ -43,7 +44,7 @@ test.each(['validate', 'readSource'] as const)(
     const controller = new AbortController();
     const pending =
       method === 'validate'
-        ? entry.validate(controller.signal, { once: (_key, load) => load() })
+        ? entry.validate(controller.signal)
         : entry.readSource(controller.signal);
     expect(lookup).toHaveBeenCalledWith(controller.signal);
     controller.abort();
@@ -97,7 +98,7 @@ test('a Calendar source click uses the saved proof, and subsequent model evidenc
   });
   expect(display).toHaveBeenCalledTimes(2);
   expect(strict).not.toHaveBeenCalled();
-  expect(await registry.revalidateEvidence([citation], signal)).toBe(false);
+  expect(await sourcesOpen(registry, [citation], signal)).toBe(false);
   expect(strict).toHaveBeenCalledTimes(1);
   // Capture and model calls with no period reader must still fail closed on lookup error.
   expect(await registry.readSource(citation, signal)).toEqual({

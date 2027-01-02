@@ -96,7 +96,6 @@ export function researchBackedSend(
     const captured = await captureConversationSources(
       [found.items[0]!],
       fixture.registry,
-      new AbortController().signal,
     );
     const { rows } = await data.database.execute(
       'SELECT id FROM conversation_artifact_sessions WHERE id <> ?',

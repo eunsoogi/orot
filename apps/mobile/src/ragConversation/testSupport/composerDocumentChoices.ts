@@ -33,10 +33,6 @@ const mockObservation = {
 };
 /** The last check of a held choice, right before its Send. */
 export const mockSourceReady = jest.fn(async () => true);
-const mockHold = (current: () => boolean) => async () =>
-  current() && (await mockSourceReady())
-    ? { current, dispose: () => {} }
-    : undefined;
 
 jest.mock('../../encounterReview/localEncounterProtection', () => ({
   ...jest.requireActual('../../encounterReview/localEncounterProtection'),
@@ -55,7 +51,7 @@ jest.mock('../recordingTranscriptPin', () => ({
       retire: () => {
         live = false;
       },
-      hold: mockHold(current),
+      check: async () => current() && mockSourceReady(),
     };
   },
 }));
@@ -72,10 +68,11 @@ jest.mock('../generatedMaterialSelection', () => ({
     pick: async () => ({
       preview: mockMaterial,
       identity: () => ({}),
-      read: async () => 'Synthetic result',
-      holdRevision: mockHold(current),
+      read: async () =>
+        current() && (await mockSourceReady())
+          ? { content: 'Synthetic result' }
+          : undefined,
       retired: () => false,
-      recheck: async () => current() && mockSourceReady(),
     }),
   }),
 }));
@@ -85,7 +82,11 @@ jest.mock('../pinHealthRecords', () => ({
     _db: unknown,
     records: unknown,
     current: () => boolean,
-  ) => ({ records, retired: () => false, hold: mockHold(current) }),
+  ) => ({
+    records,
+    retired: () => false,
+    check: async () => current() && mockSourceReady(),
+  }),
 }));
 jest.mock('../healthRecordBrowser', () => ({
   ...jest.requireActual('../healthRecordBrowser'),

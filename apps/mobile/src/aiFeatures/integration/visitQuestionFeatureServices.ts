@@ -19,9 +19,6 @@ export function createVisitQuestionFeatureServices(input: {
     const data = await input.privateLocalData();
     return {
       tools: createPassiveVisitGeneratedDiscovery(data, input.registry),
-      validate: (references, signal) =>
-        input.registry.revalidateEvidence(references, signal),
-      owns: reference => Boolean(input.registry.resolve(reference)),
     };
   };
   const loadSavedVisitQuestions: AiFeatureServices['loadSavedVisitQuestions'] =

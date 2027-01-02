@@ -43,7 +43,6 @@ test('saves the reviewed draft through the session and route, then discards a la
     },
     loadCitedSource: async (item: typeof citation) => item,
     saveReviewedQuestions: receive,
-    revalidateEvidence: jest.fn(async () => true),
   };
   const operations = createOperations(
     () =>

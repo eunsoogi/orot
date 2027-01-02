@@ -1,15 +1,15 @@
-import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
+import { callModelWithEvidence } from '../src/multiAgent/evidenceModelCall';
 import { toLangChainMessages } from '../src/langchain/messages';
 import { canonicalJson } from '../src/multiAgent/protocol';
 import { preparePrivateOperationContext } from '../src/multiAgent/workflowPrivateContext';
 import { operationJournalFixture } from './workflow-operation-journal-fixture';
 import { fixture, response, rejected } from './nativeReadCorrectionFixture';
 
-jest.mock('../src/multiAgent/modelCallFreshness', () => ({
-  callModelWithEvidenceFreshness: jest.fn(),
+jest.mock('../src/multiAgent/evidenceModelCall', () => ({
+  callModelWithEvidence: jest.fn(),
 }));
 
-const call = jest.mocked(callModelWithEvidenceFreshness);
+const call = jest.mocked(callModelWithEvidence);
 beforeEach(() => call.mockReset());
 
 test.each([false, true])(

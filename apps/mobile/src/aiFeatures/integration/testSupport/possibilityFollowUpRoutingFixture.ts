@@ -1,5 +1,3 @@
-import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
-import { bindScopedPersonalMemoryReader } from '../../../healthEvidence/scopedPersonalEvidenceRead';
 import { screen, within } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import { readAvailableHealthContextWindow } from '../../../healthEvidence/healthContext/availableWindow';
@@ -87,10 +85,9 @@ export async function mountPossibilityReportFeature(
         );
       }
       let availability = 0;
-      const owner =
-        options.protectedMemoryOwner && !options.mount?.scopedMutation
-          ? guardedNativeDatabase(database)
-          : database;
+      const owner = options.protectedMemoryOwner
+        ? guardedNativeDatabase(database)
+        : database;
       jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
       jest
         .mocked(isCurrentLocalAgentMemoryDatabase)
@@ -102,9 +99,6 @@ export async function mountPossibilityReportFeature(
       const local = localData(memories).data;
       const data: AiFeatureLocalData = {
         ...local,
-        ...(options.mount?.scopedMutation
-          ? createLocalEvidenceData(database)
-          : {}),
         readHealthContext: createHealthContextReader(database),
         ...(mixedDefault && {
           resolveHealthContextWindow: (signal?: AbortSignal) =>
@@ -123,7 +117,6 @@ export async function mountPossibilityReportFeature(
         openConversationArtifactStorage: async () =>
           createConversationArtifactStorage(database),
       };
-      if (options.mount?.scopedMutation) bindScopedPersonalMemoryReader(data);
       const dependencies = {
         ragRunner,
         loadLocalData: async () => data,

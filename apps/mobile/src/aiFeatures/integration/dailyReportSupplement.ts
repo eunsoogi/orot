@@ -37,10 +37,9 @@ export type DailyReportSupplement = Readonly<{
   notices: readonly { text: string; sourceReferences: Reference[] }[];
   includesMeals: boolean;
   mealNutrition?: Claim;
-  current: () => boolean;
-  /** Recheck used photos and meal access before text dispatch and storage.
-   * A failure retires `current`, so the report is not kept. */
-  reprove: () => Promise<boolean>;
+  /** False once photo or meal sharing was withdrawn: nothing built from this
+   * evidence may be sent any more. */
+  maySend: () => boolean;
 }>;
 
 /** Source names that are not local database rows of the report lineage. */
@@ -64,8 +63,7 @@ export function dailyReportSupplement(input: {
   presentation: PhotoPresentation;
   meals?: MealEvidence;
   day: Day;
-  current: () => boolean;
-  reprove: () => Promise<boolean>;
+  maySend: () => boolean;
 }): DailyReportSupplement | undefined {
   const { observations, presentation, meals, day } = input;
   const records: DailyReportSourceRecord[] = [];
@@ -148,8 +146,7 @@ export function dailyReportSupplement(input: {
       !meals?.omittedCount && !meals?.exclusion
         ? dailyReportMealNutrition(meals?.sources ?? [])
         : undefined,
-    current: input.current,
-    reprove: input.reprove,
+    maySend: input.maySend,
   };
 }
 
@@ -220,26 +217,4 @@ export function withDailyReportSupplement(
       section: 'limits' as const,
     })),
   ];
-}
-
-// A used photo can change without a notice while the save commits, as a
-// direct database write does. Prove it again after the commit and fence a
-// run whose photo or meal set no longer holds: nothing new uses it, while the
-// text that was saved stays on display.
-export async function afterSave(
-  input: Readonly<{
-    conversationSupplement?: DailyReportSupplement;
-    storage: Readonly<{ invalidate?: (runId: string) => Promise<unknown> }>;
-  }>,
-  runId: string,
-  saved: Readonly<{ publicationCurrent: () => boolean }>,
-): Promise<'source_unconfirmed_after_dispatch' | 'cancelled' | undefined> {
-  if (
-    input.conversationSupplement &&
-    !(await input.conversationSupplement.reprove())
-  ) {
-    await input.storage.invalidate?.(runId);
-    return 'source_unconfirmed_after_dispatch';
-  }
-  return saved.publicationCurrent() ? undefined : 'cancelled';
 }

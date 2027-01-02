@@ -166,8 +166,6 @@ test.each(modes)(
                 nativeContextAdmission: true,
               },
             },
-            revalidateEvidence: (references, currentSignal) =>
-              registry.revalidateEvidence(references, currentSignal),
           },
         },
         { signal },

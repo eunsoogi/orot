@@ -222,7 +222,7 @@ describe('Disease Possibility save separation and AppState retention', () => {
       });
       await f.repository.put('health_observation', {
         ...healthObservation(
-          'synthetic-mutated-before-retry',
+          'synthetic-changed-before-retry',
           'heart_rate',
           '2026-10-03T12:00:00Z',
         ),
@@ -236,9 +236,9 @@ describe('Disease Possibility save separation and AppState retention', () => {
         );
       });
       await waitFor(() => {
-        expect(store.getSnapshot().sessions.find(s => s.id === id)?.error).toBe(
-          t('ragConversation.conversation.answerSaveSourceChanged'),
-        );
+        const row = store.getSnapshot().sessions.find(s => s.id === id);
+        expect(row?.unsavedCount).toBe(0);
+        expect(row?.error).toBe('');
       });
     } finally {
       await view?.unmount();

@@ -167,7 +167,6 @@ test.each(['remove', 'replace', 'restore', 'lock', 'dependency', 'owner'])(
       const staged = await catalog!.pick(row);
       expect(staged?.preview).toBe(row);
       expect(JSON.stringify(staged)).not.toContain(questionText);
-      expect(await staged?.recheck()).toBe(true);
       const body = (await staged?.read())?.content;
       expect(body).toContain(questionText);
       expect(body).not.toContain(artifactId);
@@ -199,7 +198,7 @@ test.each(['remove', 'replace', 'restore', 'lock', 'dependency', 'owner'])(
           'INSERT INTO source_deletion_tombstones(source_id) VALUES (?)',
           [appointment.id],
         );
-      expect(await staged?.recheck()).toBe(false);
+      expect((await staged?.read())?.content).toBeUndefined();
       live = true;
       const next = state === 'lock' || state === 'owner' ? body : undefined;
       expect((await staged?.read())?.content).toBe(next);

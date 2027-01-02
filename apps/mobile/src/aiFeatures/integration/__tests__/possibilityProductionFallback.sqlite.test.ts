@@ -61,7 +61,6 @@ function makeTurnOptions(
     workflow: {
       ...base.options.workflow,
       tools,
-      revalidateEvidence: async () => true,
       provider: {
         kind: apple.provider.kind,
         id: apple.provider.id,

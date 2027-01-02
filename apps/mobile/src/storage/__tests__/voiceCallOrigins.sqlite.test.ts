@@ -18,7 +18,6 @@ import {
   marker,
   said,
   short,
-  signal,
   window,
   withFixture,
 } from '../testSupport/savedVoiceCall';
@@ -65,18 +64,6 @@ test('later answers keep pointing at the same text of a long call', () =>
     // What is said from now on was built only on the lines that are left.
     await answerAfterCall(f, marker, 'next');
     expect(await closed(f, 'next')).toBe(false);
-    const current = (turns: typeof before) =>
-      f.storage.protectedPromptHistoryIsCurrent(
-        'selected',
-        0,
-        turns.map(parent),
-        signal,
-      );
-    // A request that was prepared before the edit is not sent afterwards.
-    expect([await current(before), await current(after)]).toEqual([
-      false,
-      true,
-    ]);
   }));
 
 test.each([
@@ -110,20 +97,11 @@ test.each([
       hasClosedTurns: true,
       hasOlderShownTurns: false,
     });
-    // An answer from before this rule names the whole part and stays open,
-    // but a request that was prepared with that part is not sent any more.
+    // An answer from before this rule names the whole part and stays open.
     const createdAt = '2026-10-05T00:05:00.000Z';
     const parents = [{ id: `${marker}#1`, createdAt }];
     await f.save('earlier', { historicalDialogueParents: parents });
     expect(await closed(f, 'earlier')).toBe(false);
-    expect(
-      await f.storage.protectedPromptHistoryIsCurrent(
-        'selected',
-        0,
-        parents,
-        signal,
-      ),
-    ).toBe(false);
   }),
 );
 

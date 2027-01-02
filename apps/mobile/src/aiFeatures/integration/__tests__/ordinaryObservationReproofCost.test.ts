@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
@@ -16,7 +17,7 @@ import {
   referenceOnly,
 } from '../testSupport/personalEvidenceTestSupport';
 
-test('stock personal-record reproof batches only the current admitted observation identities', async () => {
+test('opening a stock personal-record citation reads only its own observations', async () => {
   const f = openOpSqliteFileQueue();
   const database = guardedNativeDatabase(f.database);
   try {
@@ -117,11 +118,11 @@ test('stock personal-record reproof batches only the current admitted observatio
     const concurrent = acquireIndependentReadEpoch(database);
     if (!concurrent?.current()) throw Error('Missing guarded read epoch.');
     try {
-      expect(await registry.revalidateEvidence(refs, signal)).toBe(true);
+      expect(await sourcesOpen(registry, refs, signal)).toBe(true);
       expect(concurrent.current()).toBe(true);
-      expect(submissions().map(batch => [...batch].sort())).toEqual([
+      expect([...new Set(submissions().flat())].sort()).toEqual(
         [...wanted].sort(),
-      ]);
+      );
       observe.mockClear();
       // An identity stays the same even when its canonical payload is revised.
       const latest = healthObservation(wanted[1]!, [], 99);
@@ -129,10 +130,7 @@ test('stock personal-record reproof batches only the current admitted observatio
         throw Error('Invalid revision.');
       await writer.put(latest.kind, latest.record);
       expect(concurrent.current()).toBe(false);
-      expect(await registry.revalidateEvidence(refs, signal)).toBe(false);
-      expect(submissions().map(batch => [...batch].sort())).toEqual([
-        [...wanted].sort(),
-      ]);
+      expect(await sourcesOpen(registry, refs, signal)).toBe(false);
     } finally {
       concurrent.dispose();
     }

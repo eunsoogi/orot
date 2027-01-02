@@ -1,6 +1,4 @@
-import { scopedVisitHealthItemBinding } from './scopedVisitHealthItem';
 import { readVisitHealthPeriodSource } from './readVisitHealthPeriodSource';
-import { retainScopedHealthAlias } from './scopedHealthAliasBinding';
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import {
   localEvidenceFingerprint,
@@ -9,6 +7,7 @@ import {
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import type { AiFeatureLocalData } from './localData';
+import type { RetainedMaterial } from './retainedMaterial';
 import { readImportedVisitSource } from './visitImportedSourceReader';
 import { parseConversationLocator } from '../../agent/visitQuestions/conversationEvidence';
 import { readConversationEvidenceSource } from '../../agent/visitQuestions/conversationSources';
@@ -22,7 +21,7 @@ import { parseHealthContextScope } from '../../healthEvidence/healthContext/scop
 export interface VisitQuestionSourceService {
   registerVisitQuestionSource(
     reference: VisitQuestionEvidenceItem,
-    validate: (signal: AbortSignal) => Promise<boolean>,
+    retained?: RetainedMaterial,
     durableReference?: EvidenceReference,
   ): EvidenceItem;
 }
@@ -96,140 +95,132 @@ export function createVisitQuestionSourceService(
   loadLocalData: () => Promise<AiFeatureLocalData>,
 ): VisitQuestionSourceService {
   return {
-    registerVisitQuestionSource(reference, validate, durableReference) {
+    registerVisitQuestionSource(reference, retained, durableReference) {
       const { content, ...evidenceReference } = reference;
-      const binding = scopedVisitHealthItemBinding(reference);
       const period = parseHealthContextScope(reference.locator);
-      const item = registry.add({
+      return registry.add({
         // Keep display text outside the stable evidence identity used for later reads.
         reference: durableReference ?? evidenceReference,
         content,
-        validate: async signal => !signal.aborted && (await validate(signal)),
+        ...(retained ? { retained } : {}),
         ...visitMealCitationOpening(reference.locator),
-        ...(binding &&
-          period && {
-            openSaved: (signal: AbortSignal) =>
-              readVisitHealthPeriodSource({
-                read: async () => (await loadLocalData()).readHealthContext,
-                scope: period,
-                reference,
-                signal,
-              }),
-          }),
-        async readSource(signal): Promise<EvidenceSourceReadResult> {
-          if (signal.aborted || (!binding && !(await validate(signal))))
-            return { status: 'changed' };
-          // A Conversation photo or meal has no record row to query.
-          const conversation = parseConversationLocator(reference.locator);
-          if (conversation)
-            return readConversationEvidenceSource(conversation, signal);
-          const data = await loadLocalData();
-          if (reference.sourceKind === 'personal_record') {
-            const scope = parseHealthContextScope(reference.locator);
-            if (scope)
-              return readVisitHealthPeriodSource({
-                scope,
-                reference,
-                signal,
-                read: async () => data.readHealthContext,
-                binding,
-                validate,
-              });
-            const structuredRecordId =
-              selfAnchoredStructuredRecordId(reference);
-            if (structuredRecordId) {
-              return readSelfAnchoredRecord(
-                data.repository,
-                structuredRecordId,
-                signal,
-              );
-            }
-            const result = await data.repository.querySource(
-              reference.sourceId,
-              { signal },
-            );
-            if (result.status === 'source_missing')
-              return readImportedVisitSource(
-                data.repository,
-                reference,
-                signal,
-              );
-            if (!result.complete) return { status: 'unavailable' };
-            return {
-              status: 'available',
-              document: {
-                sourceKind: 'personal_record',
-                records: result.records,
-              },
-            };
-          }
-          if (reference.sourceKind === 'reviewed_memory') {
-            const record = (await data.loadMemoryRecords()).find(
-              candidate => candidate.id === reference.sourceId,
-            );
-            return record
-              ? {
-                  status: 'available',
-                  document: { sourceKind: 'reviewed_memory', record },
-                }
-              : { status: 'missing' };
-          }
-          if (reference.sourceKind === 'generated_artifact') {
-            const locator =
-              typeof reference.locator === 'object' &&
-              reference.locator !== null &&
-              !Array.isArray(reference.locator)
-                ? (reference.locator as Readonly<Record<string, unknown>>)
-                : undefined;
-            const generatedConversation =
-              locator?.kind === 'generated_artifact' &&
-              locator.type === 'conversation_turn';
-            if (
-              locator?.kind !== 'generated_artifact' ||
-              (generatedConversation
-                ? !data.conversationArtifactDiscovery
-                : !data.summaryArtifactDiscovery)
-            )
-              return { status: 'unavailable' };
-            const result = generatedConversation
-              ? await (
-                  await data.conversationArtifactDiscovery!(registry)
-                ).read(reference.sourceId, signal)
-              : await (
-                  await data.summaryArtifactDiscovery!(registry)
-                ).read(reference.sourceId, signal);
-            if (!result) return { status: 'missing' };
-            if (
-              result.metadata.revision !== reference.sourceRevision ||
-              result.metadata.revision !== reference.evidenceRevision ||
-              result.sourceStatus === 'changed' ||
-              result.metadata.type !== locator.type
-            )
-              return { status: 'changed' };
-            return {
-              status: 'available',
-              document:
-                'question' in result.content
-                  ? {
-                      sourceKind: 'generated_artifact',
-                      metadata: result.metadata,
-                      conversation: result.content,
-                      sources: result.sources,
-                      sourceStatus: result.sourceStatus,
-                    }
-                  : {
-                      sourceKind: 'generated_artifact',
-                      metadata: result.metadata,
-                      analysis: result.content,
-                      sourceStatus: result.sourceStatus,
-                    },
-            };
-          }
-          return { status: 'unavailable' };
-        },
+        ...(period && {
+          openSaved: (signal: AbortSignal) =>
+            readVisitHealthPeriodSource({
+              read: async () => (await loadLocalData()).readHealthContext,
+              scope: period,
+              reference,
+              signal,
+            }),
+        }),
+        validate: async signal =>
+          (await readSource(signal)).status === 'available',
+        readSource,
       });
-      retainScopedHealthAlias(registry, item, binding);
-      return item;
+      async function readSource(
+        signal: AbortSignal,
+      ): Promise<EvidenceSourceReadResult> {
+        if (signal.aborted) return { status: 'unavailable' };
+        // A Conversation photo or meal has no record row to query.
+        const conversation = parseConversationLocator(reference.locator);
+        if (conversation)
+          return readConversationEvidenceSource(conversation, signal);
+        const data = await loadLocalData();
+        if (reference.sourceKind === 'personal_record') {
+          const scope = parseHealthContextScope(reference.locator);
+          if (scope)
+            return readVisitHealthPeriodSource({
+              scope,
+              reference,
+              signal,
+              read: async () => data.readHealthContext,
+            });
+          const structuredRecordId = selfAnchoredStructuredRecordId(reference);
+          if (structuredRecordId) {
+            return readSelfAnchoredRecord(
+              data.repository,
+              structuredRecordId,
+              signal,
+            );
+          }
+          const result = await data.repository.querySource(reference.sourceId, {
+            signal,
+          });
+          if (result.status === 'source_missing')
+            return readImportedVisitSource(data.repository, reference, signal);
+          if (!result.complete) return { status: 'unavailable' };
+          return {
+            status: 'available',
+            document: {
+              sourceKind: 'personal_record',
+              records: result.records,
+            },
+          };
+        }
+        if (reference.sourceKind === 'reviewed_memory') {
+          const record = (await data.loadMemoryRecords()).find(
+            candidate => candidate.id === reference.sourceId,
+          );
+          return record
+            ? {
+                status: 'available',
+                document: { sourceKind: 'reviewed_memory', record },
+              }
+            : { status: 'missing' };
+        }
+        if (reference.sourceKind === 'generated_artifact') {
+          const locator =
+            typeof reference.locator === 'object' &&
+            reference.locator !== null &&
+            !Array.isArray(reference.locator)
+              ? (reference.locator as Readonly<Record<string, unknown>>)
+              : undefined;
+          const generatedConversation =
+            locator?.kind === 'generated_artifact' &&
+            locator.type === 'conversation_turn';
+          if (
+            locator?.kind !== 'generated_artifact' ||
+            (generatedConversation
+              ? !data.conversationArtifactDiscovery
+              : !data.summaryArtifactDiscovery)
+          )
+            return { status: 'unavailable' };
+          const result = generatedConversation
+            ? await (
+                await data.conversationArtifactDiscovery!(registry)
+              ).read(reference.sourceId, signal)
+            : await (
+                await data.summaryArtifactDiscovery!(registry)
+              ).read(reference.sourceId, signal);
+          if (!result) return { status: 'missing' };
+          if (
+            result.metadata.revision !== reference.sourceRevision ||
+            result.metadata.revision !== reference.evidenceRevision ||
+            result.sourceStatus === 'changed' ||
+            result.metadata.type !== locator.type
+          )
+            return { status: 'changed' };
+          return {
+            status: 'available',
+            document:
+              'question' in result.content
+                ? {
+                    sourceKind: 'generated_artifact',
+                    metadata: result.metadata,
+                    conversation: result.content,
+                    sources: result.sources,
+                    sourceStatus: result.sourceStatus,
+                  }
+                : {
+                    sourceKind: 'generated_artifact',
+                    metadata: result.metadata,
+                    analysis: result.content,
+                    sourceStatus: result.sourceStatus,
+                  },
+          };
+        }
+        return { status: 'unavailable' };
+      }
     },
   };
 }

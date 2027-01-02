@@ -19,7 +19,7 @@ export type WorkflowOperationRecord =
 
 /**
  * A request-scoped journal. Implementations fence every operation with current request/session
- * identity and source revisions. Pending work is never taken over: its remote outcome is unknown.
+ * identity. Pending work is never taken over: its remote outcome is unknown.
  * Authorization decisions are deliberately absent and must not be stored with these records.
  */
 export type WorkflowSteeringAppliedReceipt = Readonly<{ id: string; readAt: string }>;
@@ -45,11 +45,9 @@ export interface WorkflowSteeringStore {
       readonly status: 'queued' | 'prepared' | 'applied' | 'not_applied' | 'delivery_pending';
     }[]
   >;
-  /** `evidence` is what the request was built from, checked again before it is saved. */
   bind(
     operationId: string,
     request: LanguageModelRequest,
-    evidence?: readonly EvidenceReference[],
   ): Promise<LanguageModelRequest | undefined>;
   /** Reframe only the exact already bound but undispatched input after measured
    * history compaction. The delivered steering suffix cannot change. */
@@ -59,21 +57,13 @@ export interface WorkflowSteeringStore {
     beforePayload: LanguageModelRequest,
     afterBase: LanguageModelRequest,
     afterPayload: LanguageModelRequest,
-    evidence: readonly EvidenceReference[],
   ): Promise<boolean>;
   acknowledge(operationId: string): Promise<boolean>;
 }
 
-/** A live-only result belongs to the original running graph and cannot support a saved resume. */
-export type WorkflowOperationSettlement = 'durable' | 'live-only' | 'denied';
 type Completion = WorkflowOperationIdentity & { readonly claim: string; readonly result: string };
 
 export interface WorkflowOperationJournal {
-  /** A scoped owner may lose durable recoverability without losing its current live result. */
-  refreshRecovery?(): Promise<boolean>;
-  /** Release original process-only scope receipts when this graph ends. */
-  disposeLiveScope?(): Promise<void>;
-  settle?(identity: Completion): Promise<WorkflowOperationSettlement>;
   readonly steering?: WorkflowSteeringStore;
   loadPrepared?(operationId: string): Promise<WorkflowOperationIdentity | undefined>;
   /** Reads a current exact ready or completed identity, not a result or permission to dispatch. */
@@ -90,16 +80,4 @@ export interface WorkflowOperationJournal {
     identity: WorkflowOperationIdentity & { readonly claim: string },
     current: () => boolean,
   ): Promise<boolean>;
-}
-
-/** Existing durable adapters keep their original boolean contract. */
-export async function settleWorkflowOperation(
-  journal: WorkflowOperationJournal,
-  identity: Completion,
-): Promise<WorkflowOperationSettlement> {
-  return journal.settle
-    ? journal.settle(identity)
-    : (await journal.complete(identity))
-      ? 'durable'
-      : 'denied';
 }

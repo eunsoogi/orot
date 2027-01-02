@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { comparisonReceipt } from '../testSupport/comparisonReceipt';
 import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { captureConversationSources } from '../captureConversationSources';
@@ -196,11 +197,7 @@ test('the live ordinary registry exposes the selected Body Mass comparison rathe
     expect(JSON.stringify(result)).not.toMatch(
       /private-|isolated-sensor|alternate-sensor/,
     );
-    const captured = await captureConversationSources(
-      result.items,
-      registry,
-      signal,
-    );
+    const captured = await captureConversationSources(result.items, registry);
     const [source] = captured.sources;
     if (!source || !('records' in source))
       throw Error('Expected a retained record source.');
@@ -224,6 +221,6 @@ test('the live ordinary registry exposes the selected Body Mass comparison rathe
     ).toBeUndefined();
     expect(overlapQuery).not.toHaveBeenCalled();
     await saveOverviewMetricSelection(records, ['steps', 'sleep']);
-    expect(await registry.revalidateEvidence(result.items, signal)).toBe(false);
+    expect(await sourcesOpen(registry, result.items, signal)).toBe(false);
   });
 });

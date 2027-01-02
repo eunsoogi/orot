@@ -97,7 +97,6 @@ function makeRun(scope: AllowedEvidenceScope, savedReference: EvidenceReference)
     initialEvidence: { items: [], coverage: [], conflicts: [] },
     tools: [],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: jest.fn(async () => true),
     restoreEvidence: jest.fn(async () => restoredEvidence),
   };
   const resumeFrom: MultiAgentCheckpointState = {
@@ -139,9 +138,7 @@ describe('multi-agent resume evidence scope', () => {
 
     const result = await runMultiAgentWorkflow(options, { resumeFrom });
 
-    expect(result.status).toBe('stale_evidence');
-    // An out-of-scope reference must not reach source callbacks at all.
-    expect(options.revalidateEvidence).not.toHaveBeenCalled();
+    expect(result.status).toBe('unavailable');
     expect(options.restoreEvidence).not.toHaveBeenCalled();
     expect(generate).not.toHaveBeenCalled();
   });

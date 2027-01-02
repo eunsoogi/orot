@@ -1,4 +1,4 @@
-import { settleValidatedPublication } from './workflowResultPublication';
+import { publishResult } from './workflowResultPublication';
 import { bindDeferredRecoveryEvidence } from './pendingActionRecoveryOptions';
 import type {
   MultiAgentCheckpointState,
@@ -7,7 +7,7 @@ import type {
   MultiAgentRunResult,
 } from './contracts';
 import { observeUntilAbort } from './modelCall';
-import { deferEvidenceAdapter, revalidateCurrentEvidence } from './modelCallFreshness';
+import { deferEvidenceAdapter } from './evidenceModelCall';
 import { canceled, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import { checkpointFromState, nonResumableCheckpoint } from './state';
@@ -16,7 +16,7 @@ import { failureResult, publicResult, restoreRunEvidence, resumeState } from './
 export type PersistedGraphResume<TResult> =
   | { status: 'fresh' }
   | { status: 'cancelled' }
-  | { status: 'stale'; reason: string; state: WorkflowState }
+  | { status: 'not_resumable'; reason: string; state: WorkflowState }
   | {
       status: 'resumed';
       state: WorkflowState;
@@ -37,12 +37,6 @@ export function withDeferredEvidenceAdapters<TResult>(
 ): MultiAgentWorkflowOptions<TResult> {
   return bindDeferredRecoveryEvidence(options, {
     ...options,
-    revalidateEvidence: (references, signal, boundary) =>
-      deferEvidenceAdapter(signal, () =>
-        boundary
-          ? options.revalidateEvidence(references, signal, boundary)
-          : options.revalidateEvidence(references, signal),
-      ),
     restoreEvidenceBatches: options.restoreEvidenceBatches
       ? (references, signal) =>
           deferEvidenceAdapter(signal, () => options.restoreEvidenceBatches!(references, signal))
@@ -54,7 +48,7 @@ export function withDeferredEvidenceAdapters<TResult>(
   });
 }
 
-/** Reopens a saved graph only after safe checkpoint shape and current source revisions agree. */
+/** Reopens a saved graph only from a safe checkpoint shape. */
 export async function loadPersistedGraphResume<TResult>(
   options: MultiAgentWorkflowOptions<TResult>,
   readSnapshot: () => Promise<{ values: unknown }>,
@@ -75,12 +69,9 @@ export async function loadPersistedGraphResume<TResult>(
       Array.isArray(values) ||
       Object.keys(values).length > 0);
   if (!hasSavedState) return { status: 'fresh' };
-  if ((await options.operationJournal?.refreshRecovery?.()) === false) {
-    return { status: 'stale', reason: 'The live-only run has no recoverable checkpoint.', state };
-  }
   if (hasManualResume || options.task.retireStagedNativeCallback) {
     return {
-      status: 'stale',
+      status: 'not_resumable',
       reason: options.task.retireStagedNativeCallback
         ? 'Native tool producer settlement cannot be verified; start a fresh analysis.'
         : 'A checkpoint already exists for this thread; use a fresh thread identifier.',
@@ -89,7 +80,7 @@ export async function loadPersistedGraphResume<TResult>(
   }
   if (!values || typeof values !== 'object' || Array.isArray(values)) {
     return {
-      status: 'stale',
+      status: 'not_resumable',
       reason: 'The saved run cannot be safely resumed; start a fresh run.',
       state,
     };
@@ -98,7 +89,7 @@ export async function loadPersistedGraphResume<TResult>(
   const savedState = resumeState(values as MultiAgentCheckpointState, options);
   if (!savedState) {
     return {
-      status: 'stale',
+      status: 'not_resumable',
       reason: 'The saved run cannot be safely resumed; start a fresh run.',
       state,
     };
@@ -111,8 +102,8 @@ export async function loadPersistedGraphResume<TResult>(
   if (!restored) {
     if (signal.aborted) return { status: 'cancelled' };
     return {
-      status: 'stale',
-      reason: 'Saved evidence could not be restored at the same source revisions.',
+      status: 'not_resumable',
+      reason: 'Saved evidence could not be restored.',
       state: savedState,
     };
   }
@@ -136,7 +127,7 @@ async function preservePendingCancellation<TResult>(
   if (timer) clearTimeout(timer);
   canceled(context, 'underlying_call_unconfirmed');
 }
-/** Completes a durable graph call and rechecks published evidence after its final checkpoint. */
+/** Completes a durable graph call and publishes its validated result. */
 export async function invokeWorkflowGraph<TResult>(
   invoke: (input: WorkflowState | null) => Promise<WorkflowState>,
   input: WorkflowState | null,
@@ -168,28 +159,7 @@ export async function invokeWorkflowGraph<TResult>(
     };
   if (!context.outcome)
     stop(context, 'The workflow ended without a validated result.', 'invalid_output');
-  const finalOutcome = context.outcome!;
-  const ownedPublication =
-    finalOutcome.status === 'result' && context.publication?.publishValidatedResult;
-  if (
-    !ownedPublication &&
-    (finalOutcome.status === 'result' ||
-      (finalOutcome.status === 'needs_clarification' && typeof finalOutcome.message === 'string'))
-  ) {
-    await revalidateCurrentEvidence(context, 'underlying_call_unconfirmed');
-    if (
-      context.signal.aborted &&
-      (context.outcome?.status === 'result' || context.outcome?.status === 'needs_clarification')
-    ) {
-      canceled(context, 'underlying_call_unconfirmed');
-    }
-    const verifiedOutcome = context.outcome!;
-    if (verifiedOutcome.status !== finalOutcome.status)
-      return failureResult(verifiedOutcome, nonResumableCheckpoint(finalState));
-  }
-  await settleValidatedPublication(context, () =>
-    revalidateCurrentEvidence(context, 'underlying_call_unconfirmed', 'publication'),
-  );
+  await publishResult(context);
   return publicResult(
     context.outcome!,
     context.currentEvidence.coverage,

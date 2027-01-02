@@ -1,13 +1,10 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
-import { captureIndependentReadRevision } from '../../storage/protectedReadRevision';
-import { chunkStructuredRecord, type EvidenceChunk } from '@orot/rag';
+import { chunkStructuredRecord } from '@orot/rag';
 import {
   readCurrentEvidenceChunks,
-  readCurrentPatternObservationProofs,
+  type EvidenceRecordIdentity,
 } from '../../healthEvidence/currentEvidenceChunks';
-import type { ReadValidationChunks } from './evidenceValidationContext';
-import { bindPatternObservationRowProof } from './currentPersonalEvidenceRecord';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -31,7 +28,7 @@ export const measuredRecords = (
   points.map(({ record }) => ({ kind: 'health_observation', record }));
 
 /** Issue stock local evidence aliases from already selected exact observations.
- * The current-chunk projection accepts only those original IDs on reproof. */
+ * The current-chunk projection accepts only those original IDs on opening. */
 export async function buildSelectedPatternRegistry(
   database: SqlDatabase,
   records: readonly Observed[],
@@ -39,35 +36,6 @@ export async function buildSelectedPatternRegistry(
 ) {
   const current = () => !signal.aborted && isCurrent();
   const registry = new LocalEvidenceReferenceRegistry();
-  const recordsByBatch = new WeakMap<
-    readonly EvidenceChunk[],
-    {
-      readonly records: ReadonlyMap<string, Observed['record']>;
-      readonly current: () => boolean;
-    }
-  >();
-  const readSelectedProof: ReadValidationChunks = async (
-    ids,
-    requestSignal,
-  ) => {
-    const revision = captureIndependentReadRevision(database);
-    if (!revision)
-      return readCurrentEvidenceChunks(database, ids, requestSignal, true);
-    const proof = await readCurrentPatternObservationProofs(
-      database,
-      ids,
-      requestSignal,
-    );
-    recordsByBatch.set(proof.chunks, {
-      records: proof.records,
-      current: revision.current,
-    });
-    return proof.chunks;
-  };
-  bindPatternObservationRowProof(readSelectedProof, (chunks, id) => {
-    const proof = recordsByBatch.get(chunks);
-    return proof && { record: proof.records.get(id), current: proof.current };
-  });
   const sources = {
     records,
     loadCurrentPersistedChunks: () =>
@@ -75,9 +43,11 @@ export async function buildSelectedPatternRegistry(
         database,
         records.map(({ kind, record }) => ({ kind, id: record.id })),
         signal,
-        true,
       ),
-    loadCurrentPersistedChunksFor: readSelectedProof,
+    loadCurrentPersistedChunksFor: (
+      ids: readonly EvidenceRecordIdentity[],
+      requestSignal: AbortSignal,
+    ) => readCurrentEvidenceChunks(database, ids, requestSignal),
     loadCurrentStaleArtifacts: async () => [],
     repository: createLocalHealthEvidenceRepository(database),
   };

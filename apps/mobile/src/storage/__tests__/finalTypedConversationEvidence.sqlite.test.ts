@@ -2,33 +2,9 @@ import { setupFinalSaveEvidence } from '../testSupport/finalSaveEvidenceFixture'
 
 const amend =
   "UPDATE health_observations SET payload_json = json_set(payload_json, '$.value.amount', 999)";
-const typedRead =
-  /r\.payload_json AS source_json[\s\S]+FROM health_observations r/;
+const answerWrite = /^INSERT INTO conversation_artifacts /;
 const authorityRead =
   /^SELECT generation, version FROM conversation_artifact_sessions/;
-
-test.each([1, 8, 32])(
-  'materializes overlapping rows once for %i retained references',
-  async aliases => {
-    for (const owned of [false, true]) {
-      const host = await setupFinalSaveEvidence(owned, aliases, 100);
-      try {
-        const reads: number[] = [];
-        host.hooks.afterStatement = (sql, count) => {
-          if (typedRead.test(sql)) reads.push(count);
-        };
-        await host.store.append(host.artifact);
-        expect(reads).toEqual(Array(owned ? 1 : aliases).fill(100));
-        host.hooks.afterStatement = undefined;
-        expect((await host.store.read(host.artifact.id))?.sources).toEqual(
-          host.artifact.sources,
-        );
-      } finally {
-        host.close();
-      }
-    }
-  },
-);
 
 test('parks same-handle mutation through SQLite commit and excludes a second WAL writer', async () => {
   const host = await setupFinalSaveEvidence();
@@ -50,14 +26,11 @@ test('parks same-handle mutation through SQLite commit and excludes a second WAL
       dispatched = true;
     };
     host.hooks.afterStatement = sql => {
-      if (typedRead.test(sql)) directWrite ??= host.database.execute(amend);
+      if (answerWrite.test(sql)) directWrite ??= host.database.execute(amend);
     };
     const cancellation = new AbortController();
     host.hooks.afterCallback = () => {
-      // Cancellation delivered after the callback cannot jump ahead of COMMIT.
-      expect(
-        host.sibling.prepare('SELECT status FROM conversation_requests').get(),
-      ).toEqual({ status: 'completed' });
+      // A cancellation this late no longer splits the save: all of it commits.
       cancellation.abort();
     };
     host.hooks.beforeCommit = () => {
@@ -124,7 +97,6 @@ test.each(['commit', 'rollback'] as const)(
 );
 
 test.each([
-  ['typed data', amend],
   [
     'session authority',
     'UPDATE conversation_artifact_sessions SET version = version + 1',
@@ -158,27 +130,12 @@ test.each([
   },
 );
 
-test('checks each alias revision and cancellation even after a typed row was reused', async () => {
+test('a cancellation during the save rolls the answer back', async () => {
   const host = await setupFinalSaveEvidence();
   try {
-    const [first, second] = host.artifact.sources;
-    await expect(
-      host.store.append({
-        ...host.artifact,
-        sources: [
-          first!,
-          {
-            ...second!,
-            records: [{ ...second!.records[0]!, revision: 'different' }],
-          },
-        ],
-      }),
-    ).rejects.toMatchObject({ reason: 'changed' });
-    await host.assertRolledBack();
-
     const cancellation = new AbortController();
     host.hooks.afterStatement = sql => {
-      if (typedRead.test(sql)) cancellation.abort();
+      if (answerWrite.test(sql)) cancellation.abort();
     };
     await expect(
       host.store.append(host.artifact, cancellation.signal),
@@ -189,46 +146,7 @@ test('checks each alias revision and cancellation even after a typed row was reu
   }
 });
 
-test('an idempotent legacy save holds the writer lock through the reused proof', async () => {
-  const host = await setupFinalSaveEvidence();
-  try {
-    // A legacy artifact has no request row or permanent request identity.
-    await host.database.execute('DELETE FROM conversation_requests');
-    await host.database.execute('DELETE FROM conversation_request_identities');
-    await host.store.append(host.artifact);
-    let reads = 0;
-    host.hooks.afterStatement = sql => {
-      if (typedRead.test(sql)) reads++;
-    };
-    host.hooks.beforeCommit = () => {
-      expect(reads).toBe(1);
-      expect(() => host.sibling.exec(amend)).toThrow(/locked/);
-    };
-    await host.store.append(host.artifact);
-    host.hooks.beforeCommit = undefined;
-    expect((await host.store.read(host.artifact.id))?.sources).toEqual(
-      host.artifact.sources,
-    );
-  } finally {
-    host.close();
-  }
-});
-
-test('an alias-specific tombstone still rejects the entire save', async () => {
-  const host = await setupFinalSaveEvidence();
-  try {
-    await host.database.execute(
-      'INSERT INTO source_deletion_tombstones (source_id) VALUES (?)',
-      [host.artifact.sources[7]!.reference.evidenceId],
-    );
-    await expect(host.store.append(host.artifact)).rejects.toThrow(/removed/);
-    await host.assertRolledBack();
-  } finally {
-    host.close();
-  }
-});
-
-test('failed settlement rolls back the answer and a retry loads fresh rows', async () => {
+test('a failed settlement rolls the answer back and a retry saves it', async () => {
   const host = await setupFinalSaveEvidence();
   try {
     host.hooks.beforeCommit = () => {
@@ -240,10 +158,11 @@ test('failed settlement rolls back the answer and a retry loads fresh rows', asy
     await host.assertRolledBack();
     host.hooks.beforeCommit = undefined;
     host.sibling.exec(amend);
-    await expect(host.store.append(host.artifact)).rejects.toMatchObject({
-      reason: 'changed',
-    });
-    await host.assertRolledBack();
+    await host.store.append(host.artifact);
+    expect(
+      (await host.database.execute('SELECT status FROM conversation_requests'))
+        .rows,
+    ).toEqual([{ status: 'completed' }]);
   } finally {
     host.close();
   }

@@ -26,9 +26,7 @@ test('restored identifiers replace the same text', () => {
   const original = identifiers();
   const restored = LocalEvidenceIdentifiers.restore(original.snapshot());
   const text = 'record-1234 abc bc record-1';
-  const matches = jest.fn();
   expect(restored.snapshot()).toEqual(original.snapshot());
   expect(restored.redact(text)).toBe(original.redact(text));
-  expect(restored.redact(text, '[id]', matches)).toBe('[id]4 [id] [id] [id]');
-  expect(matches).toHaveBeenCalledTimes(4);
+  expect(restored.redact(text, '[id]')).toBe('[id]4 [id] [id] [id]');
 });

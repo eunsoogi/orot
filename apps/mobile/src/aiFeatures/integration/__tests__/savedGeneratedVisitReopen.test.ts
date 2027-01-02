@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { VisitQuestionCreateSchema } from '@orot/domain';
@@ -106,7 +107,7 @@ test('restores a generated parent after closing and reopening the database', asy
     ).toBe('available');
     await reopened.deleteSession('session');
     expect(
-      await registry.revalidateEvidence([link], new AbortController().signal),
+      await sourcesOpen(registry, [link], new AbortController().signal),
     ).toBe(false);
   } finally {
     connection?.close();

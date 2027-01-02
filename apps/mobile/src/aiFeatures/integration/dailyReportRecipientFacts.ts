@@ -79,10 +79,10 @@ export function dailyReportRemoteFacts(
   const admitted = new Set(
     prepared.sourceSnapshot.records.map(ref => key(ref.source, ref.recordId)),
   );
-  // These are exact facts from separately re-proven Calendar and supplement
+  // These are exact facts from separate Calendar and supplement
   // owners, not arbitrary external rows admitted to the display snapshot.
   const externallyOwned = new Set<string>();
-  if (calendar && calendar.snapshot.isCurrent()) {
+  if (calendar) {
     const source = key(calendar.source.source, calendar.source.recordId);
     if (
       calendar.facts.some(fact =>
@@ -93,7 +93,7 @@ export function dailyReportRemoteFacts(
     )
       externallyOwned.add(source);
   }
-  if (supplement?.current()) {
+  if (supplement) {
     const records = new Set(
       supplement.records.map(ref => key(ref.source, ref.recordId)),
     );

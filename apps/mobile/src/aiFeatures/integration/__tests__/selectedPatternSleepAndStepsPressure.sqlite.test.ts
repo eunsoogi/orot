@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { readHealthPatternStepMembership } from '../../../healthEvidence/healthContext/healthPatternStepAggregate';
 import {
   stepsPressureAvailability,
@@ -115,7 +116,7 @@ test('protected actual sleep-to-pressure eligibility and selected citations agre
     });
     const available = sleepPressureAvailability(
       episodes,
-      aggregate!.summary.quantities,
+      aggregate!.quantities,
       canSelectPatternSleepPressure,
       2048,
     );
@@ -127,7 +128,7 @@ test('protected actual sleep-to-pressure eligibility and selected citations agre
     });
     const stepChoices = stepsPressureAvailability(
       steps,
-      aggregate!.summary.quantities,
+      aggregate!.quantities,
       plan => selectedStepsPressureMetric(plan) !== undefined,
       2048,
     );
@@ -218,9 +219,7 @@ test('protected actual sleep-to-pressure eligibility and selected citations agre
       ).toHaveLength(16);
       const exact = result.outcome.observations[0]!.references[0]!;
       expect(result.registry.resolve(exact)?.evidenceId).toBe(raw + '-2');
-      expect(await result.registry.revalidateEvidence([exact], signal)).toBe(
-        true,
-      );
+      expect(await sourcesOpen(result.registry, [exact], signal)).toBe(true);
     }
     const plan = healthPatternPlanFor(
       'asleep-duration',
@@ -234,7 +233,6 @@ test('protected actual sleep-to-pressure eligibility and selected citations agre
     });
     if (earlier.status !== 'ready') throw Error(earlier.status);
     await repo.delete('health_observation', 'low-2');
-    expect(await earlier.reproveScope(signal)).toBe(false);
     active = false;
     await expect(
       read(plan, scope, { signal, isCurrent: () => true }),

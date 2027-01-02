@@ -12,11 +12,7 @@ import {
   type Removal,
 } from '../testSupport/citingQuestion';
 import { lookupCallStore } from '../testSupport/lookupCallStore';
-import {
-  conversationLookup,
-  everyLookup,
-  lookups,
-} from '../testSupport/recordLookups';
+import { everyLookup, lookups } from '../testSupport/recordLookups';
 
 // Each case opens its own synthetic database and one call.
 jest.setTimeout(60_000);
@@ -83,38 +79,6 @@ test.each([
       expect(
         await store.records.get('visit_question', citingQuestion.id),
       ).not.toBeNull();
-    } finally {
-      store.close();
-    }
-  },
-);
-
-test.each(cited)(
-  'a result is refused when %s is deleted between the lookup and its use',
-  async source => {
-    const store = await lookupCallStore();
-    try {
-      const row = await saveCitingQuestion(store.records, source, 'visit-9');
-      await answerCitingQuestion(store.database, 'visit-9');
-      const lookup = await conversationLookup('in the cloud');
-      const found = await lookup.read(answerMarker);
-      const isAnswer = ({ content }: (typeof found)[number]) =>
-        content.includes(answerMarker);
-      const isQuestion = (item: (typeof found)[number]) =>
-        item.content.includes(marker) && !isAnswer(item);
-      expect([found.some(isQuestion), found.some(isAnswer)]).toEqual([
-        true,
-        true,
-      ]);
-      // Each of the two refuses the result by itself.
-      const results = [isAnswer, isQuestion].map(other =>
-        found.filter(item => !other(item)),
-      );
-      for (const items of results)
-        expect(await lookup.current(items)).toBe(true);
-      await removeCited(store.records, row);
-      for (const items of results)
-        expect(await lookup.current(items)).toBe(false);
     } finally {
       store.close();
     }

@@ -56,10 +56,10 @@ async function runVisitTurnCase(
   const genSpy = jest
     .spyOn(defaultVisitQuestionRouteOperations, 'generate')
     .mockResolvedValue({
+      retainedSource: () => undefined,
       status: 'ready',
       questions: [...input.candidates],
       caveats: [],
-      validateSource: async ref => fx.validate(ref),
     });
   const apptSpy = jest
     .spyOn(defaultVisitQuestionRouteOperations, 'loadAppointment')
@@ -182,7 +182,6 @@ describe('Visit Questions meal and sent-photo parity across Overview, Conversati
               metadataByCitation: fx.metadata,
               memoryStatus: 'not_searched',
             },
-            revalidateEvidence: async () => true,
             now,
           });
           expect(saved.refused).toEqual([]);

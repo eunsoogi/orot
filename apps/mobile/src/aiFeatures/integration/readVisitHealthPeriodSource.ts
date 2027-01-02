@@ -5,46 +5,22 @@ import {
   type HealthContextScope,
 } from '../../healthEvidence/healthContext/scope';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
-import {
-  readScopedHealthAlias,
-  type ScopedHealthAliasBinding,
-} from './scopedHealthAliasBinding';
 
-/** Active capture consumes the original scoped proof. The explicit saved
- * source opener has no binding/validator and reads only the shown revision. */
+/** Reads the cited period and shows only the revision that was cited. */
 export async function readVisitHealthPeriodSource(input: {
   read(): Promise<HealthContextReader | undefined>;
   scope: HealthContextScope;
   reference: EvidenceReference;
   signal: AbortSignal;
-  binding?: ScopedHealthAliasBinding;
-  validate?(signal: AbortSignal): Promise<boolean>;
 }): Promise<EvidenceSourceReadResult> {
-  const { scope, reference, signal, binding } = input;
+  const { scope, reference, signal } = input;
   if (signal.aborted) return { status: 'unavailable' };
   const reader = await input.read();
   if (!reader) return { status: 'unavailable' };
-  const read = () => reader(scope.window, [scope.topic], signal);
-  const checked = binding
-    ? await readScopedHealthAlias(binding, signal, read)
-    : undefined;
-  if (
-    checked &&
-    (checked.status !== 'current' ||
-      !checked.report ||
-      !checked.commitCurrent?.())
-  )
-    return {
-      status:
-        checked.status === 'changed' || checked.status === 'cancelled'
-          ? 'changed'
-          : 'unavailable',
-    };
-  const report = checked?.report ?? (await read());
+  const report = await reader(scope.window, [scope.topic], signal);
   if (
     signal.aborted ||
-    healthContextRevision(scope, report) !== reference.evidenceRevision ||
-    (input.validate && !(await input.validate(signal)))
+    healthContextRevision(scope, report) !== reference.evidenceRevision
   )
     return { status: 'changed' };
   return {

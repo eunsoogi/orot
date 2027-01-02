@@ -4,6 +4,7 @@ import { withReopenableDatabase } from '../../../test-support/withMigratedDataba
 import { openSavedSummaryParent } from '../../aiFeatures/integration/openSavedGeneratedParent';
 import { prepareOtherCatalogRemoval } from '../../generatedReports/otherCatalogExclusions';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
+import { invalidateDailyReportRun } from '../dailyReportInvalidation';
 import { createDailyReportStorage } from '../dailyReportStorage';
 import { validateDailyReportArtifact } from '../dailyReportArtifactValidation';
 import { restoreOlderReportFormat } from '../testSupport/olderReportFormat';
@@ -39,8 +40,8 @@ test('a replaced Daily Summary that an earlier build closed opens its own text, 
 
 test('a Daily Summary that an earlier build closed right after saving opens', () =>
   withReopenableDatabase(async f => {
-    const { store } = await replacedDay(f.database);
-    await store.invalidate(second);
+    await replacedDay(f.database);
+    await f.database.transaction(tx => invalidateDailyReportRun(tx, second));
     await restoreOlderReportFormat(f.database);
     f.reopen();
     expect(await shown(f.database, second)).toContain('Newer text');
@@ -89,8 +90,9 @@ test.each([
   'a version whose photo or meal could not be proven right after saving stays readable: closed %s',
   (_when, early) =>
     withReopenableDatabase(async f => {
-      const { store, identity } = await replacedDay(f.database, early);
-      if (!early) await store.invalidate(first);
+      const { identity } = await replacedDay(f.database, early);
+      if (!early)
+        await f.database.transaction(tx => invalidateDailyReportRun(tx, first));
       const saved = await savedRuns(f.database);
       f.reopen();
       expect(await shown(f.database, first)).toContain('Synthetic report');
@@ -107,8 +109,8 @@ test.each([
 
 test('a current version that could not be proven shows its text and serves nothing new', () =>
   withReopenableDatabase(async f => {
-    const { store, identity } = await replacedDay(f.database);
-    await store.invalidate(second);
+    const { identity } = await replacedDay(f.database);
+    await f.database.transaction(tx => invalidateDailyReportRun(tx, second));
     f.reopen();
     const reopened = createDailyReportStorage(f.database);
     expect(await shown(f.database, second)).toContain('Newer text');

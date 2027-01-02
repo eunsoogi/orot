@@ -51,7 +51,6 @@ test.each(['ALLOW', 'DENY'])(
           status: 'ready' as const,
           questions: [candidate],
           caveats: [],
-          validateSource: async () => true,
         };
       },
     );

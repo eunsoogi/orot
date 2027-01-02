@@ -1,5 +1,4 @@
 import { modelReader } from '../aiFeatures/integration/modelReader';
-import { readGuardedBoundRows } from './readGuardedBoundRows';
 import { registerHistoryRead } from '../healthEvidence/historyObservationHydrationOwner';
 import { conversationToolSnapshotReader } from './conversationToolSnapshot';
 import { committedPeriodReadOperation } from './committedPeriodReadOperation';
@@ -7,39 +6,6 @@ import type { SqlDatabase } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import type { ConversationArtifact } from './conversationArtifactCodec';
 import { createConversationStrictRoots } from './conversationArtifactStrictRoots';
-
-type BoundParentRows = {
-  readonly rows?: (ConversationArtifact | null)[];
-  tokens?: readonly (number | undefined)[];
-};
-/** Only capture's two independent parent fences may select the witnessed plan. */
-export type BoundCaptureReadPhase = 'initial' | 'final';
-
-const boundParentReaders = new WeakMap<
-  object,
-  {
-    storage: object;
-    signal?: AbortSignal;
-    read(
-      ids: readonly string[],
-      capturePhase?: BoundCaptureReadPhase,
-    ): Promise<BoundParentRows | undefined>;
-  }
->();
-
-/** Only this factory can mint a witness. A replacement scope callback receives no authority. */
-export function readOwnedBoundParentRows(
-  operation: object,
-  storage: object,
-  signal: AbortSignal,
-  ids: readonly string[],
-  capturePhase?: BoundCaptureReadPhase,
-) {
-  const owner = boundParentReaders.get(operation);
-  return owner?.storage === storage && owner.signal === signal
-    ? owner.read(ids, capturePhase)
-    : undefined;
-}
 
 /** Validate a page in one transaction so hide, clear, or source deletion cannot split its snapshot. */
 export function createConversationArtifactReader(
@@ -186,39 +152,6 @@ export function createConversationArtifactReader(
         read: (id: string) => (owned() ? scoped : this).read(id),
         dispose: operation.dispose,
       };
-      const originalReadMany = reads.readMany;
-      const boundReaderCurrent = () =>
-        owned() && operation.active && reads.readMany === originalReadMany;
-      boundParentReaders.set(reads, {
-        storage: this,
-        signal,
-        async read(ids, capturePhase) {
-          if (!boundReaderCurrent()) return undefined;
-          const canWitness =
-            capturePhase === 'initial' || capturePhase === 'final';
-          // Complete schema preparation before minting a read-only witness.
-          if (canWitness) await ensure();
-          if (!boundReaderCurrent()) return { rows: undefined };
-          return readGuardedBoundRows(
-            database,
-            ids,
-            boundReaderCurrent,
-            canWitness,
-            (targetIds, record, witness) =>
-              readManyWithLease(
-                targetIds,
-                undefined,
-                undefined,
-                operation,
-                rollback,
-                undefined,
-                record,
-                boundReaderCurrent,
-                witness,
-              ),
-          );
-        },
-      });
       return registerHistoryRead(reads, database, canBatchOrdinary);
     },
   };

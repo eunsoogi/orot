@@ -5,14 +5,15 @@ import type {
   ProviderResult,
 } from '@orot/model-runtime';
 
-const staleHistory = () =>
+const ownerChanged = () =>
   providerFailure({
     code: 'provider_unavailable',
-    message: 'Conversation history changed before dispatch.',
+    message: 'The selected model or request changed before dispatch.',
     retryable: false,
   });
 
-/** Recheck retained lineage at each provider dispatch, after runtime consent and tool waits. */
+/** Check that the same request and model choice still own each dispatch, after
+ * runtime consent and tool waits. Never a check of the records it read. */
 export function guardConversationHistoryProvider(
   provider: LanguageModelProvider,
   isCurrent: () => Promise<boolean> | boolean,
@@ -33,7 +34,7 @@ export function guardConversationHistoryProvider(
   return {
     ...provider,
     async generate(request, options) {
-      if (!(await allowed(options?.signal))) return staleHistory();
+      if (!(await allowed(options?.signal))) return ownerChanged();
       const result = provider.generate(request, options);
       return observeFailure ? observe(await result) : result;
     },
@@ -41,7 +42,7 @@ export function guardConversationHistoryProvider(
       ? {
           async *stream(request, options) {
             if (!(await allowed(options?.signal))) {
-              yield staleHistory();
+              yield ownerChanged();
               return;
             }
             const results = provider.stream!(request, options);
@@ -52,21 +53,4 @@ export function guardConversationHistoryProvider(
         }
       : {}),
   };
-}
-
-/** Leave provider identity and behavior untouched when no retained lineage was admitted. */
-export function guardHistory<T extends { provider: LanguageModelProvider }>(
-  execution: T,
-  isCurrent: () => Promise<boolean> | boolean,
-  hasHistory: boolean,
-): T {
-  return hasHistory
-    ? {
-        ...execution,
-        provider: guardConversationHistoryProvider(
-          execution.provider,
-          isCurrent,
-        ),
-      }
-    : execution;
 }

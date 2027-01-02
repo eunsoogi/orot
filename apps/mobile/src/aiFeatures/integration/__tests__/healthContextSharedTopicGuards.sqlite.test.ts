@@ -1,7 +1,4 @@
-import {
-  createHealthContextReader,
-  HealthContextChangedError,
-} from '../../../healthEvidence/healthContext/reader';
+import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { healthContextTopicReader } from '../../../healthEvidence/healthContext/topicReader';
 import { beginHealthContextReadOperation } from '../../../healthEvidence/healthContext/healthContextReadOperation';
 import { HEALTH_CONTEXT_TOPICS } from '../../../healthEvidence/healthContext/types';
@@ -11,7 +8,6 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import {
   call,
   fixture,
-  quantityStatement,
   request,
   window,
 } from '../testSupport/healthContextSharedTopicFixture';
@@ -62,7 +58,6 @@ test('a scoped Conversation operation keeps the shared read and its per-topic re
       operation.read,
       new LocalEvidenceReferenceRegistry(),
       'rag',
-      true,
     );
     f.reset();
     const shared = JSON.stringify(await tool.search(request({})));
@@ -82,7 +77,7 @@ test('a scoped Conversation operation keeps the shared read and its per-topic re
   }
 });
 
-test('a change during the read or a failing topic publishes nothing, as on main', async () => {
+test('a failing topic publishes nothing', async () => {
   const f = await fixture();
   try {
     const outcome = async (shared: boolean) => {
@@ -93,17 +88,6 @@ test('a change during the read or a failing topic publishes nothing, as on main'
         return `${(error as Error).constructor.name}: ${(error as Error).message}`;
       }
     };
-    // A same-connection write while the quantities are aggregated.
-    f.intercept(async (sql, tx) => {
-      if (sql.includes(quantityStatement))
-        await tx.execute(
-          'UPDATE health_context_generation SET mutations = mutations + 1 WHERE singleton = 1',
-        );
-    });
-    expect(await outcome(true)).toBe(
-      `${HealthContextChangedError.name}: Health context changed during aggregation.`,
-    );
-    expect(await outcome(false)).toBe(await outcome(true));
     // One topic's statement fails.
     f.intercept(async sql => {
       if (sql.includes('HKCategoryTypeIdentifierSleepAnalysis'))
@@ -118,7 +102,6 @@ test('a change during the read or a failing topic publishes nothing, as on main'
       read,
       new LocalEvidenceReferenceRegistry(),
       'rag',
-      true,
     );
     f.intercept(async sql => {
       if (sql.includes('HKCategoryTypeIdentifierSleepAnalysis'))
@@ -146,7 +129,7 @@ test('a change during the read or a failing topic publishes nothing, as on main'
   }
 });
 
-test('a deletion while a partial cache hit is queued invalidates the whole read', async () => {
+test('a deletion while a partial cache hit is queued leaves one consistent later read', async () => {
   const f = await fixture();
   try {
     let remove = false;
@@ -164,9 +147,7 @@ test('a deletion while a partial cache hit is queued invalidates the whole read'
     expect(first.quantities.length).toBeGreaterThan(0);
     const together = healthContextTopicReader(read)!;
     remove = true;
-    await expect(together(window, ['measurements', 'sleep'])).rejects.toThrow(
-      HealthContextChangedError,
-    );
+    expect(await together(window, ['measurements', 'sleep'])).toHaveLength(2);
     f.reset();
     const [measurements, sleep] = await together(window, [
       'measurements',
@@ -207,7 +188,7 @@ test('a partial hit still keeps all five topics available in the bounded cache',
   }
 });
 
-test.each(['rollback', 'deletion', 'cancel'] as const)(
+test.each(['rollback', 'cancel'] as const)(
   'a failed transaction never publishes shared reports at commit (%s)',
   async mode => {
     const f = await fixture();
@@ -221,17 +202,13 @@ test.each(['rollback', 'deletion', 'cancel'] as const)(
             await run(tx);
             if (armed && mode === 'rollback') throw new Error('rollback');
           });
-          if (armed && mode === 'deletion')
-            await f.database.execute('DELETE FROM health_observations');
           if (armed && mode === 'cancel') controller.abort();
         },
       });
       const together = healthContextTopicReader(read)!;
       await expect(
         together(window, HEALTH_CONTEXT_TOPICS, controller.signal),
-      ).rejects.toThrow(
-        mode === 'deletion' ? 'changed before publication' : mode,
-      );
+      ).rejects.toThrow(mode);
       armed = false;
       f.reset();
       const reports = await together(window, HEALTH_CONTEXT_TOPICS);
@@ -239,8 +216,7 @@ test.each(['rollback', 'deletion', 'cancel'] as const)(
         transactions: 1,
         quantityStatements: 1,
       });
-      if (mode === 'deletion') expect(reports[1]!.quantities).toEqual([]);
-      else expect(reports[1]!.quantities.length).toBeGreaterThan(0);
+      expect(reports[1]!.quantities.length).toBeGreaterThan(0);
     } finally {
       f.close();
     }

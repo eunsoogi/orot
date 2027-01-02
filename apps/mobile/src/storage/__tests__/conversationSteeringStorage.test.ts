@@ -1,4 +1,5 @@
 import { conversationWorkflowContinuationFixture } from '../testSupport/conversationWorkflowContinuationFixture';
+import { setupConversationSteering } from '../conversationSteeringSchema';
 import { createConversationOperationJournal } from '../conversationOperationJournal';
 const owner = {
   requestId: 'request',
@@ -14,7 +15,7 @@ async function fixture() {
   const journal = await createConversationOperationJournal(
     f.connection.database,
     owner,
-    async () => true,
+    () => true,
   );
   return { ...f, journal, steering: journal.steering! };
 }
@@ -30,7 +31,7 @@ test('real SQLite preserves an immutable bound payload and later queue across re
     const restored = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     expect(await restored.steering!.bind('model-1:call-1', first!)).toEqual(
       first,
@@ -76,7 +77,7 @@ test('completed journal receipt, not payload binding, marks delivery', async () 
   }
 });
 
-test.each(['stop', 'delete', 'source'] as const)(
+test.each(['stop', 'delete'] as const)(
   'protected %s fence removes queue and bound private payload',
   async mode => {
     const f = await fixture();
@@ -91,10 +92,6 @@ test.each(['stop', 'delete', 'source'] as const)(
         await f.connection.database.execute(
           "DELETE FROM conversation_requests WHERE id='request'",
         );
-      if (mode === 'source')
-        await f.connection.database.execute(
-          'UPDATE conversation_journal_epoch SET value=value+1',
-        );
       for (const table of [
         'conversation_steering',
         'conversation_steering_bindings',
@@ -103,6 +100,32 @@ test.each(['stop', 'delete', 'source'] as const)(
           (await f.connection.database.execute(`SELECT * FROM ${table}`)).rows,
         ).toEqual([]);
       expect(await f.steering.acknowledge('model-1:call-1')).toBe(false);
+    } finally {
+      f.connection.close();
+    }
+  },
+);
+
+test.each(['this build', 'an earlier build'])(
+  'a request that finished with %s keeps no model input of its instructions',
+  async build => {
+    const f = await fixture();
+    try {
+      const { database } = f.connection;
+      const left = async () =>
+        (await database.execute('SELECT * FROM conversation_steering_bindings'))
+          .rows.length;
+      await f.steering.enqueue('a', 'Synthetic private instruction');
+      await f.steering.bind('model-1:call-1', request);
+      expect(await left()).toBe(1);
+      if (build === 'an earlier build')
+        await database.execute('DROP TRIGGER steering_request_finished');
+      await database.execute(
+        "UPDATE conversation_requests SET status = 'completed' WHERE id = 'request'",
+      );
+      // The next start of this build removes what the earlier one left.
+      await setupConversationSteering(database);
+      expect(await left()).toBe(0);
     } finally {
       f.connection.close();
     }

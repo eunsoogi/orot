@@ -63,8 +63,7 @@ export async function expectDensePatternSourceProof(
     await repository.put('health_observation', original);
     await expect(readFirst()).resolves.toMatchObject({ status: 'available' });
 
-    // Same time and stage leaves the union duration unchanged. The source
-    // still changes because its exact contributing membership has grown.
+    // A record that arrived after the reading is no part of its source.
     const inserted = 'new-member-in-existing-episode';
     const insert = () =>
       repository.put('health_observation', {
@@ -72,18 +71,9 @@ export async function expectDensePatternSourceProof(
         id: inserted,
         provenance: { ...original.provenance, sourceRecordIds: [inserted] },
       });
-    await expectHeldSleepProof(readFirst, insert, () =>
-      repository.delete('health_observation', inserted),
-    );
-    await expectHeldSleepDelivery(
-      readFirst,
-      insert,
-      () => repository.delete('health_observation', inserted),
-      setProtection,
-      ['membership', 'route'],
-    );
+    await expectHeldSleepDelivery(readFirst, setProtection, ['route']);
     await insert();
-    await expect(readFirst()).resolves.toMatchObject({ status: 'changed' });
+    await expect(readFirst()).resolves.toMatchObject({ status: 'available' });
     await repository.delete('health_observation', inserted);
     await expect(readFirst()).resolves.toMatchObject({ status: 'available' });
   }
@@ -93,69 +83,16 @@ export async function expectDensePatternSourceProof(
   });
   if (segments > 1) {
     await repository.put('health_observation', original);
-    await expectHeldSleepDelivery(
-      readFirst,
-      async () => {},
-      async () => {},
-      setProtection,
-      ['protection'],
-    );
+    await expectHeldSleepDelivery(readFirst, setProtection, ['protection']);
   }
-}
-
-async function expectHeldSleepProof(
-  open: () => ReturnType<HealthPatternReadOwner['readSource']>,
-  insert: () => Promise<unknown>,
-  cleanup: () => Promise<unknown>,
-) {
-  const proto = LocalEvidenceReferenceRegistry.prototype;
-  const validate = proto.revalidateEvidence;
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  let checks = 0;
-  const hold = jest
-    .spyOn(proto, 'revalidateEvidence')
-    .mockImplementation(async function (
-      this: LocalEvidenceReferenceRegistry,
-      ...args
-    ) {
-      const valid = await validate.apply(this, args);
-      if (++checks === 2) {
-        // The source document has already opened. Pause the registry's final
-        // validator after it has verified the now-stale set of raw members.
-        expect(valid).toBe(true);
-        entered.resolve();
-        await release.promise;
-      }
-      return valid;
-    });
-  try {
-    const reading = open();
-    await Promise.race([
-      entered.promise,
-      reading.then(() => {
-        throw Error('Source settled without exercising final validation.');
-      }),
-    ]);
-    await insert();
-    release.resolve();
-    await expect(reading).resolves.toMatchObject({ status: 'changed' });
-  } finally {
-    release.resolve();
-    hold.mockRestore();
-    await cleanup();
-  }
-  await expect(open()).resolves.toMatchObject({ status: 'available' });
 }
 
 async function expectHeldSleepDelivery(
   open: (
     current: () => boolean,
   ) => ReturnType<HealthPatternReadOwner['readSource']>,
-  insert: () => Promise<unknown>,
-  cleanup: () => Promise<unknown>,
   setProtection: (available: boolean) => void,
-  losses: readonly ('membership' | 'route' | 'protection')[],
+  losses: readonly ('route' | 'protection')[],
 ) {
   const proto = LocalEvidenceReferenceRegistry.prototype;
   const read = proto.readSource;
@@ -184,19 +121,14 @@ async function expectHeldSleepDelivery(
         }),
       ]);
       await act(async () => {
-        if (loss === 'membership') await insert();
-        else if (loss === 'route') owns = false;
+        if (loss === 'route') owns = false;
         else setProtection(false);
         release.resolve();
-        // Only a real membership change may be described as one.
-        await expect(reading).resolves.toEqual({
-          status: loss === 'membership' ? 'changed' : 'unavailable',
-        });
+        await expect(reading).resolves.toEqual({ status: 'unavailable' });
       });
     } finally {
       release.resolve();
       hold.mockRestore();
-      if (loss === 'membership') await cleanup();
     }
   }
   await expect(open(() => true)).resolves.toMatchObject({

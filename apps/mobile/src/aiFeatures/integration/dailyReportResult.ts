@@ -1,16 +1,12 @@
 import type { DailyReportContext } from '@orot/domain';
-import type { SqlExecutor } from '@orot/storage';
-import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { prepareReportCalendar } from './dailyReportSystemCalendar';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { prepareDailyReportFacts } from './dailyReportPreparedFacts';
-import type { createDailyReportSnapshotRefresh } from './dailyReportSnapshotRefresh';
 import { dailyReportAnalysis, reportObservations } from './dailyReportAnalysis';
 import { heartDuringWorkoutClaim } from './heartDuringWorkoutClaim';
 import {
   dailyReportMealCitations,
-  dailyReportRevision,
   withDailyReportSupplement,
   type DailyReportSupplement,
 } from './dailyReportSupplement';
@@ -23,40 +19,9 @@ export type DailyReportSelectedFacts = {
   };
   snapshot: DailyReportSnapshotResult;
   prepared: Awaited<ReturnType<typeof prepareDailyReportFacts>>;
-  refresh?: ReturnType<typeof createDailyReportSnapshotRefresh>;
-  proven: DailyReportSnapshotResult;
-  currentOwner(): boolean;
-  additionalCurrent?: (tx: SqlExecutor) => Promise<boolean>;
 };
 
-/** Keep the dispatched records and coverage. Only the generation and revision
- * come from the local snapshot confirmed for this publication. */
-export function dailyReportPublicationContext(
-  { sourceSnapshot }: DailyReportSelectedFacts['prepared'],
-  proven: DailyReportSelectedFacts['proven'],
-  provider: DailyReportContext['provider'],
-  calendar: DailyReportCalendarWindow,
-  external?: Awaited<ReturnType<typeof prepareReportCalendar>>,
-  supplement?: DailyReportSupplement,
-) {
-  return createDailyReportContext(
-    calendar,
-    {
-      ...sourceSnapshot,
-      mutationGeneration: proven.sourceSnapshot.mutationGeneration,
-      deletionGeneration: proven.sourceSnapshot.deletionGeneration,
-      revision: dailyReportRevision(
-        proven.sourceSnapshot.revision,
-        external,
-        supplement,
-      ),
-    },
-    provider,
-    external?.binding,
-  );
-}
-
-/** Materialize only the selection's re-proven inputs. This step neither reads
+/** Materialize only the selection's admitted inputs. This step neither reads
  * live evidence nor publishes the candidate. Publication validates it first. */
 export function dailyReportResult(
   { selection, snapshot, prepared }: DailyReportSelectedFacts,

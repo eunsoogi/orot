@@ -25,7 +25,7 @@ export async function readCommittedActionRecovery(
 ): Promise<CommittedActionRecoveryDescriptor | undefined> {
   const row = (
     await sql.execute(
-      "SELECT payload, entry_id, epoch FROM conversation_action_recovery WHERE request_id = ? AND status = 'committed'",
+      "SELECT payload, entry_id FROM conversation_action_recovery WHERE request_id = ? AND status = 'committed'",
       [requestId],
     )
   ).rows[0];
@@ -40,7 +40,6 @@ export async function readCommittedActionRecovery(
     stableJson(d) !== row.payload ||
     d.version !== 1 ||
     d.manifest.requestId !== requestId ||
-    row.epoch !== d.epoch ||
     !isDifferentConversationProcess(d.ownerProcessId, process) ||
     !(await actionRecoveryStageMatches(sql, d, true))
   )

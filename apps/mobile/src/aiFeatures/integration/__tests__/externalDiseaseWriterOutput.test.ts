@@ -143,7 +143,6 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
           },
           consent: { authorize: outbound.authorize },
           tools: [read],
-          revalidateEvidence: async () => true,
         },
       });
       expectReportStagesUsingProviderDefault({
@@ -203,7 +202,6 @@ test('ordinary finite external response still transmits its existing maximum', a
       },
       consent: { authorize: outbound.authorize },
       tools: [],
-      revalidateEvidence: async () => true,
     },
   });
   expect(outbound.authorized).toHaveLength(1);

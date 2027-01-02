@@ -43,7 +43,6 @@ test('capture of a restored research graph does not allocate aliases or lose dep
     const captured = await captureConversationSources(
       before.entries.map(row => row.alias),
       registry,
-      f.input.signal,
     );
     expect(registry.snapshot()).toEqual(before);
     expect(captured.sources).toEqual(f.input.sources);

@@ -102,106 +102,30 @@ test.each(['during-dispatch', 'after-return'] as const)(
     if (timing === 'during-dispatch') f.onTransport(f.changeRecipient);
     try {
       const first = await f.send('First request');
-      expect(first).toMatchObject({
-        status: timing === 'during-dispatch' ? 'consent_required' : 'response',
-      });
+      expect(first).toMatchObject({ status: 'response' });
       if (timing === 'after-return') f.changeRecipient();
       expect(f.incoming[0]?.aborted).toBe(true);
       expect(await f.send('Second request')).toMatchObject({ status: 'consent_required' });
       expect(f.provider.generate).toHaveBeenCalledTimes(1);
-      expect(f.records.get('model:call-1')?.state.status).toBe(
-        timing === 'during-dispatch' ? 'pending' : 'completed',
-      );
-      if (timing === 'during-dispatch') {
-        f.context.activeModelOperation!.callIndex = 0;
-        expect(await f.send('First request')).toMatchObject({ status: 'unavailable' });
-        expect(f.provider.generate).toHaveBeenCalledTimes(1);
-      }
+      expect(f.records.get('model:call-1')?.state.status).toBe('completed');
     } finally {
       f.caller.abort();
     }
   },
 );
 
-function attachSteering(
-  journal: NonNullable<RuntimeContext<unknown>['options']['operationJournal']>,
-) {
-  const steering = {
-    enqueue: jest.fn(async () => true),
-    list: jest.fn(async () => []),
-    bind: jest.fn(async (_id: string, request: LanguageModelRequest) => request),
-    acknowledge: jest.fn(async () => true),
+test('an answer that arrived before a recipient change is kept', async () => {
+  const f = fixture();
+  const journal = f.context.options.operationJournal!;
+  const complete = journal.complete.bind(journal);
+  journal.complete = async (identity) => {
+    const completed = await complete(identity);
+    f.changeRecipient();
+    return completed;
   };
-  Object.defineProperty(journal, 'steering', { value: steering, configurable: true });
-  return steering;
-}
-
-test.each(['live-only', 'denied'] as const)(
-  'original scoped settlement %s never creates a replayable model result or steering receipt',
-  async (settlement) => {
-    const f = fixture();
-    const journal = f.context.options.operationJournal!;
-    const durable = jest.spyOn(journal, 'complete');
-    const steering = attachSteering(journal);
-    journal.settle = jest.fn(async () => settlement);
-    try {
-      expect(await f.send('Original request')).toMatchObject({
-        status: settlement === 'live-only' ? 'response' : 'unavailable',
-      });
-      expect(journal.settle).toHaveBeenCalledTimes(1);
-      expect(durable).not.toHaveBeenCalled();
-      expect(steering.bind).toHaveBeenCalledTimes(1);
-      expect(steering.acknowledge).not.toHaveBeenCalled();
-      expect(f.provider.generate).toHaveBeenCalledTimes(1);
-      // A pending durable intent is not a replayable answer.
-      f.context.activeModelOperation!.callIndex = 0;
-      expect(await f.send('Original request')).toMatchObject({ status: 'unavailable' });
-      expect(f.provider.generate).toHaveBeenCalledTimes(1);
-    } finally {
-      f.caller.abort();
-    }
-  },
-);
-
-test('durable settlement acknowledges exactly the actual bound steering and live-only recipient revocation refuses publication', async () => {
-  const f = fixture();
-  const journal = f.context.options.operationJournal!;
-  const steering = attachSteering(journal);
   try {
-    expect(await f.send('Durable request')).toMatchObject({ status: 'response' });
-    expect(steering.acknowledge).toHaveBeenCalledTimes(1);
-    journal.settle = async () => {
-      f.changeRecipient();
-      return 'live-only';
-    };
-    expect(await f.send('Original live request')).toMatchObject({ status: 'consent_required' });
-    expect(steering.acknowledge).toHaveBeenCalledTimes(1);
-  } finally {
-    f.caller.abort();
-  }
-});
-
-test('a binding erased while awaiting the store proceeds only through the original scoped claim', async () => {
-  const f = fixture();
-  const journal = f.context.options.operationJournal!;
-  const steering = attachSteering(journal);
-  let recoverable = true;
-  Object.defineProperty(journal, 'steering', { get: () => (recoverable ? steering : undefined) });
-  journal.refreshRecovery = async () => recoverable;
-  steering.bind.mockImplementation(async () => {
-    recoverable = false;
-    return undefined as never;
-  });
-  const begin = jest.spyOn(journal, 'begin');
-  journal.settle = async () => 'live-only';
-  try {
-    expect(await f.send('Original untouched request')).toMatchObject({ status: 'response' });
-    expect(begin).toHaveBeenCalledTimes(1);
-    expect(f.provider.generate).toHaveBeenCalledTimes(1);
-    expect(steering.acknowledge).not.toHaveBeenCalled();
-    // With no positive claim the same transition must refuse the next dispatch.
-    begin.mockResolvedValueOnce({ status: 'blocked' });
-    expect(await f.send('Unproven request')).toMatchObject({ status: 'unavailable' });
+    expect(await f.send('First request')).toMatchObject({ status: 'response' });
+    expect(await f.send('Second request')).toMatchObject({ status: 'consent_required' });
     expect(f.provider.generate).toHaveBeenCalledTimes(1);
   } finally {
     f.caller.abort();

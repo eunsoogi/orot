@@ -2,7 +2,6 @@ import {
   readProviderDiagnosticsBridge,
   providerDiagnostic,
 } from '../../providers/diagnostics';
-import { RetainedSourceInvalidError } from './retainedSourceError';
 
 type BindingStage = 'tool_event_bind_owner' | 'tool_event_bind_restore';
 
@@ -17,9 +16,7 @@ export function observeToolSourceBinding<T>(
   work: () => Promise<T>,
 ): Promise<T> {
   if (!enabled()) return work();
-  const report = (
-    outcome: 'completed' | 'unavailable' | 'stale_evidence' | 'failed',
-  ) => {
+  const report = (outcome: 'completed' | 'unavailable' | 'failed') => {
     try {
       providerDiagnostic('storage', stage, outcome);
     } catch {
@@ -32,11 +29,7 @@ export function observeToolSourceBinding<T>(
       report(result == null ? 'unavailable' : 'completed');
       return result;
     } catch (error) {
-      report(
-        error instanceof RetainedSourceInvalidError
-          ? 'stale_evidence'
-          : 'failed',
-      );
+      report('failed');
       throw error;
     }
   })();

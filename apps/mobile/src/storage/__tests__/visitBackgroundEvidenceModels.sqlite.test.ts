@@ -55,10 +55,9 @@ test.each([
             background,
             3,
           ),
-          validate: async () => true,
+          retained: seeded.retained,
           register: registerSource,
           registry,
-          signal,
         });
         const turnId = `turn-${providerId}`;
         await seeded.storage.startRequest({

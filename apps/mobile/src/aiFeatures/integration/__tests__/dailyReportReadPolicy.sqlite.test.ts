@@ -8,15 +8,14 @@ import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthC
 import {
   dailyReadAt,
   dailyReadPolicy,
-  hasCompleteDailyObservationProjection,
   projectDailyRead,
 } from '../dailyReportReadPolicy';
 import {
   prepareReportDatabase,
   reportObservation,
 } from '../testSupport/dailyReportFailureStageFixtures';
-import { dailySnapshotReadSession } from '../dailyReportReadContinuation';
-import { dailyReportProviderProjection } from '../dailyReportProjection';
+import { collectDailyReadOffers } from '../dailyReportReadContinuation';
+import { dailyReportProviderFacts } from '../dailyReportProjection';
 import { dailyReportSensorFacts } from '../dailyReportSensorFacts';
 
 const calendar = createDailyReportCalendarWindow({
@@ -147,8 +146,8 @@ test('re-proves the exact indexed fact without replaying identical redacted text
   }
 });
 
-test.each(['verbatim', 'redacted', 'alias-collision'] as const)(
-  'uses an app proof only for the already identical Daily observation (%s)',
+test.each(['unchanged', 'redacted'] as const)(
+  'offers a Daily observation whose text holds no record identifier (%s)',
   async mode => {
     if (calendar.status !== 'ready') throw new Error('Missing calendar.');
     const db = openSqliteTestDatabase(':memory:');
@@ -163,18 +162,8 @@ test.each(['verbatim', 'redacted', 'alias-collision'] as const)(
           id: reportObservation.concept,
         });
       }
-      if (mode === 'alias-collision')
-        await repository.put('health_observation', {
-          ...reportObservation,
-          id: 'local-id-1',
-          concept: 'local-id-1',
-        });
       const day = calendar.context;
-      const scope = {
-        sourceIds: [
-          mode === 'alias-collision' ? 'local-id-1' : reportObservation.id,
-        ],
-      };
+      const scope = { sourceIds: [reportObservation.id] };
       const read = () => readDailyReportSnapshot(db.database, day, scope);
       const base = await read();
       const { facts, sourceIndexes } = dailyReportSensorFacts(
@@ -182,42 +171,20 @@ test.each(['verbatim', 'redacted', 'alias-collision'] as const)(
         base.sourceSnapshot.records,
         day.identity.timeZone,
       );
-      const [fact] = await dailyReportProviderProjection(
+      const [fact] = await dailyReportProviderFacts(
         createLocalEvidenceData(db.database),
         base.values,
         [facts[0]!],
         new AbortController().signal,
-        undefined,
-        true,
       );
-      expect(fact?.verbatim).toBe(mode === 'verbatim');
-      const proved =
-        fact &&
-        hasCompleteDailyObservationProjection(
-          fact,
-          sourceIndexes[0]!.length,
-          facts[0]?.sensorSummary?.sampleCount,
-        );
-      const session = dailySnapshotReadSession(
+      expect(fact!.text.includes('local-id-')).toBe(mode === 'redacted');
+      const { admitted, available } = collectDailyReadOffers(
         base,
         sourceIndexes,
         day,
-        proved ? [0] : [],
       );
-      expect(session.available.get(appDataReads.health)).toEqual(
-        mode === 'verbatim' ? undefined : [0],
-      );
-      // The canonical read stays bound for already authorized links. The
-      // consultative proof is not replayed across source revisions.
-      expect(session.admitted.get(0)?.name).toBe(appDataReads.health);
-      expect(session.matches(base)).toBe(true);
-      if (proved) {
-        await repository.put('health_observation', {
-          ...reportObservation,
-          value: { kind: 'quantity', amount: 77, unit: 'count/min' },
-        });
-        expect(session.matches(await read())).toBe(false);
-      }
+      expect(available.get(appDataReads.health)).toEqual([0]);
+      expect(admitted.get(0)?.name).toBe(appDataReads.health);
     } finally {
       db.close();
     }

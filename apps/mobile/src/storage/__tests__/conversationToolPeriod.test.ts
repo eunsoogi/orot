@@ -143,11 +143,7 @@ test('a model-supplied medication filter never enters tool lineage storage', asy
     await expect(
       captureConversationToolSources(event, f.registry),
     ).rejects.toThrow('Filtered tool source is unavailable');
-    const captured = await captureConversationSources(
-      [item],
-      f.registry,
-      new AbortController().signal,
-    );
+    const captured = await captureConversationSources([item], f.registry);
     const original = captured.sources[0]!.reference;
     const projected = {
       sourceKind: original.sourceKind,

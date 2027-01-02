@@ -25,6 +25,7 @@ import { viewAnswerDevice } from './viewAnswerDevice';
 import { bindLocalProtectedDataGeneration } from '../../../encounterReview/localEncounterProtection';
 import { earlierViewResults } from './earlierViewResults';
 import { launchFileConversation } from './savedFileConversationFixture';
+import { afterToolRead } from './afterToolRead';
 import type { FileTurnModel } from './selectedFileTurnModels';
 
 /** When a record of the answer changes. Each point follows a passed check. */
@@ -134,24 +135,10 @@ export async function viewConversation(
           return viewReply(ids?.slice(0, 1) ?? [], step?.view);
         },
         async ragRunner(options, invocation) {
-          const { workflow } = options;
-          const outcome = await runRagConversationTurn(
-            {
-              ...options,
-              workflow: {
-                ...workflow,
-                async revalidateEvidence(references, signal) {
-                  const valid = await workflow.revalidateEvidence(
-                    references,
-                    signal,
-                  );
-                  if (valid && references.length) await at('next request');
-                  return valid;
-                },
-              },
-            },
-            invocation,
-          );
+          afterToolRead(options, async () => {
+            if (called) await at('next request');
+          });
+          const outcome = await runRagConversationTurn(options, invocation);
           await at('save');
           return outcome;
         },

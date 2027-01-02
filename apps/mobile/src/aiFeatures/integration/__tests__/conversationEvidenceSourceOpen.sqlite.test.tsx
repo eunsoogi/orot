@@ -73,10 +73,7 @@ test('a photo cited during review opens through the visit source service', async
     const service = createVisitQuestionSourceService(registry, async () => {
       throw new Error('A Conversation source has no record row to load.');
     });
-    const item = service.registerVisitQuestionSource(
-      run.items[0]!,
-      async () => true,
-    );
+    const item = service.registerVisitQuestionSource(run.items[0]!);
     const opened = await registry.readSource(item, signal());
     expect(opened).toMatchObject({
       status: 'available',

@@ -37,7 +37,7 @@ export function createSummaryArtifactDiscovery(input: {
   read(
     id: string,
     signal?: AbortSignal,
-    mode?: 'saved-source',
+    mode?: 'saved-source' | 'as-saved',
   ): ReturnType<SummaryDiscovery['read']>;
   readForModel(
     id: string,
@@ -186,7 +186,7 @@ export function createSummaryArtifactDiscovery(input: {
         input.registry,
         input.data,
         false,
-        mode,
+        mode && 'saved-source',
       );
       checkCancelled(signal);
       // The artifact can be removed, or closed by a source deletion, while its dependencies are being read.

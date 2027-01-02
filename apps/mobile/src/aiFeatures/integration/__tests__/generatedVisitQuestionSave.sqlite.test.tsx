@@ -1,5 +1,6 @@
 import '../testSupport/mockVisitSaveOwners';
 import { visitModelKinds } from '../../../routes/overview/testSupport/syntheticVisitReplies';
+import { questionTexts } from '../testSupport/visitQuestionSaveRecords';
 import { saveGeneratedVisitQuestions } from '../testSupport/visitQuestionSaveScene';
 import { visitSaveSurfaces } from '../testSupport/visitQuestionSaveSurface';
 import { pairRows } from '../../../../test-support/pairRows';
@@ -103,10 +104,10 @@ test('leaves a question saved before with repeated versions as it was', async ()
   expect(rows).toContainEqual(before);
 });
 
-test('still refuses a question whose cited record was deleted', async () => {
+test('saves a question whose cited record was deleted', async () => {
   const { rows } = await saveGeneratedVisitQuestions({
     ...{ surface: glance, earlier: 5, cites: firstPeriods(2) },
     beforeSave: f => f.records.delete('health_observation', f.observation.id),
   });
-  expect(rows).toEqual([]);
+  expect(rows.map(row => row.questionText)).toEqual([questionTexts[0]]);
 });

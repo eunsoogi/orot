@@ -18,7 +18,7 @@ test('large input and completion remain exact and replay-safe beyond the old ser
     const journal = await createConversationOperationJournal(
       f.connection.database,
       owner,
-      async () => true,
+      () => true,
     );
     const large = { ...operation, input: 'x'.repeat(2_100_000) };
     expect(await journal.loadOrCreate(large)).toEqual({

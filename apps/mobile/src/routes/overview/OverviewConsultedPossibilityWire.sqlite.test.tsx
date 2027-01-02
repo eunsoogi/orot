@@ -17,12 +17,14 @@ import { runRagConversationTurn } from '../../ragConversation/service';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
   consultedSparseDisplayWitness,
-  consultedWireModes,
-  consultedWirePhases,
   expectConsultedCapacityOutcome,
   consultedSeed,
   successfulConsultedMode,
 } from './testSupport/consultedSparseFactsFixture';
+import {
+  consultedWireModes,
+  consultedWirePhases,
+} from './testSupport/consultedWireStages';
 import * as owners from '../../ragConversation/routedPossibilityExperimentOwners';
 import {
   consultedPossibilityLocalEvidence,
@@ -180,7 +182,7 @@ test.each([
       if (cold) expect(selectedAi).toHaveBeenCalledTimes(2);
       const phases: readonly string[] = consultedWirePhases[mode];
       expect(sequence).toEqual(phases);
-      diagnostic.expectStages(phases);
+      diagnostic.expectStages(mode);
       expect(actionCounts).toEqual([0]);
       if (fallback) expectEmptyScout(outcomes);
       expect(externalSearch).not.toHaveBeenCalled();
@@ -189,8 +191,6 @@ test.each([
       expect(cancel).toHaveBeenCalledTimes(
         mode === 'unsolicited-period' ? 1 : 0,
       );
-      if (mode === 'stock-retired-before-read')
-        expect(local.resolveHealthContextWindow).not.toHaveBeenCalled();
       if (!successfulConsultedMode(mode)) {
         if (!legacy)
           expect(wires).toHaveLength(

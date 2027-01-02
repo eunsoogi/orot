@@ -9,8 +9,9 @@ import { isExternalToolResearch } from './conversationToolExternalSource';
 import type { FilteredToolPeriod } from './conversationToolFilteredPeriod';
 import type { ToolLineage } from './conversationToolLineage';
 import * as visitTool from './conversationToolVisitSource';
+
 /** Prepare immutable SQL bindings before the writer owns the queue. The caller
- * must reprove the source revisions and apply the bindings in its own transaction. */
+ * applies them in its own transaction. */
 export function prepareToolLineageIndex(
   sessionId: string,
   event: ConversationToolEvent,

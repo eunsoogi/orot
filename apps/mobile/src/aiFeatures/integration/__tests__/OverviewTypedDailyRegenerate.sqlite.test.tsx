@@ -15,14 +15,11 @@ import {
   routesRegeneration,
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
-import {
-  openDailyReportDatabase,
-  openDailyReportPresentationOwner,
-} from '../openDailyReportDatabase';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { useOverviewOwnedTemplates } from '../../../routes/overview/OverviewOwnedArtifacts';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { dailyTestConsent } from '../testSupport/dailyTestConsent';
+import { giveDailyReportDatabase } from '../testSupport/dailyReportOpeners';
 
 // The Daily widget and generator open the protected report store lazily.
 jest.mock('../openDailyReportDatabase');
@@ -94,10 +91,7 @@ test.each(
     async database => {
       const repository = await seedReportObservation(database);
       // Generation and the widget's saved read use this same SQLite file.
-      jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
-      jest
-        .mocked(openDailyReportPresentationOwner)
-        .mockResolvedValue({ database, current: () => true });
+      giveDailyReportDatabase(database);
       const data = reportRoundTripData(database, repository);
       const dependencies = {
         ragRunner,

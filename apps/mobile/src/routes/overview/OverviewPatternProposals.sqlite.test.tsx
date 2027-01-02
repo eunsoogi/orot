@@ -1,11 +1,9 @@
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import * as generation from '../../agent/execution/consentGeneration';
-import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { deferred } from '../../../test-support/deferred';
 import { notifyChatGPTAccountChanged } from '../../providers/selection/chatGPTServices';
 import { t } from '../../i18n';
-import { confirmHealthPatternRecommendationGeneration } from '../../healthEvidence/healthContext/healthPatternSummary';
 import {
   ownedPatternScreenFixture as fixture,
   modelResult,
@@ -57,9 +55,6 @@ test('an explicit gesture reaches the selected model on a live summary and can b
       const read = f.summary.mock.calls.at(-1)![0];
       const summary = await f.summary.mock.results.at(-1)!.value;
       expect(read.signal.aborted).toBe(false);
-      expect(await confirmHealthPatternRecommendationGeneration(summary)).toBe(
-        true,
-      );
       expect(f.recommend).toHaveBeenCalledTimes(requests);
       expect(screen.queryByText(worded)).toBeNull();
       expect(f.generate).toHaveBeenCalledTimes(requests);
@@ -69,9 +64,6 @@ test('an explicit gesture reaches the selected model on a live summary and can b
       expect(await screen.findByText(worded)).toBeVisible();
       expect(f.recommend).toHaveBeenCalledTimes(requests);
       expect(f.recommend.mock.calls.at(-1)![0].summary).toBe(summary);
-      expect(await confirmHealthPatternRecommendationGeneration(summary)).toBe(
-        true,
-      );
       expect(rows().length).toBe(count);
       const requested = read.window;
       const wire = JSON.stringify(f.generate.mock.calls.at(-1)![0].messages);
@@ -135,12 +127,12 @@ test('unusable or failed retries keep the last grounded wording, including after
     await f.close();
   }
 });
-test.each(['period', 'account', 'revoked', 'background', 'lock'] as const)(
+test.each(['period', 'account', 'background', 'lock'] as const)(
   '%s retires a pending explicit request and a late response never changes the new list',
   async edge => {
     const f = fixture();
     const pending = deferred<typeof valid>();
-    const losesOwner = edge === 'account' || edge === 'revoked';
+    const losesOwner = edge === 'account';
     try {
       const storage = await f.mount('pressure');
       f.generate.mockReturnValueOnce(pending.promise);
@@ -155,10 +147,7 @@ test.each(['period', 'account', 'revoked', 'background', 'lock'] as const)(
         await fireEvent.press(screen.getByTestId('health-pattern-period-2'));
         await other();
       } else if (losesOwner) {
-        await act(async () => {
-          if (edge === 'account') notifyChatGPTAccountChanged();
-          else await settingsConsentAuthority('conversation').revoke();
-        });
+        await act(async () => notifyChatGPTAccountChanged());
         expect(
           await screen.findByText(t('healthPatterns.denied')),
         ).toBeVisible();

@@ -1,4 +1,3 @@
-import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { readHealthPatternStepMembership } from '../../healthEvidence/healthContext/healthPatternStepAggregate';
@@ -22,7 +21,6 @@ import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
 import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 
-const declined = { status: 'denied' } as const;
 const notComparable = { status: 'non-comparable' } as const;
 
 /** An explicit existing comparison choice, not a free-form tool. Only paired
@@ -47,7 +45,7 @@ export function createSelectedPatternStepWorkoutReader(
       database,
       owner,
       input,
-      async (tx, current, signal) => {
+      async (tx, current) => {
         const grouped = await readHealthPatternStepMembership(tx, days);
         if (!grouped.size || !current()) return;
         const workouts = await readHealthPatternWorkoutDays(tx, days);
@@ -63,7 +61,7 @@ export function createSelectedPatternStepWorkoutReader(
           tx,
           scope,
           dates,
-          signal,
+          input.signal,
         );
         if (!steps || !current()) return;
         const workout = await readSelectedPatternWorkoutOperand(
@@ -71,7 +69,7 @@ export function createSelectedPatternStepWorkoutReader(
           scope,
           selected.metric,
           dates,
-          signal,
+          input.signal,
         );
         if (
           !workout ||
@@ -82,7 +80,6 @@ export function createSelectedPatternStepWorkoutReader(
           return;
         return { steps, workout };
       },
-      patternScopedSelection(plan.id, scope.window, ['steps', 'workout']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { steps, workout } = snapshot.value;
@@ -92,17 +89,13 @@ export function createSelectedPatternStepWorkoutReader(
       input,
     );
     if (!evidence) return notComparable;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return declined;
     const exposure = await projectSelectedPatternStepEvidence(
-      database,
       steps,
       scope,
       evidence,
       snapshot,
     );
     const outcome = projectSelectedPatternWorkoutEvidence(
-      database,
       workout,
       scope,
       evidence,
@@ -114,7 +107,6 @@ export function createSelectedPatternStepWorkoutReader(
           registry: evidence.registry,
           exposure,
           outcome,
-          reproveScope: snapshot.reproveScope,
           reproveSourceOwner: snapshot.reproveSourceOwner,
         }
       : notComparable;

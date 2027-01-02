@@ -1,6 +1,6 @@
 import { canonicalJson } from './protocol';
 import { executionLimit } from './executionLimits';
-import { revalidateOwnedInitialConsultedRead } from './ownedInitialConsultedRead';
+import { admitsOwnedInitialConsultedRead } from './ownedInitialConsultedRead';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { availableEvidenceTools } from './initialEvidenceSearch';
 import { journaledEvidenceSearch } from './journaledEvidenceSearch';
@@ -69,7 +69,7 @@ export async function invokePreparedEvidenceSearch<TResult>(
 ): Promise<PreparedSearchResult> {
   const pending = state.pendingOperation;
   const input = context.researchInput;
-  if (pending?.kind !== 'tool' || !input) return { status: 'stale_evidence' };
+  if (pending?.kind !== 'tool' || !input) return { status: 'unavailable' };
   let searchedBatch: EvidenceBatch | undefined;
   let approvalPaused = false;
   const invocationTool: EvidenceSearchTool = {
@@ -156,13 +156,10 @@ export async function invokePreparedEvidenceSearch<TResult>(
     signal: authority.signal,
     timedOut: context.timedOut,
     reserveSearch: () =>
-      context.options.task.stagedConsultedResult?.initialLocalRead
-        ? revalidateOwnedInitialConsultedRead(context, state, tool).then((current) =>
-            current ? reservation() : { status: 'stale_evidence' as const },
-          )
+      context.options.task.stagedConsultedResult?.initialLocalRead &&
+      !admitsOwnedInitialConsultedRead(context, state, tool)
+        ? { status: 'unavailable' as const }
         : reservation(),
-    revalidateEvidence: (references, signal) =>
-      context.options.revalidateEvidence(references, signal),
     store,
   });
   // Plain arguments keep native message conversion at its existing boundary. No graph

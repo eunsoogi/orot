@@ -88,7 +88,6 @@ export async function seedCalendarDailyReport(
   await repository.put('health_observation', cited);
   const revision = fingerprint(cited);
   const prepared = await prepareReportCalendar(window.context);
-  prepared.snapshot.dispose();
   const base = createDailyReportContext(
     window.context,
     {

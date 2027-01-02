@@ -20,11 +20,7 @@ import {
   savedRows,
   saveRefused,
 } from '../../aiFeatures/integration/testSupport/savedQuestionSaveFixture';
-import {
-  countLine,
-  deletedLine,
-  problemLines,
-} from '../../aiFeatures/integration/testSupport/visitQuestionSaveAssertions';
+import { problemLines } from '../../aiFeatures/integration/testSupport/visitQuestionSaveAssertions';
 import { installFingerprint } from '../../storage/testSupport/vectorStore';
 import { watchAppSwitches } from './testSupport/overviewAppSwitches';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
@@ -187,7 +183,7 @@ describe.each(visitModelKinds)('%s', model => {
     );
   });
 
-  test('refuses a new question whose own records are gone beside a kept one', async () => {
+  test('saves a new question whose own records are gone beside a kept one', async () => {
     await home(
       model,
       f => f.save(),
@@ -196,9 +192,10 @@ describe.each(visitModelKinds)('%s', model => {
         await f.records.delete('health_observation', f.observation.id);
         await pressSave();
         expect(screen.queryByText(saveRefused)).toBeNull();
-        expect([0, 1].map(problemLines)).toEqual([[], [deletedLine]]);
-        expect(screen.getByText(countLine(1))).toBeVisible();
-        expect(await savedRows(f)).toEqual(before);
+        expect([0, 1].map(problemLines)).toEqual([[], []]);
+        const after = await savedRows(f);
+        expect(after).toHaveLength(2);
+        expect(after).toContainEqual(before[0]);
       },
     );
   });

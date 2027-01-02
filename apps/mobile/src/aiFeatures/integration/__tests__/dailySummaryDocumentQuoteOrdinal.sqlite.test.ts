@@ -52,6 +52,7 @@ test('AC10: when an earlier fact is removed for the model, the document quote st
     const prepared = await prepareDailyReportFacts(
       {
         input: {
+          clearGeneration: null,
           consent: { authorize: async () => 'authorized' },
           now: () => '2035-01-01T12:00:00Z',
           createRunId: () => 'shifted-ordinal',
@@ -64,7 +65,6 @@ test('AC10: when an earlier fact is removed for the model, the document quote st
         external: undefined,
       },
       snapshot,
-      selected,
     );
     const projected = await dailyReportGraphDocumentFacts({
       snapshot,
@@ -86,8 +86,6 @@ test('AC10: when an earlier fact is removed for the model, the document quote st
       selected,
       excludeDocumentFacts: false,
       facts: projected.facts.slice(1),
-      current: () => true,
-      reproveAdmittedSources: async () => snapshot,
     });
     if (!graph) throw new Error('Missing graph');
     const canonicalDoc = [...projected.admitted.values()].find(
@@ -98,13 +96,12 @@ test('AC10: when an earlier fact is removed for the model, the document quote st
     );
     const prepare = createDailyReportGraphDocumentTool({
       day: calendar.context,
-      groups: prepared.factSourceIndexes,
+      snapshot,
       admitted: projected.admitted,
       ordinals: shiftedOrdinals,
       seed: graph.evidence,
       data,
       current: () => true,
-      reprove: async () => snapshot,
     });
     const result = await prepare({
       operationRunId: 'shifted-ordinal',

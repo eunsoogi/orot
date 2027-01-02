@@ -76,7 +76,6 @@ export function ConversationVisitQuestionCard({
         appointment: visit.appointment,
         ...selection,
         resolveSource: services.resolveSource,
-        validateGeneratedArtifact: visit.validateSource,
       }),
     () => current()?.review.ownerKey === visit.review.ownerKey,
   );
@@ -126,9 +125,7 @@ export function ConversationVisitQuestionCard({
           onOpenSource(
             resolved
               ? reference
-              : services.registerVisitQuestionSource(reference, signal =>
-                  visit.validateSource(reference, signal),
-                ),
+              : services.registerVisitQuestionSource(reference),
           );
         }}
         onSave={async selection => {
@@ -171,10 +168,6 @@ export function ConversationVisitQuestionCard({
                   refused,
                   stored,
                 ),
-                async (reference, signal) =>
-                  (await outcome.result.validateSource(reference, signal)) ||
-                  (!signal.aborted &&
-                    (await latest.validateSource(reference, signal))),
               );
               const count = refused?.length;
               if (count)

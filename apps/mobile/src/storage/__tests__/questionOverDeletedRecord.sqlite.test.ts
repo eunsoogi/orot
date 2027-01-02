@@ -37,10 +37,6 @@ const changes = {
   },
 };
 const unharmed = ['nothing', 'another kind marked'];
-/** The same reason, and so the same text, as when the finished deletion closed
- * a result of this kind before. */
-const refusal = (name: CitedResult) =>
-  name.startsWith('research') ? 'source_deleted' : 'evidence_changed';
 
 test.each(
   bases.flatMap(basis =>
@@ -63,12 +59,9 @@ test.each(
       expect(await readersOf(opened, 'earlier')).toEqual(everyReader);
       const stored = await opened.repository.get('visit_question', 'earlier');
 
-      // The deletion comes after the last check, and before the next save.
-      const expected = kept ? 'saved' : refusal(name);
+      // The question was written before the deletion, so it is still saved.
       const during = await save('during', source, () => change(opened));
-      expect([during, await save('later', source)]).toEqual([
-        ...[expected, expected],
-      ]);
+      expect([during, await save('later', source)]).toEqual(['saved', 'saved']);
       expect(Boolean(await offer())).toBe(kept);
       expect(await readersOf(opened, 'earlier')).toEqual(
         kept ? everyReader : [],

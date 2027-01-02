@@ -14,17 +14,15 @@ import { restoreRetainedSources } from './restoreRetainedSources';
 import { stableJson } from './evidenceUtils';
 
 /** Persist storage identities, never turn-local e1/s1 aliases that can refer to different rows after restart. */
-export async function captureSymptomSummarySources(
+export function captureSymptomSummarySources(
   analysis: DiseaseHypothesisAnalysis,
   registry: LocalEvidenceReferenceRegistry,
-  signal: AbortSignal,
   admittedReferences: readonly EvidenceReference[] = references(analysis),
 ) {
   // Uncited inputs can influence prose and must share the same deletion boundary.
-  const { mapping, sources } = await captureEvidenceSources(
+  const { mapping, sources } = captureEvidenceSources(
     [...references(analysis), ...admittedReferences],
     registry,
-    signal,
   );
   return {
     analysis: mapAnalysis(analysis, ref => mapping.get(JSON.stringify(ref))!),

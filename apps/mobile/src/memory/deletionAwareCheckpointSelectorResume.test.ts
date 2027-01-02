@@ -79,7 +79,6 @@ describe('deletion-aware checkpoint selector resume', () => {
       jest.mocked(openLocalStorage).mockResolvedValue(repository);
 
       const provider = providerFor([]);
-      const revalidate = jest.fn(async () => true);
       const restore = jest.fn(async () => evidenceFor(reference));
       const resumeSaver = new SqliteCheckpointSaver(
         createLangGraphCheckpointStorage(database),
@@ -95,7 +94,6 @@ describe('deletion-aware checkpoint selector resume', () => {
         reference,
         provider.provider,
         resumeSaver,
-        revalidate,
         restore,
         threadId,
       );
@@ -103,12 +101,10 @@ describe('deletion-aware checkpoint selector resume', () => {
       const result = await runMultiAgentWorkflow(resumeOptions, { config });
       expect({
         status: result.status,
-        revalidationCalls: revalidate.mock.calls.length,
         restorationCalls: restore.mock.calls.length,
         providerCalls: provider.generate.mock.calls.length,
       }).toEqual({
-        status: 'stale_evidence',
-        revalidationCalls: 0,
+        status: 'unavailable',
         restorationCalls: 0,
         providerCalls: 0,
       });

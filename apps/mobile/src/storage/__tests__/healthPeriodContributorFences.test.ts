@@ -165,7 +165,7 @@ test("reopening an existing schema drops an earlier build's period triggers and 
   }
 });
 
-test('an existing logical marker rejects a freshly captured period in a new session, independently of generation fencing', async () => {
+test('an existing logical marker refuses the earlier period and saves an answer over a freshly captured one', async () => {
   const f = await periodContributorFixture('blood_glucose', 'measurements');
   try {
     await f.database.execute(
@@ -176,7 +176,7 @@ test('an existing logical marker rejects a freshly captured period in a new sess
     expect(await f.repository.get('health_observation', 'candidate')).toEqual(
       f.candidate,
     );
-    // First refusal: the marked row is out of the statistics while it is still
+    // The marked row is out of the statistics while it is still
     // stored, so the earlier period is refused even with the new generation.
     await expect(
       assertHealthPeriodCurrent(f.database, {
@@ -184,8 +184,7 @@ test('an existing logical marker rejects a freshly captured period in a new sess
         deletionGeneration: current.deletionGeneration,
       }),
     ).rejects.toThrow('The cited health period changed.');
-    // Second refusal: a period read after the mark passes that check, and the
-    // save still refuses it because of the mark alone.
+    // A period read after the mark passes that check, and its answer is saved.
     const revision = healthContextRevision(f.source.scope, current);
     const fresh = {
       ...f.source,
@@ -196,6 +195,7 @@ test('an existing logical marker rejects a freshly captured period in a new sess
       },
       revision,
       deletionGeneration: current.deletionGeneration,
+      mutationGeneration: current.mutationGeneration,
     };
     await expect(
       assertHealthPeriodCurrent(f.database, fresh),
@@ -204,19 +204,20 @@ test('an existing logical marker rejects a freshly captured period in a new sess
       'fresh',
       await f.conversation.currentGeneration(),
     );
-    await expect(
-      f.conversation.append({
-        id: 'late',
-        sessionId: 'fresh',
-        createdAt: '2026-10-06T00:00:00.000Z',
-        providerId: 'synthetic',
-        modelId: 'synthetic',
-        status: 'complete',
-        question: 'Synthetic',
-        answer: 'Synthetic',
-        sources: [fresh],
-      }),
-    ).rejects.toThrow('period source was removed');
+    await f.conversation.append({
+      id: 'late',
+      sessionId: 'fresh',
+      createdAt: '2026-10-06T00:00:00.000Z',
+      providerId: 'synthetic',
+      modelId: 'synthetic',
+      status: 'complete',
+      question: 'Synthetic',
+      answer: 'Synthetic',
+      sources: [fresh],
+    });
+    expect((await f.conversation.list('fresh')).items).toMatchObject([
+      { id: 'late' },
+    ]);
   } finally {
     f.close();
   }

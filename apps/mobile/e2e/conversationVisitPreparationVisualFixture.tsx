@@ -39,10 +39,6 @@ const visitQuestions = {
     [],
     () => 'synthetic-conversation-question',
   ),
-  validateSource: async (
-    _reference: VisitQuestionEvidenceItem,
-    signal: AbortSignal,
-  ) => !signal.aborted,
 };
 
 /** This fixture returns local synthetic content only; it never reads records or invokes a provider. */

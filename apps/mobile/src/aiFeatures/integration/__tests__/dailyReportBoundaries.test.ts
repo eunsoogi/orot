@@ -56,7 +56,7 @@ const request = () => ({
   signal: new AbortController().signal,
 });
 
-test('readmits a corrected source with fresh exact consent before its only model dispatch', async () => {
+test('sends the record as it was read when it is corrected during the consent question', async () => {
   await withMigratedDatabase(async connection => {
     const repo = createRecordRepository(connection.database);
     await repo.put('health_observation', observation);
@@ -79,8 +79,8 @@ test('readmits a corrected source with fresh exact consent before its only model
     expect(result.status).toBe('completed');
     expect(generate).toHaveBeenCalledTimes(1);
     const payload = JSON.stringify(generate.mock.calls[0]![0]);
-    expect(payload).toContain('99');
-    expect(payload).not.toContain('72');
+    expect(payload).toContain('72');
+    expect(payload).not.toContain('99');
     expect(
       (
         await connection.database.execute(

@@ -54,9 +54,8 @@ export function optionalConversationActionCapture(
       if (!operationKey) return;
       const row = (
         await database.execute(
-          `SELECT j.input, j.refs, j.revision, w.claimed, e.value AS epoch
+          `SELECT j.input, j.refs, j.revision, w.claimed
         FROM conversation_operation_journal j JOIN conversation_workflow_resumes w ON w.request_id=j.request_id
-        JOIN conversation_journal_epoch e ON e.id=1
         WHERE j.request_id=? AND j.run_id=? AND j.operation_id=? AND j.status='ready'`,
           [
             identity.requestId,
@@ -65,13 +64,7 @@ export function optionalConversationActionCapture(
           ],
         )
       ).rows[0];
-      if (
-        !row ||
-        typeof row.input !== 'string' ||
-        typeof row.refs !== 'string' ||
-        (input.recoverySourceEpoch !== undefined &&
-          row.epoch !== input.recoverySourceEpoch)
-      )
+      if (!row || typeof row.input !== 'string' || typeof row.refs !== 'string')
         return;
       const selected = JSON.parse(row.input).researchInput?.userMessage;
       if (typeof selected !== 'string') return;
@@ -96,7 +89,6 @@ export function optionalConversationActionCapture(
         manifest,
         checkpointId: input.checkpointId,
         attempt: input.attempt,
-        sourceEpoch: Number(row.epoch),
         request: input.options.request,
         exactInput: continuationInput(input.options),
         submittedInput: input.submittedInput ?? null,
@@ -114,7 +106,6 @@ export function optionalConversationActionCapture(
               : null,
           attempt: input.attempt,
           claimed: row.claimed as 0 | 1,
-          epoch: Number(row.epoch),
           operationKey,
           sourceRequestId,
           checkpointId: input.checkpointId,

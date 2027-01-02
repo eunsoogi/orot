@@ -1,23 +1,12 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/safeArea';
-import { withUnownedBookmarkCatalogFixture } from '../../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { createRecordRepository } from '@orot/storage';
-import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
-import { createAiFeatureServices } from '../featureServices';
-import {
-  apple,
-  localData,
-  selectionStore,
-} from '../testSupport/featureServiceFixtures';
-import { createConversationVisitTurn } from '../conversationVisitTurn';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { apple, selectionStore } from '../testSupport/featureServiceFixtures';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
-import { openSavedGeneratedReportReferences } from '../../../memory/openSavedGeneratedReportReferences';
 import { t } from '../../../i18n';
+import { roundTripVisitTurn } from '../testSupport/roundTripVisitTurn';
 
 jest.mock('../../../memory/openSavedGeneratedReportReferences');
 jest.mock('../visitQuestionsRouteOperations', () =>
@@ -43,68 +32,23 @@ test('real Visit shortcut commits the same inline questions after reopening SQLi
   });
   const provider = { ...apple.provider, generate, stream: undefined };
   const consent = { authorize: jest.fn(async () => 'authorized' as const) };
-  const feature = await createMountedShortcutRoundTrip(async database => {
-    const repository = createRecordRepository(database);
-    if (!(await repository.get('appointment', appointment.id)))
-      await repository.put('appointment', {
-        ...appointment,
-        effectiveAt: '2035-11-01T00:00:00Z',
-      });
-    const selectedRecord = (await repository.get(
-      'appointment',
-      appointment.id,
-    ))!;
-    const selection = { providerId: provider.id, modelId: apple.modelId };
-    const data = localData([]).data;
-    const dependencies = {
+  const feature = await createMountedShortcutRoundTrip(database =>
+    roundTripVisitTurn(database, consent, {
       selectedAi: {
-        selectionStore: selectionStore(selection),
+        selectionStore: selectionStore({
+          providerId: provider.id,
+          modelId: apple.modelId,
+        }),
         loadAppleOption: async () => ({ ...apple, provider }),
       },
-      loadLocalData: async () => ({
-        ...data,
-        openConversationArtifactStorage: async () =>
-          createConversationArtifactStorage(database),
-        repository: {
-          ...data.repository,
-          readRecord: repository.get.bind(repository),
-        },
-      }),
-    };
-    const services = createAiFeatureServices(consent, dependencies);
-    const prepareVisitQuestionTurn = createConversationVisitTurn({
-      loadLocalData: dependencies.loadLocalData,
-      registry: new LocalEvidenceReferenceRegistry(),
-      loadSaved: async () => ({
-        status: 'ready',
-        appointmentId: appointment.id,
-        questions: [],
-        caveats: [],
-        restorationNotice: '',
-      }),
-      registerSource: services.registerVisitQuestionSource,
-    });
-    jest
-      .mocked(defaultVisitQuestionRouteOperations.loadAppointment)
-      .mockResolvedValue(selectedRecord);
-    jest
-      .mocked(openSavedGeneratedReportReferences)
-      .mockResolvedValue(
-        withUnownedBookmarkCatalogFixture(
-          createConversationArtifactStorage(database),
-        ),
-      );
-    return {
-      services: { ...services, prepareVisitQuestionTurn },
-      dependencies,
-      consent,
-    };
-  });
+    }),
+  );
   jest
     .mocked(defaultVisitQuestionRouteOperations.generate)
     .mockImplementation(async input => {
       await input.beforeResearch?.();
       return {
+        retainedSource: () => undefined,
         status: 'ready',
         questions: [
           {
@@ -116,7 +60,6 @@ test('real Visit shortcut commits the same inline questions after reopening SQLi
           },
         ],
         caveats: [],
-        validateSource: async () => true,
       };
     });
   jest.mocked(conversationExecutionNative).mockReturnValue({

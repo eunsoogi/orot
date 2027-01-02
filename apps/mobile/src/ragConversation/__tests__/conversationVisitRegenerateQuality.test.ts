@@ -51,7 +51,6 @@ test('regeneration uses the same decision prompt and bounded quality correction 
     visitQuestions: {
       appointment,
       review: oldReview,
-      validateSource: async () => true,
     },
   }));
   const message = store.getSnapshot().sessions[0]!.messages[1]!;
@@ -81,10 +80,10 @@ test('regeneration uses the same decision prompt and bounded quality correction 
       if (result.status !== 'ready')
         throw new Error('Synthetic workflow did not produce ready questions');
       return {
+        retainedSource: () => undefined,
         status: 'ready',
         questions: result.questions,
         caveats: [],
-        validateSource: async () => true,
       };
     });
   const turn = createConversationVisitTurn({

@@ -23,7 +23,6 @@ function fixture() {
     actions: [{ id: 'save', authorize, execute }],
     checkpointer: {},
     operationJournal: { loadPrepared: async () => undefined },
-    revalidateEvidence: async () => true,
   } as unknown as MultiAgentWorkflowOptions<unknown>;
   const context = {
     options,

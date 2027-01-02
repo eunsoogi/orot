@@ -114,10 +114,9 @@ export async function prepareAndPersistVisitTurn(input: {
     const captured = await captureConversationVisitCandidates({
       target: target!,
       candidates,
-      validate: async () => true,
+      retained: seeded.retained,
       register: registerSource,
       registry,
-      signal,
     });
     const materialized = await appendCapturedVisitTurn({
       storage: seeded.storage,

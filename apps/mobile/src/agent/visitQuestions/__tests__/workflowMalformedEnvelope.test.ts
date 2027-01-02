@@ -7,7 +7,7 @@ import {
 import { runVisitQuestionWorkflow } from '../workflow';
 import { providerSuccess } from '@orot/model-runtime';
 
-test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
+test.each(['valid', 'malformed', 'unknown', 'cancelled'] as const)(
   'repairs a malformed envelope after two searches while preserving validation: %s',
   async correction => {
     const fixture = preparedContext();
@@ -20,10 +20,8 @@ test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
       1,
       'personal_record',
     );
-    const revalidate = jest.fn(async () => true);
     const prepared = {
       ...fixture,
-      revalidateEvidence: revalidate,
       evidence: {
         ...fixture.evidence,
         batch: { ...fixture.evidence.batch, items: [], coverage: [] },
@@ -55,8 +53,6 @@ test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
       ],
       (_request, index) => {
         if (index === 2 && correction === 'cancelled') controller.abort();
-        if (index === 2 && correction === 'stale')
-          revalidate.mockResolvedValue(false);
       },
     );
     const provider = {
@@ -77,10 +73,8 @@ test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
       ...onDeviceReport(provider),
       signal: controller.signal,
     });
-    if (correction === 'cancelled' || correction === 'stale') {
-      expect(result.status).toBe(
-        correction === 'cancelled' ? 'cancelled' : 'refresh_required',
-      );
+    if (correction === 'cancelled') {
+      expect(result.status).toBe('cancelled');
       expect(requests).toHaveLength(3);
     } else {
       expect(result.status).toBe(

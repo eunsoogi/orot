@@ -1,11 +1,6 @@
 import {
-  loadCitedSource,
-  type CitedSourcePorts,
-} from '../../../agent/visitQuestions/citedSource';
-import { conversationSourceItem } from '../../../agent/visitQuestions/conversationEvidence';
-import {
+  conversationSourceUnchanged,
   readConversationEvidenceSource,
-  visitConversationSources,
 } from '../../../agent/visitQuestions/conversationSources';
 import {
   firstJPEG,
@@ -17,10 +12,6 @@ import {
   runVisit,
   type PhotoFixture,
 } from '../testSupport/visitConversationEvidenceFixture';
-
-const ports = {
-  conversation: visitConversationSources,
-} as unknown as CitedSourcePorts;
 
 /** Lets every statement that reads `table` fail, as a full or busy store does. */
 async function breakReads({ archive }: PhotoFixture, table: string) {
@@ -73,28 +64,20 @@ test.each([
       await add(f);
       const { metadata } = await runVisit(f);
       const source = [...metadata.values()][0]!.conversationSource!;
-      const item = conversationSourceItem(source);
-      const current = { metadata: { conversationSource: source } };
-      expect(await loadCitedSource(ports, item)).toMatchObject(current);
 
       const failure = await fail(f);
-      await expect(loadCitedSource(ports, item)).rejects.toThrow();
-      // A failed read propagates from validate and reports unavailable, never missing.
-      await expect(visitConversationSources.validate(source)).rejects.toThrow();
+      // A failed read throws and reports unavailable, never missing.
+      await expect(conversationSourceUnchanged(source)).rejects.toThrow();
       const { signal } = new AbortController();
       expect(await readConversationEvidenceSource(source, signal)).toEqual({
         status: 'unavailable',
       });
       failure.mockRestore();
 
-      expect(await loadCitedSource(ports, item)).toMatchObject(current);
       expect(
         await readConversationEvidenceSource(source, signal),
       ).toMatchObject({ status: 'available' });
       await remove(f);
-      expect(await loadCitedSource(ports, item)).toEqual({
-        refused: 'source_deleted',
-      });
       expect(await readConversationEvidenceSource(source, signal)).toEqual({
         status: 'missing',
       });

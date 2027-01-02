@@ -1,5 +1,5 @@
 import { reportSourceEdited } from './savedReportSourceEdits';
-import { assertPlannedPeriodNotRemoved } from './boundPeriodRemovalPlan';
+import { assertPeriodNotRemoved } from './conversationPeriodRemoval';
 import { legacySummaryPeriodAvailable } from './legacySummaryPeriodQuarantine';
 import { type SqlExecutor, type ManualHistoryRepository } from '@orot/storage';
 import {
@@ -173,7 +173,7 @@ export async function assertRetainedEvidenceCurrent(
   for (const source of sources) {
     if (isPeriodSummarySource(source)) {
       await assertSymptomPeriodAvailable(tx, source);
-      await assertPlannedPeriodNotRemoved(tx, source);
+      await assertPeriodNotRemoved(tx, source);
       await (validatePeriod ?? assertSummaryPeriodCurrent)(
         tx,
         source,

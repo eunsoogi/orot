@@ -107,6 +107,7 @@ export async function restoreRetainedSources(
               scope: source.scope,
               original: reference,
               expectedRevision: source.revision,
+              retained: { period: source },
             })
           : registry.add({
               reference,
@@ -200,6 +201,7 @@ export async function restoreRetainedSources(
     const current = registry.add({
       reference,
       content: '',
+      retained: { records: source.records },
       readSource,
       validate: async signal =>
         (await readSource(signal)).status === 'available',

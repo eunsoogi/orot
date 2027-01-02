@@ -1,4 +1,3 @@
-import { dailyDocumentReadBatch as batch } from './dailyDocumentReadBatch';
 import type { EvidenceBatch, EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { JsonObject, LanguageModelResponse } from '@orot/model-runtime';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
@@ -18,19 +17,37 @@ import {
 } from './dailyReportReadPolicy';
 import type { prepareDailyReportTaskEvidence } from './dailyReportTaskEvidence';
 import { stableJson } from './evidenceUtils';
-import {
-  dailyReadOrigin,
-  matchesDailyReadAfterProof,
-} from './dailyReportReadScopeProof';
 import { parseDailyReportToolCall } from './dailyReportToolOffer';
 
 type Seed = NonNullable<ReturnType<typeof prepareDailyReportTaskEvidence>>;
+
+function batch(
+  request: EvidenceSearchRequest,
+  items: EvidenceBatch['items'],
+  gaps: readonly string[] = [],
+  conflicts: readonly string[] = [],
+): EvidenceBatch {
+  return {
+    items,
+    conflicts,
+    coverage: [
+      {
+        sourceKind: 'personal_record',
+        searchedSourceIds: [...new Set(items.map(item => item.sourceId))],
+        gaps,
+        truncated: false,
+        resultLimit: request.resultLimit,
+        returnedCount: items.length,
+      },
+    ],
+  };
+}
 
 /** The page remains deferred until the common graph has consumed one exact
  * native callback with the owned quote schema. No model call occurs here. */
 export function createDailyReportGraphDocumentTool(input: {
   day: DailyReportCalendarWindow;
-  groups: readonly (readonly number[])[];
+  snapshot: DailyReportSnapshotResult;
   admitted: ReadonlyMap<number, DailyRead>;
   /** Prepared fact index to the ordinal shown to the model. */
   ordinals?: ReadonlyMap<number, number>;
@@ -38,7 +55,6 @@ export function createDailyReportGraphDocumentTool(input: {
   data: Pick<LocalEvidenceData, 'findIdentifiers'>;
   current(): boolean;
   onNoEvidence?(): void;
-  reprove(signal: AbortSignal): Promise<DailyReportSnapshotResult | null>;
 }) {
   // Only expose deferred document spans that exist in the model's ordinal map.
   const modelAdmitted = input.ordinals
@@ -48,7 +64,6 @@ export function createDailyReportGraphDocumentTool(input: {
     : input.admitted;
   const ordinalOf = (canonical: number) =>
     input.ordinals ? input.ordinals.get(canonical) : canonical;
-  const original = dailyReadOrigin(input.admitted);
   const quoted = new Set<number>();
   const hasUnreadSpan = () =>
     [...modelAdmitted.values()].some(
@@ -83,36 +98,17 @@ export function createDailyReportGraphDocumentTool(input: {
     const ordinal = ordinalOf(read.index);
     if (ordinal === undefined) return;
     const expected = read.span!;
-    const reprove = async () => {
-      if (!current()) return null;
-      const latest = await input.reprove(signal);
-      if (!current() || !latest || !original) return null;
-      return matchesDailyReadAfterProof({
-        original,
-        latest,
-        read,
-        groups: input.groups,
-        day: input.day,
-      })
-        ? latest
-        : null;
-    };
-    const fresh = await reprove();
-    if (!fresh)
-      return {
-        batch: batch(request, [], [], ['daily_document_source_changed']),
-      };
     const [projected] = await dailyQuoteProject(
       input.data,
       signal,
-    )(fresh.values)([expected.text]);
+    )(input.snapshot.values)([expected.text]);
     if (!projected?.text || !current()) return;
     const settle = async (
       response: LanguageModelResponse,
       _signal: AbortSignal,
       checkedEvidence: EvidenceBatch,
     ): Promise<EvidenceBatch | undefined> => {
-      if (!(await reprove()) || !current()) return;
+      if (!current()) return;
       const quotes = selectedDailyDocumentQuotes(response, projected.text);
       if (!quotes) return;
       quoted.add(read.index);
@@ -126,17 +122,11 @@ export function createDailyReportGraphDocumentTool(input: {
         }
         return batch(request, [], [DAILY_NO_MATCH_REASON]);
       }
-      const originalFact = input.seed.facts[ordinal]?.fact;
-      if (originalFact?.undeliveredDocumentEvidence !== true) return;
+      const original = input.seed.facts[ordinal]?.fact;
+      if (original?.undeliveredDocumentEvidence !== true) return;
       const content =
-        originalFact.text +
-        '\\n' +
-        JSON.stringify({ exactExcerptQuotes: quotes });
-      const item = input.seed.registerProjection(
-        ordinal,
-        content,
-        input.current,
-      );
+        original.text + '\\n' + JSON.stringify({ exactExcerptQuotes: quotes });
+      const item = input.seed.registerProjection(ordinal, content);
       return item ? batch(request, [item]) : undefined;
     };
     return {
@@ -145,8 +135,6 @@ export function createDailyReportGraphDocumentTool(input: {
         instruction: dailyDocumentQuoteInstruction,
         receipt: { index: ordinal, quoteSelectionPending: true },
         data: { index: ordinal, text: projected.text },
-        revalidate: async (proofSignal: AbortSignal) =>
-          !proofSignal.aborted && Boolean(await reprove()),
         settle,
       },
     };
@@ -213,19 +201,16 @@ export function bindDailyReportGraphDocumentTool(
     }) {
       if (request.toolId !== tool.id) return;
       const candidate = pending.get(request.operationKey);
-      if (!candidate)
-        return request.checkedBatch.coverage.some(row =>
-          row.gaps.includes(marker),
+      if (!candidate) {
+        if (
+          request.checkedBatch.coverage.some(row => row.gaps.includes(marker))
         )
-          ? { status: 'stale_evidence' as const }
-          : undefined;
+          throw new Error('The document excerpt was already taken.');
+        return;
+      }
       pending.delete(request.operationKey);
-      if (
-        request.signal.aborted ||
-        !input.current() ||
-        stableJson(request.checkedBatch) !== stableJson(candidate.batch)
-      )
-        return { status: 'stale_evidence' as const };
+      if (stableJson(request.checkedBatch) !== stableJson(candidate.batch))
+        throw new Error('The document excerpt belongs to another read.');
       return candidate.continuation;
     },
     close() {

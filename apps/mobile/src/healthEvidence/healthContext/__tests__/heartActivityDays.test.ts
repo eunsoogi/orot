@@ -1,7 +1,4 @@
-import {
-  createHealthContextReader,
-  HealthContextChangedError,
-} from '../reader';
+import { createHealthContextReader } from '../reader';
 import { healthContextRevision } from '../scope';
 import { healthContextContent } from '../../../aiFeatures/integration/healthContextEvidence';
 import {
@@ -122,50 +119,38 @@ test('the health record tool output and revision are unchanged by stored groups'
   }
 });
 
-test.each(['change', 'cancel'] as const)(
-  'a %s during the stored overlap read cannot publish a stale report',
-  async mode => {
-    const f = await heartActivityFixture();
-    try {
-      await f.fill();
-      const controller = new AbortController();
-      let interrupted = false;
-      const read = createHealthContextReader({
-        ...f.database,
-        transaction: work =>
-          f.database.transaction(tx =>
-            work({
-              ...tx,
-              async execute(sql, params) {
-                const result = await tx.execute(sql, params);
-                if (
-                  !interrupted &&
-                  sql.includes('health_quantity_day_heart t')
-                ) {
-                  interrupted = true;
-                  if (mode === 'cancel') controller.abort();
-                  else
-                    await tx.execute(
-                      "DELETE FROM health_observations WHERE id = 'w-dst'",
-                    );
-                }
-                return result;
-              },
-            }),
-          ),
-      });
-      await expect(
-        read(window, ['measurements'], controller.signal),
-      ).rejects.toThrow(
-        mode === 'change' ? HealthContextChangedError : 'cancelled',
-      );
-      expect(interrupted).toBe(true);
-      expect(await read(window, ['measurements'])).toEqual(
-        await createHealthContextReader(f.database)(window, ['measurements']),
-      );
-      await expectHeartParity(f.database);
-    } finally {
-      f.close();
-    }
-  },
-);
+test('a cancel during the stored overlap read cannot publish a stale report', async () => {
+  const f = await heartActivityFixture();
+  try {
+    await f.fill();
+    const controller = new AbortController();
+    let interrupted = false;
+    const read = createHealthContextReader({
+      ...f.database,
+      transaction: work =>
+        f.database.transaction(tx =>
+          work({
+            ...tx,
+            async execute(sql, params) {
+              const result = await tx.execute(sql, params);
+              if (!interrupted && sql.includes('health_quantity_day_heart t')) {
+                interrupted = true;
+                controller.abort();
+              }
+              return result;
+            },
+          }),
+        ),
+    });
+    await expect(
+      read(window, ['measurements'], controller.signal),
+    ).rejects.toThrow('cancelled');
+    expect(interrupted).toBe(true);
+    expect(await read(window, ['measurements'])).toEqual(
+      await createHealthContextReader(f.database)(window, ['measurements']),
+    );
+    await expectHeartParity(f.database);
+  } finally {
+    f.close();
+  }
+});

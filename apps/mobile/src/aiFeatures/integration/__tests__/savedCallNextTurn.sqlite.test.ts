@@ -182,22 +182,13 @@ test('deleting a call or its conversation removes the text from later input', as
       citations: [],
       sources: [],
     });
-    const isCurrent = () =>
-      f.storage.protectedPromptHistoryIsCurrent(
-        f.session.id,
-        0,
-        parents,
-        signal,
-      );
-    expect(await isCurrent()).toBe(true);
 
     await database.execute(
       'DELETE FROM conversation_voice_end_markers WHERE id = ?',
       [`voice-end:${first}`],
     );
-    // A request prepared with the call fails its check, and an answer that
-    // was given the call text goes with it, like one built on a typed turn.
-    expect(await isCurrent()).toBe(false);
+    // An answer that was given the call text goes with it, like one built on
+    // a typed turn.
     const { body } = await nextInput(f);
     expect(body).not.toMatch(/두통|used the call/u);
 

@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { materialValues } from '../materialValues';
 import {
   openMigratedConnection,
@@ -120,9 +121,9 @@ test('reads an exact historical window through the production tool and revalidat
         meanRecordedDailyMinutes: 90,
         overlappingStageMinutes: 30,
       });
-      expect(
-        await registry.revalidateEvidence(batch.items, request.signal),
-      ).toBe(true);
+      expect(await sourcesOpen(registry, batch.items, request.signal)).toBe(
+        true,
+      );
       const reference = registry.resolve(batch.items[0]!);
       expect(reference?.locator).toMatchObject({
         topic: 'measurements',
@@ -134,13 +135,14 @@ test('reads an exact historical window through the production tool and revalidat
         value: { kind: 'quantity', amount: 7, unit: 'count/min' },
       });
       expect(
-        await registry.revalidateEvidence([batch.items[0]!], request.signal),
+        await sourcesOpen(registry, [batch.items[0]!], request.signal),
       ).toBe(false);
       expect(
         (await registry.readSource(batch.items[0]!, request.signal)).status,
       ).toBe('changed');
       expect(
-        await registry.revalidateEvidence(
+        await sourcesOpen(
+          registry,
           [batch.items[1]!, batch.items[2]!],
           request.signal,
         ),

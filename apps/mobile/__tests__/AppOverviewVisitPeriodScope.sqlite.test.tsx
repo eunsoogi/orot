@@ -110,16 +110,13 @@ test.each([
   },
 );
 
-test('an unnamed deletion is applied by the conversation store without a card check', async () => {
+test('an unnamed deletion is applied by the conversation store', async () => {
   const f = await mountVisitDeletionScope('generated');
   try {
     await showVisit('generated', f);
-    const reads = f.reads();
     // The scope is unknown, so the turn is withdrawn once, by the store.
     await act(async () => notifyLocalSourceDeleted('healthkit'));
     await waitFor(() => expect(f.body()).toBeNull());
-    // The card itself re-checks no citation (the saved fallback may re-read).
-    expect(f.reads().citationChecks).toBe(reads.citationChecks);
   } finally {
     await f.close();
   }

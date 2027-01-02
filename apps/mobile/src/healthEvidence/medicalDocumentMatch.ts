@@ -44,9 +44,7 @@ const FILE_TYPE_TERMS = new Set([
   'wav',
 ]);
 
-export function medicalDocumentAdmissionTerms(
-  terms: readonly string[],
-): string[] {
+function medicalDocumentAdmissionTerms(terms: readonly string[]): string[] {
   return terms.filter(
     term => /\p{L}/u.test(term) && !FILE_TYPE_TERMS.has(term),
   );
@@ -163,18 +161,5 @@ export function medicalDocumentAdmission(
       named,
       ...admissionTerms.flatMap(term => [term, term, term]),
     ],
-  };
-}
-
-/** A document title can change admission of another document, even if this
- * one supplied no excerpt. Use exactly the stock whole-title and term tests. */
-export function medicalDocumentTitleDependency(
-  query: string,
-  terms: readonly string[],
-) {
-  const admissionTerms = medicalDocumentAdmissionTerms(terms);
-  return {
-    sql: `(${MEDICAL_DOCUMENT_SOURCE('r')} AND (${namedTitleSql('r')}${admissionTerms.map(() => ` OR instr(${lowerTitle('r')}, ?) > 0`).join('')}))`,
-    parameters: [query.normalize('NFKC').toLowerCase(), ...admissionTerms],
   };
 }

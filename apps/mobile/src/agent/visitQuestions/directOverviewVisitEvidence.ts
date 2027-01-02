@@ -5,8 +5,8 @@ import { hasOnlyPassiveVisitDiscovery } from './overviewVisitPrefetch';
 export { overviewVisitPrefetch } from './overviewVisitPrefetch';
 import {
   overviewVisitPeriodDays,
-  type CaptureVisitPeriodEmpty,
-} from './overviewVisitPeriodEmptyProof';
+  type ReadVisitPeriodEmpty,
+} from './overviewVisitPeriodEmpty';
 import {
   deferEvidenceAdapter,
   observeUntilAbort,
@@ -17,8 +17,6 @@ import {
   type MultiAgentInvocation,
   type MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
-import { t } from '../../i18n';
-import type { VisitQuestionWorkflowResult } from './workflowResults';
 import {
   bindScopedAppReads,
   bindScopedAppReadsWithResults,
@@ -32,10 +30,10 @@ import {
 type Owner = MultiAgentWorkflowOptions<VisitQuestionTaskResult>;
 type Prepared =
   | { readonly status: 'ready'; readonly batch: EvidenceBatch }
-  | { readonly status: 'empty' | 'cancelled' | 'stale' | 'unavailable' };
+  | { readonly status: 'empty' | 'cancelled' | 'unavailable' };
 
 /** The explicit Overview button has one app-owned, bounded local read. Use
- * the stock Visit period tool and alias/revision proof, not a ranked text query. */
+ * the stock Visit period tool, not a ranked text query. */
 export async function prepareDirectOverviewVisitEvidence(
   owner: Owner,
   signal: AbortSignal,
@@ -108,18 +106,7 @@ export async function prepareDirectOverviewVisitEvidence(
         );
       return { status: clean ? 'empty' : 'unavailable' };
     }
-    // Only positive source revisions can become initial evidence. No negative
-    // observation survives this optional read or authorizes a global absence.
-    const proof = await observeUntilAbort(
-      deferEvidenceAdapter(signal, () =>
-        owner.revalidateEvidence(batch.items, signal),
-      ),
-      signal,
-    );
-    if (signal.aborted || proof.kind === 'cancelled')
-      return { status: 'cancelled' };
-    if (proof.kind !== 'value') return { status: 'unavailable' };
-    return proof.value ? { status: 'ready', batch } : { status: 'stale' };
+    return { status: 'ready', batch };
   } catch {
     return { status: signal.aborted ? 'cancelled' : 'unavailable' };
   }
@@ -131,7 +118,7 @@ export async function runVisitWithDirectEvidence(
   prefetch:
     | {
         readonly tools: readonly EvidenceSearchTool[];
-        readonly capture?: CaptureVisitPeriodEmpty;
+        readonly readEmpty?: ReadVisitPeriodEmpty;
       }
     | undefined,
   invocation: MultiAgentInvocation,
@@ -171,17 +158,15 @@ export async function runVisitWithDirectEvidence(
   );
   if (seed.status === 'cancelled' || signal.aborted)
     return { kind: 'early', early: { status: 'cancelled' } } as const;
-  if (seed.status === 'stale') return { kind: 'stale' } as const;
   const onlyPassiveDiscovery = hasOnlyPassiveVisitDiscovery(prefetch);
   if (
     seed.status === 'empty' &&
-    prefetch.capture &&
+    prefetch.readEmpty &&
     onlyPassiveDiscovery &&
     !options.execution.consentScope?.dataCategories.includes('meal_records')
   ) {
     const empty = await runCheckedEmptyOverviewVisit(
-      bound,
-      prefetch.capture,
+      prefetch.readEmpty,
       signal,
     );
     if (empty) return empty;
@@ -208,17 +193,4 @@ export async function runVisitWithDirectEvidence(
       invocation,
     ),
   };
-}
-
-export function staleVisitPrefetch(
-  memoryStatus: Extract<
-    VisitQuestionWorkflowResult,
-    { status: 'ready' }
-  >['memoryStatus'],
-) {
-  return {
-    status: 'refresh_required',
-    message: t('visitQuestions.workflowResults.failure.staleEvidence'),
-    memoryStatus,
-  } as const;
 }

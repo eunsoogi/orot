@@ -1,6 +1,5 @@
-import type { PersonalEvidenceScopeProof } from '../../healthEvidence/scopedPersonalEvidenceRead';
 import { t } from '../../i18n';
-import type { ReadValidationChunks } from './evidenceValidationContext';
+import type { CurrentChunkReaders } from './chunkUnchanged';
 import type { HealthEvidenceInventory } from '../../healthEvidence/coverage';
 import type { EvidenceBatch, EvidenceItem } from '@orot/agent-runtime';
 import type {
@@ -66,7 +65,7 @@ export async function createLocalEvidenceSnapshot(input: {
   readonly calendarDates?: boolean;
   readonly persistedChunks: readonly EvidenceChunk[];
   readonly loadCurrentPersistedChunks: () => Promise<readonly EvidenceChunk[]>;
-  readonly loadCurrentPersistedChunksFor?: ReadValidationChunks;
+  readonly loadCurrentPersistedChunksFor?: CurrentChunkReaders['loadCurrentPersistedChunksFor'];
   readonly staleArtifacts: readonly StaleEvidenceArtifact[];
   readonly loadCurrentStaleArtifacts: () => Promise<
     readonly StaleEvidenceArtifact[]
@@ -77,7 +76,6 @@ export async function createLocalEvidenceSnapshot(input: {
   readonly personalRecordsOnly?: boolean;
   readonly memoryStorage: Pick<AgentMemoryStorageAdapter, 'listRecords'>;
   readonly registry: LocalEvidenceReferenceRegistry;
-  readonly scopeCurrent?: PersonalEvidenceScopeProof;
 }): Promise<LocalEvidenceSnapshot> {
   // Register both stores before serializing any content so cross-record IDs are redacted too.
   registerMemoryIdentifiers(input.memoryRecords, input.registry);
@@ -92,7 +90,6 @@ export async function createLocalEvidenceSnapshot(input: {
         repository: input.manualHistory,
         registry: input.registry,
         calendarDates: input.calendarDates,
-        scopeCurrent: input.scopeCurrent,
       })
     : { items: [], chunks: [] };
   const memory = input.personalRecordsOnly

@@ -48,29 +48,21 @@ export function pauseBoundaryWrapper<TResult>(context: RuntimeContext<TResult>) 
           pending.operationKey,
         ))
       ) {
-        stop(context, 'Prepared operation context is no longer current.', 'stale_evidence');
+        stop(context, 'The prepared operation context could not be restored.', 'unavailable');
         // Nothing is left to approve. A kept wait would send the graph back to this same step.
         return { ...completeState(), awaitingAuthorization: undefined };
       }
-      const recovery = (await context.options.operationJournal?.refreshRecovery?.()) !== false;
-      if (context.pause)
-        context.pause.setRecoveryCheck(
-          context.options.operationJournal?.refreshRecovery
-            ? () => context.options.operationJournal!.refreshRecovery!()
-            : undefined,
-        );
       if (context.pause)
         context.pause.savableWait =
-          recovery &&
-          (!pending ||
-            resumeState(
-              {
-                ...state,
-                pendingOperation: undefined,
-                awaitingAuthorization: pending.operationKey,
-              },
-              context.options,
-            ) !== undefined);
+          !pending ||
+          resumeState(
+            {
+              ...state,
+              pendingOperation: undefined,
+              awaitingAuthorization: pending.operationKey,
+            },
+            context.options,
+          ) !== undefined;
       context.activeModelOperation =
         pending?.kind === 'model'
           ? { operationKey: pending.operationKey, callIndex: 0 }
@@ -97,9 +89,7 @@ export function pauseBoundaryWrapper<TResult>(context: RuntimeContext<TResult>) 
       } finally {
         context.activeModelOperation = undefined;
       }
-      const recoverable = (await context.options.operationJournal?.refreshRecovery?.()) !== false;
-      if (context.pause && !recoverable) context.pause.savableWait = false;
-      const drains = recoverable && context.pause?.boundary({ ...state, ...update }, context);
+      const drains = context.pause?.boundary({ ...state, ...update }, context);
       if (update.awaitingAuthorization && !drains) {
         // Nothing new happened, so running this step again would interrupt it again at once, without
         // a limit. Its wait edge is only for a drained graph that a later run continues.
@@ -119,13 +109,7 @@ export async function invokeWithPause<TResult>(
   try {
     return await invoke();
   } catch (error) {
-    if (
-      !isGraphDrained(error) ||
-      !context.pause ||
-      context.signal.aborted ||
-      (await context.options.operationJournal?.refreshRecovery?.()) === false
-    )
-      throw error;
+    if (!isGraphDrained(error) || !context.pause || context.signal.aborted) throw error;
     const snapshot = await read();
     const state = resumeState(snapshot.values as MultiAgentCheckpointState, context.options);
     if (!state || context.signal.aborted) throw error;
@@ -134,7 +118,7 @@ export async function invokeWithPause<TResult>(
   }
 }
 
-/** Structural/run-identity gate only. Resume still revalidates and restores source revisions. */
+/** Structural/run-identity gate only. Resume still restores the evidence. */
 export function isMultiAgentCheckpointResumable<TResult>(
   value: unknown,
   options: MultiAgentWorkflowOptions<TResult>,

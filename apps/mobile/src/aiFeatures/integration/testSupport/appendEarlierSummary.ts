@@ -27,12 +27,11 @@ export async function appendEarlierSummary(input: {
     modelId: 'synthetic',
     modelName: 'Synthetic',
     inputLineage: 'complete',
-    ...(await captureSymptomSummarySources(
+    ...captureSymptomSummarySources(
       input.analysis,
       input.registry,
-      signal,
       input.admitted,
-    )),
+    ),
   };
   await input.storage.append(saved, signal);
   return saved;

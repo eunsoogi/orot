@@ -9,10 +9,11 @@ import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { EvidenceRegistrySnapshot } from './evidenceRegistrySnapshot';
 import type { AiFeatureLocalData } from './localData';
 import { restoreRetainedSources } from './restoreRetainedSources';
+import { restoreConversationSummarySource } from './restoreConversationSummarySource';
 import { stableJson } from './evidenceUtils';
 
 /** Rebind protected aliases to fresh local readers, not to a new search or regenerated answer.
- * The caller must validate the protected descriptor and fence its source epoch again at claim.
+ * The caller must validate the protected descriptor.
  * Photo readers require an explicit protected owner. External batches, graph invocation and
  * consent are not restored here; local reader reconstruction is not a transmission grant. */
 export async function restoreColdConversationRegistry(input: {
@@ -107,31 +108,26 @@ export async function restoreColdConversationRegistry(input: {
       });
       continue;
     }
-    // The existing source readers perform local revision checks. They do not invoke tools/models.
-    const result = await restoreRetainedSources([source], fresh, input.data);
-    check();
-    if (
-      result.sourceChanged ||
-      !result.mapping.has(stableJson(source.reference))
-    )
-      throw new Error('Cold source changed or is unavailable.');
+    if ('kind' in source && source.kind === 'generated_summary') {
+      // Discovery issues its own aliases; cold restoration binds just the
+      // exact descriptor it saved. Nested readers must not become competitors.
+      await restoreConversationSummarySource(
+        source,
+        fresh,
+        input.data,
+        input.signal,
+        undefined,
+        new LocalEvidenceReferenceRegistry(),
+      );
+      continue;
+    }
+    // A source that changed or is gone gets no reader. The answer continues
+    // from what it read; only opening that source says that it is gone.
+    await restoreRetainedSources([source], fresh, input.data);
   }
-  // Import before validating research: its dependency links must point into this final owner.
+  // Import before research is bound: its dependency links must point into this final owner.
   const restored = LocalEvidenceReferenceRegistry.restore(snapshot, fresh);
   research.bind(restored);
-  for (const { alias } of restored.snapshot().entries) {
-    check();
-    if (!(await restored.revalidateEvidence([alias], input.signal)))
-      throw new Error('Cold source failed fresh validation.');
-    const read = await restored.readSource(alias, input.signal);
-    check();
-    if (
-      read.status !== 'available' ||
-      (read.document.sourceKind === 'generated_artifact' &&
-        read.document.sourceStatus === 'changed')
-    )
-      throw new Error('Cold source is no longer current.');
-  }
   check();
   return restored;
 }

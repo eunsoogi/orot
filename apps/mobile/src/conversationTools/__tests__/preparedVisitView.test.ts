@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../../aiFeatures/integration/testSupport/sourcesOpen';
 import { createConversationToolBundle } from '../conversationToolBundle';
 import { toolCallingModel } from '../testSupport/toolCallingModel';
 import { readPreparedVisitToolSource } from '../preparedVisitToolSource';
@@ -99,7 +100,7 @@ test('the ordinary shared artifact catalog offers the exact prepared facet to it
   if ('status' in result) throw Error('Expected an admitted generated fact.');
   expect(result.items.map(value => value.content)).toEqual([content]);
   expect(JSON.stringify(result)).not.toContain('private-owned-turn');
-  const sendable = () => registry.revalidateEvidence(result.items, turn.signal);
+  const sendable = () => sourcesOpen(registry, result.items, turn.signal);
   expect(await sendable()).toBe(true);
   // The answer closed for models while it stays on the screen (#4624).
   live.open = false;

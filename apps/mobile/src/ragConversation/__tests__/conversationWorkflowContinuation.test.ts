@@ -38,7 +38,6 @@ const options: MultiAgentWorkflowOptions<GroundedRagAnswer> = {
   initialEvidence: { items: [], coverage: [], conflicts: [] },
   tools: [],
   consent: { authorize: async () => 'authorized' },
-  revalidateEvidence: async () => true,
 };
 
 beforeEach(() => run.mockReset());

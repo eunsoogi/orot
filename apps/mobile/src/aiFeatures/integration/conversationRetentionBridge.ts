@@ -1,5 +1,4 @@
 import type { ConversationRetentionBridgeInput } from './conversationRetentionBridgeInput';
-import { ownScopedConversationPreparation } from '../../ragConversation/scopedConversationRetention';
 import { routedPossibilityPhotos } from './routedPossibilityPhotoAttestation';
 import { withSavedSourceCount } from '../../ragConversation/evidenceSourceCount';
 import {
@@ -11,7 +10,6 @@ import { storeArchivedConversationRichText } from '../../ragConversation/archive
 import { storeArchivedConversationWeightedCards } from '../../ragConversation/archivedConversationWeightedCards';
 import { storePairedDetails } from '../../ragConversation/archivedPairedDetailsLayout';
 import { storeConversationA2UILayout } from '../../ragConversation/conversationA2UIArchive';
-import { observeConversationFinalization as finalize } from '../../ragConversation/conversationFinalizationDiagnostics';
 import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import {
@@ -84,127 +82,120 @@ export function createConversationRetentionBridge(
       );
       const isPossibility =
         !input.submittedInput && input.entryContext?.intent === 'possibilities';
-      const prepare = ownScopedConversationPreparation(
-        async (signal: AbortSignal) => {
-          if (
-            !admitted ||
-            outcome.citations.some(
-              citation =>
-                !admitted.some(ref => stableJson(ref) === stableJson(citation)),
-            )
+      const prepare = async (signal: AbortSignal) => {
+        if (
+          !admitted ||
+          outcome.citations.some(
+            citation =>
+              !admitted.some(ref => stableJson(ref) === stableJson(citation)),
           )
-            throw new Error('Complete answer lineage is unavailable.');
-          const captured = await finalize(
-            'conversation_retention_capture',
-            () =>
-              captureConversationSources(
-                [...admitted, ...outcome.citations],
-                input.registry,
-                signal,
-                documentExcerpt.current(),
-              ),
-          );
-          const citations = outcome.citations.map(reference =>
-            captured.mapping.get(JSON.stringify(reference))!,
-          );
-          if (citations.some(reference => !reference) || signal.aborted)
-            throw new Error('Answer capture was cancelled.');
-          const archivedA2UILayout =
-            outcome.a2uiPresentation &&
-            !outcome.completion &&
-            !input.submittedInput &&
-            !input.entryContext?.dailyReport &&
-            (!input.entryContext ||
-              input.entryContext.intent === 'conversation') &&
-            !outcome.visitQuestions &&
-            citations.length === 0
-              ? ((!captured.sources.length &&
-                !history.historicalDialogueParents?.length &&
-                !history.priorDialogue?.length &&
-                !history.priorUserReports?.length
-                  ? (storePairedDetails(
-                      outcome.a2uiPresentation,
-                      outcome.answer,
-                    ) ??
-                    storeArchivedConversationRichText(
-                      outcome.a2uiPresentation,
-                      outcome.answer,
-                    ) ??
-                    storeArchivedConversationWeightedCards(
-                      outcome.a2uiPresentation,
-                      outcome.answer,
-                    ))
-                  : undefined) ??
-                storeConversationA2UILayout(
-                  outcome.a2uiPresentation,
-                  outcome.answer,
-                ))
-              : undefined;
-          const entry = input.entryContext;
-          const own = isUsersOwnRequest(input.observer);
-          const allowAuthoredSpan =
-            !input.submittedInput &&
-            own &&
-            (!entry ||
-              entry.intent === 'conversation' ||
-              (entry.intent === 'possibilities' &&
-                !entry.typedPossibilityReport &&
-                !entry.appointmentId &&
-                !entry.dailyReport &&
-                !entry.reportRequest));
-          return {
-            question: input.question,
-            ...conversationPossibilityRetention(
-              outcome,
-              input.question,
-              captured.sources,
-              citations,
-              isPossibility,
-              retainedPhotos,
-            ),
-            ...(archivedA2UILayout && { archivedA2UILayout }),
-            ...(input.submittedInput && {
-              submittedInput: input.submittedInput,
-            }),
-            answer: outcome.answer,
-            ...(outcome.proactiveMemory === true &&
-              !input.submittedInput &&
-              (own ||
-                (input.observer?.inputOrigin !== 'shortcut' &&
-                  (!entry || entry.intent === 'conversation'))) && {
-                proactiveMemory: true as const,
-              }),
-            ...(outcome.replyPreferenceSpan &&
-              allowAuthoredSpan && {
-                replyPreferenceSpan: outcome.replyPreferenceSpan,
-              }),
-            ...(outcome.authoredRoutineSpan &&
-              allowAuthoredSpan && {
-                authoredRoutineSpan: outcome.authoredRoutineSpan,
-              }),
-            providerId: input.providerId,
-            modelId: input.modelId,
-            ...(entry?.intent === 'possibilities' && {
-              entryIntent: 'possibilities' as const,
-            }),
-            ...(entry?.dailyReport && { dailyReport: entry.dailyReport }),
-            ...(history.priorDialogue?.length && {
-              priorDialogue: history.priorDialogue,
-            }),
-            ...(history.historicalDialogueParents?.length && {
-              historicalDialogueParents: history.historicalDialogueParents,
-            }),
-            ...(history.priorUserReports?.length && {
-              priorUserReports: history.priorUserReports,
-            }),
-            ...(history.priorDialogueOmitted && {
-              priorDialogueOmitted: true as const,
-            }),
-            sources: captured.sources,
+        )
+          throw new Error('Complete answer lineage is unavailable.');
+        const captured = captureConversationSources(
+          [...admitted, ...outcome.citations],
+          input.registry,
+          documentExcerpt.current(),
+        );
+        const citations = outcome.citations.map(reference =>
+          captured.mapping.get(JSON.stringify(reference))!,
+        );
+        if (citations.some(reference => !reference) || signal.aborted)
+          throw new Error('Answer capture was cancelled.');
+        const archivedA2UILayout =
+          outcome.a2uiPresentation &&
+          !outcome.completion &&
+          !input.submittedInput &&
+          !input.entryContext?.dailyReport &&
+          (!input.entryContext ||
+            input.entryContext.intent === 'conversation') &&
+          !outcome.visitQuestions &&
+          citations.length === 0
+            ? ((!captured.sources.length &&
+              !history.historicalDialogueParents?.length &&
+              !history.priorDialogue?.length &&
+              !history.priorUserReports?.length
+                ? (storePairedDetails(
+                    outcome.a2uiPresentation,
+                    outcome.answer,
+                  ) ??
+                  storeArchivedConversationRichText(
+                    outcome.a2uiPresentation,
+                    outcome.answer,
+                  ) ??
+                  storeArchivedConversationWeightedCards(
+                    outcome.a2uiPresentation,
+                    outcome.answer,
+                  ))
+                : undefined) ??
+              storeConversationA2UILayout(
+                outcome.a2uiPresentation,
+                outcome.answer,
+              ))
+            : undefined;
+        const entry = input.entryContext;
+        const own = isUsersOwnRequest(input.observer);
+        const allowAuthoredSpan =
+          !input.submittedInput &&
+          own &&
+          (!entry ||
+            entry.intent === 'conversation' ||
+            (entry.intent === 'possibilities' &&
+              !entry.typedPossibilityReport &&
+              !entry.appointmentId &&
+              !entry.dailyReport &&
+              !entry.reportRequest));
+        return {
+          question: input.question,
+          ...conversationPossibilityRetention(
+            outcome,
+            input.question,
+            captured.sources,
             citations,
-          };
-        },
-      );
+            isPossibility,
+            retainedPhotos,
+          ),
+          ...(archivedA2UILayout && { archivedA2UILayout }),
+          ...(input.submittedInput && {
+            submittedInput: input.submittedInput,
+          }),
+          answer: outcome.answer,
+          ...(outcome.proactiveMemory === true &&
+            !input.submittedInput &&
+            (own ||
+              (input.observer?.inputOrigin !== 'shortcut' &&
+                (!entry || entry.intent === 'conversation'))) && {
+              proactiveMemory: true as const,
+            }),
+          ...(outcome.replyPreferenceSpan &&
+            allowAuthoredSpan && {
+              replyPreferenceSpan: outcome.replyPreferenceSpan,
+            }),
+          ...(outcome.authoredRoutineSpan &&
+            allowAuthoredSpan && {
+              authoredRoutineSpan: outcome.authoredRoutineSpan,
+            }),
+          providerId: input.providerId,
+          modelId: input.modelId,
+          ...(entry?.intent === 'possibilities' && {
+            entryIntent: 'possibilities' as const,
+          }),
+          ...(entry?.dailyReport && { dailyReport: entry.dailyReport }),
+          ...(history.priorDialogue?.length && {
+            priorDialogue: history.priorDialogue,
+          }),
+          ...(history.historicalDialogueParents?.length && {
+            historicalDialogueParents: history.historicalDialogueParents,
+          }),
+          ...(history.priorUserReports?.length && {
+            priorUserReports: history.priorUserReports,
+          }),
+          ...(history.priorDialogueOmitted && {
+            priorDialogueOmitted: true as const,
+          }),
+          sources: captured.sources,
+          citations,
+        };
+      };
       let candidate: Awaited<ReturnType<typeof prepare>> | undefined;
       try {
         candidate = await prepare(input.signal);

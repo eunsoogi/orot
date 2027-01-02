@@ -79,7 +79,7 @@ test('does not issue a correction when the call budget is exhausted', async () =
   expect(f.generate).toHaveBeenCalledTimes(1);
 });
 
-test('does not correct after cancellation or a stale evidence revalidation', async () => {
+test('does not correct after cancellation', async () => {
   const cancelled = fixture();
   const controller = new AbortController();
   cancelled.generate.mockReset().mockImplementationOnce(async () => {
@@ -96,19 +96,6 @@ test('does not correct after cancellation or a stale evidence revalidation', asy
   // Nobody pressed Stop here, so the question stays only in the conversation.
   await expectNoCommittedAnswer(cancelledOutcome, '');
   expect(cancelled.generate).toHaveBeenCalledTimes(1);
-
-  const stale = fixture();
-  stale.generate.mockReset().mockImplementationOnce(async () => {
-    stale.revalidateEvidence.mockResolvedValue(false);
-    return malformed();
-  });
-  const staleOutcome = await runRagConversationTurn(stale.options);
-  expect(staleOutcome).toMatchObject({
-    status: 'failure',
-    kind: 'stale_evidence',
-  });
-  await expectNoCommittedAnswer(staleOutcome);
-  expect(stale.generate).toHaveBeenCalledTimes(1);
 });
 
 test('never sends or commits a response when consent is denied', async () => {

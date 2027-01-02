@@ -13,7 +13,6 @@ export async function runDailyGraphFixture(input: {
   facts: readonly ReportModelFact[];
   signal: AbortSignal;
   consent: ExecutionConsentPort;
-  revalidate?(): Promise<boolean>;
   tools?(
     evidence: NonNullable<ReturnType<typeof prepareDailyReportTaskEvidence>>,
   ): readonly EvidenceSearchTool[];
@@ -32,9 +31,6 @@ export async function runDailyGraphFixture(input: {
       fact,
       sources: fact.role === 'evidence' ? [record] : [],
     })),
-    current: () => !input.signal.aborted,
-    reprove: async () =>
-      (await (input.revalidate?.() ?? true)) ? snapshot : null,
   });
   if (!evidence) throw new Error('Expected owned synthetic fact.');
   return runDailyReportTask({

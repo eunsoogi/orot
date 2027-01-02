@@ -43,13 +43,7 @@ const committedMeasurementReaders = new WeakMap<
     window: HealthContextWindow,
     signal: AbortSignal,
     current: () => boolean,
-  ) => Promise<
-    | {
-        summary: PatternMeasurementAggregate;
-        confirmGeneration(): Promise<boolean>;
-      }
-    | undefined
-  >
+  ) => Promise<PatternMeasurementAggregate | undefined>
 >();
 
 /** The real factory alone can serve the protected, fixed aggregate projection.
@@ -88,7 +82,6 @@ export function registerHealthPatternMeasurementAggregates(
     if (!active()) return undefined;
     const days = healthContextDays(window);
     let aggregate: PatternMeasurementAggregate | undefined;
-    let sameMealDays = async () => false;
     await database.transaction(async tx => {
       const before = await readHealthContextGeneration(tx);
       if (!active()) return;
@@ -125,20 +118,13 @@ export function registerHealthPatternMeasurementAggregates(
       if (!active()) return;
       const mealSpans = patternMealSpans(days, mealNights, window.timeZone);
       const mealDays = await readHealthPatternMealDays(tx, mealSpans);
-      // The shared generation does not count meal edits, so a summary proves
-      // its meal days by reading the same aggregate again.
-      sameMealDays = async () =>
-        JSON.stringify([
-          ...(await readHealthPatternMealDays(database, mealSpans)),
-        ]) === JSON.stringify([...mealDays]);
       if (!active()) return;
       const workoutDays = await readHealthPatternWorkoutDays(
         tx,
         days,
         window.dataAvailableThrough,
       );
-      const after = await readHealthContextGeneration(tx);
-      if (active() && sameGeneration(before, after))
+      if (active())
         aggregate = {
           days,
           quantities: measurements.series,
@@ -153,30 +139,9 @@ export function registerHealthPatternMeasurementAggregates(
           limitations: measurements.truncated
             ? ['quantity_sensor_series_limit_reached']
             : [],
-          ...after,
+          ...before,
         };
     });
-    if (!aggregate || !active()) return undefined;
-    const committed = await readHealthContextGeneration(database);
-    return active() && sameGeneration(aggregate, committed)
-      ? withGenerationCheck(aggregate)
-      : undefined;
-
-    function withGenerationCheck(summary: PatternMeasurementAggregate) {
-      return {
-        summary,
-        async confirmGeneration() {
-          return (
-            active() &&
-            sameGeneration(
-              summary,
-              await readHealthContextGeneration(database),
-            ) &&
-            (await sameMealDays()) &&
-            active()
-          );
-        },
-      };
-    }
+    return active() ? aggregate : undefined;
   });
 }

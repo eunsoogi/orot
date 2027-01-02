@@ -68,7 +68,7 @@ describe('what an error on Overview says has failed', () => {
       await waitFor(() => expectOneError('floating', toolLogFailed));
     }));
 
-  test('a save retry that its changed source blocks is a save error', () =>
+  test('a save retry stores the answer although its records changed', () =>
     withShownReport(async ({ f, create, row }) => {
       const transaction = f.database.transaction.bind(f.database);
       let failNext = true;
@@ -110,10 +110,8 @@ describe('what an error on Overview says has failed', () => {
         );
       });
       await waitFor(() => expect(row().unsavedCount).toBe(0));
-      expectOneError(
-        'card',
-        t('ragConversation.conversation.answerSaveSourceChanged'),
-      );
+      expect(row().error).toBe('');
+      expect(screen.queryByTestId('rag-conversation-error')).toBeNull();
     }));
 
   test('a failed file question stays with the conversation', () =>
@@ -188,7 +186,7 @@ describe('what an error on Overview says has failed', () => {
           }),
           coldResume: {
             inspect: async () => undefined,
-            sourcesChanged: async () => false,
+            failure: async () => 'unavailable',
           } as never,
         },
       ),

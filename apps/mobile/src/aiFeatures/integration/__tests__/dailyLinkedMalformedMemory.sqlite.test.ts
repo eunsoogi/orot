@@ -111,7 +111,6 @@ test.each([false, true])(
           { query: 'linked' },
           new AbortController().signal,
           () => true,
-          async () => true,
         ),
       ).toEqual({
         items: [
@@ -122,7 +121,6 @@ test.each([false, true])(
           },
         ],
       });
-      expect(await session.recheck()).toBe(true);
       expect(await rows()).toEqual(before);
       session.close();
     } finally {

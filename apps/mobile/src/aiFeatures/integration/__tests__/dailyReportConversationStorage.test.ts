@@ -133,7 +133,6 @@ test.each(['corrected', 'deleted', 'replaced', 'report deleted'] as const)(
       expect(payload).not.toContain('Synthetic report prose');
       expect(payload).not.toContain(cited.id);
       expect(payload).not.toContain(uncited.id);
-      expect(await prepared?.isCurrent()).toBe(true);
       for (const wrong of [
         {
           identity: createDailyReportIdentity('2035-01-02', 'UTC'),
@@ -172,7 +171,6 @@ test.each(['corrected', 'deleted', 'replaced', 'report deleted'] as const)(
             })
           ).status,
         ).toBe('saved');
-      expect(await prepared?.isCurrent()).toBe(false);
       expect(
         await prepareDailyReportConversationEvidence({
           report: {

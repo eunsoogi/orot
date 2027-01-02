@@ -190,12 +190,6 @@ function bindOverviewConsultedPossibility(
                   'context-not-ready';
             },
           ),
-          revalidateEvidence: async (references, readSignal) =>
-            (await confirm()) &&
-            (!workflow.revalidateEvidence ||
-              (await workflow.revalidateEvidence(references, readSignal))) &&
-            current() &&
-            !readSignal.aborted,
         },
       }),
       invocation,

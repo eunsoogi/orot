@@ -1,4 +1,9 @@
-import { createEuropePmcEvidenceSearchTool, runMultiAgentWorkflow } from '../src';
+import {
+  createEuropePmcEvidenceSearchTool,
+  runMultiAgentWorkflow,
+  type EvidenceReference,
+  type LiveResultAuthority,
+} from '../src';
 import {
   makeProvider,
   publication,
@@ -7,35 +12,76 @@ import {
   workflowOptions,
 } from './multiAgent-external-evidence-fixtures';
 
-test.each(['current', 'revoked-during-publication', 'revoked-after-commit'] as const)(
-  'publishes only with the final consumed model grant still live (%s)',
+test.each([
+  'current',
+  'record-change',
+  'revoked-before-publication',
+  'revoked-during-publication',
+  'stopped-during-publication',
+  'revoked-after-commit',
+] as const)(
+  'publishes the checked answer under the live terminal consent, not record freshness (%s)',
   async (mode) => {
     const f = makeProvider([scriptedOutputs()[2]!]);
+    let latestPublication = publication;
+    const search = jest.fn(async () => ({
+      status: 'available' as const,
+      publications: [latestPublication],
+    }));
     const tool = createEuropePmcEvidenceSearchTool({
-      service: {
-        search: jest.fn(async () => ({
-          status: 'available' as const,
-          publications: [publication],
-        })),
-      },
+      service: { search },
       consent: { authorize: async () => 'authorized' },
     });
     const standard = workflowOptions(f.provider, tool);
     const approve = jest.fn(async () => 'authorized' as const);
     let current = true;
-    const committed = jest.fn();
-    let retained: { isCurrent(): boolean } | undefined;
-    const publish = jest.fn(async (_value: unknown, authority: { isCurrent(): boolean }) => {
-      expect(authority.isCurrent()).toBe(true);
-      retained = authority;
-      if (mode === 'revoked-during-publication') current = false;
-      if (!authority.isCurrent()) return 'consent_required' as const;
-      committed();
-      if (mode === 'revoked-after-commit') current = false;
-      return 'published' as const;
-    });
+    const controller = new AbortController();
+    const listeners = new Set<() => void>();
+    const revoke = () => {
+      current = false;
+      listeners.forEach((listener) => listener());
+    };
+    let committed = false;
+    let authorityAfter: LiveResultAuthority | undefined;
+    const publish = jest.fn(
+      async (
+        result: { value: { summary: string }; citations: readonly EvidenceReference[] },
+        authority: LiveResultAuthority,
+      ) => {
+        authorityAfter = authority;
+        expect(authority.isCurrent()).toBe(true);
+        expect(result.citations).toEqual([reference]);
+        const invalidated = jest.fn();
+        authority.subscribe(invalidated);
+        if (mode === 'record-change')
+          latestPublication = { ...publication, updatedDate: '2026-11-01' };
+        if (mode === 'revoked-during-publication') {
+          revoke();
+          expect(invalidated).toHaveBeenCalledTimes(1);
+          expect(authority.isCurrent()).toBe(false);
+          return 'consent_required' as const;
+        }
+        if (mode === 'stopped-during-publication') {
+          controller.abort();
+          expect(authority.isCurrent()).toBe(false);
+          return 'unavailable' as const;
+        }
+        expect(authority.isCurrent()).toBe(true);
+        committed = true;
+        if (mode === 'revoked-after-commit') revoke();
+        return 'published' as const;
+      },
+    );
     const options = {
       ...standard,
+      task: {
+        ...standard.task,
+        validateResult: (...args: Parameters<typeof standard.task.validateResult>) => {
+          const result = standard.task.validateResult(...args);
+          if (mode === 'revoked-before-publication') revoke();
+          return result;
+        },
+      },
       initialEvidence: {
         items: [{ ...reference, content: 'Synthetic current result context.' }],
         coverage: [
@@ -54,99 +100,27 @@ test.each(['current', 'revoked-during-publication', 'revoked-after-commit'] as c
       consent: {
         authorize: approve,
         isAuthorizationCurrent: () => current,
-        subscribeAuthorizationInvalidation: () => () => {},
-      },
-    };
-    const result = await runMultiAgentWorkflow(options, {}, { publishValidatedResult: publish });
-    expect(result.status).toBe(mode === 'current' ? 'result' : 'consent_required');
-    expect(approve).toHaveBeenCalledTimes(1);
-    expect(f.generate).toHaveBeenCalledTimes(1);
-    expect(publish).toHaveBeenCalledTimes(1);
-    expect(retained?.isCurrent()).toBe(false);
-    expect(committed).toHaveBeenCalledTimes(mode === 'revoked-during-publication' ? 0 : 1);
-  },
-);
-
-test.each(['unchanged', 'source-changed', 'grant-revoked'] as const)(
-  'publication re-proves after the existing prerequisite and never writes stale data (%s)',
-  async (mode) => {
-    const f = makeProvider([scriptedOutputs()[2]!]);
-    const tool = createEuropePmcEvidenceSearchTool({
-      service: {
-        search: jest.fn(async () => ({
-          status: 'available' as const,
-          publications: [publication],
-        })),
-      },
-      consent: { authorize: async () => 'authorized' },
-    });
-    const standard = workflowOptions(f.provider, tool);
-    let sourceCurrent = true;
-    let grantCurrent = true;
-    let awaited = false;
-    const finalChecks = jest.fn();
-    const prepare = jest.fn(async (authority: { isCurrent(): boolean }) => {
-      expect(authority.isCurrent()).toBe(true);
-      await Promise.resolve();
-      if (mode === 'source-changed') sourceCurrent = false;
-      if (mode === 'grant-revoked') grantCurrent = false;
-      awaited = true;
-      return true;
-    });
-    const publish = jest.fn(async (_: unknown, authority: { isCurrent(): boolean }) => {
-      expect(awaited).toBe(true);
-      expect(authority.isCurrent()).toBe(true);
-      return 'published' as const;
-    });
-    const options = {
-      ...standard,
-      initialEvidence: {
-        items: [{ ...reference, content: 'Synthetic source for publication.' }],
-        coverage: [
-          {
-            sourceKind: 'external_medical' as const,
-            searchedSourceIds: [reference.sourceId],
-            resultLimit: 1,
-            returnedCount: 1,
-            gaps: [],
-            truncated: false,
-          },
-        ],
-        conflicts: [],
-      },
-      tools: [],
-      consent: {
-        authorize: async () => 'authorized' as const,
-        isAuthorizationCurrent: () => grantCurrent,
-        subscribeAuthorizationInvalidation: () => () => {},
-      },
-      revalidateEvidence: async (
-        _references: readonly unknown[],
-        _signal: AbortSignal,
-        boundary?: 'publication',
-      ) => {
-        if (boundary === 'publication') {
-          expect(awaited).toBe(true);
-          finalChecks();
-        }
-        return sourceCurrent;
+        subscribeAuthorizationInvalidation: (_request: unknown, listener: () => void) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
       },
     };
     const result = await runMultiAgentWorkflow(
       options,
-      {},
-      { prepareValidatedPublication: prepare, publishValidatedResult: publish },
+      { signal: controller.signal },
+      { publishValidatedResult: publish },
     );
-    expect(prepare).toHaveBeenCalledTimes(1);
-    expect(finalChecks).toHaveBeenCalledTimes(mode === 'grant-revoked' ? 0 : 1);
-    expect(publish).toHaveBeenCalledTimes(mode === 'unchanged' ? 1 : 0);
+    const denied = mode === 'revoked-before-publication' || mode === 'revoked-during-publication';
     expect(result.status).toBe(
-      mode === 'unchanged'
-        ? 'result'
-        : mode === 'source-changed'
-          ? 'stale_evidence'
-          : 'consent_required',
+      denied ? 'consent_required' : mode === 'stopped-during-publication' ? 'cancelled' : 'result',
     );
+    expect(approve).toHaveBeenCalledTimes(1);
     expect(f.generate).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledTimes(mode === 'revoked-before-publication' ? 0 : 1);
+    expect(committed).toBe(!denied && mode !== 'stopped-during-publication');
+    expect(search).not.toHaveBeenCalled();
+    expect(listeners.size).toBe(0);
+    if (authorityAfter) expect(authorityAfter.isCurrent()).toBe(false);
   },
 );

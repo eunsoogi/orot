@@ -17,6 +17,7 @@ jest.mock('@orot/agent-runtime', () => ({
   ),
 }));
 jest.mock('../conversationWorkflowResumeStages', () => ({
+  ...jest.requireActual('../conversationWorkflowResumeStages'),
   conversationResumeCheckpoint: () => ({
     checkpointer: {
       getTuple: async () => ({
@@ -91,7 +92,6 @@ test.each([
       },
       checkpointId: 'checkpoint-1',
       attempt: 1,
-      sourceEpoch: 1,
       request: 'synthetic question',
       submittedInput: null,
       exactInput: 'synthetic-input',
@@ -113,7 +113,6 @@ test.each([
       initialEvidence: { items: [], coverage: [], conflicts: [] },
       tools: [],
       consent: { authorize: async () => 'authorized' },
-      revalidateEvidence: async () => true,
     };
 
     await runCommittedActionConversationWorkflow({
@@ -135,6 +134,7 @@ test.each([
     expect(continueClaimedConversationWorkflow).toHaveBeenCalledTimes(1);
     const continued = jest.mocked(continueClaimedConversationWorkflow).mock
       .calls[0]![0];
+    expect(continued.workflowOptions).toBe(durable);
     expect(continued.workflowOptions.journalVerifiedModelDecisions).toBe(
       expected,
     );

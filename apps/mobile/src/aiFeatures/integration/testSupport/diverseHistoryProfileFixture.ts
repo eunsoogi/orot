@@ -86,7 +86,6 @@ export async function diverseHistoryProfileFixture(
         ],
       },
       f.registry,
-      new AbortController().signal,
     );
     const summary = {
       ...f.saved,

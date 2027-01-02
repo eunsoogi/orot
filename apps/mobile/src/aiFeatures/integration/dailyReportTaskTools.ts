@@ -9,7 +9,7 @@ import {
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
-import { dailyScopedOrdinaryReadSession } from './dailyReportReadScopeProof';
+import { collectDailyReadOffers } from './dailyReportReadContinuation';
 import { executeDailyScopedRead } from './dailyReportSharedReadExecution';
 import {
   dailyRequestedHealthWindow,
@@ -43,13 +43,12 @@ export function bindDailyReportTaskTools(input: {
   day: DailyReportCalendarWindow;
   data: Pick<LocalEvidenceData, 'findIdentifiers'>;
   current(): boolean;
-  reprove(signal: AbortSignal): Promise<DailyReportSnapshotResult | null>;
   seed: Seed;
 }): readonly EvidenceSearchTool[] {
   const { selected, snapshot, day, factSourceIndexes: groups, seed } = input;
   if (!selected.provider.capabilities.toolCalling || !input.current())
     return [];
-  const session = dailyScopedOrdinaryReadSession(snapshot, groups, day);
+  const { admitted } = collectDailyReadOffers(snapshot, groups, day);
   const seedItems = new Map(
     seed.initialEvidence.items.map(item => [item.evidenceId, item]),
   );
@@ -135,17 +134,14 @@ export function bindDailyReportTaskTools(input: {
             ],
           });
           const mismatch = () =>
-            batch([], [], false, ['daily_checked_read_source_changed']);
+            batch([], [], false, ['daily_checked_read_inconsistent']);
           if (!owns()) return { status: 'consent_required' };
-          const latest = await input.reprove(request.signal).catch(() => null);
-          if (!owns()) return { status: 'consent_required' };
-          if (!latest || !session.matches(latest)) return mismatch();
           const checked = await executeDailyScopedRead(
             {
               day,
-              fresh: latest,
+              fresh: snapshot,
               groups,
-              admitted: session.admitted,
+              admitted,
               facts,
               data: input.data,
               signal: request.signal,
@@ -185,7 +181,7 @@ export function bindDailyReportTaskTools(input: {
             const base = baseId ? seedItems.get(baseId) : undefined;
             const refs = baseId ? seed.sourcesByAlias.get(baseId) : undefined;
             const members = groups[read.index]?.map(
-              position => latest.sourceSnapshot.records[position],
+              position => snapshot.sourceSnapshot.records[position],
             );
             if (
               !base ||
@@ -198,7 +194,7 @@ export function bindDailyReportTaskTools(input: {
               ) ||
               refs.some(
                 ref =>
-                  !latest.sourceSnapshot.records.some(
+                  !snapshot.sourceSnapshot.records.some(
                     row => stableJson(row) === stableJson(ref),
                   ),
               )
@@ -208,13 +204,12 @@ export function bindDailyReportTaskTools(input: {
               value.matchesInitialFact === true
                 ? base
                 : typeof value.text === 'string'
-                  ? seed.registerProjection(ordinal, value.text, input.current)
+                  ? seed.registerProjection(ordinal, value.text)
                   : undefined;
             if (!exact) return mismatch();
             items.push(exact);
           }
           if (!owns()) return { status: 'consent_required' };
-          session.used.push(...checked.reads.slice(0, request.resultLimit));
           const fullFactExtendsWindow =
             !!window?.effective &&
             checked.reads
@@ -222,7 +217,7 @@ export function bindDailyReportTaskTools(input: {
               .some(
                 read =>
                   !dailyFactWindowRelation(
-                    latest,
+                    snapshot,
                     groups[read.index]!,
                     window.effective!,
                   ).within,

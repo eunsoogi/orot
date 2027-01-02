@@ -40,7 +40,7 @@ export function overviewStepDependencies(prepared: Prepared) {
 
 /** The receipt and every field of the reference that carries it agree. Whether
  * its records are still current is decided by the registry's own check. */
-export function validOverviewStepReference(reference: EvidenceReference) {
+function validOverviewStepReference(reference: EvidenceReference) {
   const receipt = decodeRetainedOverviewStepFact(reference.locator);
   const id = receipt && 'overview-steps:' + receipt.revision;
   return Boolean(

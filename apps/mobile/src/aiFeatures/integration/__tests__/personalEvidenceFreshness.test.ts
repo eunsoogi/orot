@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { createTranscriptCorrection } from '@orot/domain';
 import { chunkStructuredRecord, chunkTranscriptSegment } from '@orot/rag';
 import type { EvidenceChunk } from '@orot/rag';
@@ -44,7 +45,8 @@ describe('personal evidence freshness', () => {
     const item = result.items[0];
     if (!item) throw new Error('Expected the current observation fixture.');
     await expect(
-      registry.revalidateEvidence(
+      sourcesOpen(
+        registry,
         [referenceOnly(item)],
         new AbortController().signal,
       ),
@@ -111,7 +113,8 @@ describe('personal evidence freshness', () => {
     const item = result.items[0];
     if (!item) throw new Error('Expected the initial transcript fixture.');
     await expect(
-      registry.revalidateEvidence(
+      sourcesOpen(
+        registry,
         [referenceOnly(item)],
         new AbortController().signal,
       ),

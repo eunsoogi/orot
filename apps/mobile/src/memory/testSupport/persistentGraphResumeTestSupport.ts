@@ -96,7 +96,6 @@ export async function persistGraphResumeBoundary(
     reference,
     scripted.provider,
     saver,
-    jest.fn(async () => true),
     jest.fn(async () => evidenceFor(reference)),
     operationRunId,
   );

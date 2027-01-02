@@ -40,12 +40,11 @@ test('Conversation carries a query-matched stored transcript into the next model
 });
 
 test.each([
-  ['2026-10-09T00:00:00.000Z', '2026-10-05T00:00:00.000Z', false],
-  ['2026-10-05T00:00:00.000Z', '2026-10-09T00:00:00.000Z', false],
-  ['2026-10-09T00:00:00.000Z', '2026-10-05T00:00:00.000Z', true],
+  ['2026-10-09T00:00:00.000Z', '2026-10-05T00:00:00.000Z'],
+  ['2026-10-05T00:00:00.000Z', '2026-10-09T00:00:00.000Z'],
 ] as const)(
-  'Conversation revalidates ordered audio ranges %s, %s (stale: %s)',
-  async (first, second, stale) => {
+  'Conversation sends ordered audio ranges %s, %s newest first',
+  async (first, second) => {
     const a = 'Synthetic first transcript';
     const b = 'Synthetic second transcript';
     await withCanonicalTranscriptEvidence(
@@ -53,46 +52,20 @@ test.each([
         { text: a, effectiveAt: first },
         { text: b, effectiveAt: second },
       ],
-      async ({ createAiFeatureServices }, records) => {
+      async ({ createAiFeatureServices }) => {
         const { openAiFeatureLocalData } =
           require('../localData') as typeof import('../localData');
-        const sources = records.sourceRecords;
-        if (!sources?.readDeletionGroup)
-          throw new Error('Expected the exact imported source guard');
-        const rejectStale = stale
-          ? jest
-              .spyOn(sources, 'readDeletionGroup')
-              .mockResolvedValue('rejected')
-          : undefined;
-        try {
-          const { requests, outcome, transcriptReadAt } =
-            await runTranscriptToolFlow({
-              createServices: createAiFeatureServices,
-              query: { query: 'headache', view: 'health_overview' },
-              overrides: { loadLocalData: openAiFeatureLocalData },
-            });
-          if (stale) {
-            expect(rejectStale).toHaveBeenCalledWith(
-              'recording',
-              expect.arrayContaining(['transcript-0:r1', 'transcript-1:r1']),
-              expect.any(AbortSignal),
-            );
-            expect(outcome).toMatchObject({
-              status: 'failure',
-              kind: 'stale_evidence',
-            });
-            expect(requests).toHaveLength(transcriptReadAt + 1);
-            return;
-          }
-          expect(requests.length).toBeGreaterThan(transcriptReadAt + 1);
-          const sent = JSON.stringify(requests[transcriptReadAt + 1]!.messages);
-          const [newest, older] = first > second ? [a, b] : [b, a];
-          expect(sent).toContain(newest);
-          expect(sent).toContain(older);
-          expect(sent.indexOf(newest)).toBeLessThan(sent.indexOf(older));
-        } finally {
-          rejectStale?.mockRestore();
-        }
+        const { requests, transcriptReadAt } = await runTranscriptToolFlow({
+          createServices: createAiFeatureServices,
+          query: { query: 'headache', view: 'health_overview' },
+          overrides: { loadLocalData: openAiFeatureLocalData },
+        });
+        expect(requests.length).toBeGreaterThan(transcriptReadAt + 1);
+        const sent = JSON.stringify(requests[transcriptReadAt + 1]!.messages);
+        const [newest, older] = first > second ? [a, b] : [b, a];
+        expect(sent).toContain(newest);
+        expect(sent).toContain(older);
+        expect(sent.indexOf(newest)).toBeLessThan(sent.indexOf(older));
       },
     );
   },

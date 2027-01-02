@@ -1,4 +1,3 @@
-import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { dateKey } from '../../healthEvidence/healthContext/calendarDate';
@@ -7,8 +6,10 @@ import {
   workoutWeekdayWeekendAvailability,
 } from '../../healthEvidence/healthContext/healthPatternWorkoutWeekdayWeekend';
 import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
-import { healthContextDays } from '../../healthEvidence/healthContext/window';
-import { selectedPatternStockWindow } from './selectedPatternStockSnapshot';
+import {
+  healthContextDays,
+  validateHealthContextWindow,
+} from '../../healthEvidence/healthContext/window';
 import {
   readProtectedPatternSnapshot,
   type ProtectedPatternOwner,
@@ -18,7 +19,6 @@ import { buildSelectedPatternRegistry } from './selectedPatternObservationRegist
 import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 
 const nonComparable = { status: 'non-comparable' } as const;
-const denied = { status: 'denied' } as const;
 
 export function createSelectedPatternWorkoutWeekdayWeekendReader(
   database: SqlDatabase,
@@ -28,14 +28,19 @@ export function createSelectedPatternWorkoutWeekdayWeekendReader(
     const metric = selectedWeekdayWeekendWorkoutMetric(plan);
     if (!metric) return nonComparable;
     const { window } = scope;
-    const validated = selectedPatternStockWindow(window, 92, true);
-    if (!validated) return nonComparable;
-    const { formatter } = validated;
+    const { from, to, formatter } = validateHealthContextWindow(window);
+    if (
+      to - from > 92 * 86_400_000 ||
+      window.dataAvailableThrough ||
+      window.typedHeartRateCategory ||
+      window.doseHistory
+    )
+      return nonComparable;
     const snapshot = await readProtectedPatternSnapshot(
       database,
       owner,
       input,
-      async (tx, current, signal) => {
+      async (tx, current) => {
         const complete = new Set(
           healthContextDays(window)
             .filter(day => !day.partial)
@@ -46,11 +51,10 @@ export function createSelectedPatternWorkoutWeekdayWeekendReader(
           scope,
           metric,
           complete,
-          signal,
+          input.signal,
         );
         return current() ? workout : undefined;
       },
-      patternScopedSelection(plan.id, scope.window, ['workout']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const workout = snapshot.value;
@@ -75,10 +79,7 @@ export function createSelectedPatternWorkoutWeekdayWeekendReader(
       input,
     );
     if (!evidence) return nonComparable;
-    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
-      return denied;
     const series = projectSelectedPatternWorkoutEvidence(
-      database,
       workout,
       scope,
       evidence,
@@ -90,7 +91,6 @@ export function createSelectedPatternWorkoutWeekdayWeekendReader(
       registry: evidence.registry,
       exposure: series,
       outcome: series,
-      reproveScope: snapshot.reproveScope,
       reproveSourceOwner: snapshot.reproveSourceOwner,
     };
   };

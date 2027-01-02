@@ -20,10 +20,7 @@ export function layoutSkeletonPublisher(input: {
       const captured = selection;
       const owns = () => input.current() && Boolean(captured?.());
       if (!owns() || pending?.id !== input.responseId) return;
-      const layoutSkeleton =
-        layout && !pending.withholdHealthBody
-          ? { current: owns, layout }
-          : undefined;
+      const layoutSkeleton = layout && { current: owns, layout };
       const pendingMessage = { ...pending, layoutSkeleton };
       input.update(input.id, { pendingMessage });
     },

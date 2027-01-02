@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { createTranscriptCorrection } from '@orot/domain';
 import { chunkTranscriptSegment } from '@orot/rag';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -140,7 +141,8 @@ describe('derived personal evidence freshness', () => {
     ]);
 
     await expect(
-      source.registry.revalidateEvidence(
+      sourcesOpen(
+        source.registry,
         [referenceOnly(question)],
         new AbortController().signal,
       ),

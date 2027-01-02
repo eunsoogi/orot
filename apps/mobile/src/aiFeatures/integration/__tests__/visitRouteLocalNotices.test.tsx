@@ -38,7 +38,6 @@ test('the visit screen keeps photo and meal omission lines for review', async ()
     status: 'ready',
     questions: [{ text: '합성' }],
     caveats: [],
-    validateSource: jest.fn(),
     localNotices,
   }));
   const resolveSelectedAi = async () => ready;

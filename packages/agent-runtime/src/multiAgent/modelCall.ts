@@ -1,4 +1,4 @@
-import { rememberPublicationGrant } from './workflowResultPublication';
+import { rememberResponseGrant } from './workflowResultPublication';
 import { guidedStreamObserver, observeEvidenceDecision } from './streamedEvidenceDecision';
 import { nativeAnalysisWindow } from './analysisContextBudget';
 import { nativeReportContext, nativeReportRequest } from './nativeReportContext';
@@ -36,8 +36,6 @@ export type ModelCallOutcome =
       readonly response: LanguageModelResponse;
       /** A checked local decision, live or replayed, never supplied by a provider. */
       readonly resumeWithRequiredEvidence?: true | 'full';
-      /** Live grant remains local while response evidence is checked. */
-      readonly confirmAuthorization?: () => boolean;
     }
   | { readonly status: 'cancelled'; readonly providerStop: ProviderStopObservation }
   | { readonly status: 'consent_required' }
@@ -220,7 +218,7 @@ export async function dispatchAuthorizedModelCall(
       if (result.status === 'response' && !executionSignal.aborted)
         observePromptCache(onModelStage, provider.capabilities, result.response.usage);
       recordModelCallTelemetry(telemetry, 'language-model.stream', startedAt, result);
-      return rememberPublicationGrant(result, authorization, execution, executionSignal);
+      return rememberResponseGrant(result, authorization, execution, executionSignal);
     }
     const startedAt = Date.now();
     let result: ProviderCallOutcome;
@@ -245,6 +243,6 @@ export async function dispatchAuthorizedModelCall(
     if (result.status === 'response' && !executionSignal.aborted)
       observePromptCache(onModelStage, provider.capabilities, result.response.usage);
     recordModelCallTelemetry(telemetry, 'language-model.generate', startedAt, result);
-    return rememberPublicationGrant(result, authorization, execution, executionSignal);
+    return rememberResponseGrant(result, authorization, execution, executionSignal);
   });
 }

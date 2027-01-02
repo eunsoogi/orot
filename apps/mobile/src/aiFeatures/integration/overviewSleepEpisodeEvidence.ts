@@ -30,7 +30,6 @@ const evidence = createOverviewMetricEvidence<Receipt, Prepared>({
 
 export const overviewSleepEpisodeLocator = evidence.locator;
 export const validOverviewSleepEpisodeSource = evidence.validSource;
-export const validOverviewSleepEpisodeReference = evidence.validReference;
 export const overviewSleepEpisodeContent = evidence.content;
 export const registerOverviewSleepEpisodeEvidence = evidence.register;
 export const restoreOverviewSleepEpisodeEvidence = evidence.restore;

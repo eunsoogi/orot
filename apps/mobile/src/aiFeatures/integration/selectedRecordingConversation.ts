@@ -1,7 +1,6 @@
 import { attachLocalFileCitation } from '../../ragConversation/ephemeralLocalFileCitations';
 import { unsupportedSelectedSource } from '../../ragConversation/selectedSourceNotices';
 import { selectedSourceRetention } from './selectedSourceRetention';
-import { selectedMaterialCurrent } from './selectedMaterialTool';
 import {
   selectedHealthRecordEvidence,
   selectedHealthRecordsFit,
@@ -49,39 +48,30 @@ async function runSelectedRecordingConversation(
     !signal.aborted &&
     attachment.isCurrent() &&
     observer.expectedConversationModel?.isCurrent?.() !== false;
-  const protectedCurrent = async () => {
-    const witness = await attachment.holdRevision?.();
-    try {
-      return (
-        current() &&
-        (await (file?.protectedCurrent ?? currentRecordingProtection)()) &&
-        current() &&
-        (!attachment.holdRevision || witness?.current() === true)
-      );
-    } finally {
-      witness?.dispose();
-    }
-  };
+  // The device protection, the person's own Send and the selected model. A
+  // change to the attached source itself does not end a running question.
+  const protectedCurrent = async () =>
+    current() &&
+    (await (file?.protectedCurrent ?? currentRecordingProtection)()) &&
+    current();
   const failure = () => ({
     status: 'failure' as const,
-    kind: signal.aborted ? ('cancelled' as const) : ('stale_evidence' as const),
+    kind: signal.aborted
+      ? ('cancelled' as const)
+      : ('retrieval_failed' as const),
   });
   if (!(await protectedCurrent())) return failure();
-  let verifyParent: (() => Promise<boolean>) | undefined;
   const selected = await resolveSelectedAttachmentProvider({
     observer,
     file,
     current,
     selectedAi: input.selectedAi,
-    holdRevision: attachment.holdRevision,
-    verifyParent: async () => !verifyParent || (await verifyParent()),
   });
   if (!(await protectedCurrent())) return failure();
   if (
     !selected ||
-    // The picked revision adds an asynchronous read at this boundary.
-    // Remote consent must remain revocable through it.
-    (attachment.holdRevision &&
+    // Remote consent must remain revocable until each request leaves.
+    (!file &&
       selected.remoteProcessing &&
       (!input.consent.isAuthorizationCurrent ||
         !input.consent.subscribeAuthorizationInvalidation))
@@ -118,9 +108,6 @@ async function runSelectedRecordingConversation(
     rag: privateEvidenceRagForTurn(local.rag, registry),
   };
   if (!(await protectedCurrent())) return failure();
-  if ('read' in attachment)
-    verifyParent = () =>
-      selectedMaterialCurrent(data, attachment, protectedCurrent, signal);
   const { tools, declaredResultTools, sourceKind, evidence } =
     await selectedSourceTools({
       attachment,
@@ -128,6 +115,7 @@ async function runSelectedRecordingConversation(
       data,
       registry,
       protectedCurrent,
+      question,
       signal,
       prepared: health,
     });
@@ -137,6 +125,7 @@ async function runSelectedRecordingConversation(
     consent: input.consent,
     operationRunId: input.createOperationRunId?.() ?? operationRunId(),
     registry,
+    wereDeleted: data.wereDeleted,
     tools,
     declaredResultTools,
   });
@@ -144,7 +133,6 @@ async function runSelectedRecordingConversation(
     input,
     selected,
     registry,
-    protectedCurrent,
   );
   // Do not plumb retained prompts, generic retrieval, speculative replies, cold
   // state, generated-record actions, or a model-facing historical reader here.
@@ -158,12 +146,6 @@ async function runSelectedRecordingConversation(
       ...(evidence ? { selectedFileEvidence: evidence } : {}),
       rag: data.rag,
       resolveLocalEvidenceIdentity: reference => registry.resolve(reference),
-      ...('read' in attachment
-        ? {
-            readHistoricalArtifact: (reference, demand) =>
-              registry.readSource(reference, demand),
-          }
-        : {}),
       onValidatedEvidence: references =>
         retention.onValidatedEvidence(references),
       contextWindowTokens: selected.option?.contextWindowTokens,
@@ -188,21 +170,13 @@ async function runSelectedRecordingConversation(
       signal,
     ),
   );
-  if (!(await protectedCurrent())) return failure();
   const finished = await finishSelectedSource(
     outcome,
     signal,
     retention,
-    protectedCurrent,
     getArchived,
-    Boolean(file),
   );
-  if (
-    file &&
-    finished.status === 'answer' &&
-    outcome.status === 'answer' &&
-    (await protectedCurrent())
-  ) {
+  if (file && finished.status === 'answer' && outcome.status === 'answer') {
     // The source keeps only what it can show. The original ends with its question.
     attachLocalFileCitation({
       outcome: finished,

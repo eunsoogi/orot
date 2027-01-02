@@ -7,22 +7,11 @@ import { LocalEvidenceIdentifiers } from './evidenceIdentifiers';
 
 /** Provider-facing text uses ephemeral aliases even for IDs embedded in free text. */
 export async function dailyReportProviderFacts(
-  ...args: Parameters<typeof dailyReportProviderProjection>
-) {
-  return (await dailyReportProviderProjection(...args)).map(({ text }) => ({
-    text,
-  }));
-}
-
-/** Track whether the existing redaction matched any identifier. An identifier
- * could equal its alias, so equality alone does not establish this proof. */
-export async function dailyReportProviderProjection(
   data: Pick<LocalEvidenceData, 'findIdentifiers'>,
   values: readonly LocalHealthEvidenceRecord[],
   facts: readonly ({ modelText: string } & SensorFactSummary)[],
   signal: AbortSignal,
   identifierPlaceholder?: string,
-  proveProjection = false,
 ) {
   const identifiers = new LocalEvidenceIdentifiers();
   for (const value of values) {
@@ -47,36 +36,20 @@ export async function dailyReportProviderProjection(
     identifiers.register(id);
   if (signal.aborted) throw new Error('Daily report projection cancelled.');
   return facts.map(fact => {
-    let verbatim = proveProjection;
-    const noteMatch = proveProjection
-      ? () => {
-          verbatim = false;
-        }
-      : undefined;
     // Numeric statistics and timestamps are typed data, not free text to scan for record IDs.
     // Redacting their JSON serialization could turn a value equal to an identifier into an alias.
     if (fact.sensorSummary) {
       const raw = fact.sensorSummary;
-      const concept = identifiers.redact(
-        raw.concept,
-        identifierPlaceholder,
-        noteMatch,
-      );
+      const concept = identifiers.redact(raw.concept, identifierPlaceholder);
       const unit =
         raw.unit === null
           ? null
-          : identifiers.redact(raw.unit, identifierPlaceholder, noteMatch);
+          : identifiers.redact(raw.unit, identifierPlaceholder);
       return {
         text: compactSensorSummary({ ...raw, concept, unit }, fact.timeZone),
-        verbatim,
       };
     }
-    const text = identifiers.redact(
-      fact.modelText,
-      identifierPlaceholder,
-      noteMatch,
-    );
-    return { text, verbatim };
+    return { text: identifiers.redact(fact.modelText, identifierPlaceholder) };
   });
 }
 

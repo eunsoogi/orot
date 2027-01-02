@@ -29,14 +29,6 @@ type MealReader = NonNullable<
 export type MealEvidence = NonNullable<Awaited<ReturnType<MealReader>>>;
 export type MealFact = MealEvidence['modelFacts'][number];
 
-/** Production reads of the photo archive and meal rows behind a citation. */
-export type VisitConversationSourcePort = {
-  validate(source: Source): Promise<boolean>;
-  reload(source: Source): Promise<VisitQuestionEvidenceItem | undefined>;
-  /** Whether a source that does not reload is still stored, so it changed. */
-  exists(source: Source): Promise<boolean>;
-};
-
 const LOCATOR = 'visit_conversation_source';
 
 /** A sent photo keeps its attachment identity; a meal keeps its row revision. */

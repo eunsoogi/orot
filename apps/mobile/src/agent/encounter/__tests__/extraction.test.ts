@@ -71,19 +71,6 @@ describe('Encounter extraction standard runtime boundary', () => {
     expect(synthetic.calls()).toBe(0);
   });
 
-  it('refuses stale source evidence after a model response', async () => {
-    const synthetic = syntheticEncounterModel('source', true);
-    await expect(
-      extractEncounterCandidates({
-        transcript,
-        model: synthetic.model,
-        isCurrent: async () => synthetic.calls() === 0,
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toThrow('validated candidates');
-    expect(synthetic.calls()).toBe(1);
-  });
-
   it('cannot promote model-inferred clinician attribution or accept invented quotes', () => {
     const task = encounterExtractionTask(transcript);
     const proposal = {

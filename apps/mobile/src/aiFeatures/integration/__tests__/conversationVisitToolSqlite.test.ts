@@ -19,6 +19,7 @@ import { createConversationSessionOptions } from '../conversationSessionOptions'
 import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';
 import { createConversationVisitToolSource } from '../conversationVisitToolSource';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { retainedRecords } from '../retainedMaterial';
 import { localData } from '../testSupport/featureServiceFixtures';
 
 test('real visit runtime events retain SQLite source lineage and reopen in the same call', async () => {
@@ -69,6 +70,11 @@ test('real visit runtime events retain SQLite source lineage and reopen in the s
     const prepared = {
       ...initial,
       supplementalEvidence: citation,
+      retainedSource: () =>
+        retainedRecords([
+          { kind: 'source_record', record: sourceRecord },
+          { kind: 'evidence_span', record: evidenceSpan },
+        ] as never),
       searchEvidence: jest.fn(async () => ({
         ...originalSearch,
         batch: { ...originalSearch.batch, items: [citation] },

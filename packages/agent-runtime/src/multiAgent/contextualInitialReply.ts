@@ -29,7 +29,6 @@ export async function generateContextualInitialReply(input: {
   reportOutput?: true;
   nativeReportContext?: NativeReportContext;
   signal: AbortSignal;
-  isCurrent?: () => Promise<boolean>;
   /** Untrusted output from an already-owned combined prelude. No independent generation or fallback. */
   preparedOpening?: Readonly<{
     request: string;
@@ -51,12 +50,7 @@ export async function generateContextualInitialReply(input: {
   let activeStage: InitialReplyStage = 'opening_generate';
   const report = (stage: InitialReplyStage, outcome: Parameters<InitialReplyObserver>[1]) =>
     reportInitialReply(input.onObservation, stage, outcome);
-  const stopped = () =>
-    timedOut
-      ? ('timeout' as const)
-      : controller.signal.aborted
-        ? ('cancelled' as const)
-        : ('stale_evidence' as const);
+  const stopped = () => (timedOut ? ('timeout' as const) : ('cancelled' as const));
   const deadline = createInitialReplyDeadline(
     () => {
       timedOut = true;
@@ -74,22 +68,15 @@ export async function generateContextualInitialReply(input: {
     },
   };
   if (input.nativeReportContext) bindNativeReportContext(execution, input.nativeReportContext);
-  const current = async () => {
-    const observed = await observeUntilAbort(
-      input.isCurrent?.() ?? Promise.resolve(true),
-      controller.signal,
-    );
-    return observed.kind === 'value' && observed.value && !controller.signal.aborted;
-  };
   const source =
     input.reportOutput || input.nativeReportContext ? undefined : input.preparedOpening;
   const sourceCurrent = async () => {
-    if (!source || !(await current())) return false;
+    if (!source || controller.signal.aborted) return false;
     const result = await observeUntilAbort(source.isCurrent(controller.signal), controller.signal);
-    return result.kind === 'value' && result.value && (await current());
+    return result.kind === 'value' && result.value && !controller.signal.aborted;
   };
 
-  const dispatchCurrent = () => (source ? sourceCurrent() : current());
+  const dispatchCurrent = async () => (source ? sourceCurrent() : !controller.signal.aborted);
   const consent: ExecutionConsentPort = {
     subscribeAuthorizationInvalidation: (request, listener) =>
       input.consent.subscribeAuthorizationInvalidation?.(request, listener) ?? (() => {}),

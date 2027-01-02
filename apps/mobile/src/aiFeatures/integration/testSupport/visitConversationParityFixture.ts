@@ -1,7 +1,7 @@
 import { createRecordRepository } from '@orot/storage';
 import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
-import { visitConversationSources } from '../../../agent/visitQuestions/conversationSources';
+import { conversationSourceUnchanged } from '../../../agent/visitQuestions/conversationSources';
 import type { VisitQuestionEvidenceItem } from '../../../agent/visitQuestions/taskContract';
 import {
   firstJPEG,
@@ -9,6 +9,7 @@ import {
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import { addMeal, runVisit } from './visitConversationEvidenceFixture';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { retainedRecords } from '../retainedMaterial';
 import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';
 import { localData } from './featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -48,7 +49,7 @@ export async function setupVisitConversationFixture(
           ref.sourceId,
     );
     return meta?.conversationSource
-      ? visitConversationSources.validate(meta.conversationSource)
+      ? conversationSourceUnchanged(meta.conversationSource)
       : false;
   };
   const data = {
@@ -106,6 +107,7 @@ export function registerAppointmentTarget(
       reviewState: 'reviewed',
     },
     content: appointment.reason ?? 'visit',
+    retained: retainedRecords([{ kind: 'appointment', record: appointment }]),
     readSource: async () => ({
       status: 'available',
       document: {
@@ -140,10 +142,9 @@ export async function createRetainedVisitTurnFixture(
   const captured = await captureConversationVisitCandidates({
     target,
     candidates: [candidate],
-    validate: fx.validate,
+    retained: () => undefined,
     register,
     registry,
-    signal: new AbortController().signal,
   });
   const turnId = `visit-turn-${kind}`;
   const artifact = {

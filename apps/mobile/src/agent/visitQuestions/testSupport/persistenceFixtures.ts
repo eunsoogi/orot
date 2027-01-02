@@ -186,9 +186,6 @@ export function input(
     questions?: readonly VisitQuestionCandidate[];
     currentAppointment?: Appointment;
     memory?: Pick<AgentMemoryService, 'remember'>;
-    revalidateEvidence?: (
-      citations: readonly VisitQuestionEvidenceItem[],
-    ) => Promise<boolean>;
   } = {},
 ) {
   const data = collection();
@@ -233,6 +230,5 @@ export function input(
     repository: store.service,
     memory: options.memory,
     now,
-    revalidateEvidence: options.revalidateEvidence ?? (async () => true),
   };
 }

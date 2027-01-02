@@ -32,7 +32,7 @@ test.each([
   'old capful',
   'foreign account',
   'replacement during claim',
-  'revoked source',
+  'deleted source',
 ] as const)(
   'exact app cold Disease recipe %s (rebuilt production factory)',
   async mode => {
@@ -101,7 +101,7 @@ test.each([
             option: { ...option, provider: replacement },
           });
       }
-      if (mode === 'revoked source')
+      if (mode === 'deleted source')
         await createRecordRepository(database).delete(
           'health_observation',
           seed.inside.id,
@@ -136,11 +136,7 @@ test.each([
             onRetentionCandidate: save,
           },
         });
-      if (
-        mode === 'foreign account' ||
-        mode === 'revoked source' ||
-        mode === 'replacement during claim'
-      ) {
+      if (mode === 'foreign account' || mode === 'replacement during claim') {
         await expect(resume()).rejects.toThrow();
         expect(nativeCalls).toHaveLength(0);
         expect(save).not.toHaveBeenCalled();

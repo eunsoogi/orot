@@ -38,9 +38,9 @@ export function OverviewVisitQuestionsEditor({
       services={{
         resolveSource: source =>
           current() ? props.services.resolveSource(source) : undefined,
-        registerVisitQuestionSource: (source, validate) =>
+        registerVisitQuestionSource: source =>
           current()
-            ? props.services.registerVisitQuestionSource(source, validate)
+            ? props.services.registerVisitQuestionSource(source)
             : source,
       }}
       onOpenSource={source => {

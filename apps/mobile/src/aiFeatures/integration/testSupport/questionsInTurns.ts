@@ -112,7 +112,7 @@ export async function askAfter(
     const opened = { database, repository, data };
     const source = await restingOn[basis].cite(conversation, opened);
     const saved = await saveQuestion(opened, {
-      ...{ id: marker, source, validate: async () => true },
+      ...{ id: marker, source },
     });
     if (change !== 'nothing') await restingOn[basis][change](conversation);
 

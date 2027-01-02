@@ -144,7 +144,7 @@ test.each([
   'a health record',
 ])('the text of %s is read until it is deleted or marked', async name => {
   const { store, cite, closing } = citedRecords[name]!;
-  for (const [change] of Object.values(closing))
+  for (const change of Object.values(closing))
     await withSavedReports(
       async () => {},
       async o => {

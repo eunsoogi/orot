@@ -63,10 +63,9 @@ test('readSessionPresentationMany stays on read-only screen reader on digest mis
         background,
         3,
       ),
-      validate: async () => true,
+      retained: seeded.retained,
       register: registerSource,
       registry,
-      signal,
     });
 
     // 1) Simulate an upgraded v1 row with no digest row in conversation_visit_result_digests.

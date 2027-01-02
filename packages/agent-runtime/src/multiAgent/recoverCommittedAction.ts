@@ -81,9 +81,7 @@ async function recoverOne<TResult>(
       actual.length === receipt.evidenceReferences.length &&
       actual.every((ref) =>
         receipt.evidenceReferences.some((expected) => sameReference(ref, expected)),
-      ) &&
-      (await options.revalidateEvidence(actual, signal)) &&
-      !signal.aborted
+      )
     );
   } catch {
     return false;

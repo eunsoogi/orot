@@ -188,12 +188,12 @@ export async function readCommittedHealthPatternRecommendations(
           availability: freezeSupportedHealthPatternAvailability(
             [
               ...measurementAvailability(
-                report.summary,
+                report,
                 input.canSelectAdditionalPlan,
                 window,
               ),
               ...supportedMixedPatternAvailability(
-                report.summary,
+                report,
                 window,
                 input.canSelectAdditionalPlan,
               ),
@@ -201,36 +201,11 @@ export async function readCommittedHealthPatternRecommendations(
             input.canSelectAdditionalPlan,
           ),
         });
-        summaryGenerationChecks.set(
-          summary,
-          async () =>
-            !retired() &&
-            (await protectedDataAvailable()) &&
-            !retired() &&
-            (await report.confirmGeneration()) &&
-            !retired(),
-        );
         return summary;
       }
     }
     return { status: retired() ? 'cancelled' : 'unavailable' };
   } catch {
     return { status: retired() ? 'cancelled' : 'unavailable' };
-  }
-}
-const summaryGenerationChecks = new WeakMap<
-  HealthPatternRecommendationSummary,
-  () => Promise<boolean>
->();
-
-/** Prior authorization is not current data. Recheck the opaque producer
- * receipt before offering or modeling recommendations; never admit copies. */
-export async function confirmHealthPatternRecommendationGeneration(
-  summary: HealthPatternRecommendationSummary,
-): Promise<boolean> {
-  try {
-    return (await summaryGenerationChecks.get(summary)?.()) === true;
-  } catch {
-    return false;
   }
 }

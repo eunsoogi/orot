@@ -102,7 +102,7 @@ test('uses real SQLite for explicit generation, source validation, save and reus
   });
 });
 
-test('rejects a source correction made while the provider is generating', async () => {
+test('keeps the report when a source is corrected while the provider is generating', async () => {
   await withMigratedDatabase(async connection => {
     const repository = createRecordRepository(connection.database);
     await repository.put('health_observation', record);
@@ -129,17 +129,14 @@ test('rejects a source correction made while the provider is generating', async 
       createRunId: () => 'run',
       resolveSelected: async () => selected(provider),
     });
-    expect(await service(request())).toEqual({
-      status: 'failed',
-      code: 'source_revision_changed',
-    });
+    expect((await service(request())).status).toBe('completed');
     expect(
       (
         await connection.database.execute(
           'SELECT identity_key FROM daily_report_heads',
         )
       ).rows,
-    ).toHaveLength(0);
+    ).toHaveLength(1);
   });
 });
 

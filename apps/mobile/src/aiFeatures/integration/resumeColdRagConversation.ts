@@ -5,7 +5,6 @@ import type { JsonValue } from '@orot/model-runtime';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { ConversationContinuationIdentity } from '../../storage/conversationWorkflowContinuationIdentity';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
-import { conversationSourcesChanged } from '../../storage/continuationSourcesChanged';
 import { openConversationRecovery } from '../../storage/openConversationRecovery';
 import { runCommittedActionConversationWorkflow } from '../../ragConversation/runCommittedActionConversationWorkflow';
 import { readConversationColdCallIds } from '../../storage/optionalConversationColdCapture';
@@ -15,16 +14,17 @@ import {
   readColdRagCompletion,
 } from './coldRagCompletion';
 import { createConversationRetentionBridge } from './conversationRetentionBridge';
-import { createEvidenceRefusal } from './evidenceRefusal';
 import { runColdConversationWorkflow } from '../../ragConversation/runColdConversationWorkflow';
 import { conversationWorkflowOutcome } from '../../ragConversation/conversationWorkflowOutcome';
 import { webSearchStatus } from '../../ragConversation/unreadSourceNotice';
+import type { ToolReferenceScopeSnapshot } from './toolReferenceScopeSnapshot';
 import { conversationRunInvocation } from './conversationRunOptions';
 import {
   answerMemoryOutcome,
   finishConversationWorkflow,
 } from './finishConversationWorkflow';
 import { conversationRetentionHistoryOptions } from './freshConversationDialogue';
+import { activeConversationOperationOwner } from '../../storage/activeConversationOperationOwner';
 import { assertRetainedOwner, coldRunCapture } from './coldRunSupport';
 import { restoredTurnObserver } from './restoredTurnObserver';
 import * as background from './conversationBackgroundProvider';
@@ -82,6 +82,8 @@ export async function resumeColdRagConversation(input: {
       descriptor,
       signal,
       observer,
+      owner: () =>
+        activeConversationOperationOwner(database, descriptor.manifest),
       dependencies: {
         ...deps,
         consent: background.consent(deps.consent, observer),
@@ -91,19 +93,27 @@ export async function resumeColdRagConversation(input: {
           selectReport &&
           (active => checkSelection(() => selectReport(active))),
       },
-      readKnownCallIds: () =>
-        readConversationColdCallIds(
-          database,
-          identity,
-          descriptor.manifest.operationRunId,
-        ),
+      // A record that changed since the pause removes its saved call from the
+      // history. The waiting answer still owns what that call read.
+      readKnownCallIds: async () => [
+        ...new Set([
+          ...(
+            descriptor.reconstruction
+              .scope as unknown as ToolReferenceScopeSnapshot
+          ).knownCallIds,
+          ...(await readConversationColdCallIds(
+            database,
+            identity,
+            descriptor.manifest.operationRunId,
+          )),
+        ]),
+      ],
     });
     saves = factory.saves;
-    const completion = await readColdRagCompletion(
+    const completion = readColdRagCompletion(
       descriptor.reconstruction,
       factory.registry,
       signal,
-      factory.dialogueCurrent,
     );
     const retention = createConversationRetentionBridge({
       observer,
@@ -133,14 +143,11 @@ export async function resumeColdRagConversation(input: {
     observer.onWorkflowPauseController?.(() => pause.requestPause());
     let possibilityAttempt: PossibilityAttempt | undefined;
     let explicitPossibilityChoice = false;
-    const evidenceRefusal = createEvidenceRefusal(factory.registry, () =>
-      conversationSourcesChanged(database, identity.requestId),
-    );
     const runInput = {
       checkOnly: input.checkOnly,
       database,
       descriptor,
-      options: evidenceRefusal.watch(factory.options),
+      options: factory.options,
       invocation: {
         ...conversationRunInvocation(
           observer,
@@ -201,8 +208,6 @@ export async function resumeColdRagConversation(input: {
         resumed: true,
         resolveLocalEvidenceIdentity: reference =>
           factory.registry.resolve(reference),
-        readHistoricalArtifact: (reference, current) =>
-          factory.registry.readSource(reference, current),
         onValidatedEvidence: references =>
           retention.onValidatedEvidence([
             ...references,
@@ -223,11 +228,6 @@ export async function resumeColdRagConversation(input: {
       localRetrievalFailed: () =>
         completion.localRetrievalFailed ||
         factory.bundle.localRetrievalFailed(),
-      historyIsCurrent: factory.historyIsCurrent,
-      evidenceRefusal,
-      reportIsCurrent: completion.reportReferences.length
-        ? factory.historyIsCurrent
-        : undefined,
       publicSearch: {
         status:
           searchStatus && searchStatus !== 'pending'

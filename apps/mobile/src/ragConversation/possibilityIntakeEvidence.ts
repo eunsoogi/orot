@@ -1,6 +1,6 @@
 import type { EvidenceItem } from '@orot/agent-runtime';
 import { materialValues } from '../aiFeatures/integration/materialValues';
-import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/localEvidenceIdentity';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { isObject } from './taskHistory';
 import { civilTimeFormatter } from '../i18n/civilTime';

@@ -8,7 +8,6 @@ const outcomes = {
   workflow_invalid_output: 'invalid_output',
   workflow_budget_exceeded: 'budget_exceeded',
   workflow_consent_required: 'consent_required',
-  workflow_stale_evidence: 'stale_evidence',
   workflow_cancelled: 'cancelled',
   workflow_needs_clarification: 'needs_clarification',
 } as const;

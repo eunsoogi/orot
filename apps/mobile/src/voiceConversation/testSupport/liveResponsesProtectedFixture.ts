@@ -8,7 +8,6 @@ import { healthObservation } from '../../../../../packages/storage/__tests__/loc
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
-import { createLiveHealthProofLease } from '../../healthEvidence/healthContext/liveHealthProofLease';
 import { createHealthContextReader } from '../../healthEvidence/healthContext/reader';
 /** Three synthetic heart rates of the last days. */
 async function seedRecentHeartRates(database: SqlDatabase) {
@@ -40,11 +39,6 @@ export async function fixture(seed = seedRecentHeartRates) {
   const records = createRecordRepository(database);
   await seed(database);
   const read = jest.fn(createHealthContextReader(database));
-  let ownsProtectedRead = true;
-  const borrowLiveHealthProof = createLiveHealthProofLease(
-    database,
-    owner => owner === database && ownsProtectedRead,
-  );
   const noArtifactRead = jest.fn(async (): Promise<never> => {
     throw new Error('Live tool preparation must not read artifacts');
   });
@@ -54,16 +48,12 @@ export async function fixture(seed = seedRecentHeartRates) {
     openData: async () => ({
       ...localData([]).data,
       readHealthContext: read,
-      borrowLiveHealthProof,
       summaryArtifactDiscovery: noArtifactRead,
       conversationArtifactDiscovery: noArtifactRead,
       researchArtifactDiscovery: noArtifactRead,
     }),
     read,
     close: db.close,
-    revokeDbOwner() {
-      ownsProtectedRead = false;
-    },
   };
 }
 

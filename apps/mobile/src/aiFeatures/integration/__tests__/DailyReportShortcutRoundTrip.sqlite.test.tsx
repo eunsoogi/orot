@@ -5,17 +5,17 @@ import {
   reportRoundTripDependencies,
 } from '../testSupport/dailyReportRoundTripData';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { expectReceivedAndReopened } from '../testSupport/dailyReportReceived';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
 import { apple } from '../testSupport/featureServiceFixtures';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
-import * as dailySnapshot from '../../../healthEvidence/healthContext/dailyReportSnapshot';
-import { dailyConversationReportHeadings } from '../../../ragConversation/dailyConversationReportTemplate';
 import {
   providerSuccess,
   type LanguageModelExecutionOptions,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
+import { giveDailyReportDatabase } from '../testSupport/dailyReportOpeners';
 
 jest.mock('../openDailyReportDatabase');
 
@@ -27,7 +27,7 @@ function held() {
   return { done, release };
 }
 
-test('real Daily shortcut keeps verified receipt and durable reopen after a transient freshness read failure', async () => {
+test('real Daily shortcut keeps the verified receipt and opens again after a restart', async () => {
   const lookup = held();
   const completion = held();
   const milestones: { stage: string; elapsed: number }[] = [];
@@ -70,7 +70,7 @@ test('real Daily shortcut keeps verified receipt and durable reopen after a tran
   const consent = { authorize: jest.fn(async () => 'authorized' as const) };
   const feature = await createMountedShortcutRoundTrip(async database => {
     const repository = await seedReportObservation(database);
-    jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
+    giveDailyReportDatabase(database);
     const data = reportRoundTripData(database, repository);
     const dependencies = reportRoundTripDependencies(provider, data);
     return {
@@ -79,7 +79,6 @@ test('real Daily shortcut keeps verified receipt and durable reopen after a tran
       consent,
     };
   });
-  const proof = jest.spyOn(dailySnapshot, 'readDailyReportSnapshot');
   try {
     await feature.mount();
 
@@ -108,70 +107,15 @@ test('real Daily shortcut keeps verified receipt and durable reopen after a tran
     expect(outgoing()).toHaveTextContent(/보냄/);
     expect(outgoing()).not.toHaveTextContent(/읽음/);
 
-    await act(async () => {
-      mark('verified-response-start');
-      acknowledge!();
+    await expectReceivedAndReopened({
+      feature,
+      generate,
+      milestones,
+      mark,
+      acknowledge: () => acknowledge!(),
+      release: completion.release,
     });
-    await waitFor(() => expect(outgoing()).toHaveTextContent(/읽음/));
-    mark('mounted-read');
-    const heading = '오늘의 핵심';
-    expect(screen.queryByText(heading)).toBeNull();
-    expect(stages()).not.toContain('final-output');
-    proof.mockClear();
-    proof.mockRejectedValueOnce(new Error('Local freshness read unavailable.'));
-    await act(async () => completion.release());
-
-    expect(await screen.findByText(heading)).toBeVisible();
-    expect(screen.queryByText('오늘 기록의 흐름')).toBeNull();
-    // Same live run: the interrupted post-provider read, exact reproof, and final publication proof.
-    expect(proof).toHaveBeenCalledTimes(3);
-    expect(
-      (
-        await Promise.allSettled(proof.mock.results.map(result => result.value))
-      ).map(result => result.status),
-    ).toEqual(['rejected', 'fulfilled', 'fulfilled']);
-
-    await waitFor(async () =>
-      expect(await feature.storage().listCompletionIdentities()).toHaveLength(
-        1,
-      ),
-    );
-
-    const expectedHeadings = dailyConversationReportHeadings().filter(label =>
-      screen.queryByText(label),
-    );
-    expect(expectedHeadings.length).toBeGreaterThan(0);
-    const observation = /기록된 심박수 측정값은 72 회\/분이에요\./;
-    const quiet = '확인한 기록에서 눈여겨볼 변화나 예외는 찾지 못했어요.';
-    expect(screen.getByText(observation)).toBeVisible();
-    expect(screen.queryByText(quiet)).toBeNull();
-    const attempts = generate.mock.calls.length;
-    expect(attempts).toBeGreaterThan(0);
-    expect(await feature.storage().listCompletionIdentities()).toHaveLength(1);
-    await feature.reopen();
-    expect(await screen.findByText(heading)).toBeVisible();
-    expect(screen.getByText(observation)).toBeVisible();
-    expect(screen.queryByText(quiet)).toBeNull();
-    for (const label of expectedHeadings)
-      expect(screen.getByText(label)).toBeVisible();
-    expect(generate).toHaveBeenCalledTimes(attempts);
-    expect(stages()).toEqual([
-      'tap',
-      'lookup-entered',
-      'lookup-unblocked',
-      'provider-dispatch',
-      'verified-response-start',
-      'mounted-read',
-      'final-output',
-    ]);
-    expect(
-      milestones.every(
-        (item, index) =>
-          index === 0 || item.elapsed >= milestones[index - 1]!.elapsed,
-      ),
-    ).toBe(true);
   } finally {
-    proof.mockRestore();
     lookup.release();
     completion.release();
     await feature.close();

@@ -1,6 +1,15 @@
-import type { SqlExecutor } from '@orot/storage';
+import {
+  localQueryTimestampKeyExpression,
+  type SqlExecutor,
+} from '@orot/storage';
 
 export const periodRecordMarks = 'saved_period_record_marks';
+
+/** Legacy readers date a row by its last import. Allow a same-value rewrite
+ * before the provenance of a versioned period read was available. */
+export const periodRecordImportedThrough = (row: string, cutoff: string) =>
+  `(${cutoff} IS NULL OR ${localQueryTimestampKeyExpression(`${row}.ingested_at`)} <=
+    max(${cutoff}, coalesce((SELECT saved_key FROM ${periodRecordMarks} WHERE report_kind = 'rewritten'), '')))`;
 
 /** The saved results that cite a health period. `through` is the last import
  * time of a record that the result can have used, or NULL when that is not
@@ -46,6 +55,15 @@ export const periodResultOwners = {
     result: 'OLD.id',
     through: 'coalesce(p.data_available_through_key, m.saved_key)',
   },
+  // What a waiting answer read (see setupWaitingReads). Closed means that it
+  // cannot continue.
+  waiting_answer: {
+    periods: 'conversation_waiting_periods',
+    id: (row: string) => `${row}.artifact_id`,
+    results: 'conversation_waiting_reads',
+    result: 'OLD.request_id',
+    through: 'coalesce(p.data_available_through_key, m.saved_key)',
+  },
   // Only a deletion closes a visit question. An edited record leaves it as it is.
   visit_question: {
     periods: 'visit_question_periods',
@@ -59,7 +77,7 @@ export type PeriodResultKind = keyof typeof periodResultOwners;
 /** The mark of a deletion alone, next to the one that an edit sets as well. */
 export type DeletionMark<K extends PeriodResultKind> = `deleted:${K}`;
 export const onlyDeletions = (kind: PeriodResultKind) =>
-  kind === 'visit_question';
+  kind === 'visit_question' || kind === 'waiting_answer';
 
 /** SQL condition: a record that this result used in a cited health period was
  * edited to another value or deleted. It closes the result to models only. */

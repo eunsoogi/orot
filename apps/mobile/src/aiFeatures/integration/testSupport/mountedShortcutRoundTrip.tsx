@@ -11,9 +11,7 @@ import type { ColdConversationSourceOwner } from '../coldConversationSourceResol
 import { ResolveArchivedCitationContext } from '../../../ragConversation/useArchivedCitationOpen';
 import { act, render } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState } from 'react-native';
-import { createRecordRepository, type SqlDatabase } from '@orot/storage';
-import { fixtureReceipt } from '../../../storage/testSupport/nativeTransactionOwnershipFixture';
-import { completeCanonicalLocalStorageSetup } from '../../../storage/canonicalLocalStorageSetup';
+import { type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { useConversationSessions } from '../../../ragConversation/ConversationSessionsContext';
@@ -38,7 +36,6 @@ export async function createMountedShortcutRoundTrip(
   options: {
     readonly archiveOwner?: true;
     readonly overview?: true;
-    readonly scopedMutation?: true;
     readonly onOpenArchivedSource?: (
       services: AiFeatureServices,
       reference: EvidenceReference,
@@ -60,10 +57,10 @@ export async function createMountedShortcutRoundTrip(
   let db = await openMigratedConnection(openSqliteTestDatabase(file));
 
   function adapter() {
-    if (!options.overview && !options.scopedMutation) return db.database;
+    if (!options.overview) return db.database;
     let tail = Promise.resolve();
     const native = db.database;
-    const queued: SqlDatabase = {
+    return guardedNativeDatabase({
       ...native,
       transaction(operation) {
         const result = tail.then(() => native.transaction(operation));
@@ -73,22 +70,10 @@ export async function createMountedShortcutRoundTrip(
         );
         return result;
       },
-    };
-    return guardedNativeDatabase(
-      queued,
-      undefined,
-      options.scopedMutation ? fixtureReceipt({ database: queued }) : undefined,
-    );
+    });
   }
   let database = adapter();
   let storage = createConversationArtifactStorage(database);
-  let stopCanonical: (() => void) | undefined;
-  let canonicalCurrent = true;
-  const retireCanonical = () => {
-    canonicalCurrent = false;
-    stopCanonical?.();
-    stopCanonical = undefined;
-  };
   let store!: ConversationSessions;
   let open: Awaited<ReturnType<typeof render>> | undefined;
   const route = {
@@ -106,20 +91,6 @@ export async function createMountedShortcutRoundTrip(
   let showHistory: ((show: boolean) => void) | undefined;
 
   async function mount() {
-    if (options.scopedMutation) {
-      await completeCanonicalLocalStorageSetup(
-        database,
-        createRecordRepository(database),
-        () => canonicalCurrent,
-        () => canonicalCurrent,
-        {
-          canDrain: () => false,
-          registerStop: stop => {
-            stopCanonical = stop;
-          },
-        },
-      );
-    }
     const { services, dependencies, consent } = await setup(database);
 
     function Widget() {
@@ -212,10 +183,8 @@ export async function createMountedShortcutRoundTrip(
       const [owner] = (await storage.listSessions()).items;
       if (!owner) throw new Error('The shortcut did not commit a session.');
       await open?.unmount();
-      retireCanonical();
       db.close();
       db = openSqliteTestDatabase(file);
-      canonicalCurrent = true;
       database = adapter();
       storage = createConversationArtifactStorage(database);
       const reopened = await mount();
@@ -229,7 +198,6 @@ export async function createMountedShortcutRoundTrip(
     },
     async close() {
       await open?.unmount();
-      retireCanonical();
       db.close();
       AppState.currentState = prior;
       motion.mockRestore();

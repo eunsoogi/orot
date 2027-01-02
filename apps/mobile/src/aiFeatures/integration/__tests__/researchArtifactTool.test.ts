@@ -82,16 +82,11 @@ test('a separate research snapshot is discoverable, readable and invalidates dep
         'research' in detail.document &&
         detail.document.research.generatedText,
     ).toContain('Generated interpretation');
-    const conversationSource = await captureConversationSources(
+    const conversationSource = captureConversationSources(
       result.items,
       registry,
-      signal,
     );
-    const summarySource = await captureEvidenceSources(
-      result.items,
-      registry,
-      signal,
-    );
+    const summarySource = captureEvidenceSources(result.items, registry);
     const citation = conversationSource.mapping.get(
       JSON.stringify(result.items[0]),
     )!;
@@ -180,7 +175,6 @@ test('a separate research snapshot is discoverable, readable and invalidates dep
       repository: records,
       memory: { remember: async () => undefined } as never,
       now,
-      revalidateEvidence: async () => true,
     });
     const question = await records.get(
       'visit_question',

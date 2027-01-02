@@ -1,14 +1,16 @@
 import type { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { installFingerprint } from '../../../storage/testSupport/vectorStore';
-import { conversation } from '../testSupport/savedQuestionConversation';
+import {
+  conversation,
+  newText,
+} from '../testSupport/savedQuestionConversation';
 import {
   editQuestion,
   pressSave,
   savedRows,
 } from '../testSupport/savedQuestionSaveFixture';
 import {
-  deletedLine,
   problemLines,
   unsupportedLine,
 } from '../testSupport/visitQuestionSaveAssertions';
@@ -44,14 +46,17 @@ describe.each([
     );
   });
 
-  test('is refused when its own records are gone', async () => {
+  test('is saved when its own records are gone', async () => {
     await conversation(
       arrange,
       async ({ f, before }) => {
         await f.records.delete('health_observation', f.observation.id);
         await pressSave();
-        expect(problemLines(index)).toEqual([deletedLine]);
-        expect(await savedRows(f)).toEqual(before);
+        expect(problemLines(index)).toEqual([]);
+        const after = await savedRows(f);
+        expect(after).toHaveLength(before.length + 1);
+        expect(after).toEqual(expect.arrayContaining(before));
+        expect(after.map(row => row.questionText)).toContain(newText);
       },
       { cited: true },
     );

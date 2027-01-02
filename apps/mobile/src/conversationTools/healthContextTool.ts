@@ -1,6 +1,3 @@
-import { activeScopedHealthRun } from '../aiFeatures/integration/scopedHealthRunRegistry';
-import type { ScopedHealthRun } from '../healthEvidence/healthContext/scopedHealthRun';
-import { scopedHealthContextReader } from '../healthEvidence/healthContext/scopedHealthContextReader';
 import type { ResolveHealthContextWindow } from '../healthEvidence/healthContext/availableWindow';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { HealthContextReader } from '../healthEvidence/healthContext/reader';
@@ -16,7 +13,6 @@ import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { providerDiagnostic } from '../providers/diagnostics';
 import { registerHealthContextEvidence } from '../aiFeatures/integration/healthContextEvidence';
-import { refreshHealthContextRead } from '../aiFeatures/integration/refreshHealthContextRead';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { parseHealthNumericRequests } from '../healthEvidence/healthContext/numericRequest';
 import { healthContextToolDefinition } from './healthContextToolDefinition';
@@ -39,11 +35,9 @@ export function createHealthContextTool(
   read: HealthContextReader,
   registry: LocalEvidenceReferenceRegistry,
   feature: 'disease' | 'rag' | 'visit' = 'disease',
-  refreshUnexposed = false,
   resolveWindow?: ResolveHealthContextWindow,
   compactReport = feature !== 'rag',
   heartRateCategories = feature === 'rag',
-  ownedRun?: ScopedHealthRun,
 ): EvidenceSearchTool {
   const parse = (value: unknown) =>
     parseHealthContextToolInput(value, feature === 'rag', heartRateCategories);
@@ -93,16 +87,9 @@ export function createHealthContextTool(
         );
         return batch();
       }
-      const run = ownedRun ?? activeScopedHealthRun(registry);
       const heartRate = healthContextHeartRatePeriod(input.window);
       if (heartRate)
-        return searchHealthContextHeartRate(
-          read,
-          registry,
-          heartRate,
-          request,
-          run,
-        );
+        return searchHealthContextHeartRate(read, registry, heartRate, request);
       const requested = input.window
         ? parseHealthContextScope({
             kind: 'health_context_period',
@@ -137,11 +124,7 @@ export function createHealthContextTool(
       actualWindow = current;
       const topics = [...new Set(input.topics as HealthContextTopic[])];
       // Custom readers retain the original per-topic read and refresh order.
-      const activeRead = run
-        ? (scopedHealthContextReader(read, run) ?? read)
-        : read;
-      if (run && activeRead === read) run.trackRead(undefined);
-      const topicRead = healthContextTopicReader(activeRead);
+      const topicRead = healthContextTopicReader(read);
       const trace: HealthContextTrace = (phase, status) =>
         providerDiagnostic(feature, 'data', `context_${phase}_${status}`);
       let next = 0;
@@ -155,8 +138,8 @@ export function createHealthContextTool(
         const capacity = request.resultLimit - items.length;
         const size = topicRead && Number.isSafeInteger(capacity) ? capacity : 1;
         const chunk = topics.slice(next, next + size);
-        // Resolve a moving period only once. Any later chunks, the durable
-        // locator and same-turn freshness reads must use the actual period.
+        // Resolve a moving period only once. Any later chunks and the durable
+        // locator must use the actual period.
         const moving =
           next === 0 && !input.window && !timeRange
             ? ((input.days as number | undefined) ?? 'available')
@@ -164,7 +147,7 @@ export function createHealthContextTool(
         next += chunk.length;
         const reports = topicRead
           ? await topicRead(current, chunk, request.signal, trace, moving)
-          : [await activeRead(window, chunk, request.signal, trace)];
+          : [await read(window, chunk, request.signal, trace)];
         if (moving !== undefined && topicRead)
           actualWindow = current = reports[0]!.window;
         for (const [index, topic] of chunk.entries()) {
@@ -178,20 +161,11 @@ export function createHealthContextTool(
           const item = registerHealthContextEvidence({
             registry,
             read,
-            scopedRun: run,
-            report:
-              !run && feature === 'rag' && refreshUnexposed
-                ? await refreshHealthContextRead({
-                    initial: report,
-                    read: activeRead,
-                    signal: request.signal,
-                    scope,
-                  })
-                : report,
+            report,
             scope,
             detail: input.detail as HealthContextDetail,
             // Compact only the requested report projection. Its full snapshot
-            // still owns the revision, source and same-turn freshness checks.
+            // still owns the revision and the source.
             compactReport,
             numeric: parseHealthNumericRequests(input.numeric),
             boundedPeriod: timeRange !== undefined,

@@ -1,6 +1,3 @@
-import { activeScopedHealthRun } from '../aiFeatures/integration/scopedHealthRunRegistry';
-import type { ScopedHealthRun } from '../healthEvidence/healthContext/scopedHealthRun';
-import { scopedHealthContextReader } from '../healthEvidence/healthContext/scopedHealthContextReader';
 import type { EvidenceBatch, EvidenceSearchRequest } from '@orot/agent-runtime';
 import { TimestampSchema } from '@orot/domain';
 import { localQueryTimestampKey } from '@orot/storage';
@@ -113,7 +110,6 @@ async function readHealthContextHeartRate(
   registry: LocalEvidenceReferenceRegistry,
   period: HealthContextHeartRatePeriod,
   request: HeartRateRequest,
-  ownedRun?: ScopedHealthRun,
 ): Promise<{ item: EvidenceBatch['items'][number] } | { gap: string }> {
   const { signal } = request;
   if (
@@ -131,12 +127,7 @@ async function readHealthContextHeartRate(
   if (!scope) return { gap: healthContextHeartRateGaps.notAdmitted };
   // Bind this turn to its own period. A restored reader can still hold a
   // valid answer for a different window, even for the same category.
-  const run = ownedRun ?? activeScopedHealthRun(registry);
-  const activeRead = run
-    ? (scopedHealthContextReader(read, run) ?? read)
-    : read;
-  if (run && activeRead === read) run.trackRead(undefined);
-  const report = await activeRead({ ...scope.window }, [scope.topic], signal);
+  const report = await read({ ...scope.window }, [scope.topic], signal);
   if (signal.aborted) return { gap: healthContextHeartRateGaps.notAdmitted };
   if (report.limitations.includes('typed_heart_rate_scope_too_large'))
     return { gap: healthContextHeartRateGaps.tooLarge };
@@ -159,7 +150,6 @@ async function readHealthContextHeartRate(
       scope,
       report,
       registry,
-      scopedRun: run,
       numeric,
       boundedPeriod: request.allowedScope?.timeRange !== undefined,
     }),
@@ -173,18 +163,11 @@ export async function searchHealthContextHeartRate(
   registry: LocalEvidenceReferenceRegistry,
   period: HealthContextHeartRatePeriod,
   request: HeartRateRequest,
-  ownedRun?: ScopedHealthRun,
 ): Promise<EvidenceBatch> {
   const timeRange = request.allowedScope?.timeRange;
   const bounded = withinAllowedPeriod(period, timeRange);
   const result = bounded
-    ? await readHealthContextHeartRate(
-        read,
-        registry,
-        bounded.period,
-        request,
-        ownedRun,
-      )
+    ? await readHealthContextHeartRate(read, registry, bounded.period, request)
     : { gap: healthContextPeriodGaps.outside };
   const items = 'item' in result ? [result.item] : [];
   return {

@@ -223,7 +223,6 @@ test.each([
         },
         consent: { authorize },
         tools: [tool],
-        revalidateEvidence: async () => true,
       },
     });
     expect(sends).toBe(mode === 'length' ? 3 : 2);

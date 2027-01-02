@@ -11,7 +11,6 @@ import { Validator } from '@langchain/core/utils/json_schema';
 import type { JsonObject } from '@orot/model-runtime';
 import type {
   EvidenceBatch,
-  EvidenceReference,
   EvidenceSearchRequest,
   EvidenceSearchTool,
 } from '../multiAgent/evidenceContracts';
@@ -19,7 +18,6 @@ import { MAX_MULTI_AGENT_BUDGET } from '../multiAgent/evidenceContracts';
 import {
   isEvidenceReference,
   isSourceAllowed,
-  referencesFromBatch,
   validateEvidenceBatch,
 } from '../multiAgent/evidence';
 import { toolProviderStop, validToolModelCost } from '../multiAgent/evidenceToolModelBudget';
@@ -33,7 +31,6 @@ type SearchFailure = {
     | 'cancelled'
     | 'invalid_input'
     | 'invalid_output'
-    | 'stale_evidence'
     | 'unavailable';
 };
 
@@ -49,10 +46,6 @@ export interface TrustedEvidenceToolContext {
   reserveSearch(
     tool: EvidenceSearchTool,
   ): EvidenceSearchReservation | Promise<EvidenceSearchReservation>;
-  revalidateEvidence(
-    references: readonly EvidenceReference[],
-    signal: AbortSignal,
-  ): Promise<boolean>;
   /** LangGraph's persistent store stays host-owned and is never copied into the tool schema. */
   readonly store?: BaseStore;
 }
@@ -111,7 +104,7 @@ class PrivateEvidenceTool extends StructuredTool<JsonObject, unknown, unknown, s
 }
 
 /** Transport adapter only: host owns scheduling, consent, shared counters and combined-result
- * duplicate/freshness/coverage checks plus nativeToolResultMode projection. Do not reserve twice
+ * duplicate/coverage checks plus nativeToolResultMode projection. Do not reserve twice
  * when integrating with prepareEvidenceSearch; consume its persisted reservation instead. */
 export function createLangChainEvidenceTool(
   domain: EvidenceSearchTool,
@@ -201,17 +194,6 @@ export function createLangChainEvidenceTool(
         )
           return failure('budget_exceeded');
         if (!validBatch(batch, domain, reserved)) return failure('invalid_output');
-        const fresh =
-          batch.items.length === 0
-            ? { kind: 'value' as const, value: true }
-            : await observeUntilAbort(
-                Promise.resolve().then(() =>
-                  context.revalidateEvidence(referencesFromBatch(batch), context.signal),
-                ),
-                context.signal,
-              );
-        if (fresh.kind === 'cancelled' || context.signal.aborted) return failure('cancelled');
-        if (fresh.kind !== 'value' || !fresh.value) return failure('stale_evidence');
         return canonicalJson({ status: 'result', batch });
       } catch {
         // Never disclose adapter exceptions or partial health payloads in model-visible failures.

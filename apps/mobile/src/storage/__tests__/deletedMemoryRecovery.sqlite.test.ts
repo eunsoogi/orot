@@ -46,19 +46,17 @@ async function interruptWork(database: SqlDatabase) {
     "conversation_operation_journal VALUES ('request', 'run', 'operation', '{}', '[]', 'pending', 1, 'claim', NULL, NULL)",
     "conversation_steering VALUES ('request', 'run', 'steer', 1, 'Synthetic', 'accepted')",
     "conversation_steering_bindings VALUES ('request', 'run', 'operation', '{}', '{}', 1)",
-    "conversation_cold_resumes VALUES ('request', '{}', '{}', 0)",
-    "conversation_action_recovery VALUES ('request', '{}', 'staged', NULL, 0)",
+    "conversation_cold_resumes VALUES ('request', '{}', '{}')",
+    "conversation_action_recovery VALUES ('request', '{}', 'staged', NULL)",
     "conversation_action_recovery_claims VALUES ('request', '{}', 'process', 1)",
-    "conversation_request_previews VALUES ('request', 'session', 0, 1, '{}', '{}', 'Synthetic')",
+    "conversation_request_previews VALUES ('request', 'session', 0, 1, '{}', 'Synthetic')",
   ])
     await database.execute(`INSERT INTO ${statement}`);
 }
 
 async function work(database: SqlDatabase) {
   const all = await contents(database);
-  return Object.fromEntries(
-    ['conversation_journal_epoch', ...pending].map(name => [name, all[name]]),
-  );
+  return Object.fromEntries(pending.map(name => [name, all[name]]));
 }
 
 const definitions = async (database: SqlDatabase) =>
@@ -92,27 +90,21 @@ test.each([
   ['text', { ...saved, text: 'Changed text' }],
   ['metadata', { ...saved, meta: { ...saved.meta, kind: 'task_context' } }],
   ['importance', { ...saved, importance: 0.9 }],
-])('a changed memory %s still ends work in progress', (_name, changed) =>
+])('a changed memory %s keeps work in progress', (_name, changed) =>
   starts(async database => {
     await launch(database);
     await saveMemory(database, 'withdrawn');
     await interruptWork(database);
+    const before = await work(database);
     await database.execute(
       'UPDATE agent_memory_records SET record_json = ? WHERE id = ?',
       [JSON.stringify(changed), 'memory'],
     );
-    const after = await work(database);
-    // Recovery compares the epoch for equality, so any increase ends it.
-    expect(after.conversation_journal_epoch).not.toEqual([{ id: 1, value: 0 }]);
-    expect(after.conversation_operation_journal).toEqual([
-      expect.objectContaining({ status: 'invalidated', input: null }),
-    ]);
-    for (const name of pending.slice(1))
-      expect([name, after[name]]).toEqual([name, []]);
+    expect(await work(database)).toEqual(before);
   }),
 );
 
-test('startup replaces an earlier build’s triggers once, before the cleanup', async () => {
+test('startup removes an earlier build’s triggers once, before the cleanup', async () => {
   let before: Awaited<ReturnType<typeof work>>;
   let installed: Awaited<ReturnType<typeof definitions>>;
   let stored: Awaited<ReturnType<typeof contents>>;
@@ -123,10 +115,15 @@ test('startup replaces an earlier build’s triggers once, before the cleanup', 
     async database => {
       await launch(database);
       installed = await definitions(database);
-      for (const [name, sql] of Object.entries(earlierTriggers)) {
-        await database.execute(`DROP TRIGGER ${name}`);
+      expect(installed).toEqual({});
+      await database.execute(
+        'CREATE TABLE conversation_journal_epoch (id INTEGER PRIMARY KEY, value INTEGER NOT NULL)',
+      );
+      await database.execute(
+        'INSERT INTO conversation_journal_epoch VALUES (1, 0)',
+      );
+      for (const sql of Object.values(earlierTriggers))
         await database.execute(sql);
-      }
       expect(await definitions(database)).toEqual(earlierTriggers);
       await saveMemory(database, 'withdrawn');
       await markOnly(database);
@@ -136,17 +133,11 @@ test('startup replaces an earlier build’s triggers once, before the cleanup', 
     async database => {
       await launch(database);
       expect(await definitions(database)).toEqual(installed);
-      expect(installed).not.toEqual(earlierTriggers);
       expect(await tablesWithText(database)).toEqual([]);
       // The start ends the request, which ran when the app ended. The earlier
-      // triggers would also have removed its preview and moved the epoch.
-      const {
-        conversation_journal_epoch,
-        conversation_request_previews,
-        conversation_steering,
-      } = before;
+      // triggers would also have removed its preview.
+      const { conversation_request_previews, conversation_steering } = before;
       expect(await work(database)).toMatchObject({
-        conversation_journal_epoch,
         conversation_request_previews,
         conversation_steering,
       });

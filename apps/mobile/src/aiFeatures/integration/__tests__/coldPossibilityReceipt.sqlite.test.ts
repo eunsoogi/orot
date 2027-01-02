@@ -22,6 +22,7 @@ import { createHealthContextReader } from '../../../healthEvidence/healthContext
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { createConversationTurnRetention } from '../../../ragConversation/conversationTurnRetention';
+import { decodeConversationArtifact } from '../../../storage/conversationArtifactCodec';
 import { resumeColdRagConversation } from '../resumeColdRagConversation';
 import { createConversationColdResumeStorage } from '../../../storage/conversationColdResumeStorage';
 
@@ -33,7 +34,7 @@ test.each([
   'foreign entry nonreport',
   'foreign account',
   'unrelated entry',
-  'revoked evidence',
+  'deleted evidence',
 ] as const)(
   'a resumed Possibility report requires fresh validation and its exact owner: %s',
   async mode => {
@@ -78,7 +79,7 @@ test.each([
           provider,
           recipient: 'other-account',
         });
-      if (mode === 'revoked evidence')
+      if (mode === 'deleted evidence')
         await createRecordRepository(after.database).delete(
           'health_observation',
           seed.inside.id,
@@ -118,7 +119,7 @@ test.each([
             onRetentionCandidate,
           },
         });
-      if (mode === 'foreign account' || mode === 'revoked evidence') {
+      if (mode === 'foreign account') {
         await expect(resume()).rejects.toThrow();
         expect(generate).not.toHaveBeenCalled();
         expect(onRetentionCandidate).not.toHaveBeenCalled();
@@ -143,7 +144,18 @@ test.each([
       expect(result.outcome.status).toBe('answer');
       expect(generate).toHaveBeenCalledTimes(1);
       expect(onRetentionCandidate).toHaveBeenCalledTimes(1);
-      const stored = await reopened.read(identity.requestId);
+      const stored = decodeConversationArtifact(
+        String(
+          (
+            await coldDatabase.execute(
+              'SELECT result_json FROM conversation_artifacts WHERE id = ?',
+              [identity.requestId],
+            )
+          ).rows[0]?.result_json,
+        ),
+      );
+      if (mode !== 'deleted evidence')
+        expect(await reopened.read(identity.requestId)).toEqual(stored);
       expect(stored).toMatchObject({
         id: identity.requestId,
         sessionId: identity.sessionId,

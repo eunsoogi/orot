@@ -82,7 +82,6 @@ function cancellationOptions(
       },
     ],
     consent: { authorize: async () => 'authorized' },
-    revalidateEvidence: async () => true,
   };
 }
 

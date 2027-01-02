@@ -36,6 +36,7 @@ import {
   type VisitQuestionEvidenceItem,
 } from './taskContract';
 import { createVisitToolEventMapper } from './workflowToolEvents';
+import type { RetainedMaterial } from '../../aiFeatures/integration/retainedMaterial';
 import { createQuestionIdentity } from '../../nextVisitQuestions/questionIdentity';
 import { mapVisitQuestionWorkflowResult } from './workflowResults';
 import {
@@ -43,7 +44,7 @@ import {
   reportProviderException,
   reportWorkflowOutcome,
 } from '../../providers/diagnostics';
-import { overviewVisitPeriodDays } from './overviewVisitPeriodEmptyProof';
+import { overviewVisitPeriodDays } from './overviewVisitPeriodEmpty';
 import { withVisitPeriodCorrection } from './visitReadCorrection';
 import { taggedVisitPeriodTool } from './taggedVisitPeriodTool';
 import { createOverviewVisitRecovery as visitRecovery } from './overviewVisitRecovery';
@@ -66,7 +67,7 @@ export async function runVisitQuestionWorkflow(input: {
   readonly observer?: AiWorkflowObserver;
   readonly registerToolSource?: (
     reference: VisitQuestionEvidenceItem,
-    validate: (signal: AbortSignal) => Promise<boolean>,
+    retained: RetainedMaterial | undefined,
   ) => EvidenceItem;
   readonly reservedPublicSearchCall?: boolean;
   readonly includesMeals?: boolean;
@@ -107,7 +108,7 @@ export async function runVisitQuestionWorkflow(input: {
     ? createVisitToolEventMapper({
         aliases,
         register: input.registerToolSource,
-        revalidate: references => input.prepared.revalidateEvidence(references),
+        retained: input.prepared.retainedSource,
       })
     : undefined;
   const guidedTools = provider.capabilities.nativeVisitToolGuidance === true;
@@ -182,18 +183,6 @@ export async function runVisitQuestionWorkflow(input: {
     ...visitToolOptions(provider, buildTools(input.prepared.healthContextTool)),
     ...(input.prepared.store ? { store: input.prepared.store } : {}),
     consent: input.consent ?? legacyConsent,
-    async revalidateEvidence(references, signal) {
-      if (signal.aborted) return false;
-      const current = [];
-      for (const reference of references) {
-        const item = aliases.originalOf(reference);
-        if (!item) return false;
-        current.push(item);
-      }
-      return current.length
-        ? input.prepared.revalidateEvidence(current)
-        : input.prepared.revalidateEvidence(current, { allowEmpty: true });
-    },
   };
   const nativeReport =
     input.nativeReportContext ?? reportNativeContext(selectedOption);
@@ -219,8 +208,6 @@ export async function runVisitQuestionWorkflow(input: {
       },
     );
     if (run.kind === 'early') return run.early;
-    if (run.kind === 'stale')
-      return directVisit.staleVisitPrefetch(evidence.memoryStatus);
     const { result } = run;
     reportWorkflowOutcome(
       'visit',
@@ -230,11 +217,11 @@ export async function runVisitQuestionWorkflow(input: {
     );
     return (
       overview.empty(result) ??
-      (await mapVisitQuestionWorkflowResult({
+      mapVisitQuestionWorkflowResult({
         result,
         aliases,
         prepared: input.prepared,
-      }))
+      })
     );
   } catch (error) {
     reportProviderException('visit', error);

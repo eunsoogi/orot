@@ -108,7 +108,7 @@ test.each([
         status: 'ready' as const,
         questions: [candidate],
         caveats: [],
-        validateSource: async () => true,
+        retainedSource: () => undefined,
       }));
       const selection = await generateConversationVisitQuestions({
         ownerKey: 'synthetic-visit',
@@ -195,7 +195,6 @@ test('the Overview preparation route saves to its selected visit even if a new e
     questions: [],
     caveats: [],
     memoryStatus: 'saved' as const,
-    validateSource: async () => true,
   };
   const save = jest.spyOn(defaults, 'save').mockResolvedValue(result);
   const runtime = {

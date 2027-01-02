@@ -3,7 +3,6 @@ import {
   setupVisitConversationFixture,
 } from '../../aiFeatures/integration/testSupport/visitConversationParityFixture';
 import { setupConversationToolGuards } from '../conversationToolGuards';
-import { RetainedSourceInvalidError } from '../../aiFeatures/integration/retainedSourceError';
 
 type Fixture = Awaited<ReturnType<typeof setupVisitConversationFixture>>;
 
@@ -199,7 +198,7 @@ describe('Visit conversation tool-event guards, upgrade migration, and tombstone
     ['agent_memory_removed_sources', 'meal'],
     ['agent_memory_removed_sources', 'photo'],
   ] as const)(
-    'appendToolEvent rejects %s-marked %s visit tool sources',
+    'appendToolEvent keeps what a tool read before its source was deleted: %s, %s',
     async (table, kind) => {
       const fx = await setupVisitConversationFixture(1, 'fence-tool-session');
       try {
@@ -209,14 +208,13 @@ describe('Visit conversation tool-event guards, upgrade migration, and tombstone
           kind === 'meal' ? mealId : photoReplyId(fx),
           kind === 'meal' ? 'meal_record' : 'conversation_photo',
         );
-        await expect(
-          appendVisitToolEventFixture(
-            kind,
-            fx,
-            'fence-tool-session',
-            'call-fenced',
-          ),
-        ).rejects.toThrow(RetainedSourceInvalidError);
+        await appendVisitToolEventFixture(
+          kind,
+          fx,
+          'fence-tool-session',
+          'call-fenced',
+        );
+        expect(await countToolRows(fx, 'call-fenced')).toEqual([1, 2]);
       } finally {
         fx.f.close();
       }

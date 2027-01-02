@@ -1,8 +1,6 @@
 import type { JsonObject } from '@orot/model-runtime';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { createColdPromptDialogueGuard } from '../../aiFeatures/integration/coldPromptDialogue';
 import { readColdRagCompletion } from '../../aiFeatures/integration/coldRagCompletion';
-import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import type { ConversationArtifact } from '../conversationArtifactTypes';
@@ -20,7 +18,7 @@ const artifact = (id: string): ConversationArtifact => ({
   citations: [],
 });
 
-test('more than 128 admitted historical turns retain and re-open without weakening exact ownership', async () => {
+test('more than 128 admitted historical turns retain and re-open with their exact owners', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -76,21 +74,12 @@ test('more than 128 admitted historical turns retain and re-open without weakeni
       reportReferences: [],
       localRetrievalFailed: false,
     };
-    const data = {
-      ...localData([]).data,
-      openConversationArtifactStorage: async () => storage,
-    };
-    const guard = await createColdPromptDialogueGuard(completion, data, {
-      id: 'session',
-      version: 0,
-    });
     const registry = new LocalEvidenceReferenceRegistry();
     const read = () =>
       readColdRagCompletion(
         { completion } as unknown as JsonObject,
         registry,
         signal,
-        guard,
       );
     expect((await read()).historicalDialogueParents).toEqual(parents);
     await storage.append({
@@ -101,10 +90,12 @@ test('more than 128 admitted historical turns retain and re-open without weakeni
     expect(
       (await storage.read('all-eligible'))?.historicalDialogueParents,
     ).toEqual(parents);
+    // An earlier turn that is gone no longer refuses the waiting answer. The
+    // saved answer built on it is not offered for new use.
     await f.database.execute(
       "DELETE FROM conversation_artifacts WHERE id='prior-012'",
     );
-    await expect(read()).rejects.toThrow('Cold dialogue ownership changed.');
+    expect((await read()).historicalDialogueParents).toEqual(parents);
     await expect(storage.read('all-eligible')).resolves.toBeNull();
   } finally {
     f.close();

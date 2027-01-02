@@ -60,7 +60,7 @@ describe.each(routes)('Visit Questions on the %s route', model => {
   );
 
   test.each([8, 9])(
-    'shows no draft when the cited photo is deleted after a page of %i results was read',
+    'shows the draft when the cited photo is deleted after a page of %i results was read',
     async earlier => {
       const { outcome, card } = await createVisitQuestionsBesideEarlierResults({
         model,
@@ -70,8 +70,8 @@ describe.each(routes)('Visit Questions on the %s route', model => {
           return page;
         },
       });
-      expect(outcome).toEqual({ status: 'failure', kind: 'stale_evidence' });
-      expect(card).not.toContain(visitQuestionTexts.photo);
+      expect(outcome).toMatchObject({ status: 'answer' });
+      expect(card).toContain(visitQuestionTexts.photo);
     },
   );
 

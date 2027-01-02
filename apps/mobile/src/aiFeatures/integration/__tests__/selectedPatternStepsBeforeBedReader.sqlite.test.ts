@@ -178,7 +178,6 @@ test('only complete bedtime-day Steps packets ending strictly before onset quali
     await packet(2, 'synthetic-new-equal-end', 10, '21:00', '22:10');
     if (admitted?.status !== 'ready')
       throw Error('Expected protected witness.');
-    expect(await admitted.reproveScope(signal)).toBe(false);
     await expect(selected(plans[0]!, scope, issued)).resolves.toEqual({
       status: 'non-comparable',
     });

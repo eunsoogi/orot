@@ -70,7 +70,6 @@ describe.each(externalReportVendors)('%s ephemeral opening', vendor => {
                 status: 'ready',
                 questions: [candidate],
                 caveats: [],
-                validateSource: async () => true,
               };
             },
           } as unknown as VisitQuestionRouteOperations,

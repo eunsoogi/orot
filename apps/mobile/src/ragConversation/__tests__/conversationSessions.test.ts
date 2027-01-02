@@ -2,7 +2,7 @@ import { createConversationSessions } from '../conversationSessions';
 import type { RagConversationOutcome } from '../service';
 import type { RagConversationMessage } from '../task';
 
-test('source deletion cancels an in-flight answer and removes cached session text', async () => {
+test('a source deletion leaves an in-flight answer running', async () => {
   const store = createConversationSessions();
   store.setDraft(1, 'private question');
   let finish!: (result: RagConversationOutcome) => void;
@@ -14,14 +14,12 @@ test('source deletion cancels an in-flight answer and removes cached session tex
     });
   });
   store.refreshAfterSourceDeletion();
-  expect(signal?.aborted).toBe(true);
-  expect(store.getSnapshot().sessions[0]?.messages).toEqual([]);
-  expect(store.getSnapshot().sessions[0]?.title).not.toContain(
-    'private question',
-  );
-  finish({ status: 'answer', answer: 'late private answer', citations: [] });
+  expect(signal?.aborted).toBe(false);
+  finish({ status: 'answer', answer: 'late answer', citations: [] });
   await pending;
-  expect(store.getSnapshot().sessions[0]?.messages).toEqual([]);
+  expect(
+    store.getSnapshot().sessions[0]?.messages.map(message => message.content),
+  ).toEqual(['private question', 'late answer']);
   store.dispose();
 });
 

@@ -14,7 +14,7 @@ import { visitQuestionEvidenceIdentityKey } from './evidenceAliases';
 import type {
   VisitQuestionEvidenceRepository,
   VisitQuestionChunkBuilder,
-} from './evidenceRevalidation';
+} from './visitEvidencePorts';
 import { searchReviewedMemoryFromStore } from './reviewedMemorySearch';
 
 export type VisitQuestionSearchSource = 'personal_record' | 'reviewed_memory';
@@ -194,9 +194,6 @@ export async function searchVisitQuestionEvidence(input: {
     transcriptSearchTruncated,
     memorySearchTruncated: memoryResult.truncated,
     memoryUnavailable: memoryResult.unavailable,
-    ...(sourceKind !== 'personal_record' && !memoryResult.unavailable
-      ? { memorySearchQuery: input.query }
-      : {}),
     ...limits,
     maxEvidenceItems: input.maxEvidenceItems,
   });

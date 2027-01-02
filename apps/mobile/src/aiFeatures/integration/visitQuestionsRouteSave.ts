@@ -4,15 +4,8 @@ import { readQuestionGeneration } from './savedVisitQuestionGeneration';
 import { createCurrentVisitCitations } from './visitQuestionsRouteEvidence';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { Appointment } from '@orot/domain';
-import {
-  localEvidenceFingerprint,
-  visitQuestionCitationKey,
-} from '../../agent/visitQuestions/evidence';
-import {
-  VisitAppointmentChangedError,
-  VisitQuestionRefusedError,
-  type RefusedVisitQuestion,
-} from '../../agent/visitQuestions/saveRefusal';
+import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
+import { VisitAppointmentChangedError } from '../../agent/visitQuestions/saveRefusal';
 import { sameVisitAppointment } from '../../agent/visitQuestions/visitAppointmentRevision';
 import type {
   VisitQuestionCandidate,
@@ -36,18 +29,10 @@ export interface VisitQuestionRouteSaveInput {
   readonly resolveSource: (
     reference: EvidenceReference,
   ) => EvidenceReference | undefined;
-  readonly validateGeneratedArtifact?: (
-    reference: VisitQuestionEvidenceItem,
-    signal: AbortSignal,
-  ) => Promise<boolean>;
 }
 
-export interface VisitQuestionRouteSaveResult extends SaveReviewedQuestionsResult<VisitQuestionEvidenceItem> {
-  readonly validateSource: (
-    reference: VisitQuestionEvidenceItem,
-    signal: AbortSignal,
-  ) => Promise<boolean>;
-}
+export type VisitQuestionRouteSaveResult =
+  SaveReviewedQuestionsResult<VisitQuestionEvidenceItem>;
 
 type VisitQuestionContextModule = Pick<
   typeof import('../../agent/visitQuestions/localContext'),
@@ -62,22 +47,11 @@ export async function saveVisitQuestionRoute(
 ): Promise<VisitQuestionRouteSaveResult> {
   // Keep local context loading lazy in production while tests supply synthetic records.
   const { prepareUpcomingVisitQuestionContext } = await loadContext();
-  const generatedAliases = new Map<string, VisitQuestionEvidenceItem>();
   const context = await prepareUpcomingVisitQuestionContext({
     now: new Date().toISOString(),
     appointmentId: input.appointment.id,
     maxEvidenceItems: DEFAULT_MULTI_AGENT_BUDGET.maxEvidenceItems,
     forSave: true,
-    validateGeneratedArtifact: async citation => {
-      const controller = new AbortController();
-      return Boolean(
-        input.validateGeneratedArtifact &&
-        (await input.validateGeneratedArtifact(
-          generatedAliases.get(visitQuestionCitationKey(citation)) ?? citation,
-          controller.signal,
-        )),
-      );
-    },
   });
   if (
     context.status !== 'ready' ||
@@ -91,50 +65,30 @@ export async function saveVisitQuestionRoute(
     throw new Error('The evidence context cannot retain cited sources.');
 
   const current = createCurrentVisitCitations({
-    ...{ generatedAliases, resolveSource: input.resolveSource },
+    resolveSource: input.resolveSource,
     metadata: context.evidence.metadataByCitation,
     loadCitedSource: context.loadCitedSource,
   });
   const reviewed: VisitQuestionCandidate[] = [];
-  const refused: RefusedVisitQuestion[] = [];
   for (const question of input.questions) {
-    // A saved question keeps its stored citations: changed or missing records
-    // must not make the person delete it, so none are looked up again.
+    // A saved question keeps its stored citations, so none are looked up again.
     if (question.identity?.expectedRevision) {
       reviewed.push(question);
       continue;
     }
-    try {
-      const generatedArtifactContext = current.context(question);
-      reviewed.push({
-        ...(question.identity ? { identity: question.identity } : {}),
-        ...(question.kind ? { kind: question.kind } : {}),
-        questionText: question.questionText,
-        rationale: question.rationale,
-        priority: question.priority,
-        citations: await current.citations(question),
-        ...(generatedArtifactContext.length
-          ? { generatedArtifactContext }
-          : {}),
-      });
-    } catch (error) {
-      if (!(error instanceof VisitQuestionRefusedError) || !question.identity)
-        throw error;
-      refused.push({ id: question.identity.id, reason: error.reason });
-    }
+    const generatedArtifactContext = current.context(question);
+    reviewed.push({
+      ...(question.identity ? { identity: question.identity } : {}),
+      ...(question.kind ? { kind: question.kind } : {}),
+      questionText: question.questionText,
+      rationale: question.rationale,
+      priority: question.priority,
+      citations: await current.citations(question),
+      ...(generatedArtifactContext.length ? { generatedArtifactContext } : {}),
+    });
   }
 
   const { generationMetadata } = input;
-  const result = {
-    ...questionListNotes(),
-    validateSource: async (
-      reference: VisitQuestionEvidenceItem,
-      signal: AbortSignal,
-    ) => !signal.aborted && (await context.revalidateEvidence([reference])),
-  };
-  // Without any question left there is no list to save, and none to replace.
-  if (!reviewed.length)
-    return { ...result, questions: [], refused, memoryStatus: 'saved' };
   const notices = generationMetadata?.localNotices;
   const saved = await context.saveReviewedQuestions(
     reviewed,
@@ -153,7 +107,6 @@ export async function saveVisitQuestionRoute(
     }),
   );
   return {
-    ...result,
     ...committedNotes,
     questions: reviewed
       .filter(question => !question.identity || !late.has(question.identity.id))
@@ -168,7 +121,7 @@ export async function saveVisitQuestionRoute(
             : {}),
         };
       }),
-    refused: [...refused, ...saved.refused],
+    refused: saved.refused,
     memoryStatus: saved.memoryStatus,
   };
 }

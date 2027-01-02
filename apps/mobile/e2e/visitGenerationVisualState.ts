@@ -1,11 +1,13 @@
 import type { VisitQuestionRouteGeneration } from '../src/aiFeatures/integration/visitQuestionsRouteOperations';
 
 type Ready = Extract<VisitQuestionRouteGeneration, { status: 'ready' }>;
+type ReadyFixture = Omit<Ready, 'retainedSource'> &
+  Partial<Pick<Ready, 'retainedSource'>>;
 
 /** Test-entry-only states exercise the real route without inference, source reads or timed transitions. */
 export function createVisitGenerationVisualRun(
   setting: unknown,
-  ready: () => Promise<Ready>,
+  ready: () => Promise<ReadyFixture>,
 ): (input: {
   readonly signal: AbortSignal;
 }) => Promise<VisitQuestionRouteGeneration> {
@@ -18,7 +20,8 @@ export function createVisitGenerationVisualRun(
     throw new Error('Unsupported visit generation visual state');
   return async ({ signal }) => {
     if (signal.aborted) return { status: 'cancelled' };
-    if (setting === undefined) return ready();
+    if (setting === undefined)
+      return { retainedSource: () => undefined, ...(await ready()) };
     if (setting === 'pending') {
       // Only the real route's cancellation ends the fixture; wall-clock timing cannot select a result.
       return new Promise(resolve => {

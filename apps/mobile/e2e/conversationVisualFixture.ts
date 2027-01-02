@@ -73,7 +73,6 @@ const visualSessionRetention: NonNullable<
     if (signal.aborted) throw new Error('Conversation is unavailable.');
     return {
       toolMessageId: 'conversation-visual-tool-message',
-      beginScopedToolActivity: () => async () => {},
       requestCreatedAt: new Date(0).toISOString(),
       answerCreatedAt: () => undefined,
       ordinaryMemorySource: () => undefined,
@@ -82,7 +81,6 @@ const visualSessionRetention: NonNullable<
       retainOpening() {},
       persistReviewedOpening: undefined,
       retainDelivery() {},
-      discardOpening() {},
       async startRequest() {},
       // This visual-only fixture never owns a durable typed request.
       markReturnedTypedRequest() {},

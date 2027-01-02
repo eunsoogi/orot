@@ -1,5 +1,5 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidence } from './evidenceModelCall';
 import { observeModelStage } from './modelStageDiagnostics';
 import type { RuntimeContext } from './runtimeContext';
 
@@ -11,7 +11,7 @@ export function stagedAnalysisModelDispatch<T>(context: RuntimeContext<T>) {
       'staged_consulted_scout_wait' | 'staged_consulted_read_wait' | 'staged_consulted_writer_wait',
     request: LanguageModelRequest,
   ) => {
-    const invoke = () => callModelWithEvidenceFreshness(context, request);
+    const invoke = () => callModelWithEvidence(context, request);
     return context.options.task.stagedConsultedResult
       ? observeModelStage(context.options.onModelStage, stage, invoke)
       : invoke();

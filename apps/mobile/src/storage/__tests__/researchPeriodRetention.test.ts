@@ -2,7 +2,7 @@ import { healthObservation } from '../../../../../packages/storage/__tests__/loc
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
 
-test('research derived from a health period keeps and reads its saved result after a contributor is deleted, but rejects a late save', async () => {
+test('research derived from a health period keeps and reads its saved result after a contributor is deleted', async () => {
   const f = await healthContextFixture();
   try {
     await f.storage.list();
@@ -46,27 +46,6 @@ test('research derived from a health period keeps and reads its saved result aft
     expect(await research.read(1)).toMatchObject({
       generatedText: 'A generated result',
     });
-    await expect(
-      research.append(
-        [
-          {
-            createdAt: '2026-10-05T00:00:00.000Z',
-            originFeature: 'symptom_summary',
-            providerId: 'provider',
-            modelId: 'model',
-            source: {
-              kind: 'public_web_search',
-              status: 'historical_snapshot',
-              retrievedAt: '2026-10-05T00:00:00.000Z',
-              sources: [{ title: 'Synthetic', url: 'https://example.org' }],
-            },
-            generatedText: 'Late result',
-            inputSources: f.saved.sources,
-          },
-        ],
-        generation,
-      ),
-    ).rejects.toThrow();
   } finally {
     f.close();
   }

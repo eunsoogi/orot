@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { comparisonReceipt } from '../testSupport/comparisonReceipt';
 import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { captureConversationSources } from '../captureConversationSources';
@@ -170,11 +171,7 @@ test('the ordinary registry exposes the selected Blood Pressure comparison with 
       result.items[0]!.content.replace(/^[a-z_]+: /u, ''),
     ) as Record<string, unknown>;
     expect(fact).not.toHaveProperty('direction');
-    const captured = await captureConversationSources(
-      result.items,
-      registry,
-      signal,
-    );
+    const captured = await captureConversationSources(result.items, registry);
     const [source] = captured.sources;
     if (!source || !('records' in source))
       throw Error('Expected a retained record source.');
@@ -203,6 +200,6 @@ test('the ordinary registry exposes the selected Blood Pressure comparison with 
       await data.restoreOverviewStepChangeSource?.(receipt, signal),
     ).toBeUndefined();
     await saveOverviewMetricSelection(records, ['sleep', 'heartRate']);
-    expect(await registry.revalidateEvidence(result.items, signal)).toBe(false);
+    expect(await sourcesOpen(registry, result.items, signal)).toBe(false);
   });
 });

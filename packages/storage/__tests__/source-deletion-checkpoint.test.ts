@@ -10,8 +10,9 @@ import {
   tmpdir,
 } from './sourceEvidenceTestSupport';
 import { transcriptSegment } from './localQueryTestSupport';
+import { markedDeletedIds } from './markedDeletedIds';
 
-/** Checkpoint resume can query durable deletion identities without restoring old record content. */
+/** The marks of a deleted source and of all that came from it stay after a restart. */
 describe('source deletion checkpoint references', () => {
   it('returns matching tombstones after source deletion and database reopen', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'orot-checkpoint-source-delete-'));
@@ -42,7 +43,6 @@ describe('source deletion checkpoint references', () => {
         summary: 'Synthetic checkpoint dependency.',
       });
 
-      await expect(repository.listDeletedSourceReferenceIds([])).resolves.toEqual([]);
       expect(await repository.sourceRecords.delete(recording.id)).toBe(true);
       const deletedReferences = [
         recording.id,
@@ -54,23 +54,22 @@ describe('source deletion checkpoint references', () => {
       const requestedReferences = [
         'live-source',
         recording.id,
-        ` ${revision.transcriptId} `,
+        revision.transcriptId,
         span.id,
-        recording.id,
         revision.id,
         'checkpoint-encounter',
       ];
 
-      await expect(repository.listDeletedSourceReferenceIds(requestedReferences)).resolves.toEqual(
+      await expect(markedDeletedIds(database, requestedReferences)).resolves.toEqual(
         deletedReferences,
       );
 
       await database.closeAsync?.();
       database = createDatabase(databasePath);
-      const reopenedRepository = await openEncryptedStorage(options(database));
-      await expect(
-        reopenedRepository.listDeletedSourceReferenceIds(requestedReferences),
-      ).resolves.toEqual(deletedReferences);
+      await openEncryptedStorage(options(database));
+      await expect(markedDeletedIds(database, requestedReferences)).resolves.toEqual(
+        deletedReferences,
+      );
     } finally {
       await database.closeAsync?.();
       rmSync(directory, { recursive: true, force: true });

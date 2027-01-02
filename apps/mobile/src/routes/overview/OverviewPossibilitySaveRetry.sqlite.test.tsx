@@ -30,8 +30,8 @@ test.each([
   ['display-only', false, false],
   ['legacy', false, false],
 ] as const)(
-  'the mounted widget respects the exact %s receipt (protected history: %s, stale source: %s) after a save retry without regenerating',
-  async (kind, protectedHistory, staleSource) => {
+  'the mounted widget respects the exact %s receipt (protected history: %s, changed source: %s) after a save retry without regenerating',
+  async (kind, protectedHistory, changedSource) => {
     const fixture = await healthContextFixture();
     const previous = AppState.currentState;
     AppState.currentState = 'active';
@@ -109,7 +109,7 @@ test.each([
       expect(screen.queryByTestId('overview-create-possibility')).toBeNull();
       const retry = () =>
         fireEvent.press(screen.getByRole('button', { name: retryLabel }));
-      if (staleSource) {
+      if (changedSource) {
         await fixture.repository.put('health_observation', {
           ...healthObservation(
             'synthetic-after-retry-read',
@@ -119,7 +119,7 @@ test.each([
           ingestedAt: '2026-10-04T00:00:00Z',
         });
       }
-      if (kind === 'strict' && protectedHistory && !staleSource) {
+      if (kind === 'strict' && protectedHistory && !changedSource) {
         ownerCurrent = false;
         await retry();
         expect(append).toHaveBeenCalledTimes(1);
@@ -144,16 +144,13 @@ test.each([
       const {
         items: [saved],
       } = await storage.list('selected');
-      if (staleSource) {
-        expect(saved).toBeUndefined();
-        expect(screen.queryByText(answer.observations)).toBeNull();
-        expect(generate).toHaveBeenCalledTimes(1);
-        expect(append).toHaveBeenCalledTimes(2);
-        return;
-      }
-      const exact = saved && (await storage.read(saved.id));
-      expect(Boolean(exact?.possibilityOriginal)).toBe(kind === 'strict');
-      expect(Boolean(exact?.possibilityOverviewOriginal)).toBe(
+      const { rows } = await physical.execute(
+        'SELECT result_json FROM conversation_artifacts WHERE id = ?',
+        [saved!.id],
+      );
+      const exact = JSON.parse(String(rows[0]?.result_json));
+      expect(Boolean(exact.possibilityOriginal)).toBe(kind === 'strict');
+      expect(Boolean(exact.possibilityOverviewOriginal)).toBe(
         kind === 'display-only',
       );
       const [after] = assistant();

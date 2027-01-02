@@ -33,21 +33,18 @@ test('explicit preparation has no dispatch; wrapped lineage runs exactly once af
   expect(retained).toHaveBeenCalledTimes(1);
 });
 
-test.each(['abort', 'query-change', 'scope-change', 'source-deleted'])(
+test.each(['abort', 'query-change', 'scope-change'])(
   'prepared grant cannot dispatch after %s',
   async cause => {
     const f = publicEvidenceFixture();
-    let valid = true;
     const web = createPublicWebEvidence({
       ...f,
-      beforeDispatch: async () => valid,
     })!;
     const prepared = await web.tool.prepareAuthorizedSearch!(f.request);
     if (prepared.status !== 'authorized') throw new Error('Expected approval');
     if (cause === 'abort') f.controller.abort();
     if (cause === 'query-change') f.request.input = { topics: ['pain'] };
     if (cause === 'scope-change') f.request.allowedScope = { sourceKinds: [] };
-    if (cause === 'source-deleted') valid = false;
     await expect(prepared.dispatch()).rejects.toThrow();
     expect(f.search).not.toHaveBeenCalled();
   },

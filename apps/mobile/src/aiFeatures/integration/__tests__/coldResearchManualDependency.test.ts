@@ -1,3 +1,4 @@
+import { sourcesOpen } from '../testSupport/sourcesOpen';
 import { requireNonPhotoSources } from '../../../conversationTools/conversationArtifactSources';
 import { createManualHistoryRepository } from '@orot/storage';
 import { coldResearchRegistryFixture as fixture } from '../testSupport/coldResearchRegistryFixture';
@@ -26,11 +27,7 @@ test('manual-history dependency opens in the returned owner and deletion invalid
       repository: history,
       registry: original,
     }).items[0]!;
-    const captured = await captureConversationSources(
-      [item],
-      original,
-      f.input.signal,
-    );
+    const captured = await captureConversationSources([item], original);
     await f.storage.append(
       [
         {
@@ -104,9 +101,7 @@ test('manual-history dependency opens in the returned owner and deletion invalid
     expect((await restored.readSource(alias, f.input.signal)).status).not.toBe(
       'available',
     );
-    expect(await restored.revalidateEvidence([alias], f.input.signal)).toBe(
-      false,
-    );
+    expect(await sourcesOpen(restored, [alias], f.input.signal)).toBe(false);
   } finally {
     f.db.close();
   }

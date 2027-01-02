@@ -85,13 +85,6 @@ test('canonical route can produce a fresh non-catalog plan and retirement invali
     ]);
     expect(defaultPlans).not.toContain(novel);
     expect(eligibleHealthPatternPlans(summary, [novel])).toContain(novel);
-    expect(await service.confirmPreparedHealthPatternSummary(summary)).toBe(
-      true,
-    );
-    current = false;
-    expect(await service.confirmPreparedHealthPatternSummary(summary)).toBe(
-      false,
-    );
   } finally {
     bindCanonicalEvidenceOwner(() => undefined);
     restoreExecution();

@@ -101,7 +101,7 @@ test.each(['weekly', 'daily'] as const)(
   },
 );
 
-test('rejects fabricated period values and changed originals of a new question without replacing a saved list', async () => {
+test('rejects fabricated period values of a new question without replacing a saved list, and saves one whose original changed', async () => {
   const f = await routeFixture('weekly');
   try {
     await f.saveRoute();
@@ -117,7 +117,7 @@ test('rejects fabricated period values and changed originals of a new question w
       ),
     ).toMatchObject(refused);
     expect(await f.records.list('visit_question')).toEqual(previous);
-    // The quoted weekly mean moves with this row, so its value is gone.
+    // The quoted weekly mean moves with this row. The question keeps the one it read.
     await f.records.put('health_observation', {
       ...healthObservation(
         'synthetic-period-1',
@@ -126,10 +126,13 @@ test('rejects fabricated period values and changed originals of a new question w
       ),
       value: { kind: 'quantity', amount: 130, unit: 'count/min' },
     });
-    expect(await f.saveRoute(f.questionText, 'new-question')).toMatchObject(
-      refused,
-    );
-    expect(await f.records.list('visit_question')).toEqual(previous);
+    expect(await f.saveRoute(f.questionText, 'new-question')).toMatchObject({
+      questions: [{ questionText: f.questionText }],
+      refused: [],
+    });
+    expect(await f.records.list('visit_question')).toMatchObject([
+      { questionText: f.questionText },
+    ]);
   } finally {
     f.close();
   }

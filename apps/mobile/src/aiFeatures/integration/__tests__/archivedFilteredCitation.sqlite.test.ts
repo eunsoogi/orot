@@ -24,7 +24,7 @@ test.each(['visit_question', 'reviewed_memory'] as const)(
       const repository = createLocalHealthEvidenceRepository(f.db);
       const memoryStorage = new SqlCipherAgentMemoryStorage(f.db);
       const loadMemoryRecords = async () =>
-        (await memoryStorage.load(true)).filter(providerVisiblePersistedMemory);
+        (await memoryStorage.load()).filter(providerVisiblePersistedMemory);
       let id: string, revision: string;
       if (kind === 'visit_question') {
         await f.repository.put('appointment', appointment as never);

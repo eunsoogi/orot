@@ -116,7 +116,6 @@ async function captured(
       ],
     } as never,
     registry,
-    signal,
   );
   return sources[0] as RecordSource;
 }

@@ -24,7 +24,6 @@ export function verifiedResumeJournalProvider(input: {
     rejectedCandidate,
   } = input;
   const calls: LanguageModelRequest[] = [];
-  let terminalEmitted = false;
   let followUp = false;
   const provider: LanguageModelProvider = {
     kind: 'language-model',
@@ -45,7 +44,6 @@ export function verifiedResumeJournalProvider(input: {
       if (first) {
         yield providerSuccess({ type: 'text_delta', text: draft } as const);
         await input.beforeFirstTerminal?.();
-        terminalEmitted = true;
       }
       yield providerSuccess({
         type: 'completed',
@@ -77,7 +75,6 @@ export function verifiedResumeJournalProvider(input: {
   return {
     calls,
     provider,
-    didEmitTerminal: () => terminalEmitted,
     startFollowUp() {
       followUp = true;
     },

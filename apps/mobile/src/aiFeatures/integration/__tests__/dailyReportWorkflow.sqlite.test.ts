@@ -16,17 +16,16 @@ import {
 
 afterEach(() => jest.restoreAllMocks());
 
-// Measured at the service boundary before graph routing. A snapshot includes
-// both the selected evidence and the revision proof used for a later save.
+// Measured at the service boundary before graph routing. The selected evidence
+// is read once.
 test.each([
-  ['approved', 5, 1, 1, 'completed'],
-  ['freshness-unavailable', 8, 1, 1, 'completed'],
-  ['denied', 2, 0, 0, 'consent_required'],
-  ['cancelled', 2, 0, 0, 'cancelled'],
-  ['malformed', 4, 1, 0, 'malformed_output'],
-  ['changed', 4, 1, 0, 'source_revision_changed'],
-  ['refused', 3, 1, 0, 'provider_refused'],
-  ['oversized', 2, 0, 0, 'budget_exceeded'],
+  ['approved', 1, 1, 1, 'completed'],
+  ['denied', 1, 0, 0, 'consent_required'],
+  ['cancelled', 1, 0, 0, 'cancelled'],
+  ['malformed', 1, 1, 0, 'malformed_output'],
+  ['changed', 1, 1, 1, 'completed'],
+  ['refused', 1, 1, 0, 'provider_refused'],
+  ['oversized', 1, 0, 0, 'budget_exceeded'],
   ['unavailable', 0, 0, 0, 'provider_unavailable'],
   ['unsupported', 0, 0, 0, 'provider_unavailable'],
   ['wrong-model', 0, 0, 0, 'provider_unavailable'],
@@ -93,16 +92,7 @@ test.each([
           : ('authorized' as const);
       });
       const { authorize } = consent;
-      const snapshot = evidence.readDailyReportSnapshot;
       const read = jest.spyOn(evidence, 'readDailyReportSnapshot');
-      if (mode === 'freshness-unavailable') {
-        read
-          .mockImplementationOnce((...args) => snapshot(...args))
-          .mockImplementationOnce((...args) => snapshot(...args))
-          .mockRejectedValueOnce(
-            new Error('Local freshness read unavailable.'),
-          );
-      }
       const save = jest.spyOn(persistence, 'persistDailyReportCandidate');
       const send = provider.generate.bind(provider);
       const generate = jest
@@ -165,11 +155,7 @@ test.each([
           : { status: 'failed', code: expected },
       );
       expect(authorize).toHaveBeenCalledTimes(
-        mode === 'freshness-unavailable'
-          ? 2
-          : reads && mode !== 'oversized'
-            ? 1
-            : 0,
+        reads && mode !== 'oversized' ? 1 : 0,
       );
       if (calls) {
         expect(authorize).toHaveBeenCalledWith(
@@ -182,13 +168,9 @@ test.each([
         const sendOrder = generate.mock.invocationCallOrder[0]!;
         const consentOrder = authorize.mock.invocationCallOrder.at(-1)!;
         expect(consentOrder).toBeLessThan(sendOrder);
-        expect(
-          read.mock.invocationCallOrder.some(
-            order => order > consentOrder && order < sendOrder,
-          ),
-        ).toBe(true);
       }
-      if (writes) {
+      // A report on records edited since is not reused for a new request.
+      if (writes && mode !== 'changed') {
         expect(read.mock.invocationCallOrder.at(-1)).toBeLessThan(
           save.mock.invocationCallOrder[0]!,
         );
@@ -199,11 +181,8 @@ test.each([
         expect(read).toHaveBeenCalledTimes(reads);
         expect(generate).toHaveBeenCalledTimes(calls);
       }
-      // Preflight selection failures never run a report graph. A failed
-      // pre-dispatch proof may open another graph but cannot resend the model.
-      expect(route.graph).toHaveBeenCalledTimes(
-        !reads ? 0 : mode === 'freshness-unavailable' ? 2 : 1,
-      );
+      // Preflight selection failures never run a report graph.
+      expect(route.graph).toHaveBeenCalledTimes(reads ? 1 : 0);
       expect(route.model).toHaveBeenCalledTimes(calls);
       if (reads) {
         const graphOrder = route.graph.mock.invocationCallOrder.at(-1)!;

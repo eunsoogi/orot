@@ -9,14 +9,8 @@ import type {
 } from './conversationSessionTypes';
 import type { createConversationTurnActivity } from './conversationTurnActivity';
 import { bindLiveConversationA2UILocalDraft } from './conversationA2UILocalDraftFrames';
-import { answerUsesDeletedHealthEvidence } from './conversationHealthDeletion';
 import { restoreFailedPrompt } from './conversationFailedPrompt';
-import { getRagConversationFailureCopy } from './copy';
-import {
-  completionNotice,
-  generationError,
-  requestError,
-} from './conversationError';
+import { completionNotice, requestError } from './conversationError';
 import { t } from '../i18n';
 
 /** Attach a validated answer and keep each summary retry bound to its own message. */
@@ -57,31 +51,6 @@ export function conversationCompletedAnswer(input: {
         input.currentFile.saved(),
       ),
     );
-  if (
-    session.pendingMessage?.withholdHealthBody &&
-    outcome.status === 'answer' &&
-    answerUsesDeletedHealthEvidence(
-      outcome,
-      session.pendingMessage.deletedHealthIds,
-    )
-  ) {
-    const prompt = session.messages.find(
-      item => item.id === input.userMessageId,
-    );
-    if (prompt)
-      restoreFailedPrompt(
-        find,
-        update,
-        id,
-        prompt.content,
-        prompt.id,
-        getRagConversationFailureCopy('stale_evidence'),
-        false,
-        input.request.restorePromptToComposer,
-        generationError('stale_evidence', input.request),
-      );
-    return;
-  }
   const clarification =
     outcome.status === 'insufficient' && outcome.guidance === 'visit_goal';
   if (clarification && input.retentionUnavailable) {
@@ -94,12 +63,7 @@ export function conversationCompletedAnswer(input: {
         ? { ...message, localClarification: true as const }
         : message,
     );
-    if (
-      pendingMessage &&
-      !pendingMessage.withholdHealthBody &&
-      opening &&
-      opening.source !== 'receipt'
-    )
+    if (pendingMessage && opening && opening.source !== 'receipt')
       messages.push({
         id: pendingMessage.id,
         role: 'assistant',
@@ -162,15 +126,12 @@ export function conversationCompletedAnswer(input: {
           new Date().toISOString(),
         ...(clarification ? { localClarification: true as const } : {}),
         content,
-        initialResponse: session.pendingMessage?.withholdHealthBody
+        initialResponse: session.pendingMessage?.initialResponse,
+        previousOutputs: clarification
           ? undefined
-          : session.pendingMessage?.initialResponse,
-        previousOutputs:
-          clarification || session.pendingMessage?.withholdHealthBody
-            ? undefined
-            : session.pendingMessage?.previousOutputs,
+          : session.pendingMessage?.previousOutputs,
         ...(input.dailyReport ? { dailyReport: input.dailyReport } : {}),
-        ...activity.metadata(session.pendingMessage?.withholdHealthBody),
+        ...activity.metadata(),
         ...(!clarification && input.retainedTurnId
           ? { retainedTurnId: input.retainedTurnId }
           : {}),
@@ -202,8 +163,7 @@ export function conversationCompletedAnswer(input: {
               !outcome.healthPatternResult &&
               !outcome.committedPossibilityOriginal &&
               !outcome.committedOverviewPossibilityOriginal &&
-              !outcome.a2uiPresentation &&
-              !session.pendingMessage?.withholdHealthBody
+              !outcome.a2uiPresentation
                 ? { overviewPlainFinal: true as const }
                 : {}),
               citations: outcome.citations,
@@ -212,7 +172,6 @@ export function conversationCompletedAnswer(input: {
                 : {}),
               ...(!input.retentionUnavailable &&
               !outcome.completion &&
-              !session.pendingMessage?.withholdHealthBody &&
               session.pendingMessage?.id === messageId &&
               outcome.a2uiPresentation
                 ? {

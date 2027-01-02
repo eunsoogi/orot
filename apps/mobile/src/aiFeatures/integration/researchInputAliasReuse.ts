@@ -1,7 +1,6 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SavedSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { hasOwnedBoundConversationCapture } from './evidenceCaptureBatch';
 import type { AiFeatureLocalData } from './localData';
 import { restoreRetainedSources } from './restoreRetainedSources';
 import { captureConversationSources } from './captureConversationSources';
@@ -75,11 +74,7 @@ export async function reuseResearchInputAliases(
           throw new Error('Research input alias unavailable.');
         const verified = new Set<string>();
         for (const match of matches) {
-          const captured = await captureConversationSources(
-            [match.alias],
-            registry,
-            signal,
-          );
+          const captured = captureConversationSources([match.alias], registry);
           if (
             captured.sources.length !== 1 ||
             stableJson(captured.sources[0]) !== descriptor ||
@@ -91,9 +86,7 @@ export async function reuseResearchInputAliases(
         // Prefer an unbound direct reader so research citations do not inherit
         // an unrelated conversation parent's lifecycle checks.
         const alias = (
-          matches.find(
-            row => !hasOwnedBoundConversationCapture(registry, row.alias),
-          ) ?? matches[0]!
+          matches.find(row => !registry.boundToParent(row.alias)) ?? matches[0]!
         ).alias;
         if (!sameVerifiedSet(original, alias, verified))
           throw new Error('Ambiguous research input alias.');

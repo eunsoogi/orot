@@ -44,6 +44,7 @@ export function createTreatmentSourceResolver(input: {
       input.registry.add({
         reference: citation,
         content: '',
+        retained: input.registry.retained(citation),
         readSource,
         validate: async readSignal =>
           (await readSource(readSignal)).status === 'available',

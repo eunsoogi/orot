@@ -98,7 +98,6 @@ export async function seedRecordsReading(database: SqlDatabase) {
       ],
     },
     registry,
-    new AbortController().signal,
   );
   const saved = {
     ...captured,

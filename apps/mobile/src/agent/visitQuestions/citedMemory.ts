@@ -6,7 +6,8 @@ import {
   visitQuestionCitationKey,
   type VisitQuestionEvidence,
 } from './evidence';
-import type { VisitQuestionRefusalReason } from './saveRefusal';
+import { citedAsWritten } from './citedAsWritten';
+import type { VisitQuestionEvidenceItem } from './taskContract';
 
 /** Reads one remembered note by its identity, as recall would return it. */
 export interface CitedMemoryPort {
@@ -16,32 +17,44 @@ export interface CitedMemoryPort {
   readonly listRecords: () => Promise<readonly PersistedMemoryRecord[]>;
 }
 
-export type CitedSource =
-  VisitQuestionEvidence | { readonly refused: VisitQuestionRefusalReason };
+const withoutRecords = (
+  item: VisitQuestionEvidenceItem,
+): VisitQuestionEvidence => ({
+  item,
+  metadata: { sourceRecordIds: [], sourceRecordRevisions: [], sourceDates: [] },
+});
 
 /** Finds a cited note by its stored identity. A text search ranks notes and can
  * leave out the one that was cited, although nothing about it changed. */
 export async function loadCitedMemory(
   memory: CitedMemoryPort | undefined,
-  reference: EvidenceReference,
-): Promise<CitedSource> {
-  // An unreadable store says nothing about the note, so it is not a change.
-  if (!memory) throw new Error('The remembered notes could not be read.');
-  const hit = await memory.getById(reference.evidenceId);
+  item: VisitQuestionEvidenceItem,
+): Promise<VisitQuestionEvidence> {
+  const hit = await memory?.getById(item.evidenceId);
   const current = hit && mapMemoryHitToVisitQuestionEvidence(hit);
-  if (!current) return { refused: 'source_deleted' };
+  if (!current) return withoutRecords(item);
+  return (await citesCurrentNote(memory!, current, item))
+    ? current
+    : citedAsWritten(item, current);
+}
+
+async function citesCurrentNote(
+  memory: CitedMemoryPort,
+  current: VisitQuestionEvidence,
+  reference: EvidenceReference,
+) {
   if (
     visitQuestionCitationKey(current.item) ===
     visitQuestionCitationKey({ ...current.item, ...reference })
   )
-    return current;
+    return true;
   // An earlier AI answer names the same note by the revision that answers use.
   const record = (await memory.listRecords()).find(
     entry => entry.id === reference.evidenceId,
   );
-  return record && memoryAnswerRevision(record) === reference.evidenceRevision
-    ? current
-    : { refused: 'evidence_changed' };
+  return (
+    !!record && memoryAnswerRevision(record) === reference.evidenceRevision
+  );
 }
 
 /** The revision of a note in a Conversation or report citation. */

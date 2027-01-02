@@ -77,7 +77,6 @@ export function liveSaveTurn(input: {
       task: ragConversationTask,
       request: spoken?.utterance.request ?? '',
       tools: [],
-      revalidateEvidence: async () => false,
     },
     save: { call, data, ...(saysWords && { lines: spoken?.lines ?? [] }) },
   };

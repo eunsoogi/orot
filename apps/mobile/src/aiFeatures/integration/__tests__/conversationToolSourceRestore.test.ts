@@ -7,6 +7,7 @@ import { createConversationSessionOptions } from '../conversationSessionOptions'
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
 import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
+import { retainedMemory } from '../retainedMaterial';
 import { captureConversationToolSources } from '../captureConversationToolSources';
 
 test('restored tool references resolve to the same source as the retained citation', async () => {
@@ -26,12 +27,14 @@ test('restored tool references resolve to the same source as the retained citati
       oldRegistry.add({
         reference: original,
         content: '',
+        retained: retainedMemory(record),
         validate: async () => true,
         readSource: async () => ({ status: 'unavailable' }),
       });
     const oldAlias = oldRegistry.add({
       reference: original,
       content: '',
+      retained: retainedMemory(record),
       validate: async () => true,
       readSource: async () => ({
         status: 'available',
