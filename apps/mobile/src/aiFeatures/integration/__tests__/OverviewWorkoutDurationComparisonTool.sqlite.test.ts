@@ -12,6 +12,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
+import { materialValues } from '../materialValues';
 
 test('ordinary Workouts Recent Changes follows the displayed source total, complete weeks, and current protected contributors', async () => {
   const now = new Date(2035, 0, 21, 16);
@@ -132,7 +133,7 @@ test('ordinary Workouts Recent Changes follows the displayed source total, compl
     });
     const result = await search();
     expect(result.items).toHaveLength(1);
-    expect(result.items[0]!.content).toBe(
+    expect(materialValues(result.items[0]!.content)).toBe(
       'overview_workout_duration_comparison: ' +
         JSON.stringify({
           metric: 'workout_duration',

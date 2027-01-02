@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { formatDateTime } from '../../i18n';
 import {
   estimatedMessagesTokens,
   estimatedTextTokens,
@@ -12,7 +13,7 @@ import {
 } from '../testSupport/carriedSummaryHarness';
 import { carriedSummarySizes } from '../summarySize';
 
-type Turn = { question: string; answer: string };
+type Turn = { q: [string, string]; answer: string };
 const large = 1_000_000;
 const small = 4096;
 const places = [
@@ -30,8 +31,9 @@ async function talk(f: CarriedSummaryHarness, count: number, length: number) {
 /** The turns of the last input, by number: whole and newest first. */
 function turnsRead(f: CarriedSummaryHarness) {
   const turns: Turn[] = f.input().turns;
-  return turns.map(({ question, answer }) => {
+  return turns.map(({ q: [at, question], answer }) => {
     const n = Number(question.split('-')[1]);
+    expect(at).toBe(formatDateTime(new Date(later(n))));
     expect(answer).toContain(`${n}번째 문장`);
     expect(answer).toMatch(/입니다\.$/u);
     return n;
@@ -153,7 +155,9 @@ describe.each(places)('%s', (_place, remote) => {
       const kinds = () =>
         f
           .input()
-          .reports.map((report: { kind: string }) => report.kind)
+          .reports.map((report: { kind: string | [string, string] }) =>
+            Array.isArray(report.kind) ? report.kind[0] : report.kind,
+          )
           .sort();
       const all = ['daily_summary', 'disease_possibility', 'health_pattern'];
       expect(kinds()).toEqual(all);

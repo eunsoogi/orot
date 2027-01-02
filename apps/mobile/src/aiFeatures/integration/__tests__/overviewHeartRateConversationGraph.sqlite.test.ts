@@ -75,7 +75,7 @@ function reply(
   });
 }
 
-const groundedAnswer = '합성 걷기 평균 심박수는 137 BPM이에요.';
+const groundedAnswer = '합성 걷기 평균 심박수는 137 회/분이에요.';
 
 test.each(['current', 'deleted', 'cancelled'] as const)(
   'Overview heart rate read through local-health-context remains current through synthesis (%s)',
@@ -132,7 +132,8 @@ test.each(['current', 'deleted', 'cancelled'] as const)(
       }
       expect(observedBatch).toBe(false);
       observedBatch = true;
-      expect(serialized).toContain('137');
+      const value = serialized.match(/137 회\/분/u)?.[0];
+      expect(value).toBe('137 회/분');
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const date = new Map([
         ['America/Los_Angeles', '2026-10-01'],
@@ -157,7 +158,11 @@ test.each(['current', 'deleted', 'cancelled'] as const)(
       } else if (mode === 'cancelled') {
         operation.abort();
       }
-      return reply('grounded', groundedAnswer, citations);
+      return reply(
+        'grounded',
+        `합성 걷기 평균 심박수는 ${value}이에요.`,
+        citations,
+      );
     });
     const provider = {
       ...fake.selected.provider,

@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { formatDateTime } from '../../i18n';
 import {
   later,
   memoryMarker,
@@ -9,7 +10,8 @@ import {
 } from '../testSupport/carriedSummaryHarness';
 import type { CarriedSummaryHarness } from '../testSupport/carriedSummaryHarness';
 
-const visit = { title: '가상 정기 진료', at: expect.any(String) };
+const local = (value: string) => formatDateTime(new Date(value));
+const visit = [expect.any(String), '가상 정기 진료'];
 const kinds: readonly [
   string,
   (f: CarriedSummaryHarness) => Promise<unknown>,
@@ -24,7 +26,7 @@ const kinds: readonly [
     'Disease Possibility',
     f => f.possibility(),
     {
-      kind: 'disease_possibility',
+      kind: ['disease_possibility', local(later(10))],
       request: '질문 possibility',
       claims: ['첫 가능성 설명입니다.', '둘째 가능성 설명입니다.'],
     },
@@ -33,8 +35,9 @@ const kinds: readonly [
     'Health Pattern Finder',
     f => f.pattern(),
     {
-      kind: 'health_pattern',
-      period: { from: '2026-09-01T00:00:00Z', to: '2026-09-29T00:00:00Z' },
+      kind: ['health_pattern', local(later(10))],
+      period:
+        local('2026-09-01T00:00:00Z') + ' ~ ' + local('2026-09-29T00:00:00Z'),
       claims: ['체중이 높은 날 혈압 평균이 더 높게 기록됐어요.'],
     },
   ],
@@ -42,7 +45,7 @@ const kinds: readonly [
     'Visit Questions',
     f => f.visitQuestions(),
     {
-      kind: 'visit_questions',
+      kind: ['visit_questions', local(later(10))],
       visit,
       claims: ['두통이 언제 심해지나요? 기록에 시간이 없어요.'],
     },
@@ -52,7 +55,7 @@ const kinds: readonly [
     f => f.recap(),
     {
       kind: 'recording_recap',
-      visit: { at: expect.any(String) },
+      visit: expect.any(String),
     },
   ],
 ];
@@ -79,7 +82,7 @@ describe.each(routeNames)('%s', route => {
         expect(input.reports).toEqual([expect.objectContaining(entry)]);
         expect(input.reports[0].claims.length).toBeGreaterThan(0);
         expect(input.turns).toEqual([
-          { at: later(2), question: '질문 turn-new', answer: '대답 turn-new' },
+          { q: [local(later(2)), '질문 turn-new'], answer: '대답 turn-new' },
         ]);
         // Neither the turn already summarized nor any stored record is read.
         const sent = JSON.stringify(f.requests);

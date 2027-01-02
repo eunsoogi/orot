@@ -1,6 +1,7 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { addReadableMaterial } from './materialValues';
 import {
   answerFigureReaders,
   type OpenAnswerRecords,
@@ -77,7 +78,7 @@ export function registerOverviewStepEvidence(
 ) {
   const { retained } = prepared;
   const id = 'overview-steps:' + retained.revision;
-  return registry.add({
+  return addReadableMaterial(registry, {
     reference: original ?? {
       sourceKind: 'personal_record',
       sourceId: id,
@@ -89,7 +90,7 @@ export function registerOverviewStepEvidence(
       effectiveTime: null,
       reviewState: 'unknown',
     },
-    content: prepared.content,
+    content: prepared.typedContent,
     ...answerFigureReaders(prepared.observations, prepared.revalidate, open),
   });
 }

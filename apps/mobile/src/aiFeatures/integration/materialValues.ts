@@ -1,5 +1,9 @@
 import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
 import { readableHealthMaterial } from './readableHealthMaterial';
+import {
+  isOverviewMaterialKind,
+  readableOverviewMaterial,
+} from './readableOverviewMaterial';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 
 /** Material of this session only. Nothing here is written to storage. */
@@ -54,12 +58,19 @@ function periodZone(value: Record<string, unknown>) {
 export function readableMaterialText(typed: string, timeZone?: string): string {
   const separator = typed.indexOf(': ');
   const kind = typed.slice(0, separator);
-  if (separator < 0 || !wordedKinds.has(kind)) return typed;
+  if (
+    separator < 0 ||
+    (!wordedKinds.has(kind) && !isOverviewMaterialKind(kind))
+  )
+    return typed;
   const [body, semantics] = typed.slice(separator + 2).split(semanticsLine);
   try {
     const value = JSON.parse(body!) as Record<string, unknown>;
     const zone = timeZone ?? periodZone(value);
-    const text = `${kind}: ${JSON.stringify(readableHealthMaterial(value, zone))}`;
+    const readable = isOverviewMaterialKind(kind)
+      ? readableOverviewMaterial(kind, value, zone)
+      : readableHealthMaterial(value, zone);
+    const text = `${kind}: ${JSON.stringify(readable)}`;
     if (semantics === undefined) return text;
     const { sourceSemantics } = readableHealthMaterial(
       { sourceSemantics: JSON.parse(semantics) as unknown },

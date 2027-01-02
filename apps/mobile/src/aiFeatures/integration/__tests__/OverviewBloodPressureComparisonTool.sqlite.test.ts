@@ -12,6 +12,7 @@ import { createProtectedOverviewStepSource } from '../protectedOverviewStepSourc
 import { createResearchInputTracker } from '../researchInputTracker';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
+import { materialValues } from '../materialValues';
 
 jest.mock('../../../ui/charts', () => ({ ChartPlot: () => null }));
 
@@ -136,7 +137,7 @@ test('the ordinary registry exposes the selected Blood Pressure comparison with 
     );
     const result = await live.search(request);
     if ('status' in result) throw Error('Expected bounded fact.');
-    expect(result.items.map(item => item.content)).toEqual([
+    expect(result.items.map(item => materialValues(item.content))).toEqual([
       'overview_blood_pressure_comparison: ' +
         JSON.stringify({
           metric: 'blood_pressure',

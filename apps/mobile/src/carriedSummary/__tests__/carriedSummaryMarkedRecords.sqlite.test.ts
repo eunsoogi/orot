@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { formatDateTime } from '../../i18n';
 import type { RecordKind } from '@orot/storage';
 import {
   deletionMarkTables,
@@ -90,7 +91,10 @@ describe.each(deletionMarkTables)('%s', table => {
       await settle();
       expect(f.requests).toHaveLength(1);
       expect(f.input().turns).toEqual([
-        { at: later(4), question: '질문 plain', answer: '대답 plain' },
+        {
+          q: [formatDateTime(new Date(later(4))), '질문 plain'],
+          answer: '대답 plain',
+        },
       ]);
       expect(await f.summary()).toEqual([text]);
     }));

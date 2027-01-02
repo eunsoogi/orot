@@ -13,6 +13,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
+import { materialValues } from '../materialValues';
 
 test('ordinary Sleep Recent Changes follows the display interval union and retains every approved overlapping source row', async () => {
   const now = new Date(2035, 0, 21, 16);
@@ -131,7 +132,7 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
     });
     const result = await search();
     expect(result.items).toHaveLength(1);
-    const content = result.items[0]!.content;
+    const content = materialValues(result.items[0]!.content);
     expect(JSON.parse(content.slice(content.indexOf(': ') + 2))).toEqual({
       metric: 'sleep',
       statistic: 'compatible_sleep_sources_recorded_day_mean',

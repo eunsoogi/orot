@@ -14,6 +14,7 @@ import { createProtectedOverviewStepSource } from '../protectedOverviewStepSourc
 import { createResearchInputTracker } from '../researchInputTracker';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
+import { materialValues } from '../materialValues';
 test('the live ordinary registry exposes the selected Body Mass comparison rather than its latest reading after exact native admission', async () => {
   const now = new Date(2035, 0, 21, 16);
   const generation = '00000000-0000-4000-8000-000000000001';
@@ -169,7 +170,7 @@ test('the live ordinary registry exposes the selected Body Mass comparison rathe
     await saveOverviewMetricSelection(records, ['bodyMass', 'sleep']);
     const result = await live.search(request);
     if ('status' in result) throw Error('Expected bounded fact.');
-    expect(result.items.map(item => item.content)).toEqual([
+    expect(result.items.map(item => materialValues(item.content))).toEqual([
       'overview_body_mass_comparison: ' +
         JSON.stringify({
           metric: 'body_mass',
