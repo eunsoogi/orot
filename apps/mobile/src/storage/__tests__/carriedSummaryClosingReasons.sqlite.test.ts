@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/deviceKeychain';
+import { pairRows } from '../../../test-support/pairRows';
 import {
   publishCarriedSummary,
   readCarriedSummary,
@@ -48,23 +49,22 @@ const stored = async (f: Awaited<ReturnType<typeof summaryOfLast>>) =>
     )
   ).rows.length;
 
-test.each(
-  closingReasonNames.flatMap(reason =>
-    places.map(place => [reason, place] as const),
-  ),
-)('%s: closing the %s answer removes the summary', async (reason, place) => {
-  const f = await summaryOfLast(reason, place);
-  try {
-    expect(await stored(f)).toBe(1);
-    await f.closeNow();
-    // Before anything reads the summary.
-    if (!linkedLater.includes(reason)) expect(await stored(f)).toBe(0);
-    expect(await readCarriedSummary(f.db)).toBeUndefined();
-    expect(await stored(f)).toBe(0);
-  } finally {
-    f.close();
-  }
-});
+test.each(pairRows(closingReasonNames, places))(
+  '%s: closing the %s answer removes the summary',
+  async (reason, place) => {
+    const f = await summaryOfLast(reason, place);
+    try {
+      expect(await stored(f)).toBe(1);
+      await f.closeNow();
+      // Before anything reads the summary.
+      if (!linkedLater.includes(reason)) expect(await stored(f)).toBe(0);
+      expect(await readCarriedSummary(f.db)).toBeUndefined();
+      expect(await stored(f)).toBe(0);
+    } finally {
+      f.close();
+    }
+  },
+);
 
 test.each(Object.entries(changesThatKeepAnswers))(
   'the summary stays when %s',

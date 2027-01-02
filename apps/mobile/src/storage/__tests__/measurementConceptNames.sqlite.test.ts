@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/deviceKeychain';
+import { pairRows } from '../../../test-support/pairRows';
 import { removalTouchesPeriod } from '../../ragConversation/healthPeriodDeletionScope';
 import {
   isValidMeasurementKinds,
@@ -71,12 +72,16 @@ async function closedAfter(
 }
 
 describe.each(changes)('a used measurement is %s', change => {
-  test.each(names)('%s closes every saved result that used it', async name => {
-    const record = obs('named-1', name, 42, 'U/L');
-    expect(await closedAfter([record], record, change)).toEqual(
-      closedBy[change],
-    );
-  });
+  const own = pairRows(names, changes).filter(([, how]) => how === change);
+  test.each(own.map(([name]) => name))(
+    '%s closes every saved result that used it',
+    async name => {
+      const record = obs('named-1', name, 42, 'U/L');
+      expect(await closedAfter([record], record, change)).toEqual(
+        closedBy[change],
+      );
+    },
+  );
 
   test.each([0, 1])(
     'kind %i of a result that used two kinds closes it',

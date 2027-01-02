@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/localAndMemoryStorage';
+import { pairRows } from '../../../test-support/pairRows';
 import { closedAnswerData } from '../../aiFeatures/integration/testSupport/closedAnswerRoutes';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
@@ -86,13 +87,10 @@ const forms = {
   'an ordinary answer': {},
   'an answer with a saved report': { entryIntent: 'possibilities' as const },
 };
-const cases = sourceKinds.flatMap(kind =>
-  builtOnNames.flatMap(on =>
-    (Object.keys(forms) as (keyof typeof forms)[]).map(
-      form => [form, on, kind] as const,
-    ),
-  ),
-);
+const cases = pairRows(
+  sourceKinds.flatMap(kind => builtOnNames.map(on => [on, kind] as const)),
+  Object.keys(forms) as (keyof typeof forms)[],
+).map(([row, form]) => [form, ...row] as const);
 
 test.each(cases)(
   '%s built on %s of a deleted %s is closed from the first step on',

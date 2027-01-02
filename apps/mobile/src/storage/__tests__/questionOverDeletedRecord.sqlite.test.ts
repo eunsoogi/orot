@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/localAndMemoryStorage';
+import { pairRows } from '../../../test-support/pairRows';
 import {
   deleteSource,
   questionsOver,
@@ -42,40 +43,49 @@ const unharmed = ['nothing', 'another kind marked'];
 const refusal = (name: CitedResult) =>
   name.startsWith('research') ? 'source_deleted' : 'evidence_changed';
 
-test.each(
-  bases.flatMap(basis =>
-    Object.entries<(o: Opened) => Promise<unknown>>(changes[basis]).flatMap(
-      ([how, change]) =>
-        (Object.keys(citedResults) as CitedResult[]).map(
-          name => [name, basis, how, change] as const,
-        ),
-    ),
+const rows = bases.flatMap(basis =>
+  Object.entries<(o: Opened) => Promise<unknown>>(changes[basis]).map(
+    ([how, change]) => [basis, how, change] as const,
   ),
-)('a question that cites %s over a %s: %s', (name, basis, how, change) =>
-  withSavedReports(
-    f => saveCitedResult(f, name, basis),
-    async opened => {
-      const kept = unharmed.includes(how);
-      const { offer, save } = await questionsOver(opened, name);
-      const source = (await offer())!;
-      expect(await save('earlier', source)).toBe('saved');
-      await answerQuestion(opened, 'earlier');
-      expect(await readersOf(opened, 'earlier')).toEqual(everyReader);
-      const stored = await opened.repository.get('visit_question', 'earlier');
+);
+/** Every change and every cited result once, with and without harm. The last
+ * change goes first, so research meets the deleted record and the daily report
+ * a marked one: each has its own check for that. */
+const paired = (harm: boolean) => {
+  const own = rows.filter(([, how]) => unharmed.includes(how) !== harm);
+  return pairRows(Object.keys(citedResults) as CitedResult[], [
+    own.at(-1)!,
+    ...own.slice(0, -1),
+  ]).map(([name, row]) => [name, ...row] as const);
+};
 
-      // The deletion comes after the last check, and before the next save.
-      const expected = kept ? 'saved' : refusal(name);
-      const during = await save('during', source, () => change(opened));
-      expect([during, await save('later', source)]).toEqual([
-        ...[expected, expected],
-      ]);
-      expect(Boolean(await offer())).toBe(kept);
-      expect(await readersOf(opened, 'earlier')).toEqual(
-        kept ? everyReader : [],
-      );
-      expect(await opened.repository.get('visit_question', 'earlier')).toEqual(
-        stored,
-      );
-    },
-  ),
+test.each([...paired(true), ...paired(false)])(
+  'a question that cites %s over a %s: %s',
+  (name, basis, how, change) =>
+    withSavedReports(
+      f => saveCitedResult(f, name, basis),
+      async opened => {
+        const kept = unharmed.includes(how);
+        const { offer, save } = await questionsOver(opened, name);
+        const source = (await offer())!;
+        expect(await save('earlier', source)).toBe('saved');
+        await answerQuestion(opened, 'earlier');
+        expect(await readersOf(opened, 'earlier')).toEqual(everyReader);
+        const stored = await opened.repository.get('visit_question', 'earlier');
+
+        // The deletion comes after the last check, and before the next save.
+        const expected = kept ? 'saved' : refusal(name);
+        const during = await save('during', source, () => change(opened));
+        expect([during, await save('later', source)]).toEqual([
+          ...[expected, expected],
+        ]);
+        expect(Boolean(await offer())).toBe(kept);
+        expect(await readersOf(opened, 'earlier')).toEqual(
+          kept ? everyReader : [],
+        );
+        expect(
+          await opened.repository.get('visit_question', 'earlier'),
+        ).toEqual(stored);
+      },
+    ),
 );

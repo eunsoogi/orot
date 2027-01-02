@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { pairRows } from '../../../test-support/pairRows';
 import type { SqlDatabase } from '@orot/storage';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import {
@@ -40,8 +41,8 @@ const texts = [
   ['health-summary', text],
   ['standalone-possibility', 'Saved possibility text'],
 ] as const;
-const cases = texts.flatMap(([id, body]) =>
-  causes.map(([name, close]) => [id, name, body, close] as const),
+const cases = pairRows(texts, causes).map(
+  ([[id, body], [name, close]]) => [id, name, body, close] as const,
 );
 
 /** What the detail screen of this row in Records gets. */

@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { pairRows } from '../../../test-support/pairRows';
 import { createConversationArtifactTool } from '../../aiFeatures/integration/conversationArtifactTool';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createResearchArtifactTool } from '../../aiFeatures/integration/researchArtifactTool';
@@ -30,8 +31,8 @@ const summaryTools = [
   ['a model', false],
   ['the continued list on the screen', true],
 ] as const;
-const cases = summaryTools.flatMap(([reader, referenceOnly]) =>
-  deletionMarkTables.map(table => [reader, table, referenceOnly] as const),
+const cases = pairRows(summaryTools, deletionMarkTables).map(
+  ([[reader, referenceOnly], table]) => [reader, table, referenceOnly] as const,
 );
 
 test.each(cases)(

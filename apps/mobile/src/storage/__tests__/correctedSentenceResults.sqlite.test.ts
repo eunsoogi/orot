@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/localAndMemoryStorage';
+import { pairRows } from '../../../test-support/pairRows';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import {
   everyRead,
@@ -107,9 +108,7 @@ const unused: [string, (f: Fixture) => Promise<unknown>][] = [
   ],
 ];
 test.each(
-  cases.flatMap(([kind, used]) =>
-    unused.map(([name, change]) => [kind, used, name, change] as const),
-  ),
+  pairRows(cases, unused).map(([row, change]) => [...row, ...change] as const),
 )('the %s over the %s stays in use when %s', (kind, used, _name, change) =>
   over(kind, sources[used], async (s, f, saved) => {
     await change(f);

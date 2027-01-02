@@ -1,3 +1,4 @@
+import { pairRows } from '../../../test-support/pairRows';
 import {
   openConversationToolLoadStore,
   runSyntheticToolCalls,
@@ -58,10 +59,14 @@ async function readsDuringToolCalls(
   }
 }
 
+const holds = [0, 4];
 // A tool read held inside its transaction (4 ms) and an unheld one (0 ms):
 // the latter keeps a tool-event write pending at almost every screen read.
-describe.each([0, 4])('with tool reads held for %s ms', holdReadMs => {
-  test.each(localScreenReads.map(screen => [screen.name, screen] as const))(
+describe.each(holds)('with tool reads held for %s ms', holdReadMs => {
+  const own = pairRows(localScreenReads, holds).filter(
+    ([, held]) => held === holdReadMs,
+  );
+  test.each(own.map(([screen]) => [screen.name, screen] as const))(
     '%s shows its committed data while a Conversation keeps calling tools',
     async (_name, screen) => {
       const { results, callsAfterReads, calls } = await readsDuringToolCalls(

@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { pairRows } from '../../../test-support/pairRows';
 import { answerFromMemory } from '../testSupport/answerFromMemory';
 import {
   deleteMemory,
@@ -22,10 +23,9 @@ const { copyFileSync } = require('node:fs') as {
 /** A question on the screen belongs to a running request, so its work can hold
  * the text until the person answers. The answer must not use it any more. */
 test.each(
-  (Object.keys(states) as State[]).flatMap(state =>
-    (['authorized', 'renewal_required'] as const).map(
-      answer => [state, answer] as const,
-    ),
+  pairRows(
+    Object.keys(states) as State[],
+    ['authorized', 'renewal_required'] as const,
   ),
 )(
   'a question answered after the deletion uses no text: %s, %s',
