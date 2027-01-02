@@ -114,6 +114,7 @@ test('discloses photo, Claude search, and Gemini joint calendar caution and enfo
   expect(claudeDisclosure.information).toContain('공개 웹검색');
   expect(claudeDisclosure.information).toContain('Google Cloud API');
   expect(claudeDisclosure.vendorNotices).toEqual([
+    t('apiKeyProvider.selectionPaidRegion'),
     t('apiKeyProvider.selectionFreeTier'),
   ]);
   const geminiDisclosure = disclosureFor(
@@ -126,6 +127,7 @@ test('discloses photo, Claude search, and Gemini joint calendar caution and enfo
   expect(gemini.provider.searchPublicWeb).toBeUndefined();
   expect(geminiDisclosure.information).not.toContain('공개 웹검색');
   expect(geminiDisclosure.vendorNotices).toEqual([
+    t('apiKeyProvider.selectionPaidRegion'),
     t('apiKeyProvider.selectionFreeTier'),
   ]);
   const permissions = settingsPermissionsForFeature(

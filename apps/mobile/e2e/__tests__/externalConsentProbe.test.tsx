@@ -6,12 +6,13 @@ import {
   ordinary,
 } from '../../src/navigation/testSupport/physicalRailHarness';
 import { ExternalConsentProbe } from '../externalConsentProbeEntry';
+import { t } from '../../src/i18n';
 
 jest.mock('../../src/agent/polyfills', () => ({}));
 
 test.each([
   ['all-groups', 6, 0],
-  ['all-groups-with-vendor', 6, 1],
+  ['all-groups-with-vendor', 6, 2],
   ['voice-tools', 1, 0],
   ['literature', 1, 0],
 ])(
@@ -30,10 +31,33 @@ test.each([
       { nativeEvent: attached('right', ordinary) },
     );
     await screen.findByTestId('inference-disclosure-allow');
-    expect(
-      screen.queryAllByTestId('inference-disclosure-vendor-line'),
-    ).toHaveLength(vendorLines);
+    const notices = screen.queryAllByTestId('inference-disclosure-vendor-line');
+    expect(notices).toHaveLength(vendorLines);
+    if (vendorLines) {
+      expect(notices[0]).toHaveTextContent(
+        t('apiKeyProvider.selectionPaidRegion'),
+        { exact: true },
+      );
+      expect(notices[1]).toHaveTextContent(
+        t('apiKeyProvider.selectionFreeTierLine'),
+        { exact: true },
+      );
+    }
     await openDisclosureFullText();
+    const fullNotices = screen.queryAllByTestId(
+      'inference-disclosure-vendor-notice',
+    );
+    expect(fullNotices).toHaveLength(vendorLines);
+    if (vendorLines) {
+      expect(fullNotices[0]).toHaveTextContent(
+        t('apiKeyProvider.selectionPaidRegion'),
+        { exact: true },
+      );
+      expect(fullNotices[1]).toHaveTextContent(
+        t('apiKeyProvider.selectionFreeTier'),
+        { exact: true },
+      );
+    }
     expect(screen.getAllByTestId(/^inference-disclosure-group-/)).toHaveLength(
       groups,
     );

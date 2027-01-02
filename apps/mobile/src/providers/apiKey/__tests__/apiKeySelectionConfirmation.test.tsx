@@ -84,15 +84,16 @@ async function confirmationFor(descriptor: (typeof apiKeyProviders)[number]) {
 it('shows the free-tier caution box before the cost, only for Gemini', async () => {
   const geminiView = await confirmationFor(gemini!);
   const boxes = geminiView.getAllByTestId('provider-selection-vendor-notice');
-  expect(boxes).toHaveLength(1);
-  expect(boxes[0]).toHaveTextContent(selectionFreeTier);
+  expect(boxes).toHaveLength(2);
+  expect(boxes[0]).toHaveTextContent(paidRegion);
+  expect(boxes[1]).toHaveTextContent(selectionFreeTier);
   // One VoiceOver element reading "주의, …"; a standing notice, never an alert.
-  expect(boxes[0]!.props.accessible).toBe(true);
-  expect(boxes[0]!.props.accessibilityLabel).toBe(`주의, ${selectionFreeTier}`);
-  expect(boxes[0]!.props.accessibilityRole).toBeUndefined();
-  expect(boxes[0]!.props.accessibilityLiveRegion).toBeUndefined();
-  // The paid-region line stays on the card only.
-  expect(geminiView.queryByText(paidRegion)).toBeNull();
+  expect(boxes[1]!.props.accessible).toBe(true);
+  expect(boxes[1]!.props.accessibilityLabel).toBe(`주의, ${selectionFreeTier}`);
+  expect(boxes[1]!.props.accessibilityRole).toBeUndefined();
+  expect(boxes[1]!.props.accessibilityLiveRegion).toBeUndefined();
+  // The legally required paid-region term stays in the consent path.
+  expect(geminiView.getByText(paidRegion)).toBeTruthy();
   expect(
     geminiView.getByTestId('provider-selection-confirm').props
       .accessibilityState?.disabled,
@@ -129,7 +130,7 @@ it('shows the free-tier caution box before the cost, only for Gemini', async () 
 it('reads the caution box from registry selectionNotices, not a vendor branch', async () => {
   const mutable = anthropic as { selectionNotices: readonly string[] };
   const original = mutable.selectionNotices;
-  mutable.selectionNotices = ['apiKeyCard.paidRegion'];
+  mutable.selectionNotices = ['apiKeyProvider.selectionPaidRegion'];
   try {
     const view = await confirmationFor(anthropic!);
     expect(

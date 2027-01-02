@@ -73,15 +73,24 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
     {
         launch(app, consent, size: "UICTContentSizeCategoryL")
         let window = app.windows.firstMatch.frame
-        let parts = ["title", "recipient"] + (vendor ? ["vendor-line"] : []) +
+        let warnings = app.descendants(matching: .any).matching(identifier: "inference-disclosure-vendor-line")
+            .allElementsBoundByIndex
+        XCTAssertEqual(warnings.count, vendor ? 2 : 0)
+        let ids = ["title", "recipient"] + (vendor ? ["vendor-line"] : []) +
             ["all-checkbox", "transfer-checkbox", "overseas-transfer-checkbox", "caption", "allow", "cancel"]
-        recordFrames(app, consent, parts, window: window)
+        // Every warning has its own accessibility element and must fit in reading order.
+        let parts = ids.flatMap { id -> [(String, XCUIElement)] in
+            if id == "vendor-line" {
+                return warnings.enumerated().map { ("vendor-line-\($0.offset + 1)", $0.element) }
+            }
+            return [(id, UITestConditions.element(app, "inference-disclosure-" + id))]
+        }
+        recordFrames(consent, parts, window: window)
         inspect(window)
         // An unknown text size draws every text at one small size, which would make any page fit.
         XCTAssertGreaterThanOrEqual(UITestConditions.element(app, "inference-disclosure-title").frame.height, 41)
         var previous: CGRect?
-        for id in parts {
-            let part = UITestConditions.element(app, "inference-disclosure-" + id)
+        for (id, part) in parts {
             XCTAssertTrue(part.exists, "Missing \(id) in \(consent)")
             XCTAssertTrue(window.contains(part.frame), "\(id) at \(part.frame) leaves \(window)")
             if let previous {
@@ -162,10 +171,9 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
     }
 
     /// Keeps the measured frames with the result.
-    private func recordFrames(_ app: XCUIApplication, _ consent: String, _ parts: [String], window: CGRect) {
-        let frames = parts.map { part -> String in
-            let element = UITestConditions.element(app, "inference-disclosure-" + part)
-            return "\(part)=\(element.exists ? String(describing: element.frame) : "missing")"
+    private func recordFrames(_ consent: String, _ parts: [(String, XCUIElement)], window: CGRect) {
+        let frames = parts.map { part, element -> String in
+            "\(part)=\(element.exists ? String(describing: element.frame) : "missing")"
         }
         let record = XCTAttachment(string: (["consent=\(consent)", "window=\(window)"] + frames).joined(separator: "\n"))
         record.name = "external-consent-frames-\(consent)"

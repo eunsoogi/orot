@@ -1,6 +1,5 @@
 import { render } from '@testing-library/react-native';
 import { mockKeychain } from '../testSupport/mockApiKeychain';
-import { t } from '../../../i18n';
 import { RegistryApiKeyAccountCard } from '../RegistryApiKeyAccountCard';
 import { createApiKeyCredentialStore } from '../apiKeyCredentialStore';
 import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
@@ -8,35 +7,22 @@ import type { ApiKeyProviderId } from '../apiKeyProviderTypes';
 
 beforeEach(() => mockKeychain.items.clear());
 
-test('settings cards list remaining unsupported features, issuance guides and Gemini privacy notices', async () => {
-  const renderCard = (id: ApiKeyProviderId) =>
-    render(
+test.each(['anthropic-api', 'gemini-api'] as const)(
+  '%s account settings expose the official link rather than explanatory paragraphs',
+  async (id: ApiKeyProviderId) => {
+    const view = await render(
       <RegistryApiKeyAccountCard
         store={createApiKeyCredentialStore(apiKeyProviderDescriptor(id)!)}
       />,
     );
-  const claude = await renderCard('anthropic-api');
-  expect(claude.getByTestId('anthropic-api-unsupported')).toHaveTextContent(
-    '음성 대화에는 아직 쓸 수 없어요.',
-  );
-  expect(
-    claude.getAllByTestId('anthropic-api-notice').map(n => n.props.children),
-  ).toEqual([
-    t('apiKeyCard.existingKeyGuide'),
-    t('apiKeyCard.linkedAccountGuide'),
-    t('apiKeyCard.keyScopeGuide'),
-  ]);
-  await claude.unmount();
-  const gemini = await renderCard('gemini-api');
-  expect(gemini.getByTestId('gemini-api-unsupported')).toHaveTextContent(
-    '음성 대화, 공개 웹 검색에는 아직 쓸 수 없어요.',
-  );
-  expect(
-    gemini.getAllByTestId('gemini-api-notice').map(n => n.props.children),
-  ).toEqual([
-    t('apiKeyCard.billingProjectKeyIssuance'),
-    t('apiKeyCard.paidRegion'),
-    t('apiKeyCard.freeTier'),
-  ]);
-  await gemini.unmount();
-});
+    expect(
+      view.queryAllByTestId(
+        new RegExp(`^${id}-(recipient|unsupported|notice|billing)$`),
+      ),
+    ).toEqual([]);
+    expect(view.getAllByRole('link')).toEqual([
+      view.getByTestId(`${id}-key-page`),
+    ]);
+    await view.unmount();
+  },
+);

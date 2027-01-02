@@ -1,26 +1,13 @@
-import { t, type TranslationKey } from '../../i18n';
-import type {
-  ApiKeyProviderDescriptor,
-  ApiKeyUnsupportedFeature,
-} from './apiKeyProviderTypes';
+import { t } from '../../i18n';
+import type { ApiKeyProviderDescriptor } from './apiKeyProviderTypes';
 
-/** Display-only description of one API-key account card. It carries no storage or
- * routing behavior: the disclosure values are read from the same objects that
- * routing and consent read, so the card cannot describe a different recipient,
- * feature boundary or billing party than the one requests actually use. */
+/** Display-only description of the shared API-key connection controls. */
 export interface ApiKeyCardProvider {
   readonly id: string;
   /** Section title. The card body never repeats it; screen readers get it from labels. */
   readonly displayName: string;
   /** Public HTTPS page opened outside the app; no credential or content is attached. */
   readonly keyPageUrl: string;
-  readonly recipient: string;
-  /** An empty list hides the unsupported-feature line. */
-  readonly unsupportedFeatures: readonly ApiKeyUnsupportedFeature[];
-  readonly subscriptionProduct: string;
-  readonly billingEntity: string;
-  /** Vendor-term notices, one catalog key per line. */
-  readonly notices: readonly TranslationKey[];
   /** False when a key is stored after a format check only, so the card says
    * "saving" instead of claiming the vendor verified the key. */
   readonly verifies: boolean;
@@ -35,11 +22,6 @@ export function apiKeyCardProvider(
     id: descriptor.id,
     displayName: descriptor.displayName,
     keyPageUrl: descriptor.keyPageUrl,
-    recipient: descriptor.recipient,
-    unsupportedFeatures: descriptor.unsupportedFeatures,
-    subscriptionProduct: descriptor.subscriptionProduct,
-    billingEntity: descriptor.billingEntity,
-    notices: descriptor.connectionNotices,
     verifies: true,
   };
 }

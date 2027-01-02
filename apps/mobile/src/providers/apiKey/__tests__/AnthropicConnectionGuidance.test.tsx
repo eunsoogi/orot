@@ -39,15 +39,14 @@ test.each([false, true])(
     expect(screen.getByTestId('anthropic-api-remove')).toBeVisible();
     expect(screen.queryByTestId('provider-usage-section')).toBeNull();
     expect(screen.queryByRole('progressbar')).toBeNull();
-    const text = screen
-      .getAllByTestId('anthropic-api-notice')
-      .map(line => String(line.props.children))
-      .join('\n');
-    expect(text).toContain('Linked account');
-    expect(text).toContain('Scope');
-    expect(text).toContain('그대로 쓸 수 있어요');
-    expect(text).toContain('워크스페이스 전용 키');
-    expect(text).toContain('조직 범위를 고를 수 없거나');
+    expect(screen.queryAllByTestId('anthropic-api-notice')).toEqual([]);
+    for (const phrase of [
+      /Linked account/i,
+      /Scope/,
+      /관리자 키/,
+      /Admin API/i,
+    ])
+      expect(screen.queryByText(phrase)).toBeNull();
     await fireEvent.press(screen.getByTestId('anthropic-api-key-page'));
     expect(open.mock.calls).toEqual([
       ['https://platform.claude.com/keys/api-keys'],
