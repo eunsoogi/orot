@@ -141,8 +141,7 @@ it.each([anthropic!, gemini!])(
     const help = view.getByTestId('provider-account-help');
     expect(view.queryByTestId(`${id}-key`)).toBeNull();
     expect(view.getByRole('link')).toBeTruthy();
-    for (const notice of descriptor.connectionNotices)
-      expect(view.getByText(t(notice))).toBeTruthy();
+    expect(view.queryAllByTestId(`${id}-notice`)).toEqual([]);
 
     await fireEvent.press(view.getByTestId(`${id}-edit`));
     expect(view.getByTestId(`${id}-key`).props.value).toBe('');

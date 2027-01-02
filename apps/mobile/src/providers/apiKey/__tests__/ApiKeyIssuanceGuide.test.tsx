@@ -53,7 +53,7 @@ test.each(targets)(
     expect(await screen.findByTestId(`${id}-key`)).toBeVisible();
     expect(screen.getAllByPlaceholderText('API 키 입력')).toHaveLength(1);
     expect(screen.getByTestId(`${id}-key`)).toHaveProp('secureTextEntry', true);
-    for (const line of guide) expect(screen.getByText(line)).toBeVisible();
+    for (const line of guide) expect(screen.queryByText(line)).toBeNull();
     expect(screen.queryByTestId('provider-usage-section')).toBeNull();
     expect(open).not.toHaveBeenCalled();
 
@@ -74,7 +74,7 @@ test.each(targets)(
     fetcher.mockClear();
     await render(accountCard(id, true));
     expect(await screen.findByTestId(`${id}-edit`)).toBeVisible();
-    for (const line of guide) expect(screen.getByText(line)).toBeVisible();
+    for (const line of guide) expect(screen.queryByText(line)).toBeNull();
     expect(screen.queryByTestId('provider-usage-section')).toBeNull();
     expect(screen.getByTestId(`${id}-remove`)).toBeVisible();
     expect(screen.queryByRole('progressbar')).toBeNull();

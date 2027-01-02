@@ -74,7 +74,12 @@ test.each(Object.keys(windows) as (keyof typeof windows)[])(
   async name => {
     await show(windows[name]);
     const nodes = laidOut();
-    const parts = order.map(part => find(nodes, part));
+    const warnings = nodes.filter(node => node.testID === id('vendor-line'));
+    expect(warnings).toHaveLength(2);
+    // Both warnings must fit in sequence, not just the first matching element.
+    const parts = order.flatMap(part =>
+      part === 'vendor-line' ? warnings : [find(nodes, part)],
+    );
     parts
       .slice(1)
       .forEach((part, index) =>
@@ -87,7 +92,9 @@ test.each(Object.keys(windows) as (keyof typeof windows)[])(
       mockWindow.height - mockInsets.bottom,
     );
     // The buttons follow the caption instead of standing at the end of the window.
-    const [caption, allow] = parts.slice(5);
+    const [caption, allow] = ['caption', 'allow'].map(part =>
+      find(nodes, part),
+    );
     expect(allow!.y - caption!.y - caption!.height).toBeLessThan(32);
     // An item and its full-text button share one line at the ordinary size.
     for (const item of ['transfer', 'overseas-transfer']) {
@@ -144,10 +151,13 @@ test('the first screen says only what the design shows, with the names from the 
     { exact: true },
   );
   const warning = '무료 등급 키로 보낸 내용은 Google이 읽고 쓸 수 있어요.';
-  expect(screen.getByTestId(id('vendor-line'))).toHaveProp(
-    'accessibilityLabel',
-    `주의, ${warning}`,
-  );
+  const region =
+    '유럽경제지역, 스위스, 영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.';
+  expect(
+    screen
+      .getAllByTestId(id('vendor-line'))
+      .map(({ props }) => props.accessibilityLabel),
+  ).toEqual([`주의, ${region}`, `주의, ${warning}`]);
   expect(screen.getByTestId(id('caption'))).toHaveTextContent(
     '동의 내용은 설정 > 개인정보 처리방침에서 언제든 철회할 수 있어요.',
   );
