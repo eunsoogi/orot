@@ -73,31 +73,42 @@ test('a model-composed range displays alongside another local control and retire
       return () => {};
     },
   };
-  const view = await render(
-    <ConversationA2UILocalDraftOwner.Provider value={owner}>
-      <ConversationMessageText
-        content={answer}
-        user={false}
-        verifiedA2UI={root}
-      />
-    </ConversationA2UILocalDraftOwner.Provider>,
-  );
+  const renderLayout = (layout: typeof root) =>
+    render(
+      <ConversationA2UILocalDraftOwner.Provider value={owner}>
+        <ConversationMessageText
+          content={answer}
+          user={false}
+          verifiedA2UI={layout}
+        />
+      </ConversationA2UILocalDraftOwner.Provider>,
+    );
+  const view = await renderLayout(root);
   const control = () =>
     screen.getByRole('adjustable', { name: '하루에 읽을 시간' });
+  const thumb = () =>
+    screen.getByTestId('app-slider-thumb', { includeHiddenElements: true });
+  expect(screen.getAllByRole('adjustable')).toHaveLength(1);
+  expect(thumb()).toHaveProp('accessible', false);
+  expect(thumb()).toHaveProp('accessibilityElementsHidden', true);
+  expect(thumb().props.onAccessibilityAction).toBeUndefined();
+  expect(control().props.onRangeChange).toBeUndefined();
   expect(control()).toHaveProp('accessibilityValue', {
     min: 10,
     max: 60,
     now: 10,
+    text: '10',
   });
-  await fireEvent(control(), 'rangeChange', { nativeEvent: { position: 30 } });
+  await fireEvent(thumb(), 'rangeChange', { nativeEvent: { position: 30 } });
   expect(control()).toHaveProp('accessibilityValue', {
     min: 10,
     max: 60,
     now: 30,
+    text: '30',
   });
-  expect(control()).toHaveProp('step', 10);
-  expect(control().props.releaseOnly).toBeUndefined();
-  expect(control().props.onSeekComplete).toBeUndefined();
+  expect(thumb()).toHaveProp('step', 10);
+  expect(thumb().props.releaseOnly).toBeUndefined();
+  expect(thumb().props.onSeekComplete).toBeUndefined();
   await fireEvent(control(), 'accessibilityAction', {
     nativeEvent: { actionName: 'increment' },
   });
@@ -105,6 +116,7 @@ test('a model-composed range displays alongside another local control and retire
     min: 10,
     max: 60,
     now: 40,
+    text: '40',
   });
   await fireEvent(control(), 'accessibilityAction', {
     nativeEvent: { actionName: 'decrement' },
@@ -113,19 +125,21 @@ test('a model-composed range displays alongside another local control and retire
     min: 10,
     max: 60,
     now: 30,
+    text: '30',
   });
-  await fireEvent(control(), 'rangeChange', {
+  await fireEvent(thumb(), 'rangeChange', {
     nativeEvent: { position: Infinity },
   });
-  await fireEvent(control(), 'rangeChange', { nativeEvent: { position: 99 } });
+  await fireEvent(thumb(), 'rangeChange', { nativeEvent: { position: 99 } });
   expect(control()).toHaveProp('accessibilityValue', {
     min: 10,
     max: 60,
     now: 30,
+    text: '30',
   });
   expect(screen.getByLabelText('준비됨')).toHaveProp('value', false);
   expect(root && storeConversationA2UILayout(root, answer)).toBeUndefined();
-  const late: unknown = control().props.onRangeChange;
+  const late: unknown = thumb().props.onRangeChange;
   if (typeof late !== 'function')
     throw new Error('Fixture must retain the previous native callback');
   await act(() => {
@@ -144,8 +158,29 @@ test('a model-composed range displays alongside another local control and retire
     min: 10,
     max: 60,
     now: 10,
+    text: '10',
   });
   await view.unmount();
+
+  // Integer endpoints with a fractional step still announce the exact signed domain value.
+  const signed = ragConversationTask.validateResult(
+    proposal({ min: -1, max: 0, steps: 3 }),
+    input,
+  );
+  if (signed.status !== 'valid' || !signed.value.a2uiPresentation)
+    throw new Error('Expected accepted signed range');
+  const signedView = await renderLayout(signed.value.a2uiPresentation);
+  const fraction = -1 + 1 / 3;
+  await fireEvent(thumb(), 'rangeChange', {
+    nativeEvent: { position: fraction },
+  });
+  expect(control()).toHaveProp('accessibilityValue', {
+    min: -1,
+    max: 0,
+    now: fraction,
+    text: String(fraction),
+  });
+  await signedView.unmount();
 });
 
 const neutral = proposal();

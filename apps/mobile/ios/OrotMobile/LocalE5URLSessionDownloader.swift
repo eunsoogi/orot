@@ -1,7 +1,22 @@
 import Foundation
 
-/// Uses URLSession's file-backed download task so the 470 MB graph is never buffered in memory.
+/// Uses URLSession's file-backed download task so the model is never buffered in memory.
 final class LocalE5URLSessionDownloader: NSObject, URLSessionDownloadDelegate {
+    /// Swift's process-wide static initialization completes before any new
+    /// download can return a staging file. Only exact former UUID files qualify.
+    private static let retireAbandonedFiles: Void = removeAbandonedFiles(in: LocalDataFolders.temporaryRoot())
+
+    static func removeAbandonedFiles(in root: URL, manager: FileManager = .default) {
+        guard let names = try? manager.contentsOfDirectory(atPath: root.path) else { return }
+        for name in names where name.hasPrefix("orot-e5-") && name.hasSuffix(".partial") {
+            let id = String(name.dropFirst("orot-e5-".count).dropLast(".partial".count))
+            let item = root.appendingPathComponent(name)
+            guard UUID(uuidString: id) != nil,
+                  (try? manager.attributesOfItem(atPath: item.path)[.type] as? FileAttributeType) == .typeRegular else { continue }
+            try? manager.removeItem(at: item)
+        }
+    }
+
     private let lock = NSLock()
     private var continuation: CheckedContinuation<URL, Error>?
     private var downloadTask: URLSessionDownloadTask?
@@ -9,7 +24,8 @@ final class LocalE5URLSessionDownloader: NSObject, URLSessionDownloadDelegate {
     private var progress: ((Int64) -> Void)?
 
     func download(from url: URL, progress: @escaping (Int64) -> Void) async throws -> URL {
-        try await withTaskCancellationHandler {
+        _ = Self.retireAbandonedFiles
+        return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
                 lock.lock()
                 self.continuation = continuation
@@ -53,7 +69,7 @@ final class LocalE5URLSessionDownloader: NSObject, URLSessionDownloadDelegate {
             return
         }
         do {
-            let staging = FileManager.default.temporaryDirectory.appendingPathComponent("orot-e5-\(UUID().uuidString).partial")
+            let staging = LocalDataFolders.temporaryRoot().appendingPathComponent("orot-e5-\(UUID().uuidString).partial")
             try FileManager.default.moveItem(at: location, to: staging)
             complete(.success(staging))
         } catch {

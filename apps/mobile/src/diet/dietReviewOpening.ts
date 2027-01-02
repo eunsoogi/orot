@@ -1,3 +1,4 @@
+import { albumFailureNotice, albumRetryActions } from './albumRetryNotice';
 import { t } from '../i18n';
 import type { DietNoticeContent } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
@@ -25,10 +26,19 @@ export function openDietReview(
 export function reviewNotOpenedNotice(
   review: DietReview,
   onOpen: () => void,
+  onRetry?: (ids: readonly string[], origin: string) => void,
 ): DietNoticeContent {
   const count = review.drafts.reduce((sum, d) => sum + d.photos.length, 0);
   return {
-    message: t('diet.day.reviewNotOpened', { count }),
+    message: [
+      t('diet.day.reviewNotOpened', { count }),
+      onRetry ? albumFailureNotice(review.albumRetry) : null,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    ...(onRetry
+      ? { retryActions: albumRetryActions(review.albumRetry, onRetry) }
+      : {}),
     action: {
       title: t('diet.day.reviewCandidates', { count }),
       onPress: onOpen,

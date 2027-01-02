@@ -83,7 +83,6 @@ test.each([
     lateWriteRefused: true,
   },
   {
-    // Its late index write is not refused yet; what a lookup returns is.
     kind: 'statement memory',
     tool: memory,
     text: savedMemoryWords.statement,
@@ -97,7 +96,7 @@ test.each([
         live,
       );
     },
-    lateWriteRefused: false,
+    lateWriteRefused: true,
   },
 ])(
   'a call no longer returns a deleted $kind',

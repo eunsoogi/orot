@@ -35,6 +35,23 @@ type DetailProps = { readonly actions: DietRouteActions };
 
 export function MealDetailRoute({ actions }: DetailProps) {
   const pending = useRegistrationAnalysis(actions);
+  const [, session] = useDietSession();
+  const [pendingRetry] = useState(() => {
+    const current = session.getState();
+    return current.mealAlbumRetry?.mealId === current.openMealId
+      ? current.mealAlbumRetry
+      : undefined;
+  });
+  useEffect(
+    () => () => {
+      // If analysis never returns to the editor, the route must release its pending selection.
+      if (pendingRetry && session.getState().mealAlbumRetry === pendingRetry) {
+        session.update({ mealAlbumRetry: null });
+        pendingRetry.selection.release();
+      }
+    },
+    [pendingRetry, session],
+  );
   return pending ? null : <MealDetailEditor actions={actions} />;
 }
 
@@ -46,7 +63,25 @@ function MealDetailEditor({ actions }: DetailProps) {
   const [mealId] = useState(state.openMealId);
   useOpenMealDetail(session, mealId);
   const detail = useMealDetail(repository, session, mealId, state.revision);
-  const add = useMealDetailPhotoAdd(repository, mealId, detail, actions);
+  const [carriedRetry] = useState(() =>
+    state.mealAlbumRetry?.mealId === mealId
+      ? state.mealAlbumRetry.selection
+      : undefined,
+  );
+  useEffect(() => {
+    if (
+      carriedRetry &&
+      session.getState().mealAlbumRetry?.selection === carriedRetry
+    )
+      session.update({ mealAlbumRetry: null });
+  }, [carriedRetry, session]);
+  const add = useMealDetailPhotoAdd(
+    repository,
+    detail.state.status === 'missing' ? null : mealId,
+    detail,
+    actions,
+    carriedRetry,
+  );
   const stored = detail.state.status === 'ready' ? detail.state.stored : null;
   const files = useMealPhotoFiles(
     repository,

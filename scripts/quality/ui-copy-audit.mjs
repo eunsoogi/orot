@@ -1,4 +1,8 @@
-import ts from 'typescript';
+import { resolve } from 'node:path';
+import * as ts from '@typescript/native/ast';
+import { JsxEmit } from '@typescript/native/sync';
+import { createFileSystem } from '@typescript/native/fs';
+import { withNativeCompiler } from '../ci/native-typescript.mjs';
 import { displayCopyAliases } from './ui-copy-aliases.mjs';
 
 const displayAttributes = new Set([
@@ -27,10 +31,37 @@ export function isShippingTsx(file) {
 
 /** Return locations only. Comments, regular expressions and event-handler strings are not UI copy. */
 export function findDirectKoreanCopy(source, file = 'screen.tsx') {
-  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  if (parsed.parseDiagnostics.length) throw new Error('Cannot audit invalid TSX: ' + file);
+  return withNativeCompiler((compiler) => {
+    const filename = resolve(file);
+    // A complete virtual filesystem exposes only the supplied source; no host libraries or imports.
+    const snapshot = compiler.createSnapshot({
+      fileSystem: createFileSystem([[filename, source]]),
+      createPrograms: [
+        {
+          rootFiles: [filename],
+          compilerOptions: { noLib: true, noResolve: true, jsx: JsxEmit.Preserve },
+        },
+      ],
+    });
+    try {
+      const program = snapshot.operation.createdPrograms[0];
+      try {
+        const parsed = program.getSourceFile(filename);
+        if (!parsed || program.getSyntacticDiagnostics().length)
+          throw new Error('Cannot audit invalid TSX: ' + file);
+        return scanCopy(parsed, program.getProject().checker);
+      } finally {
+        program.dispose();
+      }
+    } finally {
+      snapshot.dispose();
+    }
+  });
+}
+
+function scanCopy(parsed, checker) {
   const findings = new Map();
-  const alias = displayCopyAliases(parsed);
+  const alias = displayCopyAliases(checker);
   function literal(node) {
     if (
       (ts.isStringLiteral(node) ||
@@ -102,7 +133,7 @@ export function findDirectKoreanCopy(source, file = 'screen.tsx') {
       ts.isArrowFunction(node) ||
       ts.isObjectLiteralExpression(node) ||
       ts.isArrayLiteralExpression(node);
-    ts.forEachChild(node, (child) => {
+    node.forEachChild((child) => {
       let follow = resolveAliases && !opaque;
       if (ts.isConditionalExpression(node) && child === node.condition) follow = false;
       if (ts.isBinaryExpression(node)) {
@@ -155,7 +186,7 @@ export function findDirectKoreanCopy(source, file = 'screen.tsx') {
     ) {
       expression(node.expression);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(parsed);
   return [...findings.values()];

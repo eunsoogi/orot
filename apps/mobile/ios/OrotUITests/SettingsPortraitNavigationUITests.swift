@@ -218,6 +218,7 @@ extension RootNavigationUITests {
         let arguments = ["-OROT_TEST_PROFILE", "core", "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchArguments = arguments + ViewportObservation.arguments
         app.launch()
+        try RoutesAppearanceUITestConditions.prepare(app)
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try ViewportObservation.openSettings(app, testCase: self)
         let regularTitleHeight = UITestConditions.element(app, "settings-title").frame.height

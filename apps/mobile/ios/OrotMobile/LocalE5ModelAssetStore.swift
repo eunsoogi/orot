@@ -39,6 +39,9 @@ enum LocalE5ModelAssets {
     )
     static let tokenizerAssets = [tokenizer, tokenizerConfig, modelConfig]
     static let totalByteCount = model.byteCount + tokenizerAssets.reduce(Int64(0)) { $0 + $1.byteCount }
+    static var cacheFiles: Set<String> {
+        Set(([model] + tokenizerAssets).map { "\(LocalDataFolders.Folder.modelCache.name)/\(revision)/\($0.path)" })
+    }
 }
 
 /// Keeps model files in the purgeable cache and accepts them only when both size and digest match the pinned revision.
@@ -72,12 +75,10 @@ final class LocalE5ModelAssetStore {
     }
 
     private func cacheDirectory() throws -> URL {
-        guard let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+        guard let cache = LocalDataFolders.Folder.modelCache.location(fileManager: fileManager) else {
             throw LocalE5AssetError.cacheUnavailable
         }
-        return caches
-            .appendingPathComponent("orot-local-embeddings", isDirectory: true)
-            .appendingPathComponent(LocalE5ModelAssets.revision, isDirectory: true)
+        return cache.appendingPathComponent(LocalE5ModelAssets.revision, isDirectory: true)
     }
 
     private func ensure(

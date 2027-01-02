@@ -2,6 +2,8 @@ export {
   chunkEvidenceSpan,
   chunkStructuredRecord,
   chunkTranscriptSegment,
+  indexedEvidenceReference,
+  indexedEvidenceReferenceKey,
   medicalDocumentEvidenceContent,
   medicalDocumentEvidenceLines,
   STRUCTURED_RECORD_KINDS,

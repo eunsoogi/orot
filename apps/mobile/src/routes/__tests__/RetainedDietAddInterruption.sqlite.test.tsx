@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { DeviceEventEmitter } from 'react-native';
 import { deferred } from '../../../test-support/deferred';
 import type { MealPhotoImportResult } from '../../diet/mealPhotoNative';
 import { DietMenuAnalysisContext } from '../../diet/dietMenuAnalysisPorts';
@@ -122,12 +123,14 @@ test('added photos are discarded when another tab was opened, even after coming 
 
 test('photos waiting for the return say that they cannot be used once the data is cleared', async () => {
   const f = await pickTwo();
+  const save = jest.spyOn(f.repository, 'saveDrafts');
   try {
     await act(async () => f.phase('inactive'));
     await act(async () => f.picker.resolve(f.photos));
     await act(async () => notifyLocalDataCleared());
     await act(async () => f.phase('active'));
     expect(await screen.findByText(photosUnusable)).toBeVisible();
+    expect(save).not.toHaveBeenCalled();
     expect(f.native.discardPhotos).toHaveBeenCalledWith(
       f.photos.map(photo => photo.id),
     );
@@ -137,3 +140,32 @@ test('photos waiting for the return say that they cannot be used once the data i
     f.close();
   }
 });
+
+test.each([false, true])(
+  'explicit album cancellation stays silent with later data clear: %s',
+  async clear => {
+    const f = await pickTwo();
+    const save = jest.spyOn(f.repository, 'saveDrafts');
+    try {
+      const id = jest.mocked(f.native.pickPhotos).mock.calls[0]?.[0];
+      await act(async () =>
+        DeviceEventEmitter.emit('MealPhotoImportReady', { operationId: id }),
+      );
+      await fireEvent.press(await screen.findByTestId('diet-import-cancel'));
+      expect(f.native.cancelAlbumImport).toHaveBeenCalledWith(id);
+      if (clear) await act(async () => notifyLocalDataCleared());
+      await act(async () => f.picker.resolve(f.photos));
+      await waitFor(() =>
+        expect(f.native.discardPhotos).toHaveBeenCalledWith(
+          f.photos.map(photo => photo.id),
+        ),
+      );
+      expect(save).not.toHaveBeenCalled();
+      expect(f.actions.push).not.toHaveBeenCalled();
+      expect(screen.queryByText(photosUnusable)).toBeNull();
+    } finally {
+      await f.view.unmount();
+      f.close();
+    }
+  },
+);

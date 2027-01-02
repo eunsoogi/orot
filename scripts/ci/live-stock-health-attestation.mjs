@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import ts from 'typescript';
+import { transpileNativeModule } from './native-typescript.mjs';
 import { generate } from './generated-swift-constants.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -38,15 +38,8 @@ const readOrder = [
 
 function load(rootPath, file, dependencies = {}) {
   const source = readFileSync(join(rootPath, file), 'utf8');
-  const { outputText, diagnostics } = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-    },
-    fileName: file,
-    reportDiagnostics: true,
-  });
-  if (diagnostics.length) throw new Error('Unable to compile stock descriptor input: ' + file);
+  const { outputText, diagnostics } = transpileNativeModule(source, file);
+  if (diagnostics?.length) throw new Error('Unable to compile stock descriptor input: ' + file);
   const exports = {};
   vm.runInNewContext(outputText, {
     exports,

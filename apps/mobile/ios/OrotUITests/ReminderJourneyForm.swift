@@ -19,6 +19,7 @@ enum ReminderJourneyForm {
             app.launchEnvironment["OROT_TEST_REMINDER_DIAGNOSTIC_RUN_ID"] = diagnosticRunID
         }
         app.launch()
+        try RoutesAppearanceUITestConditions.prepare(app)
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         XCTAssertFalse(UITestConditions.element(app, "overview-appointments-retry").exists)
         try openAppointments(app, fromHome: true)
@@ -26,11 +27,17 @@ enum ReminderJourneyForm {
 
     static func openAppointments(_ app: XCUIApplication, fromHome: Bool = false) throws {
         if !fromHome {
-            for _ in 0 ..< 3 where !app.buttons["navigation-tab-schedule"].exists {
+            let rootTabs = ["overview", "diet", "records"].map { app.buttons["navigation-tab-\($0)"] }
+            for _ in 0 ..< 3 where !rootTabs.contains(where: \.exists) {
                 try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             }
         }
-        try NavigationUITestConditions.openTab(app, "schedule", markers: ["calendar-title"])
+        try NavigationUITestConditions.openTab(app, "records", markers: NavigationUITestConditions.recordsMarkers)
+        let schedule = UITestConditions.element(app, "records-open-schedule")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(schedule, in: app, scrollID: "navigation-route-scroll"))
+        XCTAssertTrue(schedule.isEnabled && schedule.isHittable)
+        schedule.tap()
+        NavigationUITestConditions.route(app, markers: ["calendar-title"])
         let manage = UITestConditions.element(app, "schedule-open-appointments")
         FormUITestConditions.reveal(manage, in: app, scrollID: "calendar-screen")
         XCTAssertTrue(manage.isHittable)

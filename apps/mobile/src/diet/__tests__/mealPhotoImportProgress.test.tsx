@@ -44,7 +44,15 @@ afterEach(() => {
 
 const progress = (done: number, total = 30) =>
   act(async () => {
-    DeviceEventEmitter.emit('MealPhotoImportProgress', { done, total });
+    if (done === 0)
+      DeviceEventEmitter.emit('MealPhotoImportReady', {
+        operationId: jest.mocked(fixture.native.pickPhotos).mock.calls[0]?.[0],
+      });
+    DeviceEventEmitter.emit('MealPhotoImportProgress', {
+      operationId: jest.mocked(fixture.native.pickPhotos).mock.calls[0]?.[0],
+      done,
+      total,
+    });
   });
 const text = (done: number, total = 30) =>
   `선택한 사진을 준비하고 있어요. (${total}장 중 ${done}장)`;

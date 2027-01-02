@@ -190,7 +190,11 @@ export async function createConversationOperationJournal(
               (await scoped.ready(identity, sql, Number(previous.revision))))
           )
             result = { status: 'ready', revision: Number(previous.revision) };
-          if (previous.status === 'pending') result = { status: 'pending' };
+          if (
+            previous.status === 'pending' ||
+            previous.status === 'closed_unknown'
+          )
+            result = { status: previous.status };
           if (
             previous.status === 'completed' &&
             typeof previous.result === 'string'
@@ -235,6 +239,9 @@ export async function createConversationOperationJournal(
         if (updated.rowsAffected === 1) result = { status: 'claimed', claim };
       });
       return result;
+    },
+    async closeUnknownExternal(identity, current) {
+      return (await settle({ ...identity, result: '' }, current)) === 'durable';
     },
     async complete(identity) {
       return (await settle(identity)) === 'durable';

@@ -72,6 +72,8 @@ export function fakeNative(
     cameraStatus: jest.fn(async () => overrides.camera ?? 'authorized'),
     requestCameraAccess: jest.fn(async () => true),
     pickPhotos: jest.fn(async () => keep(queue.shift() ?? [])),
+    cancelAlbumImport: jest.fn(async () => undefined),
+    restoreAlbumImportFocus: jest.fn(),
     capturePhoto: jest.fn(async () => keep(queue.shift() ?? [])),
     photoFiles: jest.fn(async (ids: readonly string[]) =>
       Object.fromEntries(

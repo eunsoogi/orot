@@ -1,6 +1,9 @@
 import type { SqlExecutor } from '@orot/storage';
 import type { ConversationHistoryPresentation } from './conversationArchivePresentationRow';
-import { readWithdrawnSourceIds } from './conversationSourceWithdrawals';
+import { readWithdrawnSources } from './conversationSourceWithdrawals';
+import { selectArchivedCitation } from './selectArchivedCitation';
+import { conversationSourceRows } from './conversationArtifactSourceRows';
+import { isArchivedReportCitationPresentation } from './savedCitationProjection';
 
 type Json = Record<string, unknown>;
 const object = (value: unknown): Json | undefined =>
@@ -34,13 +37,14 @@ export function citationRecordIds(
 /** Display-only: an archived answer whose directly cited source was deleted
  * or changed after it was saved stays as saved, and only the evidence that
  * cited the source is withdrawn. A Daily Summary section that cited it (or
- * kept no record IDs) loses its count; a withdrawn citation leaves the
- * answer's citations, and the citation count is withdrawn. */
+ * kept no record IDs) loses its count. Ordinary saved answers retain
+ * the original display-only chips and lose only the affected count. Reports
+ * retain their separate projection. */
 export async function withdrawArchivedEvidence(
   tx: SqlExecutor,
   rows: Map<string, ConversationHistoryPresentation>,
 ) {
-  const withdrawn = await readWithdrawnSourceIds(tx, [...rows.keys()]);
+  const withdrawn = await readWithdrawnSources(tx, [...rows.keys()]);
   if (!withdrawn.size) return;
   const { rows: stored } = await tx.execute(
     'SELECT id, result_json FROM conversation_artifacts WHERE id IN (SELECT value FROM json_each(?))',
@@ -54,7 +58,8 @@ export async function withdrawArchivedEvidence(
       } catch {
         values.set(row.id, undefined);
       }
-  for (const [id, ids] of withdrawn) {
+  for (const [id, receipts] of withdrawn) {
+    const ids = new Set(receipts.map(receipt => receipt.id));
     const row = rows.get(id);
     if (!row || (row.status !== 'complete' && row.status !== 'partial'))
       continue;
@@ -75,12 +80,21 @@ export async function withdrawArchivedEvidence(
     const value = values.get(id);
     const citations = Array.isArray(value?.citations) ? value.citations : [];
     const sources = Array.isArray(value?.sources) ? value.sources : [];
-    const kept = row.savedCitations?.filter(
-      item =>
-        !citationRecordIds(citations[item.ordinal], sources).some(recordId =>
-          ids.has(recordId),
+    const report = isArchivedReportCitationPresentation(row, value);
+    const kept = row.savedCitations?.filter(item => {
+      if (report)
+        return !citationRecordIds(citations[item.ordinal], sources).some(
+          recordId => ids.has(recordId),
+        );
+      const source = value && selectArchivedCitation(value, item.ordinal);
+      if (!source) return true;
+      const { records } = conversationSourceRows([source]);
+      return !records.some(([kind, recordId]) =>
+        receipts.some(
+          receipt => receipt.kind === kind && receipt.id === recordId,
         ),
-    );
+      );
+    });
     const citationWithdrawn =
       kept !== undefined && kept.length !== row.savedCitations?.length;
     const next: Json = {
@@ -88,8 +102,10 @@ export async function withdrawArchivedEvidence(
       ...(sections ? { dailyReportSections: sections } : {}),
     };
     if (citationWithdrawn) {
-      if (kept.length) next.savedCitations = kept;
-      else delete next.savedCitations;
+      if (report) {
+        if (kept.length) next.savedCitations = kept;
+        else delete next.savedCitations;
+      }
       next.savedCitationSourceCount = 0;
     }
     rows.set(id, next as ConversationHistoryPresentation);

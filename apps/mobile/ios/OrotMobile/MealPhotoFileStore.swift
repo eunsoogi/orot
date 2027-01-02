@@ -51,7 +51,7 @@ struct MealPhotoFileStore {
         files = StagedProtectedFiles(
             storage: ProtectedFileDirectory(
                 fileManager: fileManager,
-                name: "MealPhotos",
+                folder: .mealPhotos,
                 excludedFromBackup: false,
                 logLabel: "meal-photo-protection",
                 rootOverride: rootDirectory,
