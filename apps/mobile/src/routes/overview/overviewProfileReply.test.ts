@@ -96,7 +96,7 @@ test('dismissing or typing handles an accepted photo failure and clears prefligh
   );
   expect(overviewProfileReply(s, true)).toEqual({ type: 'error', text: msg });
   dismissError(1);
-  expect([s.error, s.errorSurface]).toEqual([msg, 'composerPreflight']);
+  expect([s.error, s.errorSurface]).toEqual([msg, 'acceptedPhotoNotice']);
   expect(overviewProfileReply(s, true)).toBeUndefined();
   expect(apply(s, editDraft(s, 'Edited')).error).toBe('');
   s = apply(s, { error: msg, errorSurface: 'acceptedPhotoFailure' });

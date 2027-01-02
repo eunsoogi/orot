@@ -135,6 +135,40 @@ test.each([false, true])(
   },
 );
 
+test.each([
+  ['', false],
+  ['', true],
+  ['Returned caption', false],
+] as const)(
+  'a finished photo failure stays with its own conversation (caption %j, dismissed %s)',
+  async (caption, dismissed) => {
+    f = await unsentMessageScreen();
+    const reason = t('ragConversation.photo.imageReplyNotSaved');
+    const earlierDraft = 'Already written in the earlier conversation';
+    await act(() => {
+      f.store.setDraft(f.earlier, earlierDraft);
+      f.store.restoreDraft(f.current, caption);
+      f.store.refuseSend(f.current, reason, 'acceptedPhotoFailure');
+      if (dismissed) f.store.dismissError(f.current);
+    });
+    expect(screen.getByText(reason)).toBeTruthy();
+
+    await act(async () => {
+      await f.store.select(f.earlier);
+    });
+    expect(f.activeId()).toBe(f.earlier);
+    expect(f.session()).toMatchObject({
+      draft: caption ? earlierDraft + '\n' + caption : earlierDraft,
+      error: '',
+    });
+    expect(screen.queryByText(reason)).toBeNull();
+    expect(f.session(f.current)).toMatchObject({
+      error: reason,
+      errorSurface: dismissed ? 'acceptedPhotoNotice' : 'acceptedPhotoFailure',
+    });
+  },
+);
+
 test('a report that moves to another conversation shows no notice there', async () => {
   f = await unsentMessageScreen(undefined, (_storage, synthetic) => ({
     continuousReportSession: synthetic,

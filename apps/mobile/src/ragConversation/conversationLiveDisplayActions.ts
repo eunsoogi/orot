@@ -39,7 +39,7 @@ export function conversationLiveDisplayActions(
       return update(
         id,
         session.errorSurface === 'acceptedPhotoFailure'
-          ? { errorSurface: 'composerPreflight' }
+          ? { errorSurface: 'acceptedPhotoNotice' }
           : { error: '' },
       );
     const latest = latestOverviewDisplayMessage(session);

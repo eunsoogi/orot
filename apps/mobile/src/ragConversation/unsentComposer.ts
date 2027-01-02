@@ -1,8 +1,5 @@
 import { t } from '../i18n';
-import {
-  conversationSessionErrorState,
-  showsComposerNotice,
-} from './conversationSessionErrorState';
+import { conversationSessionErrorState } from './conversationSessionErrorState';
 import type {
   ConversationSession,
   ConversationSessionOptions,
@@ -26,7 +23,8 @@ export const joined = (waiting: string, carried: string) =>
   waiting && carried ? `${waiting}\n${carried}` : waiting || carried;
 
 /** The app shows one conversation with one composer. When another conversation
- * becomes the current one, unsent text and the notice about it move there.
+ * becomes current, unsent text and preflight notices move there. A completed
+ * photo attempt's failure stays with its original conversation.
  * Nothing is sent. The text of a deleted conversation does not move. */
 export function carryUnsentText(
   options: Pick<ConversationSessionOptions, 'continuousSession'>,
@@ -38,7 +36,7 @@ export function carryUnsentText(
   const from = next.sessions.find(item => item.id === previous.activeId);
   const to = next.sessions.find(item => item.id === next.activeId);
   if (!from || !to || from === to || from.quarantined) return next;
-  const carriedNotice = showsComposerNotice(from.errorSurface);
+  const carriedNotice = from.errorSurface === 'composerPreflight';
   const notice = carriedNotice
     ? { error: from.error, errorSurface: 'composerPreflight' as const }
     : from.preparingSend
@@ -49,7 +47,7 @@ export function carryUnsentText(
   const { editDraft, update } = conversationSessionErrorState;
   return update(
     update(next, from.id, {
-      ...editDraft(from, ''),
+      ...editDraft(from, '', true),
       ...(carriedNotice ? { error: '' } : {}),
     }),
     to.id,

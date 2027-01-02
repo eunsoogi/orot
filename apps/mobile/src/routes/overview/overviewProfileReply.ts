@@ -46,7 +46,8 @@ export function overviewProfileReply(
       return undefined;
     // Draft-bound preflight errors stay in the composer; accepted photo
     // failures also surface their terminal reason in the avatar bubble.
-    return session.errorSurface !== 'composerPreflight'
+    return session.errorSurface !== 'composerPreflight' &&
+      session.errorSurface !== 'acceptedPhotoNotice'
       ? { type: 'error' as const, text: session.error }
       : undefined;
   }

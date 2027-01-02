@@ -6,7 +6,10 @@ import type {
 /** True when the error still renders inside the composer accessory warning lane. */
 export const showsComposerNotice = (
   surface: ConversationSession['errorSurface'],
-) => surface === 'composerPreflight' || surface === 'acceptedPhotoFailure';
+) =>
+  surface === 'composerPreflight' ||
+  surface === 'acceptedPhotoFailure' ||
+  surface === 'acceptedPhotoNotice';
 
 // Keep local preflight notice placement tied to its original error and draft.
 export const conversationSessionErrorState = {
@@ -54,7 +57,7 @@ export const conversationSessionErrorState = {
         (session?.draftEditRevision ?? 0) + Number(session?.draft !== draft),
       ...(changed && session?.errorSurface === 'acceptedPhotoFailure'
         ? { errorSurface: 'acceptedPhotoBubble' }
-        : changed && session?.errorSurface === 'composerPreflight'
+        : changed && showsComposerNotice(session?.errorSurface)
           ? { error: '' }
           : {}),
     };
