@@ -7,6 +7,7 @@ import { validateDailyReportArtifact } from './dailyReportArtifactValidation';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import { withWritePeriodCalculations } from './writePeriodCalculationScope';
+import { prepareReportBookmarkWrite } from './prepareReportBookmarkWrite';
 import type { dailyReportAutomaticMemorySetting } from './dailyReportAutomaticMemorySetting';
 
 type Lease = Readonly<{ id: string; version: number }>;
@@ -75,10 +76,15 @@ export function createDailyReportBookmark(
     const automaticCurrent = automatic
       ? setting.consume(automatic.token, input)
       : undefined;
-    await ensure();
+    const transaction = await prepareReportBookmarkWrite(
+      database,
+      ensure,
+      input.current,
+      confirmProtected,
+    );
+    if (!transaction) return false;
     let saved = false;
-    await database.transaction(async tx => {
-      if (!input.current()) return;
+    await transaction(async tx => {
       const row = (
         await tx.execute(
           `SELECT a.result_json

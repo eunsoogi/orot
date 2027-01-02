@@ -7,7 +7,6 @@ import { conversationLocalClarification } from './conversationLocalClarification
 import { createConversationDeliveryRetention } from './conversationDeliveryRetention';
 import { createConversationOpeningRetention } from './conversationOpeningRetention';
 import { createConversationStoredTypedCheckpoint } from './conversationStoredTypedCheckpoint';
-import { completedMemorySource } from './ordinaryConversationCompletionSource';
 import type { ConversationTurnRetentionInput } from './conversationTurnRetentionInput';
 import type { ConversationArtifact } from '../storage/conversationArtifactCodec';
 import type * as Retention from './conversationRetention';
@@ -31,6 +30,8 @@ export function createConversationTurnRetention(
   let suspended = false;
   let resumeRequested = false;
   const answerClock: { value?: string } = {};
+  // Proposed changes are never stored with the answer, only carried out after it.
+  let proposal: Pick<Candidate, 'changes' | 'keptMemory'> | undefined;
   const scoped = createScopedTurnRetention(input.sessionVersion ?? 0);
   const write = async (
     value: ConversationArtifact,
@@ -55,6 +56,20 @@ export function createConversationTurnRetention(
         ...(mediaCurrent ? ([mediaCurrent] as const) : []),
       );
       if (pending === value) pending = undefined;
+      const { changes, keptMemory } = proposal ?? {};
+      proposal = undefined;
+      if ((changes || keptMemory !== undefined) && value.question)
+        input
+          .onAnswerStored?.(
+            {
+              requestId: value.id,
+              sessionId: value.sessionId,
+              question: value.question,
+            },
+            changes ?? [],
+            keptMemory,
+          )
+          .catch(() => undefined);
       return savedPossibilityDisplayStamp(value);
     } catch (error) {
       if (
@@ -75,11 +90,13 @@ export function createConversationTurnRetention(
     const metadata = delivery.deliveryMetadata();
     const { delivery: receipt } = metadata;
     answerClock.value ??= captureMessageInstant('answer', receipt?.submittedAt);
+    proposal = candidate;
     return materializeConversationAnswer(
       candidate,
       input,
       answerClock.value,
-      opening.openingMetadata(),
+      // Null: the save failed, and an opening may have announced it.
+      candidate.keptMemory === null ? {} : opening.openingMetadata(),
       metadata,
     );
   };
@@ -96,8 +113,6 @@ export function createConversationTurnRetention(
     },
     ...{ toolMessageId: input.turnId, requestCreatedAt: input.createdAt },
     answerCreatedAt: () => answerClock.value,
-    ordinaryMemorySource: () =>
-      completedMemorySource(input, checkpoint.authoredCheckpoint()),
     ...(input.storage.openWorkflowContinuation
       ? { openWorkflowContinuation: input.storage.openWorkflowContinuation }
       : {}),
@@ -107,6 +122,14 @@ export function createConversationTurnRetention(
     recordToolEvent: (
       event: import('@orot/agent-runtime').ConversationToolEvent,
     ) => recordConversationToolEvent(input, event),
+    /** Write the failed save line when an interrupted turn cannot append its reply. */
+    recordFailedMemorySave(question: string) {
+      return input.onAnswerStored?.(
+        { requestId: input.turnId, sessionId: input.sessionId, question },
+        [],
+        null,
+      );
+    },
     async save(candidate: Candidate, signal: AbortSignal) {
       if (pending || preparation)
         throw new Error('A previous save is still awaiting retry.');

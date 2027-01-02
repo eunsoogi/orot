@@ -9,72 +9,18 @@ export const manualHistoryKo = {
     '켜면 대화에서 직접 요청해 새로 완성한 일일 보고서의 링크만 기기의 보호된 기억에 보관해요. 이전 보고서나 알림으로 만든 보고서는 추가하지 않아요. 이 설정을 바꿔도 AI가 스스로 찾아 읽을 수 있는 내용은 바뀌지 않아요.',
   'settings.dailyReportMemory.retention':
     '끄면 새 링크를 만들지 않아요. 기존 링크와 보고서는 그대로 남아요. 원본 보고서나 연결된 대화를 삭제하면 링크도 사라져요.',
-  'settings.automaticMemory.title': '답변 방식 선호 자동 저장',
+  'settings.automaticMemory.title': '대화에서 기억 자동 저장',
   'settings.automaticMemory.description':
-    '이 설정을 켜면 직접 말한 답변 길이, 언어 등 일부 선호를 이 기기의 보호된 메모에 자동으로 저장할 수 있어요. 이 설정으로 건강 정보를 저장하거나 AI 외부 전송 권한을 바꾸지는 않아요. 저장된 메모는 AI가 답할 때 필요하면 찾아 읽어요. 외부 AI를 쓰면 동의한 범위에서 전송돼요.',
-  'settings.automaticMemory.backup':
-    '이미 저장된 메모는 암호화된 iOS 기기 백업에 포함될 수 있어요. 자동 저장 허가는 다른 기기로 옮겨지지 않아요.',
-  'settings.automaticMemory.recovery':
-    '복원한 뒤에도 이 상태라면, 자동 저장을 끈 다음 이 기기에서 다시 켤 수 있어요. 자동 저장을 꺼도 기존 메모는 지워지지 않아요.',
+    '대화에서 직접 말한 내용 중 앞으로도 쓸모 있는 것을 AI가 스스로 골라 이 기기의 기억에 바로 저장해요. 병력, 알레르기, 복용 약, 가족력 같은 건강 정보와 선호, 습관, 계획이 포함돼요. 비밀번호, 인증 정보, 주민등록번호 같은 식별 번호는 저장하지 않아요. 저장된 기억은 AI가 답할 때 필요하면 찾아 읽어요. 외부 AI를 쓰면 동의한 범위에서 전송돼요.',
   'settings.automaticMemory.retention':
-    '끄면 새 메모를 만들지 않아요. 이미 저장된 메모는 직접 삭제할 수 있어요.',
-  'settings.automaticMemory.off': '꺼짐',
-  'settings.automaticMemory.on': '켜짐',
+    '끄면 AI가 스스로 저장하지 않아요. 직접 기억해 달라고 하면 그때는 저장해요. 이미 저장된 기억은 기억 화면에서 보고 삭제할 수 있어요.',
   'settings.automaticMemory.checking': '설정을 확인하는 중…',
   'settings.automaticMemory.enabling': '켜는 중…',
   'settings.automaticMemory.disabling': '끄는 중…',
-  'settings.automaticMemory.enable': '자동 저장 켜기',
-  'settings.automaticMemory.disable': '자동 저장 끄기',
-  'settings.automaticMemory.retry': '상태 다시 확인',
   'settings.automaticMemory.unavailable': '저장 설정을 확인할 수 없어요.',
   'settings.automaticMemory.enableError':
     '자동 저장이 켜졌는지 확인할 수 없어요.',
   'settings.automaticMemory.disableError':
-    '자동 저장이 꺼졌는지 확인할 수 없어요. 다시 꺼 주세요.',
-  'settings.routineMemory.title': '대화에서 기억 자동 저장',
-  'settings.routineMemory.description':
-    '읽기나 공부처럼 직접 말한 일부 반복 습관을 이 기기의 보호된 메모에 자동으로 저장해요. 건강 기록이나 AI 답변은 이 설정으로 저장하지 않아요. 저장된 메모는 AI가 답할 때 필요하면 찾아 읽어요. 외부 AI를 쓰면 동의한 범위에서 전송돼요.',
-  'settings.routineMemory.retention':
-    '끄면 새 습관 메모를 만들지 않아요. 이미 저장된 메모는 직접 삭제할 수 있어요.',
-  'settings.routineMemory.backup':
-    '이미 저장된 습관 메모는 암호화된 iOS 백업에 포함될 수 있어요. 다른 기기로 복원한 뒤에는 이 설정이 켜져 있는지 다시 확인해 주세요.',
-  'settings.routineMemory.recovery':
-    '복원 후 상태를 확인할 수 없으면 이 설정을 끈 다음 이 기기에서 다시 켤 수 있어요.',
-  'settings.routineMemory.off': '습관 자동 저장 꺼짐',
-  'settings.routineMemory.on': '습관 자동 저장 켜짐',
-  'settings.routineMemory.checking': '습관 저장 설정을 확인하는 중…',
-  'settings.routineMemory.enabling': '습관 자동 저장을 켜는 중…',
-  'settings.routineMemory.disabling': '습관 자동 저장을 끄는 중…',
-  'settings.routineMemory.enable': '습관 자동 저장 켜기',
-  'settings.routineMemory.disable': '습관 자동 저장 끄기',
-  'settings.routineMemory.retry': '습관 저장 설정 다시 확인',
-  'settings.routineMemory.unavailable': '습관 저장 설정을 확인할 수 없어요.',
-  'settings.routineMemory.enableError':
-    '습관 자동 저장이 켜졌는지 확인할 수 없어요.',
-  'settings.routineMemory.disableError':
-    '습관 자동 저장이 꺼졌는지 확인할 수 없어요. 다시 꺼 주세요.',
-  'settings.authoredNoteMemory.title': '내가 말한 내용 자동 저장',
-  'settings.authoredNoteMemory.description':
-    'AI가 앞으로도 유용하다고 판단한 내 프로젝트, 계획, 관심사처럼 직접 말한 내용을 이 기기의 보호된 메모에 자동으로 저장해요. AI 답변, 건강 정보, 개인정보, 비밀번호는 저장 대상으로 삼지 않아요. 저장된 메모는 AI가 답할 때 필요하면 찾아 읽어요. 외부 AI를 쓰면 동의한 범위에서 전송돼요.',
-  'settings.authoredNoteMemory.retention':
-    '끄면 새 메모를 자동으로 저장하지 않아요. 이미 저장된 메모는 기록에서 직접 삭제할 수 있어요.',
-  'settings.authoredNoteMemory.backup':
-    '저장된 메모는 암호화된 iOS 백업에 포함될 수 있어요. 다른 기기로 복원한 뒤에는 이 설정이 켜져 있는지 다시 확인해 주세요.',
-  'settings.authoredNoteMemory.recovery':
-    '복원 후 상태를 확인할 수 없으면 이 설정을 끈 다음 이 기기에서 다시 켤 수 있어요.',
-  'settings.authoredNoteMemory.off': '내가 말한 내용 자동 저장 꺼짐',
-  'settings.authoredNoteMemory.on': '내가 말한 내용 자동 저장 켜짐',
-  'settings.authoredNoteMemory.checking': '자동 저장 설정을 확인하는 중…',
-  'settings.authoredNoteMemory.enabling': '자동 저장을 켜는 중…',
-  'settings.authoredNoteMemory.disabling': '자동 저장을 끄는 중…',
-  'settings.authoredNoteMemory.enable': '내가 말한 내용 자동 저장 켜기',
-  'settings.authoredNoteMemory.disable': '내가 말한 내용 자동 저장 끄기',
-  'settings.authoredNoteMemory.retry': '자동 저장 설정 다시 확인',
-  'settings.authoredNoteMemory.unavailable':
-    '자동 저장 설정을 확인할 수 없어요.',
-  'settings.authoredNoteMemory.enableError':
-    '자동 저장이 켜졌는지 확인할 수 없어요.',
-  'settings.authoredNoteMemory.disableError':
     '자동 저장이 꺼졌는지 확인할 수 없어요. 다시 꺼 주세요.',
   'settings.visitQuestionsLinkMemory.title': '진료 질문 링크 자동 보관',
   'settings.visitQuestionsLinkMemory.description':

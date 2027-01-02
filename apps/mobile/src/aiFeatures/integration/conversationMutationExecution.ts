@@ -1,15 +1,12 @@
 import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import { conversationVisitQuestionsBookmarkAction } from './conversationVisitQuestionsBookmarkAction';
-import { conversationPriorAuthoredMemoryAction } from './conversationPriorAuthoredMemoryAction';
 import {
   composeConversationTerminalConfirm,
   settleConversationMemoryReceipt,
 } from './conversationMemoryReceipts';
-import { conversationAuthoredMemoryAction } from './conversationAuthoredMemoryAction';
 import { conversationHealthSummaryBookmarkAction } from './conversationHealthSummaryBookmarkAction';
 import { conversationAnswerMemoryAction } from './conversationAnswerMemoryAction';
-import { conversationHistoryAction } from './conversationHistoryAction';
 import {
   bindConversationPhotoExecution,
   prepareConversationPhoto,
@@ -45,21 +42,12 @@ export function conversationMutationExecution(input: {
   question: string;
   history: FreshConversationHistory;
   currentHistory?: () => FreshConversationHistory;
-  standingAuthoredNote?: boolean;
   visitQuestionsLinkAdmission?: CapturedVisitQuestionsLinkAdmission;
   remoteMemory?: boolean | ConversationEntryContext;
 }) {
-  const {
-    baseExecution,
-    photo,
-    selected,
-    data,
-    registry,
-    observer,
-    question,
-    history,
-  } = input;
-  let lanes = conversationSaveTargets(input);
+  const { baseExecution, photo, selected, data, registry, observer, question } =
+    input;
+  const lanes = conversationSaveTargets(input);
   const { runId } = lanes;
   // The shared builder lists every save. A save below is bound exactly when
   // the request has a current target for it; it still proves its owner, lease
@@ -74,20 +62,6 @@ export function conversationMutationExecution(input: {
   );
   const binds = (id: ConversationSaveId) =>
     offer.offers(id) && Boolean(lanes.targets[id]);
-  const ordinaryMemorySidecar =
-    binds(ids.ordinaryMemory) && runId && lanes.owner
-      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.owner)
-      : undefined;
-  // Installing the owner watch can fail after the readiness check. Do
-  // not retry the binding.
-  if (binds(ids.ordinaryMemory) && !ordinaryMemorySidecar) {
-    // The same owner might also have retired a bookmark or a statement.
-    // Read those targets again without installing a second watch.
-    lanes = conversationSaveTargets({
-      ...input,
-      observer: { ...observer, bindOrdinaryMemorySidecar: undefined },
-    });
-  }
   const reportBookmark = [
     ids.dailyReport,
     ids.healthSummary,
@@ -102,35 +76,11 @@ export function conversationMutationExecution(input: {
         input.visitQuestionsLinkAdmission,
       )
     : undefined;
-  const authoredMemory = binds(ids.currentStatement)
-    ? conversationAuthoredMemoryAction({
-        data,
-        observer,
-        question,
-        terminal: lanes.authoredTerminal,
-        ...lanes.standing,
-      })
-    : undefined;
   const answerMemory = binds(ids.answer)
     ? conversationAnswerMemoryAction(lanes.answer)
     : undefined;
-  const priorAuthored =
-    binds(ids.priorStatement) && observer && runId
-      ? conversationPriorAuthoredMemoryAction({
-          data,
-          observer,
-          question,
-          history,
-          currentHistory: input.currentHistory,
-          runId,
-        })
-      : undefined;
   const confirmTerminalLocalAction = composeConversationTerminalConfirm(
     {
-      [ids.currentStatement]: authoredMemory?.confirmTerminal,
-      ...(priorAuthored
-        ? { [priorAuthored.action.id]: priorAuthored.confirmTerminal }
-        : {}),
       ...(reportBookmark
         ? {
             [ids.dailyReport]: reportBookmark.confirmTerminal,
@@ -142,27 +92,7 @@ export function conversationMutationExecution(input: {
     },
     answerMemory?.confirmTerminal,
   );
-  let historyCommitted = false;
   const actions = offer.select([
-    ...(ordinaryMemorySidecar ? [ordinaryMemorySidecar] : []),
-    ...(binds(ids.statedMemory)
-      ? conversationHistoryAction({
-          data,
-          registry,
-          observer,
-          question,
-          admittedQuestions: history.priorTurns.map(turn => turn.question),
-          currentAdmittedQuestions:
-            input.currentHistory &&
-            (() =>
-              input.currentHistory!().priorTurns.map(turn => turn.question)),
-          onCommitted: () => {
-            historyCommitted = true;
-          },
-        })
-      : []),
-    ...(priorAuthored ? [priorAuthored.action] : []),
-    ...(authoredMemory ? authoredMemory.actions : []),
     ...(answerMemory ? answerMemory.actions : []),
     ...(reportBookmark ? reportBookmark.actions : []),
     ...(visitBookmark ? visitBookmark.actions : []),
@@ -174,8 +104,6 @@ export function conversationMutationExecution(input: {
   };
   const disposeAnswerMemory = () => {
     answerMemory?.dispose?.();
-    authoredMemory?.dispose();
-    priorAuthored?.dispose();
   };
   // Say so before the model can claim a save that has no stored original.
   const missingTarget =
@@ -210,21 +138,22 @@ export function conversationMutationExecution(input: {
         )
       : execution,
     disposeAnswerMemory,
-    memorySaved() {
-      const receipt = settleConversationMemoryReceipt({
-        authored:
-          priorAuthored && priorAuthored.receipt() !== 'not_attempted'
-            ? priorAuthored.receipt()
-            : authoredMemory?.receipt(),
+    /** The list identity of the original that this request kept. */
+    keptMemory: () =>
+      reportBookmark?.committed()
+        ? reportBookmark.kept
+        : visitBookmark?.committed()
+          ? visitBookmark.kept
+          : answerMemory?.receipt() === 'saved'
+            ? answerMemory.kept
+            : undefined,
+    memorySaved: () =>
+      settleConversationMemoryReceipt({
         priorAnswer: answerMemory?.receipt(),
         reportCommitted: Boolean(
           reportBookmark?.committed() || visitBookmark?.committed(),
         ),
         reportRefused: visitBookmark?.refused(),
-        historyCommitted,
-      });
-      if (receipt !== 'not_attempted') return receipt;
-      return observer?.memoryCommand ? 'command-not-saved' : receipt;
-    },
+      }),
   };
 }

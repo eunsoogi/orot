@@ -6,7 +6,6 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert, AppState } from 'react-native';
-import { pressAlertButton } from '../../../test-support/pressAlertButton';
 import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { dailyBookmarkSelectionFixture } from './dailyBookmarkSelectionFixture';
 import { runDailyReportBookmarkGraphFixture } from './runDailyReportBookmarkGraphFixture';
@@ -69,7 +68,6 @@ export async function expectReportBookmarkMounted(
     configurable: true,
     value: 'active',
   });
-  const confirm = jest.fn(async () => true);
   const providerId = explicitDailySaveModels[mode];
   const selection = providerId
     ? dailyBookmarkSelectionFixture(conversations, providerId)
@@ -80,7 +78,7 @@ export async function expectReportBookmarkMounted(
   >(async (_question, _history, signal, observer) => {
     if (!observer || !signal) throw new Error('Owned Composer turn is missing');
     expect(observer.reportBookmark?.artifactId).toBe(historical.id);
-    await runDailyReportBookmarkGraphFixture(observer, confirm, signal);
+    await runDailyReportBookmarkGraphFixture(observer, signal);
     return {
       status: 'answer',
       answer: 'Synthetic committed receipt',
@@ -161,35 +159,24 @@ export async function expectReportBookmarkMounted(
         screen.getByTestId('rag-conversation-send'),
         'composerPress',
       );
-      if (selection) {
-        // The app asks once and saves the link itself on every model.
-        await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-        expect(alert.mock.calls[0]?.slice(0, 2)).toEqual([
-          '기억에 저장',
-          'AI가 만든 일일 요약',
-        ]);
-        expect(bookmark).not.toHaveBeenCalled();
-        await pressAlertButton(alert, 1);
-      }
       await waitFor(() => expect(bookmark).toHaveBeenCalledTimes(1));
       await expect(bookmark.mock.results[0]?.value).resolves.toBe(true);
       if (semantic)
         expect(
           await screen.findByText('Synthetic committed receipt'),
         ).toBeTruthy();
-      else
-        await waitFor(() =>
-          expect(alert).toHaveBeenCalledWith(
-            '보고서 링크를 기억에 보관했어요.',
-          ),
-        );
-      expect(screen.getByTestId('rag-conversation-input').props.value).toBe('');
+      await waitFor(() =>
+        expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
+          '',
+        ),
+      );
+      // The app saves the link itself on every model, without a dialog.
+      expect(alert).not.toHaveBeenCalled();
     } finally {
       alert.mockRestore();
       bookmark.mockRestore();
     }
     expect(onSend).toHaveBeenCalledTimes(semantic ? 1 : 0);
-    expect(confirm).toHaveBeenCalledTimes(semantic ? 1 : 0);
     if (selection) expect(selection.generate).not.toHaveBeenCalled();
     await view.rerender(
       <SavedMemoryDetail

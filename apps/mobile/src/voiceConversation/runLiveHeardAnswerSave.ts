@@ -7,7 +7,9 @@ import {
 } from '../conversationTools/generatedSaveDeclarations';
 import type { CallAnswerTarget } from './heardCallAnswer';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
-import { bindConversationSaveConfirmation } from './liveSaveConfirmation';
+import { savedBookmarkId } from '../memory/savedBookmarkIds';
+import { admitConversationSave } from './liveSaveAdmission';
+import { noteKeptOnCall } from './noteKeptOnCall';
 import { UnwrittenSaveError } from '../storage/unwrittenSave';
 import { runLiveSaveAction } from './runLiveSaveAction';
 import type { runLiveStoredSave } from './runLiveStoredSave';
@@ -19,23 +21,21 @@ type Input = Parameters<typeof runLiveStoredSave>[0] & {
 const declared = generatedSaveDeclaration(ids.answer)!;
 
 /** Save the answer the user just heard on this call. The text is the app's own
- * caption record: the user approves that exact text on screen and storage keeps
- * the same string. The model's argument only says that a save was asked for. */
+ * caption record, and storage keeps the same string. The model's argument only says that a save was asked for. */
 export async function runLiveHeardAnswerSave(
   input: Input,
 ): Promise<LiveSaveOutcome> {
-  const { graph, conversation, confirm, answer } = input;
+  const { graph, conversation, answer } = input;
   const { uncertain } = input.saves;
   const { call, data } = input.save;
-  if (!conversation || !confirm) return 'not_saved';
+  if (!conversation) return 'not_saved';
   const { text } = answer;
   const id = `heard-answer:${call.callId}:${answer.order}:${fingerprint(text)}`;
   if (uncertain.has(id)) return 'unknown';
   const { store, sessionId } = conversation;
-  const approval = bindConversationSaveConfirmation({
+  const admission = admitConversationSave({
     graph,
     conversation,
-    confirm,
     protectedDataAvailable: input.protectedDataAvailable,
   });
   let dispatched = false;
@@ -50,7 +50,7 @@ export async function runLiveHeardAnswerSave(
       acceptsGeneratedSaveTarget(ids.answer, value)
         ? { target: declared.parameters.properties.target.enum[0] }
         : undefined,
-    authorize: (_, operation) => approval.confirmHistorySave(text, operation),
+    authorize: admission.reprove,
     async execute({ signal: operation }) {
       const storage = await data.openConversationArtifactStorage?.();
       if (!storage) throw new Error('The answer store is unavailable.');
@@ -65,7 +65,7 @@ export async function runLiveHeardAnswerSave(
           const now = store.treatment.lease(sessionId);
           return (
             !operation.aborted &&
-            approval.current() &&
+            admission.current() &&
             now?.id === lease.id &&
             now.version === lease.version
           );
@@ -81,9 +81,14 @@ export async function runLiveHeardAnswerSave(
       return { items: [], coverage: [], conflicts: [] };
     },
   };
-  await runLiveSaveAction({ graph, approval, action, saved: () => saved });
-  if (saved) return 'saved';
-  if (!dispatched) return 'not_saved';
-  uncertain.add(id);
-  return 'unknown';
+  await runLiveSaveAction({ graph, admission, action, saved: () => saved });
+  if (!saved && dispatched) uncertain.add(id);
+  const outcome = saved ? 'saved' : dispatched ? 'unknown' : 'not_saved';
+  await noteKeptOnCall(
+    input.save,
+    conversation,
+    outcome,
+    savedBookmarkId('answer', id),
+  );
+  return outcome;
 }

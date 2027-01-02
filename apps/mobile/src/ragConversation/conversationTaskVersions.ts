@@ -1,3 +1,4 @@
+import { restoreUnderChanges } from './conversationChangesTask';
 import { restoreUnderSavingGuidance } from './savingGuidanceTask';
 import { restoreGuidedLookup, restorePrefixedLookup } from './guidedLookupTask';
 import {
@@ -57,6 +58,9 @@ export function restoreConversationTask(
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
   const guided =
+    restoreUnderChanges(identity.taskVersion, taskVersion =>
+      restoreConversationTask({ ...identity, taskVersion }, exactInput),
+    ) ??
     restoreUnderSavingGuidance(identity.taskVersion, taskVersion =>
       restoreConversationTask({ ...identity, taskVersion }, exactInput),
     ) ??

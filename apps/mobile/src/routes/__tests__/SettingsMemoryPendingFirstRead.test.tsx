@@ -30,31 +30,15 @@ function expectNeutralControl(id: string, checking: string) {
 }
 
 test.each([
-  [
-    'settings-automatic-memory',
-    'settings.automaticMemory',
-    false,
-    false,
-    undefined,
-  ],
-  ['settings-routine-memory', 'settings.routineMemory', true, false, undefined],
-  [
-    'settings-authored-note-memory',
-    'settings.authoredNoteMemory',
-    false,
-    true,
-    undefined,
-  ],
+  ['settings-automatic-memory', 'settings.automaticMemory', 'conversation'],
   [
     'settings-visit-questions-link-memory',
     'settings.visitQuestionsLinkMemory',
-    false,
-    false,
     'visit-questions-link',
   ],
 ] as const)(
   '%s keeps one disabled neutral switch-position control during a pending first read',
-  async (id, key, routine, general, scope) => {
+  async (id, key, scope) => {
     const enable = jest.fn(async () => true);
     const revoke = jest.fn(async () => true);
     const read = jest.fn(() => new Promise<never>(() => {}));
@@ -63,12 +47,7 @@ test.each([
       readSettings: read,
     } as unknown as ReturnType<typeof readMemorySettingsPort>);
     await render(
-      <SettingsAutomaticMemorySection
-        ownership={ownership}
-        routine={routine}
-        general={general}
-        scope={scope}
-      />,
+      <SettingsAutomaticMemorySection ownership={ownership} scope={scope} />,
     );
     expect(read).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId(`${id}-info`)).toBeOnTheScreen();

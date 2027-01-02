@@ -10,7 +10,7 @@ import type {
 import type { createConversationTurnActivity } from './conversationTurnActivity';
 import { bindLiveConversationA2UILocalDraft } from './conversationA2UILocalDraftFrames';
 import { answerUsesDeletedHealthEvidence } from './conversationHealthDeletion';
-import { restoreFailedPrompt } from './conversationFailedPrompt';
+import { restoreFailedPrompt, restoredDraft } from './conversationFailedPrompt';
 import { getRagConversationFailureCopy } from './copy';
 import {
   completionNotice,
@@ -135,106 +135,107 @@ export function conversationCompletedAnswer(input: {
         : outcome.guidance === 'visit_goal'
           ? t('visitQuestions.conversation.clarifyGoal')
           : input.copy.insufficient;
+  const isAnswer = outcome.status === 'answer';
+  const unsavedMemory = isAnswer && Boolean(outcome.unsavedAnswerMemory);
+  const retainedReqId = input.retainedRequest?.requestCreatedAt;
+  const pendingMsg = session.pendingMessage;
   update(id, {
     pendingMessage: null,
-    // A generated report is retained on its own message, not selected for every later prompt.
-    ...(outcome.status === 'answer' && !session.error
-      ? completionNotice(outcome, input.request, input.retentionUnavailable)
-      : {}),
-    messages: [
-      ...find(id).messages.map(message => {
-        if (message.role !== 'user' || message.id !== input.userMessageId)
-          return message;
-        if (!message.deliveryPending && !clarification) return message;
-        // Terminal display settles this outgoing row before unrelated cleanup.
-        // A local result is not a provider receipt; preserve only observed times.
-        return {
-          ...message,
-          deliveryPending: false,
-          ...(clarification ? { localClarification: true as const } : {}),
-        };
+    ...(unsavedMemory &&
+      input.request.restorePromptToComposer && {
+        draft: restoredDraft(session, input.request.question),
       }),
+    // A generated report is retained on its own message, not selected for every later prompt.
+    ...(isAnswer &&
+      !session.error &&
+      completionNotice(outcome, input.request, input.retentionUnavailable)),
+    messages: [
+      ...find(id).messages.map(message =>
+        message.role !== 'user' ||
+        message.id !== input.userMessageId ||
+        (!message.deliveryPending && !clarification)
+          ? message
+          : {
+              ...message,
+              deliveryPending: false,
+              ...(clarification && { localClarification: true as const }),
+            },
+      ),
       {
         id: messageId,
         role: 'assistant',
         answerCreatedAt:
           input.retainedRequest?.answerCreatedAt?.() ??
           new Date().toISOString(),
-        ...(clarification ? { localClarification: true as const } : {}),
+        ...(clarification && { localClarification: true as const }),
         content,
-        initialResponse: session.pendingMessage?.withholdHealthBody
-          ? undefined
-          : session.pendingMessage?.initialResponse,
-        previousOutputs:
-          clarification || session.pendingMessage?.withholdHealthBody
+        // An opening may announce a save that the app then could not make.
+        initialResponse:
+          pendingMsg?.withholdHealthBody || unsavedMemory
             ? undefined
-            : session.pendingMessage?.previousOutputs,
-        ...(input.dailyReport ? { dailyReport: input.dailyReport } : {}),
-        ...activity.metadata(session.pendingMessage?.withholdHealthBody),
-        ...(!clarification && input.retainedTurnId
-          ? { retainedTurnId: input.retainedTurnId }
-          : {}),
-        ...(outcome.status === 'answer'
+            : pendingMsg?.initialResponse,
+        previousOutputs:
+          clarification || pendingMsg?.withholdHealthBody
+            ? undefined
+            : pendingMsg?.previousOutputs,
+        ...(input.dailyReport && { dailyReport: input.dailyReport }),
+        ...activity.metadata(pendingMsg?.withholdHealthBody),
+        ...(!clarification &&
+          input.retainedTurnId && { retainedTurnId: input.retainedTurnId }),
+        ...(isAnswer
           ? {
+              ...(outcome.unsavedAnswerMemory && {
+                unsavedAnswerMemory: true as const,
+              }),
               ...dailyReportFields(outcome),
               ...possibilityReplyField(outcome),
-              ...(outcome.savedCitationSourceCount
-                ? { savedCitationSourceCount: outcome.savedCitationSourceCount }
-                : {}),
-              ...(input.retainedTurnId && outcome.committedPossibilityOriginal
-                ? {
-                    committedPossibilityOriginal: true as const,
-                    committedPossibilityCreatedAt:
-                      input.retainedRequest?.requestCreatedAt,
-                  }
-                : {}),
+              ...(outcome.savedCitationSourceCount && {
+                savedCitationSourceCount: outcome.savedCitationSourceCount,
+              }),
               ...(input.retainedTurnId &&
-              outcome.committedOverviewPossibilityOriginal
-                ? {
-                    committedOverviewPossibilityCreatedAt:
-                      input.retainedRequest?.requestCreatedAt,
-                  }
-                : {}),
+                outcome.committedPossibilityOriginal && {
+                  committedPossibilityOriginal: true as const,
+                  committedPossibilityCreatedAt: retainedReqId,
+                }),
+              ...(input.retainedTurnId &&
+                outcome.committedOverviewPossibilityOriginal && {
+                  committedOverviewPossibilityCreatedAt: retainedReqId,
+                }),
               ...(!outcome.completion &&
-              !input.dailyReport &&
-              !outcome.dailyReport &&
-              !outcome.visitQuestions &&
-              !outcome.healthPatternResult &&
-              !outcome.committedPossibilityOriginal &&
-              !outcome.committedOverviewPossibilityOriginal &&
-              !outcome.a2uiPresentation &&
-              !session.pendingMessage?.withholdHealthBody
-                ? { overviewPlainFinal: true as const }
-                : {}),
+                !input.dailyReport &&
+                !outcome.dailyReport &&
+                !outcome.visitQuestions &&
+                !outcome.healthPatternResult &&
+                !outcome.committedPossibilityOriginal &&
+                !outcome.committedOverviewPossibilityOriginal &&
+                !outcome.a2uiPresentation &&
+                !pendingMsg?.withholdHealthBody && {
+                  overviewPlainFinal: true as const,
+                }),
               citations: outcome.citations,
-              ...(outcome.localClaimPassages
-                ? { localClaimPassages: outcome.localClaimPassages }
-                : {}),
+              ...(outcome.localClaimPassages && {
+                localClaimPassages: outcome.localClaimPassages,
+              }),
               ...(!input.retentionUnavailable &&
-              !outcome.completion &&
-              !session.pendingMessage?.withholdHealthBody &&
-              session.pendingMessage?.id === messageId &&
-              outcome.a2uiPresentation
-                ? {
-                    a2uiPresentation: bindLiveConversationA2UILocalDraft(
-                      outcome.a2uiPresentation,
-                      outcome.a2uiLocalDraft,
-                    ),
-                  }
-                : {}),
+                !outcome.completion &&
+                !pendingMsg?.withholdHealthBody &&
+                pendingMsg?.id === messageId &&
+                outcome.a2uiPresentation && {
+                  a2uiPresentation: bindLiveConversationA2UILocalDraft(
+                    outcome.a2uiPresentation,
+                    outcome.a2uiLocalDraft,
+                  ),
+                }),
               ...(input.retainedTurnId &&
-              outcome.committedRecordingCitations?.target.turnId ===
-                input.retainedTurnId
-                ? {
-                    archivedCitationTarget:
-                      outcome.committedRecordingCitations.target,
-                    savedCitations:
-                      outcome.committedRecordingCitations.citations,
-                  }
-                : {}),
-              ...(outcome.healthPatternResult
-                ? { healthPatternResult: true as const }
-                : {}),
+                outcome.committedRecordingCitations?.target.turnId ===
+                  input.retainedTurnId && {
+                  archivedCitationTarget:
+                    outcome.committedRecordingCitations.target,
+                  savedCitations: outcome.committedRecordingCitations.citations,
+                }),
+              ...(outcome.healthPatternResult && {
+                healthPatternResult: true as const,
+              }),
               healthSources: outcome.healthSources,
               visitQuestions: outcome.visitQuestions,
             }

@@ -45,7 +45,7 @@ struct LiveVoiceParallelCallsHostRegression {
         voice.complete("d1", response: "r2", echo: true)
         expect(voice.requested.map { $0["toolCallId"] } == ["f3"], "the repeated call reaches the app once")
         expect(voice.requested.last?["name"] == second, "a save goes to the app for its confirmation")
-        expect(voice.settle(second == HostVoiceCall.save ? #"{"tool":"save-past-health-history","status":"not_saved"}"# : found),
+        expect(voice.settle(second == HostVoiceCall.save ? #"{"tool":"change-memories-and-records","status":"not_saved"}"# : found),
                "the app's own result is sent")
         voice.resume("d1", response: "r3")
         voice.complete("d1", response: "r3", echo: true)

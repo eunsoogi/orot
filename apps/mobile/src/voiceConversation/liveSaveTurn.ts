@@ -4,12 +4,15 @@ import {
   type MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
+import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
+import { storedChangeTarget } from '../aiFeatures/integration/storedChangeTarget';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
 import {
   ragConversationTask,
   type GroundedRagAnswer,
 } from '../ragConversation/task';
-import { statementSaveDeclaration } from '../conversationTools/statementSaveDeclarations';
+import { changeDeclaration } from '../conversationTools/changeDeclaration';
+import type { LiveChangeWatch } from './liveChangeWatch';
 import type { LiveSpokenRequests } from './liveSpokenRequests';
 import { ownedLiveTurnCatalog } from './ownedLiveConversationDeclarations';
 import type { LiveCommonTurn } from './liveCommonConversationRun';
@@ -23,24 +26,29 @@ type Native = NonNullable<ReturnType<typeof nativeLiveCommonConversation>>;
 type Workflow = MultiAgentWorkflowOptions<GroundedRagAnswer>;
 
 /** Admit one registered save. Native attests the whole catalog of the call;
- * the turn carries no read and no writer of its own. A save of the user's own
- * words is bound to the line the app finalized, a save of a stored original to
+ * the turn carries no read and no writer of its own. A change from the user's
+ * own words is bound to the line the app finalized, a save of a stored original to
  * no words at all. */
 export function liveSaveTurn(input: {
   readonly batch: LiveCommonBatch;
   readonly call: LiveToolCall;
   readonly data: AiFeatureLocalData;
+  readonly openData: () => Promise<AiFeatureLocalData>;
+  /** Holds what this call has looked up. */
+  readonly registry: LocalEvidenceReferenceRegistry;
   readonly registration: LiveCommonRegistration;
   readonly native: Pick<Native, 'attestTurn'>;
   readonly nativeRetirement: AbortSignal;
   readonly spoken?: Pick<LiveSpokenRequests, 'finalize'>;
   readonly owns: (call: LiveToolCall) => boolean;
+  /** Follows the save until its writer takes responsibility. */
+  readonly change?: LiveChangeWatch;
   readonly workflow: Pick<Workflow, 'execution' | 'provider' | 'consent'>;
 }): LiveCommonTurn | undefined {
   const { batch, call, data, native, nativeRetirement, registration } = input;
   const owns = () => input.owns(call);
   const declaration = registration.tools.find(tool => tool.name === call.name);
-  const saysWords = Boolean(statementSaveDeclaration(call.name));
+  const saysWords = call.name === changeDeclaration.name;
   const spoken = saysWords
     ? input.spoken?.finalize(batch.owner, nativeRetirement)
     : undefined;
@@ -59,6 +67,7 @@ export function liveSaveTurn(input: {
     !native.attestTurn(call, ownedLiveTurnCatalog(registration.tools))
   )
     return;
+  input.change?.admitted();
   return {
     owner: spoken?.owner ?? batch.owner,
     nativeRetirement,
@@ -79,6 +88,17 @@ export function liveSaveTurn(input: {
       tools: [],
       revalidateEvidence: async () => false,
     },
-    save: { call, data, ...(saysWords && { lines: spoken?.lines ?? [] }) },
+    save: {
+      call,
+      data,
+      openData: input.openData,
+      change: input.change,
+      ...(saysWords && {
+        lines: spoken?.lines ?? [],
+        batch: spoken?.batch,
+        prior: spoken?.prior,
+        lookedUp: id => storedChangeTarget(id, input.registry),
+      }),
+    },
   };
 }

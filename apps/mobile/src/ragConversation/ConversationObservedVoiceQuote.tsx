@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
+  subscribeConversationSourceDeletion,
 } from '../storage/localDataClearEvents';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useAssistantAppearance } from '../assistantAppearance/AssistantAppearanceProvider';
@@ -52,7 +52,7 @@ export function ConversationObservedVoiceQuote({
     // Lock and app phase keep the shown quote and any pending read; only a
     // real local data clear or source deletion withdraws it.
     const clear = subscribeLocalDataClear(retire);
-    const remove = subscribeLocalSourceDeletion(retire);
+    const remove = subscribeConversationSourceDeletion(retire);
     return () => {
       reset();
       clear();

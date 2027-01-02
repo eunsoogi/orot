@@ -1,4 +1,7 @@
-import { readMemorySettingsPort } from './memorySettingsReadPort';
+import {
+  readMemorySettingsPort,
+  type MemorySettingsScope,
+} from './memorySettingsReadPort';
 import {
   useAutomaticMemoryPreference,
   type Status,
@@ -7,7 +10,6 @@ import { startMemorySettingRecovery } from './recoverMemorySetting';
 import { t } from '../i18n';
 import { SettingsMemoryControl } from './SettingsMemoryControl';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import type { DeviceMemoryEnrollmentScope } from '../storage/ordinaryConversationMemoryEnrollment';
 
 const isError = (status: Status) =>
   status === 'unavailable' ||
@@ -15,54 +17,25 @@ const isError = (status: Status) =>
   status === 'disableError' ||
   status === 'unverifiedDisable';
 
-const scopeConfig: Record<
-  DeviceMemoryEnrollmentScope,
-  {
-    readonly settingsKey:
-      | 'settings.automaticMemory'
-      | 'settings.routineMemory'
-      | 'settings.authoredNoteMemory'
-      | 'settings.visitQuestionsLinkMemory';
-    readonly testId: string;
-  }
-> = {
-  'reply-preferences': {
+const scopeConfig = {
+  conversation: {
     settingsKey: 'settings.automaticMemory',
     testId: 'settings-automatic-memory',
-  },
-  'authored-routine': {
-    settingsKey: 'settings.routineMemory',
-    testId: 'settings-routine-memory',
-  },
-  'authored-note': {
-    settingsKey: 'settings.authoredNoteMemory',
-    testId: 'settings-authored-note-memory',
   },
   'visit-questions-link': {
     settingsKey: 'settings.visitQuestionsLinkMemory',
     testId: 'settings-visit-questions-link-memory',
   },
-};
+} as const;
 
 /** This local choice neither grants nor revokes any AI external-transfer scope. */
 export function SettingsAutomaticMemorySection({
   ownership,
-  routine = false,
-  general = false,
-  scope: explicitScope,
+  scope: memoryScope = 'conversation',
 }: {
   readonly ownership?: NavigationRouteOwnership;
-  readonly routine?: boolean;
-  readonly general?: boolean;
-  readonly scope?: DeviceMemoryEnrollmentScope;
+  readonly scope?: MemorySettingsScope;
 }) {
-  const memoryScope: DeviceMemoryEnrollmentScope =
-    explicitScope ??
-    (general
-      ? 'authored-note'
-      : routine
-        ? 'authored-routine'
-        : 'reply-preferences');
   const { settingsKey, testId } = scopeConfig[memoryScope];
   const {
     routeOwner,
@@ -155,7 +128,9 @@ export function SettingsAutomaticMemorySection({
       description={[
         t(`${settingsKey}.description`),
         t(`${settingsKey}.retention`),
-        t(`${settingsKey}.backup`),
+        ...(memoryScope === 'visit-questions-link'
+          ? [t('settings.visitQuestionsLinkMemory.backup')]
+          : []),
       ]}
       testID={testId}
       value={ownership ? confirmed : undefined}

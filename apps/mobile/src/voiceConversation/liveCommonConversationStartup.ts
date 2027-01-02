@@ -142,8 +142,6 @@ export function liveCommonConversationStartup() {
 /** Associate prepared V3 authority with the same ID the production audio
  * session is about to open; late credentials can never revive a stopped call. */
 export function bindLiveCommonConversationStartup(input: {
-  readonly confirm?: typeof import('../ragConversation/confirmHistorySave').confirmHistorySave;
-  readonly reportUnsaved?: () => void;
   readonly injected?: LiveCommonConversationPort;
   readonly conversation?: import('./liveGeneratedTargets').LiveConversation;
   readonly readState: () => VoiceState | undefined;
@@ -172,9 +170,7 @@ export function bindLiveCommonConversationStartup(input: {
       const id = input.readState()?.identity?.turnId;
       return Boolean(id && toolOwnerCurrent(id));
     },
-    input.confirm,
     input.conversation,
-    input.reportUnsaved,
   );
   return {
     mute: run.mute,

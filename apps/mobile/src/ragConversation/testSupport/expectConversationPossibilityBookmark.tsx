@@ -66,11 +66,16 @@ async function pressSave(
       screen.getByTestId('rag-conversation-send'),
       'composerPress',
     );
-    await waitFor(() =>
-      expect(notice).toHaveBeenCalledWith(
-        t('savedMemory.generatedReportSaved'),
-      ),
+    await waitFor(async () =>
+      expect(
+        await store.listBookmarkedConversationPossibilities(),
+      ).toHaveLength(1),
     );
+    await waitFor(() =>
+      expect(screen.getByTestId('rag-conversation-input').props.value).toBe(''),
+    );
+    // The person asked for it, so nothing asks or tells it in a dialog.
+    expect(notice).not.toHaveBeenCalled();
   } finally {
     notice.mockRestore();
   }

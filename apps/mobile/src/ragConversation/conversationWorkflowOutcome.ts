@@ -92,15 +92,7 @@ export async function conversationWorkflowOutcome(
             : {
                 status: 'answer',
                 answer: result.value.answer,
-                ...(result.value.proactiveMemory === true
-                  ? { proactiveMemory: true as const }
-                  : {}),
-                ...(result.value.replyPreferenceSpan
-                  ? { replyPreferenceSpan: result.value.replyPreferenceSpan }
-                  : {}),
-                ...(result.value.authoredRoutineSpan
-                  ? { authoredRoutineSpan: result.value.authoredRoutineSpan }
-                  : {}),
+                ...(result.value.changes && { changes: result.value.changes }),
                 citations: [],
                 ...(result.value.a2uiPresentation && !signal?.aborted
                   ? {
@@ -190,17 +182,7 @@ export async function conversationWorkflowOutcome(
       ...(result.value.localClaimPassages
         ? { localClaimPassages: result.value.localClaimPassages }
         : {}),
-      // A separately verified current authorship span is not an evidence or
-      // answer excerpt. Forward it only after the grounded answer gates pass.
-      ...(result.value.replyPreferenceSpan
-        ? { replyPreferenceSpan: result.value.replyPreferenceSpan }
-        : {}),
-      ...(result.value.authoredRoutineSpan
-        ? { authoredRoutineSpan: result.value.authoredRoutineSpan }
-        : {}),
-      ...(result.value.proactiveMemory === true
-        ? { proactiveMemory: true as const }
-        : {}),
+      ...(result.value.changes && { changes: result.value.changes }),
     };
     const reportEligible =
       possibilityAttempt &&

@@ -146,7 +146,7 @@ test('shows validation guidance without creating an empty answer when no text st
 });
 
 test.each(['provider_refused', 'cancelled'] as const)(
-  'keeps %s guidance but only cancellation retains unfinished text',
+  'says why a request ended with %s and keeps unfinished text only after a cancellation',
   async kind => {
     const store = createConversationSessions();
     const id = store.getSnapshot().activeId;
@@ -158,12 +158,17 @@ test.each(['provider_refused', 'cancelled'] as const)(
     const failed = store
       .getSnapshot()
       .sessions.find(session => session.id === id)!;
-    expect(failed.error).toBe(getRagConversationFailureCopy(kind));
-    if (kind === 'cancelled')
+    const interrupted = kind === 'cancelled';
+    // Nobody pressed Stop: the answer row says it, and the question stays there.
+    expect(failed.error).toBe(
+      interrupted ? '' : getRagConversationFailureCopy(kind),
+    );
+    expect(failed.draft).toBe(interrupted ? '' : '질문');
+    if (interrupted)
       expect(failed.messages.at(-1)).toMatchObject({
         content: '부분 답변',
         incomplete: true,
-        activity: getRagConversationFailureCopy(kind),
+        activity: getRagConversationCopy().progressInterrupted,
       });
     else
       expect(

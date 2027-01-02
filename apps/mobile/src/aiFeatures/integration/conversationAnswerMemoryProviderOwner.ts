@@ -5,8 +5,8 @@ type Owner = NonNullable<RagConversationObserver['templateProposalOwner']>;
 
 /** The app's proof that the selected account, model, foreground, protected
  * store and retained request are still current. Any selected model that can
- * call tools may propose a save, wherever it runs; the exact-text,
- * confirmation and storage checks decide. */
+ * call tools may propose a save, wherever it runs; the exact-text
+ * and storage checks decide. */
 export function conversationSaveOwner(
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   observer?: RagConversationObserver,
@@ -30,10 +30,9 @@ export function conversationSaveOwner(
   return proof;
 }
 
-/** Owners with a question on screen or a held approved save. Leaving or
- * locking the app changes nothing about them; only a real owner/model change
- * retires them, and `recheck` proves the owner again after return. */
-const asking = new WeakSet<Owner>();
+/** Owners with a held save. Leaving or locking the app changes nothing about
+ * them; only a real owner/model change retires them, and `recheck` proves the
+ * owner again after return. */
 const holding = new WeakSet<Owner>();
 
 /** Once a save starts, a device/owner transition cannot revive it. */
@@ -58,7 +57,7 @@ export function observeAnswerMemoryProviderOwner(
       dispose();
       return;
     }
-    if (!asking.has(owner) && !holding.has(owner)) dispose();
+    if (!holding.has(owner)) dispose();
   });
   if (current && !signal.aborted)
     signal.addEventListener('abort', dispose, { once: true });
@@ -84,14 +83,6 @@ export function observeAnswerMemoryProviderOwner(
       return false;
     }
   }
-  async function ask(question: () => Promise<boolean>) {
-    asking.add(owner);
-    try {
-      return await question();
-    } finally {
-      asking.delete(owner);
-    }
-  }
   function setHolding(active: boolean) {
     if (active) holding.add(owner);
     else holding.delete(owner);
@@ -111,7 +102,6 @@ export function observeAnswerMemoryProviderOwner(
     ownerOnly,
     recheck,
     recheckOwner,
-    ask,
     setHolding,
     watchOwnerLost,
     execution: owner.execution,

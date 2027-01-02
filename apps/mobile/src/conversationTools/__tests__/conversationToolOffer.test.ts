@@ -31,8 +31,7 @@ const reads =
 // A shortcut names no recording, and a picked one is read by its own route.
 const unnamed = reads.replace(' recordingTranscript', '');
 const saves =
-  'ordinaryMemory statedMemory priorStatement currentStatement answer dailyReport possibilities healthSummary visitQuestions';
-const composer = `${reads} ordinaryMemory statedMemory currentStatement`;
+  'changes answer dailyReport possibilities healthSummary visitQuestions';
 
 // What each prepared synthetic request has something to act on, as copy keys
 // in declaration order. Every other tool stays listed and answers with its
@@ -40,24 +39,22 @@ const composer = `${reads} ordinaryMemory statedMemory currentStatement`;
 // before any request.
 // prettier-ignore
 const mainOffers: Record<string, string> = {
-  'composer plain': composer,
-  'composer with search consent': `${reads} web literature ordinaryMemory statedMemory currentStatement`,
-  'composer literature only': `${unnamed} literature ordinaryMemory statedMemory currentStatement`,
-  // An earlier statement no longer hides the history save on one model only.
-  'composer prior statement': `${reads} ordinaryMemory statedMemory priorStatement currentStatement`,
-  'composer answer to save': `${composer} answer`,
-  'composer daily report on screen': `${composer} dailyReport`,
-  'composer health summary on screen': `${composer} healthSummary`,
-  'composer possibility report on screen': `${composer} possibilities`,
-  'composer visit questions on screen': `${composer} visitQuestions`,
+  'composer plain': reads,
+  'composer with search consent': `${reads} web literature`,
+  'composer literature only': `${unnamed} literature`,
+  'composer answer to save': `${reads} answer`,
+  'composer daily report on screen': `${reads} dailyReport`,
+  'composer health summary on screen': `${reads} healthSummary`,
+  'composer possibility report on screen': `${reads} possibilities`,
+  'composer visit questions on screen': `${reads} visitQuestions`,
   // Its save owner is another model than the selected one.
-  'composer remote model': `${reads} statedMemory`,
+  'composer remote model': reads,
   'composer photo': reads,
-  'composer selected recording': `${unnamed} statedMemory`,
-  'composer current statement cue': `${reads} currentStatement`,
-  'shortcut plain': `${unnamed} statedMemory`,
+  'composer selected recording': unnamed,
+  'composer current statement cue': `${reads} healthSummary`,
+  'shortcut plain': unnamed,
   // A spoken request is offered the saves a typed one is.
-  'app-finalized voice utterance': `${unnamed} ordinaryMemory statedMemory priorStatement currentStatement answer dailyReport`,
+  'app-finalized voice utterance': `${unnamed} answer dailyReport`,
   'voice v3 call': `${reads} ${saves}`,
   'voice v4 call': `${reads} ${saves}`,
   'voice v5 call without search consent': `${reads} ${saves}`,
@@ -90,15 +87,15 @@ test('every declared tool states its preconditions as request facts', () => {
     expect(new Set(tool.requires).size).toBe(tool.requires.length);
     for (const fact of tool.requires) expect(facts).toContain(fact);
   }
-  // Only two reasons exist (#3937 principle 2).
+  // Only the model and the consent for a search leave a tool out.
   expect(new Set(Object.values(conversationToolPreconditions))).toEqual(
-    new Set(['model-cannot-call-tool', 'consent-absent']),
+    new Set(['model-cannot-call-tool', 'consent-absent', 'answer-carries-it']),
   );
 });
 
 const everything: ConversationToolRequest = {
   feature: 'conversation',
-  model: { toolCalling: true },
+  model: { toolCalling: true, speechOnly: true },
   searchConsent: declared.map(([, tool]) => tool.id),
 };
 
@@ -150,6 +147,22 @@ test('the feature never changes the result; only request facts do', () => {
   expect(
     web.excluded.find(item => item.id === 'europe-pmc-publication-search'),
   ).toMatchObject({ precondition: 'search-consent', reason: 'consent-absent' });
+});
+
+test('only a model that writes no answer is offered the change tool', () => {
+  const { changes } = conversationToolDeclarations;
+  const written = offerConversationTools({
+    ...everything,
+    model: { toolCalling: true },
+  });
+  expect(written.excluded).toEqual([
+    {
+      id: changes.id,
+      precondition: 'speech-only-model',
+      reason: 'answer-carries-it',
+    },
+  ]);
+  expect(offerConversationTools(everything).offers(changes.id)).toBe(true);
 });
 
 test('describes a request only from its model and search consent', () => {

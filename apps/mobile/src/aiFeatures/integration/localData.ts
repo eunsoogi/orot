@@ -9,9 +9,9 @@ import { providerVisiblePersistedMemory } from '../../memory/providerVisibleMemo
 import { createConversationLocalAccess } from './conversationLocalAccess';
 import { registerConversationReadOperation } from './conversationReadOperation';
 import {
-  createConversationHistoryWrites,
-  type ConversationHistoryWrites,
-} from './conversationHistoryWrites';
+  createConversationChangeWrites,
+  type ConversationChangeWrites,
+} from './conversationChangeWrites';
 import { createLocalE5RagService } from '../../rag/localE5RagService';
 import type { LocalE5RagService } from '../../rag/localE5RagService';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
@@ -37,7 +37,7 @@ export interface AiFeatureLocalData
   extends
     LocalEvidenceData,
     OverviewMetricLocalData,
-    Partial<ConversationHistoryWrites> {
+    Partial<ConversationChangeWrites> {
   readonly restoreOverviewStepSource?: import('./overviewStepEvidence').RestoreOverviewStepSource;
   readonly readOverviewStepSource?: ReturnType<
     typeof createProtectedOverviewStepSource
@@ -134,7 +134,7 @@ async function openDefault(): Promise<AiFeatureLocalData> {
     ),
     repository,
     isCurrentDatabase: current,
-    ...createConversationHistoryWrites(database),
+    ...createConversationChangeWrites(database),
     rag,
     memoryStorage,
     ...createLocalEvidenceData(database),

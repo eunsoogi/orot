@@ -1,6 +1,6 @@
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import '../../../test-support/mocks/conversationExecution';
-import { waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 import { Alert, AppState } from 'react-native';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
@@ -36,15 +36,21 @@ jest.mock('../openSavedGeneratedReportReferences');
 const fixture = healthSummarySectionCases[0];
 const bounded = { timeout: 5000 };
 
-afterEach(() => {
-  jest.restoreAllMocks();
-});
+afterEach(() => jest.restoreAllMocks());
+
+/** The two requests of one save, before anything is written. */
+const modelSteps = {
+  'the model reads the request': 'classify-memory-request',
+  'the model picks a part': 'remember-health-summary-section',
+} as const;
+type ModelStep = keyof typeof modelSteps;
 
 async function runSectionSaveMoment(
   where: 'on-device' | 'cloud',
-  moment: SaveMoment,
-  change: 'leave' | 'lock' | 'stop' | 'expire',
+  moment: SaveMoment | ModelStep,
+  change: 'leave' | 'lock' | 'stop' | 'expire' | 'another conversation',
 ) {
+  const step = moment in modelSteps && modelSteps[moment as ModelStep];
   const os = departingApp(phase => {
     AppState.currentState = phase;
   });
@@ -62,8 +68,8 @@ async function runSectionSaveMoment(
   os.execution.begin = async id => (refuseTime ? false : begin(id));
   interruptSavedWrite(f.db, {
     statement: /INSERT INTO saved_health_summary_sections/,
-    moment,
-    armed: () => true,
+    moment: step ? 'in-write' : (moment as SaveMoment),
+    armed: () => !step,
     interrupt() {
       hit += 1;
       if (change === 'stop') return stop();
@@ -81,20 +87,34 @@ async function runSectionSaveMoment(
     },
   });
   let returned = false;
-
+  let goBack: (() => void) | undefined;
   let view:
     Awaited<ReturnType<typeof mountHealthSummaryConversation>> | undefined;
+  const answer = healthSummarySectionModel(
+    fixture,
+    () => {},
+    Promise.resolve(),
+  );
   try {
     const { model, selectedAi, consent } = healthSummarySectionSelectedModel(
       {
         ...apple,
         provider: {
           ...apple.provider,
-          generate: healthSummarySectionModel(
-            fixture,
-            () => {},
-            Promise.resolve(),
-          ),
+          async generate(request) {
+            if (step && !hit && request.tools?.[0]?.name === step) {
+              hit += 1;
+              if (change === 'leave') {
+                goBack = os.comeBack;
+                os.leave();
+              } else {
+                const asked = view!.store.getSnapshot().activeId;
+                goBack = () => view!.store.select(asked);
+                view!.store.create();
+              }
+            }
+            return answer(request);
+          },
           capabilities: { ...apple.provider.capabilities, toolCalling: true },
         },
       },
@@ -112,20 +132,20 @@ async function runSectionSaveMoment(
       ...localData([]).data,
       openConversationArtifactStorage: async () => storage,
     });
-    const sendRagMessage = jest.fn();
-    const loadSavedVisitQuestions = jest.fn();
     const integration = createConversationSummaryIntegration({
       selectedAi,
       consent,
       loadData,
-      sendRagMessage,
-      loadSavedVisitQuestions,
+      sendRagMessage: jest.fn(),
+      loadSavedVisitQuestions: jest.fn(),
       dependencies: {},
       registry: new LocalEvidenceReferenceRegistry(),
     });
     const send = jest.fn(integration.sendRagMessage);
-    const sessionOptions = integration.conversationSessionOptions();
-    view = await mountHealthSummaryConversation(sessionOptions, send);
+    view = await mountHealthSummaryConversation(
+      integration.conversationSessionOptions(),
+      send,
+    );
     const currentSession = () =>
       view!.store
         .getSnapshot()
@@ -134,6 +154,12 @@ async function runSectionSaveMoment(
     const beforeMessages = currentSession().messages.map(m => m.content);
     await submitHealthSummaryMemoryMessage(fixture.question);
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1), bounded);
+    if (step) {
+      await waitFor(() => expect(goBack).toBeDefined(), bounded);
+      await settle();
+      await act(async () => goBack!());
+      returned = true;
+    }
     const outcome = await send.mock.results[0]!.value;
     await settle();
     const afterFirst = (await storage.listSavedGeneratedReportReferences())
@@ -170,7 +196,7 @@ async function runSectionSaveMoment(
 }
 
 const cases = (
-  moments: readonly SaveMoment[],
+  moments: readonly (SaveMoment | ModelStep)[],
   changes: readonly Parameters<typeof runSectionSaveMoment>[2][],
 ) =>
   moments.flatMap(moment =>
@@ -185,6 +211,10 @@ describe('approved health summary section save across departure, lock, stop and 
   it.each([
     ...cases(['in-write', 'after-commit'], ['leave', 'lock']),
     ...cases(['after-commit'], ['stop', 'expire']),
+    ...cases(Object.keys(modelSteps) as ModelStep[], [
+      'leave',
+      'another conversation',
+    ]),
   ])(
     'stores once and reports saved on %s %s (%s)',
     async (moment, change, where) => {

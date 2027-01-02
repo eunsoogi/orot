@@ -1,3 +1,4 @@
+import { cleanUpConversationMealPhotos } from './conversationMealPhotoCleanup';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
@@ -104,5 +105,6 @@ export function createDeleteConversationSession(
       });
     });
     notifyConversationVisibilityChanged(id);
+    await cleanUpConversationMealPhotos(database);
   };
 }

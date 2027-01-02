@@ -15,6 +15,21 @@ export type ArchivedConversationAnswerTarget = Readonly<{
   matches: (protectedAnswer: string) => boolean;
 }>;
 
+/** Skip trailing failed answer-memory attempts (with or without their user
+ * row) so retry still resolves the original completed answer before them. */
+export function withoutTrailingUnsavedAnswerAttempts(
+  messages: readonly DisplayMessage[],
+): readonly DisplayMessage[] {
+  let end = messages.length;
+  while (end > 0) {
+    const last = messages[end - 1];
+    if (last?.role !== 'assistant' || !last.unsavedAnswerMemory) break;
+    end -= 1;
+    if (end > 0 && messages[end - 1]?.role === 'user') end -= 1;
+  }
+  return end === messages.length ? messages : messages.slice(0, end);
+}
+
 function ownsOrdinaryPreviousAnswer(
   tail: DisplayMessage | undefined,
   retainedId: string | undefined,
@@ -28,6 +43,7 @@ function ownsOrdinaryPreviousAnswer(
     tail.completion !== 'partial' &&
     !tail.localClarification &&
     !tail.historyUnavailable &&
+    !tail.unsavedAnswerMemory &&
     !tail.dailyReport &&
     !tail.healthSummary &&
     !tail.healthPattern &&
@@ -64,7 +80,7 @@ export function archivedConversationAnswerTarget(input: {
   // and lend the older answer's valid storage identity to this user request.
   if (session.savedHistoryDisplay === undefined)
     return ownsOrdinaryPreviousAnswer(
-      previous.at(-1),
+      withoutTrailingUnsavedAnswerAttempts(previous).at(-1),
       input.priorRetainedAnswerId,
     )
       ? undefined
@@ -72,7 +88,9 @@ export function archivedConversationAnswerTarget(input: {
   const visible = visibleSavedHistoryDisplay(session);
   const lease = input.lease();
   if (!visible || !lease || !input.current()) return null;
-  const tail = savedHistoryTranscript(visible, previous).at(-1);
+  const tail = withoutTrailingUnsavedAnswerAttempts(
+    savedHistoryTranscript(visible, previous),
+  ).at(-1);
   if (tail && !tail.savedHistoryDisplayOnly && !tail.continuedInPlace)
     return ownsOrdinaryPreviousAnswer(tail, input.priorRetainedAnswerId)
       ? undefined
@@ -91,6 +109,7 @@ export function archivedConversationAnswerTarget(input: {
       !row.question ||
       !row.answer.trim() ||
       row.partial ||
+      row.unsavedAnswerMemory ||
       row.directPhoto ||
       row.savedPossibilityNarrative ||
       row.interruptionReason ||
@@ -113,8 +132,9 @@ export function archivedConversationAnswerTarget(input: {
       message => message.id !== input.currentUserId,
     );
     return (
-      savedHistoryTranscript(shown, beforeRequest).at(-1)?.id ===
-      displayed.answerId
+      withoutTrailingUnsavedAnswerAttempts(
+        savedHistoryTranscript(shown, beforeRequest),
+      ).at(-1)?.id === displayed.answerId
     );
   };
   return {

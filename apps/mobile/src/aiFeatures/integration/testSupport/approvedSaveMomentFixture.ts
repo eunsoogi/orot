@@ -2,6 +2,7 @@ import type { GeneratedSaveToolId } from '../../../conversationTools/generatedSa
 import { retainedHistoryTurns } from '../../../ragConversation/conversationHistoryPayload';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { captureGeneratedBookmarks } from '../../../ragConversation/semanticReportBookmarkSender';
+import { proposalOwnerScope } from '../../../ragConversation/conversationTemplateOwner';
 import type { departingApp } from '../../../ragConversation/testSupport/departingApp';
 import { requestInDepartingApp } from '../../../ragConversation/testSupport/requestInDepartingApp';
 import {
@@ -17,13 +18,14 @@ import { generatedSaveTurn } from './generatedSaveTurn';
 export type { SaveMoment };
 export type SaveInterruption = 'leave' | 'lock' | 'stop' | 'expire';
 
-/** Runs one or more approved generated-save turns while injecting a departure,
+/** Runs one or more generated-save turns while injecting a departure,
  * lock, stop, or expiry at the exact write or post-commit moment. */
 export async function runApprovedGeneratedSaveMoment(input: {
   readonly tool: GeneratedSaveToolId;
   readonly providerId: string;
   readonly app: ReturnType<typeof departingApp>;
-  readonly moment: SaveMoment;
+  /** `asked`: the model was asked and nothing is written yet. */
+  readonly moment: SaveMoment | 'asked';
   readonly interruption: SaveInterruption;
   readonly repeat?: boolean;
   readonly onHeld?: (c: {
@@ -31,6 +33,7 @@ export async function runApprovedGeneratedSaveMoment(input: {
     changeModel: () => void;
     /** The conversation no longer shows the original. */
     changeShown: () => void;
+    attachPhoto: () => void;
   }) => void;
 }) {
   const { tool, providerId, app, moment, interruption } = input;
@@ -73,12 +76,13 @@ export async function runApprovedGeneratedSaveMoment(input: {
         retireOwner: () => drop('ownerAlive'),
         changeModel: () => drop('modelAlive'),
         changeShown: () => view.show([]),
+        attachPhoto: view.attachPhoto,
       });
   };
   interruptSavedWrite(original.connection, {
     statement: /INSERT(?:\s+OR\s+\w+)?\s+INTO\s+saved_/i,
-    moment,
-    armed: () => st.modelCalled,
+    moment: moment === 'asked' ? 'in-write' : moment,
+    armed: () => st.modelCalled && moment !== 'asked',
     interrupt: trigger,
     onCommit() {
       if (st.modelCalled && away) st.writesWhileAway += 1;
@@ -92,6 +96,7 @@ export async function runApprovedGeneratedSaveMoment(input: {
       onAsk() {
         st.modelCalled = true;
         if (away) st.modelCallsWhileAway += 1;
+        if (moment === 'asked' && !st.triggered) trigger();
       },
     });
 
@@ -111,7 +116,12 @@ export async function runApprovedGeneratedSaveMoment(input: {
       const forwardAbort = () => localAbort.abort();
       held.signal.addEventListener('abort', forwardAbort, { once: true });
       const sameOwner = () => st.ownerAlive && st.modelAlive;
-      const active = () => app.execution.currentPhase?.() === 'active';
+      const owner = proposalOwnerScope({
+        execution: app.execution,
+        signal: localAbort.signal,
+        ownerAlive: sameOwner,
+        proof: { recheckOwner: async () => sameOwner() },
+      });
       const base: RagConversationObserver = {
         inputOrigin: 'composer',
         suppressContextualOpening: true,
@@ -121,30 +131,16 @@ export async function runApprovedGeneratedSaveMoment(input: {
         expectedConversationModel: { ...model, isCurrent: () => st.modelAlive },
         templateProposalOwner: {
           ...model,
-          current: () => active() && !localAbort.signal.aborted && sameOwner(),
-          sameOwner: () => !localAbort.signal.aborted && sameOwner(),
-          ownerOnly: sameOwner,
-          execution: app.execution,
-          recheck: async () =>
-            active() &&
-            (await app.execution.protectedDataAvailable()) === true &&
-            sameOwner(),
+          ...owner,
           watch: l => {
             watchers.add(l);
-            const off = app.execution.subscribe(e => {
-              if (
-                e.kind === 'phase' ||
-                (e.kind === 'protectedData' && !e.available)
-              )
-                l('app-left');
-            });
+            const off = owner.watch(l);
             return () => {
               watchers.delete(l);
               off();
             };
           },
         },
-        confirmHistorySave: async () => true,
         ...held.observer,
       };
       const capture = captureGeneratedBookmarks(view.store, 1, undefined);
@@ -164,8 +160,11 @@ export async function runApprovedGeneratedSaveMoment(input: {
       }
     };
 
+    const first = await runOnce(0);
+    const savedBeforeRepeat = await original.saved();
     return {
-      first: await runOnce(0),
+      first,
+      savedBeforeRepeat,
       second: input.repeat ? await runOnce(1) : undefined,
       triggered: st.triggered,
       writesWhileAway: st.writesWhileAway,

@@ -6,6 +6,8 @@ import {
   createDatabaseAdmission,
   sharedAsyncSqlMethods,
   synchronousSqlHooks,
+  synchronousTrackedSqlMethods,
+  transactionAdmission,
 } from './databaseAdmission';
 import { commitAfterScreenReads } from './screenReadCommitGate';
 import {
@@ -14,8 +16,10 @@ import {
 } from './guardedRecordTransaction';
 import {
   dispatchGuardedMutation,
+  protectedSqlRead as isReadStatement,
   type GuardedMutationBoundary,
 } from './guardedMutationBoundary';
+export { protectedSqlRead } from './guardedMutationBoundary';
 import { registerStepAnchorConnection } from './workoutStepAnchorSql';
 import {
   registerExclusiveDatabaseSection,
@@ -27,8 +31,6 @@ import {
   traceDisplayAdmission,
   type DatabaseTraceSpan,
 } from './databaseContentionTrace';
-import { protectedSqlRead as isReadStatement } from './guardedMutationBoundary';
-export { protectedSqlRead } from './guardedMutationBoundary';
 import type { SqlDatabase } from '@orot/storage';
 import {
   afterPhysicalReadersClose,
@@ -103,11 +105,8 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
       epoch.mutation++;
       if (!searchIndexOnly) epoch.recordMutation++;
     };
-    // Direct execute shares the native connection with tx.execute. Either can
-    // make an admitted callback dirty, and op-sqlite commits after it returns.
     if (metadataOnly) epoch.pendingWorkoutMetadata++;
     else {
-      // Each live display admission is retired by this mutation tick.
       for (let i = 0; i < epoch.active; i++) traceDisplayAdmission('retired');
       for (const transaction of openTransactions) {
         if (owner !== transaction) transaction.foreign = true;
@@ -170,9 +169,16 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     deleteTrace,
   });
   const ordinaryTransaction: SqlDatabase['transaction'] = operation => {
-    // Queued until the callback is admitted; settled after native settlement.
     const span = beginDatabaseTrace('transaction');
-    const run = () => transaction(operation, span);
+    const gate = transactionAdmission(operation);
+    const run = async () => {
+      const ok =
+        !gate ||
+        (gate.stillCurrent?.() !== false &&
+          (await gate.admission()) &&
+          gate.stillCurrent?.() !== false);
+      if (ok) await transaction(operation, span);
+    };
     const scheduled = nativeSettlement
       ? admission.exclusive(run)
       : admission.shared(run);
@@ -204,19 +210,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
       if (typeof key === 'string' && synchronousSqlHooks.has(key))
         return (...args: unknown[]) =>
           admission.synchronous(() => value.apply(target, args));
-      if (
-        key === 'executeSync' ||
-        key === 'executeRawSync' ||
-        key === 'reactiveExecute' ||
-        key === 'setReservedBytes' ||
-        key === 'interrupt' ||
-        key === 'attach' ||
-        key === 'detach' ||
-        key === 'loadExtension' ||
-        key === 'sync' ||
-        key === 'close' ||
-        key === 'delete'
-      )
+      if (typeof key === 'string' && synchronousTrackedSqlMethods.has(key))
         return (...args: unknown[]) =>
           admission.synchronous(() => track(() => value.apply(target, args)));
       return (...args: unknown[]) =>
@@ -224,7 +218,6 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     },
   });
   attachProtectedReadEpoch(proxy, epoch);
-  // Reuse the original statement guard within an already admitted section.
   const executeScoped: SqlDatabase['execute'] = (sql, binds) =>
     query(sql, () => native.execute(sql, binds));
   registerExclusiveDatabaseSection(proxy, work =>

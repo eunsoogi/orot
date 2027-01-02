@@ -1,5 +1,8 @@
 import type { OverviewPossibilityReceipt } from '../conversationTools/overviewPossibilityToolSource';
-import { bindLocalEncounterProtection } from '../encounterReview/localEncounterProtection';
+import {
+  bindLocalEncounterProtection,
+  bindSentRequestProtection,
+} from '../encounterReview/localEncounterProtection';
 import { conversationExecutionNative } from './conversationExecutionNative';
 import type { DisplayMessage } from './conversationDisplayMessage';
 
@@ -62,10 +65,11 @@ export function createComposerOverviewPossibilityReceipt(input: {
       if (!current()) return;
       const native = bindLocalEncounterProtection(
         conversationExecutionNative(),
+        bindSentRequestProtection,
       );
       if (!native) return;
       return {
-        current: () => native.currentPhase?.() === 'active',
+        current,
         confirm: native.protectedDataAvailable,
       };
     },

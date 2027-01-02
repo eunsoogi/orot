@@ -2,18 +2,14 @@ import {
   conversationNativeToolDefinition,
   createLiveToolManifest,
 } from '@orot/agent-runtime';
-import { conversationMutationExecution } from '../../aiFeatures/integration/conversationMutationExecution';
-import { executionOptions } from '../../aiFeatures/integration/featureServiceExecution';
+import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
+import { changeDeclaration } from '../../conversationTools/changeDeclaration';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { conversationToolLabelKeys } from '../../ragConversation/conversationToolLabels';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
-import { fixture } from '../../aiFeatures/integration/testSupport/ownedLiveRuntimeToolParityFixture';
-import {
-  liveResponsesProviderId,
-  liveResponsesRecipient,
-} from '../../voiceSettings/liveResponsesSettingsIdentity';
 import { canonicalLiveCommonRegistration } from '../ownedLiveConversationDeclarations';
 import {
   conversationActionCatalog,
@@ -41,22 +37,29 @@ const policyIds = (kind: 'read' | 'action') =>
 /** The widest text catalog the fixtures can build: every discovery, the
  * saved recording read and both external reads. */
 function widestTextTools() {
-  const base = fixture(true);
+  const noIO = jest.fn(async (): Promise<never> => {
+    throw new Error('Listing the tools must not read or use a provider');
+  });
   const data = {
-    ...base.data,
-    conversationArtifactDiscovery: base.noIO,
-    researchArtifactDiscovery: base.noIO,
-  } as typeof base.data;
+    ...localData([]).data,
+    readHealthContext: noIO,
+    summaryArtifactDiscovery: noIO,
+    findSavedRecordings: noIO,
+    conversationArtifactDiscovery: noIO,
+    researchArtifactDiscovery: noIO,
+  } as unknown as ReturnType<typeof localData>['data'];
+  const registry = new LocalEvidenceReferenceRegistry();
+  const researchInputs = createResearchInputTracker(
+    registry,
+    data,
+    'synthetic',
+  );
   const local = createConversationToolBundle({
     data,
     selected: publicEvidenceFixture().selected,
-    registry: base.registry,
-    observer: base.observer,
-    researchInputs: createResearchInputTracker(
-      base.registry,
-      data,
-      'synthetic',
-    ),
+    registry,
+    observer: { inputOrigin: 'composer', memoryCommand: true },
+    researchInputs,
     publicSearchSucceeded: false,
   }).tools;
   // External tools appear only on an ordinary (not protected-local) input.
@@ -65,14 +68,10 @@ function widestTextTools() {
     selected,
     consent,
     observer: { inputOrigin: 'composer' },
-    queryConsent: { authorize: base.noIO },
-    externalEvidence: { search: base.noIO },
-    loadLocalData: base.noIO,
-    researchInputs: createResearchInputTracker(
-      base.registry,
-      data,
-      'synthetic',
-    ),
+    queryConsent: { authorize: noIO },
+    externalEvidence: { search: noIO },
+    loadLocalData: noIO,
+    researchInputs,
   }).tools;
   return [...local, ...external];
 }
@@ -114,20 +113,24 @@ test('derives the Live policy from the declarations in declaration order', () =>
 });
 
 test('every labelled Conversation tool has a policy entry', () => {
-  // Visit-question tools belong to the visit preparation surface.
+  // Visit-question tools belong to the visit preparation surface. The history
+  // save is only a label for conversations stored by an earlier version.
   const labelled = Object.keys(conversationToolLabelKeys).filter(
-    label => !label.startsWith('visit-question-'),
+    label =>
+      !label.startsWith('visit-question-') &&
+      label !== 'save-past-health-history',
   );
   for (const id of labelled)
     expect(liveConversationToolPolicy).toHaveProperty([id]);
-  expect(policyIds('action')).toContain(conversationToolIds.statedMemory);
+  expect(policyIds('action')).toContain(conversationToolIds.changes);
   expect(policyIds('action')).toContain(conversationToolIds.answer);
 });
 
 test('names every text Conversation action with a Live state', () => {
   // Both ways: a builder action missing from the policy, or a policy action
   // no builder offers, fails.
-  const actionIds = conversationActionCatalog();
+  // The tool of a speaking model has no text action: the answer carries it.
+  const actionIds = [...conversationActionCatalog(), changeDeclaration.name];
   expect(new Set(actionIds).size).toBe(actionIds.length);
   expect(actionIds.sort()).toEqual(policyIds('action'));
 });
@@ -144,6 +147,7 @@ test.each(['common-tools-v3', 'common-tools-v4'])(
     const definitions = [
       ...text.map(conversationNativeToolDefinition),
       ...conversationActionDefinitions(),
+      changeDeclaration,
     ];
     const expected = createLiveToolManifest(
       registeredLiveConversationTools.map(id =>
@@ -177,74 +181,3 @@ test.each([
     );
   },
 );
-
-test('remote Live mutation builder offers only the save the utterance qualifies for', () => {
-  const { selected, consent } = publicEvidenceFixture();
-  const base = fixture(false);
-  const liveSelected = {
-    ...selected,
-    recipient: liveResponsesRecipient,
-    provider: {
-      ...selected.provider,
-      id: liveResponsesProviderId,
-      capabilities: { ...selected.provider.capabilities, toolCalling: true },
-    },
-  };
-  const baseExecution = executionOptions({
-    registry: base.registry,
-    selected: liveSelected,
-    consent,
-    tools: [],
-    operationRunId: 'live-run',
-    consentPurpose: 'record_conversation',
-  });
-  const session = { id: 'session', version: 0 };
-  const mutation = conversationMutationExecution({
-    baseExecution,
-    photo: undefined,
-    photoEvidence: undefined,
-    selected: liveSelected,
-    data: {
-      ...base.data,
-      saveConversationHistory: base.noIO,
-      recoverConversationHistoryResult: base.noIO,
-      openConversationArtifactStorage: base.noIO,
-    } as typeof base.data,
-    registry: base.registry,
-    question: '몇 년 전 수술을 받았던 것 같아요.',
-    history: {
-      messages: [],
-      reports: [],
-      references: [],
-      sources: [],
-      priorTurns: [],
-      omitted: false,
-      excludedQuestions: [],
-    },
-    observer: {
-      retentionSession: session,
-      retentionRequestId: 'request',
-      confirmHistorySave: base.noIO,
-      expectedVoiceSelection: {
-        providerId: liveResponsesProviderId,
-        modelId: liveSelected.modelId,
-      },
-      reportBookmark: {
-        lease: session,
-        kind: 'daily-report',
-        current: () => true,
-      } as never,
-      possibilityBookmark: { lease: session, current: () => true } as never,
-    },
-  });
-  try {
-    const actions =
-      'actions' in mutation.execution ? mutation.execution.actions : [];
-    // Composer- and provider-only writes stay off the remote Live builder.
-    expect(actions.map(action => action.id)).toEqual([
-      conversationToolIds.statedMemory,
-    ]);
-  } finally {
-    mutation.disposeAnswerMemory();
-  }
-});

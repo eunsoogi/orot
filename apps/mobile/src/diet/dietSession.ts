@@ -4,6 +4,7 @@ import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
 import type { AlbumRetrySelection } from './albumRetrySelection';
 import type { MealPhotoImportFailure } from './mealPhotoNative';
 import type { MealDraft } from './mealRegistration';
+import { subscribeChangedRecords } from '../storage/conversationChangeEvents';
 import type { DietRepository } from './dietRepository';
 import type { ConversationPhotoFailure } from '../aiFeatures/integration/conversationModelPhotoInput';
 
@@ -140,6 +141,22 @@ export function createDietSession(today: string = localDateKey()): DietSession {
 }
 
 const defaultSession = createDietSession();
+// A conversation can change or remove a meal while a diet screen is open.
+subscribeChangedRecords(kind => {
+  if (kind === 'meal') defaultSession.changed();
+});
+
+/** The person or a conversation changed a stored meal. Choosing another day or
+ * meal is not such a change. */
+export function subscribeMealChanges(listener: () => void) {
+  let { revision } = defaultSession.getState();
+  return defaultSession.subscribe(() => {
+    const now = defaultSession.getState().revision;
+    if (now === revision) return;
+    revision = now;
+    listener();
+  });
+}
 
 export const DietSessionContext = createContext<DietSession>(defaultSession);
 

@@ -1,7 +1,7 @@
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import {
   subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
+  subscribeConversationSourceDeletion,
 } from '../storage/localDataClearEvents';
 import { visibleSavedHistoryDisplay } from './conversationSavedHistoryDisplay';
 import type { ConversationSessions } from './conversationSessions';
@@ -53,7 +53,7 @@ export function bindArchivedHealthSummarySection(
   cleanups.push(
     subscribeConversationVisibility(invalidated),
     subscribeLocalDataClear(invalidated),
-    subscribeLocalSourceDeletion(invalidated),
+    subscribeConversationSourceDeletion(invalidated),
   );
   return {
     dispose,

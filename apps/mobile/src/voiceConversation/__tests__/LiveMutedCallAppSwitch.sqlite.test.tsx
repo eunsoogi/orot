@@ -112,17 +112,19 @@ test.each(away)('a tool asked for while muted does not run: %s', phase =>
   answered(async call => {
     const ask = async (challenge: string) => {
       await call.say(`${statement} 이거 기억해 줘`, 'observed-' + challenge);
-      await call.ask(ids.currentStatement, { statement }, challenge);
+      await call.change({ from: statement }, challenge);
     };
     await mute(call);
     await leave(call, phase);
     await ask('while-away');
     await move(call, 'active');
-    expect(screen.queryByTestId('voice-action-save')).toBeNull();
+    expect(await call.saved()).toEqual([]);
     expect(call.results()).toEqual([]);
     await press('voice-call-resume');
     await ask('after-the-mute');
-    await call.confirmation(statement);
+    await waitFor(() =>
+      expect(call.results()).toEqual([{ tool: ids.changes, status: 'saved' }]),
+    );
   }),
 );
 

@@ -18,6 +18,7 @@ import type {
   AnswerMemoryTerminalOperation,
 } from '../../storage/conversationAnswerMemoryTerminalReceipt';
 import { UnwrittenSaveError } from '../../storage/unwrittenSave';
+import { savedBookmarkId } from '../../memory/savedBookmarkIds';
 import { t } from '../../i18n';
 import { answerMemoryAvailable } from './conversationSaveAvailability';
 import type { RagConversationObserver } from '../../ragConversation/service';
@@ -25,6 +26,7 @@ import type { AiFeatureLocalData } from './localData';
 import {
   answerMemorySelection,
   answerSaveSessionHooks,
+  answerWhenAsked,
   conversationAnswerMemoryAdmission,
   finishAnswerSaveGuard,
   type PreparedAnswerSave,
@@ -49,7 +51,6 @@ export function conversationAnswerMemoryAction(input: {
   const owner = observer?.retentionSession;
   const currentRequestId = observer?.retentionRequestId;
   const { archived, target, providerOwner } = answerMemorySelection(input);
-  const confirm = observer?.confirmHistorySave;
   let receipt: 'not_attempted' | 'not_saved' | AnswerMemoryBookmarkDisposition =
     'not_attempted';
   let prepared: PreparedAnswerSave | undefined;
@@ -87,17 +88,13 @@ export function conversationAnswerMemoryAction(input: {
       finishAnswerSaveGuard(pending.guard, pending.session);
     }
   };
-  if (
-    !answerMemoryAvailable(input) ||
-    !owner ||
-    !currentRequestId ||
-    !target ||
-    !confirm
-  )
+  if (!answerMemoryAvailable(input) || !owner || !currentRequestId || !target)
     return {
       actions: [] as LocalActionTool[],
       receipt: () => 'not_attempted' as const,
+      kept: undefined,
     };
+  const asked = archived ? undefined : answerWhenAsked(data, target.id);
   const authorize = async (
     value: unknown,
     signal: AbortSignal,
@@ -149,9 +146,9 @@ export function conversationAnswerMemoryAction(input: {
       if (
         !source ||
         !current() ||
-        (archived && !archived.matches(source.preview)) ||
-        !(await guard.ask(() => confirm(source.preview, guard.signal))) ||
-        !current() ||
+        (archived
+          ? !archived.matches(source.preview)
+          : source.preview !== (await asked)) ||
         !(await guard.recheck())
       )
         return false;
@@ -236,6 +233,7 @@ export function conversationAnswerMemoryAction(input: {
   return {
     actions,
     receipt: () => receipt,
+    kept: savedBookmarkId('answer', target.id),
     confirmTerminal: terminalRunId ? confirmTerminal : undefined,
     dispose() {
       if (prepared) finishAnswerSaveGuard(prepared.guard);

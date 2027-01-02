@@ -11,8 +11,7 @@ export const savedMemoryTexts = supportedLanguages.map(language => {
   return {
     privacy: copy['savedMemory.privacy'],
     reportOrigin: copy['savedMemory.generatedReportOrigin'],
-    routine: copy['settings.routineMemory.description'],
-    authoredNote: copy['settings.authoredNoteMemory.description'],
+    automatic: copy['settings.automaticMemory.description'],
     dailyLink: copy['settings.dailyReportMemory.description'],
     visitLink: copy['settings.visitQuestionsLinkMemory.description'],
   };

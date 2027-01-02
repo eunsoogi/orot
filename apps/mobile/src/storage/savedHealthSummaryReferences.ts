@@ -14,6 +14,7 @@ import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
 import { savedHealthSummaryCurrent } from './savedHealthSummaryValidation';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { readBookmarkedHistoricalHealthSummary } from './bookmarkedHistoricalHealthSummary';
+import { prepareReportBookmarkWrite } from './prepareReportBookmarkWrite';
 type Lease = { readonly id: string; readonly version: number };
 type BookmarkInput = {
   readonly artifactId: string;
@@ -119,13 +120,17 @@ export function createSavedHealthSummaryReferences(
     readBookmarkedHistoricalHealthSummary:
       readBookmarkedHistoricalHealthSummary.bind(null, database),
     async bookmarkHealthSummary(input: BookmarkInput): Promise<boolean> {
-      if (!input.current()) return false;
       const confirmProtected =
         input.archive?.confirmProtected ?? input.confirmProtected;
-      await ensure();
+      const transaction = await prepareReportBookmarkWrite(
+        database,
+        ensure,
+        input.current,
+        confirmProtected,
+      );
+      if (!transaction) return false;
       let saved = false;
-      await database.transaction(async tx => {
-        if (!input.current()) return;
+      await transaction(async tx => {
         const row = (
           await tx.execute(
             `SELECT a.result_json FROM conversation_artifacts a

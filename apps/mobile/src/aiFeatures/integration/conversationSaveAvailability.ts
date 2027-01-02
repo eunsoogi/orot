@@ -1,13 +1,7 @@
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
-import {
-  hasConversationMemoryCommand,
-  isEligibleConversationMemorySource,
-} from '../../manualHistory/conversationHistoryIntent';
 import { answerMemorySelection } from './conversationAnswerMemoryAdmission';
-import { conversationIntentRequests } from './conversationIntent';
-import type { FreshConversationHistory } from './freshConversationDialogue';
 import type { AiFeatureLocalData } from './localData';
 
 /**
@@ -20,13 +14,11 @@ import type { AiFeatureLocalData } from './localData';
  * tool runs; these checks only decide what the request can offer.
  */
 type Observer = RagConversationObserver;
-type ModelOwner = NonNullable<Observer['templateProposalOwner']>;
 
-/** The user asked for a stored original: in their own typed or spoken words,
- * or on a call that confirms the exact original on screen. */
+/** The user asked for a stored original: in their own typed or spoken words, or on a call. */
 export function generatedSaveRequest(observer: Observer): boolean {
   return observer.liveSaveCurrent
-    ? observer.liveSaveCurrent() && !!observer.confirmHistorySave
+    ? observer.liveSaveCurrent()
     : isUsersOwnRequest(observer);
 }
 
@@ -43,7 +35,6 @@ export function reportBookmarkAvailable(
   return Boolean(
     observer &&
     bookmark?.current() &&
-    observer.confirmHistorySave &&
     owner &&
     owner.id === bookmark.lease.id &&
     owner.version === bookmark.lease.version &&
@@ -83,30 +74,6 @@ export function visitQuestionsBookmarkAvailable(
   );
 }
 
-/** The current typed or spoken statement can be remembered: the request is retained,
- * the save can be confirmed (or a standing approval replaces the
- * confirmation), and the model that answers is still current. */
-export function authoredMemoryAvailable(input: {
-  data: AiFeatureLocalData;
-  observer?: Observer;
-  standing?: Observer['authorizeStandingAuthoredMemory'];
-  terminal?: { owner: ModelOwner; runId: string };
-}): boolean {
-  const { data, observer, standing, terminal } = input;
-  return Boolean(
-    observer &&
-    isUsersOwnRequest(observer) &&
-    !observer.photoInput &&
-    !observer.selectedRecordingTranscript &&
-    observer.retentionRequestId &&
-    observer.retentionSession &&
-    (standing || observer.confirmHistorySave) &&
-    terminal?.owner.current() &&
-    data.confirmAuthoredMemoryTerminal &&
-    data.saveConversationHistory,
-  );
-}
-
 /** The previous completed answer (or the archived one the request carries)
  * is admitted for this request and its owner can confirm the save. */
 export function answerMemoryAvailable(
@@ -123,64 +90,8 @@ export function answerMemoryAvailable(
     !observer.selectedRecordingTranscript &&
     observer.retentionSession &&
     observer.retentionRequestId &&
-    observer.confirmHistorySave &&
     input.data.openConversationArtifactStorage &&
     eligible &&
     target,
-  );
-}
-
-/** Earlier user-authored statements in this conversation that can be
- * remembered: admitted durable user text, never a canned request, a memory
- * command or the current request itself. */
-export function priorAuthoredCandidates(
-  observer: Observer,
-  history: FreshConversationHistory,
-) {
-  return (history.protectedAuthoredSources ?? []).filter(
-    source =>
-      source.id !== observer.retentionRequestId &&
-      !Object.values(conversationIntentRequests).includes(source.question) &&
-      !hasConversationMemoryCommand(source.question) &&
-      isEligibleConversationMemorySource(source.question),
-  );
-}
-
-/** An earlier statement can be remembered under the current model owner. */
-export function priorAuthoredMemoryAvailable(input: {
-  data: AiFeatureLocalData;
-  observer: Observer;
-  history: FreshConversationHistory;
-}): boolean {
-  const { data, observer } = input;
-  const model = observer.expectedConversationModel;
-  const owner = observer.templateProposalOwner;
-  return Boolean(
-    isUsersOwnRequest(observer) &&
-    !observer.photoInput &&
-    !observer.selectedRecordingTranscript &&
-    model &&
-    owner &&
-    owner.providerId === model.providerId &&
-    owner.modelId === model.modelId &&
-    owner.current() &&
-    observer.retentionSession &&
-    observer.retentionRequestId &&
-    observer.confirmHistorySave &&
-    data.saveConversationHistory &&
-    data.recoverConversationHistoryResult &&
-    priorAuthoredCandidates(observer, input.history).length,
-  );
-}
-
-/** The request is retained, so a health statement in it can be saved. */
-export function conversationHistoryAvailable(
-  data: AiFeatureLocalData,
-  observer: Observer | undefined,
-): boolean {
-  return Boolean(
-    observer?.retentionSession &&
-    observer.retentionRequestId &&
-    data.saveConversationHistory,
   );
 }

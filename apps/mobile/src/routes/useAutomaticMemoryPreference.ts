@@ -1,4 +1,7 @@
-import { readMemorySettingsPort } from './memorySettingsReadPort';
+import {
+  readMemorySettingsPort,
+  type MemorySettingsScope,
+} from './memorySettingsReadPort';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
@@ -14,7 +17,6 @@ import {
   type MemoryUnlockRead,
 } from './wakeMemoryReadAfterUnlock';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import type { DeviceMemoryEnrollmentScope } from '../storage/ordinaryConversationMemoryEnrollment';
 
 export type Status =
   | 'checking'
@@ -31,7 +33,7 @@ export type Status =
  * Selection and app phase renew only the single-use write intent. */
 export function useAutomaticMemoryPreference(
   ownership: NavigationRouteOwnership | undefined,
-  memoryScope: DeviceMemoryEnrollmentScope,
+  memoryScope: MemorySettingsScope,
 ) {
   const { intent, publishAction, consumeAction } = useDailyMemoryActionIntent();
   const [status, setStatus] = useState<Status>('checking');

@@ -25,6 +25,7 @@ import {
   reportObservation,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { changeDeclaration } from '../../../conversationTools/changeDeclaration';
 import { materialConceptWord } from '../materialWords';
 
 afterEach(() => jest.restoreAllMocks());
@@ -47,6 +48,8 @@ const COMPLETE_LIST = [
     .filter(
       ({ id, requires }) =>
         !ALL_SHARED_READS.includes(id) &&
+        // Only a conversation changes memories and records.
+        id !== changeDeclaration.name &&
         !(requires as readonly string[]).includes('search-consent'),
     )
     .map(({ id }) => id),
@@ -103,7 +106,8 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
       );
     }
     for (const decl of Object.values(conversationToolDeclarations)) {
-      if (decl.kind !== 'action') continue;
+      if (decl.kind !== 'action' || decl.id === changeDeclaration.name)
+        continue;
       // A report has no user statement or shown result to save.
       expect(offer.offers(decl.id)).toBe(true);
       expect(declaredResults.get(decl.id)).toEqual({

@@ -2,7 +2,6 @@ import { prepareTextOffer } from '../testSupport/conversationPreparedOffer';
 import {
   saveInput,
   owner,
-  cue,
   saveCombinations,
   additionalSaveInputs,
 } from '../testSupport/conversationSaveCombinations';
@@ -12,11 +11,16 @@ import {
 } from '../../../conversationTools/conversationToolDeclarations';
 
 const declared = Object.values(conversationToolDeclarations);
+/** A written answer carries what the tool of a speaking model does. */
+const written = declared.filter(
+  ({ requires }) =>
+    !(requires as readonly string[]).includes('speech-only-model'),
+);
 const actionIds = new Set<string>(
-  declared.filter(tool => tool.kind === 'action').map(tool => tool.id),
+  written.filter(tool => tool.kind === 'action').map(tool => tool.id),
 );
 const listed = (search?: boolean) =>
-  declared
+  written
     .filter(
       ({ requires }) =>
         search || !(requires as readonly string[]).includes('search-consent'),
@@ -38,64 +42,25 @@ async function saves(...args: Parameters<typeof saveInput>) {
 test('the ready request binds every save it has a target for', async () => {
   const ready = await saves({});
   expect(ready.list).toBe(listed());
-  expect(ready.built).toEqual(
-    [
-      ids.ordinaryMemory,
-      ids.statedMemory,
-      ids.currentStatement,
-      ids.visitQuestions,
-    ].sort(),
-  );
+  expect(ready.built).toEqual([ids.visitQuestions]);
 });
 
 test.each([
-  [
-    'without a retained request',
-    { retentionRequestId: undefined },
-    {},
-    [ids.statedMemory, ids.currentStatement],
-  ],
-  [
-    'without a save confirmation',
-    { confirmHistorySave: undefined },
-    {},
-    [ids.currentStatement],
-  ],
+  ['without a retained session', { retentionSession: undefined }, {}],
   [
     'with a stale model owner',
     { templateProposalOwner: { ...owner, current: () => false } },
     {},
-    [ids.ordinaryMemory, ids.currentStatement, ids.visitQuestions],
   ],
-  [
-    'with a statement cue',
-    {},
-    { question: cue },
-    [ids.ordinaryMemory, ids.statedMemory, ids.visitQuestions],
-  ],
-  [
-    'without a visit link admission',
-    {},
-    { admission: false },
-    [ids.visitQuestions],
-  ],
-  [
-    'when the ordinary memory cannot bind',
-    { ordinaryMemorySidecarReady: () => false },
-    {},
-    [ids.ordinaryMemory],
-  ],
+  ['without a visit link admission', {}, { admission: false }],
 ] as const)(
   'a save with no target %s stays listed and answers its declared result',
-  async (_case, observer, options, expected) => {
+  async (_case, observer, options) => {
     const ready = await saves({});
     const result = await saves(observer as never, options);
     expect(result.list).toBe(ready.list);
-    for (const id of expected) expect(result.results[id]).toEqual(nothing);
-    // Every other save the ready request had is still built.
-    expect(result.built).toEqual(
-      ready.built.filter(id => !(expected as readonly string[]).includes(id)),
-    );
+    expect(result.results[ids.visitQuestions]).toEqual(nothing);
+    expect(result.built).toEqual([]);
   },
 );
 
@@ -139,8 +104,8 @@ test('a spoken request is offered the saves the same typed request is', async ()
 // No combination of request content changes the list. A save is either bound
 // to its target or answers its declared result, never both or neither.
 test.each([
-  ['save combinations', saveCombinations, 8192],
-  ['further inputs and pairs', additionalSaveInputs, 266],
+  ['save combinations', saveCombinations, 1024],
+  ['further inputs and pairs', additionalSaveInputs, 198],
 ] as const)('%s keep the complete list', async (_, cases, count) => {
   const everBuilt = new Set<string>();
   const differences: number[] = [];

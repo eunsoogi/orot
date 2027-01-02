@@ -5,10 +5,9 @@ import {
   generatedSaveDeclarations,
 } from '../conversationTools/generatedSaveDeclarations';
 import {
-  proposedStatement,
-  statementSaveDeclaration,
-  statementSaveDeclarations,
-} from '../conversationTools/statementSaveDeclarations';
+  changeDeclaration,
+  readProposedChange,
+} from '../conversationTools/changeDeclaration';
 import {
   liveArgumentLimit,
   type StockLiveToolDescriptor,
@@ -25,7 +24,7 @@ export const liveSaveOutcomes = [
 export type LiveSaveOutcome = (typeof liveSaveOutcomes)[number];
 
 export const isLiveSaveTool = (name: string) =>
-  Boolean(statementSaveDeclaration(name) ?? generatedSaveDeclaration(name));
+  name === changeDeclaration.name || Boolean(generatedSaveDeclaration(name));
 
 /** Only the tool and its outcome cross to the model: no original, title or
  * storage identity. */
@@ -38,22 +37,22 @@ const saveResult = (tool: string) => ({
     liveSaveOutcomes.some(status => raw === liveSaveResult(tool, status)),
 });
 
-/** The saves a call registers after its reads: the user's own words, then the
- * stored originals. */
+/** What a call registers after its reads: one tool for memories and records,
+ * then the saves of stored originals. */
 export const liveSaveDescriptors: readonly StockLiveToolDescriptor[] = [
-  ...statementSaveDeclarations.map(({ name, description, inputSchema }) => ({
+  {
     declaration: {
-      name,
-      description,
-      parameters: nativeToolParameterSchema(inputSchema),
+      name: changeDeclaration.name,
+      description: changeDeclaration.description,
+      parameters: nativeToolParameterSchema(changeDeclaration.inputSchema),
     },
     arguments: {
       maxCodeUnits: liveArgumentLimit,
       acceptsExact: (raw: string) =>
-        proposedStatement(name, JSON.parse(raw)) !== undefined,
+        readProposedChange(JSON.parse(raw)) !== undefined,
     },
-    result: saveResult(name),
-  })),
+    result: saveResult(changeDeclaration.name),
+  },
   ...generatedSaveDeclarations.map(declaration => ({
     declaration,
     arguments: {

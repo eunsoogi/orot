@@ -9,43 +9,22 @@ const untrusted: RagConversationOutcome = {
 };
 
 it.each([
-  { authored: 'not_saved', priorAnswer: 'saved' },
-  { authored: 'saved', priorAnswer: 'not_saved' },
-  { authored: 'saved', priorAnswer: 'saved' },
+  [{ priorAnswer: 'saved', reportCommitted: false }, 'saved'],
+  [{ priorAnswer: 'not_saved', reportCommitted: true }, 'generated-report'],
+  [{ reportCommitted: false, reportRefused: true }, 'report-not-saved'],
+  [{ reportCommitted: false }, 'not_attempted'],
 ] as const)(
-  'reports a proven local save regardless of separate result: %p',
-  input => {
-    const receipt = settleConversationMemoryReceipt({
-      ...input,
-      reportCommitted: false,
-    });
-    expect(answerMemoryOutcome(untrusted, receipt)).toMatchObject({
-      status: 'answer',
-      answer: '이 기기의 기억에 저장했어요.',
-      committedAnswerMemory: true,
-    });
+  'a proven save is reported before a refused one: %j',
+  (input, receipt) => {
+    expect(settleConversationMemoryReceipt(input)).toBe(receipt);
   },
 );
 
-it('keeps a committed report receipt when other attempts are declined', () => {
-  expect(
-    settleConversationMemoryReceipt({
-      authored: 'not_saved',
-      priorAnswer: 'not_saved',
-      reportCommitted: true,
-    }),
-  ).toBe('generated-report');
-});
-
-it('discards unverified draft on authored failure with no other committed action', () => {
-  const receipt = settleConversationMemoryReceipt({
-    authored: 'not_saved',
-    reportCommitted: false,
-  });
-  expect(answerMemoryOutcome(untrusted, receipt)).toEqual({
-    status: 'failure',
-    kind: 'authored_memory_not_saved',
-    discardUnverifiedDraft: true,
+it('a kept answer replaces the text of the model, and nothing else does', () => {
+  expect(answerMemoryOutcome(untrusted, 'saved')).toMatchObject({
+    status: 'answer',
+    answer: '이 기기의 기억에 저장했어요.',
+    committedAnswerMemory: true,
   });
   expect(answerMemoryOutcome(untrusted, 'not_attempted')).toBe(untrusted);
 });

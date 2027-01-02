@@ -25,7 +25,6 @@ export type OverviewDailyReportLookup = Pick<
   'lookup'
 >;
 export type CaptureOverviewDailyReportProtection = () => {
-  isActive(): boolean;
   protectedDataAvailable(): Promise<boolean>;
 } | null;
 const view = 'overview_daily_report';
@@ -100,10 +99,7 @@ export function withOverviewDailyReportView(input: {
       const identity = todayIdentity();
       if (!native || !identity) return batch([]);
       const current = (signal: AbortSignal) =>
-        owns() &&
-        !signal.aborted &&
-        native.isActive() &&
-        todayIdentity()?.key === identity.key;
+        owns() && !signal.aborted && todayIdentity()?.key === identity.key;
       const confirmed = async (signal: AbortSignal) =>
         current(signal) &&
         (await native.protectedDataAvailable()) === true &&

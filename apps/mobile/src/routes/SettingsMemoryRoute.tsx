@@ -38,10 +38,6 @@ export function SettingsMemoryRoute({
               <View style={styles.group} testID="settings-memory-controls">
                 <SettingsAutomaticMemorySection ownership={ownership} />
                 <View style={styles.divider} />
-                <SettingsAutomaticMemorySection ownership={ownership} routine />
-                <View style={styles.divider} />
-                <SettingsAutomaticMemorySection ownership={ownership} general />
-                <View style={styles.divider} />
                 <SettingsAutomaticMemorySection
                   ownership={ownership}
                   scope="visit-questions-link"

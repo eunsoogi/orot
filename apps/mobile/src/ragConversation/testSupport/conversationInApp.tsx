@@ -7,9 +7,11 @@ import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFi
 import { rememberingModel } from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
+import { applyChangesIn } from '../../memory/conversationMemoryPort';
+import { createConversationMemorySwitch } from '../../storage/conversationMemorySwitch';
 import { serializeTransactions } from '../../storage/testSupport/serializeTransactions';
 import { conversationVoiceDependencies } from '../../voiceConversation/conversationVoiceDependencies';
+import { OpenChangedItemContext } from '../ConversationChangeRows';
 import { ConversationScreen } from '../ConversationScreen';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import {
@@ -21,10 +23,9 @@ import type {
   ConversationSessionOptions,
   ConversationSessions,
 } from '../conversationSessionTypes';
-import type { OrdinaryConversationMemoryPort } from '../ordinaryConversationMemoryTask';
+import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { selectedModelOption } from './apiKeyModelSend';
 import { setup } from './continuousSessionFixture';
-import { ordinaryMemoryEnrollmentFixture } from './ordinaryMemoryPlanFixture';
 
 type Display = ReturnType<typeof captureDisplayTransitions>;
 type Fixture = Awaited<ReturnType<typeof setup>>;
@@ -36,21 +37,24 @@ export async function conversationInApp(
   input: {
     readonly model: Omit<
       Parameters<typeof rememberingModel>[0],
-      'providerId' | 'database' | 'storage'
+      'providerId' | 'storage'
     >;
-    /** The setting that keeps reply preferences without asking. */
+    /** The switch that keeps memories without being asked. */
     readonly automatic: boolean;
     /** Optional actual file backing for a cold-database reopen. */
     readonly databasePath?: string;
-    /** The setting that keeps routines without asking. */
-    readonly routines?: true;
     readonly execution: (display: Display) => ConversationExecutionAdapter;
-    /** Runs around each automatic save. */
-    readonly onSave?: (save: () => Promise<boolean>) => Promise<boolean>;
+    /** Runs around the changes of each stored answer. */
+    readonly onSave?: (save: () => Promise<void>) => Promise<void>;
     readonly sender?: (
       send: ConversationScreenProps['onSend'],
     ) => ConversationScreenProps['onSend'];
     readonly options?: (f: Fixture) => Partial<ConversationSessionOptions>;
+    readonly retention?: (
+      f: Fixture,
+    ) => Partial<Parameters<typeof createConversationSessionRetention>[0]>;
+    /** Opens the memory or record of a status line. */
+    readonly onOpenChangedItem?: jest.Mock;
     /** A system call that keeps a spoken turn alive in the background. */
     readonly systemCall?: true;
   },
@@ -66,7 +70,6 @@ export async function conversationInApp(
   const model = rememberingModel({
     ...input.model,
     providerId,
-    database: f.database,
     storage: f.storage,
   });
   const selected = {
@@ -80,22 +83,11 @@ export async function conversationInApp(
   };
   /** Every check of the saved model, such as the one after a return. */
   const modelCheck = jest.fn(async () => selected);
-  const enrollment = await ordinaryMemoryEnrollmentFixture(
-    f.database,
-    input.automatic ? 'enrolled' : 'opted out',
-    input.routines,
-  );
+  const memorySwitch = createConversationMemorySwitch(f.database);
+  if (!input.automatic) await memorySwitch.revoke();
   const settlements: Promise<boolean>[] = [];
-  const ordinaryMemory: OrdinaryConversationMemoryPort = {
-    capture: enrollment.capture,
-    save(captured, source, current) {
-      const save = () =>
-        saveOrdinaryConversationMemoryNote(captured, source, true, current);
-      const pending = input.onSave ? input.onSave(save) : save();
-      settlements.push(pending.catch(() => false));
-      return pending;
-    },
-  };
+  const apply = applyChangesIn(async () => f.database);
+  let turn = 0;
   const onSend = input.sender?.(model.sendRagMessage) ?? model.sendRagMessage;
   let store!: ConversationSessions;
   function Scene({ covered }: { readonly covered: boolean }) {
@@ -107,12 +99,14 @@ export async function conversationInApp(
       true,
     );
     return (
-      <ConversationScreen
-        isEntryCurrent={visible}
-        onSend={onSend}
-        onBack={() => {}}
-        onOpenSource={() => {}}
-      />
+      <OpenChangedItemContext.Provider value={input.onOpenChangedItem}>
+        <ConversationScreen
+          isEntryCurrent={visible}
+          onSend={onSend}
+          onBack={() => {}}
+          onOpenSource={() => {}}
+        />
+      </OpenChangedItemContext.Provider>
     );
   }
   const options: ConversationSessionOptions = {
@@ -123,7 +117,24 @@ export async function conversationInApp(
       captureNativeConversationSelectionWitness,
     ),
     execution,
-    ordinaryMemory,
+    retention: createConversationSessionRetention({
+      openStorage: async () => f.storage,
+      createId: () => `synthetic-turn-${++turn}`,
+      // Each request gets a later time, as in the app.
+      now: () => new Date(Date.UTC(2026, 10, 16, 0, 0, ++turn)).toISOString(),
+      onAnswerStored(...stored) {
+        const save = () => apply(...stored);
+        const pending = input.onSave ? input.onSave(save) : save();
+        settlements.push(
+          pending.then(
+            () => true,
+            () => false,
+          ),
+        );
+        return pending;
+      },
+      ...input.retention?.(f),
+    }),
     ...input.options?.(f),
   };
   const tree = (covered = false) => (
@@ -155,12 +166,12 @@ export async function conversationInApp(
       isSystemCallActive: () => input.systemCall === true,
     });
     const turnId = `spoken-turn-${++turns}`;
-    const turn = { sessionId, providerId, turnId };
+    const said = { sessionId, providerId, turnId };
     speech = new AbortController();
     const { signal } = speech;
-    expect(await voice.authorize(turn, signal)).toBe(true);
-    signal.addEventListener('abort', () => voice.cancel(turn), { once: true });
-    return voice.submit(turn, words, signal);
+    expect(await voice.authorize(said, signal)).toBe(true);
+    signal.addEventListener('abort', () => voice.cancel(said), { once: true });
+    return voice.submit(said, words, signal);
   };
   const session = () => {
     const { activeId, sessions } = store.getSnapshot();
@@ -176,12 +187,9 @@ export async function conversationInApp(
     session,
     settlements,
     conversations: () => store,
-    /** The person changes the setting that keeps memories without asking. */
-    async setAutomatic(on: boolean) {
-      const { enrollment: setting } = enrollment;
-      const epoch = on ? 'b'.repeat(64) : null;
-      await setting.replace(await setting.read(), epoch, () => true);
-    },
+    /** The person changes the switch that keeps memories. */
+    setAutomatic: (on: boolean) =>
+      on ? memorySwitch.enable() : memorySwitch.revoke(),
     /** The person signs in with another key, or chooses another model. */
     replaceAccount: () => {
       credentialCurrent = false;

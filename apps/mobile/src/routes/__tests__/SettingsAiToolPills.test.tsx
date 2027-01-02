@@ -13,10 +13,7 @@ import { appColors } from '../../layout/appColors';
 import { SettingsAiToolsRoute } from '../SettingsAiToolsRoute';
 
 const saves = [
-  'ordinaryMemory',
-  'statedMemory',
-  'priorStatement',
-  'currentStatement',
+  'changes',
   'answer',
   'dailyReport',
   'possibilities',

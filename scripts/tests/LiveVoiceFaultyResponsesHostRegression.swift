@@ -113,7 +113,7 @@ struct LiveVoiceFaultyResponsesHostRegression {
         voice.toolCall("d1", "corrected", Voice.save, echo: true)
         voice.complete("d1", response: "corrected", echo: true)
         expect(voice.requested.last?["name"] == Voice.save, "corrected save still uses the app's usual confirmation path")
-        expect(voice.settle(#"{"tool":"save-past-health-history","status":"not_saved"}"#), "ordinary app-owned save outcome settles")
+        expect(voice.settle(#"{"tool":"change-memories-and-records","status":"not_saved"}"#), "ordinary app-owned save outcome settles")
         voice.resume("d1", response: "done")
         voice.complete("d1", response: "done", echo: true)
         nextQuestion(voice)

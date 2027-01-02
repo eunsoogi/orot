@@ -1,6 +1,7 @@
 import { installReceiptFixturePlatform } from '../testSupport/conversationReceiptFixturePlatform';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { mountVisibleAnswerReceiptFixture } from '../testSupport/mountVisibleAnswerReceiptFixture';
+import { t } from '../../../i18n';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createRagConversationService } from '../ragConversationService';
 import { onDevice } from '../testSupport/conversationToolOfferRequests';
@@ -52,7 +53,6 @@ async function setup(seedRequest = true) {
     });
     if (seedRequest) await storage.startRequest(request);
     let live = true;
-    const confirm = jest.fn(async () => true);
     const action = conversationAnswerMemoryAction({
       data: {
         openConversationArtifactStorage: async () => storage,
@@ -67,7 +67,6 @@ async function setup(seedRequest = true) {
           modelId: 'synthetic-model',
           isCurrent: () => live,
         },
-        confirmHistorySave: confirm,
       },
       admittedAnswerIds: new Set([previous.id]),
     });
@@ -85,7 +84,6 @@ async function setup(seedRequest = true) {
       storage,
       tool,
       action,
-      confirm,
       signal,
       dispatch,
       retire: () => {
@@ -105,7 +103,6 @@ test('books the exact original locally, without storing command or answer text i
       f.tool.parseInput({ target: 'synthetic-wrong-turn' }),
     ).toBeUndefined();
     expect(await f.tool.authorize(toolInput, f.signal)).toBe(true);
-    expect(f.confirm).toHaveBeenCalledWith(text, f.signal);
     expect(f.action.receipt()).toBe('not_saved');
     expect(await f.dispatch()).toEqual({
       items: [],
@@ -134,7 +131,7 @@ test('books the exact original locally, without storing command or answer text i
 });
 
 test.each(['original', 'owner'] as const)(
-  'does not save after losing the confirmed %s',
+  'does not save after losing the %s',
   async lost => {
     const f = await setup();
     try {
@@ -146,9 +143,10 @@ test.each(['original', 'owner'] as const)(
       expect(f.action.receipt()).toBe('not_saved');
       const prose = { status: 'answer' as const, answer: text, citations: [] };
       expect(answerMemoryOutcome(prose, f.action.receipt())).toEqual({
-        status: 'failure',
-        kind: 'answer_memory_not_saved',
-        discardUnverifiedDraft: true,
+        status: 'answer',
+        answer: t('historyDisplay.answerMemoryNotSaved'),
+        citations: [],
+        unsavedAnswerMemory: true,
       });
       expect(await f.storage.listSavedConversationAnswers()).toEqual([]);
     } finally {
@@ -212,7 +210,6 @@ test('a mounted composer renders only the selected local tool commit receipt', a
       send(question, history, signal, {
         ...observer,
         inputOrigin: 'composer',
-        confirmHistorySave: f.confirm,
         memoryCommand: true,
         suppressContextualOpening: true,
         expectedConversationModel: model,

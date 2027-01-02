@@ -124,7 +124,7 @@ it.each([...unlisted, planId])(
         ...prior,
         providerId,
         modelId,
-        answer: 'Synthetic answer for the local approval sheet.',
+        answer: 'Synthetic answer for the local archive.',
         status: 'complete',
         sources: box.saved.sources,
       });
@@ -136,7 +136,6 @@ it.each([...unlisted, planId])(
       });
       const selected = remoteSelection(providerId);
       const registry = new LocalEvidenceReferenceRegistry();
-      const confirm = jest.fn(async () => true);
       const mutation = conversationMutationExecution({
         baseExecution: executionOptions({
           consentPurpose: 'record_conversation',
@@ -157,7 +156,6 @@ it.each([...unlisted, planId])(
           retentionSession: { id: sessionId, version: 0 },
           retentionRequestId: currentId,
           retainedHistory: [{ id: sourceId, question: prior.question }],
-          confirmHistorySave: confirm,
           templateProposalOwner: owner(providerId),
         },
         photo: undefined,
@@ -184,7 +182,6 @@ it.each([...unlisted, planId])(
         'actions' in mutation.execution ? mutation.execution.actions : [];
       expect(actions.some(action => action.id === toolId)).toBe(true);
       expect(await storage.listSavedConversationAnswers()).toHaveLength(0);
-      expect(confirm).not.toHaveBeenCalled();
       expect(selected.provider.generate).not.toHaveBeenCalled();
       mutation.disposeAnswerMemory?.();
     } finally {

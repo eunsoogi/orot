@@ -46,6 +46,8 @@ export interface ConversationArtifact {
     | ArchivedPairedDetailsLayout
     | ArchivedConversationRichTextLayout
     | ArchivedConversationWeightedCardsLayout;
+  /** Stored only when a user save request failed; never a bookmark target. */
+  readonly unsavedAnswerMemory?: true;
   readonly proactiveMemory?: true;
   /** Display metadata only; excluded from answer/evidence and provider history. */
   readonly delivery?: import('../ragConversation/conversationMessageDelivery').ConversationMessageDelivery;

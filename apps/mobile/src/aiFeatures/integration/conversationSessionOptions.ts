@@ -39,7 +39,6 @@ export function createConversationSessionOptions(
   return {
     ...photo,
     retryConfirmedPhotoCleanup,
-    ordinaryMemory: input.ordinaryMemory,
     useProtectedPromptHistory: true,
     writeDirectPhotoReply: async (...args) =>
       (await openStorage()).writeDirectPhotoReply(...args),
@@ -86,6 +85,7 @@ export function createConversationSessionOptions(
           await openStorage(),
           sessionId,
         ),
+      onAnswerStored: input.applyChanges,
       onToolEventStored: conversationStoredToolObserver(
         openStorage,
         input.loadLocalData,

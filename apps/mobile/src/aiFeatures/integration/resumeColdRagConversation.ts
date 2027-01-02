@@ -98,7 +98,7 @@ export async function resumeColdRagConversation(input: {
           descriptor.manifest.operationRunId,
         ),
     });
-    saves = factory.saves;
+    const memory = (saves = factory.saves);
     const completion = await readColdRagCompletion(
       descriptor.reconstruction,
       factory.registry,
@@ -214,7 +214,7 @@ export async function resumeColdRagConversation(input: {
       possibilityAttempt,
     );
     const finished = await finishConversationWorkflow({
-      outcome: answerMemoryOutcome(outcome, factory.saves.saved()),
+      outcome: answerMemoryOutcome(outcome, memory.saved(), memory.kept()),
       priorDialogueOmitted: factory.currentHistory?.().noticeOmitted === true,
       observer,
       retention,

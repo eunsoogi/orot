@@ -1,7 +1,4 @@
-import {
-  captureConversationMemoryOwner,
-  captureConversationTemplateOwner,
-} from './conversationTemplateOwner';
+import { captureConversationTemplateOwner } from './conversationTemplateOwner';
 import type { RagConversationObserver } from './conversationObserver';
 import type { ContinuousConversationStore } from './conversationSelectionReady';
 import type {
@@ -40,12 +37,12 @@ export function createConversationWarmAdmission(
       const select = report ? reportSelection : strict;
       const started = epoch();
       const lease = options.retention?.activeLease(id);
-      const activeOwner = () => {
-        const snapshot = store.getSnapshot();
-        const active = snapshot.sessions.find(session => session.id === id);
+      const sentFrom = () => {
+        const active = store
+          .getSnapshot()
+          .sessions.find(session => session.id === id);
         const latest = options.retention?.activeLease(id);
         return !signal?.aborted &&
-          snapshot.activeId === id &&
           active &&
           !active.quarantined &&
           !active.leaseRefreshRequired &&
@@ -54,6 +51,8 @@ export function createConversationWarmAdmission(
           ? active
           : undefined;
       };
+      const activeOwner = () =>
+        store.getSnapshot().activeId === id ? sentFrom() : undefined;
       const hasOwner = () => {
         const active = activeOwner();
         return (
@@ -87,7 +86,7 @@ export function createConversationWarmAdmission(
         // Cosmetic same-owner model checks do not invalidate an active request.
         return {
           kind: 'warm-local',
-          current: () => Boolean(activeOwner()) && proof.current(),
+          current: () => Boolean(sentFrom()) && proof.current(),
           recheckOwner: proof.recheckOwner,
         };
       } catch (error) {
@@ -134,10 +133,6 @@ export function createConversationWarmAdmission(
               model,
               signal,
               observer,
-            );
-          if (model && options.captureTemplateSelection)
-            observer?.onOrdinaryMemoryModel?.(
-              captureConversationMemoryOwner(store, options, model, observer),
             );
           return sender(question, history, signal, {
             ...observer,

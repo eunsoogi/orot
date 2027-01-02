@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { cleanUpConversationMealPhotos } from './conversationMealPhotoCleanup';
 import { finalizeLegacyHiddenConversations } from './finalizeLegacyHiddenConversations';
 import { createConversationSessionVisibility } from './conversationSessionVisibility';
 import { createConversationStoredPhotoLinks } from './conversationStoredPhotoLinks';
@@ -16,7 +17,10 @@ export async function finishLegacyConversationDeletion(
   verify: () => void,
 ) {
   const removed = await finalizeLegacyHiddenConversations(database, verify);
-  if (removed.length) pendingInventory.add(database);
+  if (removed.length) {
+    pendingInventory.add(database);
+    await cleanUpConversationMealPhotos(database);
+  }
   verify();
   for (const id of removed) {
     try {

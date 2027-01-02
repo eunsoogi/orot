@@ -1,4 +1,5 @@
 import { appDataReads } from '../../../conversationTools/appDataReads';
+import { changeDeclaration } from '../../../conversationTools/changeDeclaration';
 import { conversationToolDeclarations } from '../../../conversationTools/conversationToolDeclarations';
 
 /** The reads a Daily Summary can answer, in declaration order. What the
@@ -16,9 +17,10 @@ export const dailyOfferedReads: readonly string[] = [
 ];
 
 /** Every tool a Daily Summary request offers: the shared list without the two
- * searches, which this consent does not cover. */
+ * searches, which this consent does not cover, and without the changes to
+ * memories and records, which only a conversation makes. */
 export const dailyOfferedTools: readonly string[] = Object.values(
   conversationToolDeclarations,
 )
-  .filter(tool => tool.group !== 'search')
+  .filter(tool => tool.group !== 'search' && tool.id !== changeDeclaration.name)
   .map(tool => tool.id);

@@ -1,6 +1,7 @@
 import { bindSavedMemoryDatabase } from './savedMemoryReturn';
 import { beginSavedMemoryList } from './savedMemoryShare';
 import { bindSavedBookmarkRemoval } from './savedBookmarkRemovalTarget';
+import { savedBookmarkId } from './savedBookmarkIds';
 import { t } from '../i18n';
 import type { AgentMemoryHit } from '@orot/agent-memory';
 import type { ManualHistoryScreenRecord } from '../manualHistory/types';
@@ -162,16 +163,12 @@ export async function loadUnifiedLocalMemories(
   const reportReferences: GeneratedReportSavedMemory[] = generated.map(row => {
     const result: GeneratedReportSavedMemory = {
       sourceKind: 'saved_generated_report',
-      id:
-        (row.reportKind === 'health_summary_section'
-          ? 'generated-health-summary-section:'
-          : row.reportKind === 'conversation_disease_possibilities'
-            ? 'generated-conversation-disease-report:'
-            : row.reportKind === 'disease_possibilities'
-              ? 'generated-disease-report:'
-              : row.reportKind === 'visit_questions'
-                ? 'generated-visit-questions:'
-                : 'generated-report:') + row.artifactId,
+      id: savedBookmarkId(
+        row.reportKind === undefined || row.reportKind === 'health_summary'
+          ? 'report'
+          : row.reportKind,
+        row.artifactId,
+      ),
       artifactId: row.artifactId,
       ...(row.reportKind ? { reportKind: row.reportKind } : {}),
       text: t(
@@ -211,7 +208,7 @@ export async function loadUnifiedLocalMemories(
     ...answers.map(row => {
       const result: ConversationAnswerSavedMemory = {
         sourceKind: 'saved_conversation_answer',
-        id: 'conversation-answer:' + row.artifactId,
+        id: savedBookmarkId('answer', row.artifactId),
         artifactId: row.artifactId,
         text: t('historyDisplay.answerMemoryTitle'),
         createdAt: Date.parse(row.savedAt),

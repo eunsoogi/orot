@@ -1,11 +1,14 @@
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
-import { bindLocalEncounterProtection } from '../../encounterReview/localEncounterProtection';
+import {
+  bindLocalEncounterProtection,
+  bindSentRequestProtection,
+} from '../../encounterReview/localEncounterProtection';
 import type { WorkoutPeriod } from '../../healthkit/workoutPeriodCohort';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { prepareApprovedOverviewWorkoutHeartRate } from './overviewWorkoutHeartRateRead';
 
 /** The existing approved text turn owns the protected native query. A
- * foreground, keychain generation or database owner change retires it. */
+ * lock, keychain generation or database owner change retires it. */
 export function createProtectedOverviewWorkoutHeartRateSource(
   database: SqlDatabase,
   isCurrent: (database: SqlDatabase) => boolean,
@@ -16,13 +19,13 @@ export function createProtectedOverviewWorkoutHeartRateSource(
     signal: AbortSignal,
     turnCurrent: () => boolean,
   ) => {
-    const native = bindLocalEncounterProtection(conversationExecutionNative());
+    const native = bindLocalEncounterProtection(
+      conversationExecutionNative(),
+      bindSentRequestProtection,
+    );
     if (!native) return;
     const current = () =>
-      !signal.aborted &&
-      turnCurrent() &&
-      native.currentPhase?.() === 'active' &&
-      isCurrent(database);
+      !signal.aborted && turnCurrent() && isCurrent(database);
     return prepareApprovedOverviewWorkoutHeartRate(approved, {
       database,
       repository,

@@ -32,7 +32,7 @@ test.each([
   'route-round-trip',
   'native-lock-round-trip',
 ] as const)(
-  'no button is offered, and the remaining model-selected summary save needs a current owner: %s',
+  'no button is offered, and only a lock ends the summary save that was asked for: %s',
   async scenario => {
     const f = await setup();
     const original = AppState.currentState;
@@ -92,17 +92,13 @@ test.each([
           return saved;
         },
       });
-      const confirmHistorySave = jest.fn(async () => true);
       const send = jest.fn<
         ReturnType<ConversationScreenProps['onSend']>,
         Parameters<ConversationScreenProps['onSend']>
       >(async (_question, _history, signal, observer) => {
         // Synthetic model selection only. Use the exact live target, production
         // consent/action implementation, and the original protected writer.
-        const bookmark = conversationHealthSummaryBookmarkAction({
-          ...observer,
-          confirmHistorySave,
-        });
+        const bookmark = conversationHealthSummaryBookmarkAction(observer);
         const action = bookmark.actions.find(
           tool => tool.id === 'remember-health-summary',
         );
@@ -181,7 +177,6 @@ test.each([
         );
         await fireEvent.press(screen.getByTestId('rag-conversation-send'));
         await waitFor(() => expect(entered).toHaveBeenCalledWith(reply.id));
-        expect(confirmHistorySave).toHaveBeenCalledTimes(1);
         await act(async () => {
           if (scenario === 'native-lock-round-trip') {
             expect(nativeListeners.size).toBeGreaterThan(0);
@@ -198,7 +193,7 @@ test.each([
           }
         });
         release();
-        if (scenario !== 'visible') {
+        if (scenario === 'native-lock-round-trip') {
           await waitFor(() => expect(settled).toHaveBeenCalledWith(false));
           expect(await f.storage.listSavedGeneratedReportReferences()).toEqual(
             [],

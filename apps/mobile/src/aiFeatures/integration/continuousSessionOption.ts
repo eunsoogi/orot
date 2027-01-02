@@ -24,6 +24,7 @@ export function continuousSessionOption(
   | 'captureWarmExecution'
   | 'prepareSavedHistoryRetry'
   | 'captureTemplateSelection'
+  | 'captureSentSaveSelection'
   | 'selectionUnchanged'
 > {
   if (!selectedAi) return {};
@@ -33,6 +34,8 @@ export function continuousSessionOption(
       >
     | undefined;
   let templateSelection: (() => boolean) | null = null;
+  let sentSaveSelection: (() => boolean) | undefined;
+  let sentSaveModel: { providerId: string; modelId: string } | undefined;
   const loadSession = async (
     signal: AbortSignal,
     select: NonNullable<typeof selectedAi>,
@@ -72,6 +75,16 @@ export function continuousSessionOption(
     templateSelection = template
       ? () => template() && selectedApiKeyCurrent(selected.option)
       : null;
+    if (
+      sentSaveModel?.providerId !== model.providerId ||
+      sentSaveModel.modelId !== model.modelId
+    )
+      sentSaveModel = model;
+    const sentChoice = sentSaveModel;
+    sentSaveSelection = () =>
+      sentSaveModel === sentChoice &&
+      template?.() !== false &&
+      selectedApiKeyCurrent(selected.option);
     return (previous = {
       ...lease,
       model,
@@ -142,6 +155,7 @@ export function continuousSessionOption(
       };
     },
     selectionUnchanged: () => templateSelection?.() !== false,
+    captureSentSaveSelection: () => sentSaveSelection,
     prepareWarmSend: (lease, signal) =>
       warmNativeChatGPTSelection(previous, lease, signal, openStorage),
     continuousSession: signal => loadSession(signal, selectedAi),

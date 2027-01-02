@@ -1,6 +1,7 @@
 import type { RagConversationObserver } from '../../ragConversation/service';
 import { watchEncounterOperation } from '../../encounterReview/encounterOperation';
 import type { ArchivedConversationAnswerTarget } from '../../ragConversation/archivedConversationAnswerTarget';
+import type { AiFeatureLocalData } from './localData';
 import { observeAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
 
 type Owner = Parameters<typeof observeAnswerMemoryProviderOwner>[0];
@@ -42,6 +43,17 @@ export function answerMemorySelection(input: {
   return { archived, target, providerOwner, eligible };
 }
 
+/** The stored answer when the person asked to keep it. Nobody confirms the text,
+ * so one that changes while a model answers is not saved. */
+export const answerWhenAsked = async (data: AiFeatureLocalData, id: string) => {
+  try {
+    const storage = await data.openConversationArtifactStorage?.();
+    return await storage?.readAnswerText(id);
+  } catch {
+    return undefined;
+  }
+};
+
 /** An archived selection is owned by its request and current target only.
  * Lock notifications and app phase take no part in the explicit save. */
 export function conversationAnswerMemoryAdmission(
@@ -65,8 +77,6 @@ export function conversationAnswerMemoryAdmission(
       (!target ||
         Boolean(native && !native.signal.aborted && target.current())),
     ownerOnly: () => (!provider || provider.ownerOnly()) && sameTarget(),
-    ask: (question: () => Promise<boolean>) =>
-      provider ? provider.ask(question) : question(),
     setHolding: (active: boolean) => provider?.setHolding(active),
     watchOwnerLost: (listener: () => void) =>
       provider ? provider.watchOwnerLost(listener) : () => {},
@@ -131,6 +141,7 @@ export function answerSaveSessionHooks(
 ) {
   return {
     execution: guard.execution,
+    stopOnProtectionLoss: true,
     lease: observer?.onApprovedSave?.(),
     sameOwner: () =>
       // Without a held save, as in a Live call, a lock also ends the save.

@@ -1,25 +1,4 @@
 import type { SqlDatabase } from '@orot/storage';
-import { confirmAuthoredMemoryTerminal } from '../../../storage/conversationAuthoredMemoryTerminal';
-import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
-import { recoverConversationHealthHistoryResult } from '../../../storage/recoverConversationHealthHistory';
-import type { AiFeatureLocalData } from '../localData';
-
-/** The app's own saves over a test database, as its local data offers them. */
-export const saveData = (
-  database: SqlDatabase,
-): Partial<AiFeatureLocalData> => ({
-  saveConversationHistory: (save, signal) =>
-    saveConversationHealthHistory(database, save, signal),
-  recoverConversationHistoryResult: (save, signal, stoppedAfterWrite) =>
-    recoverConversationHealthHistoryResult(
-      database,
-      save,
-      signal,
-      stoppedAfterWrite,
-    ),
-  confirmAuthoredMemoryTerminal: (save, signal) =>
-    confirmAuthoredMemoryTerminal(database, save, signal),
-});
 
 /** What the file holds of the requests of an ended app. */
 export const storedRequests = (database: SqlDatabase) => ({

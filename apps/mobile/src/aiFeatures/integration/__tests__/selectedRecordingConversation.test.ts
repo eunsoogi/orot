@@ -144,7 +144,7 @@ it.each([
       'local-saved-recording-transcript',
     ]);
     // The other shared tools are listed, but none can read, save or search.
-    expect(options.workflow.declaredResultTools).toHaveLength(18);
+    expect(options.workflow.declaredResultTools).toHaveLength(14);
     expect(options.workflow.declaredResultTools).toContainEqual(
       expect.objectContaining({
         id: 'local-personal-records',

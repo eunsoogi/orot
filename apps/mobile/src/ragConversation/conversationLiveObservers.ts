@@ -2,13 +2,11 @@ import { createComposerOverviewPossibilityReceipt } from './composerOverviewPoss
 import { createComposerPreparedVisitReceipt } from './composerPreparedVisitReceipt';
 import { archivedConversationAnswerTarget } from './archivedConversationAnswerTarget';
 import { stageDailyReportMemory } from './conversationDailyReportMemoryJobs';
-import { AppState } from 'react-native';
 import type { createConversationTurnActivity } from './conversationTurnActivity';
 import type { createConversationTurnRetention } from './conversationTurnRetention';
 import type { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
 import type { createConversationRequestLifetime } from './conversationRequestLifetime';
 import type { createConversationSteeringOwner } from './conversationSteeringOwner';
-import type { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import type { startConversationRetainedRequest } from './conversationPhotoRequestStart';
 import {
   conversationPreviewObserver,
@@ -34,9 +32,6 @@ type Owner = {
     typeof createConversationRequestSaveRecovery
   >;
   readonly steering: ReturnType<typeof createConversationSteeringOwner>;
-  readonly ordinaryMemory: ReturnType<
-    typeof createConversationOrdinaryMemoryOwner
-  >;
 };
 
 /** Keep the fresh send observer separate from cold adoption and save retry. */
@@ -52,7 +47,6 @@ export function liveConversationObservers(
     retained?: ReturnType<typeof createConversationTurnRetention>;
     preview?: ReturnType<typeof createConversationRequestPreview>;
     photoInput: Awaited<ReturnType<typeof startConversationRetainedRequest>>;
-    memory: ReturnType<Owner['ordinaryMemory']['begin']>;
   },
 ): RagConversationObserver {
   const {
@@ -65,7 +59,6 @@ export function liveConversationObservers(
     retained,
     preview,
     photoInput,
-    memory,
   } = input;
   const recovery =
     retained && owner.saveRecovery.observer(id, retained, request, current);
@@ -90,7 +83,6 @@ export function liveConversationObservers(
         current() &&
         !controller.signal.aborted &&
         ownsReportSelection() &&
-        AppState.currentState === 'active' &&
         Boolean(
           visible &&
           !visible.quarantined &&
@@ -115,9 +107,7 @@ export function liveConversationObservers(
   return {
     ...(possibilityReceipt ? { possibilityReceipt } : {}),
     ...(preparedVisitReceipt ? { preparedVisitReceipt } : {}),
-    ...(retained && recovery
-      ? (memory?.wrap(retained, recovery) ?? recovery)
-      : {}),
+    ...(recovery || {}),
     ...(saveLocalClarification && !photoInput
       ? {
           async onLocalVisitClarification(signal: AbortSignal) {
@@ -149,7 +139,6 @@ export function liveConversationObservers(
                     jobCurrent() &&
                     ownsReportSelection() &&
                     !controller.signal.aborted &&
-                    AppState.currentState === 'active' &&
                     !!visible &&
                     !visible.quarantined &&
                     !visible.leaseRefreshRequired &&
@@ -187,6 +176,9 @@ export function liveConversationObservers(
       if (current()) owner.update(id, { artifactContinuation: value });
     },
     ...activity.observer,
+    onAnswerMemorySaveFailed() {
+      request.failedAnswerMemorySave = true;
+    },
     ...(preview ? conversationPreviewObserver(preview, activity) : {}),
   };
 }

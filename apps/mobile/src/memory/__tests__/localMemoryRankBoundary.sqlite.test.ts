@@ -7,7 +7,7 @@ import {
 } from '@orot/agent-memory';
 import { createManualHistoryRepository, runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
-import { saveConversationHealthHistory } from '../../storage/conversationHealthHistory';
+import { earlierConversationNote } from '../../storage/testSupport/earlierConversationNote';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import {
   providerVisibleAgentMemory,
@@ -39,11 +39,11 @@ test('a high-ranked note keeps its rank in each adapter until it is deleted', as
       "INSERT INTO conversation_requests VALUES (?, ?, 0, ?, 'active')",
       [requestId, sessionId, question],
     );
-    const noteSource = await saveConversationHealthHistory(
-      f.database,
-      { requestId, sessionId, sessionVersion: 0, question, localOnly: true },
-      new AbortController().signal,
-    );
+    const noteSource = await earlierConversationNote(f.database, {
+      requestId,
+      sessionId,
+      text: '라일락 프로젝트 데모는 매주 금요일이에요.',
+    });
     const controlEntry = await createManualHistoryRepository(f.database).create(
       {
         kind: 'note',

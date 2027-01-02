@@ -118,7 +118,7 @@ export function useOverviewVisitQuestionsArtifact(
     access.canAct() &&
     store.getSnapshot().activeId === session?.id &&
     isExpectedVisit(owner.current, ...expected);
-  const { pending, start, failure, noEvidence, noSupportedTopic } =
+  const { pending, start, fail, failure, noEvidence, noSupportedTopic } =
     useOverviewVisitAction({
       appointment,
       prepare,
@@ -126,7 +126,7 @@ export function useOverviewVisitQuestionsArtifact(
       store,
       allowed: canCreate,
       current: canAct,
-      signal: controller.signal,
+      owned: expected => isExpectedVisit(owner.current, expected),
       loadAppointment,
       invalidate,
       failed: () => setFailed(true),
@@ -135,8 +135,6 @@ export function useOverviewVisitQuestionsArtifact(
         settlement.capture({
           sessionId,
           appointment: expectedAppointment,
-          action: controller.signal,
-          presentation: access.capturePresentation(),
         }),
     });
   const undecided = Boolean(
@@ -155,7 +153,7 @@ export function useOverviewVisitQuestionsArtifact(
       !eligible ||
       (!canCreate && Boolean(possibilityCreateBlocked(store, session))),
     start,
-    fail: () => setFailed(true),
+    fail,
   });
   // While an explicit generation settles, keep showing what was there before.
   const startReceipt = useRef<string | undefined>(undefined);

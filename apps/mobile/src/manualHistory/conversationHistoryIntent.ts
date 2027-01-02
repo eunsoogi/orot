@@ -14,15 +14,26 @@ const payload = (question: string) => {
   )?.trim();
 };
 
+// "비밀인데 …" tells something private, and "비번이라 쉬어요" is a day off.
+const secretName =
+  /비밀\s*(?:번호|키|코드|문구|구문|질문|단어)|비번(?!\s*(?:인|날|때|이라(?!고)|이에요|이야|입니다))|비번[^.!?\n]*\d{3}|패스\s*워드|패스\s*코드|핀\s*(?:번호|코드)|암호(?!화)|복구\s*(?:코드|구문)|인증\s*(?:코드|번호)|토큰\s*값/u;
+/** A password, a credential or a code. It is neither kept nor sent for keeping. */
+export const holdsSecret = (text: string): boolean =>
+  secretName.test(text) ||
+  /\b(?:password|passphrase|api[ _-]*key|secret|credential|access[ _-]*token|refresh[ _-]*token|recovery[ _-]*(?:code|phrase)|otp|pin|sk-(?:proj-)?[\w-]{10,}|gh[pousr]_[\w]{10,})\b/iu.test(
+    text,
+  );
+
 /** Do not turn raw secrets, opt-outs, hypothetical or quoted content into durable memory.
  * This is a conservative text classifier, not proof that general prose contains no sensitive values. */
 export function isEligibleConversationMemorySource(text: string): boolean {
   return (
     Boolean(text.trim()) &&
-    !/[?？`<>「」“”"]|https?:\/\/|예를\s*들|만약|가정(?:하|이|이라)|인용|기억하지|저장하지|기록하지|비밀|비밀번호|비밀\s*키|복구\s*(?:코드|구문)|인증\s*코드|토큰\s*값/iu.test(
+    !holdsSecret(text) &&
+    !/[?？`<>「」“”"]|https?:\/\/|예를\s*들|만약|가정(?:하|이|이라)|인용|기억하지|저장하지|기록하지/iu.test(
       text,
     ) &&
-    !/\b(?:password|passphrase|api[ _-]*key|secret|credential|access[ _-]*token|refresh[ _-]*token|recovery[ _-]*(?:code|phrase)|otp|pin|sk-(?:proj-)?[\w-]{10,}|gh[pousr]_[\w]{10,}|(?:never|not|don't)\s+(?:retain|preserve|memorize|archive|log|record|store|remember|save)|hypothetical|suppose|imagine|if|for example)\b/iu.test(
+    !/\b(?:(?:never|not|don't)\s+(?:retain|preserve|memorize|archive|log|record|store|remember|save)|hypothetical|suppose|imagine|if|for example)\b/iu.test(
       text,
     )
   );
@@ -74,34 +85,6 @@ export function hasConversationMemoryCommand(question: string): boolean {
   );
 }
 
-/** Identify the end of the existing colon control label, without selecting a
- * statement. A post-model source check can then prove exactly what was omitted. */
-export function protectedMemoryControlPrefixEnd(message: string): number {
-  const matched = commandPrefix.exec(message);
-  if (!matched?.[1]) return 0;
-  const end = matched[0].length - matched[1].length;
-  // The explicit past-history label has a separate legacy action. Do not
-  // erase that choice or reinterpret it through this source-span exception.
-  return /과거 건강 기록|past health history/iu.test(message.slice(0, end))
-    ? 0
-    : end;
-}
-
-/** Keep the exact pre-existing action grammar as a distinct evidence lane. */
-export function legacyConversationHistoryIntent(
-  question: string,
-): string | undefined {
-  const match =
-    /^(?:과거 건강 기록으로 저장해(?:\s*줘)?|save (?:this )?as past health history)\s*[:：]\s*([\s\S]+)$/iu.exec(
-      question.trim(),
-    );
-  const legacy = match?.[1] ?? commandSuffix.exec(question.trim())?.[1];
-  const text = legacy?.trim();
-  return text && text.length <= 900 && !isHistoryPointer(text)
-    ? text
-    : undefined;
-}
-
 /** Only a complete current-message command authorizes a local write without a fresh review. */
 export function conversationHistoryIntent(
   question: string,
@@ -115,6 +98,18 @@ export function conversationHistoryIntent(
     isEligibleConversationMemorySource(text)
     ? text
     : undefined;
+}
+
+// A sentence with a verb, so that "내 병을 기억해" alone states nothing.
+const statementEnd =
+  /(?:[다요죠네음함임지야어아해])\s*[.!。]?$|^(?:i|my|i['’]m)\b.+\s/iu;
+
+export const isStatement = (text: string) => statementEnd.test(text);
+
+/** What a request to remember states itself, when it states something. */
+export function statementToRemember(question: string): string | undefined {
+  const own = conversationHistoryIntent(question);
+  return own && isStatement(own) ? own : undefined;
 }
 
 /** A referential save command is not itself a user fact or report-save authority. */

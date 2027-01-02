@@ -6,7 +6,10 @@ import '../testSupport/mockLookupCallOwners';
 import { utf8ByteLength } from '../../aiFeatures/integration/evidenceUtils';
 import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import { generatedSaveDeclarations } from '../../conversationTools/generatedSaveDeclarations';
-import { statementSaveDeclarations } from '../../conversationTools/statementSaveDeclarations';
+import {
+  changeDeclaration,
+  changeFields,
+} from '../../conversationTools/changeDeclaration';
 import { widestLiveCommonPolicy } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import { liveArgumentsNotRun } from '../liveArgumentsNotRun';
 import { liveCommonCatalog } from '../liveConversationReadCatalog';
@@ -72,17 +75,16 @@ const accepted: Record<string, readonly object[]> = {
       visit: '가'.repeat(200),
     },
   ],
-  ...Object.fromEntries(
-    statementSaveDeclarations.map(({ name, field, inputSchema }) => [
-      name,
-      [
-        {
-          [field]: '가'.repeat(
-            Object.values(inputSchema.properties)[0]!.maxLength,
-          ),
-        },
-      ],
-    ]),
+  [changeDeclaration.name]: changeFields.properties.action.enum.flatMap(
+    action =>
+      changeFields.properties.item.enum.map(item => ({
+        action,
+        item,
+        // Longer than what people say in one message.
+        target: '가'.repeat(200),
+        from: long(''),
+        text: long(''),
+      })),
   ),
   ...Object.fromEntries(
     generatedSaveDeclarations.map(({ name, parameters }) => [
@@ -119,9 +121,9 @@ const refused: readonly (readonly [string, object])[] = [
   ),
   [recordSource, { evidenceId: 'source-1' }],
   [memorySource, { evidenceId: 'e1234567890123' }],
-  ...statementSaveDeclarations.map(
-    ({ name, field }) => [name, { [field]: '가'.repeat(1001) }] as const,
-  ),
+  [changeDeclaration.name, {}],
+  [changeDeclaration.name, { action: 'replace', item: 'memory' }],
+  [changeDeclaration.name, { action: 'save', item: 'photo' }],
   ...generatedSaveDeclarations.map(
     ({ name }) => [name, { target: 'another' }] as const,
   ),

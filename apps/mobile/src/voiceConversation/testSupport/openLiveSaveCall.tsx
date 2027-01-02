@@ -41,6 +41,7 @@ export interface LiveSaveCall {
   transition: ReturnType<typeof mockOwnedToolVisibility>['transition'];
   /** The device locks and its protected data closes. */
   lock(): void;
+  unlock(): void;
   /** The conversation renders again, as any change around the call makes it. */
   rerender(selectionRevision?: number): Promise<void>;
   /** Settings no longer grants the call's audio. */
@@ -171,6 +172,7 @@ export async function openLiveSaveCall(
           ),
         transition: visibility.transition,
         lock: visibility.lock,
+        unlock: visibility.unlock,
         async rerender(selectionRevision) {
           await view.rerender(entry(selectionRevision));
         },

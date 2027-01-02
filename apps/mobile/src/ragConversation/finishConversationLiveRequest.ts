@@ -121,6 +121,14 @@ export async function finishConversationLiveRequest(
   await finalize.lifetime(lifetime, id, controller);
   if (activities.get(id) === presentation.activity) activities.delete(id);
   if (controllers.get(id) !== controller) return;
+  if (
+    controller.signal.aborted &&
+    !request.committed &&
+    stopStatus === 'interrupted' &&
+    request.failedAnswerMemorySave &&
+    retained
+  )
+    await retained.recordFailedMemorySave(request.question)?.catch(() => {});
   if (controller.signal.aborted && !request.committed) {
     cancel(id, true, stopStatus);
     return;

@@ -46,9 +46,8 @@ export function useConversationRecordingAttachment(
     setPage(emptyRecordingPage);
   }, []);
   const suspend = useCallback(() => {
-    stop();
     pauseRecordingPicker(picker, setPage);
-  }, [stop]);
+  }, []);
   // An open list belongs to the model it was opened for.
   useLayoutEffect(() => close, [modelRevision, close]);
   useReferencePickerLifecycle({

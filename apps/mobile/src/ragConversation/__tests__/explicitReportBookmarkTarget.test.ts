@@ -1,10 +1,13 @@
 import { Alert, AppState } from 'react-native';
-import { pressAlertButton } from '../../../test-support/pressAlertButton';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { createConversationSessions } from '../conversationSessions';
 import { handleExplicitDailyReportBookmark } from '../explicitDailyReportBookmark';
+import { tellReportBookmark } from '../tellReportBookmark';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');
+jest.mock('../tellReportBookmark');
+const told = jest.mocked(tellReportBookmark);
+beforeEach(() => told.mockReset().mockResolvedValue());
 jest.mock('../conversationExecutionNative', () => ({
   conversationExecutionNative: () => ({
     protectedDataAvailable: async () => true,
@@ -72,10 +75,6 @@ test.each([
     } as unknown as Storage);
     try {
       expect(handleExplicitDailyReportBookmark({ store, id })).toBe(true);
-      if (chosen === 'daily') {
-        expect(open).not.toHaveBeenCalled();
-        await pressAlertButton(alert, 1);
-      }
       await new Promise<void>(resolve => setImmediate(() => resolve()));
       expect(bookmarkDailyReport).toHaveBeenCalledTimes(
         chosen === 'daily' ? 1 : 0,
@@ -86,10 +85,9 @@ test.each([
       if (chosen === 'none') {
         expect(open).not.toHaveBeenCalled();
         expect(alert).toHaveBeenCalledTimes(1);
-        expect(alert).not.toHaveBeenCalledWith(
-          '보고서 링크를 기억에 보관했어요.',
-        );
+        expect(told).not.toHaveBeenCalled();
       } else {
+        expect(alert).not.toHaveBeenCalled();
         const save =
           chosen === 'daily' ? bookmarkDailyReport : bookmarkHealthSummary;
         expect(save).toHaveBeenCalledWith(
@@ -159,19 +157,21 @@ test.each([true, false])(
     >);
     try {
       expect(handleExplicitDailyReportBookmark({ store, id })).toBe(true);
-      if (!photoAfterReport) await pressAlertButton(alert, 1);
       await new Promise<void>(resolve => setImmediate(() => resolve()));
       expect(save).toHaveBeenCalledTimes(photoAfterReport ? 0 : 1);
       if (photoAfterReport) {
         expect(open).not.toHaveBeenCalled();
-        expect(alert).not.toHaveBeenCalledWith(
-          '보고서 링크를 기억에 보관했어요.',
-        );
+        expect(told).not.toHaveBeenCalled();
       } else {
         expect(save).toHaveBeenCalledWith(
           expect.objectContaining({
             artifactId: 'live-report',
           }),
+        );
+        expect(told).toHaveBeenCalledWith(
+          'report',
+          { artifactId: 'live-report', sessionId: 'synthetic-session' },
+          true,
         );
       }
     } finally {

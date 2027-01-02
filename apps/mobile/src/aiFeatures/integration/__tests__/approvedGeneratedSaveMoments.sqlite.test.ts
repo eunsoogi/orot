@@ -7,11 +7,7 @@ import {
 import { t } from '../../../i18n';
 import { departingApp } from '../../../ragConversation/testSupport/departingApp';
 import { mockDevice } from '../../../storage/testSupport/mockStoredSaveServices';
-import {
-  runApprovedGeneratedSaveMoment,
-  type SaveInterruption,
-  type SaveMoment,
-} from '../testSupport/approvedSaveMomentFixture';
+import { runApprovedGeneratedSaveMoment } from '../testSupport/approvedSaveMomentFixture';
 import { pairRows } from '../../../../test-support/pairRows';
 
 const installExecution = mockNativeModulePerTest('ConversationExecutionModule');
@@ -49,12 +45,23 @@ describe('approved generated saves across departure and lock moments', () => {
   const matrix = pairRows(
     tools.flatMap(tool =>
       (
-        ['in-write', 'after-commit'] as const satisfies readonly SaveMoment[]
-      ).flatMap(moment =>
-        (['leave', 'lock'] as const satisfies readonly SaveInterruption[]).map(
-          interruption => [tool, moment, interruption] as const,
-        ),
-      ),
+        [
+          ['asked', 'leave'],
+          ['in-write', 'leave'],
+          ['in-write', 'lock'],
+          ['after-commit', 'leave'],
+          ['after-commit', 'lock'],
+        ] as const
+      )
+        .filter(
+          ([moment, event]) =>
+            !(
+              tool === 'remember-conversation-answer' &&
+              moment === 'in-write' &&
+              event === 'lock'
+            ),
+        )
+        .map(row => [tool, ...row] as const),
     ),
     models,
   ).map(([row, providerId]) => [...row, providerId] as const);
@@ -80,6 +87,27 @@ describe('approved generated saves across departure and lock moments', () => {
         answer: expect.stringContaining(expectedSavedText(tool)),
       });
       expect(result.second?.status).toBe('answer');
+    },
+    30000,
+  );
+
+  it.each(models)(
+    'an explicitly requested answer save rolls back on lock and only a new request writes (%s)',
+    async providerId => {
+      const result = await runApprovedGeneratedSaveMoment({
+        tool: 'remember-conversation-answer',
+        providerId,
+        app: makeApp(),
+        moment: 'in-write',
+        interruption: 'lock',
+        repeat: true,
+      });
+      expect(result.triggered).toBe(1);
+      expect(result.savedBeforeRepeat).toHaveLength(0);
+      expect(result.first).toMatchObject({ status: 'failure' });
+      expect(result.second).toMatchObject({ status: 'answer' });
+      expect(result.saved).toHaveLength(1);
+      expect(result.writesWhileAway).toBe(0);
     },
     30000,
   );
@@ -127,10 +155,30 @@ describe('approved generated saves across departure and lock moments', () => {
     expect(result.triggered).toBe(1);
     expect(result.saved).toHaveLength(0);
     expect(result.first).toMatchObject({
-      status: 'failure',
-      kind: 'generated_report_unavailable',
+      status: 'answer',
+      unsavedAnswerMemory: true,
     });
   });
+
+  it.each(models)(
+    'keeps model-selected visit questions when a photo is attached during the save (%s)',
+    async providerId => {
+      const result = await runApprovedGeneratedSaveMoment({
+        tool: 'remember-visit-questions',
+        providerId,
+        app: makeApp(),
+        moment: 'in-write',
+        interruption: 'leave',
+        onHeld: ({ attachPhoto }) => attachPhoto(),
+      });
+      expect(result.triggered).toBe(1);
+      expect(result.saved).toHaveLength(1);
+      expect(result.first).toMatchObject({
+        status: 'answer',
+        answer: expectedSavedText('remember-visit-questions'),
+      });
+    },
+  );
 
   it('stops with nothing saved when the person stops before the write commits', async () => {
     const app = makeApp();

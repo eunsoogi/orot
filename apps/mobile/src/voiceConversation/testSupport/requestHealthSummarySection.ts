@@ -2,7 +2,6 @@ import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import '../../../test-support/mocks/conversationExecution';
 import { act, waitFor } from '@testing-library/react-native';
 import { Alert, AppState } from 'react-native';
-import { pressAlertButton } from '../../../test-support/pressAlertButton';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { installReceiptFixturePlatform } from '../../aiFeatures/integration/testSupport/conversationReceiptFixturePlatform';
@@ -76,7 +75,6 @@ export async function requestSection(
   where: Where,
   entry: Entry,
   options: {
-    decline?: true;
     covers?: 'records-only';
     withdrawn?: true;
   } = {},
@@ -146,16 +144,6 @@ export async function requestSection(
         heard = speak(store, selectedAi, send);
       });
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1), bounded);
-    const asks = entry === 'spoken' && !options.covers && !options.withdrawn;
-    if (asks) {
-      await waitFor(() => expect(alert).toHaveBeenCalledTimes(1), bounded);
-      // The exact stored part is on screen and nothing is kept yet.
-      expect(alert.mock.calls[0]![1]).toBe(
-        `${section.title}\n\n${section.summary}`,
-      );
-      expect(await storage.listSavedGeneratedReportReferences()).toEqual([]);
-      await pressAlertButton(alert, options.decline ? 0 : 1);
-    }
     let ended: { outcome: unknown; spoken?: string } | undefined;
     Promise.all([send.mock.results[0]!.value, heard]).then(
       ([outcome, spoken]) => {
@@ -165,15 +153,6 @@ export async function requestSection(
         ended = { outcome: error };
       },
     );
-    const expected = asks ? 1 : 0;
-    await waitFor(
-      () =>
-        expect(Boolean(ended) || alert.mock.calls.length > expected).toBe(true),
-      bounded,
-    );
-    // A question nobody expected is declined, so the turn ends and the caller
-    // sees the extra question instead of waiting for an answer.
-    if (!ended) await pressAlertButton(alert, 0);
     await waitFor(() => expect(ended).toBeDefined(), bounded);
     return {
       ...ended!,

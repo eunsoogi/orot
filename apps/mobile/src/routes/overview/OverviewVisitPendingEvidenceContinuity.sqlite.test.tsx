@@ -66,7 +66,10 @@ describe.each(visitModelKinds)('%s', model => {
               );
               expect(await f.records.list('visit_question')).toEqual(before);
               expect(screen.queryByText(generated)).toBeNull();
-              await visitCard.failedGeneration(savedQuestion);
+              await visitCard.failedGeneration(
+                savedQuestion,
+                boundary === 'after retention' ? undefined : 'staleEvidence',
+              );
               if (model === 'on-device' && boundary === 'after retention') {
                 await expectVisitAfterRestart(scene, {
                   home: savedQuestion ? [f.question.questionText] : [],

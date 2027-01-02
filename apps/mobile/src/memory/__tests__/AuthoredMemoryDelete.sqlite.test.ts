@@ -13,7 +13,7 @@ import type { ConversationArtifact } from '../../storage/conversationArtifactTyp
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { readSavedLocalMemoryDatabase } from '../savedLocalMemories';
 import { savedAgentMemoryDeletion } from '../savedAgentMemoryDeletion';
-import { processStatementMemoryJobs } from '../userStatementMemoryProcessing';
+import { processAsEarlier } from '../testSupport/earlierStatementCopies';
 import { conversationStatementMemory } from '../userStatementMemory';
 
 const turn: ConversationArtifact = {
@@ -54,7 +54,7 @@ it.each(['upgrade archived app', 'fresh app, lazy archive'] as const)(
       // Exercise upgrade from an older primary whose existing user-statement
       // trigger still writes to the global source retirement channel.
       const obsoleteEngine = await remember(db);
-      await processStatementMemoryJobs(db, obsoleteEngine);
+      await processAsEarlier(db, obsoleteEngine);
       await obsoleteEngine.close();
       if (startup === 'upgrade archived app')
         await completeCanonicalLocalStorageSetup(db, registry, () => true);
@@ -189,9 +189,7 @@ it.each(['upgrade archived app', 'fresh app, lazy archive'] as const)(
         createdAt: '2026-11-02T10:00:00.000Z',
       };
       await surviving.append(newer);
-      expect(
-        await processStatementMemoryJobs(reopened, reopenedEngine),
-      ).toEqual({
+      expect(await processAsEarlier(reopened, reopenedEngine)).toEqual({
         failed: 0,
       });
       const results = await readSavedLocalMemoryDatabase(reopened, () => true);

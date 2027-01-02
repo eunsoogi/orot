@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import { installConversationExecution } from '../../../test-support/installConversationExecution';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
@@ -30,6 +31,8 @@ import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixtu
 import { serializeTransactions } from '../../storage/testSupport/serializeTransactions';
 import { healthSummarySectionSelectedModel } from '../testSupport/healthSummarySectionSelectedModel';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
+import { readConversationChanges } from '../../storage/conversationChangeLines';
+import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 jest.mock('../openSavedGeneratedReportReferences');
 test.each([
   ['contextual', 'on-device'],
@@ -41,11 +44,11 @@ test.each([
   async (mode, where) => {
     const f = await setup();
     serializeTransactions(f.database);
+    jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(f.database);
     const before = AppState.currentState;
     AppState.currentState = 'active';
     const restore = installReceiptFixturePlatform(() => {});
     const restoreExecution = installConversationExecution();
-    const confirmHistorySave = jest.fn(async () => true);
     const search = jest.fn();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     try {
@@ -171,7 +174,6 @@ test.each([
                 signal,
                 {
                   ...observer,
-                  confirmHistorySave,
                   suppressContextualOpening: true,
                   expectedConversationModel: model,
                   templateProposalOwner: currentModelOwner(model),
@@ -199,15 +201,14 @@ test.each([
         );
         await fireEvent.press(screen.getByTestId('rag-conversation-send'));
         if (mode === 'exact-local') {
-          await waitFor(() =>
-            expect(alert).toHaveBeenCalledWith(
-              '보고서 링크를 기억에 보관했어요.',
-            ),
-          );
+          await waitFor(async () => {
+            const lines = await readConversationChanges(f.database, [reply.id]);
+            expect(lines.get(reply.id)).toMatchObject([{ state: 'done' }]);
+          });
+          expect(alert).not.toHaveBeenCalled();
           expect(observedTarget).not.toHaveBeenCalled();
           expect(generate).not.toHaveBeenCalled();
           expect(readback).not.toHaveBeenCalled();
-          expect(confirmHistorySave).not.toHaveBeenCalled();
         } else {
           await waitFor(() => expect(observedOutcome).toHaveBeenCalledTimes(1));
           expect(observedTarget).toHaveBeenCalledWith(reply.id);
@@ -227,7 +228,6 @@ test.each([
             await screen.findByText('보고서 링크를 기억에 보관했어요.'),
           ).toBeTruthy();
           expect(screen.queryByText('Untrusted model confirmation')).toBeNull();
-          expect(confirmHistorySave).toHaveBeenCalledTimes(1);
         }
         expect(search).not.toHaveBeenCalled();
         expect(

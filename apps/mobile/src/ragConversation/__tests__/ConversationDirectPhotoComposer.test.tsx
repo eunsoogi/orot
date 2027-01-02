@@ -60,10 +60,15 @@ test('an image without text traverses the attached composer and only the dedicat
   expect(f.session().savedHistoryDisplay).toEqual([]);
 });
 
-test('opted-in automatic memory excludes a direct photo and its authored preference', async () => {
-  const f = await fixture({ enableOrdinaryMemory: true });
-  expect(f.optedIn).toBe(true);
+test('nothing is kept from a direct photo and its words', async () => {
+  const f = await fixture();
   const authored = 'For future replies, I prefer concise answers.';
+  const change = {
+    item: 'memory' as const,
+    action: 'save' as const,
+    from: authored,
+    text: authored,
+  };
   const sessionId = f.session().id;
   await render(f.view);
   await act(() => f.store.setDraft(sessionId, authored));
@@ -74,8 +79,7 @@ test('opted-in automatic memory excludes a direct photo and its authored prefere
     model: 'gpt-6.2-sol',
     directPhoto: { text: authored, jpegBase64: syntheticDirectJPEG },
   });
-  expect(f.memoryCapture).not.toHaveBeenCalled();
-  expect(f.memorySave).not.toHaveBeenCalled();
+  expect(f.onAnswerStored).not.toHaveBeenCalled();
   expect(await f.storage.listCompletionIdentities()).toEqual([]);
 
   await act(async () => {
@@ -91,7 +95,7 @@ test('opted-in automatic memory excludes a direct photo and its authored prefere
             answer,
             modelId: 'synthetic',
             providerId: 'synthetic',
-            proactiveMemory: true,
+            changes: [change],
             sources: [],
             citations: [],
           },
@@ -101,9 +105,12 @@ test('opted-in automatic memory excludes a direct photo and its authored prefere
       },
     );
   });
-  expect(f.memoryCapture).toHaveBeenCalledTimes(1);
-  expect(f.memorySave).toHaveBeenCalledTimes(1);
-  expect(await f.memorySave.mock.results[0]?.value).toBe(true);
+  expect(f.onAnswerStored).toHaveBeenCalledTimes(1);
+  expect(f.onAnswerStored).toHaveBeenCalledWith(
+    expect.objectContaining({ question: authored }),
+    [change],
+    undefined,
+  );
 });
 
 test.each(['denied', 'retired', 'unsupported'])(

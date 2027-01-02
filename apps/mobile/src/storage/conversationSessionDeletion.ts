@@ -1,3 +1,4 @@
+import { cleanUpConversationMealPhotos } from './conversationMealPhotoCleanup';
 import type { SqlDatabase } from '@orot/storage';
 import { deleteConversationSessionRows } from './conversationSessionDeletionRows';
 import { notifyConversationDeletionCommitted } from './conversationDeletionNotifications';
@@ -108,6 +109,7 @@ export async function prepareConversationSessionDeletion(
           preview.items.map(item => item.id),
         );
         drainVisitQuestionRemovals();
+        await cleanUpConversationMealPhotos(database);
         await hooks.reconcileStoredPhotos?.().catch(() => {});
         if (state.queuedPhotos)
           await hooks.retryConfirmedPhotoCleanup?.().catch(() => {});

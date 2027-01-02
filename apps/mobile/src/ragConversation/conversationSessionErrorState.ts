@@ -42,6 +42,12 @@ export const conversationSessionErrorState = {
       draft,
       draftEditRevision:
         (session?.draftEditRevision ?? 0) + Number(session?.draft !== draft),
+      draftIdentity:
+        session?.draft === draft
+          ? session.draftIdentity
+          : draft
+            ? Symbol()
+            : undefined,
       // The notice describes the rejected draft, not the newly edited text.
       ...(session?.errorSurface && session.draft !== draft
         ? { error: '' }

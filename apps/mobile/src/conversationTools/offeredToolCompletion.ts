@@ -8,7 +8,7 @@ import {
 } from './declaredToolResults';
 import { generatedSaveDeclarations } from './generatedSaveDeclarations';
 import { healthContextToolDefinition } from './healthContextToolDefinition';
-import { statementSaveDeclarations } from './statementSaveDeclarations';
+import { changeDeclaration } from './changeDeclaration';
 
 /** What a model reads about each declared tool other than a search. A search
  * definition comes with its consent-checked adapter. */
@@ -19,11 +19,11 @@ export const stockToolDefinitions: readonly ModelFacingTool[] = [
     description,
     inputSchema: parameters as unknown as ModelFacingTool['inputSchema'],
   })),
-  ...statementSaveDeclarations.map(({ name, description, inputSchema }) => ({
-    id: name,
-    description,
-    inputSchema,
-  })),
+  {
+    id: changeDeclaration.name,
+    description: changeDeclaration.description,
+    inputSchema: changeDeclaration.inputSchema,
+  },
   ...generatedSaveDeclarations.map(({ name, description, parameters }) => ({
     id: name,
     description,

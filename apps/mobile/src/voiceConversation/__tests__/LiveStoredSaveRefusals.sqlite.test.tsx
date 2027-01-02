@@ -1,8 +1,11 @@
 import { liveStoredSaveCall } from '../testSupport/liveStoredSaveCall';
-import { screen, waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 import { generatedSaveDeclarations } from '../../conversationTools/generatedSaveDeclarations';
 import {
-  approve,
+  heldWrite,
+  interruptStoredWrite,
+} from '../testSupport/aroundLiveSaveWrite';
+import {
   liveSaveInterruptions,
   type LiveSaveInterruptions,
 } from '../testSupport/liveSaveInterruptions';
@@ -15,28 +18,22 @@ const interruptions: LiveSaveInterruptions<Call> = {
   'another session': [
     async call => {
       call.setLease({ id: 'foreign', version: 0 });
-      await approve();
     },
     ['not_saved'],
   ],
   'an expired lease': [
     async call => {
       call.setLease({ ...call.original.session, version: 1 });
-      await approve();
     },
     ['not_saved'],
   ],
   'another displayed result': [
-    async call => {
-      call.show([...call.original.messages]);
-      await approve();
-    },
+    async call => call.show([...call.original.messages]),
     ['not_saved'],
   ],
   'a changed original': [
     async call => {
       await call.original.change();
-      await approve();
     },
     ['not_saved'],
   ],
@@ -48,16 +45,21 @@ describe.each(Object.keys(interruptions))('%s', reason => {
     async tool => {
       await liveStoredSaveCall(tool, async call => {
         const [interrupt, statuses] = interruptions[reason]!;
+        const write = heldWrite();
+        interruptStoredWrite(
+          call.original.storage,
+          tool,
+          'before the commit',
+          write.hold,
+        );
         await call.ask('first');
-        await call.confirmation();
+        await write.started;
         await interrupt(call);
+        await act(async () => write.release());
         await waitFor(() =>
           expect(call.results()).toEqual(
             statuses.map(status => ({ tool, status })),
           ),
-        );
-        await waitFor(() =>
-          expect(screen.queryByTestId('voice-action-save')).toBeNull(),
         );
         expect(await call.original.saved()).toEqual([]);
       });

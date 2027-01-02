@@ -4,7 +4,7 @@ import {
   transcriptSegment,
 } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { removeLegacySymptom } from '../../../routes/legacySymptomDeletion';
-import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
+import { earlierConversationNote } from '../../../storage/testSupport/earlierConversationNote';
 import {
   deleteRecord,
   editRecord,
@@ -196,11 +196,11 @@ export const refusals: Record<string, Refusal> = {
         question: '기억해 줘: 합성 메모예요.',
       };
       await f.storage.startRequest({ ...turn, id: 'remember', createdAt: at });
-      await saveConversationHealthHistory(
-        f.db,
-        { ...turn, requestId: 'remember', localOnly: true },
-        new AbortController().signal,
-      );
+      await earlierConversationNote(f.db, {
+        requestId: 'remember',
+        sessionId: 'selected',
+        text: '합성 메모예요.',
+      });
       const [note] = await createManualHistoryRepository(f.db).list();
       return recordIds(note!.id);
     },

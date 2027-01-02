@@ -76,7 +76,6 @@ export function createConversationColdRequest(
       continued.isReadable(input.find(id));
     let turn: Turn | undefined;
     let activity: turnActivity.ConversationTurnActivity | undefined;
-    let memory: ReturnType<typeof continued.coldTurnObserver>['memory'];
     let paused = false,
       ended = false;
     const snapshot = createConversationActivity(id, bubble.id, user.id);
@@ -133,7 +132,7 @@ export function createConversationColdRequest(
         activityChanged: activityNotifier(current, input.update, id, snapshot),
       });
       input.activities.set(id, activity);
-      const own = continued.coldTurnObserver(
+      const observer = continued.coldTurnObserver(
         { ...input, cold },
         {
           id,
@@ -146,12 +145,7 @@ export function createConversationColdRequest(
           recovery,
         },
       );
-      memory = own.memory;
-      const result = await cold.resume(
-        identity,
-        controller.signal,
-        own.observer,
-      );
+      const result = await cold.resume(identity, controller.signal, observer);
       if (
         !ownsOutcome(
           current(),
@@ -183,10 +177,6 @@ export function createConversationColdRequest(
         });
         if (change) input.update(id, change);
         input.lifetime.answered(controller, request.committed);
-        if (request.committed) {
-          memory?.show();
-          memory = undefined;
-        }
       } else {
         input.lifetime.outcome(controller, result.outcome);
         input.update(id, {
@@ -214,7 +204,6 @@ export function createConversationColdRequest(
           });
       }
     } finally {
-      memory?.discard();
       input.steering?.finish(id, current, paused || !request.committed);
       activity?.finish(
         paused ? 'interrupted' : input.lifetime.failureStatus(controller),

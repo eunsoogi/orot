@@ -8,15 +8,12 @@ import {
 } from 'react-native-keychain';
 import { createManualHistoryRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  captureOrdinaryConversationMemoryAdmission,
-  openOrdinaryConversationMemoryOwner,
-  readOrdinaryConversationMemorySettings,
-} from '../ordinaryConversationMemoryDeviceOwner';
+import { visitQuestionsLinkMemoryDeviceOwner } from '../ordinaryConversationMemoryDeviceOwner';
 import { openLocalAgentMemoryDatabase } from '../secureDatabase';
 
-const service = 'com.orot.mobile.ordinary-conversation-memory-authority.v1';
-const account = 'ordinary-conversation-memory-authority';
+const service = 'com.orot.mobile.visit-questions-link-memory-authority.v1';
+const account = 'visit-questions-link-memory-authority';
+const deviceSwitch = visitQuestionsLinkMemoryDeviceOwner;
 const settingsOwns = () => true;
 const read = jest.mocked(getGenericPassword);
 const write = jest.mocked(setGenericPassword);
@@ -29,17 +26,15 @@ test('confirmed missing device authority and no SQLite enrollment is a read-only
   openMemoryDatabase.mockResolvedValue(sqlite.database);
   const ddl = jest.spyOn(sqlite.database, 'execute');
   try {
-    const owner = await openOrdinaryConversationMemoryOwner();
-    await expect(readOrdinaryConversationMemorySettings(owner)).resolves.toBe(
-      'off',
-    );
+    const owner = await deviceSwitch.openOwner();
+    await expect(deviceSwitch.readSettings(owner)).resolves.toBe('off');
     expect(write).not.toHaveBeenCalled();
     expect(
       ddl.mock.calls.filter(([sql]) => /^CREATE TABLE/u.test(sql)),
     ).toEqual([]);
     expect(
       await sqlite.database.execute(
-        "SELECT name FROM main.sqlite_schema WHERE name = 'ordinary_conversation_memory_enrollment'",
+        "SELECT name FROM main.sqlite_schema WHERE name = 'visit_questions_link_memory_enrollment'",
       ),
     ).toMatchObject({ rows: [] });
     await expect(owner.capture()).resolves.toBeUndefined();
@@ -67,7 +62,7 @@ test.each([
     else if (kind === 'catalog-conflict') {
       read.mockResolvedValue(false);
       await sqlite.database.execute(
-        'CREATE VIEW ordinary_conversation_memory_enrollment AS SELECT 1 AS singleton',
+        'CREATE VIEW visit_questions_link_memory_enrollment AS SELECT 1 AS singleton',
       );
     } else {
       read.mockResolvedValue({
@@ -87,8 +82,8 @@ test.each([
     }
     const sql = jest.spyOn(sqlite.database, 'execute');
     try {
-      const owner = await openOrdinaryConversationMemoryOwner();
-      const outcome = readOrdinaryConversationMemorySettings(owner);
+      const owner = await deviceSwitch.openOwner();
+      const outcome = deviceSwitch.readSettings(owner);
       if (kind === 'locked') await expect(outcome).rejects.toBe(locked);
       else if (kind === 'catalog-conflict')
         await expect(outcome).rejects.toThrow(
@@ -119,8 +114,8 @@ test('requires the dedicated device-only owner besides the restored SQLite recei
   });
   openMemoryDatabase.mockResolvedValue(sqlite.database);
   try {
-    const owner = await openOrdinaryConversationMemoryOwner();
-    const sameOwner = await openOrdinaryConversationMemoryOwner();
+    const owner = await deviceSwitch.openOwner();
+    const sameOwner = await deviceSwitch.openOwner();
     expect(sameOwner).toBe(owner);
     await expect(owner.capture()).resolves.toBeUndefined();
     expect(write).not.toHaveBeenCalled();
@@ -144,7 +139,7 @@ test('requires the dedicated device-only owner besides the restored SQLite recei
       release = resolve;
     }).then(() => sqlite.database);
     openMemoryDatabase.mockReturnValueOnce(blockedOwnerOpen);
-    const olderAdmission = captureOrdinaryConversationMemoryAdmission();
+    const olderAdmission = deviceSwitch.captureAdmission();
     try {
       await expect(owner.enable(settingsOwns)).resolves.toBe(true);
     } finally {
@@ -152,7 +147,7 @@ test('requires the dedicated device-only owner besides the restored SQLite recei
     }
     await expect(olderAdmission).resolves.toBeUndefined();
     const writesAfterExplicitEnrollment = write.mock.calls.length;
-    const original = (await captureOrdinaryConversationMemoryAdmission())!;
+    const original = (await deviceSwitch.captureAdmission())!;
     expect(original.isCurrent()).toBe(true);
 
     const saved = device.value;
@@ -202,32 +197,28 @@ test('a restored receipt cannot create notes until resetting and explicitly enab
       details: 'Synthetic previously saved note.',
       effectiveDate: { status: 'unknown' },
     });
-    const owner = await openOrdinaryConversationMemoryOwner();
+    const owner = await deviceSwitch.openOwner();
     expect(await owner.enable(settingsOwns)).toBe(true);
-    const old = (await captureOrdinaryConversationMemoryAdmission())!;
+    const old = (await deviceSwitch.captureAdmission())!;
     device.value = false;
     write.mockClear();
-    expect(await readOrdinaryConversationMemorySettings(owner)).toBe(
-      'unavailable',
-    );
-    expect(await captureOrdinaryConversationMemoryAdmission()).toBeUndefined();
+    expect(await deviceSwitch.readSettings(owner)).toBe('unavailable');
+    expect(await deviceSwitch.captureAdmission()).toBeUndefined();
     expect(old.isCurrent()).toBe(false);
     expect(write).not.toHaveBeenCalled();
     expect(await history.get(prior.id)).toMatchObject({
       details: prior.details,
     });
     expect(await owner.revoke()).toBe(true);
-    expect(await readOrdinaryConversationMemorySettings(owner)).toBe('off');
+    expect(await deviceSwitch.readSettings(owner)).toBe('off');
     const inactive = await read({ service });
     if (!inactive) throw new Error('Missing revoked fixture metadata.');
     device.value = { ...inactive, password: 'null' };
-    expect(await readOrdinaryConversationMemorySettings(owner)).toBe(
-      'unavailable',
-    );
+    expect(await deviceSwitch.readSettings(owner)).toBe('unavailable');
     device.value = inactive;
-    expect(await captureOrdinaryConversationMemoryAdmission()).toBeUndefined();
+    expect(await deviceSwitch.captureAdmission()).toBeUndefined();
     expect(await owner.enable(settingsOwns)).toBe(true);
-    const current = (await captureOrdinaryConversationMemoryAdmission())!;
+    const current = (await deviceSwitch.captureAdmission())!;
     expect(current.deviceEpoch).not.toBe(old.deviceEpoch);
     expect(old.isCurrent()).toBe(false);
     expect(await history.list()).toEqual([prior]);

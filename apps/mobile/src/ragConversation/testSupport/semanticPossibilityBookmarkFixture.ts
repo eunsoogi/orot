@@ -78,6 +78,7 @@ export function semanticPossibilityBookmarkFixture(
     expect(call.tools?.find(tool => tool.name === name)).toBeDefined();
     if (call.messages.some(message => message.role === 'tool'))
       return syntheticNoPossibilityOriginal(fallback);
+    await selected.whileAnswering();
     return providerSuccess({
       text: 'Untrusted provider prose.',
       finishReason: 'tool_calls' as const,
@@ -105,7 +106,6 @@ export function semanticPossibilityBookmarkFixture(
     mode,
   );
   const consent = { authorize: jest.fn(async () => 'authorized' as const) };
-  const confirmHistorySave = jest.fn(selected.confirm);
   const search = jest.fn();
   const run = createRagConversationService({
     selectedAi: selected.resolve,
@@ -132,7 +132,7 @@ export function semanticPossibilityBookmarkFixture(
       text,
       history,
       signal,
-      { ...observer, confirmHistorySave, suppressContextualOpening: true },
+      { ...observer, suppressContextualOpening: true },
       context,
     );
     observed(out);
@@ -166,7 +166,6 @@ export function semanticPossibilityBookmarkFixture(
               result: expect.objectContaining({ status: 'nothing_to_act_on' }),
             }),
           );
-        expect(confirmHistorySave).toHaveBeenCalledTimes(retired ? 1 : 0);
         expect(write).not.toHaveBeenCalled();
         expect(reopen).not.toHaveBeenCalled();
         expect(await storage.listBookmarkedConversationPossibilities()).toEqual(
@@ -183,7 +182,6 @@ export function semanticPossibilityBookmarkFixture(
         ),
       );
       expect(generate).toHaveBeenCalledTimes(1);
-      expect(confirmHistorySave).toHaveBeenCalledTimes(1);
       expect(write).toHaveBeenCalledWith(
         expect.objectContaining({
           artifactId: saved.id,

@@ -8,6 +8,7 @@ import {
 } from '@orot/storage';
 import type { MealExportChoice } from './mealPhotoExport';
 import type { MealPhotoNative } from './mealPhotoNative';
+import { discardUnownedMealPhotos } from './discardUnownedMealPhotos';
 import { readCommittedScreen } from '../storage/committedScreenRead';
 
 const retired = Symbol('selected meal deletion retired');
@@ -79,14 +80,12 @@ export function createSelectedMealDeletion(
       if (!protectionCurrent()) return true;
       // Photos are app-owned copies. Never touch any file without acknowledged
       // DB settlement; missed cleanup belongs to existing launch reconciliation.
-      const reused = await database
-        .execute(
-          'SELECT id FROM meal_photos WHERE id IN (SELECT value FROM json_each(?)) LIMIT 1',
-          [JSON.stringify(photos)],
-        )
-        .catch(() => null);
-      if (reused && reused.rows.length === 0 && protectionCurrent())
-        await native.discardPhotos(photos).catch(() => undefined);
+      await discardUnownedMealPhotos(
+        database,
+        native,
+        photos,
+        protectionCurrent,
+      ).catch(() => undefined);
       return true;
     } catch (error) {
       if (error === retired) return false;

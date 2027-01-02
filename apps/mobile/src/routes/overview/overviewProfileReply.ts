@@ -2,12 +2,16 @@ import { localFileCitationFor } from '../../ragConversation/ephemeralLocalFileCi
 import { t } from '../../i18n';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
 import type { OverviewReportKind } from './OverviewReportNavigation';
-import { getRagConversationCopy } from '../../ragConversation/copy';
+import {
+  getRagConversationCopy,
+  getRagConversationFailureCopy,
+} from '../../ragConversation/copy';
 import { possibilityErrorKind } from '../../ragConversation/conversationError';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import {
   canPaintOverviewDirectPhoto,
   latestOverviewDisplayMessage,
+  showsOverviewInterruption,
 } from '../../ragConversation/overviewLiveConversationTurn';
 import { restoredConversationInterruptionCopy } from '../../ragConversation/restoredConversationInterruptionCopy';
 
@@ -48,20 +52,19 @@ export function overviewProfileReply(
   if (!session.busy) {
     const latest = latestOverviewDisplayMessage(session);
     if (
-      latest?.role === 'assistant' &&
-      latest.incomplete &&
-      latest.interruptionReason &&
-      latest.interruptionReason !== 'user-stopped' &&
-      !latest.restoredHistory &&
-      !latest.savedHistoryDisplayOnly &&
-      !latest.historyUnavailable
+      showsOverviewInterruption(latest) &&
+      latest.id !== session.dismissedOverviewPlainFinalId
     )
       return {
         type: 'error' as const,
         text:
-          latest.activity ??
-          restoredConversationInterruptionCopy(latest.interruptionReason) ??
-          getRagConversationCopy().progressInterrupted,
+          // Blank progress says nothing, so it never becomes an empty bubble.
+          latest.activity?.trim() ||
+          restoredConversationInterruptionCopy(latest.interruptionReason) ||
+          // A failed answer is not told as an interruption.
+          (latest.interruptionReason === 'provider-failed'
+            ? getRagConversationFailureCopy('unavailable')
+            : getRagConversationCopy().progressInterrupted),
       };
     if (
       latest?.role === 'assistant' &&

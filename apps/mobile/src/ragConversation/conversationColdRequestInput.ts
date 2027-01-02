@@ -28,7 +28,4 @@ export type ConversationColdRequestInput = {
   lifetime: ReturnType<typeof createConversationRequestLifetime>;
   saveRecovery: ReturnType<typeof createConversationRequestSaveRecovery>;
   execution?: ConversationSessionOptions['execution'];
-  ordinaryMemory?: ReturnType<
-    typeof import('./conversationOrdinaryMemoryOwner').createConversationOrdinaryMemoryOwner
-  >;
 };

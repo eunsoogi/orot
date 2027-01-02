@@ -50,13 +50,13 @@ export function possibilityBookmarkSelectedModel(
         }),
       );
     },
-    async confirm() {
+    /** What happens while the model answers. */
+    async whileAnswering() {
       if (mode === 'semantic-stale-selection')
         await providerSelectionStore.save({
           ...selection,
           modelId: 'different-synthetic-option',
         });
-      return true;
     },
     close: () => read?.mockRestore(),
   };

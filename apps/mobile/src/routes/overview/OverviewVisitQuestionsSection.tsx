@@ -8,7 +8,6 @@ import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { useOverviewArtifactReceipt } from './overviewArtifactReceipt';
 import { overviewArtifactStyles } from './overviewArtifactStyles';
-import type { OverviewVisitFailure } from './useOverviewVisitAction';
 import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 
 const testID = 'overview-artifact-visit-questions';
@@ -34,27 +33,26 @@ export function OverviewVisitQuestionsSection({
   readonly blocked?: OverviewWidgetBlockedState;
   readonly actionBusy: boolean;
   readonly generationFailed?: boolean;
-  /** Why the last creation failed, when the card can name it. */
-  readonly generationFailure?: OverviewVisitFailure;
+  /** Why the last creation failed, in the words of the reply bubble. */
+  readonly generationFailure?: string;
   readonly generationNoEvidence?: 'generic' | 'recent_local_health';
   readonly generationNoSupportedTopic?: boolean;
   readonly onCreate: () => void;
   readonly onRetry?: () => void;
 }) {
   useOverviewArtifactReceipt('visit-questions', content ? 'settled' : status);
-  const statusMessage =
-    !actionBusy && generationFailed
-      ? generationFailure === 'answer_unverified'
-        ? 'overview.widget.visit.answerUnverified'
-        : generationFailure === 'records_unread'
-          ? 'overview.widget.visit.recordsUnread'
-          : 'overview.artifact.error'
-      : !actionBusy && generationNoSupportedTopic
-        ? 'overview.widget.visit.noSupportedTopic'
-        : !actionBusy && generationNoEvidence
-          ? generationNoEvidence === 'recent_local_health'
-            ? 'overview.widget.visit.recentHealthEmpty'
-            : 'ragConversation.noEvidence'
+  const statusMessage = actionBusy
+    ? undefined
+    : generationFailed
+      ? (generationFailure ?? t('overview.artifact.error'))
+      : generationNoSupportedTopic
+        ? t('overview.widget.visit.noSupportedTopic')
+        : generationNoEvidence
+          ? t(
+              generationNoEvidence === 'recent_local_health'
+                ? 'overview.widget.visit.recentHealthEmpty'
+                : 'ragConversation.noEvidence',
+            )
           : undefined;
   const label = t(
     actionBusy
@@ -80,7 +78,7 @@ export function OverviewVisitQuestionsSection({
               accessibilityRole="alert"
               style={overviewArtifactStyles.caption}
             >
-              {t(statusMessage ?? 'overview.artifact.error')}
+              {statusMessage ?? t('overview.artifact.error')}
             </AppText>
           ) : null}
           {content}
@@ -89,7 +87,7 @@ export function OverviewVisitQuestionsSection({
         <OverviewArtifactStatus
           intent="visit-questions"
           status={status}
-          message={statusMessage}
+          messageText={statusMessage}
           testID={testID}
           generationBusy={actionBusy}
           onRetry={onRetry}

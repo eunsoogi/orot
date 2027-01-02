@@ -14,7 +14,7 @@ export type TemplateSelectionIdentity = Model & {
 };
 interface ProposalOwner {
   current(): boolean;
-  /** Same owner, model, account and session regardless of whether the app is in front. */
+  /** The same check, for owners that also know a narrower `current`. */
   sameOwner?(): boolean;
   /** Same owner, model, account and session regardless of app phase or post-commit stop. */
   ownerOnly?(): boolean;
@@ -24,7 +24,7 @@ interface ProposalOwner {
   /** Native execution bridge used to wait for return and unlock. */
   readonly execution?: ConversationExecutionAdapter;
   recheck(signal: AbortSignal): Promise<boolean>;
-  /** `app-left` means that only the app was left or locked; every other change has no reason. */
+  /** `app-left` means that only the device was locked; every other change has no reason. */
   watch(retire: (reason?: 'app-left') => void): () => void;
 }
 /** Proves the owner of one send. A new check of the saved model ends `current`; `sameChoice`
@@ -32,10 +32,9 @@ interface ProposalOwner {
 export type TemplateSelectionProof = WarmConversationSelectionProof & {
   sameChoice(): boolean;
 };
-export interface ConversationTemplateOwner extends Model, ProposalOwner {
-  /** Optional internal router only; memory and other foreground actions may not borrow it. */
-  readonly routing?: ProposalOwner;
-}
+/** Belongs to the sent question, wherever the app is and whichever screen is open. Losing
+ * protected data ends it. Only `recheckOwner` needs the app in front: a write waits for it. */
+export type ConversationTemplateOwner = Model & ProposalOwner;
 
 /** An opening that came with the template choice and still needs its review. */
 export type PreparedTemplateOpening = Readonly<{
@@ -46,37 +45,19 @@ export type PreparedTemplateOpening = Readonly<{
   opening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
 }>;
 
-/** Whether the model, account and saved conversation of this send are still the same, wherever
- * the app is. Every later send checks the model again, so a memory that waits for the person
- * cannot depend on the number of that check. An owner that cannot be proved never counts. */
-export function captureConversationMemoryOwner(
+/** The conversation that a send belongs to; another one may be open by now. */
+const sessionOfLease = (
   store: ContinuousConversationStore,
-  options: ConversationSessionOptions,
-  model: Model,
-  observer?: RagConversationObserver,
-): () => boolean {
-  const lease = observer?.retentionSession;
-  const requestId = observer?.retentionRequestId;
-  const id = store.getSnapshot().activeId;
-  const proof =
-    lease &&
-    requestId &&
-    options.captureTemplateSelection?.({ ...model, lease, requestId });
-  if (!lease || !proof) return () => false;
-  return () => {
-    const latest = options.retention?.activeLease(id);
-    const session = store.getSnapshot().sessions.find(item => item.id === id);
-    return (
-      proof.sameChoice() &&
-      !!session &&
-      !session.leaseRefreshRequired &&
-      latest?.id === lease.id &&
-      latest.version === lease.version
-    );
-  };
-}
+  { retention }: ConversationSessionOptions,
+  lease: TemplateSelectionIdentity['lease'] | undefined,
+) =>
+  store
+    .getSnapshot()
+    .sessions.find(
+      session => lease && retention?.activeLease(session.id)?.id === lease.id,
+    )?.id;
 
-/** Bind one retained, foreground send without changing how its provider or OS lease was admitted. */
+/** Bind one retained send without changing how its provider or OS lease was admitted. */
 export function captureConversationTemplateOwner(
   store: ContinuousConversationStore,
   options: ConversationSessionOptions,
@@ -97,18 +78,18 @@ export function captureConversationTemplateOwner(
   )
     return;
   const started = epoch();
-  const id = store.getSnapshot().activeId;
+  const id = sessionOfLease(store, options, lease);
   const proof = captureTemplateSelection?.({ ...model, lease, requestId });
-  if (!proof) return;
-  const ownerAlive = () => {
-    const snapshot = store.getSnapshot();
-    const active = snapshot.sessions.find(session => session.id === id);
+  if (!proof || id === undefined) return;
+  const sentFrom = () => {
+    const active = store
+      .getSnapshot()
+      .sessions.find(session => session.id === id);
     const latest = retention?.activeLease(id);
     return (
       started >= 0 &&
       epoch() === started &&
       proof.current() &&
-      snapshot.activeId === id &&
       !!active &&
       !active.quarantined &&
       !active.leaseRefreshRequired &&
@@ -118,43 +99,29 @@ export function captureConversationTemplateOwner(
       latest.version === lease.version
     );
   };
-  const owner = proposalOwnerScope({ execution, signal, ownerAlive, proof });
-  const { sameOwner, foreground, current, scope } = owner;
-  if (!current()) return;
-  const retained = observer?.continuedText;
-  const routing =
-    retained &&
-    scope(
-      () => sameOwner() && (foreground() || retained.current()),
-      async () => foreground() || (await retained.confirm()),
-      retained.current,
-    );
-  return {
-    ...model,
-    ...scope(current),
-    ...(routing && { routing }),
-  };
+  const owner = proposalOwnerScope({
+    execution,
+    signal,
+    ownerAlive: sentFrom,
+    proof,
+  });
+  return owner.current() ? { ...model, ...owner } : undefined;
 }
 
-/** Proves one owner in front of the person, for a sent and a continued turn. */
+/** Proves one owner, for a sent and a continued turn. */
 export function proposalOwnerScope(input: {
   readonly execution: ConversationExecutionAdapter;
   readonly signal: AbortSignal;
   /** The same model, account and conversation, wherever the app is. */
   readonly ownerAlive: () => boolean;
   readonly proof: Pick<TemplateSelectionProof, 'recheckOwner'>;
-}) {
+}): ProposalOwner {
   const { execution, signal, ownerAlive, proof } = input;
-  const sameOwner = () => !signal.aborted && ownerAlive();
+  const current = () => !signal.aborted && ownerAlive();
   const foreground = () => execution.currentPhase?.() === 'active';
-  const current = () => foreground() && sameOwner();
-  const scope = (
-    now: () => boolean,
-    permit?: () => Promise<boolean>,
-    keepsPhase = () => false,
-  ): ProposalOwner => ({
-    current: now,
-    sameOwner,
+  return {
+    current,
+    sameOwner: current,
     ownerOnly: ownerAlive,
     execution,
     async recheckOwner(checkSignal, afterWrite) {
@@ -184,18 +151,16 @@ export function proposalOwnerScope(input: {
       try {
         return (
           !checkSignal.aborted &&
-          now() &&
-          (!permit || (await permit())) &&
+          current() &&
           (await execution.protectedDataAvailable()) === true &&
           !checkSignal.aborted &&
-          now() &&
+          current() &&
           (await proof.recheckOwner(checkSignal)) &&
           !checkSignal.aborted &&
-          now() &&
+          current() &&
           (await execution.protectedDataAvailable()) === true &&
-          (!permit || (await permit())) &&
           !checkSignal.aborted &&
-          now()
+          current()
         );
       } catch {
         return false;
@@ -203,13 +168,9 @@ export function proposalOwnerScope(input: {
     },
     watch(retire) {
       return execution.subscribe(event => {
-        if (
-          (event.kind === 'phase' && (!keepsPhase() || !now())) ||
-          (event.kind === 'protectedData' && !event.available)
-        )
+        if (event.kind === 'protectedData' && !event.available)
           retire('app-left');
       });
     },
-  });
-  return { sameOwner, foreground, current, scope };
+  };
 }

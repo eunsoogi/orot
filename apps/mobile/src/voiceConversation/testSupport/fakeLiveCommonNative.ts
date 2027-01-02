@@ -162,6 +162,11 @@ export function mockOwnedToolVisibility(
         },
       };
     });
+  const setAvailable = (next: boolean) => {
+    available = next;
+    for (const listener of [...listeners])
+      listener({ kind: 'protectedData', available });
+  };
   return {
     transition(phase: AppStateStatus) {
       AppState.currentState = phase;
@@ -170,11 +175,8 @@ export function mockOwnedToolVisibility(
       for (const listener of [...listeners])
         listener({ kind: phase === 'active' ? 'foreground' : 'phase' });
     },
-    lock() {
-      available = false;
-      for (const listener of [...listeners])
-        listener({ kind: 'protectedData', available });
-    },
+    lock: () => setAvailable(false),
+    unlock: () => setAvailable(true),
     restore() {
       subscription.mockRestore();
     },

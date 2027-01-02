@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { transactionWithAdmission } from './databaseAdmission';
 
 export type AnswerMemoryTerminalOperation = {
   readonly operationRunId: string;
@@ -31,6 +32,7 @@ export function isPlainCompleteAnswerArtifact(
     artifact.sessionId === sessionId &&
     artifact.status === 'complete' &&
     artifact.entryIntent === undefined &&
+    !artifact.unsavedAnswerMemory &&
     !artifact.dailyReport &&
     !artifact.healthSummary &&
     !artifact.visitQuestions &&
@@ -190,31 +192,42 @@ export async function confirmTerminalAnswerBookmark(
     return;
   let matched: AnswerMemoryBookmarkDisposition | undefined;
   try {
-    await database.transaction(async tx => {
-      if (!(await admit(tx))) return;
-      const found = await readTerminalAnswerBookmark(tx, input, op);
-      if (!found || !(await admit(tx)) || !input.current()) return;
-      // This terminal acknowledgement is not an ordinary answer artifact.
-      // Close the still-active request when possible; if a late stop or expiry
-      // already interrupted the request after commit, the stored receipt still holds.
-      if (!input.requestless) {
-        await tx.execute(
-          `UPDATE conversation_requests
+    await transactionWithAdmission(
+      database,
+      async () => input.current(),
+      async tx => {
+        if (!(await admit(tx))) return;
+        const found = await readTerminalAnswerBookmark(tx, input, op);
+        if (!found || !(await admit(tx)) || !input.current()) return;
+        if (!input.requestless) {
+          await tx.execute(
+            `UPDATE conversation_requests
          SET status = 'completed'
          WHERE id = ? AND session_id = ? AND session_version = ?
            AND status = 'active' AND input_json IS NULL
            AND interruption_reason IS NULL AND local_outcome_json IS NULL`,
-          [input.currentRequestId, input.owner.id, input.owner.version],
-        );
-      }
-      if (!input.current())
-        throw new Error('The answer bookmark request is no longer owned.');
-      tx.commit();
-      matched = found;
-    });
+            [input.currentRequestId, input.owner.id, input.owner.version],
+          );
+        }
+        if (!input.current())
+          throw new Error('The answer bookmark request is no longer owned.');
+        tx.commit();
+        matched = found;
+      },
+      input.current,
+    );
     return input.current() ? matched : undefined;
   } catch {
     // A settlement error after the synchronous commit cannot undo that commit.
     return input.current() ? matched : undefined;
   }
+}
+
+/** The answer as it is stored now, to notice a change before its save. */
+export async function readAnswerText(sql: SqlExecutor, id: string) {
+  const { rows } = await sql.execute(
+    "SELECT json_extract(result_json, '$.answer') AS answer FROM conversation_artifacts WHERE id = ?",
+    [id],
+  );
+  return rows[0]?.answer;
 }

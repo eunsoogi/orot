@@ -44,7 +44,7 @@ test('only the local stores always have something to act on', () => {
     declared
       .filter(([key]) => !(key in nothingToActOnReasons))
       .map(([key]) => key),
-  ).toEqual(['records', 'memory', 'documents']);
+  ).toEqual(['records', 'memory', 'documents', 'changes']);
   for (const [, tool] of declared)
     expect(toolWithNothingToActOn(guarded(tool.id).tool)).toEqual(
       affected.some(([, { id }]) => id === tool.id)

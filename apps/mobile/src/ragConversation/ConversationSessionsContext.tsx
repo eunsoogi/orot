@@ -13,7 +13,7 @@ import { createConversationSessions } from './conversationSessions';
 import type { ConversationSessions } from './conversationSessions';
 import {
   subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
+  subscribeConversationSourceDeletion,
 } from '../storage/localDataClearEvents';
 import type { ConversationSessionOptions } from './conversationSessionTypes';
 
@@ -99,7 +99,7 @@ export function ConversationSessionsProvider({
     };
   }, [store, retryConfirmedPhotoCleanup]);
   useEffect(
-    () => subscribeLocalSourceDeletion(store.refreshAfterSourceDeletion),
+    () => subscribeConversationSourceDeletion(store.refreshAfterSourceDeletion),
     [store],
   );
   useEffect(() => () => store.dispose(), [store]);
@@ -117,7 +117,7 @@ export function useConversationSessions() {
   const [local] = useState(createConversationSessions);
   useEffect(() => subscribeLocalDataClear(local.invalidateAll), [local]);
   useEffect(
-    () => subscribeLocalSourceDeletion(local.refreshAfterSourceDeletion),
+    () => subscribeConversationSourceDeletion(local.refreshAfterSourceDeletion),
     [local],
   );
   useEffect(() => () => local.dispose(), [local]);

@@ -43,7 +43,7 @@ test.each([
         capabilities: {
           ...provider.capabilities,
           ...(mode === 'known-small-context'
-            ? { contextWindowTokens: 8_750 }
+            ? { contextWindowTokens: 8_100 }
             : {}),
           toolCalling: true,
           nativeVisitToolGuidance: true,
@@ -178,7 +178,7 @@ test.each([
         {
           ...selected.option,
           contextWindowTokens:
-            mode === 'known-small-context' ? 8_750 : contextWindow,
+            mode === 'known-small-context' ? 8_100 : contextWindow,
         },
       ],
       observer: { onToolEvent: event => events.push(event) },

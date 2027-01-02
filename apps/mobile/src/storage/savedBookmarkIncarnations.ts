@@ -3,7 +3,7 @@ import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
 
 // Fixed, app-owned reference tables only. Never interpret a route string as a SQL identifier.
-const references = {
+export const savedBookmarkTables = {
   daily: ['saved_generated_report_refs', 'artifact_id'],
   health_summary: ['saved_health_summary_refs', 'artifact_id'],
   health_summary_section: ['saved_health_summary_sections', 'id'],
@@ -16,14 +16,14 @@ const references = {
   conversation_answer: ['saved_conversation_answer_refs', 'artifact_id'],
 } as const;
 
-export type SavedBookmarkKind = keyof typeof references;
+export type SavedBookmarkKind = keyof typeof savedBookmarkTables;
 export type SavedBookmarkStamp = Readonly<{
   kind: SavedBookmarkKind;
   id: string;
   savedAt: string;
   incarnation: number;
 }>;
-const kinds = Object.keys(references) as SavedBookmarkKind[];
+const kinds = Object.keys(savedBookmarkTables) as SavedBookmarkKind[];
 const ledger = 'saved_bookmark_incarnations';
 const trigger = (kind: SavedBookmarkKind, event: string) =>
   `saved_bookmark_incarnation_${kind}_${event.toLowerCase()}`;
@@ -50,7 +50,7 @@ async function inventory(
   const names: string[] = [ledger];
   for (const kind of selected) {
     names.push(
-      references[kind][0],
+      savedBookmarkTables[kind][0],
       ...events.map(event => trigger(kind, event)),
     );
   }
@@ -63,7 +63,7 @@ async function inventory(
 
 function allGuards(present: ReadonlySet<string>, kind: SavedBookmarkKind) {
   return (
-    present.has('table:' + references[kind][0]) &&
+    present.has('table:' + savedBookmarkTables[kind][0]) &&
     events.every(event => present.has('trigger:' + trigger(kind, event)))
   );
 }
@@ -76,7 +76,7 @@ export async function setupSavedBookmarkIncarnations(
   const selected = only ? [only] : kinds;
   const present = await inventory(tx, selected);
   for (const kind of selected) {
-    const [table, id] = references[kind];
+    const [table, id] = savedBookmarkTables[kind];
     if (
       !present.has('table:' + table) ||
       (present.has('table:' + ledger) && allGuards(present, kind))
@@ -119,7 +119,7 @@ export async function readSavedBookmarkStamps(database: SqlExecutor) {
   if (!available.length) return [];
   const stamps: SavedBookmarkStamp[] = [];
   const queries = available.map(kind => {
-    const [table, id] = references[kind];
+    const [table, id] = savedBookmarkTables[kind];
     return `SELECT b.${id} AS id,b.saved_at AS savedAt,i.incarnation,i.kind FROM ${table} b
        JOIN ${ledger} i ON i.kind=? AND i.ref_id=b.${id}`;
   });
@@ -184,7 +184,7 @@ export async function unlinkSavedBookmark(
         !authority.current()
       )
         return;
-      const [table, id] = references[stamp.kind];
+      const [table, id] = savedBookmarkTables[stamp.kind];
       const result = await tx.execute(
         `DELETE FROM ${table} WHERE ${id}=? AND saved_at=?
         AND EXISTS (SELECT 1 FROM ${ledger} WHERE kind=? AND ref_id=? AND incarnation=?)`,

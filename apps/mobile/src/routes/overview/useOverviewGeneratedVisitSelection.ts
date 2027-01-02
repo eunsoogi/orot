@@ -1,8 +1,10 @@
-import { useRef } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import type { Appointment } from '@orot/domain';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { latestOverviewVisitMessage } from './overviewVisitAdmission';
+
+const unchanged = () => () => {};
 
 export function useOverviewGeneratedVisitSelection(
   store: ConversationSessions,
@@ -11,6 +13,14 @@ export function useOverviewGeneratedVisitSelection(
 ) {
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
+  const checked = latestOverviewVisitMessage(
+    session?.messages,
+    appointment,
+    item => item.visitQuestions?.overviewAdmission !== undefined,
+  )?.visitQuestions?.overviewAdmission;
+  useSyncExternalStore(checked?.subscribe ?? unchanged, () =>
+    checked?.status(),
+  );
   const message = latestOverviewVisitMessage(
     session?.messages,
     appointment,

@@ -1,17 +1,14 @@
 import { liveArgumentsNotRun } from '../liveArgumentsNotRun';
 import {
-  older,
-  press,
   questionAndAnswer,
   savedTexts,
   saves,
-  shown,
   spoken,
   tool,
   withCall,
   type Events,
 } from '../testSupport/spokenAnswerCall';
-import { act, screen } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
 import { emitFakeLiveReadyBatch } from '../testSupport/fakeLiveCommonEvents';
 import { witness } from '../testSupport/fakeLiveCommonNative';
 
@@ -24,20 +21,13 @@ test.each(['gpt-6-sol', 'gpt-6-luna'])(
       await withCall(async (call, captions) => {
         await questionAndAnswer(captions);
         await call.ask('first');
-        await shown(spoken);
-        // The conversation also holds an older written answer.
-        expect(screen.queryByText(older)).toBeNull();
-        expect(call.results()).toEqual([]);
-        expect(await call.original.saved()).toEqual([]);
-        await press('save');
         await saves(call, 'saved');
+        // The conversation also holds an older written answer.
         expect(await savedTexts(call)).toEqual([spoken]);
         // The same answer stays one entry, however often it is asked for.
         await captions.assistant('저장했어요.');
         await captions.user('그 답 저장해 줘');
         await call.ask('second');
-        await shown(spoken);
-        await press('save');
         await saves(call, 'saved', 'saved');
         expect(await savedTexts(call)).toEqual([spoken]);
       });
@@ -94,34 +84,14 @@ test.each<[string, string, Events]>([
       await c.assistant('들은 답');
     },
   ],
-])('a call offers %s', (_name, text, events) =>
+])('a call keeps %s', (_name, text, events) =>
   withCall(async (call, captions) => {
     await events(captions, call);
     await call.ask('first');
-    await shown(text);
-    expect(screen.queryByText(older)).toBeNull();
-    await press('save');
     await saves(call, 'saved');
     expect(await savedTexts(call)).toEqual([text]);
   }),
 );
-
-test('a declined answer is offered again, not the words about the save', () =>
-  withCall(async (call, captions) => {
-    await questionAndAnswer(captions);
-    await call.ask('first');
-    await shown(spoken);
-    await press('cancel');
-    await saves(call, 'not_saved');
-    expect(await call.original.saved()).toEqual([]);
-    await captions.assistant('저장하지 않았어요.');
-    await captions.user('아니, 저장해 줘');
-    await call.ask('second');
-    await shown(spoken);
-    await press('save');
-    await saves(call, 'not_saved', 'saved');
-    expect(await savedTexts(call)).toEqual([spoken]);
-  }));
 
 test('a new conversation gets its stored session with its first saved answer', () =>
   withCall(async (call, captions) => {
@@ -129,8 +99,6 @@ test('a new conversation gets its stored session with its first saved answer', (
     call.setLease(undefined);
     await questionAndAnswer(captions);
     await call.ask('first');
-    await shown(spoken);
-    await press('save');
     await saves(call, 'saved');
     expect(await savedTexts(call)).toEqual([spoken]);
   }));
@@ -143,12 +111,9 @@ test('a write without a receipt is reported as unknown and never repeated on the
       .mockRejectedValue(new Error('Synthetic loss of the receipt'));
     await questionAndAnswer(captions);
     await call.ask('first');
-    await shown(spoken);
-    await press('save');
     await saves(call, 'unknown');
     await call.ask('second');
     await saves(call, 'unknown', 'unknown');
-    expect(screen.queryByTestId('voice-action-save')).toBeNull();
     expect(write).toHaveBeenCalledTimes(1);
   }));
 
@@ -167,19 +132,6 @@ test('a tool argument never supplies or changes the saved text', () =>
         }),
       }),
     );
-    expect(screen.queryByTestId('voice-action-save')).toBeNull();
     expect(call.results()).toEqual([JSON.parse(liveArgumentsNotRun)]);
     expect(await call.original.saved()).toEqual([]);
-  }));
-
-test('words received while the confirmation is open do not change the saved text', () =>
-  withCall(async (call, captions) => {
-    await questionAndAnswer(captions);
-    await call.ask('first');
-    await shown(spoken);
-    await captions.assistant('저장할까요?');
-    await shown(spoken);
-    await press('save');
-    await saves(call, 'saved');
-    expect(await savedTexts(call)).toEqual([spoken]);
   }));

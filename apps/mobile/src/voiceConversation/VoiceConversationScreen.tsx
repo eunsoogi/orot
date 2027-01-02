@@ -1,7 +1,6 @@
 import { voiceConversationScreenStyles as styles } from './voiceConversationScreenStyles';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { Fragment, type ComponentProps, type ReactNode, type Ref } from 'react';
-import { useCallStatusFocus } from './LiveActionConfirmation';
 import { Pressable, View } from 'react-native';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import { AppText } from '../layout/AppText';
@@ -29,7 +28,7 @@ export function VoiceConversationScreen({
   identity,
   pipeline,
   transcript,
-  confirmation,
+  changes,
   onEnd,
   onDismiss,
   onMute,
@@ -49,7 +48,8 @@ export function VoiceConversationScreen({
   identity?: ReactNode | ((compact: boolean) => ReactNode);
   pipeline?: string | null;
   transcript?: readonly VoiceTranscriptLine[];
-  confirmation?: ReactNode;
+  /** What the call changed in the memories and records, under its captions. */
+  changes?: ReactNode;
   onEnd: () => void;
   onDismiss?: () => void;
   onMute: () => void;
@@ -65,7 +65,6 @@ export function VoiceConversationScreen({
     typeof NavigationModal
   >['supportedOrientations'];
 }) {
-  const statusFocus = useCallStatusFocus(visible, !!confirmation);
   // An ended call is not a muted one: nothing is left to unmute.
   const muted = phase === 'stopped';
   const showSecondaryActions =
@@ -77,6 +76,7 @@ export function VoiceConversationScreen({
   );
   const { compact } = layout;
   const Focus = fixedLiveLayout ? View : Fragment;
+  const Speech = Focus;
   const action = (
     label: string,
     press: () => void,
@@ -125,48 +125,49 @@ export function VoiceConversationScreen({
           ? t('realtimeDisplay.deviceTitle')
           : t('realtimeDisplay.realtimeTitle')}
       </AppText>
-      {confirmation ?? (
-        <View
-          style={[
-            styles.center,
-            compact && fixedVoiceCallStyles.compactCenter,
-            layout.groupSpacing,
-          ]}
-        >
-          <Focus {...layout.focusProps}>
-            <View style={styles.identity}>
-              {typeof identity === 'function' ? identity(compact) : identity}
-            </View>
-            <VoiceActivityIndicator
-              visible={visible}
-              phase={phase}
-              callId={audioOwnerId}
-            />
-            <AppText
-              // Geometry checks select the text host by ID because Fabric can repeat its label on a child.
-              ref={statusFocus}
-              testID="voice-call-status"
-              accessibilityLiveRegion="polite"
-              maxFontSizeMultiplier={fixedLiveLayout ? 2 : undefined}
-              style={styles.status}
-            >
-              {muted ? t('ragConversation.voice.muted') : status}
+      <View
+        style={[
+          styles.center,
+          compact && fixedVoiceCallStyles.compactCenter,
+          layout.groupSpacing,
+        ]}
+      >
+        <Focus {...layout.focusProps}>
+          <View style={styles.identity}>
+            {typeof identity === 'function' ? identity(compact) : identity}
+          </View>
+          <VoiceActivityIndicator
+            visible={visible}
+            phase={phase}
+            callId={audioOwnerId}
+          />
+          <AppText
+            // Geometry checks select the text host by ID because Fabric can repeat its label on a child.
+            testID="voice-call-status"
+            accessibilityLiveRegion="polite"
+            maxFontSizeMultiplier={fixedLiveLayout ? 2 : undefined}
+            style={styles.status}
+          >
+            {muted ? t('ragConversation.voice.muted') : status}
+          </AppText>
+          {pipeline === null ? null : (
+            <AppText maxFontSizeMultiplier={2} style={styles.note}>
+              {pipeline ?? t('ragConversation.voice.localPipeline')}
             </AppText>
-            {pipeline === null ? null : (
-              <AppText maxFontSizeMultiplier={2} style={styles.note}>
-                {pipeline ?? t('ragConversation.voice.localPipeline')}
-              </AppText>
-            )}
-          </Focus>
+          )}
+        </Focus>
+        <Speech {...layout.speechProps}>
           <VoiceTranscriptViewport
             lines={transcript ?? []}
             fitFixedFrame={fixedLiveLayout}
+            sharesWidth={layout.short}
             onViewportLayout={
               fixedLiveLayout ? layout.onTranscriptLayout : undefined
             }
           />
-        </View>
-      )}
+          {changes}
+        </Speech>
+      </View>
       {showSecondaryActions && (
         <View style={styles.actions}>
           {manualFinish &&

@@ -9,6 +9,8 @@ import { setupConversationActiveModel } from './continuousConversationStorage';
 import { setupConversationActionReceipts } from './conversationActionReceipt';
 import { setupConversationActionRecoveryClaims } from './conversationActionRecoveryClaimSchema';
 import { setupConversationActionRecovery } from './conversationActionRecoverySchema';
+import { setupConversationChanges } from './conversationChangeSchema';
+import { setupConversationMemorySwitch } from './conversationMemorySwitch';
 import { setupConversationAnswerMemory } from './conversationAnswerMemoryStore';
 import { setupTerminalAnswerBookmarks } from './conversationAnswerMemoryTerminalReceipt';
 import { installConversationColdResume } from './conversationColdResumeSchema';
@@ -73,6 +75,7 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     // After the grants. Its first installation reads the earlier switch from them.
     setupMealRecordSharing,
     setupMemoryEnrollments,
+    setupConversationMemorySwitch,
     // Saved memory and the search cache.
     setupMemoryPeriodAttestation,
     setupNonPeriodVisitMemoryAttestation,
@@ -94,6 +97,8 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     setupSavedConversationPossibilities,
     setupSavedVisitQuestionReferences,
     setupSummaryWindowLinks,
+    // Watches the notes, the records and every kept answer or report above.
+    setupConversationChanges,
     // Daily reports and prepared visit questions.
     setupDailyReportWarmCheckpoints,
     setupDailyReportPending,

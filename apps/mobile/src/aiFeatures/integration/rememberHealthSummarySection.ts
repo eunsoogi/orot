@@ -9,6 +9,7 @@ import { providerSelectionStore } from '../../providers/selection/keychainSelect
 import { saveApprovedHealthSummarySection } from './saveHealthSummarySection';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
+import { savedBookmarkId } from '../../memory/savedBookmarkIds';
 import { t } from '../../i18n';
 import { operationRunId } from './featureRunIdentity';
 import { conversationSaveOwner } from './conversationAnswerMemoryProviderOwner';
@@ -209,16 +210,6 @@ export async function rememberHealthSummarySection(input: {
       return denied();
     const section = candidates[offer.selectedOrdinal(result)];
     if (!section) return denied();
-    // A spoken save shows the exact stored section before anything is kept.
-    if (
-      observer.spokenRequest &&
-      (!(await observer.confirmHistorySave?.(
-        `${section.title}\n\n${section.summary}`,
-        controller.signal,
-      )) ||
-        !admitted())
-    )
-      return denied();
     const resultSave = await saveApprovedHealthSummarySection({
       storage,
       observer,
@@ -236,6 +227,7 @@ export async function rememberHealthSummarySection(input: {
       status: 'answer',
       answer: t('savedMemory.generatedReportHealthSummarySectionSaved'),
       committedAnswerMemory: true,
+      keptMemory: savedBookmarkId('health_summary_section', resultSave.value),
       citations: [],
     };
   } catch {

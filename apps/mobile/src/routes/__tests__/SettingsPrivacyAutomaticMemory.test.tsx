@@ -1,232 +1,108 @@
-import '../../../test-support/mocks/bottomSafeArea';
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/typedDeviceKeychain';
 import '../testSupport/activeMemorySettings';
 import {
-  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Alert, Text } from 'react-native';
-import {
-  getGenericPassword,
-  setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+import { Alert } from 'react-native';
+import { getGenericPassword } from 'react-native-keychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { t } from '../../i18n';
-import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
-import { createNavigationController } from '../../navigation/navigationController';
-import { resetInferenceConsentReceipts } from '../../storage/inferenceConsentStorage';
 import {
-  captureOrdinaryConversationMemoryAdmission,
-  openOrdinaryConversationMemoryOwner,
-  readOrdinaryConversationMemorySettings,
-} from '../../storage/ordinaryConversationMemoryDeviceOwner';
+  createOrdinaryConversationMemoryEnrollmentStore,
+  setupMemoryEnrollments,
+  type LocalConversationMemoryScope,
+} from '../../storage/ordinaryConversationMemoryEnrollment';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { SettingsMemoryRoute } from '../SettingsMemoryRoute';
-jest.mock('../../storage/inferenceConsentStorage', () => ({
-  resetInferenceConsentReceipts: jest.fn(),
-}));
 
-const memoryToggle = 'settings-automatic-memory-toggle';
-const waitForMemoryValue = (value: boolean) =>
-  waitFor(() =>
-    expect(screen.getByTestId(memoryToggle)).toHaveProp('value', value),
-  );
-function toggleMemory(value: boolean) {
-  return fireEvent(screen.getByTestId(memoryToggle), 'valueChange', value);
-}
-const service = 'com.orot.mobile.ordinary-conversation-memory-authority.v1';
-type Route = 'home' | 'settings-memory' | 'elsewhere';
-type Device = Awaited<ReturnType<typeof getGenericPassword>>;
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>(ready => {
-    resolve = ready;
-  });
-  return { promise, resolve };
-}
-function fixture(
-  beforeWrite: (status: string) => Promise<void> = async () => {},
-) {
-  const f = openSqliteTestDatabase(':memory:');
-  const device: { value: Device } = { value: false };
-  const controller = createNavigationController<Route>('home');
-  const write = jest.mocked(setGenericPassword);
-  write.mockClear();
-  write.mockImplementation(async (username, password) => {
-    await beforeWrite(JSON.parse(password).status);
-    const result = { service, storage: STORAGE_TYPE.AES_GCM_NO_AUTH };
-    device.value = { username, password, ...result };
-    return result;
-  });
-  jest.mocked(getGenericPassword).mockImplementation(async () => device.value);
+const id = 'settings-automatic-memory';
+const ownership = { isCurrent: () => true, subscribe: () => () => {} };
+let f: ReturnType<typeof openSqliteTestDatabase>;
+
+beforeEach(() => {
+  f = openSqliteTestDatabase(':memory:');
+  jest.mocked(getGenericPassword).mockResolvedValue(false);
   jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(f.database);
-  return {
-    ...f,
-    device,
-    controller,
-    write,
-    async open() {
-      await render(
-        <NavigationRouteAdapter controller={controller}>
-          {actions =>
-            actions.route.name === 'settings-memory' ? (
-              <SettingsMemoryRoute ownership={actions.ownership} />
-            ) : (
-              <Text testID={actions.route.name}>{actions.route.name}</Text>
-            )
-          }
-        </NavigationRouteAdapter>,
-      );
-      await act(async () => {
-        controller.push('settings-memory');
-      });
-    },
-  };
-}
-test('Memory route defaults off, information is separate, and an explicit switch grants only the local category', async () => {
-  const f = fixture();
-  try {
-    await f.open();
-    await waitForMemoryValue(false);
-    expect(f.write).not.toHaveBeenCalled();
-    expect(screen.getByText(t('settings.memory'))).toBeVisible();
-    expect(screen.queryByText(t('settings.automaticMemory.off'))).toBeNull();
-    expect(screen.queryByText(t('settings.routineMemory.off'))).toBeNull();
-    expect(screen.getByTestId('settings-routine-memory')).toBeTruthy();
-    expect(screen.getByTestId('settings-daily-report-memory')).toBeTruthy();
-    expect(screen.queryByTestId('inference-consent-clear')).toBeNull();
-    expect(screen.queryByText(t('settings.automaticMemory.backup'))).toBeNull();
-    const info = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    try {
-      await fireEvent.press(
-        screen.getByTestId('settings-automatic-memory-info'),
-      );
-      expect(info.mock.lastCall?.slice(0, 2)).toEqual([
-        t('settings.automaticMemory.title'),
-        expect.stringContaining(t('settings.automaticMemory.backup')),
-      ]);
-      expect(f.write).not.toHaveBeenCalled();
-    } finally {
-      info.mockRestore();
-    }
-    await toggleMemory(true);
-    await waitForMemoryValue(true);
-    expect(screen.queryByText(t('settings.automaticMemory.on'))).toBeNull();
-    expect(await captureOrdinaryConversationMemoryAdmission()).toBeDefined();
-    expect(
-      f.write.mock.calls.map(([, body]) => JSON.parse(body).status),
-    ).toEqual(['suspended', 'active']);
-    await toggleMemory(false);
-    await waitForMemoryValue(false);
-    expect(await captureOrdinaryConversationMemoryAdmission()).toBeUndefined();
-    expect(JSON.parse(f.write.mock.lastCall![1]).status).toBe('revoked');
-    expect(resetInferenceConsentReceipts).not.toHaveBeenCalled();
-  } finally {
-    f.close();
-  }
 });
-test('a logical route change while native enable is held invalidates the attempt and cannot activate it on return', async () => {
-  const pending = deferred();
-  const entered = deferred();
-  const f = fixture(async status => {
-    if (status !== 'suspended') return;
-    entered.resolve();
-    await pending.promise;
-  });
-  try {
-    await f.open();
-    await waitForMemoryValue(false);
-    await toggleMemory(true);
-    await entered.promise;
-    expect(
-      await screen.findByText(t('settings.automaticMemory.enabling')),
-    ).toBeVisible();
-    expect(screen.getByTestId(memoryToggle)).toHaveProp('value', false);
-    const memory = f.controller.getSnapshot().currentRoute;
-    await act(async () => {
-      f.controller.push('elsewhere');
-    });
-    expect(await screen.findByTestId('elsewhere')).toBeTruthy();
-    await act(async () => {
-      const away = f.controller.getSnapshot().currentRoute;
-      expect(f.controller.reconcileNativeBack(away.key)).toBe(true);
-    });
-    expect(f.controller.getSnapshot().currentRoute.key).toBe(memory.key);
-    await act(async () => {
-      pending.resolve();
-      await captureOrdinaryConversationMemoryAdmission();
-    });
-    expect(await captureOrdinaryConversationMemoryAdmission()).toBeUndefined();
-    expect(
-      f.write.mock.calls.map(([, body]) => JSON.parse(body).status),
-    ).toEqual(['suspended']);
-    await act(async () => {
-      f.controller.replace('settings-memory');
-    });
-    await waitForMemoryValue(false);
-  } finally {
-    pending.resolve();
-    f.close();
-  }
+afterEach(() => f.close());
+
+const openSettings = () =>
+  render(<SettingsMemoryRoute ownership={ownership} />);
+const waitForSwitch = (value: boolean) =>
+  waitFor(() =>
+    expect(screen.getByTestId(`${id}-toggle`)).toHaveProp('value', value),
+  );
+const turn = (value: boolean) =>
+  fireEvent(screen.getByTestId(`${id}-toggle`), 'valueChange', value);
+
+test('one switch keeps memories by itself: it starts on, and stays as the person leaves it', async () => {
+  const first = await openSettings();
+  await waitForSwitch(true);
+  // Only the switch for links to visit questions is beside it.
+  expect(screen.getAllByRole('switch')).toHaveLength(2);
+  await turn(false);
+  await waitForSwitch(false);
+  await first.unmount();
+
+  const second = await openSettings();
+  await waitForSwitch(false);
+  await turn(true);
+  await waitForSwitch(true);
+  await second.unmount();
+
+  await openSettings();
+  await waitForSwitch(true);
 });
-test('disable immediately fences old captures but a rejected durable revocation does not display off', async () => {
-  const held = deferred();
-  const entered = deferred();
-  const f = fixture(async status => {
-    if (status !== 'revoked') return;
-    entered.resolve();
-    await held.promise;
-    throw new Error('Synthetic native revocation refused');
-  });
+
+test.each<LocalConversationMemoryScope>([
+  'reply-preferences',
+  'authored-routine',
+  'authored-note',
+])(
+  'the switch starts off for a person who turned "%s" off, and can be turned on',
+  async scope => {
+    await setupMemoryEnrollments(f.database);
+    const earlier = createOrdinaryConversationMemoryEnrollmentStore(
+      f.database,
+      scope,
+    );
+    await earlier.replace(await earlier.read(), null, () => true);
+    await openSettings();
+    await waitForSwitch(false);
+    await turn(true);
+    await waitForSwitch(true);
+  },
+);
+
+test('the information says what is kept, what is not and when it is sent', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   try {
-    await f.open();
-    await waitForMemoryValue(false);
-    await toggleMemory(true);
-    await waitForMemoryValue(true);
-    const old = await captureOrdinaryConversationMemoryAdmission();
-    expect(old?.isCurrent()).toBe(true);
-    await toggleMemory(false);
-    expect(old?.isCurrent()).toBe(false);
-    await entered.promise;
-    await act(async () => held.resolve());
-    const disableError = t('settings.automaticMemory.disableError');
-    expect(await screen.findByText(disableError)).toBeTruthy();
-    const unverified = screen.getByTestId(memoryToggle);
-    expect(unverified).toHaveProp('value', true);
-    expect(unverified.props.accessibilityLabel).toContain(disableError);
-    expect(
-      await readOrdinaryConversationMemorySettings(
-        await openOrdinaryConversationMemoryOwner(),
-      ),
-    ).toBe('unavailable');
-    expect(f.device.value && JSON.parse(f.device.value.password).status).toBe(
-      'active',
+    await openSettings();
+    await waitForSwitch(true);
+    await fireEvent.press(screen.getByTestId(`${id}-info`));
+    expect(alert).toHaveBeenCalledWith(
+      t('settings.automaticMemory.title'),
+      [
+        t('settings.automaticMemory.description'),
+        t('settings.automaticMemory.retention'),
+      ].join('\n\n'),
     );
   } finally {
-    held.resolve();
-    f.close();
+    alert.mockRestore();
   }
 });
-test('an unreadable device decision is visible and cannot become an opt-in action', async () => {
-  const f = fixture();
-  f.device.value = {
-    service,
-    storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
-    username: 'ordinary-conversation-memory-authority',
-    password: '{"malformed":true}',
-  };
-  try {
-    await f.open();
-    const row = await screen.findByTestId('settings-automatic-memory-status');
-    expect(row).toHaveTextContent(t('settings.automaticMemory.unavailable'));
-    expect(screen.queryByTestId(memoryToggle)).toBeNull();
-    expect(f.write).not.toHaveBeenCalled();
-  } finally {
-    f.close();
-  }
+
+test('a database that cannot be read shows neither on nor off', async () => {
+  jest
+    .mocked(openLocalAgentMemoryDatabase)
+    .mockRejectedValue(new Error('Synthetic unreadable database'));
+  await openSettings();
+  expect(await screen.findByTestId(`${id}-status`)).toHaveTextContent(
+    t('settings.automaticMemory.unavailable'),
+  );
+  expect(screen.queryByTestId(`${id}-toggle`)).toBeNull();
 });

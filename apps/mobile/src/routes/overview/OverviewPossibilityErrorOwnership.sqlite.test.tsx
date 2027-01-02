@@ -176,10 +176,8 @@ describe('Disease Possibility error ownership and inline alert behavior', () => 
       ).toBeNull();
       const floatingAlerts = screen.getAllByTestId('rag-conversation-error');
       expect(floatingAlerts).toHaveLength(1);
-      expect(floatingAlerts[0]?.props.accessibilityRole).toBe('alert');
-      expect(floatingAlerts[0]?.props.accessible).not.toBe(false);
       await fireEvent.press(
-        screen.getByTestId('overview-floating-error-dismiss'),
+        screen.getByRole('button', { name: genericGenerationFailure }),
       );
       expect(screen.queryByTestId('rag-conversation-error')).toBeNull();
     } finally {

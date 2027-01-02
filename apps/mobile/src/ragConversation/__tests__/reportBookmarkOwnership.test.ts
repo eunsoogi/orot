@@ -25,3 +25,46 @@ test('editing and restoring the typed request cannot revive a report bookmark', 
     AppState.currentState = original;
   }
 });
+
+test.each([undefined, 'A new question.', 'Synthetic bookmark request.'])(
+  'a saved command follows the composer across conversations, preserving an edit to %s',
+  edit => {
+    const previous = AppState.currentState;
+    AppState.currentState = 'active';
+    const store = createConversationSessions({
+      continuousSession: async () => {
+        throw new Error('The save already owns its selection.');
+      },
+    });
+    const original = store.getSnapshot().activeId;
+    jest.spyOn(store, 'savedReportLease').mockReturnValue({
+      id: 'synthetic-session',
+      version: 0,
+    });
+    const command = 'Synthetic bookmark request.';
+    store.setDraft(original, command);
+    const owner = captureReportBookmarkOwner({
+      store,
+      sessionId: original,
+      sent: true,
+    });
+    try {
+      store.create();
+      const other = store.getSnapshot().activeId;
+      if (edit !== undefined) {
+        store.setDraft(other, 'Different input');
+        store.setDraft(other, edit);
+      }
+      expect(owner.current()).toBe(true);
+      owner.clearCommand();
+      store.select(original);
+      expect(
+        store.getSnapshot().sessions.find(({ id }) => id === original)?.draft,
+      ).toBe(edit ?? '');
+    } finally {
+      owner.close();
+      store.dispose();
+      AppState.currentState = previous;
+    }
+  },
+);

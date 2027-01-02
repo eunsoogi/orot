@@ -118,10 +118,7 @@ test.each([
       latest = { ...snapshot, modelSelectionPending: true };
     const data = { openConversationArtifactStorage: jest.fn() };
     const { execution } = await actionSelection(
-      {
-        archivedAnswerMemoryTarget: archive,
-        confirmHistorySave: async () => true,
-      },
+      { archivedAnswerMemoryTarget: archive },
       data,
       APPLE_PROVIDER_ID,
       mode !== 'missing native proof',
@@ -134,9 +131,7 @@ const models = [
   APPLE_PCC_PROVIDER_ID,
   'chatgpt-plan:fixture',
 ];
-test.each(
-  pairRows(models, ['save', 'source reproof', 'lock during consent'] as const),
-)(
+test.each(pairRows(models, ['save', 'source reproof'] as const))(
   'keeps a nonmatching contextual request on its archive with %s: %s',
   async (providerId, mode) => {
     expect(hasConversationMemoryCommand(question)).toBe(false);
@@ -189,20 +184,8 @@ test.each(
         lease: () => owner,
         current: () => true,
       });
-      const confirmHistorySave = jest.fn(
-        async (_preview: string, signal: AbortSignal) => {
-          if (mode === 'lock during consent') {
-            for (const available of [false, true])
-              [...listeners].forEach(listener =>
-                listener({ kind: 'protectedData', available }),
-              );
-            expect(signal.aborted).toBe(false);
-          }
-          return true;
-        },
-      );
       const data = { openConversationArtifactStorage: async () => storage };
-      const observer = { archivedAnswerMemoryTarget, confirmHistorySave };
+      const observer = { archivedAnswerMemoryTarget };
       const action = await actionSelection(observer, data, providerId);
       try {
         const tool = action.execution.actions.find(item => item.id === toolId);
@@ -212,7 +195,6 @@ test.each(
         );
         const authorized = await tool.authorize(arm, abort.signal, operation);
         expect(authorized).toBe(true);
-        expect(confirmHistorySave.mock.calls[0]?.[0]).toBe(answer);
         if (authorized) {
           const execution = { input: arm, signal: abort.signal, ...operation };
           if (mode === 'source reproof') {

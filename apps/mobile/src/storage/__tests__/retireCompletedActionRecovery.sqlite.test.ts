@@ -1,5 +1,5 @@
 import { conversationActionRecoveryFixture } from '../testSupport/conversationActionRecoveryFixture';
-import { saveConversationHealthHistory } from '../conversationHealthHistory';
+import { committedEarlierSave } from '../testSupport/earlierConversationNote';
 import { retireCompletedActionRecovery } from '../retireCompletedActionRecovery';
 
 // Real SQLite marker retirement only; graph/source authorization has its own integration coverage.
@@ -16,11 +16,7 @@ test.each([
     const f = await conversationActionRecoveryFixture();
     try {
       const control = new AbortController();
-      const id = await saveConversationHealthHistory(
-        f.db,
-        f.input,
-        control.signal,
-      );
+      const id = await committedEarlierSave(f.db);
       const receipt = {
         version: 1 as const,
         operationRunId: 'run',

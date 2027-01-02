@@ -67,9 +67,7 @@ test.each([
   ['Please save this answer.', ids.answer],
 ])('refuses missing or unrelated originals for %s', (request, id) => {
   expect(missingGeneratedSave(request, [])).toBe(true);
-  expect(missingGeneratedSave(request, [{ id: ids.currentStatement }])).toBe(
-    true,
-  );
+  expect(missingGeneratedSave(request, [{ id: ids.changes }])).toBe(true);
   expect(missingGeneratedSave(request, [{ id }])).toBe(false);
 });
 

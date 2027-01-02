@@ -8,6 +8,7 @@ import {
   guardedNativeDatabase,
 } from '../protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
+import { transactionWithAdmission } from '../databaseAdmission';
 import {
   fixtureReceipt,
   gate,
@@ -18,6 +19,35 @@ const checkpoint = {
   value: 'synthetic-checkpoint',
   updatedAt: '2035-01-01T00:00:00.000Z',
 };
+
+test('a queued protected save refuses before issuing native BEGIN', async () => {
+  const f = openOpSqliteFileQueue();
+  const owner = guardedNativeDatabase(f.database, undefined, fixtureReceipt(f));
+  const entered = gate();
+  const release = gate();
+  let unlocked = true;
+  const writer = owner.transaction(async () => {
+    entered.release();
+    await release.wait;
+  });
+  try {
+    await entered.wait;
+    const previous = f.events.length;
+    const save = jest.fn(async () => {});
+    const pending = transactionWithAdmission(owner, async () => unlocked, save);
+    unlocked = false;
+    release.release();
+    await Promise.all([writer, pending]);
+    expect(save).not.toHaveBeenCalled();
+    expect(f.events.slice(previous).map(({ event }) => event)).toEqual([
+      'COMMIT;',
+    ]);
+  } finally {
+    release.release();
+    await writer;
+    await f.close();
+  }
+});
 
 test('synchronous mutation, prepare, and close veto before native dispatch', async () => {
   const f = openOpSqliteFileQueue();

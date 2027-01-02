@@ -8,7 +8,6 @@ import {
   type ConversationArtifact,
 } from './conversationArtifactCodec';
 import { appendConversationSourceRows } from './conversationArtifactSourceRows';
-import { enqueueStatementMemory } from './userStatementMemoryJobs';
 import { appendTreatmentTaskCard } from './conversationTaskCards';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import { assertHistoricalDialogueParentsCurrent } from './conversationHistoricalDialogue';
@@ -182,7 +181,6 @@ export function createConversationArtifactAppend(
           // The late proof checks cancellation again before handing control to the driver.
           assertConversationNotCancelled(signal);
           await commitConversationRequest(tx, decoded, expectedSessionVersion);
-          await enqueueStatementMemory(tx, decoded);
           if (lateProof) await seal();
           else if (mediaCurrent) {
             checkMedia();

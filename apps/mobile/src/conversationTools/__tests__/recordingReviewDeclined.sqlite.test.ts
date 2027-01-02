@@ -43,17 +43,15 @@ describe('recording review reads stay within the step consent', () => {
 
   it('a save or another read runs nothing, and the recap goes on', () =>
     withRecordings(async data => {
-      const saveConversationHistory = jest.fn();
       const readCandidates = jest.fn();
       const loadMemoryRecords = jest.fn();
       const guarded = {
         ...data,
-        saveConversationHistory,
         readCandidates,
         loadMemoryRecords,
       };
-      const { statedMemory, records, memory } = conversationToolDeclarations;
-      for (const { id } of [statedMemory, records, memory]) {
+      const { answer, records, memory } = conversationToolDeclarations;
+      for (const { id } of [answer, records, memory]) {
         const model = scripted((_request, index) =>
           index === 0 ? call(id) : recapAnswer('selected revision'),
         );
@@ -62,14 +60,10 @@ describe('recording review reads stay within the step consent', () => {
         });
         expect(model.requests).toHaveLength(2);
         expect(toolResult(model.requests[1]!)).toContain(
-          id === statedMemory.id ? 'nothing_to_act_on' : 'outside_consent',
+          id === answer.id ? 'nothing_to_act_on' : 'outside_consent',
         );
       }
-      for (const handler of [
-        saveConversationHistory,
-        readCandidates,
-        loadMemoryRecords,
-      ])
+      for (const handler of [readCandidates, loadMemoryRecords])
         expect(handler).not.toHaveBeenCalled();
     }));
 

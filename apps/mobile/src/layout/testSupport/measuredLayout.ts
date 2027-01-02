@@ -82,7 +82,10 @@ export function layoutScreen({
     if (isText(json.type)) {
       const value = texts(json);
       nodes[key]!.text = value;
-      const size = Number(style.fontSize ?? 14) * fontScale;
+      // A text can say how far it grows; without a word it grows with the setting.
+      const most = Number(json.props.maxFontSizeMultiplier ?? 0);
+      const scale = most >= 1 ? Math.min(fontScale, most) : fontScale;
+      const size = Number(style.fontSize ?? 14) * scale;
       return {
         key,
         style,
@@ -93,7 +96,7 @@ export function layoutScreen({
           // Where no line is asked for, TextKit gives a Korean line the size of
           // the font (28 and 121.5 pt for 34 pt titles) and a Latin one 1.19 of it.
           lineHeight: style.lineHeight
-            ? Number(style.lineHeight) * fontScale
+            ? Number(style.lineHeight) * scale
             : size * (/[!-~]/.test(value) ? 1.193 : 1),
           maxLines: Number(json.props.numberOfLines ?? 0),
         },

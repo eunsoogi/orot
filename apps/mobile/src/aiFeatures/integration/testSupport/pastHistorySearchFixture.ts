@@ -9,7 +9,7 @@ import {
 } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { localE5NativeBackend } from '../../../rag/localE5NativeBackend';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
+import { earlierConversationNote } from '../../../storage/testSupport/earlierConversationNote';
 import * as secureDatabase from '../../../storage/secureDatabase';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { openAiFeatureLocalData } from '../localData';
@@ -93,11 +93,12 @@ export async function pastHistorySearchFixture() {
         ...request,
         createdAt: '2026-10-03T00:00:00.000Z',
       });
-      const confirmed = await saveConversationHealthHistory(
-        database,
-        { requestId: 'synthetic-request', ...request },
-        new AbortController().signal,
-      );
+      const confirmed = await earlierConversationNote(database, {
+        requestId: 'synthetic-request',
+        sessionId: request.sessionId,
+        text: pastHistoryWords.confirmed,
+        kind: 'record',
+      });
       return { typed: typed.id, confirmed };
     },
     /** What one turn of a feature gets: the index holds stored identities and

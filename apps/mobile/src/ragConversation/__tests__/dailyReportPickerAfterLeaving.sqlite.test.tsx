@@ -26,9 +26,12 @@ import { t } from '../../i18n';
 import { ConversationScreen } from '../ConversationScreen';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
+import { tellReportBookmark } from '../tellReportBookmark';
 import type { ReadSavedHistoryDisplay } from '../conversationSavedHistoryDisplay';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');
+jest.mock('../tellReportBookmark');
+const told = jest.mocked(tellReportBookmark);
 
 const dates = ['2035-01-01', '2035-01-02'];
 const readTwoReports: ReadSavedHistoryDisplay = async () => ({
@@ -68,6 +71,7 @@ async function chooseReport(
     async () => !locked,
   );
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  told.mockReset().mockResolvedValue();
   let finishSave = () => {};
   const bookmarkDailyReport = jest.fn(
     async (_input: { artifactId: string; current: () => boolean }) => {
@@ -133,8 +137,14 @@ async function chooseReport(
     await act(async () => finishSave());
     return {
       titles: alert.mock.calls.map(([title]) => title),
+      told: told.mock.calls.map(([, report, saved]) => [
+        report.artifactId,
+        saved,
+      ]),
       choices: alert.mock.calls[0]?.[2]?.map(({ text }) => text),
-      saved: bookmarkDailyReport.mock.calls.map(([call]) => call.artifactId),
+      attempted: bookmarkDailyReport.mock.calls.map(
+        ([call]) => call.artifactId,
+      ),
       draft: input().props.value as string,
       requests: onSend.mock.calls.length + selection.generate.mock.calls.length,
     };
@@ -157,10 +167,11 @@ const leaveLockAndReturn = (app: Phases) =>
   );
 const picker = t('savedMemory.generatedReportDaily');
 const chosen = {
-  // Choosing the date is the only question; the next text is the result.
-  titles: [picker, t('savedMemory.generatedReportSaved')],
+  // Choosing the date is the only question; the bubble tells the result.
+  titles: [picker],
+  told: [[`answer-${dates[1]}`, true]],
   choices: [...dates, t('savedMemory.close')],
-  saved: [`answer-${dates[1]}`],
+  attempted: [`answer-${dates[1]}`],
   draft: '',
   requests: 0,
 };
@@ -172,29 +183,36 @@ describe.each(everyModel)('%s model', (_, providerId) => {
     ).toEqual(chosen);
   });
 
-  test.each(['while choosing', 'while saving'] as const)(
-    'leaving, locking and returning %s keeps the chosen save',
-    async moment => {
-      expect(
-        await chooseReport(providerId, moment, leaveLockAndReturn),
-      ).toEqual(chosen);
-    },
-  );
+  test('leaving, locking and returning before choosing keeps the picker', async () => {
+    expect(
+      await chooseReport(providerId, 'while choosing', leaveLockAndReturn),
+    ).toEqual(chosen);
+  });
+
+  test('locking after choosing but before the write refuses it even after unlock', async () => {
+    expect(
+      await chooseReport(providerId, 'while saving', leaveLockAndReturn),
+    ).toEqual({
+      ...chosen,
+      told: [[`answer-${dates[1]}`, false]],
+      draft: command,
+    });
+  });
 
   test('a chosen Daily Summary is not written on a locked device', async () => {
     expect(
       await chooseReport(providerId, 'on a locked device', leaveLockAndReturn),
     ).toEqual({
       ...chosen,
-      titles: [picker, t('savedMemory.generatedReportUnavailable')],
-      saved: [],
+      told: [[`answer-${dates[1]}`, false]],
+      attempted: [],
       draft: command,
     });
   });
 
-  test('an edited request still retires the open choice', async () => {
+  test('an edit under the open choice keeps the chosen save and the new text', async () => {
     expect(
       await chooseReport(providerId, 'after an edit', leaveLockAndReturn),
-    ).toEqual({ ...chosen, titles: [picker], saved: [], draft: command });
+    ).toEqual({ ...chosen, draft: command });
   });
 });

@@ -4,7 +4,7 @@ import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evi
 import { createHealthPatternToolSource } from '../../aiFeatures/integration/healthPatternSharedTools';
 import { createRagConversationService } from '../../aiFeatures/integration/ragConversationService';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
-import * as secureDatabase from '../../storage/secureDatabase';
+import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import {
   createReportModel,
   reportRoutes,
@@ -12,7 +12,6 @@ import {
 } from '../../aiFeatures/integration/testSupport/reportRoutes';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { selectedTextProvider } from '../../providers/testSupport/selectedTextProvider';
-import { savingGuidance } from '../savingGuidanceTask';
 import { runRagConversationTurn } from '../service';
 import {
   savedConversationNotes,
@@ -33,10 +32,10 @@ const inBody = (body: string, text: string) =>
 let store: SavedConversationNotes;
 beforeEach(async () => {
   store = await savedConversationNotes();
-  await store.automatic('reply-preferences', 'earlier', 'one', preference);
-  await store.automatic('authored-routine', 'earlier', 'two', routine);
-  await store.automatic('authored-routine', 'earlier', 'three', both);
-  await store.confirmed('earlier', 'four', confirmed);
+  await store.automatic('earlier', 'one', preference);
+  await store.automatic('earlier', 'two', routine);
+  await store.automatic('earlier', 'three', both);
+  await store.asked('earlier', 'four', confirmed);
 });
 afterEach(() => store.close());
 
@@ -72,9 +71,7 @@ async function turn(
       : ('renewal_required' as const),
   );
   // The check of consulted sources opens the app's own database.
-  jest
-    .mocked(secureDatabase.openLocalAgentMemoryDatabase)
-    .mockResolvedValue(store.database());
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(store.database());
   const { data } = localData([]);
   const result = await createRagConversationService({
     selectedAi: async () =>
@@ -99,7 +96,6 @@ describe.each(reportRoutes)('%s', route => {
       const { bodies, result } = await turn(route);
       expect(result.status).toBe('answer');
       expect(bodies).toHaveLength(2);
-      expect(bodies.map(body => inBody(body, savingGuidance))).toEqual([1, 1]);
       // Nothing about a note is sent before the model asks for it.
       expect(notes.map(note => inBody(bodies[0]!, note))).toEqual([0, 0, 0, 0]);
       expect(notes.map(note => bodies[1]!.includes(note))).toEqual([
@@ -133,11 +129,7 @@ describe.each(reportRoutes)('%s', route => {
   });
 
   test('a deleted note and a note of a deleted conversation are not returned', async () => {
-    await store.confirmed(
-      'kept',
-      'five',
-      '수국 프로젝트는 다음 달에 시작해요.',
-    );
+    await store.asked('kept', 'five', '수국 프로젝트는 다음 달에 시작해요.');
     await store.index();
     const [entry] = (await store.notes()).filter(
       note => note.details === routine,
@@ -153,7 +145,7 @@ describe.each(reportRoutes)('%s', route => {
     const later = await turn(route);
     for (const note of notes) expect(later.bodies.join()).not.toContain(note);
     expect(later.bodies[1]).toContain('수국 프로젝트는');
-    // The person still sees and can delete the note they confirmed.
+    // The person still sees and can delete the note they asked for.
     expect((await store.notes()).map(note => note.details).sort()).toEqual(
       [confirmed, '수국 프로젝트는 다음 달에 시작해요.'].sort(),
     );

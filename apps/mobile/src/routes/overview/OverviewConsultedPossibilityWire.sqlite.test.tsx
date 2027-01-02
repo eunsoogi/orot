@@ -102,9 +102,6 @@ test.each([
     const actionCounts: number[] = [];
     const outcomes: string[] = [];
     const local = consultedPossibilityLocalEvidence(database);
-    const saveConversationHistory = jest.fn(
-      async () => 'cannot-save-a-shortcut',
-    );
     const externalSearch = jest.fn();
     const send = jest.fn(
       createRagConversationService({
@@ -117,7 +114,6 @@ test.each([
           return {
             ...data,
             ...local,
-            saveConversationHistory,
             openConversationArtifactStorage: async () => storage,
             repository: {
               ...data.repository,
@@ -220,7 +216,6 @@ test.each([
       expect(wire.prompt).toContain('72');
       expect(wire.prompt).not.toContain(f.item.evidenceId);
       if (prior) expect(wire.prompt).not.toContain(prior.question);
-      expect(saveConversationHistory).not.toHaveBeenCalled();
       await screen.findByText(
         consultedSparseDisplayWitness(mode) ?? answer.observations,
         { exact: false },

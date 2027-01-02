@@ -11,6 +11,7 @@ export const keptLocalTables: ReadonlySet<string> = new Set([
   'assistant_appearance',
   'authored_note_memory_enrollment',
   'authored_routine_memory_enrollment',
+  'conversation_memory_switch',
   'daily_report_automatic_memory',
   'inference_consent_receipts',
   'meal_menu_auto_analysis',

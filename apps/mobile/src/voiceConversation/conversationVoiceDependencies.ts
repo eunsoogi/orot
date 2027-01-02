@@ -12,7 +12,6 @@ import {
 import { conversationEntryForSession } from '../ragConversation/useConversationEntryIntent';
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
 import { semanticReportBookmarkSender } from '../ragConversation/semanticReportBookmarkSender';
-import { confirmSpokenSave } from './liveSaveConfirmation';
 import { entryIntentSender } from '../ragConversation/entryIntentSender';
 import type { VoiceConversationDependencies } from './createVoicePorts';
 
@@ -166,10 +165,6 @@ export function conversationVoiceDependencies(input: {
                 }
               : {}),
             spokenRequest: true,
-            confirmHistorySave: confirmSpokenSave(
-              observer?.confirmHistorySave,
-              () => current(identity),
-            ),
             expectedVoiceSelection: {
               providerId: approved.provider.id,
               modelId: approved.modelId,

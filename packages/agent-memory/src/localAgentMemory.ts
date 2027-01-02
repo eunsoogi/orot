@@ -22,6 +22,8 @@ export class LocalAgentMemory implements AgentMemoryService {
   private invalidatedSourceIds = new Set<string>();
   private quarantineRevision = '';
   private readonly indexedIds = new Set<string>();
+  /** The rows that the store held when a search last read the index, also hidden ones. */
+  private knownIds: ReadonlySet<string> | undefined;
   constructor(
     private readonly embedder: Embedder,
     private readonly storage: AgentMemoryStorageAdapter,
@@ -209,13 +211,18 @@ export class LocalAgentMemory implements AgentMemoryService {
     const changed =
       invalidatedSourceIds.size !== this.invalidatedSourceIds.size ||
       [...invalidatedSourceIds].some((id) => !this.invalidatedSourceIds.has(id));
-    // Removing a visit question deletes its memories in SQL, past this index.
+    // Removing a visit question deletes its memories in SQL, past this index, and
+    // an undo in a conversation brings one back in the same way.
     const stored = await this.storedIds();
     const deleted = stored !== undefined && [...this.indexedIds].some((id) => !stored.has(id));
-    if (!changed && !deleted && revision === this.quarantineRevision) return;
+    const added =
+      stored !== undefined &&
+      [...stored].some((id) => !this.indexedIds.has(id) && !this.knownIds?.has(id));
+    if (!changed && !deleted && !added && revision === this.quarantineRevision) return;
     const previous = this.engine;
     this.engine = null;
     if (previous) await previous.close();
+    this.knownIds = stored;
     this.engine = await openMemoryEngine(this.embedder, this.storage, this.indexedIds);
     this.quarantineRevision = revision;
     this.invalidatedSourceIds = invalidatedSourceIds;

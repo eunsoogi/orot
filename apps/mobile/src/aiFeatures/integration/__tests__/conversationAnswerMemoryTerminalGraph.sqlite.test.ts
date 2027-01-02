@@ -25,17 +25,11 @@ const toolId = 'remember-conversation-answer';
 const empty = { items: [], coverage: [], conflicts: [] };
 
 type Mode =
-  | 'success'
-  | 'already-saved'
-  | 'denied'
-  | 'wrong-receipt'
-  | 'multi-action'
-  | 'cancelled';
+  'success' | 'already-saved' | 'wrong-receipt' | 'multi-action' | 'cancelled';
 
 test.each<Mode>([
   'success',
   'already-saved',
-  'denied',
   'wrong-receipt',
   'multi-action',
   'cancelled',
@@ -99,7 +93,6 @@ test.each<Mode>([
       });
       expect(await legacy?.commit()).toBe(true);
     }
-    const authorize = jest.fn(async () => mode !== 'denied');
     const selected = conversationAnswerMemoryAction({
       data: {
         openConversationArtifactStorage: async () => storage,
@@ -111,7 +104,6 @@ test.each<Mode>([
         retentionSession: { id: sessionId, version: 0 },
         retentionRequestId: currentId,
         retainedHistory: [{ id: sourceId, question: previous.question }],
-        confirmHistorySave: authorize,
       },
     });
     const requests: LanguageModelRequest[] = [];

@@ -9,6 +9,8 @@ import type { AiFeatureRouteName } from '../aiFeatures/integration/aiFeatureNavi
 import { isFeatureScreenRoute } from '../aiFeatures/integration/aiFeatureNavigation';
 import type { AppNavigationRoute } from './appNavigationRoute';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
+import { OpenChangedItemContext } from '../ragConversation/ConversationChangeRows';
+import { useOpenChangedItem } from './useOpenChangedItem';
 import { ConversationDeletionHost } from '../ragConversation/ConversationDeletionHost';
 
 /** Keeps citations and inference consent shared across retained scenes in App's single stack. */
@@ -57,6 +59,7 @@ export function AppConversationScene({
         : actions) as NavigationRouteActions<AiFeatureRouteName>,
     [actions, defaultConversation],
   );
+  const openChangedItem = useOpenChangedItem(actions);
   const openConversationModelSettings = useCallback(() => {
     // Both entry points push the same destination. The native stack keeps the
     // originating tab and draft, and the shared route owns confirmation.
@@ -66,15 +69,17 @@ export function AppConversationScene({
   if (!defaultConversation && !isAppAiRoute(actions.route.name)) return null;
   return (
     <ConversationDeletionHost>
-      <AiFeatureFlow
-        {...props}
-        navigation={navigation}
-        canonicalConversationRoot={defaultConversation}
-        isEntryCurrent={isEntryCurrent}
-        isRouteCurrent={isRouteCurrent}
-        onOpenArticle={openEuropePmcArticle}
-        onOpenConversationModelSettings={openConversationModelSettings}
-      />
+      <OpenChangedItemContext.Provider value={openChangedItem}>
+        <AiFeatureFlow
+          {...props}
+          navigation={navigation}
+          canonicalConversationRoot={defaultConversation}
+          isEntryCurrent={isEntryCurrent}
+          isRouteCurrent={isRouteCurrent}
+          onOpenArticle={openEuropePmcArticle}
+          onOpenConversationModelSettings={openConversationModelSettings}
+        />
+      </OpenChangedItemContext.Provider>
     </ConversationDeletionHost>
   );
 }

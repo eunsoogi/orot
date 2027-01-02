@@ -10,7 +10,6 @@ test('a retried secret does not invent a prior target, reach the model, or produ
   const failedRetry = '저는 비밀번호를 적어 두었어요. 이 내용을 기억해 줘';
   const generate = jest.fn();
   const open = jest.fn();
-  const confirm = jest.fn();
   const authorize = jest.fn();
   const unavailablePrevious = {
     id: 1,
@@ -44,7 +43,6 @@ test('a retried secret does not invent a prior target, reach the model, or produ
       inputOrigin: 'composer',
       expectedConversationModel: { providerId, modelId },
       archivedAnswerMemoryTarget: null,
-      confirmHistorySave: confirm,
     },
   );
   expect(result).toEqual({
@@ -77,6 +75,5 @@ test('a retried secret does not invent a prior target, reach the model, or produ
   expect(JSON.stringify(update.mock.calls)).not.toContain('Apple Intelligence');
   expect(generate).not.toHaveBeenCalled();
   expect(open).not.toHaveBeenCalled();
-  expect(confirm).not.toHaveBeenCalled();
   expect(authorize).not.toHaveBeenCalled();
 });

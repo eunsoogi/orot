@@ -22,16 +22,13 @@ export const captureTurnOrigin = (observer?: TurnOrigin): JsonObject => ({
 
 const declared = Object.values(conversationToolDeclarations);
 const recordingTool = conversationToolDeclarations.recordingTranscript.id;
-/** Saves that only the user's own words get. */
-const ownSaves = new Set<string>(
-  declared
-    .filter(
-      ({ kind, id }) =>
-        kind === 'action' &&
-        id !== conversationToolDeclarations.statedMemory.id,
-    )
-    .map(({ id }) => id),
-);
+/** Saves that only the user's own words get, also those of earlier versions. */
+const ownSaves = new Set<string>([
+  ...declared.filter(({ kind }) => kind === 'action').map(({ id }) => id),
+  'save-ordinary-conversation-memory',
+  'remember-prior-user-statement',
+  'remember-current-user-statement',
+]);
 /** A view that only a typed question gets. */
 const typedOnlyView = 'overview_steps';
 

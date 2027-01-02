@@ -1,4 +1,3 @@
-import { confirmHistorySave } from './confirmHistorySave';
 import type { ConversationSessionOptions } from './conversationSessionTypes';
 import type { createConversationTurnRetention } from './conversationTurnRetention';
 
@@ -15,7 +14,6 @@ export function requestIdentityObserver(
         retentionRequestId: turn.toolMessageId,
         retentionRequestCreatedAt: turn.requestCreatedAt,
         openWorkflowContinuation: turn.openWorkflowContinuation,
-        confirmHistorySave,
       }
     : {};
 }

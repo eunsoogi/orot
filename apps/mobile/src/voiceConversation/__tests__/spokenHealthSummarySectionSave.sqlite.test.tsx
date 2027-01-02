@@ -19,8 +19,8 @@ test('one part of a saved summary takes the same steps typed or spoken, on every
     kept: ['health_summary_section'],
   });
   expect(await requestSection('cloud', 'typed')).toEqual(typed);
-  // Speaking adds only the confirmation and the spoken reply.
-  const spoken = { ...typed, questions: 1, spoken: saved };
+  // Speaking adds only the spoken reply. Nothing is asked.
+  const spoken = { ...typed, spoken: saved };
   expect(await requestSection('on-device', 'spoken')).toEqual(spoken);
   expect(await requestSection('cloud', 'spoken')).toEqual(spoken);
 });
@@ -74,19 +74,6 @@ test.each(['typed', 'spoken'] as const)(
     });
     expect(JSON.stringify(stopped.steps)).not.toContain('Synthetic chosen');
     expect(stopped.spoken).toBeUndefined();
-  },
-);
-
-test.each(['on-device', 'cloud'] as const)(
-  'a declined spoken part keeps nothing and claims nothing: %s',
-  async where => {
-    const declined = await requestSection(where, 'spoken', { decline: true });
-    expect(declined).toMatchObject({
-      outcome: { status: 'failure', kind: 'health_summary_section_unverified' },
-      questions: 1,
-      kept: [],
-    });
-    expect(declined.spoken).toBeUndefined();
   },
 );
 

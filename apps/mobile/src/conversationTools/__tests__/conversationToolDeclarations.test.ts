@@ -151,20 +151,20 @@ test('removing a declaration removes its row, policy entry and copy check', () =
 
 test('changing kind or preconditions changes the row and the Live lists', () => {
   const base = project(conversationToolDeclarations);
-  const { recordingTranscript, statedMemory } = conversationToolDeclarations;
+  const { recordingTranscript, answer } = conversationToolDeclarations;
   const declarations: ConversationToolDeclarations = {
     ...conversationToolDeclarations,
     recordingTranscript: {
       ...recordingTranscript,
       requires: ['search-consent'],
     },
-    statedMemory: { ...statedMemory, kind: 'read' },
+    answer: { ...answer, kind: 'read' },
   };
   const changed = project(declarations);
   const row = (id: string) => changed.rows.find(item => item.id === id);
   // The builder's reason picks the state; its name never reaches the row.
   expect(row(recordingTranscript.id)?.live).toBe('with-search-consent');
-  expect(row(statedMemory.id)).toMatchObject({
+  expect(row(answer.id)).toMatchObject({
     kind: 'read',
     live: 'available',
   });

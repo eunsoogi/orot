@@ -24,7 +24,11 @@ export interface ConversationToolRequest {
     | 'recording-recap'
     | 'visit-questions';
   /** What the selected model can do. */
-  readonly model: { readonly toolCalling: boolean };
+  readonly model: {
+    readonly toolCalling: boolean;
+    /** The model of a call: it speaks and writes no answer. */
+    readonly speechOnly?: true;
+  };
   /** Tool IDs whose search recipient the existing consent covers for this
    * request. This only reads consent state; it never grants or widens it. */
   readonly searchConsent: readonly string[];
@@ -61,8 +65,9 @@ function meets(
   id: string,
   fact: ConversationToolPrecondition,
 ) {
-  return fact === 'search-consent'
-    ? request.searchConsent.includes(id)
+  if (fact === 'search-consent') return request.searchConsent.includes(id);
+  return fact === 'speech-only-model'
+    ? request.model.speechOnly === true
     : request.model.toolCalling;
 }
 

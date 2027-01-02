@@ -2,6 +2,7 @@ import { currentConversationMessages } from './currentConversationMessages';
 import { Alert } from 'react-native';
 import { t } from '../i18n';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
+import { tellReportBookmark } from './tellReportBookmark';
 import type { ConversationSessions } from './conversationSessions';
 import type { ConversationSession } from './conversationSessionTypes';
 import {
@@ -18,7 +19,7 @@ import {
   displayedArchivedVisitBookmark,
   type ArchivedVisitBookmarkMarker,
 } from '../storage/archivedVisitBookmarkIdentity';
-import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
+import { bindSentRequestProtection } from '../encounterReview/localEncounterProtection';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 
 type Owner = Readonly<{
@@ -53,14 +54,6 @@ export function handleExplicitVisitQuestionsBookmark(
     return false;
   const session = currentSession();
   if (!session || session.busy || session.preparingSend) return true;
-  const notice = (kind: 'saved' | 'unavailable') =>
-    Alert.alert(
-      t(
-        kind === 'saved'
-          ? 'savedMemory.generatedReportSaved'
-          : 'savedMemory.generatedReportUnavailable',
-      ),
-    );
   const tail = visibleTail(session);
   const lease = store.savedReportLease(id);
   const artifactId = !tail?.savedHistoryDisplayOnly && tail?.retainedTurnId;
@@ -70,14 +63,13 @@ export function handleExplicitVisitQuestionsBookmark(
     : undefined;
   const original =
     marker && lease && archivedVisitBookmarkOriginal(marker, lease);
-  const receipt = marker && displayedArchivedVisitBookmark(marker);
   const target =
     marker &&
     original &&
-    receipt &&
+    displayedArchivedVisitBookmark(marker) &&
     original.id === tail?.voiceTimelineOrder?.id &&
     original.createdAt === tail?.voiceTimelineOrder?.createdAt
-      ? { kind: 'archive' as const, marker, receipt }
+      ? { kind: 'archive' as const, marker }
       : artifactId && displayed
         ? { kind: 'live' as const, artifactId, displayed }
         : undefined;
@@ -87,7 +79,8 @@ export function handleExplicitVisitQuestionsBookmark(
     !target ||
     store.photoDrafts.get(id).status !== 'empty'
   ) {
-    notice('unavailable');
+    // No report is on screen, so there is no bubble that could say it.
+    Alert.alert(t('savedMemory.generatedReportUnavailable'));
     return true;
   }
   const inFlight = pending.get(store) ?? new Set<number>();
@@ -98,53 +91,75 @@ export function handleExplicitVisitQuestionsBookmark(
     store,
     sessionId: id,
     current: owner.current,
+    sent: true,
   });
+  const told = (saved: boolean) =>
+    tellReportBookmark(
+      'visit_questions',
+      {
+        artifactId:
+          target.kind === 'archive'
+            ? tail.voiceTimelineOrder!.id
+            : target.artifactId,
+        sessionId: lease.id,
+      },
+      saved,
+    );
   let retired = false;
   const current = () => {
-    const now = currentSession();
-    const latest = now && visibleTail(now);
+    const now = store.getSnapshot().sessions.find(row => row.id === id);
+    // The writer proves the exact stored original. Its card may leave the
+    // screen meanwhile, but a live one must not turn into other questions.
     if (
       !now ||
-      now.busy ||
-      now.preparingSend ||
-      store.photoDrafts.get(id).status !== 'empty' ||
-      !capture.current() ||
-      !latest ||
-      latest.id !== tail.id ||
-      (target.kind === 'archive'
-        ? !latest.savedHistoryDisplayOnly ||
-          latest.archivedVisitBookmark !== target.marker ||
-          displayedArchivedVisitBookmark(target.marker) !== target.receipt
-        : latest.savedHistoryDisplayOnly ||
-          latest.retainedTurnId !== target.artifactId ||
-          displayedVisitQuestionsBookmarkTarget(latest) !== target.displayed)
+      (target.kind === 'live' &&
+        currentConversationMessages(now).some(
+          row =>
+            row.retainedTurnId === target.artifactId &&
+            (row.id !== tail.id ||
+              displayedVisitQuestionsBookmarkTarget(row) !== target.displayed),
+        ))
     )
       retired = true;
     // A replaced artifact cannot revive even if the same content reappears.
-    return !retired;
+    return !retired && capture.current();
   };
   const unsubscribe = store.subscribe(current);
+  const writeCurrent = () => current() && capture.mayWrite();
+  const canReportFailure = () => !retired && capture.stored();
   (async () => {
     try {
-      if (!current()) return;
+      if (!current()) {
+        if (canReportFailure()) await told(false).catch(() => undefined);
+        return;
+      }
       let saved: boolean;
       if (target.kind === 'archive') {
-        saved = await bookmarkDisplayedArchive(target.marker, lease, current);
+        saved = await bookmarkDisplayedArchive(
+          target.marker,
+          lease,
+          writeCurrent,
+        );
       } else {
         const storage = await openSavedGeneratedReportReferences();
-        if (!current()) return;
+        if (!current()) {
+          if (canReportFailure()) await told(false).catch(() => undefined);
+          return;
+        }
         saved = await storage.bookmarkVisitQuestions({
           artifactId: target.artifactId,
           displayed: target.displayed,
           lease,
-          current,
+          current: writeCurrent,
         });
       }
-      if (!current()) return;
-      if (saved) store.setDraft(id, '');
-      notice(saved ? 'saved' : 'unavailable');
+      // A committed link gets its line whatever has changed since.
+      if (saved ? !capture.stored() : !canReportFailure()) return;
+      if (saved) capture.clearCommand();
+      // The save is settled, so a line that fails to write never denies it.
+      await told(saved).catch(() => undefined);
     } catch {
-      if (current()) notice('unavailable');
+      if (canReportFailure()) await told(false).catch(() => undefined);
     } finally {
       unsubscribe();
       capture.close();
@@ -163,13 +178,13 @@ async function bookmarkDisplayedArchive(
   current: () => boolean,
 ) {
   const protection = createNativeProtectedDataWitness();
-  const generation = bindLocalProtectedDataGeneration();
+  const generation = bindSentRequestProtection();
   if (!protection || !generation) return false;
   let lost = false;
   const stop = protection.subscribeToLoss(() => {
     lost = true;
   });
-  const allowed = () => !lost && current() && protection.isForeground();
+  const allowed = () => !lost && current();
   const confirmProtected = async () =>
     allowed() &&
     (await protection.confirmAvailable()) &&

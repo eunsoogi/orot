@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { getRagConversationFailureCopy } from '../../../ragConversation/copy';
+import { t } from '../../../i18n';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRagConversationService } from '../ragConversationService';
@@ -70,10 +70,7 @@ test.each(['apple', 'chatgpt'] as const)(
         sources: f.saved.sources,
       });
       const model = { providerId: provider.id, modelId: apple.modelId };
-      const confirmation = jest.fn(async () => {
-        await allow.reached;
-        return true;
-      });
+      const proposed = jest.fn();
       const runner: typeof runRagConversationTurn = async options => {
         const action = options.workflow.actions?.find(
           item => item.id === 'remember-conversation-answer',
@@ -87,11 +84,12 @@ test.each(['apple', 'chatgpt'] as const)(
           operationRunId: options.workflow.execution.operationRunId,
           operationKey: 'tool-1',
         };
-        if (await action.authorize(target, signal, operation)) {
-          await expect(
-            action.execute({ input: target, ...operation, signal }),
-          ).rejects.toThrow();
-        }
+        expect(await action.authorize(target, signal, operation)).toBe(true);
+        proposed();
+        await allow.reached;
+        await expect(
+          action.execute({ input: target, ...operation, signal }),
+        ).rejects.toThrow();
         return { status: 'answer', answer: proposal, citations: [] };
       };
       const approve = jest.fn(async () => 'authorized' as const);
@@ -133,7 +131,6 @@ test.each(['apple', 'chatgpt'] as const)(
           return send(question, history, signal, {
             ...observer,
             inputOrigin: 'composer',
-            confirmHistorySave: confirmation,
             memoryCommand: true,
             suppressContextualOpening: true,
             expectedConversationModel: model,
@@ -148,8 +145,8 @@ test.each(['apple', 'chatgpt'] as const)(
       );
       await fireEvent.press(screen.getByTestId('rag-conversation-send'));
       expect(await screen.findByText(opening)).toBeTruthy();
-      // Await the real approved preview before changing its underlying storage.
-      await waitFor(() => expect(confirmation).toHaveBeenCalledTimes(1));
+      // The original disappears between the proposal and its write.
+      await waitFor(() => expect(proposed).toHaveBeenCalledTimes(1));
       const savedOpening = await f.database.execute(
         'SELECT reviewed_opening_json FROM conversation_requests WHERE id = ?',
         [request.id],
@@ -161,8 +158,9 @@ test.each(['apple', 'chatgpt'] as const)(
         await f.repository.delete('health_observation', f.inside.id);
         allow.release();
       });
-      const specific = getRagConversationFailureCopy('answer_memory_not_saved');
-      await screen.findByTestId('rag-conversation-error');
+      // The app, not the model, says that nothing was kept.
+      const specific = t('historyDisplay.answerMemoryNotSaved');
+      await screen.findByText(specific);
       expect(screen.queryByText(opening)).toBeNull();
       expect(screen.getAllByText(specific)).toHaveLength(1);
       expect(screen.queryByText(proposal)).toBeNull();

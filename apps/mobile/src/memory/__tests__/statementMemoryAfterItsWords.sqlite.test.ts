@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import { saveConversationHealthHistory } from '../../storage/conversationHealthHistory';
+import { earlierConversationNote } from '../../storage/testSupport/earlierConversationNote';
 import { launch } from '../../storage/testSupport/deletedMemoryText';
 import { starts } from '../../storage/testSupport/freshStarts';
 import {
@@ -11,10 +11,8 @@ import {
   storedMemories,
 } from '../../storage/testSupport/memoriesOverSources';
 import { openMemory } from '../../storage/testSupport/memoryMadeFromRecord';
-import {
-  enqueueExistingHistoryMemories,
-  processStatementMemoryJobs,
-} from '../userStatementMemoryProcessing';
+import { enqueueExistingHistoryMemories } from '../userStatementMemoryProcessing';
+import { processAsEarlier } from '../testSupport/earlierStatementCopies';
 
 jest.mock('../../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),
@@ -42,7 +40,7 @@ async function world(db: SqlDatabase, ...sessions: string[]) {
     engine: await openMemory(db),
     async drain() {
       await enqueueExistingHistoryMemories(db);
-      await processStatementMemoryJobs(db, w.engine);
+      await processAsEarlier(db, w.engine);
     },
     /** How many memories AI reads, and how each one is listed. */
     async state() {
@@ -191,11 +189,11 @@ test('the memory of a note saved from a finally deleted conversation stays histo
       question: '기억해 줘: 합성 메모예요.',
     };
     await w.chat.startRequest({ ...request, id: 'remember', createdAt: at });
-    await saveConversationHealthHistory(
-      db,
-      { ...request, requestId: 'remember', localOnly: true },
-      new AbortController().signal,
-    );
+    await earlierConversationNote(db, {
+      requestId: 'remember',
+      sessionId: 'session',
+      text: '합성 메모예요.',
+    });
     await w.drain();
     expect(await w.state()).toEqual(usable);
     await w.chat.removeOwnedSession('session', 0);

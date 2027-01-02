@@ -26,6 +26,9 @@ import {
   ConversationMessageBubbles,
   ConversationBubbleBody,
 } from './ConversationMessageBubbles';
+import { ConversationChangeRows } from './ConversationChangeRows';
+import { conversationFocusTurnId } from './conversationReadingAnchor';
+import { ConversationIncompleteNotice } from './ConversationIncompleteNotice';
 import { ConversationToolEvents } from './ConversationToolEvents';
 import { ConversationAnalysisIdentity } from './ConversationMessageReceipt';
 import { HealthSummaryCard } from './HealthSummaryCard';
@@ -132,14 +135,7 @@ export function ConversationMessage({
             outputs={beforeAnswer ? undefined : message.previousOutputs}
           />
           {message.incomplete && message.content ? (
-            <>
-              <Text style={styles.activity}>
-                {t('aiActivity.draft.incompleteHeading')}
-              </Text>
-              <Text style={styles.activity}>
-                {t('aiActivity.draft.incompleteNote')}
-              </Text>
-            </>
+            <ConversationIncompleteNotice />
           ) : null}
           {message.incomplete &&
           message.coldResume &&
@@ -243,6 +239,9 @@ export function ConversationMessage({
             </View>
           ) : null}
           {citations}
+          <ConversationChangeRows
+            requestId={conversationFocusTurnId(message)}
+          />
         </ConversationBubbleBody>
       </ConversationBubbleEntrance>
     </ConversationMessageBubbles>

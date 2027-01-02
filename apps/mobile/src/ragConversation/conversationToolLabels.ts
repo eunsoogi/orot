@@ -3,6 +3,7 @@ import { t } from '../i18n';
 /** Labels never replace durable tool IDs or invent an unknown tool's purpose. */
 export const conversationToolLabelKeys = {
   'local-health-context': 'health',
+  'change-memories-and-records': 'saveHistory',
   'save-past-health-history': 'saveHistory',
   'remember-conversation-answer': 'saveHistory',
   'local-personal-records': 'records',

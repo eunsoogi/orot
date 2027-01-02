@@ -1,7 +1,8 @@
 import type { ConversationCompletionIdentity } from '../storage/conversationCompletionReader';
-import type {
-  RagConversationFailureKind,
-  RagConversationOutcome,
+import {
+  answersKeepRequest,
+  type RagConversationFailureKind,
+  type RagConversationOutcome,
 } from './outcome';
 import type {
   ConversationSender,
@@ -93,9 +94,7 @@ export function startOwnedConversationRequest(input: {
     );
     if (
       outcome.status === 'answer' &&
-      (outcome.committedAnswerMemory ||
-        outcome.alreadySavedAnswerMemory ||
-        outcome.missingSaveTarget)
+      (answersKeepRequest(outcome) || outcome.missingSaveTarget)
     )
       saveReply = outcome.answer;
     if (outcome.status === 'failure')

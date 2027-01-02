@@ -76,17 +76,6 @@ describe.each(Object.keys(failures))('%s', reason => {
   });
 });
 
-// The visit questions link has its own standing device permission instead.
-test.each(tools.filter(tool => tool !== 'remember-visit-questions'))(
-  'saves nothing when the typed save is declined: %s',
-  async tool => {
-    const result = await typedSave(tool, 'synthetic-tools', { approve: false });
-    expect(result.confirm).toHaveBeenCalledTimes(1);
-    expect(result.saved).toEqual([]);
-    expect(result.outcome).not.toHaveProperty('committedAnswerMemory', true);
-  },
-);
-
 test.each(commands)(
   'says there is nothing to save without asking the model: %s',
   async (tool, request) => {
@@ -99,26 +88,57 @@ test.each(commands)(
       answer: t('savedMemory.missingGeneratedTarget'),
     });
     expect(result.generate).not.toHaveBeenCalled();
-    expect(result.confirm).not.toHaveBeenCalled();
     expect(result.saved).toEqual([]);
   },
 );
 
-test.each(tools)(
-  'saves once after the app was left and opened again: %s',
-  async tool => {
+test.each(
+  tools.flatMap(tool =>
+    (
+      [
+        'another app',
+        'another conversation',
+        'a model check after returning',
+      ] as const
+    ).map(departure => [tool, departure] as const),
+  ),
+)(
+  'saves %s once and reports it after leaving for %s',
+  async (tool, departure) => {
     const app = captureDisplayTransitions();
     try {
       const result = await typedSave(tool, 'synthetic-tools', {
-        meanwhile() {
-          app.move('inactive');
-          app.move('background');
-          app.move('active');
+        meanwhile(_original, { store }) {
+          if (departure === 'another app') {
+            app.move('inactive');
+            app.move('background');
+            app.move('active');
+            return;
+          }
+          const snapshot = store.getSnapshot();
+          jest.spyOn(store, 'getSnapshot').mockReturnValue(
+            departure === 'another conversation'
+              ? { ...snapshot, activeId: snapshot.activeId + 1 }
+              : {
+                  ...snapshot,
+                  sessions: snapshot.sessions.map(session => ({
+                    ...session,
+                    modelSelectionPending: true,
+                  })),
+                },
+          );
         },
       });
-      expect(result.outcome).toMatchObject({ status: 'answer' });
+      expect(result.outcome).toMatchObject({
+        status: 'answer',
+        answer: t(
+          tool === 'remember-conversation-answer'
+            ? 'historyDisplay.savedConversationMemory'
+            : 'savedMemory.generatedReportSaved',
+        ),
+        committedAnswerMemory: true,
+      });
       expect(result.saved).toEqual([result.id]);
-      expect(result.confirm.mock.calls.length).toBeLessThan(2);
     } finally {
       app.restore();
     }

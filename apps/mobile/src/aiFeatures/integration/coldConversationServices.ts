@@ -21,7 +21,6 @@ import { resumeColdRagConversation } from './resumeColdRagConversation';
 import { captureConversationToolSources } from './captureConversationToolSources';
 import { bindLiveConversationToolSources } from './bindLiveConversationToolSources';
 import { coldSavedRequests } from './coldSavedRequests';
-import type { OrdinaryConversationMemoryPort } from '../../ragConversation/ordinaryConversationMemoryTask';
 
 /** Protected local readers are selected by exact retained request/run, never by reusable aliases. */
 export function createColdConversationServices(
@@ -30,7 +29,6 @@ export function createColdConversationServices(
     (
       await import('../../storage/secureDatabase')
     ).openLocalAgentMemoryDatabase(),
-  memory?: OrdinaryConversationMemoryPort,
 ) {
   const readers = createColdConversationSourceResolvers();
   const registered = new Map<
@@ -84,7 +82,6 @@ export function createColdConversationServices(
   const { restorable, savedOrigin, ...offer } = coldSavedRequests(
     dependencies,
     openDatabase,
-    memory,
   );
   return {
     readColdConversationSource: readers.readSource,

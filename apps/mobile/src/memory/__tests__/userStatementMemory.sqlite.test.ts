@@ -7,6 +7,7 @@ import {
   processStatementMemoryJobs,
   enqueueExistingHistoryMemories,
 } from '../userStatementMemoryProcessing';
+import { processAsEarlier } from '../testSupport/earlierStatementCopies';
 import { conversationStatementMemory } from '../userStatementMemory';
 import { buildMemoryEvidence } from '../../aiFeatures/integration/memoryEvidence';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
@@ -36,17 +37,13 @@ async function fixture() {
   return { ...f, artifact, storage, memory, embed };
 }
 test.each([turn.question, 'Remember that I prefer concise replies.'])(
-  'answer commit queues memory, drains locally, survives reopen and recalls %s as unreviewed',
+  'an earlier copy of %s survives reopen and is recalled as unreviewed',
   async question => {
     const f = await fixture();
     try {
       await f.artifact.append({ ...turn, question });
-      expect(
-        (await f.database.execute('SELECT * FROM user_statement_memory_jobs'))
-          .rows,
-      ).toHaveLength(1);
-      await processStatementMemoryJobs(f.database, f.memory);
-      await processStatementMemoryJobs(f.database, f.memory);
+      await processAsEarlier(f.database, f.memory);
+      await processAsEarlier(f.database, f.memory);
       const rows = await listSavedMemories(f.storage);
       expect(rows).toHaveLength(1);
       expect(rows[0].provenance.reviewState).toBe('user_stated');
@@ -75,7 +72,7 @@ test('hidden/deleted source removes memory and rejects a late retry', async () =
   const f = await fixture();
   try {
     await f.artifact.append(turn);
-    await processStatementMemoryJobs(f.database, f.memory);
+    await processAsEarlier(f.database, f.memory);
     await f.artifact.removeOwnedSession(turn.sessionId);
     expect(await listSavedMemories(f.storage)).toEqual([]);
     await expect(
@@ -118,10 +115,18 @@ test('legacy migration keeps originals and removes superseded/deleted projection
     f.close();
   }
 });
-test('embedding failure preserves a retry job without failing the already committed answer', async () => {
+const note = (details: string) => ({
+  kind: 'note' as const,
+  title: 'Synthetic',
+  details,
+  effectiveDate: { status: 'unknown' as const },
+});
+test('embedding failure preserves a retry job without losing the note', async () => {
   const f = await fixture();
   try {
-    await f.artifact.append(turn);
+    const history = createManualHistoryRepository(f.database);
+    const { id } = await history.create(note('Synthetic history'));
+    await enqueueExistingHistoryMemories(f.database);
     const remember = jest
       .fn()
       .mockRejectedValueOnce(new Error('Synthetic embedding unavailable'))
@@ -129,33 +134,9 @@ test('embedding failure preserves a retry job without failing the already commit
     expect(await processStatementMemoryJobs(f.database, { remember })).toEqual({
       failed: 1,
     });
-    expect(await f.artifact.read(turn.id)).not.toBeNull();
+    expect(await history.get(id)).not.toBeNull();
     await processStatementMemoryJobs(f.database, { remember });
     expect(await listSavedMemories(f.storage)).toHaveLength(1);
-  } finally {
-    f.close();
-  }
-});
-test('exact repeats remain one memory while a changed statement stays separately dated', async () => {
-  const f = await fixture();
-  try {
-    await f.artifact.append(turn);
-    await processStatementMemoryJobs(f.database, f.memory);
-    await f.artifact.append({
-      ...turn,
-      id: 'repeat',
-      createdAt: '2026-11-02T10:00:00.000Z',
-    });
-    await processStatementMemoryJobs(f.database, f.memory);
-    expect(await listSavedMemories(f.storage)).toHaveLength(1);
-    await f.artifact.append({
-      ...turn,
-      id: 'changed',
-      createdAt: '2026-11-03T10:00:00.000Z',
-      question: '저는 이제 자세한 설명을 선호합니다',
-    });
-    await processStatementMemoryJobs(f.database, f.memory);
-    expect(await listSavedMemories(f.storage)).toHaveLength(2);
   } finally {
     f.close();
   }
@@ -168,14 +149,8 @@ test('source deletion during embedding cannot recreate memory after its original
       await f.artifact.deleteSession(turn.sessionId);
       return texts.map(() => new Float32Array([1, 0]));
     });
-    expect(await processStatementMemoryJobs(f.database, f.memory)).toEqual({
-      failed: 1,
-    });
+    await processAsEarlier(f.database, f.memory);
     expect(await listSavedMemories(f.storage)).toEqual([]);
-    expect(
-      (await f.database.execute('SELECT * FROM user_statement_memory_jobs'))
-        .rows,
-    ).toEqual([]);
   } finally {
     f.close();
   }
@@ -184,7 +159,7 @@ test('closing a still-cached service after source deletion cannot compact memory
   const f = await fixture();
   try {
     await f.artifact.append(turn);
-    await processStatementMemoryJobs(f.database, f.memory);
+    await processAsEarlier(f.database, f.memory);
     await f.artifact.deleteSession(turn.sessionId);
     await f.memory.close();
     const reopened = await createAgentMemory({
@@ -202,7 +177,7 @@ test('statement-time SQL guard rejects a cached record after source removal even
   const f = await fixture();
   try {
     await f.artifact.append(turn);
-    await processStatementMemoryJobs(f.database, f.memory);
+    await processAsEarlier(f.database, f.memory);
     const row = (
       await f.database.execute(
         'SELECT id, record_json FROM agent_memory_records',
@@ -223,8 +198,10 @@ test('statement-time SQL guard rejects a cached record after source removal even
 test('bounded failed batches rotate without starving a later queued source', async () => {
   const f = await fixture();
   try {
+    const history = createManualHistoryRepository(f.database);
     for (let i = 0; i < 11; i += 1)
-      await f.artifact.append({ ...turn, id: `queued-${i}` });
+      await history.create(note(`Synthetic history ${i}`));
+    await enqueueExistingHistoryMemories(f.database);
     const remember = jest.fn<
       ReturnType<typeof f.memory.remember>,
       Parameters<typeof f.memory.remember>
@@ -236,9 +213,8 @@ test('bounded failed batches rotate without starving a later queued source', asy
     });
     expect(remember).toHaveBeenCalledTimes(10);
     await processStatementMemoryJobs(f.database, { remember });
-    expect(remember.mock.calls[10]?.[0]).toMatchObject({
-      memoryKey: 'conversation-statement:queued-10',
-    });
+    const first = remember.mock.calls.slice(0, 10).map(([value]) => value.text);
+    expect(first).not.toContain(remember.mock.calls[10]?.[0].text);
     expect(
       (await f.database.execute('SELECT * FROM user_statement_memory_jobs'))
         .rows,

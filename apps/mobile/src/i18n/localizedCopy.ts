@@ -2,6 +2,7 @@ import { conversationMaterialsKo } from './conversationMaterialsKo';
 import { calendarDisplayKo } from './calendarDisplayKo';
 import { overviewWidgetStatesKo } from './overviewWidgetStatesKo';
 import { historyDisplayKo } from './historyDisplayKo';
+import { conversationChangesKo } from './conversationChangesKo';
 import { dailySynthesisKo } from './dailySynthesisKo';
 import { computedTopicKo } from './computedTopicKo';
 import { healthSemanticKo } from './healthSemanticKo';
@@ -37,6 +38,7 @@ export const localizedCopyKo = {
   ...dietNutritionKo,
   ...calendarDisplayKo,
   ...historyDisplayKo,
+  ...conversationChangesKo,
   ...dailySynthesisKo,
   ...computedTopicKo,
   ...healthSemanticKo,

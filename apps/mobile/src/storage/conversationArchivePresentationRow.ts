@@ -46,6 +46,7 @@ export type ConversationHistoryPresentation = {
         readonly status: 'complete' | 'partial';
         readonly answer: string;
         readonly historyUnavailable?: true;
+        readonly unsavedAnswerMemory?: true;
         readonly directPhoto?: true;
         readonly archivedA2UIPresentation?: import('../ragConversation/conversationA2UI').ConversationA2UINode;
         readonly healthPattern?: ConversationArtifact['healthPattern'];
@@ -59,7 +60,11 @@ export type ConversationHistoryPresentation = {
         readonly steeringInstructions?: readonly StoredSteeringInstruction[];
       })
   | { readonly status: 'authored'; readonly answer?: never }
-  | { readonly status: 'interrupted'; readonly answer?: never }
+  | {
+      readonly status: 'interrupted';
+      readonly unsavedAnswerMemory?: true;
+      readonly answer?: never;
+    }
   | {
       readonly status: 'opening';
       readonly initialResponse: ReviewedOpening;
@@ -86,9 +91,9 @@ export function decodeOwnedArchiveRow(
   presentation: ConversationHistoryPresentation;
   value?: Record<string, unknown>;
 } | null {
+  if (typeof row.id !== 'string' || typeof row.created_at !== 'string')
+    return null;
   if (
-    typeof row.id !== 'string' ||
-    typeof row.created_at !== 'string' ||
     !Number.isFinite(Date.parse(row.created_at)) ||
     new Date(row.created_at).toISOString() !== row.created_at
   )
@@ -175,29 +180,25 @@ export function decodeOwnedArchiveRow(
   )
     return null;
   if (!validSavedHealthPatternArtifact(value)) return null;
-  const healthPattern =
-    row.request_id === row.id && row.completion_id === row.id
-      ? decodeSavedHealthPattern(value.healthPattern)
-      : undefined;
+  const exact = row.request_id === row.id && row.completion_id === row.id;
+  const healthPattern = exact
+    ? decodeSavedHealthPattern(value.healthPattern)
+    : undefined;
   const dailyReport =
     value.status === 'complete' &&
     validConversationReportTarget(value.dailyReport)
       ? (value.dailyReport as NonNullable<ConversationArtifact['dailyReport']>)
       : undefined;
-  // A legacy artifact without the exact completed request/completion pair never gains a surface.
-  const archivedA2UIPresentation =
-    row.request_id === row.id && row.completion_id === row.id
-      ? (stageMountedPairedDetails(
-          { artifactId: row.id, sessionId, createdAt: row.created_at },
-          row.result_json,
-        ) ?? recoverArchiveLayout(value))
-      : undefined;
-  // This is affordance identity only. The selected read still owns every
-  // Visit validation and does not borrow the archive page as authority.
+  const archivedA2UIPresentation = exact
+    ? (stageMountedPairedDetails(
+        { artifactId: row.id, sessionId, createdAt: row.created_at },
+        row.result_json,
+      ) ?? recoverArchiveLayout(value))
+    : undefined;
+  // Affordance identity only; the selected read owns Visit validation.
   const visitRevision =
     value.status === 'complete' &&
-    row.request_id === row.id &&
-    row.completion_id === row.id &&
+    exact &&
     row.interruption_reason == null &&
     typeof value.visitQuestions === 'object' &&
     value.visitQuestions !== null &&
@@ -212,36 +213,34 @@ export function decodeOwnedArchiveRow(
   return {
     value,
     presentation: {
-      ...(visitRevision
-        ? {
-            archivedVisitBookmark: {
-              id: row.id,
-              sessionId,
-              createdAt: row.created_at,
-              revision: visitRevision,
-              ...storedVisitId(value.visitQuestions),
-            },
-          }
-        : {}),
-      ...(healthPattern ? { healthPattern } : {}),
-      ...(archivedA2UIPresentation ? { archivedA2UIPresentation } : {}),
+      ...(visitRevision && {
+        archivedVisitBookmark: {
+          id: row.id,
+          sessionId,
+          createdAt: row.created_at,
+          revision: visitRevision,
+          ...storedVisitId(value.visitQuestions),
+        },
+      }),
+      ...(healthPattern && { healthPattern }),
+      ...(archivedA2UIPresentation && { archivedA2UIPresentation }),
       id: row.id,
       sessionId,
       createdAt: value.createdAt,
       question: value.question,
       answer: value.answer,
       status: value.status,
-      ...possibilityArchivePresentation(
-        value,
-        row.request_id === row.id && row.completion_id === row.id,
-      ),
+      ...possibilityArchivePresentation(value, exact),
       ...archivedConversationPresentationMetadata(value),
-      ...(row.has_reviewed_opening === 1 ? { initialResponse: reviewed } : {}),
+      ...(row.has_reviewed_opening === 1 && { initialResponse: reviewed }),
       ...dailyReportFields({
         dailyReport,
         dailyReportSections: value.dailyReportSections,
       }),
-      ...(interruptionReason ? { interruptionReason } : {}),
+      ...(value.unsavedAnswerMemory === true && {
+        unsavedAnswerMemory: true as const,
+      }),
+      ...(interruptionReason && { interruptionReason }),
     },
   };
 }

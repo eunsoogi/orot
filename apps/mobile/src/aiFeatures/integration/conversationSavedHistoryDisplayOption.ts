@@ -128,6 +128,9 @@ export function conversationSavedHistoryDisplayOption(
                 id: row.id,
                 createdAt: row.createdAt,
                 question: row.question,
+                ...(row.unsavedAnswerMemory
+                  ? { unsavedAnswerMemory: true as const }
+                  : {}),
                 ...(row.interruptionReason
                   ? { interruptionReason: row.interruptionReason }
                   : {}),
@@ -161,6 +164,9 @@ export function conversationSavedHistoryDisplayOption(
               answer: row.answer,
               ...(row.historyUnavailable
                 ? { historyUnavailable: true as const }
+                : {}),
+              ...(row.unsavedAnswerMemory
+                ? { unsavedAnswerMemory: true as const }
                 : {}),
               ...(surface ? { archivedA2UIPresentation: surface } : {}),
               ...(row.directPhoto ? { directPhoto: true } : {}),

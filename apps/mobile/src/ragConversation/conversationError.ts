@@ -4,9 +4,10 @@ import type {
 } from './conversationSessionTypes';
 import { t } from '../i18n';
 import { getRagConversationFailureCopy } from './copy';
-import type {
-  RagConversationFailureKind,
-  RagConversationOutcome,
+import {
+  answersKeepRequest,
+  type RagConversationFailureKind,
+  type RagConversationOutcome,
 } from './outcome';
 
 /** What failed: producing an answer, storing one, storing the activity of a turn,
@@ -64,9 +65,7 @@ export function completionNotice(
       'reply',
       owner,
     );
-  return retentionUnavailable &&
-    !outcome.committedAnswerMemory &&
-    !outcome.alreadySavedAnswerMemory
+  return retentionUnavailable && !answersKeepRequest(outcome)
     ? requestError(
         t('ragConversation.conversation.answerSaveSourceUnavailable'),
         'save',

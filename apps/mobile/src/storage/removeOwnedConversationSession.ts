@@ -1,3 +1,4 @@
+import { cleanUpConversationMealPhotos } from './conversationMealPhotoCleanup';
 import type { SqlDatabase } from '@orot/storage';
 import { readConversationGeneration } from './conversationGeneration';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
@@ -123,6 +124,7 @@ export function createRemoveOwnedConversationSession(
         protectedDatabaseOwnerIdentity(database),
       );
       drainVisitQuestionRemovals();
+      await cleanUpConversationMealPhotos(database);
     }
     return sources;
   };

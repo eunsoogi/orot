@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import {
   subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
+  subscribeConversationSourceDeletion,
 } from '../storage/localDataClearEvents';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import { readStoredConversationPhoto } from './conversationStoredPhotos';
@@ -62,7 +62,7 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
     const stop = [
       subscribeConversationVisibility(invalidate),
       subscribeLocalDataClear(invalidate),
-      subscribeLocalSourceDeletion(invalidate),
+      subscribeConversationSourceDeletion(invalidate),
     ];
     return () => {
       invalidated = true;

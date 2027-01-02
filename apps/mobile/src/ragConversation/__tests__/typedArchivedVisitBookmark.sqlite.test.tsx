@@ -11,6 +11,7 @@ import { composerSendWithReportBookmark } from '../composerReportBookmarkSend';
 import { createConversationSessions } from '../conversationSessions';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { currentConversationMessages } from '../currentConversationMessages';
+import { tellReportBookmark } from '../tellReportBookmark';
 import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 
 import {
@@ -22,10 +23,10 @@ import {
 } from '../../memory/testSupport/savedVisitQuestionFixture';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');
+jest.mock('../tellReportBookmark');
 
 const command = '이 진료 질문을 기억해 줘.';
-const saved = '보고서 링크를 기억에 보관했어요.';
-const unavailable = '원본 보고서를 확인할 수 없어요.';
+const told = jest.mocked(tellReportBookmark);
 test.each([
   'displayed',
   'marker-only',
@@ -49,6 +50,7 @@ test.each([
     const prior = AppState.currentState;
     AppState.currentState = 'active';
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    told.mockReset().mockResolvedValue();
     let unlocked = true;
     const generation = '00000000-0000-4000-8000-000000000001';
     const moved = '00000000-0000-4000-8000-000000000002';
@@ -118,8 +120,6 @@ test.each([
       await waitFor(() =>
         expect(current().savedHistoryDisplay?.length).toBe(1),
       );
-      // The card must use the exact marker issued to the current selected store,
-      // not a second snapshot minted by a fixture.
       const message = savedHistoryTranscript(
         current().savedHistoryDisplay!,
         currentConversationMessages(current()),
@@ -198,8 +198,7 @@ test.each([
       });
       if (hold) {
         await waitFor(() => expect(hold?.held()).toBe(true), { timeout: 5000 });
-        // Keep the availability callback true: only the delivered native loss
-        // can retire this already-confirmed transaction before its final read.
+        // Availability stays true: only the native loss can retire this save.
         await act(() => {
           DeviceEventEmitter.emit('ConversationExecutionChanged', {
             kind: 'protectedData',
@@ -208,12 +207,19 @@ test.each([
           hold?.release();
         });
       }
-      await waitFor(() => expect(alert).toHaveBeenCalled());
-      expect(send).not.toHaveBeenCalled();
-      expect(recovery).not.toHaveBeenCalled();
-      if (mode === 'displayed') {
-        expect(alert).toHaveBeenCalledWith(saved);
+      // Only a report on screen has a bubble that can tell the result.
+      await waitFor(() =>
+        expect(alert.mock.calls.length + told.mock.calls.length).toBe(1),
+      );
+      for (const call of [send, recovery]) expect(call).not.toHaveBeenCalled();
+      if (['displayed', 'witness unavailable', 'missed lock'].includes(mode))
         expect(witness).toHaveBeenCalled();
+      if (mode === 'displayed') {
+        expect(told).toHaveBeenCalledWith(
+          'visit_questions',
+          { artifactId, sessionId: 'selected' },
+          true,
+        );
         expect(await pinIds()).toEqual([artifactId]);
         expect(await rawPinIds()).toEqual([artifactId]);
         expect(await readOriginal()).toEqual([
@@ -221,13 +227,10 @@ test.each([
         ]);
         expect(current().draft).toBe('');
       } else {
-        expect(alert).toHaveBeenCalledWith(unavailable);
-        expect(alert).not.toHaveBeenCalledWith(saved);
+        for (const [, , kept] of told.mock.calls) expect(kept).toBe(false);
         expect(await pinIds()).toEqual([]);
         expect(await rawPinIds()).toEqual([]);
         expect(current().draft).toBe(command);
-        if (mode === 'witness unavailable' || mode === 'missed lock')
-          expect(witness).toHaveBeenCalled();
         if (
           ['marker-only', 'loading', 'unavailable', 'unmounted'].includes(mode)
         )

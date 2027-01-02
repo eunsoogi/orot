@@ -207,11 +207,16 @@ export function createRagConversationService(
               { providerId: selected.provider.id, modelId: selected.modelId },
               run.modelCheckpointScope(signal, deps.consent, entry, photo),
             ),
-          ).finally(activeOpening.finalize(mutation.disposeAnswerMemory));
+          ).finally(() => {
+            if (mutation.memorySaved() === 'not_saved')
+              observer?.onAnswerMemorySaveFailed?.();
+            activeOpening.finalize(mutation.disposeAnswerMemory)();
+          });
           return await finish.finishConversationWorkflow({
             outcome: finish.answerMemoryOutcome(
               outcome,
               mutation.memorySaved(),
+              mutation.keptMemory(),
             ),
             priorDialogueOmitted:
               currentHistory().noticeOmitted ?? currentHistory().omitted,

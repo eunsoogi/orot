@@ -14,7 +14,7 @@ import {
 import { AppState, type ScrollView } from 'react-native';
 import {
   subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
+  subscribeConversationSourceDeletion,
 } from '../storage/localDataClearEvents';
 import { openConversationReadingPosition } from './openConversationReadingPosition';
 import {
@@ -104,7 +104,7 @@ export function useConversationReadingPosition(input: {
       render();
     };
     const clear = subscribeLocalDataClear(stop);
-    const deleted = subscribeLocalSourceDeletion(stop);
+    const deleted = subscribeConversationSourceDeletion(stop);
     const subscription = subscribeToAppStateChanges(next => {
       if (next !== 'active') {
         state.cancelled = true;

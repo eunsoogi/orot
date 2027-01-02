@@ -209,6 +209,7 @@ export function decodeConversationArtifact(
     )
       return null;
     if (value.proactiveMemory !== true) delete value.proactiveMemory;
+    if (value.unsavedAnswerMemory !== true) delete value.unsavedAnswerMemory;
     sanitizeConversationDisplayMetadata(value);
     // A damaged optional presentation never makes an accepted answer unreadable.
     if (!recoverArchiveLayout(value)) delete value.archivedA2UILayout;

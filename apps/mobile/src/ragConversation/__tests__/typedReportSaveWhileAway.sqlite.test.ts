@@ -1,96 +1,8 @@
 import { mockDevice } from '../../storage/testSupport/mockStoredSaveServices';
 import { act, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
-import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
-import { pressAlertButton } from '../../../test-support/pressAlertButton';
-import { t } from '../../i18n';
-import { storedSaveOriginal } from '../../storage/testSupport/storedSaveOriginals';
-import { createConversationSessions } from '../conversationSessions';
-import { handleExplicitDailyReportBookmark } from '../explicitDailyReportBookmark';
+import { typedSave } from '../testSupport/typedStoredSave';
 
 const command = 'Save this report.';
-const saved = [t('savedMemory.generatedReportSaved')];
-const unavailable = [t('savedMemory.generatedReportUnavailable')];
-
-/** The typed save command over a stored original in a real database, with the
- * app phase and the native protected-data answer under the test's control. */
-async function typedSave(
-  tool: Parameters<typeof storedSaveOriginal>[0],
-  run: (
-    save: Awaited<ReturnType<typeof openTypedSave>>,
-  ) => Promise<void> | void,
-) {
-  const save = await openTypedSave(tool);
-  try {
-    await run(save);
-  } finally {
-    save.close();
-  }
-}
-
-async function openTypedSave(tool: Parameters<typeof storedSaveOriginal>[0]) {
-  const original = await storedSaveOriginal(tool);
-  const app = captureDisplayTransitions();
-  const protection = mockDevice.protection.mockReset();
-  protection.mockResolvedValue(true);
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const store = createConversationSessions();
-  const id = store.getSnapshot().activeId;
-  store.setDraft(id, command);
-  jest.spyOn(store, 'savedReportLease').mockReturnValue(original.session);
-  const snapshot = store.getSnapshot;
-  jest.spyOn(store, 'getSnapshot').mockImplementation(() => {
-    const now = snapshot();
-    return {
-      ...now,
-      sessions: now.sessions.map(row => ({
-        ...row,
-        messages: original.messages,
-      })),
-    };
-  });
-  const notices = () =>
-    alert.mock.calls.filter(call => !call[2]).map(([title]) => title);
-  return {
-    original,
-    app,
-    protection,
-    notices,
-    alert,
-    draft: () => snapshot().sessions.find(row => row.id === id)!.draft,
-    send: () => handleExplicitDailyReportBookmark({ store, id }),
-    /** Send the command; only a Daily Summary asks before it saves. */
-    async sendAndConfirm() {
-      alert.mockClear();
-      expect(handleExplicitDailyReportBookmark({ store, id })).toBe(true);
-      if (tool === 'remember-daily-report') await pressAlertButton(alert, 1);
-    },
-    settled: (expected: string[]) =>
-      waitFor(() => expect(notices()).toEqual(expected)),
-    /** Every link row, also one that no list would show. */
-    async rows() {
-      const { rows } = await original.connection.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('saved_generated_report_refs','saved_health_summary_refs','saved_conversation_possibility_refs')",
-      );
-      let count = 0;
-      for (const { name } of rows)
-        count += Number(
-          (
-            await original.connection.execute(
-              `SELECT COUNT(*) AS n FROM ${String(name)}`,
-            )
-          ).rows[0]?.n,
-        );
-      return count;
-    },
-    close() {
-      store.dispose();
-      alert.mockRestore();
-      app.restore();
-      original.close();
-    },
-  };
-}
 
 describe.each([
   ['remember-daily-report', 'bookmarkDailyReport'],
@@ -106,7 +18,7 @@ describe.each([
             answer = resolve;
           }),
       );
-      await save.sendAndConfirm();
+      save.send();
       await waitFor(() => expect(save.protection).toHaveBeenCalledTimes(1));
       expect(await save.rows()).toBe(0);
       await act(async () => {
@@ -114,11 +26,11 @@ describe.each([
         save.app.move('background');
         answer(true);
       });
-      await save.settled(saved);
+      await save.settled(['done']);
       expect(await save.original.saved()).toEqual([save.original.id]);
       await act(async () => save.app.move('active'));
       expect(await save.rows()).toBe(1);
-      expect(save.notices()).toEqual(saved);
+      expect(await save.told()).toEqual(['done']);
       expect(save.draft()).toBe('');
     }));
 
@@ -153,15 +65,15 @@ describe.each([
         const write = jest.fn(storage[writer] as (input: never) => unknown);
         mockDevice.bookmarks = { ...storage, [writer]: write };
         save.protection.mockImplementation(answer);
-        await save.sendAndConfirm();
-        await save.settled(unavailable);
+        save.send();
+        await save.settled(['failed']);
         expect(write).not.toHaveBeenCalled();
         expect(await save.rows()).toBe(0);
         expect(save.draft()).toBe(command);
 
         save.protection.mockResolvedValue(true);
-        await save.sendAndConfirm();
-        await save.settled(saved);
+        save.send();
+        await save.settled(['failed', 'done']);
         expect(await save.rows()).toBe(1);
         expect(save.draft()).toBe('');
       }),
@@ -175,15 +87,15 @@ describe.each([
         locked ||= (await save.rows()) > 0;
         return !locked;
       });
-      await save.sendAndConfirm();
-      await save.settled(unavailable);
+      save.send();
+      await save.settled(['failed']);
       expect(locked).toBe(true);
       expect(await save.rows()).toBe(0);
       expect(save.draft()).toBe(command);
 
       save.protection.mockReset().mockResolvedValue(true);
-      await save.sendAndConfirm();
-      await save.settled(saved);
+      save.send();
+      await save.settled(['failed', 'done']);
       expect(await save.original.saved()).toEqual([save.original.id]);
       expect(await save.rows()).toBe(1);
     }));

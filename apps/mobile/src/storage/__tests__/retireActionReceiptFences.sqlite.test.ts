@@ -1,5 +1,5 @@
 import { conversationActionRecoveryFixture } from '../testSupport/conversationActionRecoveryFixture';
-import { saveConversationHealthHistory } from '../conversationHealthHistory';
+import { committedEarlierSave } from '../testSupport/earlierConversationNote';
 import { retireCompletedActionRecovery } from '../retireCompletedActionRecovery';
 import { setupConversationActionRecoveryClaims } from '../conversationActionRecoveryClaimSchema';
 
@@ -10,7 +10,7 @@ test.each(['valid', 'source', 'identity', 'entry', 'cancel'] as const)(
     const f = await conversationActionRecoveryFixture();
     const controller = new AbortController();
     try {
-      await saveConversationHealthHistory(f.db, f.input, controller.signal);
+      await committedEarlierSave(f.db);
       await setupConversationActionRecoveryClaims(f.db);
       await f.db.execute(
         'INSERT INTO conversation_action_recovery_claims VALUES (?, ?, ?, ?)',

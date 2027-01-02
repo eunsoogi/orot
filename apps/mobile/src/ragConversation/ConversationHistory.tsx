@@ -120,7 +120,7 @@ export function ConversationHistory(
     failed: historyLoadFailed,
     loadOlder: props.onLoadOlderHistory,
     messages: transcript,
-    ...{ sessionId, footerCardIds: props.footerCardIds },
+    ...{ sessionId, footerCardIds: props.footerCardIds, voiceEndCards },
     focusId: replyFocus?.canReveal() ? replyFocus.messageId : undefined,
     readingTargetId: reading.targetId,
     focusGeneration: replyFocus?.generation,

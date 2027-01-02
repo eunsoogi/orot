@@ -71,9 +71,14 @@ export function projectConversationToolCatalog<
   const live = new Set(liveRegistered);
   const livePolicy = liveToolPolicyFrom<string>(declarations).policy;
   const text = offerConversationTools(textRequest, declarations);
-  // Offered: supported. Left out: only its search consent is missing.
+  const needsConsent = new Set<string>(
+    text.excluded.flatMap(({ id, reason }) =>
+      reason === 'consent-absent' ? [id] : [],
+    ),
+  );
+  // A written answer does what a tool it carries itself would do.
   const textState = (id: string): ConversationToolRouteState =>
-    text.offers(id) ? 'available' : 'with-search-consent';
+    needsConsent.has(id) ? 'with-search-consent' : 'available';
   // A row never claims a tool the Live registration does not carry.
   const liveState = (id: string): ConversationToolRouteState => {
     if (!live.has(id)) return 'text-only';

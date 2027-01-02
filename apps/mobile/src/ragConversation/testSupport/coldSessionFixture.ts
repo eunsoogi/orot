@@ -65,7 +65,6 @@ export async function coldSessionFixture() {
     execution,
     undefined,
     cold,
-    undefined,
     () => 1,
     retryFailedHistory,
   );

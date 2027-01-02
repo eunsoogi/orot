@@ -82,32 +82,7 @@ describe.each(models)('a save that waits on %s', providerId => {
         whileModelAnswers: leave,
       });
       await lockAndReturn(pending);
-      const result = await pending;
-      expectSavedOnce(result);
-      expect(result.confirm).toHaveBeenCalledTimes(tool === visit ? 0 : 1);
-    },
-  );
-
-  test.each(tools.filter(tool => tool !== visit))(
-    'keeps its open question through a lock and is written once: %s',
-    async tool => {
-      let decide = () => {};
-      const pending = typedSave(tool, providerId, {
-        app,
-        meanwhile() {
-          leave();
-          return new Promise<void>(resolve => {
-            decide = resolve;
-          });
-        },
-      });
-      await lockAndReturn(pending);
-      await settle();
-      expect(await savedLinks()).toBe(0);
-      decide();
-      const result = await pending;
-      expectSavedOnce(result);
-      expect(result.confirm).toHaveBeenCalledTimes(1);
+      expectSavedOnce(await pending);
     },
   );
 
@@ -129,8 +104,9 @@ describe.each(models)('a save that waits on %s', providerId => {
       },
     });
   const notSaved = {
-    status: 'failure',
-    kind: 'generated_report_unavailable',
+    status: 'answer',
+    answer: t('savedMemory.generatedReportUnavailable'),
+    unsavedAnswerMemory: true,
   };
 
   test.each([

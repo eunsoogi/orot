@@ -6,7 +6,10 @@ import type { JsonObject } from '@orot/model-runtime';
 import { freshGuidedLookup } from './guidedLookupTask';
 import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import type { RagConversationRunOptions } from './service';
-import { takesSavingGuidance, withSavingGuidance } from './savingGuidanceTask';
+import {
+  takesChanges,
+  withConversationChanges,
+} from './conversationChangesTask';
 import type { GroundedRagAnswer } from './task';
 import { isObject } from './taskHistory';
 
@@ -111,7 +114,7 @@ export function bindCurrentConversationTask(
     freshGuidedLookup(options),
     options.resolveLocalEvidenceIdentity,
   );
-  const task = takesSavingGuidance(options) ? withSavingGuidance(bound) : bound;
+  const task = takesChanges(options) ? withConversationChanges(bound) : bound;
   return options.selectedSource
     ? selectedSourceTask(task, options.resolveLocalEvidenceIdentity)
     : task;

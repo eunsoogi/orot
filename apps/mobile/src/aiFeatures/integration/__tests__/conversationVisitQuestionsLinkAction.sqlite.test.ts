@@ -26,7 +26,6 @@ test.each([true, false])(
   async remote => {
     const r = await runVisitLinkWorkflow(setStorage, { enabled: true, remote });
     try {
-      expect(r.confirmHistorySave).not.toHaveBeenCalled();
       expect(r.generate).toHaveBeenCalledTimes(1);
       expect(r.outcome).toMatchObject({ status: 'result' });
       expect(r.mutation.memorySaved()).toBe('generated-report');

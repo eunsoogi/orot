@@ -39,6 +39,7 @@ export function useConversationTranscriptWindow(input: {
   sessionId?: number;
   focusId?: string;
   /** Cards that are drawn below the transcript. */
+  voiceEndCards?: readonly { readonly id: string }[];
   footerCardIds?: readonly string[];
   readingTargetId?: string;
   focusGeneration?: number;
@@ -98,7 +99,8 @@ export function useConversationTranscriptWindow(input: {
     focusId: target,
     found:
       focused >= 0 ||
-      Boolean(input.focusId && input.footerCardIds?.includes(input.focusId)),
+      Boolean(input.focusId && input.footerCardIds?.includes(input.focusId)) ||
+      Boolean(input.voiceEndCards?.some(card => card.id === input.focusId)),
   });
   if (focused >= 0 && focused < start) {
     start = messages[focused - 1]?.role === 'user' ? focused - 1 : focused;

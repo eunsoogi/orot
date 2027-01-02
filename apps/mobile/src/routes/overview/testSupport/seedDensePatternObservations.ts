@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { installOverviewNativeSceneFixture } from './overviewNativeSceneFixture';
 import { appStateHarness } from './overviewHealthPatternAppStateFixtures';
 import { createRecordRepository } from '@orot/storage';
@@ -102,8 +103,11 @@ export function installDensePatternProtectedScene() {
   let available = true;
   const native = installOverviewNativeSceneFixture({
     protectedDataAvailable: async () => available,
+    // iOS names its generation only in front.
     encounterProtectedDataGeneration: async () =>
-      available ? 'a1b2c3d4-a1b2-a1b2-a1b2-123456789abc' : null,
+      available && AppState.currentState === 'active'
+        ? 'a1b2c3d4-a1b2-a1b2-a1b2-123456789abc'
+        : null,
   });
   return {
     setPhase: appState.set,

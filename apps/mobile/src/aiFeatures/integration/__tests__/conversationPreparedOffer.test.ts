@@ -4,17 +4,13 @@ import {
   liveRequests,
   voiceOfferSnapshot,
 } from '../testSupport/conversationToolOfferProbe';
-import {
-  conversationToolDeclarations,
-  conversationToolIds as ids,
-} from '../../../conversationTools/conversationToolDeclarations';
+import { conversationToolDeclarations } from '../../../conversationTools/conversationToolDeclarations';
 import { isLiveSaveTool } from '../../../voiceConversation/liveSaveCatalog';
 import { conversationToolPreconditions } from '../../../conversationTools/conversationToolPreconditions';
 import { prepareTextOffer } from '../testSupport/conversationPreparedOffer';
 import {
   composer,
   textRequests,
-  yes,
 } from '../testSupport/conversationToolOfferRequests';
 
 const declared = Object.values(conversationToolDeclarations);
@@ -38,11 +34,6 @@ test.each(Object.entries(textRequests))(
     if (name === 'composer photo') {
       expect(result.photoBound).toBe(true);
       expect(result.actions).toEqual([]);
-      // OCR text is not the user's own statement.
-      expect(result.results[ids.statedMemory]).toEqual({
-        status: 'nothing_to_act_on',
-        reason: 'no_health_statement_to_save',
-      });
     }
   },
 );
@@ -65,30 +56,6 @@ test('offers the same period choices for local and remote text, preserving the p
   expect(photo.nativeHealthSchema?.properties).not.toHaveProperty('period');
 });
 
-test('a lost binding is re-evaluated once without losing the other saves', async () => {
-  const bind = jest.fn(() => undefined);
-  const current = await prepareTextOffer({
-    observer: composer({
-      ordinaryMemorySidecarReady: yes,
-      bindOrdinaryMemorySidecar: bind,
-    }),
-  });
-  const unbound = await prepareTextOffer({
-    observer: composer({
-      ordinaryMemorySidecarReady: () => false,
-    }),
-  });
-  expect(bind).toHaveBeenCalledTimes(1);
-  expect(current.ids).toEqual(unbound.ids);
-  expect(current.offer.offered).toEqual(unbound.offer.offered);
-  expect(current.offer.excluded).toEqual(unbound.offer.excluded);
-  expect(current.bound).toEqual(unbound.bound);
-  expect(current.results[ids.ordinaryMemory]).toEqual({
-    status: 'nothing_to_act_on',
-    reason: 'no_user_statement_to_save',
-  });
-});
-
 test.each(Object.entries(liveRequests))(
   '%s registers and binds exactly the consented offer',
   (_, input) => {
@@ -103,30 +70,3 @@ test.each(Object.entries(liveRequests))(
     ).toEqual(declared.map(tool => tool.id).sort());
   },
 );
-
-test('retiring the owner during binding also expires its visit admission', async () => {
-  let current = true;
-  const request = textRequests['composer visit questions on screen'];
-  const result = await prepareTextOffer({
-    ...request,
-    observer: composer({
-      ...request.observer,
-      templateProposalOwner: {
-        ...request.observer.templateProposalOwner!,
-        current: () => current,
-      },
-      bindOrdinaryMemorySidecar() {
-        current = false;
-        return undefined;
-      },
-    }),
-  });
-  expect(current).toBe(false);
-  for (const id of [ids.ordinaryMemory, ids.visitQuestions]) {
-    expect(result.actions).not.toContain(id);
-    expect(result.results[id]).toMatchObject({ status: 'nothing_to_act_on' });
-  }
-  expect([...result.offer.offered].sort()).toEqual(
-    [...result.nativeIds].sort(),
-  );
-});

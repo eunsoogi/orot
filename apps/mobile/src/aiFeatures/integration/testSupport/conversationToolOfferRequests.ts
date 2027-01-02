@@ -1,6 +1,5 @@
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { evidenceConsentScope } from '../evidenceConsentScope';
-import { createOrdinaryMemorySidecar } from '../../../ragConversation/ordinaryMemorySidecar';
 import { apple, localData } from './featureServiceFixtures';
 import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
@@ -50,8 +49,6 @@ export function textData() {
     summaryArtifactDiscovery: noIO,
     conversationArtifactDiscovery: noIO,
     researchArtifactDiscovery: noIO,
-    saveConversationHistory: noIO,
-    recoverConversationHistoryResult: noIO,
     openConversationArtifactStorage: noIO,
   } as unknown as ReturnType<typeof localData>['data'];
 }
@@ -67,11 +64,8 @@ export function composer(extra: Partial<RagConversationObserver> = {}) {
     inputOrigin: 'composer',
     retentionSession: session,
     retentionRequestId: 'request',
-    confirmHistorySave: noIO,
     expectedConversationModel: { ...selection, isCurrent: yes },
     templateProposalOwner: { ...owner, watch: () => () => {} },
-    bindOrdinaryMemorySidecar: (runId: string) =>
-      createOrdinaryMemorySidecar({ question: prior, runId, stage: noIO }),
     ...extra,
   } as unknown as RagConversationObserver;
 }
@@ -125,7 +119,6 @@ export const textRequests: Record<
     question?: string;
     remote?: boolean;
     literatureOnly?: boolean;
-    priorStatement?: boolean;
     priorAnswer?: boolean;
     visitAdmission?: boolean;
     search?: boolean;
@@ -138,7 +131,6 @@ export const textRequests: Record<
     search: true,
     literatureOnly: true,
   },
-  'composer prior statement': { observer: composer(), priorStatement: true },
   'composer answer to save': {
     observer: composer({
       retainedHistory: [{ id: 'answer', question: prior, answer: 'synthetic' }],
@@ -168,7 +160,6 @@ export const textRequests: Record<
       reportBookmark: { ...lease, kind: 'summary' },
     } as never),
     remote: true,
-    priorStatement: true,
     priorAnswer: true,
   },
   'composer photo': {
@@ -194,7 +185,6 @@ export const textRequests: Record<
       retainedHistory: [{ id: 'answer', question: prior, answer: 'synthetic' }],
       reportBookmark: { ...lease, kind: 'daily-report' },
     } as never),
-    priorStatement: true,
     priorAnswer: true,
   },
 };

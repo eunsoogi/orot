@@ -154,7 +154,7 @@ enum LiveVoiceInterruptionSafeguards {
             voice.complete("t\(index)", response: "tr\(index)")
             voice.report("not_saved", call: "tool\(index)")
         }
-        expect(names.count == 19 && voice.requested.map { $0["name"] ?? "" } == names, "each tool runs once for its own question", voice)
+        expect(names.count == 16 && voice.requested.map { $0["name"] ?? "" } == names, "each tool runs once for its own question", voice)
         expectNext(voice)
     }
 

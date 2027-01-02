@@ -1,6 +1,7 @@
 import { runLiveConversationTurn } from './runLiveConversationTurn';
 import { runLiveSave } from './runLiveSave';
 import type { LiveConversation } from './liveGeneratedTargets';
+import { noteLostLiveChange } from './liveChangeWatch';
 import { observeLiveCallSaves } from './liveCallSaves';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
@@ -20,9 +21,7 @@ export type {
 export function liveCommonConversationRun(
   resolvePort: () => LiveCommonConversationPort | undefined,
   ownerCurrent: () => boolean,
-  confirm?: typeof import('../ragConversation/confirmHistorySave').confirmHistorySave,
   conversation?: LiveConversation,
-  reportUnsaved?: () => void, // Nothing was saved and the call cannot say so.
 ) {
   let id: string | undefined;
   let active: object | undefined;
@@ -131,12 +130,11 @@ export function liveCommonConversationRun(
           !operation.signal.aborted &&
           ownerCurrent() &&
           port.current();
-        let unsaved = false;
         const reportSave = turn.save && saves.begin(turn.save.call.challengeId);
         let outcome: LiveSaveOutcome = 'not_saved';
         const execute = async () => {
           if ((await port.protectedDataAvailable()) !== true || !current())
-            return;
+            return turn.save?.change?.lost();
           const graph = { ...turn, signal: operation.signal, current };
           const protectedDataAvailable = () => port.protectedDataAvailable();
           // From here a failure proves nothing; the save itself says the rest.
@@ -147,7 +145,6 @@ export function liveCommonConversationRun(
               ? await runLiveSave({
                   graph,
                   save: turn.save,
-                  confirm,
                   conversation,
                   protectedDataAvailable,
                   saves,
@@ -155,11 +152,9 @@ export function liveCommonConversationRun(
               : await runLiveConversationTurn(
                   graph,
                   turn.mutation,
-                  confirm,
                   protectedDataAvailable,
                 ));
           if (result?.status === 'stored_save') outcome = result.outcome;
-          unsaved = outcome === 'not_saved';
           if (
             // A graph fallback after a denied read is never a wire result.
             turn.blockedRead?.() ||
@@ -198,7 +193,6 @@ export function liveCommonConversationRun(
         };
         const complete = (delivered: boolean) => {
           if (!delivered) reportSave?.(outcome);
-          if (unsaved && !delivered) reportUnsaved?.();
           turn.nativeRetirement?.removeEventListener('abort', retireOperation);
           if (active !== attachOwner || task !== operation) return;
           task = undefined;
@@ -213,7 +207,11 @@ export function liveCommonConversationRun(
           () => complete(false),
         );
       };
-      fromNative = saves.closeWith(port.subscribe(callId, start));
+      fromNative = saves.closeWith(
+        port.subscribe(callId, start, change => {
+          noteLostLiveChange(change, conversation).catch(() => undefined);
+        }),
+      );
     },
   };
 }

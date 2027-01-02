@@ -17,29 +17,6 @@ export async function prepareConversationMutation(
 ) {
   const { selected } = unprepared;
   const observer = await protectedColdPossibilityObserver(unprepared, signal);
-  // Unlike the existing narrow tool, never tell the model to nominate a broad
-  // note before this exact request has a current separately enrolled grant.
-  const context =
-    typeof unprepared.remoteMemory === 'object'
-      ? unprepared.remoteMemory
-      : undefined;
-  const allowMixedNote =
-    unprepared.remoteMemory !== false &&
-    !unprepared.photo &&
-    !observer?.selectedRecordingTranscript &&
-    !observer?.memoryCommand &&
-    (!context ||
-      (!context.dailyReport &&
-        !context.appointmentId &&
-        !context.directDailyReportRequest &&
-        !context.typedPossibilityReport &&
-        (context.intent === 'conversation' ||
-          (context.intent === 'possibilities' && !context.reportRequest))));
-  const standingAuthoredNote =
-    !signal.aborted &&
-    (await observer
-      ?.hasStandingAuthoredNote?.(allowMixedNote)
-      .catch(() => false)) === true;
   const visitAdmission =
     !signal.aborted &&
     observer?.visitQuestionsBookmark?.current() &&
@@ -52,7 +29,6 @@ export async function prepareConversationMutation(
   const input = {
     ...unprepared,
     observer,
-    standingAuthoredNote: standingAuthoredNote && !signal.aborted,
     ...(visitAdmission?.isCurrent() && !signal.aborted
       ? { visitQuestionsLinkAdmission: visitAdmission }
       : {}),
@@ -65,7 +41,6 @@ export async function prepareConversationMutation(
     !generatedSaveRequest(observer) ||
     observer.photoInput ||
     observer.selectedRecordingTranscript ||
-    !observer.confirmHistorySave ||
     !observer.retentionRequestId ||
     !observer.retentionSession ||
     !input.baseExecution.execution.operationRunId ||

@@ -200,7 +200,7 @@ export const smallOnDevice = {
       : 3000,
 };
 /** A declared window with room for the list and one bounded continuation. */
-const window = 11_200;
+const window = 10_600;
 
 export const generatedVisitModes = [
   ['on-device', 4096, false, true, 'selected_health'],

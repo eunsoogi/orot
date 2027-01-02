@@ -34,7 +34,6 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   readonly possibilityRollback?: ConversationPossibilityRollbackPort;
   readonly retryConfirmedPhotoCleanup?: () => Promise<void>;
   readonly useProtectedPromptHistory?: boolean;
-  readonly ordinaryMemory?: import('./ordinaryConversationMemoryTask').OrdinaryConversationMemoryPort;
   /** Every stored turn of every conversation, for the current one's transcript. */
   readonly readJoinedHistory?: import('./joinedHistoryDisplay').ReadJoinedHistory;
   readonly readSavedHistoryDisplay?: import('./conversationSavedHistoryDisplay').ReadSavedHistoryDisplay;
@@ -68,6 +67,8 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   ) => import('./conversationTemplateOwner').TemplateSelectionProof | undefined;
   /** False once the person replaced the model, account or key that the last check resolved. */
   readonly selectionUnchanged?: () => boolean;
+  /** An already-sent save keeps the choice it began with across a refresh. */
+  readonly captureSentSaveSelection?: () => (() => boolean) | undefined;
   readonly restoreSteering?: (
     sessionId: string,
     requestId: string,
@@ -152,6 +153,10 @@ export type PendingTurn = {
   committed: boolean;
   /** True once generation produced an answer and ownership transferred to retention. */
   answered?: boolean;
+  /** Retained durable request ID once turn retention starts. */
+  toolMessageId?: string;
+  /** True when answer-memory save failed before the turn was interrupted. */
+  failedAnswerMemorySave?: true;
   /** Request surface intent used to isolate errors across overview surfaces. */
   readonly requestIntent?: 'possibilities' | 'conversation';
   readonly liveFinalResponseId?: number;
@@ -182,6 +187,7 @@ export interface ConversationSession {
   readonly createdAt: string;
   readonly draft: string;
   readonly draftEditRevision?: number;
+  readonly draftIdentity?: symbol;
   readonly messages: readonly DisplayMessage[];
   /** Dismissal affects only the live Overview overlay, never transcript storage. */
   readonly dismissedOverviewPlainFinalId?: number;
@@ -191,8 +197,6 @@ export interface ConversationSession {
   readonly directPhotoActivityId?: number;
   readonly pendingMessage: ConversationPendingMessage | null;
   readonly busy: boolean;
-  /** A memory of a finished answer waits in the app; nothing on screen shows it. */
-  readonly memoryHeld?: boolean;
   readonly preparingSend?: boolean;
   /** Display only until the exact choice becomes an owned outgoing request. */
   readonly preparingQuickChoice?: import('./conversationQuickChoicePreview').PreparingQuickChoice;
@@ -222,6 +226,7 @@ export interface ConversationSession {
   readonly modelSelectionPending?: boolean;
   readonly modelSelectionAdmissionRevision?: number;
   readonly modelSelectionKeepsDisplay?: boolean;
+  readonly modelSelectionDisplayCurrent?: () => boolean;
   readonly modelSelectionFailed?: boolean;
   readonly deletionError?: string;
   readonly quarantined?: boolean;

@@ -1,15 +1,17 @@
 import Foundation
 
 /// The saves: listed for every consent version, one closed outcome. A save of a stored original
-/// carries one opaque target; a save of the user's words carries only those.
+/// carries one opaque target; a change of a memory or record carries only its declared fields.
 @MainActor
 extension LiveNativeToolRegistryHostRegression {
-    static let statementFields = [("save-ordinary-conversation-memory", "statement"), ("save-past-health-history", "userMessage"),
-                                  ("remember-prior-user-statement", "userMessage"),
-                                  ("remember-current-user-statement", "statement")]
+    static let changeName = "change-memories-and-records"
+    static func change(_ words: String) -> String {
+        #"{"action":"save","item":"memory","target":"","from":"\#(words)","text":"\#(words)"}"#
+    }
+
     static let originalNames = ["remember-conversation-answer", "remember-daily-report", "remember-possibilities-report",
                                 "remember-health-summary", "remember-visit-questions"]
-    static let saveNames = statementFields.map(\.0) + originalNames
+    static let saveNames = [changeName] + originalNames
 
     static func checkSaveCatalog() {
         let v4 = LiveCommonToolCatalog.v4
@@ -19,7 +21,7 @@ extension LiveNativeToolRegistryHostRegression {
         else { preconditionFailure("save registry") }
         let targets = ["previous_completed_answer", "preceding_daily_report", "preceding_possibilities_report",
                        "preceding_health_summary", "preceding_visit_questions"]
-        let calls = statementFields.map { ($0.0, "{\"\($0.1)\":\"\(String(repeating: "\u{AC00}", count: 1000))\"}") } +
+        let calls = [(changeName, change(String(repeating: "\u{AC00}", count: 500)))] +
             zip(originalNames, targets).map { ($0, "{\"target\":\"\($1)\"}") }
         for (name, arguments) in calls {
             let call: [String: Any] = ["type": "function_call", "name": name, "call_id": "fc_save",
@@ -44,8 +46,8 @@ extension LiveNativeToolRegistryHostRegression {
                 precondition(!LiveCommonToolCatalog.validResult(name, refused), "other save result")
             }
         }
-        let long = "{\"userMessage\":\"\(String(repeating: "\u{AC00}", count: 6000))\"}"
-        precondition(!v4.boundedArguments("save-past-health-history", long), "a statement stays bounded")
+        let long = change(String(repeating: "\u{AC00}", count: 6000))
+        precondition(!v4.boundedArguments(changeName, long), "a change stays bounded")
         print("save catalog: the user's words and stored originals")
     }
 }
