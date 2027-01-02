@@ -25,7 +25,7 @@ const query = { query: 'Synthetic' };
 const completion = (
   input: RecapInput,
   selected: ReturnType<typeof readySelection>,
-  loadCurrent = async () => input,
+  loadCurrent: () => Promise<RecapInput | null> = async () => input,
 ) =>
   createRecapCompletion({
     loadInput: async () => input,
@@ -40,7 +40,7 @@ const completion = (
  * keeps its own signal open after the recap ended. */
 async function recap(
   first: 'answer' | ((offered: string[]) => { name: string; args: object }),
-  changed = false,
+  changed: false | 'question' | 'deleted' = false,
   /** The first reply ends at its output limit. */
   cut = false,
 ) {
@@ -57,13 +57,15 @@ async function recap(
       return { id: 'recap-call', name, arguments: args as never };
     },
   );
-  const current = async (): Promise<RecapInput> =>
-    changed && model.bodies.length
-      ? {
-          ...input,
-          questions: [{ ...input.questions[0]!, revision: 'changed' }],
-        }
-      : input;
+  const current = async (): Promise<RecapInput | null> =>
+    changed === 'deleted' && model.bodies.length
+      ? null
+      : changed === 'question' && model.bodies.length
+        ? {
+            ...input,
+            questions: [{ ...input.questions[0]!, revision: 'changed' }],
+          }
+        : input;
   const run = completion(
     input,
     selectedTextProvider(model.provider, true, model.modelId),
@@ -75,6 +77,11 @@ async function recap(
     input.segments,
     caller.signal,
   );
+  if (changed === 'question') {
+    // The replacement revision is admitted afresh; the retired one is not sent again.
+    expect(model.bodies[1]).toContain('changed');
+    expect(model.bodies[1]).not.toContain(input.questions[0]!.revision);
+  }
   return {
     status: outcome.status,
     requests: model.bodies.length,
@@ -120,9 +127,16 @@ describe('Private Cloud Compute', () => {
       1,
     ],
     [
-      'calls a tool while the recording changes',
+      'calls a tool while the prepared question revision changes',
       () => ({ name: transcript, args: query }),
-      true,
+      'question',
+      'result',
+      2,
+    ],
+    [
+      'calls a tool after the recording source is lost',
+      () => ({ name: transcript, args: query }),
+      'deleted',
       'stale_source',
       1,
     ],

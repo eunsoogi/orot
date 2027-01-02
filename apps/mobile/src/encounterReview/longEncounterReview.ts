@@ -11,19 +11,13 @@ import { isOnDeviceAppDataProvider } from '../agent/execution/appDataModelAllowl
 import type { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { openLocalStorage } from '../storage/secureDatabase';
-import { openObservedEncounterPageDatabase } from './observedPageDatabase';
 import { persistEncounterApproval } from '../agent/encounter/persistence';
 import { readLongTranscriptReview } from '../agent/encounter/longTranscriptReviewRead';
 import type { ReviewResult } from './controller';
-import { prepareLocalEncounterExtraction } from './localEncounterPageExtraction';
 import { watchEncounterOperation } from './encounterOperation';
 import { stoppedLongReview, unresolvedModelResult } from './startAdmission';
-import { prepareLongEncounterPending } from './prepareLongEncounterPending';
-import { beginAppleTranscriptRevision } from './appleTranscriptNative';
-import {
-  prepareLongEncounterDisplay,
-  type LongEncounterOwner as Owner,
-} from './settledEncounterDisplay';
+import { runLongEncounterAttempts } from './longEncounterAttempts';
+import type { LongEncounterOwner as Owner } from './settledEncounterDisplay';
 export function createLongEncounterReview(
   resolve: typeof resolveSelectedAiProvider,
   nativePlan?: remoteReview.NativeChatGPTEncounterPageOwner,
@@ -104,89 +98,23 @@ export function createLongEncounterReview(
         if (lease.signal.aborted) unsubscribeSelection();
         if (!(await lease.confirm()) || signal.aborted)
           return { status: stoppedLongReview(remote?.denied()) };
-        const database = await openObservedEncounterPageDatabase(
+        const result = await runLongEncounterAttempts({
           sourceId,
-          lease,
-        );
-        const executionId = Array.from(
-          crypto.getRandomValues(new Uint8Array(16)),
-          byte => byte.toString(16).padStart(2, '0'),
-        ).join('');
-        const read = {
-          database,
-          sourceId,
-          signal: lease.signal,
-          ownerCurrent: () => !signal.aborted && !lifetime.aborted && current(),
-        };
-        const appleExecutionId = 'encounter-local-long-' + executionId;
-        const revisionLease = local
-          ? await beginAppleTranscriptRevision(
-              appleExecutionId,
-              sourceId,
-              lease.signal,
-              () =>
-                owners.get(sourceId) === operation &&
-                !lifetime.aborted &&
-                current(),
-            )
-          : null;
-        if (local && !revisionLease) return { status: 'unavailable' };
-        if (revisionLease) {
-          operation.appleCurrent = revisionLease.confirm;
-          operation.appleProtectionCurrent = revisionLease.confirmProtection;
-          revisionLease.signal.addEventListener('abort', lease.dispose, {
-            once: true,
-          });
-        }
-        const result = remote
-          ? await remote.extract(
-              read,
-              'encounter-remote-long-' + executionId,
-              progress,
-            )
-          : selected &&
-            revisionLease &&
-            (await prepareLocalEncounterExtraction({
-              read,
-              selected,
-              consent,
-              progress,
-              executionId: appleExecutionId,
-              revisionLease,
-            }));
-        if (signal.aborted) return { status: 'cancelled' };
-        if (result?.status !== 'complete') {
-          const live = !lease.signal.aborted && read.ownerCurrent();
-          return {
-            status: stoppedLongReview(remote?.denied(), live && result?.status),
-          };
-        }
-        const pending = await prepareLongEncounterPending({
-          sourceId,
-          database,
           repository,
-          result,
-          lease,
+          consent,
           signal,
-          current,
-        });
-        if (!pending || (revisionLease && !revisionLease.confirm()))
-          return { status: stoppedLongReview(remote?.denied()) };
-        const publishedResult = await prepareLongEncounterDisplay({
-          database,
-          lease,
           lifetime,
-          signal,
           current,
+          operation,
+          owns: () => owners.get(sourceId) === operation,
           witness,
-          revisionLease,
-          pending,
+          remote: remote || undefined,
+          selected: selected?.status === 'ready' ? selected : undefined,
+          local,
+          progress,
         });
-        if (!publishedResult)
-          return { status: stoppedLongReview(remote?.denied()) };
-        operation.pending = pending;
-        published = true;
-        return publishedResult;
+        published = result.status === 'pending';
+        return result;
       } catch (error) {
         if (!remote?.denied()) throw error;
         return { status: 'consent-denied' };

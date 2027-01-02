@@ -176,10 +176,13 @@ export {
 export type { RecapInput, RecapEvidence, RecapQuestionResult, RecapResult } from './recap';
 export {
   isRecapResultCurrent,
+  projectCurrentRecapResult,
+  RecapSourceChangedError,
   RecapBindingSchema,
   RecapPreparedQuestionSchema,
   RecapSourceSchema,
 } from './recap';
+export * from './recapSource';
 export { RecapModelOutputSchema, recapModelJsonSchema } from './recapModel';
 export { RecapReferenceOutputSchema, recapReferenceJsonSchema } from './recapReferenceModel';
 

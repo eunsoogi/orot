@@ -1,4 +1,8 @@
-import { RecapInputSchema } from '@orot/domain';
+import {
+  RecapInputSchema,
+  recapSourceState,
+  currentRecapQuestions,
+} from '@orot/domain';
 import type { RecapInput, TranscriptEvidenceSegment } from '@orot/domain';
 import { extractTranscriptRecap } from '@orot/agent-runtime';
 import type {
@@ -121,14 +125,20 @@ export function createRecapCompletion(ports: RecapCompletionPorts) {
       else {
         const port = transcriptRecapPort(selected.value);
         const ready = selected.value;
-        const input = parsed.data;
-        const isCurrent = async (snapshot: RecapInput) => {
+        let input = parsed.data;
+        const readCurrentInput = async () => {
+          if (ready.onDeviceSelectionWitness?.isCurrent() === false)
+            return null;
           const current = RecapInputSchema.safeParse(
             await ports.loadCurrent(sourceId),
           );
+          return current.success ? current.data : null;
+        };
+        const isCurrent = async (snapshot: RecapInput) => {
+          const current = await readCurrentInput();
           return (
-            current.success &&
-            JSON.stringify(snapshot) === JSON.stringify(current.data)
+            current !== null &&
+            recapSourceState(snapshot, current) === 'current'
           );
         };
         const scope = {
@@ -144,44 +154,88 @@ export function createRecapCompletion(ports: RecapCompletionPorts) {
               ports.localData ?? openRecordingReviewData,
               signal,
             );
-        outcome = port.errorCode
-          ? { status: 'unavailable', errorCode: port.errorCode }
-          : !data || data.cancelled || signal.aborted
-            ? { status: 'cancelled' }
-            : await extractTranscriptRecap({
-                ...port,
-                ...recapTools({
-                  toolCalling: port.provider.capabilities.toolCalling === true,
-                  data: data.value,
-                  recording: {
-                    sourceId,
-                    current: () => !signal.aborted,
-                    isCurrent: () => isCurrent(input),
-                  },
-                }),
-                input,
-                consent: ports.consent,
-                signal,
-                execution: {
-                  operationRunId: `recap:${sourceId}`,
-                  providerId: ready.provider.id,
-                  modelId: ready.modelId,
-                  recipient: ready.recipient,
-                  remoteProcessing: ready.remoteProcessing,
-                  allowedScope: scope,
-                  // Chunking controls each extraction request, not the total transcript admitted.
-                  budget: EVIDENCE_WORKFLOW_BUDGET,
-                  consentScope: {
-                    purpose: 'visit_recap',
-                    dataCategories: [
-                      'selected_recording_transcript',
-                      'prepared_visit_questions',
-                    ],
-                    policyVersion: 'transcript-recap-v1',
-                  },
+        if (port.errorCode)
+          outcome = { status: 'unavailable', errorCode: port.errorCode };
+        else if (!data || data.cancelled || signal.aborted)
+          outcome = { status: 'cancelled' };
+        else
+          for (;;) {
+            outcome = await extractTranscriptRecap({
+              ...port,
+              ...recapTools({
+                toolCalling: port.provider.capabilities.toolCalling === true,
+                data: data.value,
+                recording: {
+                  sourceId,
+                  current: () => !signal.aborted,
+                  isCurrent: () => isCurrent(input),
                 },
-                isCurrent,
-              });
+              }),
+              input,
+              consent: ports.consent,
+              signal,
+              execution: {
+                operationRunId: `recap:${sourceId}`,
+                providerId: ready.provider.id,
+                modelId: ready.modelId,
+                recipient: ready.recipient,
+                remoteProcessing: ready.remoteProcessing,
+                allowedScope: scope,
+                // Chunking controls each extraction request, not the total transcript admitted.
+                budget: EVIDENCE_WORKFLOW_BUDGET,
+                consentScope: {
+                  purpose: 'visit_recap',
+                  dataCategories: [
+                    'selected_recording_transcript',
+                    'prepared_visit_questions',
+                  ],
+                  policyVersion: 'transcript-recap-v1',
+                },
+              },
+              isCurrent,
+              readCurrentInput,
+            });
+            if (signal.aborted) {
+              outcome = { status: 'cancelled' };
+              break;
+            }
+            if (
+              !['stale_source', 'result', 'no_questions'].includes(
+                outcome.status,
+              )
+            )
+              break;
+            const observed = await observePreparation(
+              readCurrentInput,
+              signal,
+            ).catch(() => null);
+            if (!observed || observed.cancelled || !observed.value) {
+              if (outcome.status === 'result')
+                outcome = {
+                  status: signal.aborted ? 'cancelled' : 'stale_source',
+                };
+              break;
+            }
+            const current = observed.value;
+            const state = recapSourceState(input, current);
+            // Only a verified correction or a wholly replaced question set starts
+            // another attempt. Each new payload uses the same selected model and
+            // its own consent; a generic refusal is never reinterpreted.
+            if (
+              state === 'corrected' ||
+              (state === 'current' &&
+                outcome.status === 'no_questions' &&
+                current.questions.length > 0 &&
+                currentRecapQuestions(input.questions, current.questions)
+                  .length === 0)
+            ) {
+              input = current;
+              continue;
+            }
+            if (state === 'lost' && outcome.status === 'result')
+              outcome = { status: 'stale_source' };
+            break;
+          }
       }
     }
     await ports.onOutcome(outcome, signal);

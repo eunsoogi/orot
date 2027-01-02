@@ -1,30 +1,17 @@
 import {
   RecordIdSchema,
   RecapResultSchema,
+  projectCurrentRecapResult,
   TimestampSchema,
   VisitQuestionRecordSchema,
 } from '@orot/domain';
 import type { VisitQuestionRecord } from '@orot/domain';
 import { readStoredRecord, upsertStoredRecord } from './recordPersistence';
-import { officialVisitRecordId } from './visitQuestionRecordContracts';
+import { analysisKey, officialVisitRecordId } from './visitQuestionRecordContracts';
 import type { VisitQuestionRecordRepository } from './visitQuestionRecordContracts';
 import { requireCurrentRecap, requireVisitQuestion } from './visitQuestionRecordValidation';
 import type { SqlDatabase, SqlExecutor } from './sql';
 import { withoutDeletedReferences } from './visitAnswerSourceDeletion';
-
-function analysisKey(
-  source: NonNullable<VisitQuestionRecord['automaticSource']>,
-  questionRevision: string,
-): string {
-  return JSON.stringify([
-    source.recordingSourceId,
-    source.binding,
-    questionRevision,
-    source.sources
-      .map((item) => [item.transcriptId, item.revision])
-      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
-  ]);
-}
 
 /** The repository is the only official-record writer; transaction rollback also undoes history entries. */
 export function createVisitQuestionRecordRepository(
@@ -94,12 +81,18 @@ export function createVisitQuestionRecordRepository(
       return saved;
     },
     async saveAutomatic(input, guard) {
-      const result = RecapResultSchema.parse(input);
-      if (!result.questions.some((question) => question.status === 'evidence_found'))
+      const original = RecapResultSchema.parse(input);
+      if (
+        !guard.finishRecap &&
+        !original.questions.some((question) => question.status === 'evidence_found')
+      )
         throw new Error('No asked question was supported by transcript evidence.');
       const saved: VisitQuestionRecord[] = [];
       await database.transaction(async (sql) => {
-        await requireCurrentRecap(sql, result, await guard.loadCurrentInput(sql));
+        const current = await guard.loadCurrentInput(sql);
+        const result = guard.finishRecap ? projectCurrentRecapResult(original, current) : original;
+        if (!result) return guard.finishRecap?.(sql, null);
+        await requireCurrentRecap(sql, result, current);
         for (const question of result.questions) {
           if (question.status !== 'evidence_found') continue;
           const prepared = result.preparedQuestions.find(
@@ -175,6 +168,7 @@ export function createVisitQuestionRecordRepository(
             }),
           );
         }
+        await guard.finishRecap?.(sql, result);
       });
       return saved;
     },

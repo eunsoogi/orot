@@ -2,6 +2,7 @@ import {
   providerSuccess,
   type LanguageModelProvider,
   type LanguageModelRequest,
+  type LanguageModelResponse,
 } from '@orot/model-runtime';
 import { recapInput } from '../../domain/__tests__/recap-fixtures';
 import type { RecapInput } from '@orot/domain';
@@ -23,10 +24,17 @@ export function wireOutput(input: RecapInput, status = 'not_found', chunkIndex =
   };
 }
 
-export function foundOutput(input: RecapInput, chunkIndex = 0) {
+export function foundOutput(
+  input: RecapInput,
+  chunkIndex = 0,
+  quotes = {
+    question: '이 약은 계속 먹어도 되나요?',
+    answer: '네, 지금 용량을 유지하세요.',
+    summary: '현재 용량을 유지하라는 응답이 있어요.',
+  },
+) {
   const text = input.segments[0].text;
-  const questionQuote = '이 약은 계속 먹어도 되나요?';
-  const answerQuote = '네, 지금 용량을 유지하세요.';
+  const { question: questionQuote, answer: answerQuote, summary } = quotes;
   const citation = (quote: string) => ({
     segmentId: input.segments[0].id,
     startOffset: text.indexOf(quote),
@@ -38,7 +46,7 @@ export function foundOutput(input: RecapInput, chunkIndex = 0) {
   output.questions[0].answers = [
     {
       quotation: answerQuote,
-      summary: '현재 용량을 유지하라는 응답이 있어요.',
+      summary,
       speaker: 'unknown',
       inferredRole: 'likely_clinician',
       speakerUncertainty: '문맥상 답변으로 보이지만 발화자 신원을 확인할 수 없어요.',
@@ -51,7 +59,7 @@ export function foundOutput(input: RecapInput, chunkIndex = 0) {
 /** Synthetic selected provider: no test using this function claims actual model quality. */
 export function extractionFixture(input = recapInput(), output: unknown = foundOutput(input)) {
   const generate = jest.fn(async (_request: LanguageModelRequest) =>
-    providerSuccess({
+    providerSuccess<LanguageModelResponse>({
       text: JSON.stringify(output),
       toolCalls: [],
       finishReason: 'complete' as const,
@@ -88,4 +96,28 @@ export function extractionFixture(input = recapInput(), output: unknown = foundO
     },
   };
   return { options, generate, consent };
+}
+
+/** Hold the original synthetic provider reply until a test commits an input change. */
+export function holdRecapReply(
+  generate: ReturnType<typeof extractionFixture>['generate'],
+  finished?: () => void,
+) {
+  let started!: () => void;
+  let release!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const original = generate.getMockImplementation()!;
+  generate.mockImplementationOnce(async (request) => {
+    started();
+    await gate;
+    const response = await original(request);
+    finished?.();
+    return response;
+  });
+  return { entered, release };
 }

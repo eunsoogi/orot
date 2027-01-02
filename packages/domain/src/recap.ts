@@ -153,8 +153,7 @@ export function isRecapResultCurrent(result: RecapResult, current: RecapInput): 
     result.appointmentId !== current.appointmentId ||
     result.sources.length !== current.segments.length ||
     result.binding.fingerprint !== current.binding.fingerprint ||
-    result.binding.version !== current.binding.version ||
-    result.preparedQuestions.length !== current.questions.length
+    result.binding.version !== current.binding.version
   )
     return false;
   return (
@@ -200,4 +199,39 @@ export function isRecapResultCurrent(result: RecapResult, current: RecapInput): 
       ),
     )
   );
+}
+
+export class RecapSourceChangedError extends Error {}
+
+/** Only unchanged prepared questions can become current saved answers. Check
+ * all original source quotations before dropping retired question mappings. */
+export function projectCurrentRecapResult(
+  result: RecapResult,
+  current: RecapInput,
+): RecapResult | null {
+  const originalQuestions = result.preparedQuestions.map((question) => ({
+    ...question,
+    appointmentId: result.appointmentId,
+  }));
+  if (!isRecapResultCurrent(result, { ...current, questions: originalQuestions }))
+    throw new RecapSourceChangedError('The Recap source snapshot changed.');
+  const preparedQuestions = result.preparedQuestions.filter((question) =>
+    current.questions.some(
+      (item) =>
+        item.id === question.id &&
+        item.questionText === question.questionText &&
+        item.revision === question.revision,
+    ),
+  );
+  if (!preparedQuestions.length) return null;
+  const projected = {
+    ...result,
+    preparedQuestions,
+    questions: result.questions.filter((question) =>
+      preparedQuestions.some((prepared) => prepared.id === question.questionId),
+    ),
+  };
+  if (!isRecapResultCurrent(projected, current))
+    throw new Error('The Recap question mapping changed.');
+  return projected;
 }

@@ -1,5 +1,9 @@
 import { extractTranscriptRecap } from '@orot/agent-runtime';
-import { extractionFixture } from '../../agent-runtime/__tests__/recap-fixtures';
+import {
+  extractionFixture,
+  foundOutput,
+  holdRecapReply,
+} from '../../agent-runtime/__tests__/recap-fixtures';
 import {
   bindRecordingToVisit,
   cacheRecapResult,
@@ -59,26 +63,11 @@ it('does not persist a late model response after cancellation', async () => {
     await bindRecordingToVisit(fixture.database, sourceId, fixture.result.appointmentId);
     const input = (await loadCurrentRecapInput(fixture.database, sourceId))!;
     const scripted = extractionFixture(input);
-    let started!: () => void;
-    let release!: () => void;
     let finished!: () => void;
-    const entered = new Promise<void>((resolve) => {
-      started = resolve;
-    });
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
     const finishedProvider = new Promise<void>((resolve) => {
       finished = resolve;
     });
-    const original = scripted.generate.getMockImplementation()!;
-    scripted.generate.mockImplementationOnce(async (request) => {
-      started();
-      await gate;
-      const response = await original(request);
-      finished();
-      return response;
-    });
+    const { entered, release } = holdRecapReply(scripted.generate, finished);
     const {
       resolveSelectedAiProvider,
     } = require('../../../apps/mobile/src/aiFeatures/integration/provider');
@@ -102,47 +91,66 @@ it('does not persist a late model response after cancellation', async () => {
   }
 });
 
-it('rejects a late model result when the transcript changes during analysis', async () => {
+it.each([
+  ['question-added', false],
+  ['question-added', true],
+  ['transcript-corrected', false],
+  ['transcript-corrected', true],
+] as const)('saves the recap after %s during analysis (remote: %s)', async (change, remote) => {
   const fixture = await setupAutomatic();
   try {
     const sourceId = fixture.result.recordingSourceId;
     await bindRecordingToVisit(fixture.database, sourceId, fixture.result.appointmentId);
     const input = (await loadCurrentRecapInput(fixture.database, sourceId))!;
     const scripted = extractionFixture(input);
-    let started!: () => void;
-    let release!: () => void;
-    const entered = new Promise<void>((resolve) => {
-      started = resolve;
-    });
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const original = scripted.generate.getMockImplementation()!;
-    scripted.generate.mockImplementationOnce(async (request) => {
-      started();
-      await gate;
-      return original(request);
-    });
-    const {
-      resolveSelectedAiProvider,
-    } = require('../../../apps/mobile/src/aiFeatures/integration/provider');
-    resolveSelectedAiProvider.mockResolvedValue(
-      selectedTextProvider(scripted.options.provider, false, 'selected-model', 'synthetic'),
+    const { entered, release } = holdRecapReply(scripted.generate);
+    const run = createAutomaticRecapService(fixture.database, scripted.consent, async () =>
+      selectedTextProvider(scripted.options.provider, remote, 'selected-model', 'synthetic'),
     );
-    const run = createAutomaticRecapService(fixture.database, scripted.consent);
     const pending = run(sourceId, input.segments, new AbortController().signal);
     await entered;
-    await fixture.records.transcripts.correct(
-      input.segments[0].id,
-      '수정된 전사',
-      '2026-11-06T00:00:00Z',
-    );
+    const corrected = '합성 질문입니다. 수정한 답변입니다.';
+    if (change === 'question-added') {
+      const question = (await fixture.records.get('visit_question', input.questions[0].id))!;
+      await fixture.records.put('visit_question', {
+        ...question,
+        id: 'new-question',
+        questionText: '추가한 질문입니다.',
+      });
+    } else {
+      await fixture.records.transcripts.correct(
+        input.segments[0].id,
+        corrected,
+        '2026-11-06T00:00:00Z',
+      );
+      const current = (await loadCurrentRecapInput(fixture.database, sourceId))!;
+      const output = foundOutput(current, 0, {
+        question: '합성 질문입니다.',
+        answer: '수정한 답변입니다.',
+        summary: '수정한 답변',
+      });
+      scripted.generate.mockImplementation(
+        extractionFixture(current, output).generate.getMockImplementation()!,
+      );
+    }
     release();
-    expect(await pending).toEqual({ status: 'stale_source' });
-    expect(await fixture.official.listForAppointment(input.appointmentId)).toHaveLength(0);
-    expect(
-      (await fixture.database.execute('SELECT recording_id FROM recap_results')).rows,
-    ).toHaveLength(0);
+    expect(await pending).toEqual({ status: 'saved' });
+    expect(scripted.generate).toHaveBeenCalledTimes(change === 'question-added' ? 1 : 2);
+    const saved = await fixture.official.listForAppointment(input.appointmentId);
+    expect(saved.map((record) => record.questionId)).toEqual([input.questions[0].id]);
+    const result = await readCurrentRecapResult(fixture.database, sourceId);
+    expect(result?.preparedQuestions).toEqual(
+      input.questions.map(({ id, questionText, revision }) => ({ id, questionText, revision })),
+    );
+    expect((await fixture.database.execute('SELECT saved FROM recap_results')).rows[0]?.saved).toBe(
+      1,
+    );
+    if (change === 'transcript-corrected') {
+      expect(result?.questions[0].answers[0].quotation).toBe('수정한 답변입니다.');
+      expect(JSON.stringify(result)).not.toContain(input.segments[0].text);
+      expect(JSON.stringify(scripted.generate.mock.calls[1])).toContain(corrected);
+      expect(JSON.stringify(scripted.generate.mock.calls[1])).not.toContain(input.segments[0].text);
+    }
   } finally {
     fixture.close();
   }

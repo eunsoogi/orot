@@ -1,11 +1,6 @@
-import { isExecutionConsentCurrent } from '../multiAgent/consentCurrentness';
 import { RecapInputSchema, RecapResultSchema } from '@orot/domain';
 import type { RecapInput, RecapQuestionResult, RecapResult } from '@orot/domain';
-import type {
-  LanguageModelProvider,
-  LanguageModelRequest,
-  ProviderErrorCode,
-} from '@orot/model-runtime';
+import type { LanguageModelProvider, ProviderErrorCode } from '@orot/model-runtime';
 import type {
   EvidenceSearchTool,
   ExecutionConsentPort,
@@ -15,8 +10,8 @@ import { conversationToolDefinitionsForProvider } from '../multiAgent/guidedSche
 import { recapToolTurn, type RecapToolTurn } from './toolTurn';
 import { recapChunkRequest } from './chunkRequest';
 import { v4 as createUuid } from '@langchain/core/utils/uuid';
-import { callModel, observeUntilAbort, type ModelCallOutcome } from '../multiAgent/modelCall';
-import { isRepeatableCutReply, recognizeReplyEnding } from '../multiAgent/replyEnding';
+import { recapDispatch } from './recapDispatch';
+import { recapReadAuthority } from './recapReadAuthority';
 import { createWorkflowRunControl } from '../multiAgent/workflowRunControl';
 import { recapChunks, RecapChunkBudgetError } from './chunks';
 import { mergeRecapQuestions, validateRecapChunk } from './validation';
@@ -41,8 +36,10 @@ export interface RecapExtractionOptions {
   provider: LanguageModelProvider;
   execution: MultiAgentExecutionIdentity;
   consent: ExecutionConsentPort;
-  /** Must compare source existence, visit association, question text/IDs and all current transcript revisions. */
+  /** Legacy caller supplies the whole-source guard. Current hosts read the
+   * authoritative snapshot to independently retain unchanged questions. */
   isCurrent: (snapshot: RecapInput) => Promise<boolean>;
+  readCurrentInput?: () => Promise<RecapInput | null>;
   signal: AbortSignal;
   evidenceMode?: 'references';
   /** The shared tools the caller's builder offered this step (#3968). A tool
@@ -91,7 +88,9 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
       if (!unbounded && unitChunks.length > 64) return { status: 'budget_exceeded' };
     } else chunks = recapChunks(input, unbounded);
   } catch (error) {
-    return { status: error instanceof RecapChunkBudgetError ? 'budget_exceeded' : 'invalid_input' };
+    return {
+      status: error instanceof RecapChunkBudgetError ? 'budget_exceeded' : 'invalid_input',
+    };
   }
   const chunkCount = evidenceMode === 'references' ? unitChunks.length : chunks.length;
   if (
@@ -100,13 +99,8 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
       chunkCount > execution.budget.maxModelCalls)
   )
     return { status: 'budget_exceeded' };
-  const current = async () => {
-    const observed = await observeUntilAbort(
-      Promise.resolve().then(() => options.isCurrent(input)),
-      signal,
-    );
-    return observed.kind === 'value' && observed.value;
-  };
+  const source = recapReadAuthority(options, input);
+  const current = source.current;
   let questions: RecapQuestionResult[] = [];
   const offered = options.tools ?? [];
   const { declaredResultTools = [] } = options;
@@ -119,11 +113,17 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
           provider.capabilities,
         )
       : [];
-  let modelCalls = 0;
+  const counter = { modelCalls: 0 };
   // A short, per-extraction nonce binds each response to the snapshot held locally.
-  const requestRunId = evidenceMode === 'references' ? createUuid() : '';
-  for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++) {
+  let requestRunId = evidenceMode === 'references' ? createUuid() : '';
+  for (let chunkIndex = 0; chunkIndex < chunkCount;) {
     if (!(await current())) return { status: signal.aborted ? 'cancelled' : 'stale_source' };
+    if (!source.questions.length) return { status: 'no_questions' };
+    const chunkInput = { ...input, questions: source.questions };
+    questions = questions.filter((question) =>
+      source.questions.some((item) => item.id === question.questionId),
+    );
+    const sameQuestions = () => source.questions.length === chunkInput.questions.length;
     const chunk = chunks[chunkIndex];
     const unitChunk = unitChunks[chunkIndex];
     const requestRef = `${requestRunId}:${chunkIndex}`;
@@ -140,10 +140,10 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
       callsLeft: () =>
         execution.budget.executionLimits === 'unbounded'
           ? Infinity
-          : execution.budget.maxModelCalls - modelCalls - remainingChunks,
+          : execution.budget.maxModelCalls - counter.modelCalls - remainingChunks,
     });
     const request = recapChunkRequest({
-      input,
+      input: chunkInput,
       provider,
       execution,
       evidenceMode: options.evidenceMode,
@@ -154,51 +154,46 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
       requestRef,
       questions,
     });
-    const dispatch = async (
-      wire: LanguageModelRequest,
-      repeated?: true,
-    ): Promise<ModelCallOutcome> => {
-      modelCalls += 1;
-      const outcome = await callModel(
-        // A recap is a report. Only the request that is sent again carries the mark.
-        recognizeReplyEnding(provider, { repeated }),
-        wire,
-        execution,
-        {
-          subscribeAuthorizationInvalidation: (outbound, listener) =>
-            options.consent.subscribeAuthorizationInvalidation?.(outbound, listener) ?? (() => {}),
-          isAuthorizationCurrent: (outbound) =>
-            isExecutionConsentCurrent(options.consent, outbound),
-          authorize: async (outbound) => {
-            const authorized = await options.consent.authorize(outbound);
-            // A long consent interaction must not send a deleted/corrected source after approval.
-            return authorized === 'authorized' && (await current())
-              ? 'authorized'
-              : 'renewal_required';
-          },
-        },
-        signal,
-      );
-      const { executionLimits, maxModelCalls } = execution.budget;
-      const fits = executionLimits === 'unbounded' || modelCalls + remainingChunks < maxModelCalls;
-      const again = isRepeatableCutReply(outcome) && !repeated && fits && !signal.aborted;
-      return again ? dispatch(wire, true) : outcome;
-    };
+    const dispatch = recapDispatch({
+      options,
+      current,
+      sameQuestions,
+      remainingChunks,
+      counter,
+    });
     let response = await dispatch(turn.offer(request));
     // Run each tool call and continue with its result. A declined read ends
     // the step here: nothing more is sent and no recap is returned.
+    let reframe = false;
     for (;;) {
       if (signal.aborted) return { status: 'cancelled' };
-      if (!(await current())) return { status: signal.aborted ? 'cancelled' : 'stale_source' };
+      if (response.status === 'reframe') {
+        if (evidenceMode === 'references') requestRunId = createUuid();
+        reframe = true;
+        break;
+      }
+      // Keep the legacy caller's established whole-snapshot guard. The
+      // current owner must not reinterpret an actual denial as a correction.
+      if (!options.readCurrentInput && !(await current()))
+        return { status: signal.aborted ? 'cancelled' : 'stale_source' };
       if (response.status !== 'response')
         return response.status === 'cancelled' ? { status: 'cancelled' } : response;
+      if (options.readCurrentInput && !(await current()))
+        return { status: signal.aborted ? 'cancelled' : 'stale_source' };
+      if (!source.questions.length) return { status: 'no_questions' };
       if (!response.response.toolCalls.length) break;
+      if (!sameQuestions()) {
+        if (evidenceMode === 'references') requestRunId = createUuid();
+        reframe = true;
+        break;
+      }
       const next = await turn.run(request, response.response);
       if (next.status !== 'continue') return next;
       if (signal.aborted) return { status: 'cancelled' };
       if (!(await current())) return { status: signal.aborted ? 'cancelled' : 'stale_source' };
       response = await dispatch(next.request);
     }
+    if (reframe || response.status === 'reframe') continue;
     try {
       if (response.response.finishReason !== 'complete' || response.response.toolCalls.length) {
         return { status: 'invalid_output' };
@@ -209,19 +204,21 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
         options.evidenceMode === 'references'
           ? validateReferenceChunk(
               wire,
-              input,
+              chunkInput,
               unitChunk,
               chunkIndex,
               questions,
               allUnits,
               requestRef,
             )
-          : validateRecapChunk(wire, input, chunk, chunkIndex, questions),
-      );
+          : validateRecapChunk(wire, chunkInput, chunk, chunkIndex, questions),
+      ).filter((question) => source.questions.some((item) => item.id === question.questionId));
     } catch {
       return { status: 'invalid_output' };
     }
+    chunkIndex++;
   }
+  if (!source.questions.length) return { status: 'no_questions' };
   return {
     status: 'result',
     value: RecapResultSchema.parse({
@@ -232,7 +229,7 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
       modelId: execution.modelId,
       promptVersion: 'transcript-recap-v1',
       chunkCount,
-      preparedQuestions: input.questions.map(({ id, questionText, revision }) => ({
+      preparedQuestions: source.questions.map(({ id, questionText, revision }) => ({
         id,
         questionText,
         revision,
