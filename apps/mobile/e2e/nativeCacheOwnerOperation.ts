@@ -1,12 +1,11 @@
-import { isSQLCipher } from '@op-engineering/op-sqlite';
+import { isSQLCipher } from '../src/storage/officialDatabaseClient';
 import { TurboModuleRegistry } from 'react-native';
 import { assertPeriodNotRemoved } from '../src/storage/conversationPeriodRemoval';
 import type { SavedPeriodSummarySource } from '../src/diseaseHypotheses/savedSummaries';
 import { contextWindow } from './healthContextNativeFixtures';
 
 type Snapshot = {
-  cachedStatements: number;
-  maximumRuns: number;
+  remainingStatements: number;
   ownerClosed: boolean;
   stepEntered: boolean;
   interruptObserved: boolean;
@@ -81,8 +80,8 @@ export async function runNativeCacheOwnerOperation() {
     await fixture.execute(sql);
     const warm = fixture.snapshot();
     check(
-      warm.cachedStatements > 0 && warm.maximumRuns >= 2,
-      'compiled statement reuse unobserved',
+      warm.remainingStatements === 0,
+      'stock query statements were not finalized',
     );
     const cancel = async (invalidate: boolean) => {
       const entered = fixture.arm(sql);
@@ -114,7 +113,7 @@ export async function runNativeCacheOwnerOperation() {
     await fixture.execute(sql);
     const invalidated = await cancel(true);
     check(
-      invalidated.ownerClosed && invalidated.cachedStatements === 0,
+      invalidated.ownerClosed && invalidated.remainingStatements === 0,
       'owner did not close',
     );
     check(
@@ -128,7 +127,7 @@ export async function runNativeCacheOwnerOperation() {
       reopenedAfterInvalidation: true,
       synthetic: true,
       encrypted: true,
-      cacheReuseObserved: true,
+      stockStatementsFinalized: true,
       activeInterruptObserved: true,
       ownerInvalidationObserved: true,
       noStatementsAtClose: true,

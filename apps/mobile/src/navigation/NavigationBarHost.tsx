@@ -7,7 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { MeasuredSurfaceContent } from './MeasuredNavigationSurface';
 import { navigationActionBarStyles as styles } from './navigationActionBarStyles';
 
 /** Hosts the measurable bottom row and keeps the portal-mounted rail in its lane. */
@@ -139,7 +139,7 @@ export function NavigationBarHost({
           {content}
         </View>
       ) : (
-        <SafeAreaView
+        <MeasuredSurfaceContent
           edges={isRightRail || keyboardVisible ? [] : ['bottom']}
           pointerEvents="box-none"
           style={hostStyle}
@@ -150,7 +150,7 @@ export function NavigationBarHost({
           }
         >
           {content}
-        </SafeAreaView>
+        </MeasuredSurfaceContent>
       )}
     </View>
   );

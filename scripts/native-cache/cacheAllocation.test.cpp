@@ -1,8 +1,5 @@
-#include "OrotStatementCache.hpp"
-#include <unordered_set>
-using opsqlite::OrotStatementCache;
-static std::unordered_set<std::string> allowed;
-static bool eligible(const std::string &sql) { return allowed.count(sql) != 0; }
+#include "SqliteQuery.hpp"
+using namespace orot::storage;
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -23,33 +20,24 @@ int main() {
     sqlite3 *db = nullptr;
     assert(sqlite3_open(":memory:", &db) == SQLITE_OK);
     int failures = 0, successes = 0;
-    for (const std::string sql :
-         {"SELECT ? AS value WHERE ?=? /* sufficient length forces owned SQL allocation */",
-          "SELECT value FROM missing_table WHERE ?=? AND ?"}) {
-        for (long point = 0; point < 8; ++point) {
-            allowed = {sql};
-            OrotStatementCache cache(db, eligible);
-            remaining = point;
-            try {
-                if (cache.acquire(sql, 3)) {
-                    remaining = -1;
-                    cache.abandon();
-                    ++successes;
-                }
-            } catch (const std::bad_alloc &) {
-                remaining = -1;
-                ++failures;
-            } catch (const std::runtime_error &) {
-                remaining = -1;
-            }
+    const std::vector<Value> bindings{std::string(160, 'x'), 1.0, 1.0};
+    for (long point = 0; point < 24; ++point) {
+        remaining = point;
+        try {
+            auto result = execute(db, "SELECT ? AS value WHERE ?=?", bindings);
             remaining = -1;
-            cache.clear();
-            // SQLite allocations are independent of C++ operator new, so this detects
-            // leaks specifically at SQL/error-string and entry allocations after prepare.
-            assert(sqlite3_next_stmt(db, nullptr) == nullptr);
+            assert(result.rows.size() == 1);
+            ++successes;
+        } catch (const std::bad_alloc &) {
+            remaining = -1;
+            ++failures;
         }
+        remaining = -1;
+        // C++ allocation failure in result conversion must finalize stock
+        // SQLite's actual statement and preserve the next valid operation.
+        assert(!sqlite3_next_stmt(db, nullptr));
     }
-    assert(failures >= 3 && successes > 0);
+    assert(failures > 0 && successes > 0);
     assert(sqlite3_close(db) == SQLITE_OK);
     std::cout << "PASS: allocation-fault cleanup, failures=" << failures
               << " successes=" << successes << '\n';

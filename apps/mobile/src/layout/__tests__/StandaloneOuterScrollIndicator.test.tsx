@@ -14,7 +14,7 @@ let mockSafeRight = 0;
 
 // Full-screen surfaces outside the navigation shell see a right sidebar only
 // as the physical right safe area.
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').framedSafeAreaMock(
     { width: 466, height: 678 },
     () => ({ top: 0, right: mockSafeRight, left: 0, bottom: 34 }),

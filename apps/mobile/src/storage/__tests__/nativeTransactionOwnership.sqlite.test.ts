@@ -1,5 +1,5 @@
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../officialDatabaseClient';
 import { createRecordRepository, type RecordWriter } from '@orot/storage';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';

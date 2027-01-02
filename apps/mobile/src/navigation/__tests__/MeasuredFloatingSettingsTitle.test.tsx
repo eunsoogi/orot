@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, View, type HostInstance } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { PageHeading } from '../../layout/PageHeading';
 import { RecordsHeading } from '../../routes/RecordsRouteEntries';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
@@ -42,7 +42,7 @@ test.each([
       showTitle?: boolean;
     }) {
       return (
-        <SafeAreaInsetsContext.Provider
+        <MeasuredInsetsFixture
           value={{ top: safeTop, bottom: 34, left: 0, right: 0 }}
         >
           <NavigationRouteAdapter
@@ -67,7 +67,7 @@ test.each([
               )
             }
           </NavigationRouteAdapter>
-        </SafeAreaInsetsContext.Provider>
+        </MeasuredInsetsFixture>
       );
     }
     let view: Awaited<ReturnType<typeof render>> | undefined;

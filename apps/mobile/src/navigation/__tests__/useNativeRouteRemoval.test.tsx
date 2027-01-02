@@ -1,5 +1,14 @@
-import { act, render } from '@testing-library/react-native';
-import type { NavigationContainerRefWithCurrent } from '@react-navigation/native';
+import { act, render, screen } from '@testing-library/react-native';
+import {
+  BaseNavigationContainer,
+  createNavigationContainerRef,
+  type NavigationContainerRefWithCurrent,
+} from '@react-navigation/core';
+import { Text } from 'react-native';
+import { NativeRouteStack } from '../NativeRouteStack';
+import { createOrotNativeStackNavigator } from '../OrotNativeStackNavigator';
+import { createNavigationController } from '../navigationController';
+import { useNavigationSnapshot } from '../useNavigationSnapshot';
 import { useNativeRouteRemoval } from '../useNativeRouteRemoval';
 import type { NavigationRoute } from '../navigationController';
 import type { NativeRouteParamList } from '../nativeRouteRegistry';
@@ -99,4 +108,118 @@ describe('native route removal reconciliation', () => {
     await act(async () => actions?.markNativeTransitionComplete('root', false));
     expect(onRemovalComplete).toHaveBeenCalledTimes(1);
   });
+});
+
+// These host callbacks represent native events only. They do not prove that
+// UIKit retained a physically dismissed view; the assertions cover JS authority.
+function mountedNativeScreen(testID: string) {
+  let node = screen.getByTestId(testID, { includeHiddenElements: true });
+  while (node.parent && !('screenId' in node.props)) node = node.parent;
+  expect(typeof node.props.screenId).toBe('string');
+  return node;
+}
+
+test('a stale native dismissal cannot discard the live guarded core descriptor', async () => {
+  const controller = createNavigationController<'home' | 'details'>('home');
+  const child = controller.push('details')!;
+  const root = controller.getSnapshot().routes[0]!;
+  const guard = jest.fn(async () => false);
+  controller.registerLeaveGuard(child.key, guard);
+  let permitted = true;
+  const removed = jest.fn();
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+  function Probe() {
+    const snapshot = useNavigationSnapshot(controller);
+    return (
+      <NativeRouteStack
+        controller={controller}
+        routes={snapshot.routes}
+        isTransitioning={snapshot.isTransitioning}
+        reduceMotion={false}
+        canNativeGoBack={() => permitted}
+        onNativeRouteRemovalComplete={removed}
+        renderRoute={route => <Text testID={route.key}>{route.name}</Text>}
+      />
+    );
+  }
+  try {
+    await render(<Probe />);
+    const before = mountedNativeScreen(child.key);
+    const coreDescriptorID = before.props.screenId;
+    expect(before.props.preventNativeDismiss).not.toBe(true);
+
+    // The live owner changes before a render can update the native flag.
+    permitted = false;
+    expect(before.props.preventNativeDismiss).not.toBe(true);
+    await act(async () =>
+      before.props.onDismissed({ nativeEvent: { dismissCount: 1 } }),
+    );
+
+    expect(controller.getSnapshot().routes.map(route => route.key)).toEqual([
+      root.key,
+      child.key,
+    ]);
+    expect(mountedNativeScreen(child.key).props.screenId).toBe(
+      coreDescriptorID,
+    );
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(removed).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/dismissed/));
+  } finally {
+    error.mockRestore();
+  }
+});
+
+test('a native dismissal from a retained inactive tail does not dispatch a core pop', async () => {
+  const Stack = createOrotNativeStackNavigator();
+  const ref = createNavigationContainerRef<NativeRouteParamList>();
+  function Content({ route }: { route: { params: { routeKey: string } } }) {
+    return <Text testID={route.params.routeKey}>scene</Text>;
+  }
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await render(
+      <BaseNavigationContainer
+        ref={ref}
+        initialState={{
+          index: 0,
+          routes: [
+            {
+              name: 'scene',
+              params: { routeKey: 'active' },
+            },
+            {
+              name: 'scene',
+              params: { routeKey: 'inactive' },
+            },
+          ],
+        }}
+      >
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="scene" component={Content} />
+        </Stack.Navigator>
+      </BaseNavigationContainer>,
+    );
+    // The official router normalizes partial initialization to the tail;
+    // reset with its exact complete state to exercise its retained inactive entry.
+    const state = ref.getRootState();
+    if (!state) throw new Error('The mounted stack has no initial state.');
+    const keys = state.routes.map(route => route.key);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).not.toBe(keys[1]);
+    await act(async () => ref.resetRoot({ ...state, index: 0 }));
+    expect(ref.getRootState()?.index).toBe(0);
+    const inactive = mountedNativeScreen('inactive');
+    expect(inactive.props.screenId).toBe(keys[1]);
+    await act(async () =>
+      inactive.props.onDismissed({ nativeEvent: { dismissCount: 1 } }),
+    );
+    expect(ref.getRootState()?.routes.map(route => route.key)).toEqual(keys);
+    expect(ref.getRootState()?.index).toBe(0);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/dismissed/));
+  } finally {
+    error.mockRestore();
+  }
 });

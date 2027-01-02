@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').framedSafeAreaMock(
     { width: 390, height: 844 },
     () => ({ top: 47, right: 0, left: 0, bottom: 34 }),

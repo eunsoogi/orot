@@ -45,7 +45,7 @@ export async function recordingSummaryRaceHarness(
   beforeAudioCommit?: () => Promise<void>,
 ) {
   const database = createDatabase();
-  // Match the installed op-sqlite transaction queue; raw execute still shares the active connection.
+  // Match the installed the native owner transaction queue; raw execute still shares the active connection.
   const runTransaction = database.transaction.bind(database);
   let transactionTail: Promise<void> = Promise.resolve();
   database.transaction = operation => {

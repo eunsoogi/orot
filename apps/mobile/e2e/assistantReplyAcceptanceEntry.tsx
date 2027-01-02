@@ -7,7 +7,10 @@ import {
   StyleSheet,
   Text,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import App from '../App';
 import { openLocalAgentMemoryDatabase } from '../src/storage/secureDatabase';
@@ -122,8 +125,8 @@ function AssistantReplyAcceptanceApp() {
   }
   if (state === 'ready') return <App />;
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.screen}>
+    <MeasuredLocalLayout>
+      <MeasuredSurfaceContent style={styles.screen}>
         <Text testID="assistant-reply-fixture-state">{state}</Text>
         {state === 'enable' ? (
           <Pressable
@@ -135,8 +138,8 @@ function AssistantReplyAcceptanceApp() {
             <Text>Enable synthetic reply notification</Text>
           </Pressable>
         ) : null}
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }
 

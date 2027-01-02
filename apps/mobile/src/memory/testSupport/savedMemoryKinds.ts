@@ -106,3 +106,14 @@ export function savedMemoryKind(row: SavedMemory): SavedMemoryKind {
       );
   }
 }
+
+export const classifiedSavedMemoryWords = (
+  Object.entries(savedMemoryKinds) as [
+    SavedMemoryKind,
+    Record<SavedMemoryWord, readonly string[]>,
+  ][]
+).flatMap(([kind, items]) =>
+  (Object.entries(items) as [SavedMemoryWord, readonly string[]][]).map(
+    ([word, tools]) => ({ kind, word, tools: [...tools].sort() }),
+  ),
+);

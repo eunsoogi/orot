@@ -1,5 +1,8 @@
 import '../../../test-support/mocks/deviceKeychain';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../storage/deviceKeychain';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 let saved: string;
 const originalFetch = globalThis.fetch;

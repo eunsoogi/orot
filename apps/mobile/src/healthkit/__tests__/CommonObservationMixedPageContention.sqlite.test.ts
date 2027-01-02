@@ -49,6 +49,26 @@ async function runConcurrentForegroundReads(
   expect(memory.length).toBeGreaterThan(0);
 }
 
+// As in the original synchronous-control fixture, the SQL budget covers
+// domain statements. The official worker also executes owned transaction
+// controls asynchronously; retain their real cost as a separate observation.
+function observeSqlCost(
+  db: Awaited<ReturnType<typeof appRecordsForegroundFixture>>['db'],
+  phase: string,
+) {
+  const cost = { worker: 0, ownedControls: 0, workerMs: 0 };
+  db.observeWorker((_sql, elapsedMs, ownedControl) => {
+    cost.worker++;
+    cost.workerMs += elapsedMs;
+    if (ownedControl) cost.ownedControls++;
+  });
+  return () => {
+    db.observeWorker();
+    console.info('synthetic workout SQL cost', { phase, ...cost });
+    return cost;
+  };
+}
+
 test('batches mixed existing, modified, and new 200-workout pages with bounded SQL under concurrent foreground reads', async () => {
   const { db, database, repository } = await appRecordsForegroundFixture(false);
   const events: Array<{
@@ -82,10 +102,7 @@ test('batches mixed existing, modified, and new 200-workout pages with bounded S
     });
     events.length = 0;
 
-    let sqlCount = 0;
-    db.observeWorker(() => {
-      sqlCount++;
-    });
+    const sqlCountCost = observeSqlCost(db, 'mixed-200');
 
     const mixedSamples = [
       initial[0]!,
@@ -111,14 +128,14 @@ test('batches mixed existing, modified, and new 200-workout pages with bounded S
       writer,
       runConcurrentForegroundReads(database),
     ]);
-    db.observeWorker();
+    const sqlCount = sqlCountCost();
 
     expect(result).toMatchObject({
       status: 'complete',
       upserted: 199,
       deleted: 0,
     });
-    expect(sqlCount).toBeLessThan(80);
+    expect(sqlCount.worker - sqlCount.ownedControls).toBeLessThan(80);
     const unchangedId = commonObservationRecordId('workouts', initial[0]!.id);
     const editedId = commonObservationRecordId('workouts', initial[1]!.id);
     expect(
@@ -160,10 +177,7 @@ test('batches unchanged 200-workout replays and delete-bearing pages with bounde
     });
     removedIds.length = 0;
 
-    let replaySql = 0;
-    db.observeWorker(() => {
-      replaySql++;
-    });
+    const replaySqlCost = observeSqlCost(db, 'replay-200');
     const replayWriter = syncCommonObservationChanges({
       feature: 'workouts',
       repository,
@@ -183,20 +197,17 @@ test('batches unchanged 200-workout replays and delete-bearing pages with bounde
       replayWriter,
       runConcurrentForegroundReads(database),
     ]);
-    db.observeWorker();
+    const replaySql = replaySqlCost();
 
     expect(replayResult).toMatchObject({
       status: 'empty',
       upserted: 0,
       deleted: 0,
     });
-    expect(replaySql).toBeLessThan(60);
+    expect(replaySql.worker - replaySql.ownedControls).toBeLessThan(60);
     expect(removedIds).toEqual([]);
 
-    let deletePageSql = 0;
-    db.observeWorker(() => {
-      deletePageSql++;
-    });
+    const deletePageSqlCost = observeSqlCost(db, 'delete-200');
     const deleteWriter = syncCommonObservationChanges({
       feature: 'workouts',
       repository,
@@ -217,14 +228,14 @@ test('batches unchanged 200-workout replays and delete-bearing pages with bounde
       deleteWriter,
       runConcurrentForegroundReads(database),
     ]);
-    db.observeWorker();
+    const deletePageSql = deletePageSqlCost();
 
     expect(deleteResult).toMatchObject({
       status: 'complete',
       upserted: 200,
       deleted: 1,
     });
-    expect(deletePageSql).toBeLessThan(80);
+    expect(deletePageSql.worker - deletePageSql.ownedControls).toBeLessThan(80);
     expect(removedIds).toContain(
       commonObservationRecordId('workouts', initial[0]!.id),
     );

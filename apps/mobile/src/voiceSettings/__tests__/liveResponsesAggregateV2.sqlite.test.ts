@@ -46,7 +46,7 @@ jest.mock('../voiceSettingsStore', () => ({
     loadCommittedVoicePair: jest.fn(),
   },
 }));
-jest.mock('react-native-keychain', () => {
+jest.mock('../../storage/deviceKeychain', () => {
   const { items, module } =
     require('../../../test-support/keychainMock').syntheticKeychain();
   return { ...module, fixtureItems: items };
@@ -96,7 +96,7 @@ test('old exact receipt never grants headless scope; fresh reviewed settings com
     apiKey: 'synthetic',
     credentialEpoch: epoch,
   });
-  const { fixtureItems: keychain } = jest.requireMock('react-native-keychain');
+  const { fixtureItems } = jest.requireMock('../../storage/deviceKeychain');
   try {
     await writeBinding(binding(old, epoch, 'gpt-6-sol'));
     await store.stage('voice-responses', old + '-model', {
@@ -125,7 +125,7 @@ test('old exact receipt never grants headless scope; fresh reviewed settings com
         isCurrent: request.current,
         audioCurrent: request.current,
       });
-    const originalKeychain = [...keychain];
+    const originalKeychain = [...fixtureItems];
     await expect(
       save(Object.freeze({ backend: request.backend })),
     ).rejects.toThrow('Fresh Live aggregate settings review required');
@@ -143,7 +143,7 @@ test('old exact receipt never grants headless scope; fresh reviewed settings com
     await expect(save(ended!)).rejects.toThrow(
       'Fresh Live aggregate settings review required',
     );
-    expect([...keychain]).toEqual(originalKeychain);
+    expect([...fixtureItems]).toEqual(originalKeychain);
     expect((await store.read('voice-responses'))?.permissions).toEqual(
       liveResponsesPermissions,
     );
@@ -183,7 +183,7 @@ test('old exact receipt never grants headless scope; fresh reviewed settings com
     const service =
       'com.orot.mobile.live-aggregate-policy.v2.' +
       active.nativeGrant.generation;
-    keychain.delete(service);
+    fixtureItems.delete(service);
     expect((await loadLiveResponsesSettings()).kind).toBe('unavailable');
     await tools.revoke();
     expect(active.current()).toBe(false);

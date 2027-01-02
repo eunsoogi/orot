@@ -18,7 +18,7 @@ import {
   widgetSelectionKey,
 } from '../src/routes/overview/metricSelection';
 
-import { open as nativeOpen } from '@op-engineering/op-sqlite';
+import { open as nativeOpen } from '../src/storage/officialDatabaseClient';
 import {
   fixture as realOverviewFixture,
   first,

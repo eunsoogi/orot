@@ -172,9 +172,9 @@ final class EncounterReviewUITests: OrotFailFastTestCase {
         if let inputObservation {
             app.launchArguments += ["-OROT_TEST_ENCOUNTER_INPUT_OBSERVATION", inputObservation.run.uuidString]
         }
-        app.launch()
+        FixtureSetupUITestConditions.launchReview(app, mode: mode)
         FixtureSetupUITestConditions.waitForReview(app)
-        tools(app, open: false)
+        FixtureSetupUITestConditions.closeReviewTools(app, testCase: self, mode: mode, initial: { try? self.report(app, closeTools: false) }) { self.tools(app, open: $0) }
     }
 
     @MainActor
@@ -208,9 +208,9 @@ final class EncounterReviewUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func report(_ app: XCUIApplication) throws -> [String: Any] {
+    private func report(_ app: XCUIApplication, closeTools: Bool = true) throws -> [String: Any] {
         tools(app, open: true)
-        defer { tools(app, open: false) }
+        defer { FixtureSetupUITestConditions.finishReviewReadback(closeTools) { tools(app, open: false) } }
         readbackSequence += 1
         let button = UITestConditions.element(app, "encounter-probe-readback")
         XCTAssertTrue(button.isHittable)

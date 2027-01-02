@@ -1,5 +1,5 @@
 import '../../../test-support/mocks/safeArea';
-import { getGenericPassword } from 'react-native-keychain';
+import { getGenericPassword } from '../../storage/deviceKeychain';
 import {
   act,
   fireEvent,
@@ -12,7 +12,7 @@ import { ConversationVoiceEntry } from '../ConversationVoiceEntry';
 import type { ConversationSessions } from '../../ragConversation/conversationSessionTypes';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
   getGenericPassword: jest.fn(async () => false),
   setGenericPassword: jest.fn(),

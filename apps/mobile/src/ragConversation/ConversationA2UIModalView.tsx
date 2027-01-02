@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMeasuredSurfaceInsets } from '../navigation/MeasuredNavigationSurface';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
@@ -49,7 +49,7 @@ function ConversationA2UIModalBody({
   readonly panel: ReactNode;
   readonly fullWindow: boolean;
 }) {
-  const insets = useSafeAreaInsets();
+  const insets = useMeasuredSurfaceInsets();
   const {
     rail,
     showCompactClose,

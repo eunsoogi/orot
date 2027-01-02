@@ -22,7 +22,10 @@ const BUILD_INPUT_PATHS = [
   'scripts/ci/build-ios-simulator-app.sh',
 ];
 
-const REACT_NATIVE_ARTIFACT_PATHS = ['pnpm-lock.yaml', 'apps/mobile/ios/Podfile.lock'];
+const REACT_NATIVE_ARTIFACT_PATHS = [
+  'pnpm-lock.yaml',
+  'apps/mobile/ios/OrotMobile.xcodeproj/.spm-injected.json',
+];
 const PLATFORM_DEPENDENCY_INPUT_PATHS = [
   '.npmrc',
   'package.json',
@@ -96,7 +99,7 @@ export function computeIosCacheFingerprints(
     reactNativeArtifacts: inputs.reactNativeArtifacts,
     platformDependencies,
     privacyManifestInputHash: inputs.buildInputs.privacyManifestInputHash,
-    cocoapodsProjectInputHash: inputs.buildInputs.cocoapodsProjectInputHash,
+    swiftpmProjectInputHash: inputs.buildInputs.swiftpmProjectInputHash,
   });
 }
 
@@ -134,7 +137,7 @@ export function computeIosDerivedDataFingerprints(
     buildInputs: inputs.buildInputs,
     platformDependencies,
     privacyManifestInputHash: inputs.buildInputs.privacyManifestInputHash,
-    cocoapodsProjectInputHash: inputs.buildInputs.cocoapodsProjectInputHash,
+    swiftpmProjectInputHash: inputs.buildInputs.swiftpmProjectInputHash,
   });
 }
 
@@ -143,7 +146,7 @@ function makeFingerprintOutput({
   reactNativeArtifacts,
   platformDependencies,
   privacyManifestInputHash,
-  cocoapodsProjectInputHash,
+  swiftpmProjectInputHash,
 }) {
   const fingerprints = {};
   if (buildInputs) {
@@ -159,7 +162,7 @@ function makeFingerprintOutput({
     fingerprints.platformDependencyInputCount = platformDependencies.count;
   }
   if (privacyManifestInputHash) fingerprints.privacyManifestInputHash = privacyManifestInputHash;
-  if (cocoapodsProjectInputHash) fingerprints.cocoapodsProjectInputHash = cocoapodsProjectInputHash;
+  if (swiftpmProjectInputHash) fingerprints.swiftpmProjectInputHash = swiftpmProjectInputHash;
   return fingerprints;
 }
 

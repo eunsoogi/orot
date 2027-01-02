@@ -21,7 +21,7 @@ import { loadCatalogCalendarOption } from '../calendarOption';
 import { calendarBatchModel } from '../../../../calendarModelSettings/calendarBatchModel';
 
 jest.mock(
-  'react-native-keychain',
+  '../../../../storage/deviceKeychain',
   () =>
     require('../../../../../test-support/keychainMock').syntheticKeychain()
       .module,

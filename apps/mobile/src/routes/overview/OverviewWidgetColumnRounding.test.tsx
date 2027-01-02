@@ -1,4 +1,4 @@
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import { act, render, screen } from '@testing-library/react-native';
 import { PixelRatio, Text } from 'react-native';
 import { OverviewMetricTiles } from './OverviewMetricTiles';

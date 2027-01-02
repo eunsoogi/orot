@@ -1,8 +1,11 @@
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../storage/deviceKeychain';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 import { apiCredentialMutation } from '../voiceConsentIdentity';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').writableKeychainMock('device'),
 );
 

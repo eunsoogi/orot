@@ -1,17 +1,12 @@
 import { registerPublishedDailyMemorySnapshot } from './publishedDailyMemorySnapshot';
 import { installSavedMemoryShareRevision } from './savedMemoryShareRevision';
-import {
-  IOS_LIBRARY_PATH,
-  open,
-  openAppCanonicalDatabase,
-  type DB,
-} from '@op-engineering/op-sqlite';
+import { openAppCanonicalDatabase, type DB } from './officialDatabaseClient';
 import {
   type DatabaseFileState,
   type RecordRepository,
   ExistingDatabaseFileMissingError,
   initializeOpenedEncryptedStorage,
-  openEncryptedStorage,
+  resolveDatabaseKey,
   PartialDatabaseFileSetError,
 } from '@orot/storage';
 import { fillSecureRandomBytes, keyStore } from './canonicalDatabaseKeys';
@@ -163,10 +158,10 @@ export function guardPendingCanonicalStartup(
   });
 }
 
-/** The generic keyed path installs tracking before returning its final protected
- * repository. Only adoption of that exact wrapper permits draining. */
-export async function openGenericCanonicalRepository(input: {
-  name: string;
+/** Keep the existing backup/key recovery errors, but never open a second
+ * generic writable connection for the canonical primary. Once recovery has
+ * supplied a usable key, the same native reservation performs ordinary setup. */
+export async function openCanonicalRepositoryAfterKeyRecovery(input: {
   state: DatabaseFileState;
   observeUpgrade: (running: boolean) => void;
   enter: (step: StorageOpenStep) => void;
@@ -176,43 +171,31 @@ export async function openGenericCanonicalRepository(input: {
   isRepositoryAdopted: (owner: DB, records: RecordRepository) => boolean;
   registerStop: (stop: () => void) => void;
 }): Promise<RecordRepository> {
-  let repositoryOwner: DB | undefined;
   input.enter('generic-key');
-  const records = await openEncryptedStorage({
-    name: input.name,
+  await resolveDatabaseKey(
     keyStore,
-    randomBytes: fillSecureRandomBytes,
-    databaseFileState: () => Promise.resolve(input.state),
-    observeUpgrade: input.observeUpgrade,
-    openDatabase(name, encryptionKey, allowCreate = true) {
-      input.enter('migration');
-      repositoryOwner = guardCanonicalConnection(
-        open({
-          name,
-          location: IOS_LIBRARY_PATH,
-          encryptionKey,
-          failOnCreate: !allowCreate,
-        }),
-        input.captureRetirement,
-      );
-      input.captureDatabase(repositoryOwner);
-      return repositoryOwner;
-    },
-  });
-  if (!repositoryOwner) throw new Error('The encrypted database is not open.');
-  const owner = repositoryOwner;
-  input.enter('local-setup');
-  let preparedRecords: RecordRepository | undefined;
-  const current = () => input.isDatabaseCurrent(owner);
-  const adopted = () =>
-    preparedRecords !== undefined &&
-    input.isRepositoryAdopted(owner, preparedRecords);
-  preparedRecords = await completeCanonicalLocalStorageSetup(
-    owner,
-    records,
-    current,
-    current,
-    { canDrain: adopted, registerStop: input.registerStop },
+    fillSecureRandomBytes,
+    async () => input.state,
   );
-  return preparedRecords;
+  const pending = await openAppCanonicalDatabase(
+    input.state === 'missing' ? 'first-install' : undefined,
+  );
+  if (!pending)
+    throw new Error('The native encrypted database is unavailable.');
+  const owner = guardPendingCanonicalStartup(pending, input.captureRetirement);
+  input.captureDatabase(owner);
+  let records: RecordRepository | undefined;
+  records = await finishCanonicalLocalStartup(
+    pending,
+    owner,
+    () => input.isDatabaseCurrent(owner),
+    input.state === 'present' ? input.observeUpgrade : undefined,
+    input.enter,
+    {
+      isAdopted: () =>
+        records !== undefined && input.isRepositoryAdopted(owner, records),
+      registerStop: input.registerStop,
+    },
+  );
+  return records;
 }

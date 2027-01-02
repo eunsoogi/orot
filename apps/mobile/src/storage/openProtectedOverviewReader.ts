@@ -1,4 +1,4 @@
-import { IOS_LIBRARY_PATH, open } from '@op-engineering/op-sqlite';
+import { databaseLibraryPath, open } from './officialDatabaseClient';
 import { localDatabaseCommitWaitSql } from './localDatabaseCommitWait';
 import type { readIndependentOverviewSnapshot } from '../routes/overview/independentOverviewSnapshot';
 
@@ -14,7 +14,7 @@ export function openProtectedOverviewReader(
 } {
   const reader = open({
     name,
-    location: IOS_LIBRARY_PATH,
+    location: databaseLibraryPath(),
     encryptionKey: key,
     readOnly: true,
     failOnCreate: true,
@@ -47,7 +47,9 @@ export function openProtectedOverviewReader(
         await closePhysical.call(reader);
         return;
       }
-      reader.close();
+      // Dispose through the existing official close path, but do not
+      // authorize a protected projection without its exact receipt.
+      if (typeof reader.closeAsync === 'function') await reader.closeAsync();
       throw missing();
     },
   };

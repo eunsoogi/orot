@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ReactNode } from 'react';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
 import { dividedGeometry as duoGeometry } from '../testSupport/navigationOpenGeometry';
 import { NavigationActionBar } from '../NavigationActionBar';
@@ -12,15 +12,16 @@ import { createNavigationController } from '../navigationController';
 import { NAVIGATION_CONTENT_GAP } from '../navigationLayout';
 import { useNavigationContentInset } from '../useNavigationContentInset';
 
-jest.mock('react-native-safe-area-context', () => {
+jest.mock('../MeasuredNavigationSurface', () => {
   const React = require('react') as typeof import('react');
   const { View: NativeView } =
     require('react-native') as typeof import('react-native');
 
   return {
-    SafeAreaInsetsContext: React.createContext(null),
-    SafeAreaProvider: NativeView,
-    SafeAreaView: ({
+    useOptionalMeasuredInsets:
+      require('../../../test-support/safeAreaMock').optionalFixtureInsets(null),
+    MeasuredLocalLayout: NativeView,
+    MeasuredSurfaceContent: ({
       children,
       edges,
       style,
@@ -92,7 +93,12 @@ function NavigationFixture({ showPrimary }: { readonly showPrimary: boolean }) {
   );
 
   return (
-    <NavigationGeometryProvider>
+    <NavigationGeometryProvider
+      initialLocalMetrics={{
+        frame: { x: 0, y: 0, width: 1000, height: 900 },
+        insets: { top: 40, right: 22, bottom: 30, left: 14 },
+      }}
+    >
       <NavigationViewport
         actionBar={
           <NavigationActionBar
@@ -126,11 +132,9 @@ beforeEach(() => {
 
 test('moves root actions into the right lane without losing route state or bottom clearance', async () => {
   const { rerender } = await render(
-    <SafeAreaInsetsContext.Provider
-      value={{ top: 40, right: 22, bottom: 30, left: 14 }}
-    >
+    <MeasuredInsetsFixture value={{ top: 40, right: 22, bottom: 30, left: 14 }}>
       <NavigationFixture showPrimary />
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   await fireEvent.press(screen.getByTestId('edit-draft'));
   expect(screen.getByTestId('route-draft').props.children).toBe('edited');
@@ -184,11 +188,9 @@ test('moves root actions into the right lane without losing route state or botto
   });
 
   await rerender(
-    <SafeAreaInsetsContext.Provider
-      value={{ top: 40, right: 22, bottom: 30, left: 14 }}
-    >
+    <MeasuredInsetsFixture value={{ top: 40, right: 22, bottom: 30, left: 14 }}>
       <NavigationFixture showPrimary={false} />
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   await fireEvent(overlay, 'layout', {
     nativeEvent: { layout: { height: 0, width: 1000, x: 0, y: 0 } },

@@ -1,5 +1,5 @@
 import '../src/agent/polyfills';
-import { IOS_LIBRARY_PATH } from '@op-engineering/op-sqlite';
+import { databaseLibraryPath } from '../src/storage/officialDatabaseClient';
 import { useEffect, useState } from 'react';
 import { AppRegistry, NativeModules, Platform, Text } from 'react-native';
 import { name as appName } from '../app.json';
@@ -37,7 +37,7 @@ function localDay(date: Date) {
 /** Only the isolated older seed product may open a new keyed fixture database. */
 async function seed() {
   if (
-    (await getDatabaseFileState('orot-secure.db', IOS_LIBRARY_PATH)) !==
+    (await getDatabaseFileState('orot-secure.db', databaseLibraryPath())) !==
       'missing' ||
     (await hasDatabaseKey()) ||
     (await providerSelectionStore.load())

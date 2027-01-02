@@ -11,7 +11,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState, DeviceEventEmitter, Text } from 'react-native';
-import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
+import { getGenericPassword } from '../../storage/deviceKeychain';
 import { createRecordRepository } from '@orot/storage';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
@@ -73,7 +73,7 @@ test.each(['possibility', 'none', 'owner unavailable'] as const)(
       service: 'com.orot.mobile.provider-selection.v1',
       username: 'provider-selection',
       password: JSON.stringify(model),
-      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+      storage: 'keychain' as const,
     });
     const { database, storage, newStore, Screen } = await openFixture(f);
     const controller = new AbortController();

@@ -91,9 +91,8 @@ export function overviewQueryName(sql: string): string {
 }
 
 /** SQLite primary result codes, recovered from the fixed English text that
- * sqlite3_errmsg/sqlite3_errstr use. op-sqlite keeps the extended code in
- * native code only, so an extended code is reported only when the bridge
- * message carries it (`bind error <code>`). */
+ * sqlite3_errmsg/sqlite3_errstr use. Official native SQLite result
+ * codes are carried by the exact bridge/settlement failure. */
 const sqliteText: readonly [RegExp, number][] = [
   [/database table is locked/i, 6],
   [/database is locked/i, 5],
@@ -115,7 +114,12 @@ const sqliteText: readonly [RegExp, number][] = [
 export function sqliteCode(message: string): number | undefined {
   const bind = /\bbind error (\d{1,6})\b/.exec(message);
   if (bind) return Number(bind[1]);
-  const native = /op-sqlite|SQLITE_|sqlite/i.test(message);
+  const numeric =
+    /SQLite error code: (\d{1,6})\b|Native database transaction control failed \((\d{1,6})\)/.exec(
+      message,
+    );
+  if (numeric) return Number(numeric[1] ?? numeric[2]);
+  const native = /SQLITE_|sqlite/i.test(message);
   for (const [pattern, code] of sqliteText)
     if (pattern.test(message) && (code !== 9 || native)) return code;
   return native ? 0 : undefined;

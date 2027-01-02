@@ -14,7 +14,7 @@ function validateInputHashes(value, label) {
     Object.keys(value).sort().join(',') !== INPUT_HASH_KEYS.join(',') ||
     INPUT_HASH_KEYS.some((key) => typeof value[key] !== 'string' || !HASH_PATTERN.test(value[key]))
   ) {
-    throw new Error(`Invalid ${label} CocoaPods input hashes.`);
+    throw new Error(`Invalid ${label} SwiftPM input hashes.`);
   }
   return {
     privacyManifest: value.privacyManifest,
@@ -31,7 +31,7 @@ function getSnapshotPath(profile) {
 function validateSnapshot(profile, value) {
   if (
     !isRecord(value) ||
-    value.schemaVersion !== 1 ||
+    value.schemaVersion !== 2 ||
     value.profile !== profile ||
     !['prepared', 'verified'].includes(value.stage)
   ) {
@@ -47,7 +47,7 @@ function validateSnapshot(profile, value) {
     throw new Error(`Invalid Ios build-input fingerprints in the ${profile} snapshot.`);
   }
   const snapshot = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     profile,
     stage: value.stage,
     baseline,
@@ -64,7 +64,7 @@ function validateSnapshot(profile, value) {
   return snapshot;
 }
 
-// An atomic runner-temp snapshot binds cache preparation, CocoaPods output, and manifest writing.
+// An atomic runner-temp snapshot binds cache preparation, SwiftPM output, and manifest writing.
 export function writeIosBuildInputSnapshot(profile, value) {
   const snapshot = validateSnapshot(profile, value);
   const path = getSnapshotPath(profile);

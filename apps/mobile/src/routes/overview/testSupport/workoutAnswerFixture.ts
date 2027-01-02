@@ -1,4 +1,16 @@
 import { act } from '@testing-library/react-native';
+import { openOpSqliteFileQueue } from '../../../../test-support/opSqliteFileQueueFixture';
+import type { setup } from './overviewWorkoutCardHarness';
+
+/** The owned native transaction bypasses the outer JS facade's execute spy.
+ * Observe the exact fixture SQL submissions, including native-owned reads. */
+export async function setupObservedWorkoutAnswer(prepare: typeof setup) {
+  const queue = openOpSqliteFileQueue();
+  const lane = await prepare(queue);
+  const statements = jest.fn();
+  queue.observeSubmit(statements);
+  return { ...lane, statements };
+}
 
 type Answer = typeof import('../overviewWorkoutAnswer');
 

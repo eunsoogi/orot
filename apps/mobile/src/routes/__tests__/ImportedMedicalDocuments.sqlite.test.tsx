@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import { StackActions, useNavigation } from '@react-navigation/native';
+import { StackActions, useNavigation } from '@react-navigation/core';
 import {
   act,
   fireEvent,

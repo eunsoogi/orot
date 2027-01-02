@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../officialDatabaseClient';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
 import { freshSecureDatabaseOpenFixture } from '../testSupport/secureDatabaseOpenFixture';
@@ -218,22 +218,20 @@ test.each([
     const { storage, open, openNative, fileState, readKeychain, backup } =
       freshSecureDatabaseOpenFixture();
     fileState.mockResolvedValue(state);
-    const { STORAGE_TYPE } =
-      require('react-native-keychain') as typeof import('react-native-keychain');
-    readKeychain.mockImplementation(async ({ service } = {}) => {
+    readKeychain.mockImplementation(async ({ service }) => {
       if (service?.includes('initialization'))
         return {
           username: 'state',
           password: 'ready',
           service,
-          storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+          storage: 'keychain' as const,
         };
       return hasKey
         ? {
             username: 'database',
             password: 'a'.repeat(64),
             service: service ?? '',
-            storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+            storage: 'keychain' as const,
           }
         : false;
     });

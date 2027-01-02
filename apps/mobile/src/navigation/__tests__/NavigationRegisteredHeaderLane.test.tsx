@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { Pressable, StyleSheet, View, type HostInstance } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { PageHeading } from '../../layout/PageHeading';
 import { useMealDetailSidebar } from '../../diet/useDietDuoSidebar';
 import { RouteLoadError } from '../../routes/RouteLoadError';
@@ -106,7 +106,7 @@ test.each([false, true])(
     const remove = jest.fn();
     const body = jest.fn();
     const routed = (enabled: boolean) => (
-      <SafeAreaInsetsContext.Provider value={safe}>
+      <MeasuredInsetsFixture value={safe}>
         <NavigationRouteAdapter
           controller={controller}
           compactChrome
@@ -127,7 +127,7 @@ test.each([false, true])(
             )
           }
         </NavigationRouteAdapter>
-      </SafeAreaInsetsContext.Provider>
+      </MeasuredInsetsFixture>
     );
     const view = await render(routed(false));
     try {
@@ -188,7 +188,7 @@ test('Retry of a route that failed to load is on the same line', async () => {
   const retry = jest.fn();
   const controller = createNavigationController('feature');
   const view = await render(
-    <SafeAreaInsetsContext.Provider value={safe}>
+    <MeasuredInsetsFixture value={safe}>
       <NavigationRouteAdapter
         controller={controller}
         compactChrome
@@ -202,7 +202,7 @@ test('Retry of a route that failed to load is on the same line', async () => {
           />
         )}
       </NavigationRouteAdapter>
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   try {
     await layout(false);

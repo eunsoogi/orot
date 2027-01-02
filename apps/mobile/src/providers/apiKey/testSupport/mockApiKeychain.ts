@@ -4,7 +4,7 @@ import { syntheticKeychain } from '../../../../test-support/keychainMock';
 // so a test can replace a single operation after the provider has loaded.
 export const mockKeychain = syntheticKeychain();
 type Methods = typeof mockKeychain.module;
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../../storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
   getGenericPassword: (...args: Parameters<Methods['getGenericPassword']>) =>
     mockKeychain.module.getGenericPassword(...args),

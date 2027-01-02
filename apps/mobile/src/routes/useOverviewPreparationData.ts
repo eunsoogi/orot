@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { pendingPresentationRead } from '../storage/pendingPresentationRead';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServices';
 import type { SavedVisitQuestionsLoadState } from '../aiFeatures/integration/savedVisitQuestions';
 

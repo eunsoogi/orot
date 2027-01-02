@@ -15,7 +15,7 @@ let mockSafeRight = 0;
 
 // The overlay sits outside the navigation shell: on a Duo layout the right
 // sidebar reaches the first-run steps only as the physical right safe area.
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').framedSafeAreaMock(
     { width: 466, height: 678 },
     () => ({ top: 0, right: mockSafeRight, left: 0, bottom: 34 }),

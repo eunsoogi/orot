@@ -1,7 +1,7 @@
 import { useCallback, useContext, useLayoutEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { MeasuredSurfaceContent } from './MeasuredNavigationSurface';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { NavigationRouteSceneBody } from './NavigationRouteSceneBody';
 import {
@@ -216,9 +216,12 @@ export function NavigationRouteScene<Name extends string>({
         {childHandlesSafeArea ? (
           body
         ) : (
-          <SafeAreaView edges={['top', 'right', 'left']} style={styles.fill}>
+          <MeasuredSurfaceContent
+            edges={['top', 'right', 'left']}
+            style={styles.fill}
+          >
             {body}
-          </SafeAreaView>
+          </MeasuredSurfaceContent>
         )}
       </EdgeSwipeBackRegion>
     </View>

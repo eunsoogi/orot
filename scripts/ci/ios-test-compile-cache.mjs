@@ -21,7 +21,7 @@ export const saveDeadlineSeconds = 1160;
 // project are left out, because every change to them would otherwise store another copy.
 const savedInputs = [
   'pnpm-lock.yaml',
-  'apps/mobile/ios/Podfile.lock',
+  'apps/mobile/ios/OrotMobile.xcodeproj/.spm-injected.json',
   'apps/mobile/ios/OrotMobile.xcworkspace/xcshareddata/swiftpm/Package.resolved',
   'vendor/patches',
   'scripts/ci/build-ios-tests.mjs',
@@ -46,7 +46,7 @@ export function testCompileCacheKeys(toolchain, repositoryRoot = process.cwd()) 
   ];
   if (!identity.every((part) => /^[A-Za-z0-9]+$/.test(part ?? '')))
     throw new Error('The compile cache needs a complete toolchain identity');
-  const prefix = `orot-ios-test-release-cas-v1-${identity.join('-')}-`;
+  const prefix = `orot-ios-test-release-cas-v2-${identity.join('-')}-`;
   const { fingerprint } = hashCurrentInputs(repositoryRoot, savedInputs);
   return { prefix, key: prefix + fingerprint.slice(0, 24) };
 }

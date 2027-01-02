@@ -31,10 +31,9 @@ import {
 } from '../testSupport/dailyReminderHistoryFixture';
 import { visibleSavedHistoryDisplay } from '../../ragConversation/conversationSavedHistoryDisplay';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').writableKeychainMock(
     'when-unlocked',
-    true,
   ),
 );
 

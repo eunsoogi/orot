@@ -6,8 +6,8 @@ import type { fixture as realOverviewFixture } from '../src/storage/testSupport/
 let mockExactOwner: SqlDatabase | undefined;
 let mockExactRead:
   Awaited<ReturnType<typeof realOverviewFixture>>['read'] | undefined;
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
+jest.mock('../src/storage/officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'synthetic-library',
   isSQLCipher: () => true,
   open: jest.fn(),
 }));

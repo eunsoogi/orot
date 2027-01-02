@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { useEffect } from 'react';
-import { setGenericPassword } from 'react-native-keychain';
+import { setGenericPassword } from '../../storage/deviceKeychain';
 import { AppState, DeviceEventEmitter } from 'react-native';
 import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { ReminderGate } from '../../assistantAppearance/GatedReminderDeliveryHost';
@@ -36,10 +36,9 @@ import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIden
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').writableKeychainMock(
     'when-unlocked',
-    true,
   ),
 );
 

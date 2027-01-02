@@ -1,4 +1,4 @@
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../../storage/officialDatabaseClient';
 import type { SqlDatabase } from '@orot/storage';
 import type { NativeSettledTransaction } from '../../storage/nativeTransactionSettlement';
 

@@ -14,7 +14,10 @@ import {
 } from './transcriptEvidenceProbeSupport';
 import { installAudioExportProbeDiagnostics } from './recordingExportProbeDiagnostics';
 import { probeSourceIdentifier } from './transcriptProbeSettings';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../../src/navigation/MeasuredNavigationSurface';
 
 /** Keeps only the actual audio share gesture in UI; interrupted-export and synthetic-cancel matrices run in native integration. */
 export function RecordingExportProbeHarness() {
@@ -92,8 +95,8 @@ export function RecordingExportProbeHarness() {
   }, []);
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.fill} edges={['top', 'bottom']}>
+    <MeasuredLocalLayout>
+      <MeasuredSurfaceContent style={styles.fill} edges={['top', 'bottom']}>
         {recording && status === 'ready' ? (
           // Only the library and export components participate in this regression. Keeping
           // the unrelated session controls out preserves a visible real row behind the sheet.
@@ -141,8 +144,8 @@ export function RecordingExportProbeHarness() {
             backup-excluded={String(recording?.excludedFromBackup)}
           </Text>
         </View>
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }
 

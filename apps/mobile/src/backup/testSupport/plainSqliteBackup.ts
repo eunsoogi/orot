@@ -1,8 +1,7 @@
-/** Host stand-in for the cipher parts of the backup copy. The host SQLite has
- * no `KEY` clause and no `sqlcipher_export`, so the clause is dropped and the
- * export becomes SQLite's own whole-file copy. Every other statement is the
- * production export and restore code. Encryption is not covered here. */
+/** Plain system-SQLite fixture for app copy sequencing. The native stock
+ * SQLCipher encrypted old/new-key contract is exercised independently. */
 import type { SqlDatabase } from '@orot/storage';
+import type { CopyEncryptedTo } from '../../storage/officialDatabaseFacade';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { exportDatabaseSnapshot } from '../iCloudBackupDatabaseExport';
 import { restoreICloudBackup } from '../iCloudBackupRestore';
@@ -12,29 +11,17 @@ const fs = require('node:fs') as {
   rmSync(path: string, options: { force: true }): void;
 };
 
-function withoutCipher(filename: string): SqlDatabase {
+export type PlainBackupDatabase = SqlDatabase & {
+  copyEncryptedTo: CopyEncryptedTo;
+};
+
+function withoutCipher(filename: string): PlainBackupDatabase {
   const connection = openSqliteTestDatabase(filename);
-  const attached = new Map<string, string>();
   return {
     ...connection.database,
-    async execute(sql, bindings) {
-      const attach = /^ATTACH DATABASE '([^']+)' AS (\w+) KEY '\w+'$/u.exec(
-        sql,
-      );
-      if (attach) {
-        attached.set(attach[2]!, attach[1]!);
-        return connection.database.execute(
-          `ATTACH DATABASE '${attach[1]}' AS ${attach[2]}`,
-        );
-      }
-      const copy = /^SELECT sqlcipher_export\('(\w+)'(?:, '(\w+)')?\)$/u.exec(
-        sql,
-      );
-      if (copy)
-        return connection.database.execute(
-          `VACUUM ${copy[2] ?? 'main'} INTO '${copy[1] === 'main' ? filename : attached.get(copy[1]!)}'`,
-        );
-      return connection.database.execute(sql, bindings);
+    async copyEncryptedTo(target) {
+      const path = `${target.directory}/${target.name}`.replace(/'/g, "''");
+      await connection.database.execute(`VACUUM INTO '${path}'`);
     },
     closeAsync: async () => connection.close(),
   };
@@ -44,11 +31,13 @@ const snapshotName = 'snapshot.sqlite';
 const restoredName = 'restored.sqlite';
 
 /** Take the database file through the backup export and the app's restore. Only the
- * download and the last file move are doubles. `wrap` sees the file being restored.
+ * download and the last file move are doubles. `wrap` sees each restore handle,
+ * including the snapshot copy and the final verification.
  * Returns the placed file, in the same directory, and what the restore reports. */
 export async function restoreFromBackup(
   filename: string,
-  wrap: (restored: SqlDatabase) => SqlDatabase = database => database,
+  wrap: (database: PlainBackupDatabase) => PlainBackupDatabase = database =>
+    database,
 ) {
   const directory = filename.slice(0, filename.lastIndexOf('/'));
   const source = withoutCipher(filename);
@@ -83,8 +72,10 @@ export async function restoreFromBackup(
         databaseFileState: async () => 'missing',
         databaseKey: async () => 'b'.repeat(64),
         driver: {
-          create: (folder, name) => wrap(withoutCipher(`${folder}/${name}`)),
-          openExisting: (folder, name) => withoutCipher(`${folder}/${name}`),
+          openRestored: (folder, name) =>
+            wrap(withoutCipher(`${folder}/${name}`)),
+          openExisting: (folder, name) =>
+            wrap(withoutCipher(`${folder}/${name}`)),
         },
         currentSchemaVersion: schemaVersion,
       },

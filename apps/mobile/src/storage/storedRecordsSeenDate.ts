@@ -4,7 +4,7 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from './deviceKeychain';
 
 /* The last local calendar date on which a read returned stored records.
  * iOS currently keeps Keychain items when the app container is lost, so the
@@ -55,8 +55,7 @@ export function observeStoredRecordsRead(): (returnedRecord: boolean) => void {
     handledDate = date;
     enqueue(async () => {
       if (!current() || (await storedDateKey()) === date || !current()) return;
-      // Omit `cloudSync`: the native module treats any value, even false, as
-      // a request to synchronize the item.
+      // This device-only receipt must never synchronize.
       await setGenericPassword(ACCOUNT, date, {
         service: SERVICE,
         accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,

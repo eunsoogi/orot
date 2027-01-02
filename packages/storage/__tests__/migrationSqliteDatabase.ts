@@ -8,7 +8,7 @@ type Statement = {
 type Handle = { exec(sql: string): void; prepare(sql: string): Statement; close(): void };
 const { DatabaseSync } = require('node:sqlite') as { DatabaseSync: new (path: string) => Handle };
 
-/** Models op-sqlite transaction completion for migration tests, using unencrypted Node SQLite. */
+/** Models the native owner transaction completion for migration tests, using unencrypted Node SQLite. */
 export function openMigrationSqlite(path: string) {
   const handle = new DatabaseSync(path);
   const prepare = reuseStatements(handle);

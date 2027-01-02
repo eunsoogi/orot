@@ -2,7 +2,7 @@ import {
   ACCESSIBLE,
   getGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from './deviceKeychain';
 import { createConsentAuthority } from '../agent/execution/consentAuthority';
 import { createConsentGeneration } from '../agent/execution/consentGeneration';
 

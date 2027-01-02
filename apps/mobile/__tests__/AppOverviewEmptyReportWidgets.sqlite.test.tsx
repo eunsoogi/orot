@@ -7,7 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { getGenericPassword } from 'react-native-keychain';
+import { getGenericPassword } from '../src/storage/deviceKeychain';
 import {
   createRecordRepository,
   runMigrations,
@@ -66,7 +66,7 @@ test.each(['ready', 'late'] as const)(
     const scene = installOverviewNativeSceneFixture();
     installProtection(true);
     const connection = openSqliteTestDatabase(':memory:');
-    // Stock op-sqlite serializes transactions per handle.
+    // The official native owner serializes transactions per handle.
     let tail = Promise.resolve();
     const database = guardedNativeDatabase({
       ...connection.database,
@@ -138,7 +138,10 @@ test.each(['ready', 'late'] as const)(
     try {
       await waitFor(
         () => expect(screen.queryByTestId('startup-surface')).toBeNull(),
-        { timeout: startupSplashCeilingMs + 5_000, interval: 50 },
+        {
+          timeout: startupSplashCeilingMs + 5_000,
+          interval: 50,
+        },
       );
       if (!selectionReady) {
         // The selection resolves only after the ceiling lifted the splash.
@@ -147,7 +150,10 @@ test.each(['ready', 'late'] as const)(
       }
       await waitFor(
         () => expect(last(events, 'possibility')).toBe('live error'),
-        { timeout: 10_000, interval: 50 },
+        {
+          timeout: 10_000,
+          interval: 50,
+        },
       );
       // An unavailable read may change the dedicated status, never replace
       // the dashboard launcher with inline creation.

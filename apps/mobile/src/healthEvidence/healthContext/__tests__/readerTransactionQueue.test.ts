@@ -17,7 +17,7 @@ const window = {
 };
 const tick = () => new Promise<void>(done => setTimeout(done, 0));
 
-// Mirrors production op-sqlite FIFO transactions; raw execute can share the active transaction.
+// Mirrors production the native owner FIFO transactions; raw execute can share the active transaction.
 function queuedConnection() {
   const sqlite = createHealthEvidenceTestDatabase();
   let active: SqlExecutor | undefined;

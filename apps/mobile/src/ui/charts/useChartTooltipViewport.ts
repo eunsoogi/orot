@@ -1,5 +1,5 @@
 import { useContext, useMemo } from 'react';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useOptionalMeasuredInsets } from '../../navigation/MeasuredNavigationSurface';
 import { useNavigationWindowObservation } from '../../navigation/NavigationGeometryProvider';
 import { useNavigationContentFrame } from '../../navigation/navigationContentFrame';
 import { NavigationRootLayoutContext } from '../../navigation/navigationRootLayout';
@@ -10,7 +10,7 @@ import { observedNavigationSide } from '../../navigation/navigationDuoGeometry';
 
 /** Read current clipping, borrowing only the non-clipping fields of an exact held side rail. */
 export function useChartTooltipViewport(width: number, height: number) {
-  const safe = useContext(SafeAreaInsetsContext);
+  const safe = useOptionalMeasuredInsets();
   const frame = useNavigationContentFrame();
   const layout = useContext(NavigationRootLayoutContext);
   const { geometry, readingWindowID, attachedWindowID, presentationDetached } =

@@ -1,4 +1,4 @@
-import { IOS_LIBRARY_PATH, open, type DB } from '@op-engineering/op-sqlite';
+import { databaseLibraryPath, open, type DB } from '../officialDatabaseClient';
 import { AppState } from 'react-native';
 import { overviewShortCommitLock } from '../testSupport/overviewShortCommitLock';
 import { projectOverviewMetricSnapshot } from '../../routes/overview/metricLoader';
@@ -8,7 +8,7 @@ import {
   preferenceUpdatedAt,
 } from '../testSupport/secureOverviewReaderFixture';
 
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock(
     'synthetic-library',
   ),
@@ -37,7 +37,7 @@ test('production adapter opens the same existing owner and publishes only after 
   expect(f.rawWriter.transaction).not.toHaveBeenCalled();
   expect(open).toHaveBeenCalledWith({
     name: 'synthetic.db',
-    location: IOS_LIBRARY_PATH,
+    location: databaseLibraryPath(),
     encryptionKey: 'synthetic-key',
     readOnly: true,
     failOnCreate: true,

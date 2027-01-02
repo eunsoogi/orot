@@ -38,13 +38,8 @@ not a proposal for an additional automatic updater:
   patches, not introduce new patches or silently discard existing fixes. Direct
   and transitive React Native, React, Metro, and codegen versions must remain a
   compatible cohort.
-- **CocoaPods:** the app's generated native lockfile is not a supported
-  Dependabot ecosystem. Reconcile changed React Native or bridge dependencies
-  with the existing pinned CocoaPods procedure and review the independent
-  trunk dependencies. Validate the resulting lockfile with the existing
-  deployment and iOS compile checks.
 - **SwiftPM:** update the actual host, app, and OAuth-harness lockfiles
-  consistently. The official Swift Transformers tokenizer uses a versioned
+  consistently. React Native’s official SwiftPM preparation runs against the pinned installed React Native version via pnpm; keep its generated project/configuration and canonical app SwiftPM lock in sync using the official tool, not a second dependency manager. The official Swift Transformers tokenizer uses a versioned
   SwiftPM release. ONNX Runtime
   uses the [versioned Swift package](onnxruntime.md) and its SwiftPM checksum;
   review runtime compatibility and the shipped native artifact before upgrading.

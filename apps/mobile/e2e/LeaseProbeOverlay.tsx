@@ -1,20 +1,20 @@
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { MeasuredSurfaceContent } from '../src/navigation/MeasuredNavigationSurface';
 
 /** Keep test controls outside layout flow so the native host retains its production window origin.
  * Only this top panel receives touches; the conversation and keyboard remain unobstructed below it.
  */
 export function LeaseProbeOverlay({ children }: { children: ReactNode }) {
   return (
-    <SafeAreaView
+    <MeasuredSurfaceContent
       testID="retention-probe-overlay"
       edges={['top']}
       pointerEvents="box-none"
       style={styles.overlay}
     >
       {children}
-    </SafeAreaView>
+    </MeasuredSurfaceContent>
   );
 }
 

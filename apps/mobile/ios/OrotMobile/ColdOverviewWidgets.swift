@@ -112,8 +112,11 @@ struct ColdOverviewDrawing: Equatable {
             loading = loading || spinner.isAnimating
             return
         }
-        if NSStringFromClass(type(of: view)).hasPrefix("RNSVG") {
-            collectChart(view)
+        if let drawing = view as? OrotColdOverviewDrawingSource {
+            collectChart(drawing, view: view)
+            // This source owns its hosted or drawn content; visiting internal
+            // rendering views would double-count marks and labels.
+            return
         } else if let text = ColdOverviewProperty.value("attributedText", of: view) as? NSAttributedString {
             // A blank line only reserves its height.
             if text.string.contains(where: { !$0.isWhitespace }) {
@@ -138,31 +141,31 @@ struct ColdOverviewDrawing: Equatable {
         }
     }
 
-    /// The chart library draws its marks itself and gives their views a frame only while it
-    /// draws. Their drawing properties are compared instead.
-    private mutating func collectChart(_ view: UIView) {
-        if let text = ColdOverviewProperty.value("content", of: view) as? String {
-            texts.append(text.hashValue)
-        }
-        marks.append(Self.hash(ColdOverviewProperty.chart.map { name in
-            Self.chartValue(ColdOverviewProperty.value(name, of: view), view)
-        }))
+    /// Read first-party mounted drawing inputs instead of inspecting vendor
+    /// view classes or ivars. Only process-local fingerprints are retained.
+    private mutating func collectChart(_ source: OrotColdOverviewDrawingSource, view: UIView) {
+        let drawing = source.coldOverviewDrawingSnapshot()
+        texts += (drawing["labels"] as? [String] ?? []).map(\.hashValue)
+        marks += (drawing["marks"] ?? []).map { Self.hash([Self.chartValue($0, view), Int(view.alpha * 100)]) }
     }
 
-    private static func chartValue(_ value: Any?, _ view: UIView) -> Int {
+    private static func chartValue(_ value: Any, _ view: UIView) -> Int {
         switch value {
-        case let number as NSNumber: return Int((number.doubleValue * 100).rounded())
-        case let list as [Any]: return hash(list.map { chartValue($0, view) })
-        case let object as NSObject:
-            // Lengths hold a number, brushes a color and paths their own text.
-            if let number = ColdOverviewProperty.value("value", of: object) as? NSNumber {
-                return Int((number.doubleValue * 100).rounded())
-            }
-            if let drawn = ColdOverviewProperty.stored("_color", of: object) as? UIColor {
-                return color(drawn, view)
-            }
-            return (ColdOverviewProperty.stored("s", of: object) as? String)?.hashValue ?? 1
-        default: return 0
+        case let number as NSNumber:
+            let n = number.doubleValue
+            return n.isFinite ? ((n * 100).rounded()).hashValue : 0
+        case let label as String:
+            return label.hashValue
+        case let drawn as UIColor:
+            return color(drawn, view)
+        case let list as [Any]:
+            return hash(list.map { chartValue($0, view) })
+        case let object as [String: Any]:
+            return hash(object.keys.sorted().flatMap { key in
+                [key.hashValue, object[key].map { chartValue($0, view) } ?? 0]
+            })
+        default:
+            return 0
         }
     }
 
@@ -206,22 +209,9 @@ struct ColdOverviewDrawing: Equatable {
     }
 }
 
-/// Reads a drawing property by name from views whose headers are C++ only. A name that a
-/// later library version drops is skipped; a test compares the names with that library.
+/// Reads React's existing attributed text property without relying on a native chart vendor.
 enum ColdOverviewProperty {
-    static let chart = [
-        "opacity", "fill", "fillOpacity", "stroke", "strokeOpacity", "strokeWidth", "strokeDasharray", "d",
-        "x", "y", "rectwidth", "rectheight", "rx", "ry", "cx", "cy", "r", "x1", "y1", "x2", "y2", "positionX", "positionY",
-    ]
-
     static func value(_ name: String, of object: NSObject) -> Any? {
         object.responds(to: Selector((name))) ? object.value(forKey: name) : nil
-    }
-
-    /// An object that a class keeps without a property.
-    static func stored(_ name: String, of object: NSObject) -> Any? {
-        guard let variable = class_getInstanceVariable(type(of: object), name),
-              let encoding = ivar_getTypeEncoding(variable), encoding.pointee == 64 else { return nil }
-        return object_getIvar(object, variable)
     }
 }

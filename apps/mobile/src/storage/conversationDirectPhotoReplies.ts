@@ -153,7 +153,7 @@ export function createDirectPhotoReplyWriter(
         if (archive)
           await assertConversationArtifactCurrent(tx, database, archive, true);
         // The pinned native COMMIT is synchronous. Checking currentness then
-        // leaving COMMIT to op-sqlite after its awaited callback would admit
+        // leaving COMMIT to the native owner after its awaited callback would admit
         // revocation during that gap. There is no await between this check and publication.
         assertCurrent();
         tx.commit();

@@ -7,7 +7,10 @@ import '../src/agent/polyfills';
 import { SettingsConsentBoundaryEntry } from './SettingsConsentBoundaryEntry';
 import { useEffect, useState } from 'react';
 import { AppRegistry, NativeModules, StyleSheet, Text } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import {
   openSettingsConsentNativeStore,
@@ -98,8 +101,8 @@ function SettingsConsentNativeEntry({
     };
   }, [canonical]);
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.root}>
+    <MeasuredLocalLayout>
+      <MeasuredSurfaceContent style={styles.root}>
         {queue ? <NativeCanonicalQueueFixtureControls fixture={queue} /> : null}
         {input ? (
           <SettingsConsentReadServicesContext.Provider value={reads}>
@@ -108,8 +111,8 @@ function SettingsConsentNativeEntry({
         ) : (
           <Text testID="settings-consent-native-setup">{status}</Text>
         )}
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }
 const styles = StyleSheet.create({ root: { flex: 1 } });

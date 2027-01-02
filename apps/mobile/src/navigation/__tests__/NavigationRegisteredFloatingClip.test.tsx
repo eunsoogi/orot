@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import {
   expectNoBand,
   shellTopFrames,
@@ -49,9 +49,7 @@ test('a registered page action floats over the scroll view its page owns', async
   }
   const controller = createNavigationController('own-scroll');
   await render(
-    <SafeAreaInsetsContext.Provider
-      value={{ top: 59, bottom: 34, left: 0, right: 0 }}
-    >
+    <MeasuredInsetsFixture value={{ top: 59, bottom: 34, left: 0, right: 0 }}>
       <NavigationRouteAdapter
         controller={controller}
         compactChrome
@@ -59,7 +57,7 @@ test('a registered page action floats over the scroll view its page owns', async
       >
         {() => <OwnScrollPage />}
       </NavigationRouteAdapter>
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   const page = await screen.findByTestId('own-scroll-page');
   expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();

@@ -1,6 +1,6 @@
 export function opSqliteMock(libraryPath: string) {
   return {
-    IOS_LIBRARY_PATH: libraryPath,
+    databaseLibraryPath: () => libraryPath,
     isSQLCipher: () => true,
     open: jest.fn(),
   };

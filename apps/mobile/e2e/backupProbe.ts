@@ -2,7 +2,7 @@ import {
   ACCESSIBLE,
   getGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../src/storage/deviceKeychain';
 import {
   isDatabaseKeyBackupEligible,
   migrateDatabaseKeyForBackup,

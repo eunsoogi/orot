@@ -28,11 +28,12 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => mockWindow,
 }));
-jest.mock('react-native-safe-area-context', () => ({
-  ...require('../../../test-support/safeAreaMock').safeAreaMock(),
-  useSafeAreaInsets: () => ({ top: mockTop, right: 0, bottom: 34, left: 0 }),
-  useSafeAreaFrame: () => ({ x: 0, y: 0, ...mockWindow }),
-}));
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
+  require('../../../test-support/safeAreaMock').layoutGeometryMock(
+    () => ({ x: 0, y: 0, ...mockWindow }),
+    () => ({ top: mockTop, right: 0, bottom: 34, left: 0 }),
+  ),
+);
 
 const none = jest.fn();
 const row = 'floating-modal-action-overlay';

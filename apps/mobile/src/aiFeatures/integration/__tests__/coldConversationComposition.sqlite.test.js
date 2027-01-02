@@ -1,10 +1,9 @@
 import '../../../../test-support/mocks/memoryDatabase';
 import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
-import { readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { runInNewContext } from 'node:vm';
-import { transformSync } from '@babel/core';
+import { transformLocalEntryPoint } from '../../../../test-support/loadLocalEntryPoint';
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { conversationComposerDisabled } from '../../../ragConversation/conversationComposerDisabled';
@@ -20,19 +19,8 @@ import { fingerprint } from '../evidenceUtils';
  * while preserving production factory code and using Jest's actual dependencies. */
 function loadProductionLocalData() {
   const load = (filename, overrides = {}) => {
-    const transformed = transformSync(readFileSync(filename, 'utf8'), {
-      filename,
-      babelrc: false,
-      configFile: false,
-      presets: ['module:@react-native/babel-preset'],
-      plugins: [
-        require.resolve('@babel/plugin-transform-dynamic-import', {
-          paths: [require.resolve('@babel/preset-env')],
-        }),
-      ],
-    });
     const loaded = { exports: {} };
-    runInNewContext(transformed.code, {
+    runInNewContext(transformLocalEntryPoint(filename), {
       module: loaded,
       exports: loaded.exports,
       require: name =>

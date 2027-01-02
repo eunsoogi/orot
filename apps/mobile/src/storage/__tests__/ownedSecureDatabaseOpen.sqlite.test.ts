@@ -1,5 +1,5 @@
 import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../officialDatabaseClient';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
 import { freshSecureDatabaseOpenFixture } from '../testSupport/secureDatabaseOpenFixture';
@@ -12,7 +12,7 @@ test.each([
 ] as const)(
   'a failed canonical open never overlaps its replacement: %s, %s',
   async (stage, mode) => {
-    const { storage, open } = freshSecureDatabaseOpenFixture(
+    const { storage, openNative } = freshSecureDatabaseOpenFixture(
       stage === 'post-open setup',
     );
     let release!: () => void;
@@ -34,7 +34,7 @@ test.each([
     }> = [];
     let live = 0;
     let peak = 0;
-    open.mockImplementation(() => {
+    openNative.mockImplementation(async () => {
       const sql = openSqliteTestDatabase(':memory:');
       let closed = false;
       live++;
@@ -68,7 +68,7 @@ test.each([
           throw error;
         }
       };
-      return {
+      const connection = {
         ...sql.database,
         execute: (...args: Parameters<typeof sql.database.execute>) => {
           if (failInitialSQL) {
@@ -82,12 +82,18 @@ test.each([
         closeAsync: close,
         closeOwnedPhysical: close,
       } as unknown as DB;
+      return {
+        connection,
+        isCurrent: () => !closed,
+        publish: () => !closed,
+        releaseAfterClose: () => closed,
+      };
     });
     try {
       const failing = storage.openLocalAgentMemoryDatabase();
       await waiting;
       const concurrent = storage.openLocalAgentMemoryDatabase();
-      expect(open).toHaveBeenCalledTimes(1);
+      expect(openNative).toHaveBeenCalledTimes(1);
       release();
       await expect(Promise.allSettled([failing, concurrent])).resolves.toEqual([
         {
@@ -107,7 +113,7 @@ test.each([
         await expect(storage.openLocalAgentMemoryDatabase()).rejects.toThrow(
           failureMessage,
         );
-        expect(open).toHaveBeenCalledTimes(1);
+        expect(openNative).toHaveBeenCalledTimes(1);
         expect(handles[0]?.close).toHaveBeenCalledTimes(
           stage === 'initial SQL' ? 2 : 1,
         );
@@ -120,7 +126,7 @@ test.each([
       expect(first).toBe(second);
       expect(storage.isCurrentLocalAgentMemoryDatabase(first)).toBe(true);
       expect(Object.keys(first).sort()).toEqual(['execute', 'transaction']);
-      expect(open).toHaveBeenCalledTimes(2);
+      expect(openNative).toHaveBeenCalledTimes(2);
       expect({
         peak,
         firstRetired: handles[0]?.close.mock.calls.length,

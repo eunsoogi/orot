@@ -4,7 +4,7 @@ import {
   bindOverviewReadContinuity,
   type OverviewProjectionPublication,
 } from './overviewReadContinuity';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from './officialDatabaseClient';
 import type { SqlExecutor } from '@orot/storage';
 import {
   readIndependentOverviewSnapshot,

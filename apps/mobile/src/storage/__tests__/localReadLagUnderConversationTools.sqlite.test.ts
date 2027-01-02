@@ -4,7 +4,7 @@ import {
   seedSyntheticMemory,
 } from '../testSupport/localScreenReads';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 declare const process: { env: Record<string, string | undefined> };
 declare const console: { log(...values: unknown[]): void };

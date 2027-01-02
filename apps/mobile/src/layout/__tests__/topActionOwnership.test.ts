@@ -1,3 +1,5 @@
+/** @jest-environment ./test-support/nativeTypeScriptEnvironment.js */
+
 import {
   glassAreas,
   nativeButtons,
@@ -12,6 +14,8 @@ import {
   scanTopActionFiles,
   type TopActionScan,
 } from '../testSupport/topActionScan';
+
+import { topActionDefects, type Files } from '../testSupport/topActionDefects';
 
 // Jest's host-only file access; the app's TS target has no Node types.
 declare const __dirname: string;
@@ -31,10 +35,6 @@ const { join } = require('node:path') as { join(...parts: string[]): string };
  * This reads syntax. It cannot see a button in the normal flow of a header that is
  * neither glass nor over the content; the frames of the screens are tested for that.
  */
-type Files = {
-  readonly source: Readonly<Record<string, string>>;
-  readonly swift: Readonly<Record<string, string>>;
-};
 
 const load = (root: string, wanted: (path: string) => boolean) =>
   Object.fromEntries(
@@ -136,100 +136,7 @@ test('only the shared rule draws buttons at the top', () => {
   expect(owners(shipped)).toEqual(expected);
 });
 
-const screen = 'newFeature/NewScreen.tsx';
-const pressable = `import { Pressable } from 'react-native';
-export const NewScreen = () => <Pressable onPress={close} style={styles.close} />;`;
-const inAllowed = (path: string, button: string) => ({
-  [path]: shipped.source[path]! + `\nexport const Extra = () => ${button};`,
-});
-const defects: Record<string, Partial<Files>> = {
-  'a plain pressable placed at the top': {
-    source: {
-      [screen]: `${pressable}
-const styles = StyleSheet.create({ close: { position: 'absolute', top: 60, right: 20 } });`,
-    },
-  },
-  'a pressable with its place in a style module': {
-    source: {
-      [screen]: pressable,
-      'newFeature/newScreenStyles.ts': `export const styles = StyleSheet.create({ close: { position: 'absolute', top: 60 } });`,
-      'newFeature/NewScreenParts.tsx': `import { styles } from './newScreenStyles';\n${pressable}`,
-    },
-  },
-  'a header of a native view': {
-    source: {
-      [screen]: `import { requireNativeComponent } from 'react-native';
-const Header = requireNativeComponent('NewHeaderView');
-export const NewScreen = () => <Header />;`,
-    },
-  },
-  'a shared button loaded with require': {
-    source: {
-      [screen]: `const { GlassIconButton } = require('../layout/GlassIconButton');
-export const NewScreen = () => <GlassIconButton symbolName="plus" />;`,
-    },
-  },
-  'a shared button that is imported': {
-    source: {
-      [screen]: `import { GlassIconButton } from '../layout/GlassIconButton';
-export const NewScreen = () => <GlassIconButton symbolName="plus" />;`,
-    },
-  },
-  'a glass button added in a file of the allowed list': {
-    source: inAllowed(
-      'recording/RecordingLibraryHeading.tsx',
-      '<GlassIconButton onPress={add} symbolName="plus" />',
-    ),
-  },
-  'a glass button added to the measured rail fallback': {
-    source: inAllowed(
-      'navigation/NavigationGlassFallbackSurface.tsx',
-      '<GlassIconButton onPress={add} symbolName="plus" />',
-    ),
-  },
-  'a plain button added in a file of the allowed list': {
-    source: inAllowed(
-      'voiceSettings/LiveVoiceCatalogSelect.tsx',
-      "<Pressable onPress={add} style={{ position: 'absolute', top: 60 }} />",
-    ),
-  },
-  'a top button added beside the passive route drag decoration': {
-    source: inAllowed(
-      'navigation/NavigationRouteScrollView.tsx',
-      "<Pressable onPress={add} style={{ position: 'absolute', top: 60 }} />",
-    ),
-  },
-  'a top button added beside the passive lifted widget background': {
-    source: inAllowed(
-      'routes/overview/OverviewMetricTiles.tsx',
-      "<Pressable onPress={add} style={{ position: 'absolute', top: 60 }} />",
-    ),
-  },
-  'a pinned header on a screen that is not the Schedule': {
-    source: {
-      [screen]: `export const NewScreen = () => <View style={styles.header}><Title /></View>;
-const styles = StyleSheet.create({ header: { position: 'absolute', top: 0, left: 0, right: 0 } });`,
-    },
-  },
-  'a glass band on a screen that is not the Schedule': {
-    source: {
-      [screen]: `import { NativeGlassBackdrop } from '../layout/NativeGlassBackdrop';
-export const NewScreen = () => <View><NativeGlassBackdrop rectangularMaterial /></View>;`,
-    },
-  },
-  'the pinned header of the Schedule on another screen': {
-    source: {
-      [screen]: `import { SchedulePinnedMaterial } from '../calendar/SchedulePinnedMaterial';
-export const NewScreen = () => <SchedulePinnedMaterial visible={month} onLayout={measure} />;`,
-    },
-  },
-  'a native screen with its own bar button': {
-    swift: {
-      'OrotMobile/NewViewer.swift':
-        'navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .close)',
-    },
-  },
-};
+const defects = topActionDefects(shipped);
 
 test.each(Object.keys(defects))('the check fails for %s', name => {
   const { source, swift } = defects[name]!;

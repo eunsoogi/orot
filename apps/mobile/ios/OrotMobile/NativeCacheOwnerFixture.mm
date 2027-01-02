@@ -4,7 +4,6 @@
 #import <Security/Security.h>
 #include "NativeCacheTestTrace.h"
 #include "NativeCacheFixtureState.h"
-#include "../../node_modules/@op-engineering/op-sqlite/cpp/OrotPeriodQueries.hpp"
 #include <array>
 #include <algorithm>
 
@@ -12,15 +11,15 @@ namespace orot_test {
 std::string query(jsi::Runtime &rt, const jsi::Value *args, size_t count) {
     require(count == 1 && args[0].isString(), "Exact static query required");
     auto sql = args[0].asString(rt).utf8(rt);
-    require(opsqlite::orotCacheEligible(sql) &&
+    require(sql.starts_with("SELECT id FROM (") && sql.ends_with(") LIMIT 1") &&
                 sql.find("health_observations") != std::string::npos,
-            "Only fixed measurement templates are allowed");
+            "Only fixed synthetic measurement templates are allowed");
     return sql;
 }
 jsi::Object
 makeNativeCacheOwnerFixture(jsi::Runtime &rt,
                             const std::shared_ptr<facebook::react::CallInvoker> &invoker) {
-    auto state = makeFixtureState(rt);
+    auto state = makeFixtureState(rt, invoker);
     jsi::Object fixture(rt);
     fixture.setNativeState(rt, state);
     auto install = [&](const char *name, unsigned arity, jsi::HostFunctionType fn) {
@@ -81,14 +80,14 @@ makeNativeCacheOwnerFixture(jsi::Runtime &rt,
                             (!state->trace.entered || state->trace.interrupted ||
                              state->trace.timedOut),
                         "Previous step is still armed or active");
-                Access::drain(*state->owner);
+                state->drain();
                 state->actionIssued = false;
                 auto executor = jsi::Function::createFromHostFunction(
                     runtime, jsi::PropNameID::forAscii(runtime, "arm"), 2,
                     [state, invoker, sql](jsi::Runtime &inner, const jsi::Value &,
                                           const jsi::Value *callbacks, size_t) {
                         auto resolve = std::make_shared<jsi::Value>(inner, callbacks[0]);
-                        auto alive = opsqlite::generation_alive;
+                        auto alive = state->fixtureAlive;
                         state->trace.arm(sql, [invoker, alive, resolve] {
                             if (!alive || !alive->load())
                                 return;
@@ -117,8 +116,7 @@ makeNativeCacheOwnerFixture(jsi::Runtime &rt,
                             !state->trace.timedOut && !state->disposed,
                         "A new active step is required");
                 state->actionIssued = true;
-                state->owner->invalidate();
-                state->disposed = true;
+                require(state->closeOwner(), "Actual physical owner close failed");
                 return jsi::Value::undefined();
             });
     install("verifyReopen", 0,
@@ -134,22 +132,15 @@ makeNativeCacheOwnerFixture(jsi::Runtime &rt,
                             (!state->trace.entered || state->trace.interrupted ||
                              state->trace.timedOut),
                         "Snapshot requires a settled step");
-                Access::drain(*state->owner);
-                auto *handle = Access::database(*state->owner);
-                int cached = 0, maxRuns = 0;
+                state->drain();
+                auto *handle = state->fixtureDb;
+                int statements = 0;
                 if (handle)
                     for (auto *stmt = sqlite3_next_stmt(handle, nullptr); stmt;
-                         stmt = sqlite3_next_stmt(handle, stmt)) {
-                        const auto *sql = sqlite3_sql(stmt);
-                        if (sql && opsqlite::orotCacheEligible(sql)) {
-                            ++cached;
-                            maxRuns = std::max(maxRuns,
-                                               sqlite3_stmt_status(stmt, SQLITE_STMTSTATUS_RUN, 0));
-                        }
-                    }
+                         stmt = sqlite3_next_stmt(handle, stmt))
+                        ++statements;
                 jsi::Object result(runtime);
-                result.setProperty(runtime, "cachedStatements", cached);
-                result.setProperty(runtime, "maximumRuns", maxRuns);
+                result.setProperty(runtime, "remainingStatements", statements);
                 result.setProperty(runtime, "ownerClosed", handle == nullptr);
                 result.setProperty(runtime, "stepEntered", state->trace.entered.load());
                 result.setProperty(runtime, "interruptObserved", state->trace.interrupted.load());

@@ -10,7 +10,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMeasuredSurfaceInsets } from '../navigation/MeasuredNavigationSurface';
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
@@ -103,7 +103,7 @@ function PublicToolSourceSheetBody({
   readonly close: () => void;
   readonly open: (choice: PublicToolSourceChoice) => void;
 }) {
-  const insets = useSafeAreaInsets();
+  const insets = useMeasuredSurfaceInsets();
   const {
     rail,
     showCompactClose,

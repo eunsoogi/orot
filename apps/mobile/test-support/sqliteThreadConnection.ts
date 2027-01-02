@@ -3,7 +3,7 @@ import type { SqlResult, SqlValue } from '@orot/storage';
 declare const __dirname: string;
 
 /**
- * One SQLite connection on its own worker thread, like op-sqlite's one native
+ * One SQLite connection on its own worker thread, like the native owner's one native
  * thread per connection, so a writer and a reader in a measurement do not
  * share the Jest JS thread's CPU time. `executeSync` blocks the calling thread
  * until the worker answers (the pinned driver's synchronous BEGIN/COMMIT);

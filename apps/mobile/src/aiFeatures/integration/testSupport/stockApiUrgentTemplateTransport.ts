@@ -1,4 +1,4 @@
-import * as keychain from 'react-native-keychain';
+import * as keychain from '../../../storage/deviceKeychain';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { catalogEntry } from './remoteConversationHttp';
 import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentialStore';
@@ -99,7 +99,7 @@ export function stockApiUrgentTemplateTransport(
   const prior = write.getMockImplementation();
   write.mockImplementation(async (account, password, options) =>
     account === 'api-key-model-catalog' && options?.service === service
-      ? { service, storage: 'synthetic' as never }
+      ? { service, storage: 'keychain' as const }
       : ((await prior?.(account, password, options)) ?? false),
   );
   const catalog = syntheticApiHttp({

@@ -11,7 +11,7 @@ import { publicMedicalQueryConsent } from '../../../agent/execution/publicMedica
 import type { RagConversationServiceDependencies } from '../ragConversationServiceDependencies';
 
 jest.mock(
-  'react-native-keychain',
+  '../../../storage/deviceKeychain',
   () =>
     require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );

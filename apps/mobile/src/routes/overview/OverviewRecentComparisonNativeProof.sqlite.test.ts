@@ -1,4 +1,4 @@
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { open, type DB } from '../../storage/officialDatabaseClient';
 import { AppState } from 'react-native';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -12,7 +12,7 @@ import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeS
 import { saveOverviewMetricSelection } from './metricSelection';
 import { overviewComparisonSource } from './overviewComparisonSource';
 
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../../storage/officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
 );
 
@@ -112,23 +112,31 @@ test('the actual native-owner reader opens only the original admitted source and
     missedLock = true;
     await expect(
       read.readComparisonSource(source!, request.signal, () => true),
-    ).resolves.toEqual({ status: 'unavailable' });
+    ).resolves.toEqual({
+      status: 'unavailable',
+    });
     expect(open).toHaveBeenCalledTimes(3);
     missedLock = false;
     epoch = null;
     await expect(
       read.readComparisonSource(source!, request.signal, () => true),
-    ).resolves.toEqual({ status: 'unavailable' });
+    ).resolves.toEqual({
+      status: 'unavailable',
+    });
     expect(open).toHaveBeenCalledTimes(3);
     epoch = generation(3);
     retired = true;
     await expect(
       read.readComparisonSource(source!, request.signal, () => true),
-    ).resolves.toEqual({ status: 'unavailable' });
+    ).resolves.toEqual({
+      status: 'unavailable',
+    });
     expect(open).toHaveBeenCalledTimes(4);
     await expect(
       read.readComparisonSource(source!, request.signal, () => true),
-    ).resolves.toEqual({ status: 'unavailable' });
+    ).resolves.toEqual({
+      status: 'unavailable',
+    });
     expect(open).toHaveBeenCalledTimes(4);
   } finally {
     native.restore();

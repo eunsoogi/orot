@@ -5,7 +5,7 @@ import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
 let mockFocused = true;
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(
     () => mockFocused,
   ),

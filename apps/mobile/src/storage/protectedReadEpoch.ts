@@ -1,3 +1,4 @@
+import type { CopyEncryptedTo } from './officialDatabaseFacade';
 import { createGuardedSqlQuery } from './guardedSqlQuery';
 import { observeScopedMutationControl } from './scopedMutationControl';
 import type { NativeSettledTransaction } from './nativeTransactionSettlement';
@@ -25,7 +26,7 @@ import {
 import {
   beginDatabaseTrace,
   traceDisplayAdmission,
-  type DatabaseTraceSpan,
+  settleTrace,
 } from './databaseContentionTrace';
 import { protectedSqlRead as isReadStatement } from './guardedMutationBoundary';
 export { protectedSqlRead } from './guardedMutationBoundary';
@@ -48,19 +49,6 @@ export {
   protectedDatabaseOwnerIdentity,
   settledRecordMutation,
 } from './protectedReadLease';
-function settleTrace<T>(span: DatabaseTraceSpan, work: Promise<T>) {
-  return work.then(
-    value => {
-      span('settled');
-      return value;
-    },
-    error => {
-      span('failed');
-      throw error;
-    },
-  );
-}
-
 /** Only secure production open or real SQLite test setup authorizes this gateway.
  * Any possible mutation/control that enters during a witness invalidates before dispatch. */
 export function guardedNativeDatabase<T extends SqlDatabase>(
@@ -104,7 +92,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
       if (!searchIndexOnly) epoch.recordMutation++;
     };
     // Direct execute shares the native connection with tx.execute. Either can
-    // make an admitted callback dirty, and op-sqlite commits after it returns.
+    // make an admitted callback dirty, and the native owner commits after it returns.
     if (metadataOnly) epoch.pendingWorkoutMetadata++;
     else {
       // Each live display admission is retired by this mutation tick.
@@ -227,8 +215,19 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
   // Reuse the original statement guard within an already admitted section.
   const executeScoped: SqlDatabase['execute'] = (sql, binds) =>
     query(sql, () => native.execute(sql, binds));
+  const copy = Reflect.get(native, 'copyEncryptedTo') as
+    CopyEncryptedTo | undefined;
   registerExclusiveDatabaseSection(proxy, work =>
-    admission.exclusive(() => runDatabaseSection(work, executeScoped)),
+    admission.exclusive(() =>
+      runDatabaseSection(
+        work,
+        executeScoped,
+        false,
+        typeof copy === 'function'
+          ? target => copy.call(native, target)
+          : undefined,
+      ),
+    ),
   );
   registerSharedDatabaseReadSection(proxy, work =>
     admission.shared(() => runDatabaseSection(work, executeScoped, true)),

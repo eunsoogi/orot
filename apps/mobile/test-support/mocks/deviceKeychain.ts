@@ -1,5 +1,5 @@
-// This fixture has the device-only policy and no storage type constant.
-jest.mock('react-native-keychain', () =>
+// Synthetic local device-only credential operations.
+jest.mock('../../src/storage/deviceKeychain', () =>
   require('../keychainMock').writableKeychainMock(),
 );
 export {};

@@ -8,7 +8,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import { ConversationScreen } from '../src/ragConversation/ConversationScreen';
 import { ConversationSessionsProvider } from '../src/ragConversation/ConversationSessionsContext';
@@ -163,10 +166,10 @@ function Probe() {
   const [status, setStatus] = useState('unread');
   publish = setStatus;
   return (
-    <SafeAreaProvider>
+    <MeasuredLocalLayout>
       <ConversationSessionsProvider options={options}>
         <View style={styles.root}>
-          <SafeAreaView edges={['top']}>
+          <MeasuredSurfaceContent edges={['top']}>
             <View style={styles.controls}>
               <View style={styles.control}>
                 <Button
@@ -195,7 +198,7 @@ function Probe() {
               </View>
             </View>
             <Text testID="retention-probe-status">{status}</Text>
-          </SafeAreaView>
+          </MeasuredSurfaceContent>
           {otherTab ? (
             <Text testID="retention-probe-other-tab">Other test tab</Text>
           ) : (
@@ -228,7 +231,7 @@ function Probe() {
           )}
         </View>
       </ConversationSessionsProvider>
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 

@@ -1,7 +1,7 @@
-// Synthetic CryptoKit bridge. The database uses the installed OP-SQLite JS scheduler.
+// Synthetic CryptoKit bridge. The database uses the installed the official native SQLite owner JS scheduler.
 import '../testSupport/dailyReportCalendarTestFixture';
 import type { SqlDatabase } from '@orot/storage';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../../../storage/officialDatabaseClient';
 import { openOpSqliteWorker } from '../../../../test-support/opSqliteWorkerFixture';
 import { guardCanonicalConnection } from '../../../storage/canonicalLocalStartup';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
@@ -15,8 +15,8 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 
 // The injected ordinary handle below has the production receipt API and uses
-// the installed OP-SQLite JS transaction implementation on a host SQLite worker.
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+// the installed the official native SQLite owner JS transaction implementation on a host SQLite worker.
+jest.mock('../../../storage/officialDatabaseClient', () => ({}));
 
 test.each([
   ['exclusive', 'insert', 'first insert'],

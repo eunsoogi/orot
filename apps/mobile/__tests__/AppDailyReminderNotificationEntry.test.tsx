@@ -10,9 +10,8 @@ import {
   type Entry,
 } from '../test-support/dailyReminderAppEntryHost';
 
-jest.mock('react-native-keychain', () => ({
+jest.mock('../src/storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'when-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(),
   resetGenericPassword: jest.fn(async () => true),

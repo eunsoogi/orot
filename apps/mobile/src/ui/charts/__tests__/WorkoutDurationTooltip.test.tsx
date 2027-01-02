@@ -1,15 +1,14 @@
+import {
+  emitNativePlotSelection,
+  nativeHealthPlot,
+  nativePlotModel,
+} from '../testSupport/nativeHealthPlotFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ChartPlot } from '../ChartPlot';
 import { ChartTooltipHost } from '../ChartTooltipHost';
 import { installChartBarTooltipTestMeasurements } from '../testSupport/chartBarTooltipFixture';
 import type { ChartData } from '../types';
-jest.mock('react-native-chart-kit/v2', () => {
-  const { View } = require('react-native');
-  return {
-    ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-    BarChart: (props: object) => <View {...props} testID="duration-bars" />,
-  };
-});
+
 installChartBarTooltipTestMeasurements();
 const source = 'synthetic';
 const data: ChartData = {
@@ -46,18 +45,20 @@ test('duration bars retain gaps but only measured marks are available to touch o
       />
     </ChartTooltipHost>,
   );
-  const bars = screen.getByTestId('duration-bars', {
-    includeHiddenElements: true,
-  });
+  const bars = nativeHealthPlot('bar');
   const accessible = () => screen.getByTestId('chart-plot');
   expect(accessible().props.accessibilityRole).toBe('adjustable');
   expect(accessible().props.accessibilityLabel).not.toContain('2026-01-02');
-  expect(bars.props.data).toContainEqual({ x: '2026-01-02', workout: null });
+  expect(nativePlotModel(bars).rows).toContainEqual({
+    x: 1,
+    sourceX: '2026-01-02',
+    measured: [],
+  });
   const pick = (x: string) =>
     act(() =>
-      bars.props.interaction.onSelect({
+      emitNativePlotSelection(bars, {
         x,
-        seriesKey: 'workout',
+        seriesId: 'workout',
         position: { x: 80, y: 80 },
       }),
     );
@@ -77,7 +78,11 @@ test('duration bars retain gaps but only measured marks are available to touch o
   expect(accessible().props.accessibilityLabel).toContain('2026-01-03');
   expect(accessible().props.accessibilityLabel).toContain('0분');
   await pick('2026-01-04');
-  expect(bars.props.data).toContainEqual({ x: '2026-01-04', workout: 0.24 });
+  expect(nativePlotModel(bars).rows).toContainEqual({
+    x: 3,
+    sourceX: '2026-01-04',
+    measured: [{ seriesId: 'workout', y: 0.24 }],
+  });
   expect(
     screen.getByTestId('chart-plot-tooltip', { includeHiddenElements: true }),
   ).toHaveTextContent(/0\.24분/);

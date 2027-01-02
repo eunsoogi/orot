@@ -10,7 +10,7 @@ import {
   type ColorValue,
   type ViewProps,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { HealthDecoration } from '../../layout/HealthDecoration';
 import { t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
@@ -143,24 +143,18 @@ export function OverviewFloatingProfileReply({
         testID="overview-assistant-reply-tail"
       >
         {Glass ? null : (
-          <Svg width={replyTailWidth} height={replyTailHeight + 1}>
-            {/* The extra painted point joins the body rim without changing measured clearance. */}
-            <Path
-              d="M 1,9 L 8,1 L 15,9 Z"
-              fill={
-                floatingMaterial ? appColors.surface : appColors.primarySoft
-              }
-            />
-            <Path
-              d="M 1,9 L 8,1 L 15,9"
-              fill="none"
-              stroke={
-                floatingMaterial ? appColors.border : appColors.primaryText
-              }
-              strokeWidth={1}
-              strokeLinejoin="round"
-            />
-          </Svg>
+          <HealthDecoration
+            style={{ width: replyTailWidth, height: replyTailHeight + 1 }}
+            decoration={{
+              kind: 'replyTail',
+              color: floatingMaterial
+                ? appColors.surface
+                : appColors.primarySoft,
+              track: floatingMaterial
+                ? appColors.border
+                : appColors.primaryText,
+            }}
+          />
         )}
       </View>
       {bodyViewport === undefined ? (

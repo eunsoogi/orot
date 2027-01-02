@@ -13,23 +13,22 @@ runs:
   using: composite
   steps:
     - uses: ./.github/actions/ios-native-toolchain
-    - name: Capture production source fingerprints before Pods
+    - name: Capture production source fingerprints before SwiftPM setup
       id: production_fingerprints
       shell: bash
       run: node scripts/ci/ios-cache-fingerprint-cli.mjs --derived-data-only
     - name: Verify actual production toolchain before cache and builds
       id: production_toolchain
       shell: bash
-      run: scripts/ci/run-command.sh production-toolchain artifacts/ios-focus/production-toolchain.log -- bash scripts/ci/verify-toolchain.sh --cocoapods
-    - name: Restore production-only DerivedData and CocoaPods intermediates
+      run: scripts/ci/run-command.sh production-toolchain artifacts/ios-focus/production-toolchain.log -- bash scripts/ci/verify-toolchain.sh
+    - name: Restore production-only DerivedData
       id: production_cache_restore
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: |
           apps/mobile/ios/build-production
-          apps/mobile/ios/Pods
-        key: orot-ios-production-v1-${{ runner.os }}-${{ runner.arch }}-macos-${{ steps.production_toolchain.outputs.macos_version }}-xcode-${{ steps.production_toolchain.outputs.xcodebuild_fingerprint }}-platform-${{ steps.production_fingerprints.outputs.platform_dependencies }}-source-${{ steps.production_fingerprints.outputs.build_inputs }}
-        restore-keys: orot-ios-production-v1-${{ runner.os }}-${{ runner.arch }}-macos-${{ steps.production_toolchain.outputs.macos_version }}-xcode-${{ steps.production_toolchain.outputs.xcodebuild_fingerprint }}-platform-${{ steps.production_fingerprints.outputs.platform_dependencies }}-
+        key: orot-ios-production-v2-${{ runner.os }}-${{ runner.arch }}-macos-${{ steps.production_toolchain.outputs.macos_version }}-xcode-${{ steps.production_toolchain.outputs.xcodebuild_fingerprint }}-platform-${{ steps.production_fingerprints.outputs.platform_dependencies }}-source-${{ steps.production_fingerprints.outputs.build_inputs }}
+        restore-keys: orot-ios-production-v2-${{ runner.os }}-${{ runner.arch }}-macos-${{ steps.production_toolchain.outputs.macos_version }}-xcode-${{ steps.production_toolchain.outputs.xcodebuild_fingerprint }}-platform-${{ steps.production_fingerprints.outputs.platform_dependencies }}-
     - name: Prepare the isolated production DerivedData boundary
       id: production_cache
       shell: bash
@@ -40,8 +39,6 @@ runs:
         EXPECTED_XCODE_VERSION: '27.2'
         EXPECTED_IOS_SIMULATOR_SDK: '27.2'
         EXPECTED_PNPM_VERSION: '12.3.4'
-        EXPECTED_RUBY_VERSION: '4.0.7'
-        EXPECTED_COCOAPODS_VERSION: '1.17.0'
         XCODEBUILD_FINGERPRINT: ${{ steps.production_toolchain.outputs.xcodebuild_fingerprint }}
       run: node scripts/ci/ios-derived-data-cache.mjs prepare production
     - uses: ./.github/actions/ios-platform-dependencies
@@ -59,8 +56,6 @@ runs:
         EXPECTED_XCODE_VERSION: '27.2'
         EXPECTED_IOS_SIMULATOR_SDK: '27.2'
         EXPECTED_PNPM_VERSION: '12.3.4'
-        EXPECTED_RUBY_VERSION: '4.0.7'
-        EXPECTED_COCOAPODS_VERSION: '1.17.0'
         XCODEBUILD_FINGERPRINT: ${{ steps.production_toolchain.outputs.xcodebuild_fingerprint }}
       run: node scripts/ci/ios-derived-data-cache.mjs write production
     - name: Verify production uses the Apple SDK without the model mock
@@ -73,13 +68,12 @@ runs:
       run: node scripts/ci/ios-production-receipt.mjs write artifacts/ios-focus/production-receipt.json artifacts/production-defaults/defaults-receipt.json
     - name: Save verified production outputs
       id: production_cache_save
-      # This cache contains only the production app and Pods. OAuth's separate products and tests remain final-gate obligations.
+      # This cache contains only the production app. OAuth's separate products and tests remain final-gate obligations.
       if: success() && steps.production_cache_restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: |
           apps/mobile/ios/build-production
-          apps/mobile/ios/Pods
         key: ${{ steps.production_cache_restore.outputs.cache-primary-key }}
     - name: Retain latest verified production cache
       # Bounded apply runs only on non-fork, non-PR refs/heads/main after a verified receipt and save.

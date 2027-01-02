@@ -6,7 +6,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { AppState } from 'react-native';
 import { installOverviewNativeSceneFixture } from '../overview/testSupport/overviewNativeSceneFixture';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../storage/deviceKeychain';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';

@@ -3,7 +3,7 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import {
   chatGPTCredentialMutation,
   readChatGPTConsentCredential,

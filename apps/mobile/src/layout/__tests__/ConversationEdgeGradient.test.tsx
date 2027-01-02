@@ -4,21 +4,7 @@ import * as Native from 'react-native';
 import { ConversationEdgeGradient } from '../ConversationEdgeGradient';
 import { appColorPalettes } from '../appColors';
 
-// Inspect the SVG contract, not native raster output, through passive host fixtures.
-jest.mock('react-native-svg', () => {
-  const React = require('react');
-  const host = (name: string) => (props: object) =>
-    React.createElement(name, { ...props, testID: name });
-  return {
-    __esModule: true,
-    default: host('Svg'),
-    Defs: host('Defs'),
-    LinearGradient: host('Gradient'),
-    Stop: host('Stop'),
-    Rect: host('Rect'),
-  };
-});
-
+// Inspect native decoration props; actual native drawing and resize are verified separately.
 afterEach(() => jest.restoreAllMocks());
 
 test.each(['light', 'dark'] as const)(
@@ -32,35 +18,26 @@ test.each(['light', 'dark'] as const)(
       <ConversationEdgeGradient edge="top" testID="edge" />,
     );
     const gradient = () =>
-      view.getByTestId('Gradient', { includeHiddenElements: true });
-    expect(gradient().props).toMatchObject({ y1: '0', y2: '1' });
-    const stops = () =>
-      view
-        .getAllByTestId('Stop', { includeHiddenElements: true })
-        .map(stop => ({
-          offset: stop.props.offset,
-          opacity: stop.props.stopOpacity,
-          color: stop.props.stopColor,
-        }));
-    const expected = [
-      {
-        offset: '0',
-        opacity: 0.98,
-        color: appColorPalettes[scheme].background,
+      view.getByTestId('edge-fade', { includeHiddenElements: true });
+    expect(gradient().props).toMatchObject({
+      decoration: {
+        kind: 'conversationFade',
+        edge: 'top',
+        stops: [0.98, 0.78, 0.6],
       },
-      {
-        offset: '0.6',
-        opacity: 0.78,
-        color: appColorPalettes[scheme].background,
-      },
-      { offset: '1', opacity: 0, color: appColorPalettes[scheme].background },
-    ];
-    expect(stops()).toEqual(expected);
+      inkColor: appColorPalettes[scheme].background,
+    });
     await view.rerender(
       <ConversationEdgeGradient edge="bottom" testID="edge" fadeOverlap={16} />,
     );
-    expect(stops()).toEqual(expected);
-    expect(gradient().props).toMatchObject({ y1: '1', y2: '0' });
+    expect(gradient().props).toMatchObject({
+      decoration: {
+        kind: 'conversationFade',
+        edge: 'bottom',
+        stops: [0.98, 0.78, 0.6],
+      },
+      inkColor: appColorPalettes[scheme].background,
+    });
     const backdrop = view.getByTestId('edge', { includeHiddenElements: true });
     expect(backdrop.props.pointerEvents).toBe('none');
     expect(backdrop.props.accessibilityElementsHidden).toBe(true);
@@ -116,7 +93,9 @@ test.each(['top', 'bottom'] as const)(
       <ConversationEdgeGradient edge={edge} testID="edge" fadeOverlap={16} />,
     );
     const root = view.getByTestId('edge', { includeHiddenElements: true });
-    const drawing = view.getByTestId('Rect', { includeHiddenElements: true });
+    const drawing = view.getByTestId('edge-fade', {
+      includeHiddenElements: true,
+    });
     for (const [width, height] of [
       [320, 120],
       [760, 120],
@@ -128,19 +107,27 @@ test.each(['top', 'bottom'] as const)(
       await fireEvent(root, 'layout', {
         nativeEvent: { layout: { x: 0, y: 0, width, height } },
       });
-      const current = view.getByTestId('Rect', { includeHiddenElements: true });
+      const current = view.getByTestId('edge-fade', {
+        includeHiddenElements: true,
+      });
       expect(current).toBe(drawing);
-      expect(current.props).toMatchObject({ width, height });
+      expect(StyleSheet.flatten(current.props.style)).toMatchObject({
+        width,
+        height,
+      });
       expect(root.props.pointerEvents).toBe('none');
     }
     await fireEvent(root, 'layout', {
       nativeEvent: { layout: { width: NaN, height: 96 } },
     });
-    expect(drawing.props).toMatchObject({ width: 320, height: 120 });
+    expect(StyleSheet.flatten(drawing.props.style)).toMatchObject({
+      width: 320,
+      height: 120,
+    });
   },
 );
 
-test('retains the latest panel size while reduced transparency hides the SVG', async () => {
+test('retains the latest panel size while reduced transparency hides the decoration', async () => {
   let change!: (value: boolean) => void;
   jest
     .spyOn(AccessibilityInfo, 'isReduceTransparencyEnabled')
@@ -158,10 +145,15 @@ test('retains the latest panel size while reduced transparency hides the SVG', a
   await fireEvent(root, 'layout', {
     nativeEvent: { layout: { width: 760, height: 128 } },
   });
-  expect(view.queryByTestId('Svg', { includeHiddenElements: true })).toBeNull();
+  expect(
+    view.queryByTestId('edge-fade', { includeHiddenElements: true }),
+  ).toBeNull();
   await act(async () => change(false));
   expect(
-    view.getByTestId('Rect', { includeHiddenElements: true }).props,
+    StyleSheet.flatten(
+      view.getByTestId('edge-fade', { includeHiddenElements: true }).props
+        .style,
+    ),
   ).toMatchObject({ width: 760, height: 128 });
   await act(async () => change(true));
   await fireEvent(root, 'layout', {
@@ -169,6 +161,9 @@ test('retains the latest panel size while reduced transparency hides the SVG', a
   });
   await act(async () => change(false));
   expect(
-    view.getByTestId('Rect', { includeHiddenElements: true }).props,
+    StyleSheet.flatten(
+      view.getByTestId('edge-fade', { includeHiddenElements: true }).props
+        .style,
+    ),
   ).toMatchObject({ width: 320, height: 96 });
 });

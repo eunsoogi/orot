@@ -6,7 +6,7 @@ import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0),
 );
 

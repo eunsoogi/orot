@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { View, type HostInstance } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import {
   expectNoBand,
   shellTopFrames,
@@ -61,7 +61,7 @@ async function mount(category: Category, nextPage = false) {
     nextCursor: null,
   });
   await render(
-    <SafeAreaInsetsContext.Provider value={safe}>
+    <MeasuredInsetsFixture value={safe}>
       <NavigationRouteAdapter
         controller={controller}
         compactChrome
@@ -82,7 +82,7 @@ async function mount(category: Category, nextPage = false) {
           )
         }
       </NavigationRouteAdapter>
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   return {
     controller,

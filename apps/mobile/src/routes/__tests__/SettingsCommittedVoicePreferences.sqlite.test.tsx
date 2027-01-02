@@ -15,7 +15,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
-import { setGenericPassword } from 'react-native-keychain';
+import { setGenericPassword } from '../../storage/deviceKeychain';
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';

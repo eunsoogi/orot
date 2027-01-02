@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  MeasuredFixtureProvider,
+  defaultMeasuredFixtureMetrics,
+} from '../../../test-support/measuredLayoutFixture';
 import {
   NavigationActionBar,
   type NavigationSurface,
@@ -99,8 +102,10 @@ export async function mountRailActions(
     },
   ];
   const renderWindow = (height: number) => (
-    <SafeAreaProvider>
-      <NavigationGeometryProvider>
+    <MeasuredFixtureProvider>
+      <NavigationGeometryProvider
+        initialLocalMetrics={defaultMeasuredFixtureMetrics}
+      >
         <DockedKeyboardContext.Provider value={{ visible: height > 0, height }}>
           <NavigationViewport
             childHandlesSafeArea
@@ -147,7 +152,7 @@ export async function mountRailActions(
           </NavigationViewport>
         </DockedKeyboardContext.Provider>
       </NavigationGeometryProvider>
-    </SafeAreaProvider>
+    </MeasuredFixtureProvider>
   );
   const rendered = await render(renderWindow(0));
   return {

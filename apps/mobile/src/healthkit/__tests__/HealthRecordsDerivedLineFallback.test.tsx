@@ -1,3 +1,9 @@
+import {
+  nativeHealthPlot,
+  nativeHealthPlots,
+  nativePlotModel,
+} from '../../ui/charts/testSupport/nativeHealthPlotFixture';
+import { mountedRangeMarks } from '../../ui/charts/testSupport/rangeDrawing';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { HealthRecordsLineChart } from '../HealthRecordsLineChart';
 import { healthKitSample } from '../commonObservations/testSupport';
@@ -6,7 +12,6 @@ import {
   toCommonObservationRecord,
 } from '../commonObservations/mapper';
 
-const mounted = { includeHiddenElements: true };
 const at = (day: number, hour: number) =>
   new Date(2035, 0, day, hour).toISOString();
 
@@ -57,20 +62,29 @@ test.each([
           preview={preview}
         />,
       );
-      const paths = screen.getByTestId('chart-layer.data', mounted).children;
+      const model = nativePlotModel(nativeHealthPlot('line'));
       expect(
-        paths.some(
-          path =>
-            typeof path !== 'string' &&
-            JSON.stringify(path.props.strokeDasharray) === '[4,4]',
+        model.lines.some(
+          line => line.bridge && JSON.stringify(line.dash) === '[4,4]',
         ),
       ).toBe(true);
-      expect(screen.getAllByTestId(/^line-dot\./u, mounted)).toHaveLength(2);
-      expect(screen.queryByTestId('chart-range-span', mounted)).toBeNull();
+      expect(
+        model.lines.filter(line => !line.bridge).flatMap(line => line.points),
+      ).toHaveLength(2);
+      expect(
+        model.rows.filter(row => row.measured.length).map(row => row.sourceX),
+      ).toEqual(['2035-01-12', '2035-01-14']);
+      expect(mountedRangeMarks('span')).toHaveLength(0);
     }
     await view.rerender(
       <HealthRecordsLineChart category={category} observations={[]} preview />,
     );
-    expect(screen.queryAllByTestId(/^line-dot\./u, mounted)).toHaveLength(0);
+    expect(
+      nativeHealthPlots('line').flatMap(plot =>
+        nativePlotModel(plot)
+          .lines.filter(line => !line.bridge)
+          .flatMap(line => line.points),
+      ),
+    ).toHaveLength(0);
   },
 );

@@ -1,6 +1,6 @@
 import { apiKeyCatalogOptionCurrent } from '../apiKey/apiKeySelectionOptions';
 import { type ComponentProps, useEffect, useRef, useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';

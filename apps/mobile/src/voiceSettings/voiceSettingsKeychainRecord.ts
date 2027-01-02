@@ -2,7 +2,7 @@ import {
   ACCESSIBLE,
   getGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../storage/deviceKeychain';
 import { localVoiceModel, validVoiceModel } from './voiceModels';
 import type { StoredVoiceSettings } from './voiceSettingsTypes';
 

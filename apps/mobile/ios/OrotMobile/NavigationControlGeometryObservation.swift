@@ -1,4 +1,5 @@
 #if OROT_TESTS
+    import React
     import UIKit
 
     /// Opt-in scalar-only samples correlate known dock controls to their owning window and coordinate spaces.
@@ -133,6 +134,52 @@
             let pageCount = pageIdentifiers.reduce(0) { $0 + (counts[$1] ?? 0) }
             guard windowCount == 1, !truncated, allValid, counts["navigation-back"] == 1, pageCount > 0 else { return "unavailable" }
             return "available"
+        }
+    }
+
+    /// Independent public UIKit observation of the exact wrapper formerly mounted
+    /// by SafeAreaListener. No production sensor, React state, or estimated inset.
+    enum RootSafeAreaTestObservation {
+        @MainActor
+        static func snapshot() -> [String: Any]? {
+            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+                .filter { $0.isKeyWindow && !$0.isHidden && $0.alpha > 0.01 }
+            guard windows.count == 1, let window = windows.first else { return nil }
+            var remaining = [window as UIView]
+            var roots: [UIView] = []
+            while let view = remaining.popLast() {
+                guard !view.isHidden, view.alpha > 0.01 else { continue }
+                if view.accessibilityIdentifier == "safe-area-test-root" {
+                    roots.append(view)
+                } else {
+                    // The root wrapper is not a content selector; do not inspect its descendants.
+                    remaining.append(contentsOf: view.subviews)
+                }
+            }
+            guard roots.count == 1, let root = roots.first, root.window === window,
+                  root.superview != nil, !root.bounds.isEmpty else { return nil }
+            var responder = root.next
+            while let next = responder, !(next is UIViewController) {
+                responder = next.next
+            }
+            guard let controller = responder as? UIViewController,
+                  let container = controller.viewIfLoaded, container.window === window else { return nil }
+            let frame = root.convert(root.bounds, to: container)
+            let insets = root.safeAreaInsets
+            guard !frame.isEmpty, [frame.minX, frame.minY, frame.width, frame.height,
+                                   insets.top, insets.right, insets.bottom, insets.left].allSatisfy(\.isFinite)
+            else { return nil }
+            return ["frame": ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height],
+                    "insets": ["top": insets.top, "right": insets.right, "bottom": insets.bottom, "left": insets.left]]
+        }
+    }
+
+    extension OrotTestControl {
+        @objc(rootSafeAreaSnapshot:rejecter:)
+        func rootSafeAreaSnapshot(_ resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
+            DispatchQueue.main.async {
+                resolve(RootSafeAreaTestObservation.snapshot() as Any? ?? NSNull())
+            }
         }
     }
 #endif

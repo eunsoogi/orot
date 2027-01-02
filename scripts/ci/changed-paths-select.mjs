@@ -33,7 +33,6 @@ const SHARED_DEPENDENCIES = new Set([
   'gradle.lockfile',
   'gradlew',
   'Package.resolved',
-  'Podfile.lock',
 ]);
 const ROOT_QUALITY_CONFIG = new Set([
   '.clang-format',

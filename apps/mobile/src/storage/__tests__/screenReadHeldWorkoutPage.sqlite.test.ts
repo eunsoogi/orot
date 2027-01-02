@@ -6,7 +6,7 @@ import {
 import { screenReaderStorePerTest } from '../testSupport/screenReadWorkload';
 import { readDuringHeldWorkoutPage } from '../testSupport/screenReadHeldPage';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 const context = screenReaderStorePerTest();
 const readDiet = () =>

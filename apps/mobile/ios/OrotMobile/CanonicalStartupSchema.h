@@ -1,5 +1,5 @@
 #pragma once
-#include <sqlite3.h>
+#include <SQLCipher/sqlite3.h>
 
 namespace orot {
 inline bool readTrue(sqlite3 *handle, const char *query) {

@@ -21,6 +21,11 @@
   "devDependencies": {
     "@jscpd/core": "4.2.5",
     "@jscpd/tokenizer": "4.2.6",
+    "@orot/agent-memory": "workspace:*",
+    "@orot/agent-runtime": "workspace:*",
+    "@orot/model-runtime": "workspace:*",
+    "@orot/rag": "workspace:*",
+    "@orot/storage": "workspace:*",
     "@prettier/plugin-xml": "3.4.2",
     "@typescript/native": "npm:typescript@7.1.2",
     "eslint": "8.57.1",

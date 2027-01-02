@@ -1,4 +1,4 @@
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../officialDatabaseClient';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { installConversationExecution } from '../../../test-support/installConversationExecution';

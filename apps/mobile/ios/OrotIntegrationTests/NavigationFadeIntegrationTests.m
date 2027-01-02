@@ -1,5 +1,5 @@
 #import <UIKit/UIKit.h>
-#import <RNScreens/RNSScreenStackAnimator.h>
+@import RNScreens;
 #import <XCTest/XCTest.h>
 
 // Wait for actual window appearance before capturing, then balance fixture teardown.

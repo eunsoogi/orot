@@ -41,8 +41,8 @@ const goBack = async () => {
   await waitFor(() => expectSharedBackEnabled());
   await requestSharedBack();
 };
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic',
+jest.mock('../../storage/officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'synthetic',
   isSQLCipher: () => true,
   open: jest.fn(),
 }));

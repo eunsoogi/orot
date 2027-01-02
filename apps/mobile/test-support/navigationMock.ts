@@ -6,7 +6,7 @@ export function navigationMock(
   includeNavigator = false,
 ) {
   return {
-    ...(includeNavigator && jest.requireActual('@react-navigation/native')),
+    ...(includeNavigator && jest.requireActual('@react-navigation/core')),
     useIsFocused,
   };
 }

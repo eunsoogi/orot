@@ -1,6 +1,6 @@
-#include <sqlite3.h>
+#include <SQLCipher/sqlite3.h>
 #include "OrotWorkerTransaction.hpp"
-#include "OPBridge.hpp"
+#include "SqliteQuery.hpp"
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -24,7 +24,7 @@ static int count(sqlite3 *db) {
 }
 
 static void assertTemporaryFtsSearch(Gate &gate, sqlite3 *db, const char *placeholders,
-                                     const std::vector<opsqlite::JSVariant> &rows) {
+                                     const std::vector<orot::storage::Value> &rows) {
     // Mirror the protected search's memory-only TEMP corpus and its worker statement boundaries.
     execute(db, "PRAGMA temp_store = MEMORY");
     const auto lease = gate.reserveBegin();
@@ -41,36 +41,34 @@ static void assertTemporaryFtsSearch(Gate &gate, sqlite3 *db, const char *placeh
         }
     };
     assert(run("CREATE", [&] {
-        (void)opsqlite::opsqlite_execute(db,
-                                         "CREATE VIRTUAL TABLE temp.rag_fts_query_1 USING "
-                                         "fts5(chunk_id UNINDEXED, body, tokenize = 'unicode61')",
-                                         nullptr);
+        (void)orot::storage::execute(db, "CREATE VIRTUAL TABLE temp.rag_fts_query_1 USING "
+                                         "fts5(chunk_id UNINDEXED, body, tokenize = 'unicode61')");
     }));
     assert(run("INSERT", [&] {
         const std::string insert =
             std::string("INSERT INTO temp.rag_fts_query_1 (chunk_id, body) VALUES ") + placeholders;
-        (void)opsqlite::opsqlite_execute(db, insert, &rows);
+        (void)orot::storage::execute(db, insert, rows);
     }));
     const bool matched = run("MATCH", [&] {
-        const std::vector<opsqlite::JSVariant> values{std::string("\"sleep\"*"), 3.0};
-        const auto result = opsqlite::opsqlite_execute(
-            db,
-            "SELECT chunk_id FROM temp.rag_fts_query_1 WHERE body MATCH ? "
-            "ORDER BY bm25(rag_fts_query_1) ASC, chunk_id ASC LIMIT ?",
-            &values);
+        const std::vector<orot::storage::Value> values{std::string("\"sleep\"*"), 3.0};
+        const auto result =
+            orot::storage::execute(db,
+                                   "SELECT chunk_id FROM temp.rag_fts_query_1 WHERE body MATCH ? "
+                                   "ORDER BY bm25(rag_fts_query_1) ASC, chunk_id ASC LIMIT ?",
+                                   values);
         assert(result.rows.size() == 1);
-        assert(std::get<std::string>(result.rows[0][0]) == "synthetic-match");
+        assert(std::get<std::string>(result.rows[0].at("chunk_id")) == "synthetic-match");
     });
     // Cleanup also runs after a failed MATCH, so measure both outcomes independently.
     const bool dropped = run("DROP", [&] {
-        (void)opsqlite::opsqlite_execute(db, "DROP TABLE IF EXISTS temp.rag_fts_query_1", nullptr);
+        (void)orot::storage::execute(db, "DROP TABLE IF EXISTS temp.rag_fts_query_1");
     });
     assert(gate.seal(lease, Gate::Intent::Commit, true));
     const auto result = gate.settleOnWorker(lease);
     assert(matched && dropped);
     assert(result.settlement == Gate::Settlement::Committed && result.controlCode == SQLITE_OK);
-    const auto leftovers = opsqlite::opsqlite_execute(
-        db, "SELECT name FROM temp.sqlite_schema WHERE name GLOB 'rag_fts_query_1*'", nullptr);
+    const auto leftovers = orot::storage::execute(
+        db, "SELECT name FROM temp.sqlite_schema WHERE name GLOB 'rag_fts_query_1*'");
     assert(leftovers.rows.empty());
 }
 
@@ -103,7 +101,7 @@ int main() {
     assert(gate.settleOnWorker(lease).settlement == Gate::Settlement::None);
     std::thread worker([&] {
         assert(gate.executeOnWorker(lease, *queued, [&] {
-            (void)opsqlite::opsqlite_execute(writer, "INSERT INTO records VALUES (7)", nullptr);
+            (void)orot::storage::execute(writer, "INSERT INTO records VALUES (7)");
         }));
         const auto result = gate.settleOnWorker(lease);
         assert(result.controlCode == SQLITE_BUSY);
@@ -116,7 +114,7 @@ int main() {
     assert(gate.beginOnWorker(good));
     const auto put = gate.submit(good);
     assert(put && gate.executeOnWorker(good, *put, [&] {
-        (void)opsqlite::opsqlite_execute(writer, "INSERT INTO records VALUES (7)", nullptr);
+        (void)orot::storage::execute(writer, "INSERT INTO records VALUES (7)");
     }));
     assert(gate.seal(good, Gate::Intent::Commit, true));
     assert(gate.settleOnWorker(good).settlement == Gate::Settlement::Committed);
@@ -141,21 +139,18 @@ int main() {
     const auto version = gate.submit(migration);
     assert(table && index && constraint && version);
     assert(gate.executeOnWorker(migration, *table, [&] {
-        const auto info = opsqlite::opsqlite_execute(writer, "PRAGMA table_info(records)", nullptr);
+        const auto info = orot::storage::execute(writer, "PRAGMA table_info(records)");
         assert(info.rows.size() == 1);
     }));
     assert(gate.executeOnWorker(migration, *index, [&] {
-        const auto info = opsqlite::opsqlite_execute(
-            writer, "PRAGMA main.index_info(sqlite_autoindex_records_1)", nullptr);
+        const auto info =
+            orot::storage::execute(writer, "PRAGMA main.index_info(sqlite_autoindex_records_1)");
         assert(info.rows.size() == 1);
     }));
     assert(gate.executeOnWorker(migration, *constraint, [&] {
-        (void)opsqlite::opsqlite_execute(writer,
-                                         "ALTER TABLE records ADD COLUMN constrained INTEGER "
-                                         "CHECK (constrained IS NULL OR constrained >= 0)",
-                                         nullptr);
-        const auto integrity =
-            opsqlite::opsqlite_execute(writer, "PRAGMA main.quick_check(records)", nullptr);
+        (void)orot::storage::execute(writer, "ALTER TABLE records ADD COLUMN constrained INTEGER "
+                                             "CHECK (constrained IS NULL OR constrained >= 0)");
+        const auto integrity = orot::storage::execute(writer, "PRAGMA main.quick_check(records)");
         assert(integrity.rows.size() == 1);
     }));
     assert(gate.executeOnWorker(migration, *version, [&] {
@@ -172,7 +167,7 @@ int main() {
         assert(gate.beginOnWorker(owner));
         const auto verify = gate.submit(owner);
         assert(verify && gate.executeOnWorker(owner, *verify, [&] {
-            const auto schema = opsqlite::opsqlite_execute(
+            const auto schema = orot::storage::execute(
                 writer,
                 "SELECT sql FROM main.sqlite_schema "
                 "WHERE type = 'table' AND name = 'healthkit_sync_checkpoints' "
@@ -182,8 +177,7 @@ int main() {
                 "lower(tbl_name) = 'healthkit_sync_checkpoints') "
                 "AND NOT EXISTS (SELECT 1 FROM main.sqlite_schema AS t, "
                 "pragma_foreign_key_list(t.name, 'main') AS fk "
-                "WHERE t.type = 'table' AND lower(fk.\"table\") = 'healthkit_sync_checkpoints')",
-                nullptr);
+                "WHERE t.type = 'table' AND lower(fk.\"table\") = 'healthkit_sync_checkpoints')");
             assert(schema.rows.size() == (valid ? 1 : 0));
         }));
         assert(gate.seal(owner, Gate::Intent::Commit, true));

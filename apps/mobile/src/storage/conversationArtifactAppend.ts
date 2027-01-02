@@ -24,14 +24,16 @@ import { createConversationArtifactFinalSeal } from './conversationArtifactFinal
 import { scopedConversationWriter } from './scopedConversationArtifactProof';
 import { admitConversationWriter } from './scopedCanonicalWriterIdentity';
 import { insertConversationArtifactRow } from './scopedCanonicalWriterStatements';
+import { NativeTransactionControlError } from './officialDatabaseFacade';
 
-/** Pinned OP-SQLite rolls back a rejected COMMIT before propagating its error.
- * Require exact engine code 5, not LOCKED, an extended BUSY code or broad text. */
-const commitBusyError =
-  /^(?:Exception in HostFunction: )?\[op-sqlite\] SQLite error code: 5, description: /;
-
+/** A failed COMMIT may be retried only when its exact native owner proves
+ * rollback and primary SQLITE_BUSY, not LOCKED or an extended BUSY code. */
 function isCommitBusy(error: unknown) {
-  return error instanceof Error && commitBusyError.test(error.message);
+  return (
+    error instanceof NativeTransactionControlError &&
+    error.receipt.outcome === 'rolled_back' &&
+    error.receipt.controlCode === 5
+  );
 }
 
 /** Keep validation, dependency indexes and completion in the same transaction.

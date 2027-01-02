@@ -1,4 +1,4 @@
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { useEffect, useState } from 'react';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import type { SelectedAiResolverOptions } from '../aiFeatures/integration/provider';

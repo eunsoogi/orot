@@ -8,14 +8,14 @@ import { createSecureOverviewReader } from './secureOverviewReader';
 import { closeScreenReader } from './committedScreenRead';
 import { bindSecureScreenReads } from './secureScreenReads';
 import { validOverviewDatabaseKey } from './overviewKeychainReadiness';
-import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
+import { databaseLibraryPath, isSQLCipher } from './officialDatabaseClient';
 import { createAppointmentRepository, resolveDatabaseKey } from '@orot/storage';
 import type {
   AppointmentRepository,
   RecordRepository,
   SqlDatabase,
 } from '@orot/storage';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from './officialDatabaseClient';
 import {
   getDatabaseFileState,
   isDatabaseKeyBackupEligible,
@@ -27,7 +27,7 @@ import { bindCanonicalEvidenceOwner } from './canonicalEvidenceOwner';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import {
   finishCanonicalLocalStartup,
-  openGenericCanonicalRepository,
+  openCanonicalRepositoryAfterKeyRecovery,
   guardPendingCanonicalStartup,
   readCanonicalStartupPath,
 } from './canonicalLocalStartup';
@@ -74,7 +74,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
         // The app runtime retries the migration on the next launch without rotating the SQLCipher key.
       }
       const { state, pending } = await readCanonicalStartupPath(
-        () => getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH),
+        () => getDatabaseFileState(DATABASE_NAME, databaseLibraryPath()),
         firstInstallState =>
           resolveDatabaseKey(
             keyStore,
@@ -104,8 +104,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
         database = owner;
         return records;
       }
-      return openGenericCanonicalRepository({
-        name: DATABASE_NAME,
+      return openCanonicalRepositoryAfterKeyRecovery({
         state,
         observeUpgrade: migration.report,
         enter,
@@ -223,28 +222,4 @@ export async function verifyWrongKeyRejected(): Promise<boolean> {
   const { verifyDatabaseRejectsWrongKey } =
     await import('./secureDatabaseVerification');
   return verifyDatabaseRejectsWrongKey(DATABASE_NAME, key);
-}
-
-export async function prepareLegacyStorageForE2e(
-  record: object,
-): Promise<void> {
-  if (!isSQLCipher())
-    throw new Error('The native SQLite build does not include SQLCipher.');
-  const key = await resolveDatabaseKey(keyStore, fillSecureRandomBytes, () =>
-    getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH),
-  );
-  const legacyDatabase = open({
-    name: DATABASE_NAME,
-    location: IOS_LIBRARY_PATH,
-    encryptionKey: key,
-  });
-  await legacyDatabase.execute(
-    'CREATE TABLE records (record_type TEXT NOT NULL, payload_json TEXT NOT NULL)',
-  );
-  await legacyDatabase.execute(
-    'INSERT INTO records (record_type, payload_json) VALUES (?, ?)',
-    ['source_record', JSON.stringify(record)],
-  );
-  await legacyDatabase.execute('PRAGMA user_version = 0');
-  await legacyDatabase.closeAsync();
 }

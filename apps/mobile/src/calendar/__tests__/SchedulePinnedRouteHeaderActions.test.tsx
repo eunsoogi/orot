@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet, View, type HostInstance } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import type { ScheduleTimelineHostProps } from '../ScheduleTimelineBridge';
 import {
   fixture,
@@ -105,7 +105,7 @@ test.each([
           }
         : undefined;
     const view = await render(
-      <SafeAreaInsetsContext.Provider value={insets}>
+      <MeasuredInsetsFixture value={insets}>
         <NavigationRouteAdapter
           controller={controller}
           compactChrome
@@ -130,7 +130,7 @@ test.each([
             )
           }
         </NavigationRouteAdapter>
-      </SafeAreaInsetsContext.Provider>,
+      </MeasuredInsetsFixture>,
     );
     try {
       await registerGeometry();

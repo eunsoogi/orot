@@ -1,5 +1,5 @@
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { open, type DB } from '../officialDatabaseClient';
 import { AppState, NativeEventEmitter } from 'react-native';
 import { projectOverviewMetricSnapshot } from '../../routes/overview/metricLoader';
 import { createSecureOverviewReader } from '../secureOverviewReader';
@@ -53,7 +53,7 @@ export function fixture(physicalClose = true) {
       >[0]);
       events.push('settled');
     },
-    close,
+    closeAsync: async () => close(),
     ...(physicalClose && { closeOwnedPhysical: async () => close() }),
   } as unknown as DB);
   // Drive the real neutral witness through the same native event and read

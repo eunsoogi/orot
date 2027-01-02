@@ -8,7 +8,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import RecordingScreen from '../src/recording/RecordingScreen';
 import { getAutomaticTranscriptionStore } from '../src/recording/automaticTranscriptionStore';
@@ -67,7 +70,7 @@ export function ProbeEntry() {
     };
   }, []);
   return (
-    <SafeAreaView style={styles.fill}>
+    <MeasuredSurfaceContent style={styles.fill}>
       {probe ? (
         <RecordingScreen
           onBack={() => {}}
@@ -97,14 +100,14 @@ export function ProbeEntry() {
           saved result
         </Text>
       </View>
-    </SafeAreaView>
+    </MeasuredSurfaceContent>
   );
 }
 function Entry() {
   return (
-    <SafeAreaProvider>
+    <MeasuredLocalLayout>
       <ProbeEntry />
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 AppRegistry.registerComponent(appName, () => Entry);

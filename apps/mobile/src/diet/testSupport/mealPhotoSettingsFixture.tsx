@@ -55,7 +55,7 @@ import {
 } from './mealPhotoVendorDouble';
 
 jest.mock(
-  'react-native-keychain',
+  '../../storage/deviceKeychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );

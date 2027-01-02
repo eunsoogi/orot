@@ -2,14 +2,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useLayoutEffect, useMemo, useState } from 'react';
 
 import { AccessibilityInfo, Pressable, Text, View } from 'react-native';
-import { StackActions, useNavigation } from '@react-navigation/native';
+import { StackActions, useNavigation } from '@react-navigation/core';
 
 import type { NavigationSurfaceProps } from '../NavigationActionBar';
 import type { NavigationRouteActions } from '../NavigationRouteAdapter';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { createNavigationController } from '../navigationController';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').edgeSafeAreaMock(34),
 );
 

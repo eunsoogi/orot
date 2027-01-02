@@ -1,6 +1,6 @@
 import '../../../test-support/mocks/focusedNavigator';
 import { installNativeModule } from '../../../test-support/installNativeModule';
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { open, type DB } from '../../storage/officialDatabaseClient';
 import {
   act,
   render,
@@ -24,7 +24,7 @@ import {
   seedOverviewChartSamples,
   captureColdChartTrace,
 } from './testSupport/overviewReadOnlySnapshotFixture';
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../../storage/officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
 );
 jest.mock('../../storage/secureDatabase', () =>

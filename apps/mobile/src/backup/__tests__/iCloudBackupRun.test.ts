@@ -5,7 +5,7 @@ import {
 } from '../iCloudBackupRun';
 import type { ExclusiveDatabaseSection } from '../../storage/exclusiveDatabaseSection';
 
-jest.mock('@op-engineering/op-sqlite', () => ({ open: jest.fn() }));
+jest.mock('../../storage/officialDatabaseClient', () => ({ open: jest.fn() }));
 
 const key = 'ab'.repeat(32);
 const ready = {
@@ -30,6 +30,9 @@ function fakeDatabase(answers: Record<string, SqlResult> = {}) {
   const statements: string[] = [];
   const database = {
     statements,
+    copyEncryptedTo: jest.fn(async () => {
+      statements.push('copy encrypted');
+    }),
     execute: jest.fn(async (sql: string) => {
       statements.push(sql);
       if (answers[sql]) return answers[sql];
@@ -80,18 +83,20 @@ test('exports, verifies and then hands the snapshot to native upload', async () 
   await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
     committed,
   );
-  // One exclusive section covers everything from the version read to DETACH.
+  // One exclusive section covers everything from version read to native copy completion.
   expect(exclusive).toHaveBeenCalledTimes(1);
   expect(database.statements).toEqual([
     '<exclusive>',
     'PRAGMA main.user_version',
-    'PRAGMA database_list',
-    `ATTACH DATABASE '${ready.directory}/${ready.name}' AS orot_icloud_backup_snapshot KEY '${key}'`,
-    "SELECT sqlcipher_export('orot_icloud_backup_snapshot')",
-    'PRAGMA orot_icloud_backup_snapshot.user_version = 22',
-    'DETACH DATABASE orot_icloud_backup_snapshot',
+    'copy encrypted',
     '</exclusive>',
   ]);
+  expect(database.copyEncryptedTo).toHaveBeenCalledWith({
+    token: ready.token,
+    directory: ready.directory,
+    name: ready.name,
+    key,
+  });
   expect(dependencies.openSnapshot).toHaveBeenCalledWith({
     token: ready.token,
     directory: ready.directory,
@@ -118,19 +123,18 @@ test('skips the export when nothing changed', async () => {
   expect(native.runBackup).not.toHaveBeenCalled();
 });
 
-test('detaches and discards the copy when the export fails', async () => {
+test('discards the copy when the native export fails', async () => {
   const { database, native, dependencies } = setup();
-  database.execute.mockImplementation(async (sql: string) => {
-    database.statements.push(sql);
-    if (sql.startsWith('SELECT sqlcipher_export')) throw new Error('busy');
-    return { rows: [{ user_version: 22 }] };
+  database.copyEncryptedTo.mockImplementation(async () => {
+    database.statements.push('copy encrypted');
+    throw new Error('busy');
   });
   await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
     status: 'failed',
     code: 'failed',
   });
   expect(database.statements.slice(-2)).toEqual([
-    'DETACH DATABASE orot_icloud_backup_snapshot',
+    'copy encrypted',
     '</exclusive>',
   ]);
   expect(native.discardBackup).toHaveBeenCalledWith('token-1');
@@ -207,7 +211,10 @@ test('reports a binary without the module and shares a running backup', async ()
   const { dependencies, native } = setup();
   await expect(
     runICloudBackup(options, { ...dependencies, native: undefined }),
-  ).resolves.toEqual({ status: 'failed', code: 'unavailableInBuild' });
+  ).resolves.toEqual({
+    status: 'failed',
+    code: 'unavailableInBuild',
+  });
   const first = runICloudBackup(options, dependencies);
   const second = runICloudBackup(options, dependencies);
   expect(second).toBe(first);
@@ -215,22 +222,12 @@ test('reports a binary without the module and shares a running backup', async ()
   expect(native.prepareBackup).toHaveBeenCalledTimes(1);
 });
 
-test('detaches a copy left attached by an interrupted run first', async () => {
+test('does not attach a second database or issue SQL export on the primary owner', async () => {
   const { database, dependencies } = setup();
-  database.execute.mockImplementation(async (sql: string) => {
-    database.statements.push(sql);
-    if (sql === 'PRAGMA database_list')
-      return {
-        rows: [{ name: 'main' }, { name: 'orot_icloud_backup_snapshot' }],
-      };
-    return { rows: [{ user_version: 22 }] };
-  });
   await runICloudBackup(options, dependencies);
-  expect(database.statements.slice(2, 5)).toEqual([
-    'PRAGMA database_list',
-    'DETACH DATABASE orot_icloud_backup_snapshot',
-    expect.stringMatching(/^ATTACH DATABASE /),
-  ]);
+  expect(database.execute).toHaveBeenCalledTimes(1);
+  expect(database.execute).toHaveBeenCalledWith('PRAGMA main.user_version');
+  expect(database.copyEncryptedTo).toHaveBeenCalledTimes(1);
 });
 
 test('refuses the export when the connection cannot be held exclusively', async () => {

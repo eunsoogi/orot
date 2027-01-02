@@ -1,14 +1,11 @@
+import {
+  nativeHealthPlot,
+  nativeHealthPlots,
+} from '../testSupport/nativeHealthPlotFixture';
 import { render, screen } from '@testing-library/react-native';
 import { ChartPlot } from '../ChartPlot';
 import type { ChartData } from '../types';
 
-jest.mock('react-native-chart-kit/v2', () => {
-  const { View } = require('react-native');
-  return {
-    ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-    BarChart: (props: object) => <View {...props} testID="native-bars" />,
-  };
-});
 const data: ChartData = {
   metric: 'steps',
   coverage: { requested: 'week', displayed: 'partial', status: 'partial' },
@@ -42,9 +39,7 @@ test('removes the details action without mutating chart data or suppressing acce
   const plot = screen.getByTestId('chart-plot');
   expect(plot.props.accessibilityLabel).toContain('0걸음');
   expect(plot.props.accessibilityLabel).toContain('측정되지 않음');
-  expect(
-    screen.getByTestId('native-bars', { includeHiddenElements: true }),
-  ).toBeTruthy();
+  expect(nativeHealthPlot('bar')).toBeTruthy();
   expect(JSON.stringify(data)).toBe(original);
   await view.rerender(<ChartPlot {...props} compact />);
   expect(screen.getByTestId('chart-details')).toBeTruthy();
@@ -61,9 +56,7 @@ test('removes the details action without mutating chart data or suppressing acce
   expect(
     screen.getByTestId('chart-plot').props.accessibilityLabel,
   ).not.toContain('synthetic');
-  expect(
-    screen.queryByTestId('native-bars', { includeHiddenElements: true }),
-  ).toBeNull();
+  expect(nativeHealthPlots('bar')).toHaveLength(0);
 });
 
 test('chart-only pressure keeps a concise non-color legend without detailed values', async () => {

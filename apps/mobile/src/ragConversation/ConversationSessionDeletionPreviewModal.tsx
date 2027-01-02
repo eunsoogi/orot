@@ -1,5 +1,5 @@
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { MeasuredSurfaceContent } from '../navigation/MeasuredNavigationSurface';
 import { formatDateTime } from '../i18n';
 import { conversationDeletionCopy as copy } from '../i18n/conversationDeletionKo';
 import { AppButton } from '../layout/AppButton';
@@ -26,7 +26,7 @@ const itemKindLabel: Record<SessionDeletionPreviewItemKind, string> = {
 
 /**
  * Mandatory single-session preview shown before confirming whole-conversation
- * deletion. Uses SafeAreaView and flexShrink scrolling so action buttons never
+ * deletion. Uses its own native safe insets and flexShrink scrolling so action buttons never
  * overflow on compact or large-text screens.
  */
 export function ConversationSessionDeletionPreviewModal({
@@ -48,7 +48,14 @@ export function ConversationSessionDeletionPreviewModal({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <SafeAreaView
+      <MeasuredSurfaceContent
+        selfVisualInsets
+        basePadding={{
+          top: appSpacing.lg,
+          right: appSpacing.lg,
+          bottom: appSpacing.lg,
+          left: appSpacing.lg,
+        }}
         style={styles.backdrop}
         accessibilityViewIsModal
         testID="conversation-session-delete-preview"
@@ -112,7 +119,7 @@ export function ConversationSessionDeletionPreviewModal({
             />
           </View>
         </View>
-      </SafeAreaView>
+      </MeasuredSurfaceContent>
     </Modal>
   );
 }

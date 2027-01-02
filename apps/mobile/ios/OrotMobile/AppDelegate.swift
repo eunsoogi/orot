@@ -135,7 +135,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidEnterBackground(_ scene: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         OrotSetCanonicalStartupProtected(false)
-        ColdOverviewTrace.shared.leftForeground()
+        ColdOverviewTrace.shared.sceneLeft(window: window)
         foregroundDiagnosticEpoch = nil
         if NativeForegroundDiagnostics.enabled {
             NativeForegroundDiagnostics.observe(.background, window: window, scene: scene)
@@ -144,6 +144,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneDidDisconnect(_: UIScene) {
         OrotSetAppleTranscriptProtected(false)
+        ColdOverviewTrace.shared.sceneLeft(window: window)
         foregroundDiagnosticEpoch = nil
     }
 
@@ -235,13 +236,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.backgroundColor = .systemBackground
         self.window = window
         appDelegate.window = window
-
         factory.startReactNative(
             withModuleName: "Orot",
             in: window,
             launchOptions: appDelegate.launchOptions,
         )
-        ColdOverviewTrace.shared.sceneConnected(window: window, factory: factory)
+        ColdOverviewTrace.shared.sceneConnected(window: window)
     }
 
     func scene(_: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {

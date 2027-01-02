@@ -23,6 +23,7 @@ export const mealPhotoProtectionTests = [
   'OrotIntegrationTests/ProtectedFileLifecycleTests/testReconcileKeepsRetainedAndRemovesOrphanedFiles',
   'OrotIntegrationTests/ProtectedFileLifecycleTests/testCrashBetweenStageAndCommitIsRecoveredAtNextLaunch',
   'OrotIntegrationTests/ProtectedFileLifecycleTests/testDirectoryAndFilesUseCompleteProtectionWithEitherBackupFlag',
+  'OrotIntegrationTests/ProtectedFileLifecycleTests/testCanonicalRecoveryScratchUsesIndependentProtectedTemporaryRoots',
   'OrotIntegrationTests/ProtectedFileLifecycleTests/testIdentityPrefersLongerSuffixesAndRejectsOtherNames',
   'OrotIntegrationTests/MealPhotoImporterTests/testStoredImportReturnsOnlyIdHashSizeAndCaptureFields',
 ];

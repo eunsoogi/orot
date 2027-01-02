@@ -11,7 +11,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
-import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
+import { getGenericPassword } from '../../storage/deviceKeychain';
 import { createRecordRepository } from '@orot/storage';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -90,7 +90,7 @@ test.each([
         service: 'com.orot.mobile.provider-selection.v1',
         username: 'provider-selection',
         password: JSON.stringify(model),
-        storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+        storage: 'keychain' as const,
       });
       await completeCanonicalLocalStorageSetup(
         database,

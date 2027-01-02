@@ -45,7 +45,7 @@ const earlier = {
 
 test.each([
   'release',
-  'native-wrapper',
+  'unconfirmed',
   'persistent',
   'revision',
   'stop',
@@ -55,7 +55,7 @@ test.each([
     const fixture = answerCommitContentionFixture({
       name: scenario,
       releaseAfter: scenario === 'persistent' ? 2 : 1,
-      hostException: scenario === 'native-wrapper',
+      unconfirmed: scenario === 'unconfirmed',
     });
     const { database } = fixture;
     const reduceMotion = jest
@@ -218,11 +218,9 @@ test.each([
           retry: Boolean(screen.queryByText('답변 저장 다시 시도')),
         }).toEqual({
           durable:
-            scenario === 'release' || scenario === 'native-wrapper'
-              ? expect.stringContaining(answer)
-              : null,
-          red: scenario === 'persistent',
-          retry: scenario === 'persistent',
+            scenario === 'release' ? expect.stringContaining(answer) : null,
+          red: scenario === 'persistent' || scenario === 'unconfirmed',
+          retry: scenario === 'persistent' || scenario === 'unconfirmed',
         });
         if (scenario === 'revision')
           expect(

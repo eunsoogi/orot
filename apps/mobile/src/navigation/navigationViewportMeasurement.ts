@@ -1,4 +1,4 @@
-import type { EdgeInsets } from 'react-native-safe-area-context';
+import { type NavigationGeometryInsets } from './navigationGeometryContracts';
 import { useMemo, useState } from 'react';
 import type { NavigationGeometryRect } from './navigationGeometry';
 import {
@@ -47,7 +47,9 @@ export function useNavigationViewportMeasurement(
   return { viewportBounds, measureViewport };
 }
 
-export function navigationContentRegionStyle(consumed: EdgeInsets | null) {
+export function navigationContentRegionStyle(
+  consumed: NavigationGeometryInsets | null,
+) {
   return consumed ? { position: 'absolute' as const, ...consumed } : undefined;
 }
 
@@ -65,8 +67,8 @@ export function navigationViewportOcclusion({
 }: {
   layout: NavigationRootLayout;
   visibleSide: 'bottom' | 'left' | 'right';
-  consumed: EdgeInsets | null;
-  safeAreaInsets: EdgeInsets | null;
+  consumed: NavigationGeometryInsets | null;
+  safeAreaInsets: NavigationGeometryInsets | null;
   contentFrame: NavigationGeometryRect | null;
   actionFrame: NavigationGeometryRect | null;
   viewport: NavigationGeometryRect | undefined;

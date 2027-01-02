@@ -1,3 +1,9 @@
+import {
+  stagedRestoreConnections,
+  offer,
+  key,
+  prepared,
+} from '../testSupport/stagedRestoreConnections';
 import '../../../test-support/mocks/hiddenSymbols';
 import {
   act,
@@ -11,8 +17,7 @@ import { CURRENT_SCHEMA_VERSION } from '@orot/storage';
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { getDatabaseFileState } from '../../backup/nativeBackupMigration';
 import { t } from '../../i18n';
 import { AssistantAppearanceProvider } from '../AssistantAppearanceProvider';
@@ -28,8 +33,8 @@ jest.mock('../../backup/iCloudBackupRestore', () =>
     require('../../../test-support/loadLocalEntryPoint') as typeof import('../../../test-support/loadLocalEntryPoint')
   ).loadLocalEntryPoint('src/backup/iCloudBackupRestore'),
 );
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
+jest.mock('../../storage/officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'synthetic-library',
   open: jest.fn(),
 }));
 jest.mock('../../backup/nativeBackupMigration', () => ({
@@ -42,9 +47,8 @@ jest.mock('../appearanceStore', () => ({
     }),
   },
 }));
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED: 'u', WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'd' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(),
 }));
@@ -53,26 +57,9 @@ jest.mock(
   () => (props: { children: never }) => props.children,
 );
 
-const offer = {
-  snapshotID: 'synthetic-snapshot',
-  createdAt: 1,
-  deviceLabel: 'synthetic-device',
-  schemaVersion: CURRENT_SCHEMA_VERSION,
-  totalCipherSize: 2048,
-  keyID: 'synthetic-backup-key-id',
-  keyAvailable: true,
-};
-
-const key = 'ab'.repeat(32);
-const prepared = {
-  token: 'synthetic-restore-token',
-  directory: '/synthetic-restore-stage',
-  snapshotName: 'source.db',
-  restoredName: 'checked.db',
-  key: 'cd'.repeat(32),
-  schemaVersion: CURRENT_SCHEMA_VERSION,
-};
-const openSQLite = jest.requireMock('@op-engineering/op-sqlite').open;
+const openSQLite = jest.requireMock(
+  '../../storage/officialDatabaseClient',
+).open;
 const backup = {
   availability: jest.fn(async () => 'available'),
   restoreOffers: jest.fn(async () => [offer]),
@@ -96,7 +83,7 @@ beforeEach(() => {
     service: 'synthetic',
     username: 'database',
     password: key,
-    storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+    storage: 'keychain' as const,
   });
 });
 
@@ -123,28 +110,12 @@ test('default restore verifies the staged copy without opening it for writing or
   backup.conditions.mockResolvedValue({ network: 'wifi' });
   const fileState = jest.mocked(getDatabaseFileState);
   fileState.mockResolvedValueOnce('partial').mockResolvedValueOnce('present');
-  const copy = {
-    execute: jest.fn(async (sql: string) => ({
-      rows:
-        sql === 'PRAGMA orot_icloud_restore_snapshot.user_version'
-          ? [{ user_version: CURRENT_SCHEMA_VERSION }]
-          : [],
-    })),
-    transaction: async (work: (tx: object) => Promise<void>) =>
-      work({ execute: async () => ({ rows: [] }) }),
-    closeAsync: jest.fn(async () => undefined),
-  };
-  const checked = {
-    execute: jest.fn(async () => ({ rows: [] as Record<string, unknown>[] })),
-    closeAsync: jest.fn(async () => undefined),
-  };
-  checked.execute
-    .mockResolvedValueOnce({ rows: [] })
-    .mockResolvedValueOnce({ rows: [{ quick_check: 'ok' }] })
-    .mockResolvedValueOnce({
-      rows: [{ user_version: CURRENT_SCHEMA_VERSION }],
-    });
-  openSQLite.mockReturnValueOnce(copy).mockReturnValueOnce(checked);
+  const { snapshot, transactionExecute, restored, checked } =
+    stagedRestoreConnections();
+  openSQLite
+    .mockReturnValueOnce(snapshot)
+    .mockReturnValueOnce(restored)
+    .mockReturnValueOnce(checked);
 
   await openDefaultRestore();
 
@@ -157,8 +128,31 @@ test('default restore verifies the staged copy without opening it for writing or
     allowsCellularAccess: false,
     maxSchemaVersion: CURRENT_SCHEMA_VERSION,
   });
-  expect(openSQLite).toHaveBeenCalledTimes(2);
+  expect(openSQLite).toHaveBeenCalledTimes(3);
+  expect(openSQLite).toHaveBeenNthCalledWith(1, {
+    name: prepared.snapshotName,
+    location: prepared.directory,
+    encryptionKey: prepared.key,
+    readOnly: true,
+    failOnCreate: true,
+  });
+  expect(snapshot.execute).toHaveBeenCalledTimes(1);
+  expect(snapshot.execute).toHaveBeenCalledWith('PRAGMA main.user_version');
+  expect(snapshot.copyEncryptedTo).toHaveBeenCalledTimes(1);
+  expect(snapshot.copyEncryptedTo).toHaveBeenCalledWith({
+    name: prepared.restoredName,
+    directory: prepared.directory,
+    key,
+  });
   expect(openSQLite).toHaveBeenNthCalledWith(2, {
+    name: prepared.restoredName,
+    location: prepared.directory,
+    encryptionKey: key,
+    failOnCreate: true,
+  });
+  expect(restored.transaction).toHaveBeenCalledTimes(1);
+  expect(transactionExecute.mock.calls.length).toBeGreaterThan(0);
+  expect(openSQLite).toHaveBeenNthCalledWith(3, {
     name: prepared.restoredName,
     location: prepared.directory,
     encryptionKey: key,
@@ -170,7 +164,23 @@ test('default restore verifies the staged copy without opening it for writing or
     ['PRAGMA quick_check'],
     ['PRAGMA main.user_version'],
   ]);
-  expect(copy.closeAsync).toHaveBeenCalledTimes(1);
+  expect(snapshot.closeAsync).toHaveBeenCalledTimes(1);
+  expect(restored.closeAsync).toHaveBeenCalledTimes(1);
+  expect(snapshot.execute.mock.invocationCallOrder[0]!).toBeLessThan(
+    snapshot.copyEncryptedTo.mock.invocationCallOrder[0]!,
+  );
+  expect(snapshot.copyEncryptedTo.mock.invocationCallOrder[0]!).toBeLessThan(
+    snapshot.closeAsync.mock.invocationCallOrder[0]!,
+  );
+  expect(snapshot.closeAsync.mock.invocationCallOrder[0]!).toBeLessThan(
+    openSQLite.mock.invocationCallOrder[1],
+  );
+  expect(restored.transaction.mock.invocationCallOrder[0]!).toBeLessThan(
+    restored.closeAsync.mock.invocationCallOrder[0]!,
+  );
+  expect(restored.closeAsync.mock.invocationCallOrder[0]!).toBeLessThan(
+    openSQLite.mock.invocationCallOrder[2],
+  );
   expect(checked.closeAsync).toHaveBeenCalledTimes(1);
   expect(backup.discardRestore).toHaveBeenCalledWith(prepared.token);
   expect(backup.installRestore).not.toHaveBeenCalled();

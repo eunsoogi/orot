@@ -1,4 +1,4 @@
-import { open } from '@op-engineering/op-sqlite';
+import { open } from '../storage/officialDatabaseClient';
 import { optionalNativeModule } from '../native/requireNativeModule';
 import { createNutritionReferenceSearch } from './nutritionReferenceSearch';
 import {
@@ -36,7 +36,7 @@ async function connect(): Promise<ManualNutritionReferenceSearch> {
     const reference = await createNutritionReferenceSearch(database);
     return withManualNutritionSimilarity(database, reference);
   } catch (error) {
-    database.close();
+    await database.closeAsync();
     throw error;
   }
 }

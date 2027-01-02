@@ -1,4 +1,8 @@
-import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
+import {
+  databaseLibraryPath,
+  isSQLCipher,
+  open,
+} from '../src/storage/officialDatabaseClient';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { createHealthContextReader } from '../src/healthEvidence/healthContext/reader';
 import { HEALTH_CONTEXT_TOPICS } from '../src/healthEvidence/healthContext/types';
@@ -24,7 +28,7 @@ export async function runHealthContextTestOperation(identifier: unknown) {
   globalThis.crypto.getRandomValues(random);
   const database = open({
     name: identifier + '.db',
-    location: IOS_LIBRARY_PATH,
+    location: databaseLibraryPath(),
     encryptionKey: Array.from(random, byte =>
       byte.toString(16).padStart(2, '0'),
     ).join(''),
@@ -173,6 +177,6 @@ export async function runHealthContextTestOperation(identifier: unknown) {
       elapsedMs,
     };
   } finally {
-    database.delete();
+    await database.deleteSynthetic!();
   }
 }

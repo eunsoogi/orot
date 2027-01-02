@@ -1,6 +1,11 @@
+import {
+  nativeHealthPlot,
+  nativeHealthPlots,
+  nativePlotModel,
+} from '../testSupport/nativeHealthPlotFixture';
 import '../../../../test-support/mocks/chartRenderers';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { ChartPlot } from '../ChartPlot';
 import type { ChartData } from '../types';
 
@@ -44,14 +49,9 @@ test('keeps the legend and one selected measurement while preserving split lines
   expect(selection.props.accessibilityLabel).not.toContain('120 mmHg');
   expect(selection.props.accessibilityLabel).not.toContain('80 mmHg');
   expect(selection.props.accessibilityLabel).not.toContain('측정되지 않음');
-  expect(
-    screen.getByTestId('line-renderer', { includeHiddenElements: true }).props
-      .series,
-  ).toHaveLength(3);
-  expect(
-    screen.getByTestId('line-renderer', { includeHiddenElements: true }).props
-      .connectNulls,
-  ).toBe(true);
+  const model = nativePlotModel(nativeHealthPlot('line'));
+  expect(model.lines).toHaveLength(3);
+  expect(model.lines.map(line => line.points.length)).toEqual([1, 1, 1]);
 });
 
 test('moves selected details with buttons and adjustable accessibility actions', async () => {
@@ -80,10 +80,8 @@ test('keeps the plot and selected details at large text sizes', async () => {
     window: { width: 390, height: 844, scale: 3, fontScale: 3 },
   });
   await render(<ChartPlot {...props} kind="line" testID="pressure-chart" />);
-  const chart = screen.getByTestId('line-renderer', {
-    includeHiddenElements: true,
-  });
-  expect(chart.props.height).toBe(600);
+  const chart = nativeHealthPlot('line');
+  expect(StyleSheet.flatten(chart.props.style).height).toBe(600);
   expect(
     screen.getByTestId('pressure-chart-selected-point').props
       .accessibilityLabel,
@@ -114,15 +112,13 @@ test('renders unlike measurement units on independent plot scales', async () => 
     />,
   );
 
-  const plots = screen.getAllByTestId('line-renderer', {
-    includeHiddenElements: true,
-  });
+  const plots = nativeHealthPlots('line');
   expect(plots).toHaveLength(2);
-  expect(plots.map(plot => plot.props.series[0].label)).toEqual([
+  expect(plots.map(plot => nativePlotModel(plot).series[0]!.label)).toEqual([
     '수축기',
     '이완기',
   ]);
-  expect(plots.map(plot => plot.props.data.length)).toEqual([3, 2]);
+  expect(plots.map(plot => nativePlotModel(plot).rows.length)).toEqual([3, 2]);
   const label = screen.getByTestId('mixed-unit-chart-selected-point').props
     .accessibilityLabel;
   expect(label).toContain('0 mmHg');

@@ -13,7 +13,7 @@ import { openAiFeatureLocalData } from '../src/aiFeatures/integration/localData'
 import { createConversationArtifactStorage } from '../src/storage/conversationArtifactStorage';
 import { openLocalAgentMemoryDatabase } from '../src/storage/secureDatabase';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../src/storage/officialDatabaseClient', () => ({}));
 jest.mock('react-native-get-random-values', () => ({}));
 jest.mock('../src/aiFeatures/integration/localData', () => ({
   openAiFeatureLocalData: jest.fn(),

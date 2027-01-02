@@ -30,8 +30,6 @@ function observeToolchain() {
     sdkBuild: runOutput('xcrun', ['--sdk', 'iphoneos', '--show-sdk-build-version']),
     nodeVersion: process.versions.node,
     pnpmVersion: runOutput('pnpm', ['--version']),
-    rubyVersion: runOutput('ruby', ['-e', 'print RUBY_VERSION']),
-    cocoaPodsVersion: runOutput('pod', ['--version']),
   };
 }
 

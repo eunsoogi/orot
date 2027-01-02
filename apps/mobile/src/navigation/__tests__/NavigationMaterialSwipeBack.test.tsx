@@ -13,15 +13,21 @@ import {
 import { createNavigationController } from '../navigationController';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
+jest.mock('../MeasuredNavigationSurface', () => {
   const { View } = require('react-native') as typeof import('react-native');
   const insets = { top: 0, left: 0, right: 0, bottom: 34 };
   return {
-    SafeAreaInsetsContext: React.createContext(insets),
-    useSafeAreaInsets: () => insets,
-    SafeAreaProvider: View,
-    SafeAreaView: View,
+    useOptionalMeasuredInsets:
+      require('../../../test-support/safeAreaMock').optionalFixtureInsets(
+        insets,
+      ),
+    MeasuredWindowLayout:
+      require('../../../test-support/safeAreaMock').fixtureWindowOwner(
+        () => insets,
+      ),
+    useMeasuredSurfaceInsets: () => insets,
+    MeasuredLocalLayout: View,
+    MeasuredSurfaceContent: View,
   };
 });
 

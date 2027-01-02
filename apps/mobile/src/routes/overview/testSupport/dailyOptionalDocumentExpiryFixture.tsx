@@ -42,8 +42,7 @@ export type OptionalDailyDocumentRace =
   | 'used health withdrawn after writer'
   | 'required health read locked';
 
-const busy =
-  '[op-sqlite] SQLite error code: 5, description: database is locked';
+const busy = 'SQLite error code: 5, description: database is locked';
 function inDayInventory(query: string) {
   return (
     query.includes('FROM source_records r') &&

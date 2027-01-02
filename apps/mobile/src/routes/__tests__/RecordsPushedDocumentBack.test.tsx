@@ -18,7 +18,7 @@ jest.mock('../../medicalDocuments/medicalDocumentDeletion', () => ({
   deleteMedicalDocument: jest.fn(),
 }));
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0, true),
 );
 

@@ -1,4 +1,4 @@
-import * as Keychain from 'react-native-keychain';
+import * as Keychain from '../../../storage/deviceKeychain';
 import type { SqlExecutor } from '@orot/storage';
 import { setupMealRecordSharing } from '../../../storage/mealRecordSharingStorage';
 import { mealRecordPermissions } from '../conversationSettingsPermissions';

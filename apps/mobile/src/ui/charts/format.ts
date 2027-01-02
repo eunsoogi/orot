@@ -5,6 +5,7 @@ import {
 import { formatHealthDuration } from '../../i18n/healthDuration';
 import { formatHealthMeasurement } from '../../i18n/healthMeasurementDisplay';
 import {
+  appLocaleTag,
   formatDate,
   formatDateTime,
   formatNumber,
@@ -35,22 +36,72 @@ export function formatChartTimeTick(value: number): string {
   return `${formatDate(instant, { month: 'numeric', day: 'numeric' })} ${formatTime(instant)}`;
 }
 
+/** Native Charts owns numeric axis generation; labels retain the existing
+ * app language, localized unit phrases and measurement-format semantics. */
+export type NativeAxisLabelFormat =
+  | Readonly<{
+      kind: 'number';
+      locale: string;
+      suffix: string;
+      maximumFractionDigits?: number;
+      wholeBpm?: true;
+    }>
+  | Readonly<{
+      kind: 'duration';
+      locale: string;
+      minuteSuffix: string;
+      hoursMinutes: string;
+      negativeSuffix: string;
+    }>;
+
+export function nativeAxisLabelFormat(
+  metric: ChartMetric,
+  unit: string,
+  compactWorkoutAxis = false,
+): NativeAxisLabelFormat {
+  const locale = appLocaleTag();
+  if (compactWorkoutAxis && metric === 'workouts' && unit === 'min')
+    return { kind: 'number', locale, suffix: '', maximumFractionDigits: 1 };
+  if (metric === 'heartRate' && isHeartRateDisplayUnit(unit))
+    return { kind: 'number', locale, suffix: ' BPM', wholeBpm: true };
+  if ((metric === 'sleep' || metric === 'workouts') && unit === 'min')
+    return {
+      kind: 'duration',
+      locale,
+      minuteSuffix: t('overview.metricUnit.minutes'),
+      hoursMinutes: t('overview.duration.hoursMinutes', {
+        hours: '{hours}',
+        minutes: '{minutes}',
+      }),
+      // Negative durations are not rounded to positive elapsed time.
+      negativeSuffix:
+        metric === 'sleep' ? t('overview.metricUnit.minutes') : ' min',
+    };
+  const suffix =
+    metric === 'steps' && unit === 'count'
+      ? t('overview.metricUnit.steps')
+      : unit
+        ? ` ${unit}`
+        : '';
+  return { kind: 'number', locale, suffix };
+}
+
 /** Durations share overview rounding; other measurements retain their precision. */
 export function formatChartValue(
   metric: ChartMetric,
   value: number,
   unit: string,
 ): string {
-  if (metric === 'heartRate' && isHeartRateDisplayUnit(unit))
-    return formatHeartRateBpm(value);
-  const duration = formatHealthDuration(metric, value, unit);
-  if (duration !== undefined) return duration;
+  const spec = nativeAxisLabelFormat(metric, unit);
+  if (spec.kind === 'number' && spec.wholeBpm) return formatHeartRateBpm(value);
+  if (spec.kind === 'duration') {
+    const duration = formatHealthDuration(metric, value, unit);
+    if (duration !== undefined) return duration;
+  }
   const amount = formatNumber(value, { maximumSignificantDigits: 21 });
-  if (metric === 'sleep' && unit === 'min')
-    return `${amount}${t('overview.metricUnit.minutes')}`;
-  if (metric === 'steps' && unit === 'count')
-    return `${amount}${t('overview.metricUnit.steps')}`;
-  return unit ? `${amount} ${unit}` : amount;
+  return (
+    amount + (spec.kind === 'duration' ? spec.negativeSuffix : spec.suffix)
+  );
 }
 
 /** Overview already labels workout duration in minutes above the axis. */

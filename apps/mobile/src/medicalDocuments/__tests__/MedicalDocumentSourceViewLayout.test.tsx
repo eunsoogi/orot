@@ -7,7 +7,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { t } from '../../i18n';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { medicalDocumentNativeBridge } from '../medicalDocumentNativeBridge';
@@ -77,13 +77,13 @@ async function renderMeasuredSource(
   document: SavedMedicalDocument = savedSourceDocument(),
 ) {
   await render(
-    <SafeAreaInsetsContext.Provider value={noInsets}>
-      <NavigationGeometryProvider>
+    <NavigationGeometryProvider>
+      <MeasuredInsetsFixture value={noInsets}>
         <ParentViewport>
           <MedicalDocumentSourceView document={document} onBack={jest.fn()} />
         </ParentViewport>
-      </NavigationGeometryProvider>
-    </SafeAreaInsetsContext.Provider>,
+      </MeasuredInsetsFixture>
+    </NavigationGeometryProvider>,
   );
 }
 

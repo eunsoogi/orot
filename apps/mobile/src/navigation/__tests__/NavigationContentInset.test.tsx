@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { StyleSheet, View } from 'react-native';
 import {
   NavigationOcclusionContext,
@@ -18,11 +18,9 @@ function PageEnd() {
 
 test('leaves a readable gap above the toolbar as well as the device home area', async () => {
   await render(
-    <SafeAreaInsetsContext.Provider
-      value={{ top: 0, left: 0, right: 0, bottom: 34 }}
-    >
+    <MeasuredInsetsFixture value={{ top: 0, left: 0, right: 0, bottom: 34 }}>
       <PageEnd />
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   // The bar obstruction and home indicator are separate from the readable content gap.
   expect(

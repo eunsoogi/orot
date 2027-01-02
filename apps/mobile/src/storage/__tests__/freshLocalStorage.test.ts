@@ -2,12 +2,14 @@ import type { syntheticKeychain } from '../../../test-support/keychainMock';
 import { getDatabaseFileState } from '../../backup/nativeBackupMigration';
 import { permitFreshLocalStorage } from '../freshLocalStorage';
 
-jest.mock('@op-engineering/op-sqlite', () => ({ IOS_LIBRARY_PATH: 'library' }));
+jest.mock('../officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'library',
+}));
 jest.mock('../secureDatabase', () => ({ DATABASE_NAME: 'synthetic.db' }));
 jest.mock('../../backup/nativeBackupMigration', () => ({
   getDatabaseFileState: jest.fn(),
 }));
-jest.mock('react-native-keychain', () => {
+jest.mock('../deviceKeychain', () => {
   const keychain = require('../../../test-support/keychainMock');
   const { items, module } = keychain.syntheticKeychain();
   return { ...module, items };
@@ -17,9 +19,8 @@ const KEY = 'com.orot.mobile.database-encryption-key.v1';
 const MARKER = 'com.orot.mobile.database-initialization.v1';
 const SEEN = 'com.orot.mobile.stored-records-seen-date.v1';
 type Synthetic = ReturnType<typeof syntheticKeychain>;
-const keychain = jest.requireMock(
-  'react-native-keychain',
-) as Synthetic['module'] & Pick<Synthetic, 'items'>;
+const keychain = jest.requireMock('../deviceKeychain') as Synthetic['module'] &
+  Pick<Synthetic, 'items'>;
 const { items } = keychain;
 
 beforeEach(() => {

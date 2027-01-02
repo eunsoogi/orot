@@ -35,13 +35,13 @@ jest.mock('../appearanceStore', () => {
     ),
   };
 });
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
+jest.mock('../../storage/officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'synthetic-library',
   isSQLCipher: () => true,
   open: jest.fn(),
   openAppCanonicalDatabase: jest.fn(),
 }));
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED: 'u', WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'd' },
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(async () => true),
@@ -58,8 +58,8 @@ jest.mock(
       children,
 );
 
-const driver = jest.requireMock('@op-engineering/op-sqlite');
-const keychain = jest.requireMock('react-native-keychain');
+const driver = jest.requireMock('../../storage/officialDatabaseClient');
+const keychain = jest.requireMock('../../storage/deviceKeychain');
 const openNative = jest.mocked(
   driver.openAppCanonicalDatabase as () => Promise<unknown>,
 );

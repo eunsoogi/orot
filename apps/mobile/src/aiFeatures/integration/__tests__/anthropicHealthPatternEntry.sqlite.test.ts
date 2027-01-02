@@ -24,7 +24,7 @@ import {
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 
 jest.mock(
-  'react-native-keychain',
+  '../../../storage/deviceKeychain',
   () =>
     require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );

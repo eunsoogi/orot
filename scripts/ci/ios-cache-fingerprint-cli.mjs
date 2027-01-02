@@ -1,7 +1,7 @@
 import { appendFileSync } from 'node:fs';
 import { computeIosDerivedDataFingerprints } from './ios-cache-fingerprint.mjs';
 
-// Capture source and generated-input baselines before Pods; later stages verify these exact expectations.
+// Capture source and generated-input baselines before SwiftPM setup; later stages verify these exact expectations.
 if (process.argv.slice(2).join(' ') !== '--derived-data-only')
   throw new Error('Usage: ios-cache-fingerprint-cli.mjs --derived-data-only');
 const fingerprints = computeIosDerivedDataFingerprints();
@@ -14,7 +14,7 @@ appendFileSync(
 appendFileSync(
   process.env.GITHUB_ENV,
   [
-    `EXPECTED_COCOAPODS_INPUT_HASHES_JSON=${JSON.stringify({ privacyManifest: fingerprints.privacyManifestInputHash, projectFile: fingerprints.cocoapodsProjectInputHash })}`,
+    `EXPECTED_SWIFTPM_INPUT_HASHES_JSON=${JSON.stringify({ privacyManifest: fingerprints.privacyManifestInputHash, projectFile: fingerprints.swiftpmProjectInputHash })}`,
     `EXPECTED_IOS_BUILD_INPUT_FINGERPRINT=${fingerprints.buildInputs}`,
     `EXPECTED_IOS_PLATFORM_DEPENDENCY_FINGERPRINT=${fingerprints.platformDependencies}`,
   ].join('\n') + '\n',

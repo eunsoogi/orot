@@ -206,3 +206,44 @@ test('cancellation during a submitted exact batch discards its results before an
     await f.close();
   }
 });
+
+test('manual SQL controls remain submitted while owned controls retain physical receipts', async () => {
+  const f = openOpSqliteFileQueue();
+  const raw = ['BEGIN', 'SAVEPOINT s', 'ROLLBACK TO s', 'ROLLBACK'];
+  const tx = ['BEGIN TRANSACTION;', 'COMMIT;'];
+  const witness = 'SELECT ? AS witness';
+  const submitted = jest.fn(),
+    workers = jest.fn();
+  const delayed: string[] = [],
+    controls: string[] = [];
+  f.observeSubmit(submitted);
+  f.observeWorker(workers);
+  f.observeControl(sql => controls.push(sql));
+  f.delayWorker(async sql => {
+    delayed.push(sql);
+  });
+  try {
+    for (const sql of raw) await f.database.execute(sql);
+    await f.database.transaction(async transaction => {
+      const result = await transaction.execute(witness, [65]);
+      expect(result.rows).toEqual([{ witness: 65 }]);
+    });
+    expect(submitted.mock.calls.map(([sql]) => sql)).toEqual([...raw, witness]);
+    expect(submitted).toHaveBeenLastCalledWith(witness, [65]);
+    expect(delayed).toEqual([...raw, witness]);
+    expect(workers.mock.calls.map(([sql, , owned]) => [sql, owned])).toEqual([
+      ...raw.map(sql => [sql, false]),
+      [tx[0], true],
+      [witness, false],
+      [tx[1], true],
+    ]);
+    expect(
+      workers.mock.calls.every(
+        ([, elapsed]) => Number.isFinite(elapsed) && elapsed >= 0,
+      ),
+    ).toBe(true);
+    expect(controls).toEqual([raw[0], ...raw.slice(2), ...tx]);
+  } finally {
+    await f.close();
+  }
+});

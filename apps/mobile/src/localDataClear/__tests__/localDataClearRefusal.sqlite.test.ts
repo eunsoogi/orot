@@ -1,6 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/localAndMemoryStorage';
-import { resetGenericPassword } from 'react-native-keychain';
+import { resetGenericPassword } from '../../storage/deviceKeychain';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { deferred } from '../../../test-support/deferred';
 import { restoreICloudBackup } from '../../backup/iCloudBackupRestore';
@@ -26,12 +26,12 @@ import {
   withSeededLocalData,
 } from '../testSupport/localDataClearFixture';
 
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../../storage/officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock(
     'synthetic-library',
   ),
 );
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').resettableKeychainMock(),
 );
 

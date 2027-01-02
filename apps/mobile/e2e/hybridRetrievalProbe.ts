@@ -1,4 +1,4 @@
-import { isSQLCipher } from '@op-engineering/op-sqlite';
+import { isSQLCipher } from '../src/storage/officialDatabaseClient';
 import type { EvidenceChunk, HybridEvidenceSearchHit } from '@orot/rag';
 import { openLocalE5RagService } from '../src/rag/localE5RagService';
 import { SqlCipherRagEmbeddingStorage } from '../src/storage/ragEmbeddingStorage';

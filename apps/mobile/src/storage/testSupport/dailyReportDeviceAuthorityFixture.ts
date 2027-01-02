@@ -1,4 +1,4 @@
-import { setGenericPassword, getGenericPassword } from 'react-native-keychain';
+import { setGenericPassword, getGenericPassword } from '../deviceKeychain';
 
 /** Test fixed authority changes without native Keychain or product data. */
 export function dailyReportDeviceAuthorityFixture() {

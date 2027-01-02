@@ -1,9 +1,9 @@
 import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
-  useSafeAreaFrame,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+  useMeasuredSurfaceFrame,
+  useMeasuredSurfaceInsets,
+} from '../navigation/MeasuredNavigationSurface';
 import { floatingActionsOffset } from '../navigation/navigationCompactTopOcclusion';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import {
@@ -62,8 +62,8 @@ export function FloatingTopActionHost({
   readonly children: ReactNode;
 }) {
   const { fontScale } = useWindowDimensions();
-  const surface = useSafeAreaFrame();
-  const insets = useSafeAreaInsets();
+  const surface = useMeasuredSurfaceFrame();
+  const insets = useMeasuredSurfaceInsets();
   const geometry = useNavigationGeometry();
   const count = actions.length;
   const top = topActionLine(fontScale) - topActionTarget / 2;

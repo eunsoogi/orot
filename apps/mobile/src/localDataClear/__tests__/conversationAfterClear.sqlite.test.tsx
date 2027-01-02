@@ -24,7 +24,7 @@ import { startLocalDataClear } from '../localDataClearSession';
 import { serveLocalDatabase } from '../testSupport/localDataClearFixture';
 import { withLocalDataClearRemount } from '../withLocalDataClearRemount';
 
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../../storage/officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock(
     'synthetic-library',
   ),

@@ -12,7 +12,7 @@ import {
   screenReadLockFixture,
 } from '../testSupport/screenReadLockWorkers';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 /** Screen reads and writer commits on separate threads (#4065): a reader
  * statement that holds SQLite's shared lock past the writer's 120 ms commit

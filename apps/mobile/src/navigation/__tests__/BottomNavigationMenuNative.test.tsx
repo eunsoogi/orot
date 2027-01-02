@@ -3,12 +3,13 @@ import { StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 import { BottomNavigationMenu } from '../BottomNavigationMenu';
 
-jest.mock('react-native-safe-area-context', () => {
+jest.mock('../MeasuredNavigationSurface', () => {
   const React = require('react') as typeof import('react');
   const { View } = require('react-native') as typeof import('react-native');
   return {
-    SafeAreaInsetsContext: React.createContext(null),
-    SafeAreaView: ({
+    useOptionalMeasuredInsets:
+      require('../../../test-support/safeAreaMock').optionalFixtureInsets(null),
+    MeasuredSurfaceContent: ({
       children,
       style,
     }: {

@@ -19,7 +19,7 @@ import {
 } from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 
 let mockFocused = true;
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(
     () => mockFocused,
     true,

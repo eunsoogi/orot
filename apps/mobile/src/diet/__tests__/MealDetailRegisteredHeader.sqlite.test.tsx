@@ -9,7 +9,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet, View, type HostInstance } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { NavigationGlassFallbackSurface } from '../../navigation/NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -58,7 +58,7 @@ test('opening a saved meal adds Share and Delete over its scrolling content', as
   const controller = createNavigationController('diet-meal');
   const region = () => screen.getByTestId('navigation-content-region');
   const view = await render(
-    <SafeAreaInsetsContext.Provider value={insets}>
+    <MeasuredInsetsFixture value={insets}>
       <NavigationRouteAdapter
         controller={controller}
         compactChrome
@@ -74,7 +74,7 @@ test('opening a saved meal adds Share and Delete over its scrolling content', as
           </DietProviders>
         )}
       </NavigationRouteAdapter>
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   try {
     await fireEvent(

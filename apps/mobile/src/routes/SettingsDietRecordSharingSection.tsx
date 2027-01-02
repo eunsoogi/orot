@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import {
   readSavedMealRecordSettings,
   subscribeSavedMealRecordSettings,

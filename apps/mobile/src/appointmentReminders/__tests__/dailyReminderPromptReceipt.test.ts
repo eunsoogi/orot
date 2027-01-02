@@ -2,8 +2,7 @@ import '../../../test-support/mocks/typedDeviceKeychain';
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { claimDailyReminderPrompt } from '../dailyReminderPromptReceipt';
 
 beforeEach(() => {
@@ -22,7 +21,7 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(async (username, password, options) => {
       const service = options?.service ?? '';
-      const storage = STORAGE_TYPE.AES_GCM_NO_AUTH;
+      const storage = 'keychain' as const;
       receipts.set(service, { service, storage, username, password });
       return { service, storage };
     });

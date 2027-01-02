@@ -7,7 +7,7 @@ import { NavigationActionButton } from '../NavigationActionButton';
 import { appRadii } from '../../layout/appRadii';
 import { BottomNavigationMenu } from '../BottomNavigationMenu';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').edgeSafeAreaMock(),
 );
 

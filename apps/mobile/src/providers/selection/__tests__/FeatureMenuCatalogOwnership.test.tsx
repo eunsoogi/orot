@@ -28,7 +28,7 @@ import {
 } from '../../apiKey/testSupport/syntheticApiHttp';
 
 jest.mock(
-  'react-native-keychain',
+  '../../../storage/deviceKeychain',
   () =>
     require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );

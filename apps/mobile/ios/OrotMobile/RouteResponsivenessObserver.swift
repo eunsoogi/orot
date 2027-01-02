@@ -10,7 +10,6 @@
     @MainActor
     final class RouteResponsivenessObserver: NSObject {
         static let shared = RouteResponsivenessObserver()
-
         private enum Kind: String {
             case mount, press, swipe, resume
         }
@@ -18,7 +17,6 @@
         /// Ordered from best to worst, so a receipt keeps the worst state that any frame displayed.
         private enum Continuity: Int {
             case retained, replaced, changed, covered, blank
-
             var name: String {
                 ["retained", "replaced", "changed", "covered", "blank"][rawValue]
             }
@@ -59,9 +57,10 @@
         private var shown: Content?
         private var lastScreen: ResponsivenessScreen?
         private var sequence = 0
+        private var modalFirstLayout: ModalFirstLayoutProbe?
 
         func arm(requestWriter: ((Int) -> Void)?, publish: @escaping (String) -> Void) {
-            guard window == nil, let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            guard window == nil, modalFirstLayout == nil, let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
                 .flatMap(\.windows).first(where: \.isKeyWindow) else { return }
             self.window = window
             self.requestWriter = requestWriter
@@ -75,6 +74,21 @@
             center.addObserver(self, selector: #selector(activated), name: UIApplication.didBecomeActiveNotification, object: nil)
             // First mount is its own kind, so it never joins the foreground navigation samples.
             begin(.mount, origin: nil, start: CACurrentMediaTime())
+        }
+
+        /// A separate opt-in receipt on the existing display-link owner. Start
+        /// at the initial actual visible modal, then arm after it disappears.
+        func modalSnapshot(owner: String, target: String?) -> [String: Any] {
+            ModalFirstLayoutProbe.snapshot(owner: owner, target: target, existing: modalFirstLayout, canStart: window == nil && link == nil, duration: Self.deadline) { modal in
+                modalFirstLayout = modal
+                let link = CADisplayLink(target: self, selector: #selector(frame(_:)))
+                link.add(to: .main, forMode: .common)
+                self.link = link
+            }
+        }
+
+        func invalidateModal(owner: String) {
+            guard modalFirstLayout?.owner == owner else { return }; link?.invalidate(); link = nil; modalFirstLayout = nil
         }
 
         func recordWriter(_ ordinal: Int, stage: ResponsivenessWriterStage, at time: TimeInterval) {
@@ -128,6 +142,11 @@
         }
 
         @objc private func frame(_ link: CADisplayLink) {
+            if let modalFirstLayout {
+                if modalFirstLayout.sample(link) {
+                    link.invalidate(); self.link = nil
+                }; return
+            }
             guard var current = pending, let window else { return finish(nil) }
             let probe = ResponsivenessProbe(window: window)
             let probeStart = CACurrentMediaTime()

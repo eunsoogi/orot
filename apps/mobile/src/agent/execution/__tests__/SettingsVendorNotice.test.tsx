@@ -1,6 +1,6 @@
 import { openDisclosureFullText } from '../testSupport/consentSheet';
 import { render, screen } from '@testing-library/react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MeasuredFixtureProvider } from '../../../../test-support/measuredLayoutFixture';
 import InferenceDisclosureSheet from '../InferenceDisclosureSheet';
 import { disclosureFor } from '../useModelSettingsReview';
 import type { ProviderSelectionOption } from '../../../providers/selection/types';
@@ -51,7 +51,7 @@ it.each(['conversation', 'calendar'] as const)(
 
 const sheet = (id: string) =>
   render(
-    <SafeAreaProvider
+    <MeasuredFixtureProvider
       initialMetrics={{
         frame: { x: 0, y: 0, width: 430, height: 800 },
         insets: { top: 0, right: 0, bottom: 0, left: 0 },
@@ -61,7 +61,7 @@ const sheet = (id: string) =>
         summary={summaryFor(id)}
         onDecision={jest.fn()}
       />
-    </SafeAreaProvider>,
+    </MeasuredFixtureProvider>,
   );
 
 it('the consent sheet keeps one short "주의" line and the whole caution in the full view', async () => {

@@ -37,7 +37,7 @@ import {
 import { mealPhotoNative } from '../mealPhotoNative';
 import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../../storage/officialDatabaseClient', () => ({}));
 jest.mock('../../storage/nativeProtectedData', () => ({
   createNativeProtectedDataWitness: jest.fn(),
 }));

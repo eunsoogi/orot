@@ -2,7 +2,6 @@
 // records exist but cannot be compared, and stay silent when there are no
 // step records. Synthetic HealthKit samples go through the product mapper into
 // a file-backed SQLite database, then through the real display state.
-import '../testSupport/mockChartKit';
 import '../../../test-support/mocks/unfocusedNavigator';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { useEffect, useRef } from 'react';

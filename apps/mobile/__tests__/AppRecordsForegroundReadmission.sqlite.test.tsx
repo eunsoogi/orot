@@ -43,7 +43,7 @@ jest.mock('../src/storage/secureDatabase', () => ({
   openLocalStorage: async () => mockRepository,
 }));
 // The installed package is ESM; mock its normal resolved entry, not a virtual ID.
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../src/storage/officialDatabaseClient', () =>
   require('../test-support/opSqliteMock').opSqliteMock('synthetic-library'),
 );
 const mockEnableWorkoutObserver = jest.fn();

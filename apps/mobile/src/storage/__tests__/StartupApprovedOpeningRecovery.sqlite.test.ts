@@ -1,7 +1,7 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { AppState } from 'react-native';
-import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
+import { getGenericPassword } from '../deviceKeychain';
 import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { createConversationSessionStorage } from '../../aiFeatures/integration/conversationSessionStorage';
@@ -16,10 +16,9 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../deviceKeychain', () =>
   require('../../../test-support/keychainMock').writableKeychainMock(
     'synthetic-unlocked',
-    true,
   ),
 );
 
@@ -43,7 +42,7 @@ test('startup recovery retains the approved opening and final answer once in ord
     service: 'com.orot.mobile.provider-selection.v1',
     username: 'provider-selection',
     password: JSON.stringify(currentModel),
-    storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+    storage: 'keychain' as const,
   });
   try {
     await prepareBorrowedDatabase(db);

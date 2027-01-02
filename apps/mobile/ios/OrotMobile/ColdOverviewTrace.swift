@@ -47,7 +47,11 @@ final class ColdOverviewTrace {
     private var appLaunchedMs = 0.0
     private var record: ColdOverviewRecord?
     private var display: ColdOverviewDisplay?
+    private weak var sceneRoot: UIView?
     private var mounts: AnyObject?
+    private var lateRead: ColdOverviewLateMountObservation?
+    private var observe: ((@escaping () -> Void) -> AnyObject?)?
+    private let observationLifetime = ColdOverviewObservationLifetime()
     private var link: AnyObject?
 
     /// Tests give their own folder and frames.
@@ -78,8 +82,9 @@ final class ColdOverviewTrace {
         appLaunchedMs = ColdOverviewLaunch.milliseconds()
     }
 
-    /// `observe` calls back on the main thread after React placed views and returns its owner.
-    func sceneConnected(root: UIView, observe: (@escaping () -> Void) -> AnyObject?) {
+    /// The window-scoped marker signals native mounts; the actual read waits until
+    /// peer callbacks have finished at the end of this main-loop turn.
+    func sceneConnected(root: UIView, observe: @escaping (@escaping () -> Void) -> AnyObject?) {
         // A second window of the same process is not a start.
         guard record == nil else { return }
         let now = ColdOverviewLaunch.milliseconds()
@@ -105,11 +110,39 @@ final class ColdOverviewTrace {
             displayed: { [weak self] in self?.releaseDisplayWaiters() },
             ended: { [weak self] in
                 self?.mounts = nil
+                self?.lateRead = nil
+                self?.observe = nil
+                self?.observationLifetime.end()
                 self?.save()
             },
         )
         self.display = display
-        mounts = observe { [weak display] in display?.mounted() }
+        sceneRoot = root
+        self.observe = observe
+    }
+
+    private func beginObservation() {
+        guard let observe else { return }
+        self.observe = nil
+        guard let late = ColdOverviewLateMountObservation({ [weak display = display] in display?.mounted() }),
+              let token = observe({ [weak late] in late?.mark() })
+        else {
+            observationLifetime.end()
+            return
+        }
+        lateRead = late
+        mounts = token
+    }
+
+    func afterObservationEnds(_ work: @escaping () -> Void) {
+        observationLifetime.wait(work)
+    }
+
+    /// Only the startup window owns the current observation. A nil disconnect
+    /// ends it only if the original weak root is also gone.
+    func leftForeground(root: UIView?) {
+        guard sceneRoot === root else { return }
+        leftForeground()
     }
 
     func leftForeground() {
@@ -162,6 +195,7 @@ final class ColdOverviewTrace {
                 return
             default: return
             }
+            beginObservation()
             display?.reveal()
         }
     }

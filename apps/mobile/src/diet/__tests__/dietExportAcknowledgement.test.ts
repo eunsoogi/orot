@@ -1,9 +1,12 @@
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../storage/deviceKeychain';
 import { acknowledgeMealExport } from '../dietExportAcknowledgement';
 import { confirmFirstExport } from '../dietPrompts';
 
 /** SPEC 4.4: the first export explains once; "계속" is kept on this device. */
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'unlocked-this-device' },
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(),

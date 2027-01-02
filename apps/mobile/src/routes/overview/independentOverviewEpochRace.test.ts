@@ -141,33 +141,54 @@ test.each([
   ['DELETE FROM', 'discarded'],
   ['SELECT id FROM', 'published'],
 ] as const)(
-  'a direct %s already queued when BEGIN executes is classified through native settlement',
+  'a direct %s queued before BEGIN drains first and preserves exact independent-read ownership',
   async (command, expected) => {
     const f = openOpSqliteFileQueue();
     const worker = gate();
+    const entered = gate();
     const admitted = gate();
     const release = gate();
-    const owner = guardedNativeDatabase(f.database);
+    const owner = guardedNativeDatabase(
+      f.database,
+      undefined,
+      f.database.transactionWithSettlement,
+    );
     let direct: ReturnType<typeof owner.execute> | undefined;
     let writing: Promise<void> | undefined;
     let revoke: (() => void) | undefined;
+    const order: string[] = [];
     try {
       await f.database.execute('PRAGMA journal_mode=WAL');
       await seed(f.database);
+      const epoch = acquireIndependentReadEpoch(owner)!;
+      revoke = epoch.dispose;
+      expect(epoch.current()).toBe(true);
       const statement = `${command} health_observations WHERE id = ?`;
       f.delayWorker(async query => {
-        if (query === statement) await worker.reached;
+        if (query === statement) {
+          entered.release();
+          await worker.reached;
+        }
+      });
+      f.observeWorker(query => {
+        if (query === statement) order.push('direct-worker-settled');
+      });
+      f.observeControl(query => {
+        if (query.startsWith('BEGIN')) order.push('native-begin');
       });
       direct = owner.execute(statement, ['sample']);
+      await entered.reached;
       writing = owner.transaction(async () => {
         admitted.release();
         await release.reached;
       });
-      await admitted.reached; // Pinned synchronous BEGIN has already returned.
+      // Native owned BEGIN cannot overtake a submitted unscoped operation.
+      expect(order).toEqual([]);
+      expect(epoch.current()).toBe(expected === 'published');
       worker.release();
-      await direct; // Delete joined the transaction and its individual Promise settled.
-      const epoch = acquireIndependentReadEpoch(owner);
-      revoke = epoch?.dispose;
+      await direct;
+      await admitted.reached;
+      expect(order).toEqual(['direct-worker-settled', 'native-begin']);
       const publish = jest.fn();
       let versions = 0;
       const outcome = await readIndependentOverviewSnapshot(
@@ -181,13 +202,21 @@ test.each([
               await writing;
             },
           ),
-        () => epoch?.current() === true,
+        () => epoch.current(),
         async () => true,
         project,
         publish,
       );
       expect(outcome).toBe(expected);
       expect(publish).toHaveBeenCalledTimes(expected === 'published' ? 1 : 0);
+      release.release();
+      await writing;
+      // DELETE committed independently before BEGIN; no stale view can publish.
+      const remaining = await owner.execute(
+        'SELECT COUNT(*) AS count FROM health_observations WHERE id = ?',
+        ['sample'],
+      );
+      expect(remaining.rows[0]?.count).toBe(command === 'DELETE FROM' ? 0 : 1);
     } finally {
       revoke?.();
       worker.release();

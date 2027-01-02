@@ -29,7 +29,6 @@ import {
   startMedicalDocumentDeletion,
 } from '../medicalDocuments/medicalDocumentLifecycle';
 import { suspendScreenReads } from '../storage/committedScreenRead';
-import { forgetDerivedDatabaseKeys } from '../storage/derivedDatabaseKeys';
 import { notifyLocalDataCleared } from '../storage/localDataClearEvents';
 import {
   openLocalAgentMemoryDatabase,
@@ -86,7 +85,6 @@ async function removeAllLocalData(
     notePendingAllFiles(true);
     // From here on the records are gone, so nothing below is a failure.
     noteCalendarImport(true);
-    forgetDerivedDatabaseKeys();
     retireDeletedMedicalDocumentSources(protectedMedicalDocumentSourceIds());
     closeLocalAgentMemory().catch(() => undefined);
     notifyLocalDataCleared();

@@ -15,7 +15,7 @@ import {
 import { readProtectedMedicationMonth } from '../healthRecordsMedicationLibrary';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../../storage/officialDatabaseClient', () => ({}));
 
 // Another Conversation keeps calling local tools while the medication filter
 // opens. The stored dose is shown every time; deleting it is still reflected.

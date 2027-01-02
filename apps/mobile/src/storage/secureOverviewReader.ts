@@ -13,7 +13,7 @@ import type { OverviewStepReadPlan } from '../routes/overview/overviewStepReadPl
 import type { OverviewProjectionPublication } from './overviewReadContinuity';
 import type { OverviewReadScope } from './secureOverviewSelectedChartRead';
 import { AppState, Platform } from 'react-native';
-import { isSQLCipher, type DB } from '@op-engineering/op-sqlite';
+import { isSQLCipher, type DB } from './officialDatabaseClient';
 import type { SqlExecutor } from '@orot/storage';
 import { openProtectedOverviewReader } from './openProtectedOverviewReader';
 import { awaitInitialProtectedForeground } from './nativeProtectedData';

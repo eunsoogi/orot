@@ -12,7 +12,7 @@ let seen: SeenDate;
 /** A new app run: module memory is empty and the Keychain items remain. */
 function relaunch() {
   jest.resetModules();
-  jest.doMock('react-native-keychain', () => keychain.module);
+  jest.doMock('../deviceKeychain', () => keychain.module);
   seen = require('../storedRecordsSeenDate');
 }
 const settle = () => seen.readStoredRecordsSeenDate();

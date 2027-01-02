@@ -13,14 +13,14 @@ Orot은 `apps/mobile`의 iOS 앱과 루트 pnpm workspace로 구성되어 있습
 | macOS                                               | 버전은 진단 및 캐시 식별에 기록하며 고정하지 않음  |
 | Node.js                                             | 22.23.2 (`.nvmrc`; React Native는 22.13 이상 필요) |
 | pnpm                                                | 12.3.4                                             |
-| React Native / React                                | 0.87.1 / 19.2.3                                    |
-| Jest / React Native Testing Library / test-renderer | 29.7.0 / 14.0.1 / 1.2.0                            |
+| React Native / React                                | 0.89.1 / 19.3.1                                    |
+| Jest / React Native Testing Library / test-renderer | 29.7.0 / 14.2.0 / 1.3.4                            |
 | Xcode                                               | 27.2                                               |
-| Ruby / CocoaPods                                    | 4.0.7 / 1.17.0 (Homebrew)                          |
+| Ruby / Bundler (품질 도구)                          | 4.0.7 / 4.0.20                                     |
 
-앱의 최소 지원 버전은 iOS 17.0입니다. Xcode 프로젝트와 Podfile은 이 기준을 공유하며, 더 높은 버전이 필요한 테스트 대상은 별도로 유지합니다.
+앱의 최소 지원 버전은 iOS 17.0입니다. Xcode 프로젝트는 이 기준을 사용하며, 더 높은 버전이 필요한 테스트 대상은 별도로 유지합니다.
 
-Simulator에서 앱이나 native 테스트를 실제로 실행할 때 필요한 iOS Simulator 런타임을 Xcode에서 설치하세요. compile-only build는 Simulator 부팅을 요구하지 않습니다. CocoaPods가 없다면 `brew install cocoapods`로 설치합니다.
+Simulator에서 앱이나 native 테스트를 실제로 실행할 때 필요한 iOS Simulator 런타임을 Xcode에서 설치하세요. compile-only build는 Simulator 부팅을 요구하지 않습니다. React Native의 SwiftPM 의존성은 공식 CLI가 준비합니다.
 
 `xcode-select -p`가 Command Line Tools 경로를 가리키면 Xcode 개발자 디렉터리를 지정해 의존성을 설치하고 iOS 명령을 실행하세요.
 
@@ -125,7 +125,7 @@ pnpm --filter @orot/mobile run bench:apple-turns
 
 ### Native 빌드와 Simulator
 
-- DerivedData와 Pods는 해당 작업 사본 안에서만 만듭니다. 같은 SHA에 구성, SDK, 서명 설정, 대상이 모두 같은 유효한 제품이 이미 있으면 다시 빌드하지 않고 재사용합니다. 같은 SHA라도 SDK, 서명, 대상, 구성이 다르거나 제품이 없거나 입력 변경, 이전 실패, 검증 실패로 무효화되었으면 다시 빌드합니다. 재사용과 무효화 조건은 [테스트 정책](../TEST.md)을 따릅니다. SHA마다 새 DerivedData를 만들지 않고, 같은 목적의 빌드는 하나의 소유 경로를 계속 사용합니다.
+- DerivedData와 SwiftPM 생성물은 해당 작업 사본 안에서만 만듭니다. 같은 SHA에 구성, SDK, 서명 설정, 대상이 모두 같은 유효한 제품이 이미 있으면 다시 빌드하지 않고 재사용합니다. 같은 SHA라도 SDK, 서명, 대상, 구성이 다르거나 제품이 없거나 입력 변경, 이전 실패, 검증 실패로 무효화되었으면 다시 빌드합니다. 재사용과 무효화 조건은 [테스트 정책](../TEST.md)을 따릅니다. SHA마다 새 DerivedData를 만들지 않고, 같은 목적의 빌드는 하나의 소유 경로를 계속 사용합니다.
 - 작업이 끝나면 작업이 만든 Simulator를 [테스트 정책](../TEST.md)대로 종료하고 삭제합니다. 부팅된 채로 남은 기기는 수 GiB를 계속 차지합니다.
 
 ### 로컬 검사 부하
@@ -180,10 +180,10 @@ node scripts/ci/ios-test-simulator.mjs cleanup core build/ios-system-appearance-
 
 ## iOS 빌드
 
-Keychain entitlement를 사용하는 Simulator 검증은 저장소의 서명 기본값을 유지해야 합니다. `pnpm ios:build`와 [`scripts/ci/build-ios-simulator-app.sh`](../scripts/ci/build-ios-simulator-app.sh)는 `CODE_SIGNING_ALLOWED=NO`를 전달하므로 이 검증에는 사용하지 않습니다. CocoaPods를 준비하고, 기본값 검증을 마친 뒤 서명 설정을 따로 덮어쓰지 않고 빌드하세요.
+Keychain entitlement를 사용하는 Simulator 검증은 저장소의 서명 기본값을 유지해야 합니다. `pnpm ios:build`와 [`scripts/ci/build-ios-simulator-app.sh`](../scripts/ci/build-ios-simulator-app.sh)는 `CODE_SIGNING_ALLOWED=NO`를 전달하므로 이 검증에는 사용하지 않습니다. SwiftPM 의존성을 준비하고, 기본값 검증을 마친 뒤 서명 설정을 따로 덮어쓰지 않고 빌드하세요.
 
 ```sh
-pnpm --filter @orot/mobile ios:pods
+pnpm --filter @orot/mobile ios:spm
 node scripts/ci/verify-simulator-keychain-defaults.mjs
 xcodebuild \
   -workspace apps/mobile/ios/OrotMobile.xcworkspace \
@@ -286,7 +286,7 @@ node scripts/ci/ios-test-simulator.mjs cleanup fixtures build/ios-fixtures-owner
 
 실제 검증에서는 소유권 파일의 UDID를 지정한 `xcodebuild -showBuildSettings` 결과의 SDK·구성·architecture와 공개 runtime inventory의 식별자·build를 함께 읽어 확인합니다. 프로필 설정이나 단위 테스트만으로 런타임 준비·실행·종료가 확인됐다고 판단하지 않습니다.
 
-CI의 CocoaPods 의존성 준비, `OrotTests` 제품, Production 앱, OAuth 패키지 및 Simulator 빌드는 `scripts/ci/fail-on-warning.mjs`를 거칩니다. 이 도구는 `warning:`, `WARN`, CocoaPods `[!]`, `DVTAssertions: Warning` 기록을 원문 그대로 전달하고, 자식 명령이 0으로 끝나도 발견된 경고로 실패합니다. 현재 저장소는 `AppIntent`와 `AppShortcut`을 선언하지 않습니다. Xcode 27의 `appintentsmetadataprocessor`가 내는 정확한 `Metadata extraction skipped, no AppIntents.framework dependency found` 문구는 문서화된 도구 알림으로 분류해 허용합니다. CocoaPods 설치에서는 고정된 `React-Core-prebuilt`, `ReactNativeDependencies`, `hermes-engine` podspec의 스크립트 단계 알림 세 문구도 각각 정확히 한 번씩 모두 나타날 때만 허용합니다. 이 단계들은 Debug와 Release에 맞는 사전 빌드 아카이브를 선택합니다. 하나라도 빠지거나 중복되거나 문구가 바뀌면, 또는 다른 CocoaPods 알림이나 경고가 나타나면 명령은 실패합니다. 허용된 알림도 로그에 그대로 남으며, 게이트 결과는 전체·허용·차단 경고 수를 따로 기록합니다. 자식 명령의 실패 코드는 유지하며, 취소 신호를 자식에게 전달한 뒤 종료를 기다립니다. 근거와 원시 로그는 [경고 처리 기록](../vendor/patches/warning-dispositions.md)에 있습니다.
+CI의 공식 SwiftPM 의존성 준비, `OrotTests` 제품, Production 앱, OAuth 패키지 및 Simulator 빌드는 `scripts/ci/fail-on-warning.mjs`를 거칩니다. 이 도구는 `warning:`, `WARN`, `[!]`, `DVTAssertions: Warning` 기록을 원문 그대로 전달하고, 자식 명령이 0으로 끝나도 문서화되지 않은 경고로 실패합니다. 현재 저장소는 `AppIntent`와 `AppShortcut`을 선언하지 않습니다. Xcode 27의 `appintentsmetadataprocessor`가 내는 정확한 `Metadata extraction skipped, no AppIntents.framework dependency found` 문구는 문서화된 도구 알림으로 분류해 허용합니다. Hermes 미선언 전역 경고는 해당 빌드의 Metro 원본 소스 맵과 실제 설치된 외부 패키지의 정확한 토큰 위치·내용이 일치하고, 동일한 패키지 이름·버전·공식 레지스트리 무결성이 정식 및 설치된 pnpm 잠금 파일에서 확인되는 경우에만 허용합니다. 패치·워크스페이스·링크 소스, 동일한 문구의 앱 코드 경고, 매핑이 없거나 일치하지 않는 경고 등 나머지 경고는 계속 실패합니다. 확인된 외부 출처의 패키지·원본 위치·설치 소스·번들·맵 해시와 허용 여부를 함께 기록합니다. 공식 React Native 0.89.1 SwiftPM Folly 헤더의 확인된 아홉 위치에 한해 정확한 경고 문구와 공식 캐시·빌드 제품의 헤더 해시가 모두 일치하는 경우, 그리고 정확한 Metro 0.88.2 캐시 초기화 알림이 실제 빌드의 원본 맵 및 공식 도구 소스로 확인되는 경우에는 허용합니다. 다른 위치나 문구는 계속 차단합니다. 허용된 알림과 경고도 로그에 그대로 남으며, 게이트 결과는 전체·허용·차단 경고 수를 따로 기록합니다. 자식 명령의 실패 코드는 유지하며, 취소 신호를 자식에게 전달한 뒤 종료를 기다립니다. 근거와 원시 로그는 [경고 처리 기록](../vendor/patches/warning-dispositions.md)에 있습니다.
 
 `pnpm lint`는 모바일 앱과 패키지 및 저장소 루트의 ESLint 실행에 모두 `--max-warnings 0`을 지정해 경고를 로컬 품질 검사와 CI에서 실패로 처리합니다.
 
@@ -408,7 +408,7 @@ Release 관측은 21개 기능 cohort에 배정됩니다. Debug의 28개와 Spee
 
 ## 전체 CI와 제품 재사용
 
-Production의 signing defaults 검증은 별도 20분 선행 작업에서 기존 Debug·Release 및 Simulator·iPhoneOS의 실제 workspace 설정을 확인합니다. 생성된 Pods 프로젝트와 xcconfig가 필요하므로 고정 의존성 준비는 두 호스트에서 수행하지만 앱 빌드는 반복하지 않습니다. source SHA·run·attempt·입력 digest·실제 생성된 signing 설정 fingerprint·실제 Xcode/SDK가 일치하는 검증 근거만 Production receipt에 결합하며, 누락·불일치·실패·취소·건너뛰기는 성공으로 처리하지 않습니다. 이는 암호학적 서명이 아닌 실행 출처 검증입니다. 두 작업 모두 20분 제한을 유지하며 전체 대기시간과 의존성 설치 비용은 늘어납니다. 관측된 cold build 자체가 약 19분 50초를 사용했으므로 분리만으로 이후 hosted 완료를 보장하지 않습니다.
+Production의 signing defaults 검증은 별도 20분 선행 작업에서 기존 Debug·Release 및 Simulator·iPhoneOS의 실제 workspace 설정을 확인합니다. 공식 SwiftPM 생성 xcconfig가 필요하므로 고정 의존성 준비는 두 호스트에서 수행하지만 앱 빌드는 반복하지 않습니다. source SHA·run·attempt·입력 digest·실제 생성된 signing 설정 fingerprint·실제 Xcode/SDK가 일치하는 검증 근거만 Production receipt에 결합하며, 누락·불일치·실패·취소·건너뛰기는 성공으로 처리하지 않습니다. 이는 암호학적 서명이 아닌 실행 출처 검증입니다. 두 작업 모두 20분 제한을 유지하며 전체 대기시간과 의존성 설치 비용은 늘어납니다. 관측된 cold build 자체가 약 19분 50초를 사용했으므로 분리만으로 이후 hosted 완료를 보장하지 않습니다.
 
 Full E2E graph의 각 독립 Mac 작업에는 최대 20분의 GitHub Actions 하드리밋을 적용합니다. Questions의 Conversation은 composer·화면 모드 전환 메서드를, Accessibility는 키보드·큰 글자 메서드를 완전한 단위로 나누어 실행합니다. 모든 28개 cohort를 실행하고 auth suite를 별도 job으로 마친 뒤 전체 receipt를 검증합니다. 빌드·Simulator 준비·테스트·정리를 포함한 작업 시간이며, 취소나 미실행은 통과로 집계하지 않습니다.
 
@@ -422,7 +422,7 @@ Full E2E의 cohort 및 build job들은 기존 concurrency 그룹 안에서 실�
 
 Production 빌드는 기본 entry·flags의 앱, 실제 Apple SDK 연결, 기본 Keychain 설정을 검증합니다. OAuth 빌드는 별도 DerivedData에서 Simulator harness와 macOS XCTest bundle을 컴파일하고 정확한 test inventory·내장 fixture·source·run·attempt·toolchain·digest를 함께 전달합니다. OAuth 실행은 이를 검증한 뒤 별도 VM에서 68개 package 테스트를 컴파일 없이 실행합니다. 실행 결과와 두 빌드 의무는 Linux의 Build 상태가 함께 검증합니다. Production과 OAuth는 Debug·Release producer의 선행 조건이 아니며 모두 최종 통과 조건으로 남습니다. 독립 iOS 컴파일이나 테스트 실패가 완료된 생산용 결과를 지우지 않습니다.
 
-production 캐시는 복원과 저장을 분리합니다. 캐시에 포함되는 기본 앱의 빌드·Apple SDK 연결·Keychain 의무와 manifest 검증이 성공하면 전용 빌드 작업에서 DerivedData·Pods를 저장합니다. 별도로 전달하는 OAuth 제품은 이 캐시에 포함하지 않으며 OAuth 실행 성공은 최종 Build와 전체 집계에서 요구합니다. 앞 단계가 실패하거나 production이 아닌 실행은 저장하지 않고, 정확한 cache key가 이미 있으면 중복 저장하지 않습니다. 이후 테스트 실패는 전체 검증을 실패로 유지합니다. 실제 재사용 여부는 다음 실행의 cache hit, 입력·제품 검증, `app_reusable`과 컴파일 생략을 확인하며 저장·복원 비용도 함께 측정합니다.
+production 캐시는 복원과 저장을 분리합니다. 캐시에 포함되는 기본 앱의 빌드·Apple SDK 연결·Keychain 의무와 manifest 검증이 성공하면 전용 빌드 작업에서 DerivedData를 저장합니다. 별도로 전달하는 OAuth 제품은 이 캐시에 포함하지 않으며 OAuth 실행 성공은 최종 Build와 전체 집계에서 요구합니다. 앞 단계가 실패하거나 production이 아닌 실행은 저장하지 않고, 정확한 cache key가 이미 있으면 중복 저장하지 않습니다. 이후 테스트 실패는 전체 검증을 실패로 유지합니다. 실제 재사용 여부는 다음 실행의 cache hit, 입력·제품 검증, `app_reusable`과 컴파일 생략을 확인하며 저장·복원 비용도 함께 측정합니다.
 
 cohort의 한 단계나 독립 fixture 사례가 실패하면 원래 로그와 결과를 보존하고 소유한 자료를 정리한 뒤 후속 실행을 중단합니다. 실행하지 않은 cohort 단계는 `not-run`, fixture는 `notRun` 목록에 기록하며 성공으로 집계하지 않습니다. 한 `xcodebuild` 호출 내부에서 여러 사례가 실행되는 경계는 별도이며, 이 스케줄링 중단만으로 모든 사례가 첫 실패 순간에 중단됐다고 주장하지 않습니다. 실패·누락·skip·취소·오래된 결과가 있으면 전체 검증은 실패합니다. Backup restore와 local-model 재실행의 종속 단계는 전용 순서를 유지합니다. Provider 프로필의 8개 원래 테스트도 필수입니다. Foundation Models 관련 네 사례는 명시적인 mock 응답으로 앱·브리지·workflow를 검증합니다. mock 결과를 실제 Apple 모델 실행으로 표시하거나, 실패한 앱 동작을 skip으로 처리하지 않습니다. Speech와 다른 원래 검증의 실제 실행 요구는 유지합니다.
 

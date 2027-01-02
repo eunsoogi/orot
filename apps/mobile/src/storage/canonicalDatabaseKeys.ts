@@ -3,7 +3,7 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from './deviceKeychain';
 
 // The device-only initialization marker and independently protected key are
 // consumed by native startup on the same application-owned database path.

@@ -234,7 +234,12 @@ test('a key that cannot be read is not reported as missing', async () => {
       async ({ service }: { service: string }) => {
         const item = items.get(service);
         return item
-          ? { username: item.account, password: item.password }
+          ? {
+              service,
+              username: item.account,
+              password: item.password,
+              storage: 'keychain' as const,
+            }
           : false;
       },
     );

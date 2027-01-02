@@ -19,12 +19,12 @@ import { useSettingsRouteSummaries } from '../../../routes/SettingsRouteAccountS
 import { t } from '../../../i18n';
 
 jest.mock(
-  'react-native-keychain',
+  '../../../storage/deviceKeychain',
   () =>
     require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
+jest.mock('@react-navigation/core', () => ({
+  ...jest.requireActual('@react-navigation/core'),
   useIsFocused: () => true,
 }));
 

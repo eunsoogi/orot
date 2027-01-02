@@ -18,7 +18,7 @@ import { storedDataRecoveryStyles } from '../storedDataRecoveryStyles';
 jest.mock('../../storage/storedRecordsSeenDate', () => ({
   readStoredRecordsSeenDate: jest.fn(async () => new Date(2026, 11, 7)),
 }));
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0),
 );
 

@@ -65,18 +65,9 @@ mockMeasureInWindow(function (
   }
 });
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const safeInsets = { top: 0, left: 0, right: 0, bottom: 34 };
-  return {
-    SafeAreaInsetsContext: React.createContext(safeInsets),
-    useSafeAreaInsets: () => safeInsets,
-    SafeAreaProvider: ({ children }: { children?: React.ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: React.ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
-});
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
+  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
+);
 
 function geometry(width: number, divided: boolean): NavigationGeometryPayload {
   return {

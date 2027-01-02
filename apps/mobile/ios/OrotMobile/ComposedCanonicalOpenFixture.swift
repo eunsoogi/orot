@@ -56,7 +56,7 @@
                         finish: @escaping ([String: Any]) -> Void)
         {
             // Use the product capability the React Native bridge actually exports.
-            guard module.constantsToExport()?["supportsLiveCommonConversationToolsV3"] as? Bool == true,
+            guard module.constantsToExport()["supportsLiveCommonConversationToolsV3"] as? Bool == true,
                   allowed, session == nil, module.active == nil,
                   let namespace = SettingsConsentRealtimeFixture.canonicalNamespace(identifier),
                   let value = RealtimeVoiceCanonicalHealthAdmission.read(

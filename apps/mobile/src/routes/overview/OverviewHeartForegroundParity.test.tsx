@@ -4,7 +4,6 @@ import '../../../test-support/mocks/ownedLocalStorage';
 import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { runPreviouslyRequestedHealthKit } from '../../healthkit/autoSync';
 import { healthKitAutoSyncCheckpointKey } from '../../healthkit/autoSyncCheckpoint';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
@@ -40,7 +39,7 @@ const atRest = ['at-rest', 'workout-first', 'late-answer'];
 test.each([...atRest, 'source', 'lock', 'owner'])(
   'mounted heart rows keep their value on return and handle explicit events: %s',
   async mode => {
-    const lane = await setup(openOpSqliteFileQueue());
+    const lane = await workoutAnswer.setupObservedWorkoutAnswer(setup);
     const database = await openLocalAgentMemoryDatabase();
     const repository = bindProtectedLocalRepositories(
       lane.repository,

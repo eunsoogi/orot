@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { PageHeading } from '../../layout/PageHeading';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurface';
@@ -54,7 +54,7 @@ test.each([
     function App({ show }: { readonly show: boolean }) {
       const [tab, select] = useState<'overview' | 'settings'>('overview');
       return (
-        <SafeAreaInsetsContext.Provider
+        <MeasuredInsetsFixture
           value={{ top: 59, bottom: 34, left: 0, right: 0 }}
         >
           <NavigationRouteAdapter
@@ -71,7 +71,7 @@ test.each([
           >
             {() => <RouteBody tab={tab} />}
           </NavigationRouteAdapter>
-        </SafeAreaInsetsContext.Provider>
+        </MeasuredInsetsFixture>
       );
     }
     const app = await render(<App show={false} />);

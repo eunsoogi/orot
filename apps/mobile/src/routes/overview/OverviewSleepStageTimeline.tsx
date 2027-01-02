@@ -5,7 +5,7 @@ import {
   useColorScheme,
   useWindowDimensions,
 } from 'react-native';
-import Svg, { Line } from 'react-native-svg';
+import { HealthDecoration } from '../../layout/HealthDecoration';
 import { AppText as Text } from '../../layout/AppText';
 import { formatHealthDurationReading as formatHealthDuration } from '../../i18n/healthMeasurementDisplay';
 import { appColors } from '../../layout/appColors';
@@ -102,30 +102,19 @@ export function OverviewSleepStageTimeline({
   const caption = (value: number) => intervalTime.format(value);
   return (
     <View style={styles.content} testID="overview-sleep-stage-timeline">
-      <Svg
-        width="100%"
-        height={shown.length * rowHeight}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-        accessibilityElementsHidden
-      >
-        {shown.slice(0, -1).map(stage => {
-          const y = rowFor(stage) + rowHeight - 0.5;
-          return (
-            <Line
-              key={stage}
-              x1={0}
-              x2="100%"
-              y1={y}
-              y2={y}
-              // eslint-disable-next-line orot-design/no-raw-color-literals -- Dotted chart gridline paired with the stage palette; not text.
-              stroke={scheme === 'dark' ? '#666f7b' : '#949da8'}
-              strokeWidth={1}
-              strokeDasharray="1 3"
-            />
-          );
-        })}
-      </Svg>
+      <HealthDecoration
+        style={[StyleSheet.absoluteFill, { height: shown.length * rowHeight }]}
+        decoration={{
+          kind: 'horizontalGuides',
+          // eslint-disable-next-line orot-design/no-raw-color-literals -- Dotted chart gridline paired with the stage palette; not text.
+          color: scheme === 'dark' ? '#666f7b' : '#949da8',
+          guides: shown.slice(0, -1).map(stage => ({
+            y: rowFor(stage) + rowHeight - 0.5,
+            relative: false,
+            dash: [1, 3],
+          })),
+        }}
+      />
       <View style={styles.labels}>
         {shown.map(stage => (
           <View

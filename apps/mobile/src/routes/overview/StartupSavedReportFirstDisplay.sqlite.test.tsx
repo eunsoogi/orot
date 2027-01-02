@@ -11,7 +11,7 @@ import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import * as periods from '../../storage/symptomSummaryPeriods';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').removableKeychainMock(),
 );
 

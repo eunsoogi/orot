@@ -14,7 +14,7 @@ import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { screenReads } from '../testSupport/screenReadsDuringHealthKitCommit';
 import { screenReaderStorePerTest } from '../testSupport/screenReadWorkload';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 /** #4065 correctness of the production screen reader on a synthetic file. */
 const context = screenReaderStorePerTest();

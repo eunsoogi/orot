@@ -1,7 +1,7 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { open, type DB } from '../officialDatabaseClient';
 import { AppState } from 'react-native';
 import { createSecureOverviewReader } from '../secureOverviewReader';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
@@ -18,7 +18,7 @@ import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
 import { readonlyOpen } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
 );
 

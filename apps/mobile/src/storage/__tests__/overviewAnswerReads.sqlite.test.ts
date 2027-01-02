@@ -7,7 +7,7 @@ import {
   withAnswerReads,
 } from '../testSupport/overviewAnswerReadsFixture';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 jest.mock('../nativeProtectedData', () => ({
   createNativeProtectedDataWitness: jest.fn(),
 }));

@@ -7,7 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Button } from 'react-native';
-import { getGenericPassword } from 'react-native-keychain';
+import { getGenericPassword } from '../../storage/deviceKeychain';
 import type { createLiveConversationToolsSettingsFixture } from '../../voiceSettings/testSupport/liveConversationToolsSettingsFixture';
 import type { fixture as liveProtectedFixture } from './liveResponsesProtectedFixture';
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';

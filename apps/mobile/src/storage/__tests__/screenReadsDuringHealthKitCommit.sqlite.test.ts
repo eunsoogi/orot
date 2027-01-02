@@ -12,7 +12,7 @@ import {
   round,
 } from '../testSupport/screenReadWorkload';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 declare const console: { log(...values: unknown[]): void };
 

@@ -1,4 +1,4 @@
-import { NavigationContainer } from '@react-navigation/native';
+import { BaseNavigationContainer } from '@react-navigation/core';
 import { render, screen } from '@testing-library/react-native';
 import {
   NavigationRootLayoutContext,
@@ -27,7 +27,7 @@ test('the live window prevents a stale wide rail measurement from shrinking the 
   const wide = { width: 722, height: 603, scale: 3, fontScale: 1 };
   function route(layout: NavigationRootLayout = rightRail) {
     return (
-      <NavigationContainer>
+      <BaseNavigationContainer>
         <NavigationRootLayoutContext.Provider value={layout}>
           <DietProviders
             repository={fixture.repository}
@@ -46,7 +46,7 @@ test('the live window prevents a stale wide rail measurement from shrinking the 
             />
           </DietProviders>
         </NavigationRootLayoutContext.Provider>
-      </NavigationContainer>
+      </BaseNavigationContainer>
     );
   }
 

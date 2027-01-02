@@ -1,5 +1,5 @@
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMeasuredSurfaceInsets } from '../navigation/MeasuredNavigationSurface';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import {
@@ -49,7 +49,7 @@ function ArchivedPairedDetailBody({
   readonly close: () => void;
   readonly fullWindow: boolean;
 }) {
-  const insets = useSafeAreaInsets();
+  const insets = useMeasuredSurfaceInsets();
   const {
     rail,
     showCompactClose,

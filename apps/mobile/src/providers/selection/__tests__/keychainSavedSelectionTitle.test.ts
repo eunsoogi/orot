@@ -1,11 +1,10 @@
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../../storage/deviceKeychain';
 import { KeychainProviderSelectionStore } from '../keychainSelectionStore';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../../storage/deviceKeychain', () =>
   require('../../../../test-support/keychainMock').resettableKeychainMock(
     'device-only',
   ),
@@ -17,7 +16,7 @@ const setGenericPasswordMock = jest.mocked(setGenericPassword);
 it('keeps presentation restart-safe and separate from the authority-facing identity', async () => {
   jest.clearAllMocks();
   let raw: string | undefined;
-  const storage = STORAGE_TYPE.AES_GCM_NO_AUTH;
+  const storage = 'keychain' as const;
   getGenericPasswordMock.mockImplementation(async () =>
     raw === undefined
       ? false

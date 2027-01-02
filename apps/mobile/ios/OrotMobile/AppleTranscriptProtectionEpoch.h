@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../node_modules/@op-engineering/op-sqlite/cpp/OrotCanonicalRetirement.hpp"
+#include "CanonicalStorage/OrotCanonicalRetirement.hpp"
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -15,7 +15,7 @@ class ProtectionEpoch final {
     uint64_t load() const { return epoch_.load(); }
 
     void set(bool available) {
-        std::shared_ptr<opsqlite::OrotCanonicalRetirement> retired;
+        std::shared_ptr<orot::OrotCanonicalRetirement> retired;
         {
             std::lock_guard lock(mutex_);
             const auto word = epoch_.load();
@@ -23,7 +23,7 @@ class ProtectionEpoch final {
                 return;
             if (available) {
                 try {
-                    observers_ = std::make_shared<opsqlite::OrotCanonicalRetirement>();
+                    observers_ = std::make_shared<orot::OrotCanonicalRetirement>();
                 } catch (...) {
                     return; // Without an observer ledger, admission remains unavailable.
                 }
@@ -36,8 +36,8 @@ class ProtectionEpoch final {
             retired->retire();
     }
 
-    std::shared_ptr<const opsqlite::OrotCanonicalRetirement::Subscription>
-    observe(uint64_t epoch, opsqlite::OrotCanonicalRetirement::Subscription enqueue) {
+    std::shared_ptr<const orot::OrotCanonicalRetirement::Subscription>
+    observe(uint64_t epoch, orot::OrotCanonicalRetirement::Subscription enqueue) {
         std::lock_guard lock(mutex_);
         if (!observers_ || epoch_.load() != epoch)
             return {};
@@ -47,6 +47,6 @@ class ProtectionEpoch final {
   private:
     std::atomic<uint64_t> epoch_{0};
     std::mutex mutex_;
-    std::shared_ptr<opsqlite::OrotCanonicalRetirement> observers_;
+    std::shared_ptr<orot::OrotCanonicalRetirement> observers_;
 };
 } // namespace orot::apple_transcript

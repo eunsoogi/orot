@@ -8,8 +8,8 @@ import type { SavedPeriodSummarySource } from '../../diseaseHypotheses/savedSumm
 import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { assertPeriodNotRemoved } from '../conversationPeriodRemoval';
 
-/** Keep the native exact allowlist in sync with static source SQL, never bindings
- * or user data. Runtime mismatches fall back to normal execution, not stale results. */
+/** Exercise the sixteen actual static source SQL queries; the generated host
+ * corpus contains no bound user data and is not a production cache policy. */
 test('a period check uses sixteen fixed queries with bound values', async () => {
   const queries = new Set<string>();
   for (const topic of [
@@ -56,16 +56,6 @@ test('a period check uses sixteen fixed queries with bound values', async () => 
   ).OROT_NATIVE_MANIFEST_DIR;
   if (output) {
     const values = [...queries].sort();
-    writeFileSync(
-      join(output, 'OrotPeriodQueries.hpp'),
-      '#pragma once\n#include <string>\n#include <string_view>\nnamespace opsqlite {\n' +
-        '// Generated from the sixteen static period removal queries. No user inputs.\n' +
-        'inline bool orotCacheEligible(const std::string& sql) {\n' +
-        '  static constexpr std::string_view queries[] = {\n' +
-        values.map(sql => JSON.stringify(sql) + ',').join('\n') +
-        '\n  };\n  for (const auto query : queries) if (query == sql) return true;\n' +
-        '  return false;\n}\n} // namespace opsqlite\n',
-    );
     writeFileSync(
       join(output, 'PeriodRemovalAllowlist.hpp'),
       '#pragma once\n#include <string>\n#include <unordered_set>\n' +

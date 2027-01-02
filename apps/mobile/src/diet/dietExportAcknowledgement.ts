@@ -2,7 +2,7 @@ import {
   ACCESSIBLE,
   getGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../storage/deviceKeychain';
 import { confirmFirstExport } from './dietPrompts';
 
 const service = 'com.orot.mobile.diet-export-acknowledged.v1';

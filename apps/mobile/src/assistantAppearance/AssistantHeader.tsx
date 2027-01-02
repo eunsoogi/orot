@@ -1,6 +1,6 @@
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useEffect, useRef, useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import {
   AccessibilityInfo,
   AppState,

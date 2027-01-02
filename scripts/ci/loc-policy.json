@@ -9,6 +9,7 @@
     ".cjs",
     ".entitlements",
     ".h",
+    ".hpp",
     ".ini",
     ".java",
     ".js",
@@ -31,6 +32,7 @@
     ".toml",
     ".ts",
     ".tsx",
+    ".xcconfig",
     ".xcfilelist",
     ".xcprivacy",
     ".xcscheme",
@@ -53,20 +55,19 @@
     ".xcode.env",
     "Dockerfile",
     "Gemfile",
-    "Makefile",
-    "Podfile"
+    "Makefile"
   ],
   "excludedFilenames": {
     "package-lock.json": "Dependency lockfile; its resolved dependency graph is not maintained source.",
     "package.resolved": "Dependency lockfile; its resolved dependency graph is not maintained source.",
     "pnpm-lock.yaml": "Dependency lockfile; its resolved dependency graph is not maintained source.",
-    "podfile.lock": "Dependency lockfile; its resolved dependency graph is not maintained source.",
     "project.pbxproj": "Serialized Xcode project metadata; it is generated and maintained by Xcode rather than as source code.",
     "yarn.lock": "Dependency lockfile; its resolved dependency graph is not maintained source."
   },
   "excludedPaths": {
     "apps/mobile/ios/OrotMobile/Images.xcassets/AppIcon.appiconset/Contents.json": "Serialized Xcode asset-catalog metadata, not executable configuration.",
-    "apps/mobile/ios/OrotMobile/Images.xcassets/Contents.json": "Serialized Xcode asset-catalog metadata, not executable configuration."
+    "apps/mobile/ios/OrotMobile/Images.xcassets/Contents.json": "Serialized Xcode asset-catalog metadata, not executable configuration.",
+    "apps/mobile/ios/OrotMobile/SQLCipher-LICENSE.txt": "The official binary package license terms, copied unchanged for required distribution attribution; legal text, not maintained executable source."
   },
   "excludedExtensions": {
     ".jar": "Binary tool archive; it has no meaningful physical source lines.",
@@ -90,6 +91,7 @@
     "node_modules": "Installed dependency output.",
     "pods": "Installed CocoaPods output.",
     "target": "Generated compiler output.",
-    "vendor": "Vendored dependency output."
+    "vendor": "Vendored dependency output.",
+    ".build": "Generated SwiftPM build output."
   }
 }

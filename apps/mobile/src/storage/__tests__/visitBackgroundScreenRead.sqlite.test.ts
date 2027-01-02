@@ -21,7 +21,7 @@ import {
 } from '../testSupport/visitBackgroundEvidenceFixture';
 import { appendCapturedVisitTurn } from '../testSupport/visitBackgroundEvidenceRun';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 jest.setTimeout(60_000);
 
 beforeEach(() => {

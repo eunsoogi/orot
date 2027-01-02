@@ -1,5 +1,5 @@
 import { duringLocalActivity } from '../localDataClear/localDataClearActivity';
-import { open } from '@op-engineering/op-sqlite';
+import { open } from '../storage/officialDatabaseClient';
 import {
   optionalICloudBackupModule,
   type ICloudBackupRunNativeModule,

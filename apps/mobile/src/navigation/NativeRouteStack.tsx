@@ -1,9 +1,9 @@
 import {
-  NavigationContainer,
+  BaseNavigationContainer,
   StackActions,
   useNavigationContainerRef,
-} from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+} from '@react-navigation/core';
+import { createOrotNativeStackNavigator } from './OrotNativeStackNavigator';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
@@ -23,7 +23,7 @@ import {
   type NativeRouteRegistry,
 } from './nativeRouteRegistry';
 
-const Stack = createNativeStackNavigator<NativeRouteParamList>();
+const Stack = createOrotNativeStackNavigator();
 
 interface NativeRouteStackProps<Name extends string> {
   readonly controller: NavigationController<Name>;
@@ -77,15 +77,18 @@ export function NativeRouteStack<Name extends string>({
       isTransitioning,
       canNativeGoBack,
       prepareNativeBack: routeKey => {
+        const current = controller.getSnapshot().routes;
         const permitted = canNativeGoBack(routeKey);
         allowedNativeRemoval.current = permitted ? routeKey : null;
         observeNavigationTest('beforeRemove-permission', {
           routeKey,
           permitted,
           allowance: allowedNativeRemoval.current,
-          logicalKeys: controller.getSnapshot().routes.map(item => item.key),
+          logicalKeys: current.map(item => item.key),
           nativeKeys: getNativeRouteKeys(),
         });
+        // The controller already authorized a mirror-only removal if the route is absent.
+        return permitted || !current.some(item => item.key === routeKey);
       },
       requestBack,
       renderRoute: route => renderRoute(route as NavigationRoute<Name>),
@@ -140,7 +143,6 @@ export function NativeRouteStack<Name extends string>({
       }
       return;
     }
-
     requestRemovalSync();
   }, [
     getNativeRouteKeys,
@@ -154,7 +156,7 @@ export function NativeRouteStack<Name extends string>({
 
   return (
     <NativeRouteRegistryContext.Provider value={registry}>
-      <NavigationContainer
+      <BaseNavigationContainer
         ref={navigationRef}
         onReady={() => setReady(true)}
         onStateChange={() => {
@@ -238,7 +240,7 @@ export function NativeRouteStack<Name extends string>({
             })}
           />
         </Stack.Navigator>
-      </NavigationContainer>
+      </BaseNavigationContainer>
     </NativeRouteRegistryContext.Provider>
   );
 }

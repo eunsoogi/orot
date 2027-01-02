@@ -1,4 +1,4 @@
-import * as keychain from 'react-native-keychain';
+import * as keychain from '../../storage/deviceKeychain';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { ReadSavedHistoryDisplay } from '../conversationSavedHistoryDisplay';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
@@ -172,7 +172,7 @@ export async function replaceContextualOpeningTestSelection(wasPlan: boolean) {
     .spyOn(keychain, 'setGenericPassword')
     .mockImplementation(async (_user, value) => {
       saved = value;
-      return { service: 'fixture', storage: keychain.STORAGE_TYPE.AES_GCM };
+      return { service: 'fixture', storage: 'keychain' as const };
     });
   const read = jest
     .spyOn(keychain, 'getGenericPassword')
@@ -180,7 +180,7 @@ export async function replaceContextualOpeningTestSelection(wasPlan: boolean) {
       service: 'fixture',
       username: 'provider-selection',
       password: saved,
-      storage: keychain.STORAGE_TYPE.AES_GCM,
+      storage: 'keychain' as const,
     }));
   try {
     await providerSelectionStore.save(wasPlan ? plan : apple);

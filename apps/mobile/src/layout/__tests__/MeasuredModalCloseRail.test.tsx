@@ -11,8 +11,8 @@ import {
 } from '../MeasuredModalRail';
 
 jest.mock('../../navigation/NavigationGeometryProvider');
-jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+jest.mock('../../navigation/MeasuredNavigationSurface', () => ({
+  useMeasuredSurfaceInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
 const left = {

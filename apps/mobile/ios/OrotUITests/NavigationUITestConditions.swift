@@ -40,7 +40,7 @@ enum NavigationUITestConditions {
         _ = observationSnapshot(app, testCase: testCase, attachmentName: "adaptive-panel-native-geometry")
     }
 
-    /// The test-only root exposes the public native SafeAreaListener event. Compare its actual frame before using the insets for another view.
+    /// The test-only root exposes its independent public UIKit frame and insets. Compare its actual frame before using the insets for another view.
     static func safeArea(_ app: XCUIApplication, testCase: XCTestCase? = nil) throws -> SafeAreaObservation {
         let marker = UITestConditions.element(app, "safe-area-test-observation")
         XCTAssertTrue(UITestConditions.exists(marker), app.debugDescription)

@@ -10,7 +10,10 @@ import { render, screen } from '@testing-library/react-native';
 import { SavedGeneratedReportDetail } from '../SavedGeneratedReportDetail';
 import { SavedConversationAnswerDetail } from '../SavedConversationAnswerDetail';
 import { t } from '../../i18n';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../storage/deviceKeychain';
 import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { visitQuestionsLinkMemoryDeviceOwner } from '../../storage/ordinaryConversationMemoryDeviceOwner';
@@ -23,8 +26,7 @@ import {
 import {
   savedMemoryKind,
   savedMemoryKinds,
-  type SavedMemoryKind,
-  type SavedMemoryWord,
+  classifiedSavedMemoryWords,
 } from '../testSupport/savedMemoryKinds';
 import { ownLookupDatabase } from '../testSupport/ownLookupDatabase';
 import { savedMemoryTexts } from '../testSupport/savedMemoryTexts';
@@ -108,16 +110,7 @@ afterAll(() => {
   restoreFingerprint?.();
 });
 
-const classified = (
-  Object.entries(savedMemoryKinds) as [
-    SavedMemoryKind,
-    Record<SavedMemoryWord, readonly string[]>,
-  ][]
-).flatMap(([kind, items]) =>
-  (Object.entries(items) as [SavedMemoryWord, readonly string[]][]).map(
-    ([word, tools]) => ({ kind, word, tools: [...tools].sort() }),
-  ),
-);
+const classified = classifiedSavedMemoryWords;
 
 test('every kind the Memory screen lists is classified, and no other', () => {
   expect([...new Set(rows.map(savedMemoryKind))].sort()).toEqual(

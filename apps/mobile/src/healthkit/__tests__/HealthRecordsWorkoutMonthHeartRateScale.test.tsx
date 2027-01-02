@@ -1,3 +1,4 @@
+import { mountedRangeDrawings } from '../../ui/charts/testSupport/rangeDrawing';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { HealthRecordsWorkoutMonthHeartRate } from '../HealthRecordsWorkoutMonthHeartRate';
 import { useRecordsWorkoutMonthHeartRate } from '../useRecordsWorkoutMonthHeartRate';
@@ -30,12 +31,8 @@ test('the workout heart-rate chart draws its lowest and highest BPM on the scale
     'layout',
     { nativeEvent: { layout: { width: 300 } } },
   );
-  const plot = screen.getByTestId('chart-range-plot', {
-    includeHiddenElements: true,
-  });
-  // SVG text keeps the string it draws in the content of its span.
-  const labels = plot
-    .queryAll(element => element.type === 'RNSVGTSpan')
-    .map(element => element.props.content);
+  const labels = mountedRangeDrawings().flatMap(plot =>
+    plot.labels.map(label => label.text),
+  );
   expect(labels).toEqual(expect.arrayContaining(['90 BPM', '150 BPM']));
 });

@@ -2,8 +2,7 @@ import '../../../test-support/mocks/typedDeviceKeychain';
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { createVoiceSettingsStore } from '../createVoiceSettingsStore';
 
 const service = 'synthetic-voice-settings';
@@ -46,7 +45,7 @@ beforeEach(() => {
     return item
       ? {
           service: options?.service ?? '',
-          storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+          storage: 'keychain' as const,
           ...item,
         }
       : false;
@@ -56,7 +55,7 @@ beforeEach(() => {
     .mockImplementation(async (username, password, options) => {
       const id = options?.service ?? '';
       items.set(id, { username, password });
-      return { service: id, storage: STORAGE_TYPE.AES_GCM_NO_AUTH };
+      return { service: id, storage: 'keychain' as const };
     });
 });
 afterEach(() => jest.restoreAllMocks());

@@ -7,18 +7,23 @@ final class NavigationGeometryView: UIView {
         didSet { publishGeometryIfNeeded() }
     }
 
+    @objc var onLocalSurfaceChange: RCTDirectEventBlock? {
+        didSet { localSurface.listenerChanged(self, send: onLocalSurfaceChange, previous: oldValue) }
+    }
+
+    private let localSurface = NavigationLocalSurfaceObservation()
     private var lastSnapshotData: Data?
     private var hasHinge: Bool?
     private var hingeProbe: UIInteraction?
     private var windowObservationID: String?
-    private let keyboard: NavigationDockedKeyboard
+    private let keyboard: NavigationDockedKeyboard?
     private let systemSheet = NavigationSystemSheetObservation()
 
     /// Observe public hinge identity and the actual mounted controls, without inspecting route contents.
     private func observeWindowGeometry() {
         NotificationCenter.default.addObserver(self, selector: #selector(navigationFrameChanged),
                                                name: Notification.Name("OrotNavigationSurfaceGeometryDidChange"), object: nil)
-        keyboard.changed = { [weak self] in self?.publishGeometryIfNeeded() }
+        keyboard?.changed = { [weak self] in self?.publishGeometryIfNeeded() }
         systemSheet.ended = { [weak self] in
             // Ask UIKit for current regions again; it need not lay this sensor out after a sheet.
             self?.setNeedsUpdateConstraints()
@@ -45,12 +50,14 @@ final class NavigationGeometryView: UIView {
         self.init(frame: frame, keyboard: NavigationDockedKeyboard())
     }
 
-    init(frame: CGRect, keyboard: NavigationDockedKeyboard) {
+    init(frame: CGRect, keyboard: NavigationDockedKeyboard?) {
         self.keyboard = keyboard
         super.init(frame: frame)
         backgroundColor = .clear
         isOpaque = false
-        observeWindowGeometry()
+        if keyboard != nil {
+            observeWindowGeometry()
+        }
     }
 
     required init?(coder: NSCoder) {
@@ -61,8 +68,14 @@ final class NavigationGeometryView: UIView {
         observeWindowGeometry()
     }
 
+    override func didMoveToSuperview() {
+        super.didMoveToSuperview()
+        localSurface.observe(self, send: onLocalSurfaceChange)
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        guard let keyboard else { localSurface.observe(self, send: onLocalSurfaceChange); return }
         let nextWindowID = window.map { NavigationSurfaceGeometry.windowObservationID(in: $0) }
         if let windowObservationID, windowObservationID != nextWindowID {
             onGeometryChange?(["windowDetached": windowObservationID])
@@ -114,7 +127,8 @@ final class NavigationGeometryView: UIView {
     }
 
     private func publishGeometryIfNeeded() {
-        guard let onGeometryChange, let window,
+        localSurface.observe(self, send: onLocalSurfaceChange)
+        guard keyboard != nil, let onGeometryChange, let window,
               bounds.width > 0, bounds.height > 0
         else {
             return
@@ -169,7 +183,7 @@ final class NavigationGeometryView: UIView {
                 payload["hingeObservationPending"] = true
             }
         }
-        let sameWindowKeyboard = keyboard.frame(in: window)
+        let sameWindowKeyboard = keyboard?.frame(in: window)
         if let frame = sameWindowKeyboard {
             payload["dockedKeyboardFrame"] = rectPayload(frame)
         }
@@ -192,16 +206,14 @@ final class NavigationGeometryView: UIView {
         if #available(iOS 27.1, *), window.traitCollection.verticalBarEdge != .unspecified {
             return nil
         }
-        guard let scene = window.windowScene, let manager = scene.statusBarManager else { return nil }
-        guard !manager.isStatusBarHidden else { return nil }
+        guard let scene = window.windowScene, let manager = scene.statusBarManager, !manager.isStatusBarHidden else { return nil }
         let sceneSpace: any UICoordinateSpace = if #available(iOS 26.0, *) {
             scene.effectiveGeometry.coordinateSpace
         } else {
             scene.coordinateSpace
         }
         let frame = window.convert(manager.statusBarFrame, from: sceneSpace)
-        guard !frame.isEmpty, frame.width > frame.height else { return nil }
-        guard [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite) else { return nil }
+        guard !frame.isEmpty, frame.width > frame.height, [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite) else { return nil }
         return frame
     }
 
@@ -228,23 +240,5 @@ final class NavigationGeometryView: UIView {
                 "isActive": region.isActive,
             ]
         }
-    }
-
-    private func rectPayload(_ rect: CGRect) -> [String: Double] {
-        [
-            "x": Double(rect.minX),
-            "y": Double(rect.minY),
-            "width": Double(rect.width),
-            "height": Double(rect.height),
-        ]
-    }
-
-    private func insetsPayload(_ insets: UIEdgeInsets) -> [String: Double] {
-        [
-            "top": Double(insets.top),
-            "right": Double(insets.right),
-            "bottom": Double(insets.bottom),
-            "left": Double(insets.left),
-        ]
     }
 }

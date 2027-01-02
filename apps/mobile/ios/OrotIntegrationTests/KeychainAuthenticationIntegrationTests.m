@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #import <LocalAuthentication/LocalAuthentication.h>
-#import <RNKeychain/RNKeychainAuthentication.h>
+#import "../OrotMobile/DeviceKeychainQuery.h"
+#import "../OrotMobile/DeviceKeychainStorage.h"
 #import <Security/Security.h>
 #import <XCTest/XCTest.h>
 
@@ -50,7 +51,6 @@
         accountKey : account,
     } mutableCopy];
     BOOL itemCreated = NO;
-    CFTypeRef result = NULL;
 
     @try {
         NSMutableDictionary *addQuery = [@{
@@ -74,24 +74,25 @@
             accountKey : account,
             returnDataKey : @YES,
         } mutableCopy];
-        RNKeychainSetAuthenticationPrompt(readQuery, @"Read a synthetic Keychain fixture");
+        OrotAttachKeychainAuthentication(readQuery, @"Read a synthetic Keychain fixture", NO);
         LAContext *context = readQuery[contextKey];
         XCTAssertTrue([context isKindOfClass:LAContext.class]);
         XCTAssertEqualObjects(context.localizedReason, @"Read a synthetic Keychain fixture");
         XCTAssertFalse(context.interactionNotAllowed);
 
-        // Let Security prompt through this query; evaluating the reusable context first would hide
-        // that behavior.
-        OSStatus readStatus = SecItemCopyMatching((__bridge CFDictionaryRef)readQuery, &result);
+        // Exercise the actual reader without pre-authenticating a reusable context.
+        NSDictionary *credential = nil;
+        OSStatus readStatus =
+            OrotReadDevicePassword(service, nil, @"Read a synthetic Keychain fixture", &credential);
         XCTAssertEqual(readStatus, (OSStatus)errSecSuccess,
                        @"A matching Simulator biometric must permit the protected query");
-        XCTAssertEqualObjects((__bridge id)result, expectedData);
+        XCTAssertEqualObjects(credential[@"service"], service);
+        XCTAssertEqualObjects(credential[@"username"], account);
+        XCTAssertEqualObjects([credential[@"password"] dataUsingEncoding:NSUTF8StringEncoding],
+                              expectedData);
     } @finally {
-        if (result != NULL) {
-            CFRelease(result);
-        }
         if (itemCreated) {
-            RNKeychainDisallowAuthenticationUI(deleteQuery);
+            OrotAttachKeychainAuthentication(deleteQuery, nil, YES);
             OSStatus deleteStatus = SecItemDelete((__bridge CFDictionaryRef)deleteQuery);
             // A protected item may refuse deletion without a second user action. Its unique
             // fixture remains inside the owner Simulator, which the test helper retires.
@@ -104,8 +105,7 @@
     }
 }
 
-/// Exercise the prompted query context and the protected-query no-UI result using synthetic
-/// Keychain items.
+/// Exercise the prompted context and no-UI result with synthetic Keychain items.
 - (void)testKeychainQueryUsesFreshContextAndBlocksProtectedLookupWithoutUi {
     OrotAssertFaceIDAvailable();
     NSString *servicePrefix =
@@ -113,8 +113,7 @@
     NSString *account = @"synthetic-fixture";
     NSData *expectedData = [@"synthetic-keychain-value" dataUsingEncoding:NSUTF8StringEncoding];
     CFErrorRef accessError = NULL;
-    // The Simulator accepted a user-presence-only item without interaction. Requiring biometrics
-    // matches the prompted case and keeps the no-UI assertion on an authentication-gated item.
+    // User presence alone did not require Simulator interaction; require biometrics.
     SecAccessControlRef accessControl = SecAccessControlCreateWithFlags(
         kCFAllocatorDefault, kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
         kSecAccessControlBiometryAny, &accessError);
@@ -176,7 +175,7 @@
             returnDataKey : @YES,
         };
         NSMutableDictionary *plainReadQuery = [readBase mutableCopy];
-        RNKeychainSetAuthenticationPrompt(plainReadQuery, @"Read a synthetic Keychain fixture");
+        OrotAttachKeychainAuthentication(plainReadQuery, @"Read a synthetic Keychain fixture", NO);
         LAContext *plainReadContext = plainReadQuery[contextKey];
         XCTAssertTrue([plainReadContext isKindOfClass:LAContext.class]);
         XCTAssertEqualObjects(plainReadContext.localizedReason,
@@ -205,7 +204,7 @@
 
         NSMutableDictionary *protectedReadQuery = [readBase mutableCopy];
         protectedReadQuery[serviceKey] = protectedDeleteQuery[serviceKey];
-        RNKeychainDisallowAuthenticationUI(protectedReadQuery);
+        OrotAttachKeychainAuthentication(protectedReadQuery, nil, YES);
         LAContext *noUiContext = protectedReadQuery[contextKey];
         XCTAssertTrue([noUiContext isKindOfClass:LAContext.class]);
         XCTAssertTrue(noUiContext.interactionNotAllowed);
@@ -217,6 +216,10 @@
         XCTAssertEqual(protectedReadStatus, (OSStatus)errSecInteractionNotAllowed,
                        @"A protected lookup must preserve the no-UI failure status");
         XCTAssertNil((__bridge id)protectedResult);
+        OSStatus existenceStatus = OrotFindDevicePassword(protectedDeleteQuery[serviceKey], nil);
+        XCTAssertTrue(existenceStatus == errSecSuccess ||
+                          existenceStatus == errSecInteractionNotAllowed,
+                      @"Existence must not display a prompt or require reading protected bytes");
     } @finally {
         if (plainResult != NULL) {
             CFRelease(plainResult);
@@ -230,7 +233,7 @@
                           @"The unprotected synthetic item must be removed after the test");
         }
         if (protectedItemCreated) {
-            RNKeychainDisallowAuthenticationUI(protectedDeleteQuery);
+            OrotAttachKeychainAuthentication(protectedDeleteQuery, nil, YES);
             OSStatus deleteStatus = SecItemDelete((__bridge CFDictionaryRef)protectedDeleteQuery);
             // Biometric protection can also forbid cleanup without authentication. The unique
             // fixture is isolated to this owner simulator, which the test helper retires afterward.

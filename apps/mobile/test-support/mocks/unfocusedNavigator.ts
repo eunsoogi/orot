@@ -1,5 +1,5 @@
 // Allow the real navigator to render without starting focused reads.
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../navigationMock').navigationMock(() => false, true),
 );
 export {};

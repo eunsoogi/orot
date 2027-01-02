@@ -15,7 +15,6 @@ import {
   type ComponentRef,
   type PropsWithChildren,
 } from 'react';
-import { SafeAreaListener, type Metrics } from 'react-native-safe-area-context';
 import { name as appName } from '../app.json';
 import { t } from '../src/i18n';
 import { selectTestRoute } from './testRoute';
@@ -73,11 +72,10 @@ if (lifecycleObservation) {
   );
 }
 
-// XCUITest frames omit UIView.safeAreaInsets. This opt-in listener retains the native event and its measured frame without estimating an inset.
+// XCUITest frames omit UIView.safeAreaInsets. Read the test root directly from UIKit.
 if (geometryObservation || appearanceObservation || reminderObservation) {
   AppRegistry.setWrapperComponentProvider(() => TestObservationWrapper);
 }
-
 // This entry is bundled only for integration test products. An app-hosted XCTest must
 // call the production services without starting an unrelated JS Speech probe.
 if (route === 'test-host') {
@@ -94,7 +92,6 @@ if (route === 'test-host') {
 } else if (!registerCapabilityTestEntry(route, settings)) {
   require('./e2eRouterEntry');
 }
-
 function IntegrationTestHost() {
   const [applicationVisible, setApplicationVisible] = useState(false);
   useEffect(
@@ -118,7 +115,6 @@ function IntegrationTestHost() {
     </View>
   );
 }
-
 // Test wrappers observe layout and reapply XCTest appearance through a test-only native window refresh, retaining the production screen tree.
 function TestObservationWrapper({ children }: PropsWithChildren) {
   const content = geometryObservation ? (
@@ -141,19 +137,32 @@ function TestObservationWrapper({ children }: PropsWithChildren) {
     observed
   );
 }
-
+type RootSafeAreaMetrics = {
+  frame: { x: number; y: number; width: number; height: number };
+  insets: { top: number; right: number; bottom: number; left: number };
+};
 function GeometryTestWrapper({ children }: PropsWithChildren) {
-  const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [metrics, setMetrics] = useState<RootSafeAreaMetrics | null>(null);
   const navigationMarker = useRef<ComponentRef<typeof Text>>(null);
   const gestureMarker = useRef<ComponentRef<typeof Text>>(null);
   useEffect(() => {
-    if (!lifecycleObservation) return;
     let active = true;
-    // Update only the diagnostic native label; avoid a React render loop during UIKit transitions.
-    const timer = setInterval(() => {
-      captureNavigationTestSnapshot(() =>
-        NativeModules.OrotTestControl.navigationSnapshot(),
-      ).then((value: unknown) => {
+    let reading = false;
+    // Reuse the test-only snapshot cadence; read the physical root independently.
+    const sample = async () => {
+      if (reading) return;
+      reading = true;
+      try {
+        const next =
+          (await NativeModules.OrotTestControl.rootSafeAreaSnapshot()) as RootSafeAreaMetrics | null;
+        if (!active) return;
+        setMetrics(current =>
+          JSON.stringify(current) === JSON.stringify(next) ? current : next,
+        );
+        if (!lifecycleObservation) return;
+        const value = await captureNavigationTestSnapshot(() =>
+          NativeModules.OrotTestControl.navigationSnapshot(),
+        );
         if (active) {
           navigationMarker.current?.setNativeProps({
             accessibilityLabel: JSON.stringify(value),
@@ -162,15 +171,24 @@ function GeometryTestWrapper({ children }: PropsWithChildren) {
             accessibilityLabel: compactNavigationObservation(value),
           });
         }
+      } finally {
+        reading = false;
+      }
+    };
+    const read = () => {
+      sample().catch(() => {
+        if (active) setMetrics(null);
       });
-    }, 200);
+    };
+    const timer = setInterval(read, 200);
+    read();
     return () => {
       active = false;
       clearInterval(timer);
     };
   }, []);
   return (
-    <SafeAreaListener onChange={setMetrics}>
+    <View collapsable={false} style={styles.host} testID="safe-area-test-root">
       {children}
       <RotationGeometryRequest
         session={settings.OROT_TEST_ROTATION_GEOMETRY_SESSION}
@@ -219,7 +237,7 @@ function GeometryTestWrapper({ children }: PropsWithChildren) {
           </Text>
         </View>
       ) : null}
-    </SafeAreaListener>
+    </View>
   );
 }
 

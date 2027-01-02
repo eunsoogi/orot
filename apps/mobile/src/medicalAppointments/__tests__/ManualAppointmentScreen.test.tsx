@@ -3,21 +3,29 @@ import type { ReactNode } from 'react';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
 import ManualAppointmentScreen from '../ManualAppointmentScreen';
 
-jest.mock('react-native-safe-area-context', () => {
+jest.mock('../../navigation/MeasuredNavigationSurface', () => {
   const React = require('react') as typeof import('react');
   const { View } = require('react-native') as typeof import('react-native');
 
   return {
-    SafeAreaInsetsContext: React.createContext(null),
-    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 34, left: 0 }),
-    SafeAreaProvider: ({
+    useOptionalMeasuredInsets:
+      require('../../../test-support/safeAreaMock').optionalFixtureInsets(null),
+    MeasuredWindowLayout:
+      require('../../../test-support/safeAreaMock').fixtureWindowOwner(() => ({
+        top: 0,
+        right: 0,
+        bottom: 34,
+        left: 0,
+      })),
+    useMeasuredSurfaceInsets: () => ({ top: 0, right: 0, bottom: 34, left: 0 }),
+    MeasuredLocalLayout: ({
       children,
       style,
     }: {
       children?: ReactNode;
       style?: object;
     }) => React.createElement(View, { style }, children),
-    SafeAreaView: ({
+    MeasuredSurfaceContent: ({
       children,
       style,
       testID,

@@ -1,4 +1,4 @@
-import * as Keychain from 'react-native-keychain';
+import * as Keychain from '../../storage/deviceKeychain';
 import { finishConsentReset } from '../../agent/execution/consentRevision';
 import {
   finishEarlierWithdrawals,
@@ -25,7 +25,7 @@ import {
 } from '../testSupport/overseasTransferPaths';
 
 jest.mock(
-  'react-native-keychain',
+  '../../storage/deviceKeychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );

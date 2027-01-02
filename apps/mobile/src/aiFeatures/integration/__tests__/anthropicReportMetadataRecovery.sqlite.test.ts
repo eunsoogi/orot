@@ -21,7 +21,7 @@ import {
 import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 
 jest.mock(
-  'react-native-keychain',
+  '../../../storage/deviceKeychain',
   () =>
     require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );

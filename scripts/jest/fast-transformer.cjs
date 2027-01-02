@@ -40,18 +40,9 @@ let preparedTransform = null;
 
 function loadBabelJest() {
   if (!cachedBabelJest) {
-    // Under pnpm's strict layout, babel-jest is a dependency of jest-config rather than a direct
-    // dependency of @orot/mobile, so walk from jest -> @jest/core -> jest-config when needed.
-    const jestDir = path.dirname(require.resolve('jest/package.json', { paths: [mobileRoot] }));
-    const jestCoreDir = path.dirname(
-      require.resolve('@jest/core/package.json', { paths: [jestDir] }),
-    );
-    const jestConfigDir = path.dirname(
-      require.resolve('jest-config/package.json', { paths: [jestCoreDir] }),
-    );
-    const mod = require(
-      require.resolve('babel-jest', { paths: [mobileRoot, jestDir, jestCoreDir, jestConfigDir] }),
-    );
+    const { resolveJestBabelOwner } = require('./jest-babel-owner.cjs');
+    const { configRequire } = resolveJestBabelOwner(mobileRoot);
+    const mod = configRequire('babel-jest');
     cachedBabelJest = mod.default ?? mod;
   }
   return cachedBabelJest;
