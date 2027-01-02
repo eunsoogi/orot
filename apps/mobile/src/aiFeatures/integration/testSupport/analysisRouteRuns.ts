@@ -36,9 +36,14 @@ const complete = (value: unknown): LanguageModelResponse => ({
   finishReason: 'complete',
 });
 
+type QueryOrdinal = (read: number) => number;
 /** Reads while a read is offered and wanted, then writes from the evidence.
  * The staged Disease route asks for the choice and the read separately. */
-function reader(wanted: number, final: () => LanguageModelResponse) {
+function reader(
+  wanted: number,
+  queryOrdinal: QueryOrdinal | undefined,
+  final: () => LanguageModelResponse,
+) {
   let reads = 0;
   let calls = 0;
   const reply = (request: LanguageModelRequest) => {
@@ -55,7 +60,7 @@ function reader(wanted: number, final: () => LanguageModelResponse) {
           : { decision: 'ready_to_finalize' },
       );
     return reads < wanted && request.tools?.length
-      ? growingRead(++reads)
+      ? growingRead(++reads, queryOrdinal?.(reads))
       : final();
   };
   return { reply, calls: () => calls };
@@ -64,9 +69,10 @@ function reader(wanted: number, final: () => LanguageModelResponse) {
 async function daily(
   wanted: number,
   readsOf: SyntheticReads,
+  queryOrdinal?: QueryOrdinal,
 ): Promise<Outcome> {
   let reads = () => 0;
-  const model = reader(wanted, () =>
+  const model = reader(wanted, queryOrdinal, () =>
     complete({ type: 'result', value: { indexes: [0] } }),
   );
   const provider = new InMemoryFakeLanguageModelProvider({
@@ -100,6 +106,7 @@ async function daily(
 async function visit(
   wanted: number,
   readsOf: SyntheticReads,
+  queryOrdinal?: QueryOrdinal,
 ): Promise<Outcome> {
   const evidence = readsOf();
   const prepared = preparedContext();
@@ -109,7 +116,7 @@ async function visit(
     memoryStatus: 'available' as const,
   }));
   const { provider } = makeProvider([]);
-  const model = reader(wanted, () =>
+  const model = reader(wanted, queryOrdinal, () =>
     complete({
       type: 'result',
       value: {
@@ -144,12 +151,13 @@ async function visit(
 async function disease(
   wanted: number,
   readsOf: SyntheticReads,
+  queryOrdinal?: QueryOrdinal,
 ): Promise<Outcome> {
   const evidence = readsOf({
     sourceKind: 'external_medical',
   });
   const f = fixture();
-  const model = reader(wanted, () =>
+  const model = reader(wanted, queryOrdinal, () =>
     complete({
       type: 'result',
       value: { answerKind: 'grounded', answer },
@@ -190,6 +198,7 @@ async function disease(
 async function pattern(
   wanted: number,
   readsOf: SyntheticReads,
+  queryOrdinal?: QueryOrdinal,
 ): Promise<Outcome> {
   let reads = () => 0;
   const f = selectedPatternServiceFixture(false, {
@@ -213,7 +222,7 @@ async function pattern(
       };
     },
   });
-  const model = reader(wanted, () =>
+  const model = reader(wanted, queryOrdinal, () =>
     complete({ type: 'result', value: { presentation: 'difference-first' } }),
   );
   f.generate.mockImplementation(async request =>

@@ -102,8 +102,37 @@ test('a long report makes the same reads and ends at the same point with every m
   expect(cloud.requests.map(request => request.tools)).toEqual(
     local.requests.map(request => request.tools),
   );
-  // Every new symptom is read, and the first repeated read ends the loop.
-  expect(local.requests).toHaveLength(symptoms + 2);
+  // Every new symptom is read. The first repeat settles unchanged but other
+  // scopes stay available; repeating that exact scope reuses its receipt.
+  expect(local.requests).toHaveLength(symptoms + 3);
+  expect(local.requests[symptoms + 1]?.tools).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ name: appDataReads.personal }),
+    ]),
+  );
+  const final = local.requests.at(-1);
+  expect(final?.tools ?? []).toEqual([]);
+  expect(final?.messages).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        role: 'tool',
+        toolCallId: `read-${symptoms}`,
+        result: {
+          status: 'unchanged',
+          reason: 'The checked evidence and coverage did not advance.',
+        },
+      }),
+      expect.objectContaining({
+        role: 'tool',
+        toolCallId: `read-${symptoms + 1}`,
+        result: {
+          status: 'unchanged',
+          reason: 'The checked evidence and coverage did not advance.',
+          reused: true,
+        },
+      }),
+    ]),
+  );
 });
 
 test.each([8192, 12000, 14000])(

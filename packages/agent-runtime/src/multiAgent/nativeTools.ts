@@ -24,6 +24,7 @@ import { hasToolCallIdentity } from './nativeToolMessages';
 import { recoverUnofferedToolCall } from './recoverUnofferedToolCall';
 import { answerDeclaredResultTool } from './declaredResultTools';
 import { withNativeTools } from './scopedToolOffers';
+import { checkedUnchangedScopeReceipt, settleReusedNativeRead } from './checkedNativeReadScope';
 export { withNativeTools } from './scopedToolOffers';
 export {
   appendNativeToolResultMessage,
@@ -160,6 +161,20 @@ export async function consumeNativeToolCall<TResult>(
     else stop(context, 'The selected local read is no longer authorized.', 'consent_required');
     return completeState();
   }
+  // An exhausted exact scope already has a checked unchanged result. Return
+  // that receipt without another read, then let the existing final writer decide.
+  const unchangedReceipt =
+    'sourceKind' in tool && checkedUnchangedScopeReceipt(context, tool, input);
+  if (unchangedReceipt)
+    return settleReusedNativeRead(
+      context,
+      tool.id,
+      call.id,
+      assistantMessage,
+      unchangedReceipt,
+      localRead,
+      modelCalls,
+    );
   // A local terminal selection never previews untrusted provider prose.
   const freshOpening = !suppressOpening && state.toolCalls === 0;
   const firstTool = freshOpening && !context.nativeToolMessages.length;

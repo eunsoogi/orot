@@ -8,7 +8,7 @@ import { canonicalJson, utf8ByteLength } from './protocol';
 import { declaredResultTurn } from './declaredResultTurn';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
-import { unchangedNativeReadResult } from './settleNativeEvidenceRead';
+import { validRestoredUnchangedFinalization } from './checkedNativeReadScope';
 
 function sortedUniqueStrings(value: unknown): value is string[] {
   return (
@@ -177,18 +177,18 @@ export async function preparePrivateOperationContext<TResult>(
     );
     if (!progress) return false;
     if (decoded.finalizeAfterUnchangedRead !== undefined) {
-      const [call, tool] = toNativeMessages(messages.slice(-2)).messages;
       if (
         decoded.finalizeAfterUnchangedRead !== true ||
         !progress.lastToolId ||
         decoded.pendingCallId !== undefined ||
         state.phase !== 'revised_response' ||
-        call?.role !== 'assistant' ||
-        call.toolCalls?.length !== 1 ||
-        call.toolCalls[0]?.name !== progress.lastToolId ||
-        tool?.role !== 'tool' ||
-        tool.toolCallId !== call.toolCalls[0]?.id ||
-        canonicalJson(tool.result) !== canonicalJson(unchangedNativeReadResult)
+        !validRestoredUnchangedFinalization(
+          context,
+          messages,
+          progress.lastToolId,
+          progress.last,
+          progress.seen ?? [],
+        )
       )
         return false;
     }

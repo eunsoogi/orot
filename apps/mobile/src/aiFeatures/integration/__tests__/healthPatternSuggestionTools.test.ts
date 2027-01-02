@@ -82,42 +82,74 @@ test('recommendations do not stop after three model calls or request an artifici
 });
 
 test.each([
-  ['the same empty search', [], () => '기억'],
+  ['the same empty search', [], () => '기억', 2],
   [
     'an empty search with other words each time',
     [],
     (n: number) => `기억 ${n}`,
+    4,
   ],
-  ['a search that returns the same note', [memoryRecord(1)], () => '기억 내용'],
+  [
+    'a search that returns the same note',
+    [memoryRecord(1)],
+    () => '기억 내용',
+    2,
+  ],
   [
     'another search that returns the same note each time',
     [memoryRecord(1)],
     (n: number) => `기억 ${n}`,
+    4,
   ],
-])('suggestions stop reading after %s', async (_name, records, query) => {
-  const f = suggestionFixture(localData([...records]).data);
-  let calls = 0;
-  f.generate.mockReset().mockImplementation(async request =>
-    // This model would ask 100 times. Only the shared progress rule ends it.
-    ++calls < 100 && request.tools?.length
-      ? modelToolCall(appDataReads.memory, query(calls), `read-${calls}`)
-      : modelReply({
-          type: 'result',
-          value: {
-            plans: [
-              {
-                exposure: f.novel.exposure,
-                outcome: f.novel.outcome,
-                alignment: f.novel.alignment,
-                group: f.novel.group,
-              },
-            ],
-          },
-          citations: [],
-        }),
-  );
-  const plans = await f.recommend();
-  expect(f.observed.returned).toHaveLength(2);
-  expect(calls).toBe(3);
-  expect(plans.map(plan => plan.id)).toContain(f.novel.id);
-});
+] as const)(
+  'suggestions retain distinct reads, then settle the exhausted scope: %s',
+  async (_name, records, query, readerCalls) => {
+    const f = suggestionFixture(localData([...records]).data);
+    let calls = 0;
+    f.generate.mockReset().mockImplementation(async request => {
+      calls++;
+      // A later distinct query could find another note. The last explicit
+      // repetition is exhausted, so it must settle without a physical read.
+      if (calls <= readerCalls + 1) {
+        expect(wireToolNames(request)).toContain(appDataReads.memory);
+        return modelToolCall(
+          appDataReads.memory,
+          query(Math.min(calls, readerCalls)),
+          `read-${calls}`,
+        );
+      }
+      expect(wireToolNames(request)).toEqual([]);
+      expect(request.messages).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            role: 'tool',
+            result: expect.objectContaining({
+              status: 'unchanged',
+              reused: true,
+            }),
+          }),
+        ]),
+      );
+      return modelReply({
+        type: 'result',
+        value: {
+          plans: [
+            {
+              exposure: f.novel.exposure,
+              outcome: f.novel.outcome,
+              alignment: f.novel.alignment,
+              group: f.novel.group,
+            },
+          ],
+        },
+        citations: [],
+      });
+    });
+    const plans = await f.recommend();
+    expect(f.observed.returned).toEqual(
+      Array(readerCalls).fill(records.length),
+    );
+    expect(calls).toBe(readerCalls + 2);
+    expect(plans.map(plan => plan.id)).toContain(f.novel.id);
+  },
+);

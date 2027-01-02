@@ -8,7 +8,7 @@ import type { AppleFoundationModelsNativeBridge } from '../../provider-apple/src
 import { DEFAULT_MULTI_AGENT_BUDGET, runMultiAgentWorkflow, type EvidenceSearchTool } from '../src';
 import { coverage, item, output, task, toolId } from './auditedLocalStagedCompletionInputs';
 
-test.each(['current', 'stale', 'deadline', 'selective', 'unreadable'] as const)(
+test.each(['current', 'stale', 'deadline', 'selective', 'unreadable', 'cached'] as const)(
   'the bounded native writer follows the exact last checked drain (%s)',
   async (mode) => {
     const calls: LanguageModelRequest[] = [];
@@ -33,7 +33,9 @@ test.each(['current', 'stale', 'deadline', 'selective', 'unreadable'] as const)(
         scouts++;
         // An unreadable choice after a checked read still reaches the writer.
         if (mode === 'unreadable' && scouts === 2) return output({ choice: 'unknown' });
-        return output({ choice: scouts <= 2 ? 'read:' + toolId : 'ready_to_finalize' });
+        return output({
+          choice: scouts <= (mode === 'cached' ? 3 : 2) ? 'read:' + toolId : 'ready_to_finalize',
+        });
       }
       if (request.toolChoice === 'required') {
         const callId = 'read-' + ++reads;
@@ -42,7 +44,13 @@ test.each(['current', 'stale', 'deadline', 'selective', 'unreadable'] as const)(
         return {
           text: '',
           finishReason: 'tool_calls',
-          toolCalls: [{ id: callId, name: toolId, arguments: { period: String(reads) } }],
+          toolCalls: [
+            {
+              id: callId,
+              name: toolId,
+              arguments: { period: String(mode === 'cached' && reads === 3 ? 2 : reads) },
+            },
+          ],
         };
       }
       order.push('writer');
@@ -180,16 +188,21 @@ test.each(['current', 'stale', 'deadline', 'selective', 'unreadable'] as const)(
       'read-2',
       'search:2',
       'drain:read-2',
-      ...(mode === 'current' || selective ? ['writer'] : []),
+      ...(mode === 'current' || selective
+        ? ['scout', 'writer']
+        : mode === 'cached'
+          ? ['scout', 'read-3', 'drain:read-3', 'writer']
+          : []),
     ]);
     expect(result.status).toBe(
-      mode === 'current' || selective
+      mode === 'current' || selective || mode === 'cached'
         ? 'result'
         : mode === 'stale'
           ? 'stale_evidence'
           : 'unavailable',
     );
-    if (mode === 'current' || selective) expect(result.checkpoint.modelCalls).toBe(5);
+    if (mode === 'current' || selective) expect(result.checkpoint.modelCalls).toBe(6);
+    if (mode === 'cached') expect(result.checkpoint.modelCalls).toBe(7);
     expect(leases.size).toBe(0);
   },
 );

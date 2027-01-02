@@ -28,10 +28,7 @@ import {
   rememberCompletedConversationRead,
 } from './nativeReadProgress';
 
-export const unchangedNativeReadResult = {
-  status: 'unchanged',
-  reason: 'The checked evidence and coverage did not advance.',
-} as const;
+import { rememberCheckedUnchangedScope, unchangedReadReceipt } from './checkedNativeReadScope';
 
 /** Bind raw per-read coverage to its exact call, but retain one canonical copy of each fact. */
 export async function settleNativeEvidenceRead<TResult>(
@@ -129,23 +126,24 @@ export async function settleNativeEvidenceRead<TResult>(
         context.checkedNativeObservations ??
         (context.lastCheckedNativeObservation ? [context.lastCheckedNativeObservation] : []),
     });
+  const unchangedReceipt = unchanged ? unchangedReadReceipt(batch.coverage) : undefined;
   if (!continuation) {
     const callId = context.pendingNativeToolCallId;
-    const result = unchanged
-      ? unchangedNativeReadResult
-      : JSON.parse(
-          JSON.stringify(
-            context.options.task.nativeToolResultMode === 'evidence_references'
-              ? {
-                  contentLocation: 'current_task_messages',
-                  evidenceIds: batch.items.map((item) => item.evidenceId),
-                  coverage: batch.coverage,
-                  conflicts: batch.conflicts,
-                  ...(batch.readMetadata ? { readMetadata: batch.readMetadata } : {}),
-                }
-              : batch,
-          ),
-        );
+    const result =
+      unchangedReceipt ??
+      JSON.parse(
+        JSON.stringify(
+          context.options.task.nativeToolResultMode === 'evidence_references'
+            ? {
+                contentLocation: 'current_task_messages',
+                evidenceIds: batch.items.map((item) => item.evidenceId),
+                coverage: batch.coverage,
+                conflicts: batch.conflicts,
+                ...(batch.readMetadata ? { readMetadata: batch.readMetadata } : {}),
+              }
+            : batch,
+        ),
+      );
     if (!appendNativeToolResultMessage(context.nativeToolMessages, callId, result)) {
       stop(context, 'The evidence result did not match one pending tool call.', 'invalid_output');
       return complete();
@@ -166,7 +164,13 @@ export async function settleNativeEvidenceRead<TResult>(
   context.currentEvidence = combined;
   if (observation) (context.checkedNativeObservations ??= new Set()).add(observation);
   context.lastCheckedNativeObservation = observation;
-  if (unchanged) context.finalizeAfterUnchangedRead = true;
+  // A checked unchanged result exhausts this exact logical scope, not every
+  // other currently admitted read. An unprovable scope keeps the old safe ending.
+  if (
+    unchangedReceipt &&
+    !rememberCheckedUnchangedScope(context, tool, normalizedInput, unchangedReceipt)
+  )
+    context.finalizeAfterUnchangedRead = true;
   return {
     phase: 'revised_response' as const,
     modelCalls,

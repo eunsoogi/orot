@@ -144,7 +144,10 @@ test.each(['advancing', 'unchanged', 'conflicting', 'late-call', 'alternating'] 
               id: 'new-call-' + f.requests.length,
               name: mode === 'alternating' && f.requests.length === 2 ? other.id : tool.id,
               arguments: {
-                query: mode === 'advancing' ? 'same scope' : 'page ' + f.requests.length,
+                query:
+                  mode === 'advancing' || mode === 'late-call'
+                    ? 'same scope'
+                    : 'page ' + f.requests.length,
               },
             },
           ],
@@ -176,7 +179,8 @@ test.each(['advancing', 'unchanged', 'conflicting', 'late-call', 'alternating'] 
     if (mode === 'conflicting' || mode === 'late-call') {
       expect(result.status).toBe('invalid_output');
       expect(search).toHaveBeenCalledTimes(2);
-      expect(f.requests).toHaveLength(mode === 'late-call' ? 3 : 2);
+      expect(f.requests).toHaveLength(mode === 'late-call' ? 4 : 2);
+      if (mode === 'late-call') expect(f.requests.at(-1)?.tools ?? []).toEqual([]);
       return;
     }
     if (result.status !== 'result') {
@@ -189,7 +193,7 @@ test.each(['advancing', 'unchanged', 'conflicting', 'late-call', 'alternating'] 
           f.requests.length,
       );
     }
-    // At most the checked no-progress observation may execute; nothing follows it.
+    // The model can complete directly after a checked unchanged observation. A different query remains available.
     expect(search).toHaveBeenCalledTimes(rounds);
     expect(f.requests).toHaveLength(rounds + 1);
     expect(f.requests.at(-1)?.messages).toEqual(
@@ -198,6 +202,8 @@ test.each(['advancing', 'unchanged', 'conflicting', 'late-call', 'alternating'] 
       ]),
     );
     if (mode === 'unchanged' || mode === 'alternating')
-      expect(f.requests.at(-1)?.tools ?? []).toEqual([]);
+      expect(f.requests.at(-1)?.tools).toEqual(
+        expect.arrayContaining([expect.objectContaining({ name: tool.id })]),
+      );
   },
 );

@@ -71,7 +71,7 @@ test('the period reader states when another period adds nothing', () =>
   }));
 
 test.each([false, true])(
-  'Disease Possibility stops when another period adds nothing (remote=%s)',
+  'Disease Possibility keeps distinct periods and reuses a checked unchanged period (remote=%s)',
   remoteProcessing =>
     withPeriodTool(async (reader, registry) => {
       const findings: unknown[] = [];
@@ -87,7 +87,8 @@ test.each([false, true])(
           return batch;
         },
       };
-      // The model asks for another empty day as long as a read is offered.
+      // First check three distinct empty days. Then request the previously checked
+      // unchanged second day again, rather than making another physical read.
       const limit = 12;
       const { options, generate } = conversationFixture();
       generate
@@ -111,7 +112,9 @@ test.each([false, true])(
                   id: `period-${findings.length}`,
                   name: tool.id,
                   arguments: {
-                    window: emptyDay(findings.length + 1),
+                    window: emptyDay(
+                      findings.length >= 3 ? 2 : findings.length + 1,
+                    ),
                     topics: ['measurements'],
                   },
                 },
@@ -150,7 +153,7 @@ test.each([false, true])(
           },
         },
       });
-      expect(findings).toEqual([[undefined], [true]]);
+      expect(findings).toEqual([[undefined], [true], [true]]);
       expect(result).toMatchObject({ status: 'answer' });
     }),
 );

@@ -9,6 +9,7 @@ import { canceled, stop, type RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { observeUntilAbort } from './operationObservation';
 import { ownedConsultedResearchInProgress } from './ownedInitialConsultedRead';
+import { lastCheckedUnchangedCall, reusesPriorUnchangedReceipt } from './checkedNativeReadScope';
 
 type Callback = {
   readonly response: LanguageModelResponse;
@@ -16,6 +17,7 @@ type Callback = {
   readonly toolId: string;
   readonly toolCalls: number;
   readonly external: boolean;
+  readonly reused?: true;
   draining?: Promise<boolean>;
 };
 const pending = new WeakMap<object, Callback>();
@@ -50,7 +52,7 @@ function matchesStagedToolCallback<T>(
   return Boolean(
     context.options.task.retireStagedNativeCallback === true &&
     !context.pendingNativeToolCallId &&
-    state.toolCalls === callback.toolCalls + 1 &&
+    state.toolCalls === callback.toolCalls + (callback.reused ? 0 : 1) &&
     state.selectedToolId === callback.toolId &&
     last &&
     ToolMessage.isInstance(last) &&
@@ -66,14 +68,26 @@ export function rememberStagedToolCallback<T>(
   response: LanguageModelResponse,
   admitted: Partial<WorkflowState> | undefined,
 ) {
-  if (!context.options.task.retireStagedNativeCallback || admitted?.phase !== 'evidence_search')
-    return;
+  if (!context.options.task.retireStagedNativeCallback) return;
+  const reused =
+    admitted?.phase === 'revised_response' &&
+    context.finalizeAfterUnchangedRead &&
+    !!context.nativeToolMessages &&
+    reusesPriorUnchangedReceipt(
+      context,
+      context.nativeToolMessages,
+      context.checkedNativeObservations ?? [],
+    );
+  if (admitted?.phase !== 'evidence_search' && !reused) return;
   const [call] = response.toolCalls;
   const tool = availableEvidenceTools(context.options, state).find((t) => t.id === call?.name);
   if (
     response.toolCalls.length === 1 &&
     call?.id &&
-    call.id === context.pendingNativeToolCallId &&
+    call.id ===
+      (reused
+        ? lastCheckedUnchangedCall(context.nativeToolMessages)?.id
+        : context.pendingNativeToolCallId) &&
     admitted.selectedToolId === call.name &&
     tool
   )
@@ -83,6 +97,7 @@ export function rememberStagedToolCallback<T>(
       toolId: call.name,
       toolCalls: state.toolCalls,
       external: tool.execution === 'external_read_only',
+      ...(reused && { reused: true as const }),
     });
 }
 
