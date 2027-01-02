@@ -1,6 +1,7 @@
 import { deviceLocalDateKey as localDateKey } from '@orot/domain';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
+import type { AlbumRetrySelection } from './albumRetrySelection';
 import type { MealPhotoImportFailure } from './mealPhotoNative';
 import type { MealDraft } from './mealRegistration';
 import { subscribeChangedRecords } from '../storage/conversationChangeEvents';
@@ -26,6 +27,7 @@ export interface DietReview {
   readonly failedPositions?: readonly number[];
   /** Belongs to the original classification run through review opening/retry. */
   readonly incompleteClassification?: DayReviewIncomplete;
+  readonly albumRetry?: AlbumRetrySelection;
 }
 
 /** What the menu analysis screen works on; the opener stores it before pushing the route. */
@@ -71,6 +73,10 @@ export interface DietSessionState {
   } | null;
   /** A notice for the meal detail that opens next, such as photos left out of the save. */
   readonly mealNotice: string | null;
+  readonly mealAlbumRetry?: {
+    readonly mealId: string;
+    readonly selection: AlbumRetrySelection;
+  } | null;
   /** A one-time notice for the home when it comes back, such as stamping put off. */
   readonly homeNotice: string | null;
   /** The menu analysis the next `diet-menu-analysis` screen runs. */

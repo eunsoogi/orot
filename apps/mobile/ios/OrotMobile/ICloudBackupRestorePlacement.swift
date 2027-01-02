@@ -183,7 +183,9 @@ extension ICloudBackupRestorePlacement {
     /// An empty database names none of the files in these folders. The app removes such photos
     /// and documents, and recordings would stay unseen and be copied into every new backup.
     /// So all four are kept together with the database.
-    static let recordFolders = ["MealPhotos", "MedicalDocuments", "ConversationSentPhotos", "Recordings"]
+    static let recordFolders = [
+        LocalDataFolders.Folder.mealPhotos, .medicalDocuments, .conversationSentPhotos, .recordings,
+    ].map(\.name)
 
     /// Returns false, with nothing moved, when `keyIsMissing` says that the key is there.
     func setDatabaseAside(keyIsMissing: () throws -> Bool) throws -> Bool {

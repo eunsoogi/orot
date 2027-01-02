@@ -63,6 +63,11 @@ test('restores only the active appointment in saved order and registers readable
       new AbortController().signal,
     ),
   ).resolves.toBe(true);
+  // Strict reuse needs only the cited span and provenance, not its siblings.
+  expect(sourceReader.querySource).not.toHaveBeenCalled();
+  await expect(
+    registry.readSource(citation, new AbortController().signal, 'saved-source'),
+  ).resolves.toMatchObject({ status: 'available' });
   expect(sourceReader.querySource).toHaveBeenCalledWith(
     'source-1',
     expect.objectContaining({ signal: expect.anything() }),

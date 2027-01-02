@@ -11,7 +11,10 @@ import {
   type ArchivedHealthSummaryOwner,
 } from './archivedHealthSummaryPresentation';
 import { createSavedReportArchiveAdmission } from './savedReportArchiveAdmission';
-import { assertArchivedCitationOpens } from './archivedCitationFence';
+import {
+  assertArchivedCitationOpens,
+  type ArchivedRecordState,
+} from './archivedCitationFence';
 import { selectArchivedCitation } from './selectArchivedCitation';
 import { createProtectedPromptHistory } from './protectedPromptHistory';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
@@ -197,7 +200,9 @@ export function createConversationProjectionReaders(
       summary?: { readonly id: string; readonly revision: string },
     ) {
       const read = createOwnedArchiveReader<{
-        source?: NonNullable<ReturnType<typeof selectArchivedCitation>>;
+        source?: NonNullable<ReturnType<typeof selectArchivedCitation>> & {
+          archivedRecordState?: ArchivedRecordState;
+        };
         owner?: ArchivedHealthSummaryOwner;
       }>(
         database,
@@ -222,8 +227,17 @@ export function createConversationProjectionReaders(
                 )
               : selected.source;
           if (!source) return null;
-          await assertArchivedCitationOpens(tx, source, !!summary);
-          return { source };
+          const archivedRecordState = await assertArchivedCitationOpens(
+            tx,
+            source,
+            !!summary,
+            id,
+          );
+          return {
+            source: archivedRecordState
+              ? { ...source, archivedRecordState }
+              : source,
+          };
         },
       );
       return (await read(sessionId, version, [id]))[0]?.source ?? null;

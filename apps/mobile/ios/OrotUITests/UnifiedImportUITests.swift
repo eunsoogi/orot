@@ -21,6 +21,7 @@ final class UnifiedImportUITests: OrotFailFastTestCase {
             }
             app.terminate()
         }
+        try RoutesAppearanceUITestConditions.prepare(app)
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self, captureOriginal: { appearance = $0 })
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         XCTAssertFalse(node(app, "records-new-recording").exists)

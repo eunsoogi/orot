@@ -49,10 +49,10 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => file.remove());
 
-export const settle = () =>
-  act(async () => {
-    await new Promise(resolve => setTimeout(resolve, 200));
-  });
+/** Runs everything the app does in 200 ms: every read that has begun ends, and
+ * a timer that would start another one fires. `withDetail` holds the clock, so
+ * this does not wait. */
+export const settle = () => act(() => jest.advanceTimersByTimeAsync(200));
 export const text = (key: Parameters<typeof t>[0]) =>
   screen.queryByText(t(key));
 export const denied = () =>
@@ -79,6 +79,7 @@ export const withDetail = (
     try {
       const [target, word] = opened[name];
       const memory = await choose(target, recent.includes(name));
+      jest.useFakeTimers();
       const body = () => screen.queryAllByText(word, { exact: false })[0];
       await run({
         ...app,
@@ -92,6 +93,7 @@ export const withDetail = (
         },
       });
     } finally {
+      jest.useRealTimers();
       app.close();
     }
   });

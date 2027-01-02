@@ -6,7 +6,7 @@ import {
   type ViewProps,
 } from 'react-native';
 
-interface NativeProps extends ViewProps {
+export interface AppSliderRangeProps {
   readonly minimum: number;
   readonly maximum: number;
   readonly value: number;
@@ -20,6 +20,13 @@ interface NativeProps extends ViewProps {
     event: NativeSyntheticEvent<{ position: number }>,
   ) => void;
 }
+
+// Standard accessibility actions belong to the React surface, not the legacy manager.
+type NativeProps = AppSliderRangeProps &
+  Pick<
+    ViewProps,
+    'style' | 'accessible' | 'accessibilityElementsHidden' | 'testID'
+  >;
 
 /** Public UIKit range view; continuous and recording release events stay distinct. */
 export const NativeAppSlider =

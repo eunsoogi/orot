@@ -5,8 +5,8 @@ import Foundation
 /// Orot's own backup copies only its named folders, and nothing sends the file anywhere.
 /// It leaves with the app. Reading or writing it never runs on the main thread.
 struct ColdOverviewHistory {
-    static let folder = "ColdOverviewTrace"
-    static let file = "starts.json"
+    static let folder = LocalDataFolders.Folder.coldOverviewTrace.name
+    static let file = LocalDataFolders.KeptFile.coldStarts.name
     static let limit = 20
 
     struct Contents: Codable, Equatable {
@@ -26,7 +26,7 @@ struct ColdOverviewHistory {
     }
 
     init(applicationSupport: URL) {
-        directory = applicationSupport.appendingPathComponent(Self.folder, isDirectory: true)
+        directory = LocalDataFolders.Folder.coldOverviewTrace.location(under: applicationSupport)
     }
 
     func read() -> Contents {

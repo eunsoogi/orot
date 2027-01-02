@@ -105,6 +105,7 @@ extension RootNavigationUITests {
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
+        try RoutesAppearanceUITestConditions.prepare(app)
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try NavigationUITestConditions.openOverviewConversation(app)
         tap(app, "ai-feature-select-provider")

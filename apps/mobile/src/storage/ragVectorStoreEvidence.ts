@@ -1,6 +1,8 @@
 import type { DocumentInterface } from '@langchain/core/documents';
 import {
   documentToEvidenceChunk,
+  indexedEvidenceReference,
+  indexedEvidenceReferenceKey,
   type EvidenceChunk,
   type EvidenceChunkMetadata,
   type LocalEmbeddingVectorStore,
@@ -59,7 +61,7 @@ export function evidenceReferences(
 ): { kind: string; id: string }[] {
   const metadata = chunk.metadata;
   return [
-    { kind: metadata.recordType, id: metadata.evidenceId },
+    indexedEvidenceReference(chunk),
     ...(metadata.evidenceLocator.kind !== 'structured_record' &&
     metadata.sourceRecordIds.includes(metadata.sourceId)
       ? [{ kind: 'source_record', id: metadata.sourceId }]
@@ -97,21 +99,14 @@ export async function eligibleVectorChunks(
   const ids = new Set(removed.chunkIds);
   const typedRemoved =
     (await storage.findRemovedTypedEvidence?.(
-      chunks.map(chunk => ({
-        kind: chunk.metadata.recordType,
-        id: chunk.metadata.evidenceId,
-      })),
+      chunks.map(indexedEvidenceReference),
     )) ?? [];
-  const typed = new Set(
-    typedRemoved.map(reference =>
-      JSON.stringify([reference.kind, reference.id]),
-    ),
-  );
+  const typed = new Set(typedRemoved.map(indexedEvidenceReferenceKey));
   return chunks.filter(
     chunk =>
       !ids.has(chunk.id) &&
       !typed.has(
-        JSON.stringify([chunk.metadata.recordType, chunk.metadata.evidenceId]),
+        indexedEvidenceReferenceKey(indexedEvidenceReference(chunk)),
       ) &&
       !evidenceIdentities(chunk).some(id => sources.has(id)),
   );

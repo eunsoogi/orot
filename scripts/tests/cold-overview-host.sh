@@ -14,7 +14,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios17.0-mac
   -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
   "$app"/ColdOverview{Record,History,Launch,Widgets,Display,Trace}.swift \
-  "$app/ICloudBackupFileSets.swift" "$app/LocalDataFiles.swift" \
+  "$app/ICloudBackupFileSets.swift" "$app/LocalDataFiles.swift" "$app/LocalDataQuarantine.swift" "$app/ProtectedFileDirectory.swift" \
   "$repository_root"/scripts/tests/ColdOverview{Record,Drawing,Flow}HostRegression.swift \
   -o "$orot_test_root/cold-overview"
 "$orot_test_root/cold-overview" "$orot_test_root"

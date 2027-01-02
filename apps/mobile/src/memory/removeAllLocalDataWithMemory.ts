@@ -18,7 +18,10 @@ import {
   finishLocalDataClear,
   type RemoveLocalDataFiles,
 } from '../localDataClear/finishLocalDataClear';
-import { whileClearingLocalData } from '../localDataClear/localDataClearActivity';
+import {
+  notePendingAllFiles,
+  whileClearingLocalData,
+} from '../localDataClear/localDataClearActivity';
 import {
   endMedicalDocumentDeletion,
   protectedMedicalDocumentSourceIds,
@@ -80,6 +83,7 @@ async function removeAllLocalData(
   startMedicalDocumentDeletion();
   try {
     await deleteRecords(database, repository, unsavedIds);
+    notePendingAllFiles(true);
     // From here on the records are gone, so nothing below is a failure.
     noteCalendarImport(true);
     forgetDerivedDatabaseKeys();

@@ -24,6 +24,7 @@ final class OrientationPresentationAnchorUITests: OrotFailFastTestCase {
             XCUIDevice.shared.orientation = .portrait
         }
 
+        try RoutesAppearanceUITestConditions.prepare(app)
         let portrait = try waitForGeometry(app, after: nil, landscape: false)
         XCTAssertGreaterThan(portrait.width, 0)
         XCTAssertGreaterThan(portrait.height, portrait.width)
