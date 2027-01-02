@@ -3,6 +3,19 @@ import '../../../test-support/mocks/ownedRepositories';
 import '../../../test-support/mocks/typedDeviceKeychain';
 import '../../memory/testSupport/mockLookupStorage';
 import '../testSupport/mockLookupCallOwners';
+import { AppState } from 'react-native';
+import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
+import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
+import * as summaryDiscovery from '../../aiFeatures/integration/summaryArtifactDiscovery';
+import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
+import { lookupModels } from '../../memory/testSupport/modelLookups';
+import { ownLookupDatabase } from '../../memory/testSupport/ownLookupDatabase';
+import { withSavedReports } from '../../storage/testSupport/savedReportsOverOneRecord';
+import {
+  saveNamedSummary,
+  sharedWord,
+} from '../../storage/testSupport/savedResultsInSearch';
+import { openLookupCall } from '../testSupport/openLookupCall';
 import {
   createManualHistoryRepository,
   type RecordRepository,
@@ -142,6 +155,96 @@ test.each(['corrected', 'deleted'])(
       expect(after.length).toBeGreaterThan(1);
     } finally {
       store.close();
+    }
+  },
+);
+
+const modelReaders = Object.keys(lookupModels) as (keyof typeof lookupModels)[];
+
+test.each([...modelReaders, 'voice' as const])(
+  '%s leaves out only the summary whose period changed during the first lookup',
+  async reader => {
+    const peer = 'UnrelatedSummary';
+    const affected = 'PeriodSummary';
+    const tool = conversationToolIds.summaries;
+    const restoreConsent = installConsentFingerprint();
+    const appState = AppState.currentState;
+    AppState.currentState = 'active';
+    try {
+      await withSavedReports(
+        async f => {
+          await saveNamedSummary(f, peer, f.personal);
+          await saveNamedSummary(f, affected, f.saved.sources[0]!);
+        },
+        async f => {
+          ownLookupDatabase(f.database, f.repository);
+          const snapshot = async () =>
+            (
+              await f.database.execute(
+                'SELECT id, result_json FROM symptom_summary_runs WHERE id IN (?, ?) ORDER BY id',
+                [peer, affected],
+              )
+            ).rows;
+          const original = await snapshot();
+          const displayed = await f.records(affected);
+          const create = summaryDiscovery.createSummaryArtifactDiscovery;
+          const readOrder: string[] = [];
+          const spy = jest
+            .spyOn(summaryDiscovery, 'createSummaryArtifactDiscovery')
+            .mockImplementation(input => {
+              const discovery = create(input);
+              const read = discovery.readForModel;
+              discovery.readForModel = async (id, signal) => {
+                readOrder.push(id);
+                const detail = await read(id, signal);
+                // Admit a measurement after the peer is read, before the period summary.
+                if (id === peer && detail && readOrder.length === 1) {
+                  await f.repository.put('health_observation', {
+                    ...healthObservation(
+                      'late-in-period',
+                      'heart_rate',
+                      '2026-10-02T10:25:00Z',
+                    ),
+                    ingestedAt: '2026-10-08T12:00:00Z',
+                  });
+                  readOrder.push('measurement saved');
+                }
+                return detail;
+              };
+              return discovery;
+            });
+          try {
+            const expectPeer = (items: readonly { content: string }[]) => {
+              expect(items).toHaveLength(1);
+              expect(items[0]?.content).toContain('"kind":"personal_record"');
+            };
+            if (reader === 'voice') {
+              const call = await openLookupCall();
+              try {
+                const response = await call.ask(tool, { query: sharedWord });
+                expectPeer(response.items);
+                expect(response.complete).toBe(false);
+              } finally {
+                call.close();
+              }
+            } else {
+              const lookup = await conversationLookup(reader, tool);
+              const response = await lookup.search(sharedWord);
+              expectPeer(response.items);
+              expect(response.coverage[0]?.truncated).toBe(true);
+            }
+            expect(readOrder).toEqual([peer, 'measurement saved', affected]);
+            expect(await snapshot()).toEqual(original);
+            expect(displayed).toContain(affected);
+            expect(await f.records(affected)).toEqual(displayed);
+          } finally {
+            spy.mockRestore();
+          }
+        },
+      );
+    } finally {
+      AppState.currentState = appState;
+      restoreConsent();
     }
   },
 );

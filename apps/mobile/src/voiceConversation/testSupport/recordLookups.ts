@@ -22,7 +22,7 @@ type Tool = Awaited<
 >['tools'][number];
 type Scope = Parameters<Tool['search']>[0]['allowedScope'];
 
-async function ask(tool: Tool, query: string, allowedScope: Scope) {
+async function search(tool: Tool, query: string, allowedScope: Scope) {
   const batch = await tool.search({
     operationRunId: 'run',
     operationKey: query,
@@ -33,11 +33,14 @@ async function ask(tool: Tool, query: string, allowedScope: Scope) {
     maxPayloadBytes: 1_000_000,
   });
   if ('status' in batch) throw new Error(batch.status);
-  return batch.items;
+  return batch;
 }
 
-/** The record search of a typed turn. */
-export async function conversationLookup(kind: keyof typeof lookupModels) {
+/** A lookup of a typed turn, using the same bundle as Conversation. */
+export async function conversationLookup(
+  kind: keyof typeof lookupModels,
+  id: string = ids.records,
+) {
   const selected = lookupModels[kind];
   const data = await openAiFeatureLocalData();
   const registry = new LocalEvidenceReferenceRegistry();
@@ -48,9 +51,11 @@ export async function conversationLookup(kind: keyof typeof lookupModels) {
     publicSearchSucceeded: false,
     researchInputs: createResearchInputTracker(registry, data, 'synthetic'),
   }).prepareExecution({ selected, operationRunId: 'run', consent });
-  const tool = tools.find(({ id }) => id === ids.records)!;
+  const tool = tools.find(candidate => candidate.id === id)!;
+  const run = (query: string) => search(tool, query, execution.allowedScope);
   return {
-    read: (query: string) => ask(tool, query, execution.allowedScope),
+    read: async (query: string) => (await run(query)).items,
+    search: run,
   };
 }
 
@@ -62,14 +67,16 @@ async function patternLookup() {
   );
   const tool = tools.find(({ id }) => id === ids.records)!;
   return {
-    read: (query: string) =>
-      ask(tool, query, {
-        sourceKinds: ['personal_record'],
-        timeRange: {
-          fromInclusive: '2026-09-20T00:00:00.000Z',
-          toExclusive: '2026-12-01T00:00:00.000Z',
-        },
-      }),
+    read: async (query: string) =>
+      (
+        await search(tool, query, {
+          sourceKinds: ['personal_record'],
+          timeRange: {
+            fromInclusive: '2026-09-20T00:00:00.000Z',
+            toExclusive: '2026-12-01T00:00:00.000Z',
+          },
+        })
+      ).items,
   };
 }
 

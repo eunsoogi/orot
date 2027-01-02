@@ -10,6 +10,7 @@ import {
 import {
   onlyDeletions,
   periodRecordMarks,
+  periodRecordImportedThrough,
   periodResultOwners as owners,
   usedPeriodRecordChanged,
   type DeletionMark,
@@ -22,7 +23,11 @@ import {
   waitingPeriodReads,
   waitingPeriodVersions,
 } from './conversationPeriodCutoff';
-import { healthGeneration, wasInPeriod } from './periodPlacementHistory';
+import {
+  healthGeneration,
+  periodReadIncluded,
+  wasInPeriod,
+} from './periodPlacementHistory';
 
 export { usedPeriodRecordChanged };
 
@@ -51,11 +56,10 @@ const close = (
   mark: PeriodResultKind | DeletionMark<PeriodResultKind> = kind,
 ) => {
   const owner = owners[kind];
-  // A record imported after the save was added to the period, not used. A
-  // rewrite of the same values moves the import time, so up to the last such
-  // rewrite the import time cannot tell and the record counts as used.
-  const used = `(${owner.through} IS NULL OR ${localQueryTimestampKeyExpression(`${row}.ingested_at`)} <=
-      max(${owner.through}, coalesce((SELECT saved_key FROM ${periodRecordMarks} WHERE report_kind = 'rewritten'), '')))`;
+  const used =
+    kind === 'waiting_answer'
+      ? periodReadIncluded(row, 'p.data_available_through_key', owner.through)
+      : periodRecordImportedThrough(row, owner.through);
   return `INSERT INTO ${periodRecordMarks} (report_kind, report_id, closed)
       SELECT DISTINCT '${mark}', ${owner.id('p')}, 1 FROM ${kind === 'waiting_answer' ? waitingPeriodReads : owner.periods} p
       LEFT JOIN ${periodRecordMarks} m ON m.report_kind = '${kind}' AND m.report_id = ${owner.id('p')}

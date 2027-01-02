@@ -1,5 +1,4 @@
 import {
-  localQueryTimestampKeyExpression,
   STORAGE_TABLES,
   type SqlDatabase,
   type SqlExecutor,
@@ -9,7 +8,6 @@ import { conversationPeriods } from './conversationPeriodCutoff';
 import { tablesIn } from './deletableRecords';
 import { healthPeriodDeletionGuards } from './healthPeriodContributorGuards';
 import { markedPeriodRecord } from './markerPeriodContributors';
-import { periodRecordMarks } from './periodRecordOwners';
 import { periodRecordKinds } from './periodRemovalIndexes';
 import { replaceTriggerDefinitions } from './triggerDefinition';
 import { deletionMarks } from './typedDeletionMarkers';
@@ -20,6 +18,7 @@ import {
   periodPlacement as placed,
   priorPlacementKey,
   periodPlacementHistory,
+  periodReadIncluded,
   prunePeriodPlacementHistory,
   wasInPeriod,
 } from './periodPlacementHistory';
@@ -163,11 +162,6 @@ export const checkedUntilNow = (
       SELECT deletions, ${id} FROM ${generation} WHERE singleton = 1 AND ${known};`
     : '';
 
-/** SQL condition: the period `p` was read after this record was imported. */
-export const readBefore = (record: string) =>
-  `(p.cutoff IS NULL OR ${localQueryTimestampKeyExpression(`${record}.ingested_at`)} <= max(p.cutoff, coalesce(
-            (SELECT saved_key FROM ${periodRecordMarks} WHERE report_kind = 'rewritten'), '')))`;
-
 /** Whether a record in one of these periods was deleted after it was read:
  * `unknown` when a deletion was not seen here and may have been one of them. An
  * answer is asked only about what came after this start of the app, or after it
@@ -216,7 +210,7 @@ export async function periodRecordDeleted(
                 'd.record_id',
                 'd.mutation',
                 record =>
-                  `(${guard.replaceAll('OLD.', `${record}.`)}) AND ${readBefore(record)}`,
+                  `(${guard.replaceAll('OLD.', `${record}.`)}) AND ${periodReadIncluded(record, 'p.cutoff')}`,
                 'd',
               )})`,
           )
@@ -236,7 +230,7 @@ export async function periodRecordDeleted(
               'h.id',
               'd.mutation',
               record =>
-                `(${guard.replaceAll('OLD.', `${record}.`)}) AND ${readBefore(record)}`,
+                `(${guard.replaceAll('OLD.', `${record}.`)}) AND ${periodReadIncluded(record, 'p.cutoff')}`,
               'h',
             ),
             false,

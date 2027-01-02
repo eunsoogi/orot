@@ -32,7 +32,7 @@ const observation = (id: string, concept: string, effectiveAt = at) => ({
   ingestedAt: at,
 });
 
-async function seeded(database: SqlDatabase) {
+async function seeded(database: SqlDatabase, cutoff?: string) {
   await launch(database);
   const records = createRecordRepository(database);
   for (const record of [
@@ -48,7 +48,7 @@ async function seeded(database: SqlDatabase) {
   ]);
   const { deletionGeneration, mutationGeneration } =
     await readHealthContextGeneration(database);
-  return inspect(database, deletionGeneration, mutationGeneration);
+  return inspect(database, deletionGeneration, mutationGeneration, cutoff);
 }
 
 /** What the check says about an answer that read the periods at this count. */
@@ -56,6 +56,7 @@ function inspect(
   database: SqlDatabase,
   deletionGeneration: number,
   mutationGeneration?: number,
+  cutoff?: string,
 ) {
   const records = createRecordRepository(database);
   const read = (topic: 'measurements' | 'symptoms'): AnswerReads => ({
@@ -70,6 +71,7 @@ function inspect(
             fromInclusive: '2026-10-01T00:00:00Z',
             toExclusive: '2026-10-05T00:00:00Z',
             timeZone: 'UTC',
+            ...(cutoff && { dataAvailableThrough: cutoff }),
           },
         },
         ...(topic === 'measurements'
@@ -185,6 +187,31 @@ test.each([
         'health_observation',
         observation(id, 'heart_rate', movedTo),
       );
+      expect(await f.kept('measurements')).toBe(true);
+      await f.records.delete('health_observation', id);
+      expect(await f.kept('measurements')).toBe(kept);
+      expect(await readRecordDeleted(database, 'running')).toBe(!kept);
+    }),
+);
+
+test.each([
+  ['a read row edited in place', 'read', '2026-10-09T00:00:00Z', false],
+  ['a later row imported now', 'new', '2026-10-09T00:00:00Z', true],
+  ['a later row with a backdated import', 'new', at, true],
+] as const)(
+  'deletion of %s uses the membership of the original read',
+  (_, id, ingestedAt, kept) =>
+    starts(async database => {
+      const f = await seeded(database, '2026-10-05T00:00:00Z');
+      await database.transaction(tx =>
+        saveWaitingReads(tx, 'running', f.read('measurements')),
+      );
+      await f.status('interrupted');
+      await f.records.put('health_observation', {
+        ...observation(id, 'heart_rate'),
+        ingestedAt,
+        value: { kind: 'quantity', amount: 81, unit: 'bpm' },
+      });
       expect(await f.kept('measurements')).toBe(true);
       await f.records.delete('health_observation', id);
       expect(await f.kept('measurements')).toBe(kept);

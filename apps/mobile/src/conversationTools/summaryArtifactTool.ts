@@ -106,6 +106,15 @@ export function createSummaryArtifactTool(
           omitted += 1;
           continue;
         }
+        // Another detail read can admit a measurement after the page check.
+        // Check this exact summary again before returning it as model evidence.
+        if (
+          !options.referenceOnly &&
+          !(await discovery.revalidatePage([metadata], request.signal))
+        ) {
+          omitted += 1;
+          continue;
+        }
         const sourceStatus = detail.sourceStatus;
         const excerpt = artifactExcerpt(
           metadata,

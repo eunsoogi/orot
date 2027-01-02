@@ -1,6 +1,15 @@
-import type { SqlExecutor } from '@orot/storage';
+import {
+  localQueryTimestampKeyExpression,
+  type SqlExecutor,
+} from '@orot/storage';
 
 export const periodRecordMarks = 'saved_period_record_marks';
+
+/** Legacy readers date a row by its last import. Allow a same-value rewrite
+ * before the provenance of a versioned period read was available. */
+export const periodRecordImportedThrough = (row: string, cutoff: string) =>
+  `(${cutoff} IS NULL OR ${localQueryTimestampKeyExpression(`${row}.ingested_at`)} <=
+    max(${cutoff}, coalesce((SELECT saved_key FROM ${periodRecordMarks} WHERE report_kind = 'rewritten'), '')))`;
 
 /** The saved results that cite a health period. `through` is the last import
  * time of a record that the result can have used, or NULL when that is not
