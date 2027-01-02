@@ -68,7 +68,7 @@ test.each([
     const withdraw = jest.fn();
     cancelPhotoOnLostOwner(
       {
-        store: { getSnapshot },
+        store: { getSnapshot, selectionUnchanged: undefined },
         sessionId: 1,
         action: { controller, withdraw },
       },
