@@ -745,6 +745,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `root overview › control › #overview-widget-card-gesture-*` | `apps/mobile/__tests__/AppConversationEntry.test.tsx` |
 | `root overview › control › #rag-conversation-cancel` | `apps/mobile/__tests__/AppOverviewVisitPeriodScope.sqlite.test.tsx` |
 | `root overview › control › #rag-conversation-send` | `apps/mobile/src/routes/overview/OverviewRootKeyboardGap.test.tsx` |
+| `root overview › control › {hours}시간 {minutes}분` | `apps/mobile/__tests__/AppStartupFirstFrame.sqlite.test.tsx` |
 | `root overview › control › {value} BPM` | `apps/mobile/__tests__/AppStartupWorkoutRead.sqlite.test.tsx` |
 | `root overview › control › {value} kg` | `apps/mobile/__tests__/AppOverviewBodyMassClockRefocus.sqlite.test.tsx` |
 | `root overview › control › {value}걸음` | `apps/mobile/__tests__/AppStartupStepsContinuation.sqlite.test.tsx` |
@@ -807,7 +808,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `settings-account-chatgpt › button › ChatGPT 로그인` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-chatgpt › button › ChatGPT 로그인 취소` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-chatgpt › link › 개인정보 처리방침` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
-| `settings-account-chatgpt › link › 제공자에서 사용량 확인` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-chatgpt › radio › ChatGPT 계정 {accountNumber}` | `apps/mobile/__tests__/AppProviderAccountNavigation.test.tsx` |
 | `settings-account-gemini-api › button › 연결` | `apps/mobile/src/routes/__tests__/SettingsExternalProvidersRail.test.tsx` |
 | `settings-account-gemini-api › field › #gemini-api-key` | `apps/mobile/src/routes/__tests__/SettingsExternalProvidersRail.test.tsx` |
@@ -1083,29 +1083,19 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `aiFeatures.visitQuestions.title` | `apps/mobile/src/aiFeatures/__tests__/FeatureEntryScreen.test.tsx` |
 | `aiFeatures.visitQuestions.unavailable` | `apps/mobile/src/aiFeatures/__tests__/FeatureEntryScreen.test.tsx` |
 | `apiKeyCard.accountInfo` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeySelectionChoices.test.tsx` |
-| `apiKeyCard.billing` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
-| `apiKeyCard.billingProjectKeyIssuance` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
 | `apiKeyCard.cancel` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountCardEditing.test.tsx` |
 | `apiKeyCard.checking` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyCard.connect` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyCard.connected` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeySelectionChoices.test.tsx` |
 | `apiKeyCard.disconnected` | `apps/mobile/src/calendarModelSettings/__tests__/calendarCatalogReturn.test.tsx` |
-| `apiKeyCard.existingKeyGuide` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
-| `apiKeyCard.freeTier` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
 | `apiKeyCard.keyPage` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyCard.keyPageHint` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
-| `apiKeyCard.keyScopeGuide` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
 | `apiKeyCard.linkFailed` | `apps/mobile/src/layout/__tests__/ExternalLink.test.tsx` |
-| `apiKeyCard.linkedAccountGuide` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
 | `apiKeyCard.manage` | `apps/mobile/src/providers/selection/__tests__/CatalogAccountAlignment.test.tsx` |
-| `apiKeyCard.openAIKeyIssuance` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
-| `apiKeyCard.paidRegion` | `apps/mobile/src/providers/apiKey/__tests__/apiKeySelectionConfirmation.test.tsx` |
 | `apiKeyCard.placeholder` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyCard.readFailed` | `apps/mobile/src/voiceSettings/__tests__/OpenAIApiKeyAccountCard.test.tsx` |
-| `apiKeyCard.recipient` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyCard.reopen` | `apps/mobile/src/voiceSettings/__tests__/OpenAIApiKeyAccountCard.test.tsx` |
 | `apiKeyCard.saving` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountCardEditing.test.tsx` |
-| `apiKeyCard.unsupported` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
 | `apiKeyProvider.apiKey` | none |
 | `apiKeyProvider.disconnect` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyProvider.editKey` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
@@ -1122,13 +1112,14 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `apiKeyProvider.error.workspace-required` | `apps/mobile/src/providers/apiKey/__tests__/RegistryApiKeyAccountCard.test.tsx` |
 | `apiKeyProvider.feature.calendarClassification` | none |
 | `apiKeyProvider.feature.imageInput` | none |
-| `apiKeyProvider.feature.publicWebSearch` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
+| `apiKeyProvider.feature.publicWebSearch` | none |
 | `apiKeyProvider.feature.streaming` | none |
-| `apiKeyProvider.feature.voice` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
+| `apiKeyProvider.feature.voice` | none |
 | `apiKeyProvider.noticeLabel` | `apps/mobile/src/providers/apiKey/__tests__/apiKeySelectionConfirmation.test.tsx` |
 | `apiKeyProvider.saveFailed` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountCardEditing.test.tsx` |
 | `apiKeyProvider.selectionFreeTier` | `apps/mobile/src/providers/apiKey/__tests__/apiKeySelectionConfirmation.test.tsx` |
 | `apiKeyProvider.selectionFreeTierLine` | `apps/mobile/src/agent/execution/__tests__/SettingsVendorNotice.test.tsx` |
+| `apiKeyProvider.selectionPaidRegion` | `apps/mobile/src/providers/apiKey/__tests__/apiKeySelectionConfirmation.test.tsx` |
 | `apiKeyProvider.selectionPrivacy` | `apps/mobile/src/providers/apiKey/__tests__/apiKeySelectionConfirmation.test.tsx` |
 | `apiKeyProvider.usageCost` | `apps/mobile/src/providers/apiKey/__tests__/apiKeySelectionConfirmation.test.tsx` |
 | `app.actions.appointments` | none |

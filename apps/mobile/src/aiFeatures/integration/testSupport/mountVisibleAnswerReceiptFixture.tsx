@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react-native';
+import { NavigationMotionContext } from '../../../navigation/NavigationMotionContext';
 import { ConversationScreen } from '../../../ragConversation/ConversationScreen';
 import {
   ConversationSessionsProvider,
@@ -34,28 +35,31 @@ export async function mountVisibleAnswerReceiptFixture(input: {
     return null;
   }
   const view = await render(
-    <ConversationSessionsProvider
-      options={{
-        retention,
-        // Use the same prior identity in visible history and protected SQLite.
-        restoreSession: async () => [
-          {
-            question: previous.question,
-            answer,
-            citations: [],
-            completion: 'complete',
-            toolMessageId: previous.id,
-          },
-        ],
-      }}
-    >
-      <CaptureSessions />
-      <ConversationScreen
-        onBack={jest.fn()}
-        onOpenSource={jest.fn()}
-        onSend={onSend}
-      />
-    </ConversationSessionsProvider>,
+    // Reduce Motion settles AiResponseText's decorative fade-in immediately in host tests.
+    <NavigationMotionContext.Provider value>
+      <ConversationSessionsProvider
+        options={{
+          retention,
+          // Use the same prior identity in visible history and protected SQLite.
+          restoreSession: async () => [
+            {
+              question: previous.question,
+              answer,
+              citations: [],
+              completion: 'complete',
+              toolMessageId: previous.id,
+            },
+          ],
+        }}
+      >
+        <CaptureSessions />
+        <ConversationScreen
+          onBack={jest.fn()}
+          onOpenSource={jest.fn()}
+          onSend={onSend}
+        />
+      </ConversationSessionsProvider>
+    </NavigationMotionContext.Provider>,
   );
   try {
     await act(async () => {

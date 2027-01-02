@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { checkoutFiles } from './repository-files.mjs';
 import { createControlNamer, nameControls } from './user-feature-control-names.mjs';
-import { DATA, GIVEN, readAppSource } from './user-feature-source.mjs';
+import { DATA, GIVEN, IDENTIFIER, readAppSource } from './user-feature-source.mjs';
 
 // Gives the actions in the records of a test run the names that the feature list uses.
 
@@ -31,8 +31,8 @@ export function productSource(root) {
 /** What tests write themselves, to tell their stand-ins from controls of the app. */
 const testSource = (root, { handed }) =>
   readAppSource(
-    readFiles(root, (path) => !isProduct(path)).filter(({ text }) =>
-      /testID|\bon[A-Z]\w*[=:]/i.test(text),
+    readFiles(root, (path) => !isProduct(path)).filter(
+      ({ text }) => IDENTIFIER.test(text) || /\bon[A-Z]\w*[=:]/.test(text),
     ),
     { strict: true, handed },
   );

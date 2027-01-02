@@ -11,7 +11,8 @@ export const DATA = null;
 export const GIVEN = true;
 /** The result of a call that cannot be read here. */
 const UNREAD = false;
-const IDENTIFIER = /testID/i;
+// Match standalone or camelCase testID/testId tokens, not substrings like `latestId`.
+export const IDENTIFIER = /(?:(?:^|[^A-Za-z])test|Test)I[Dd]s?(?![a-z])/;
 const SHEETS = new Set(['Modal', 'NavigationModal']);
 const MAX_DEPTH = 8;
 const MAX_FORMS = 12;

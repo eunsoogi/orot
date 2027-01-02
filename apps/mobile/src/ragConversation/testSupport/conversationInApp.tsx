@@ -9,6 +9,7 @@ import { useConversationVisibility } from '../../aiFeatures/integration/useConve
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
 import { serializeTransactions } from '../../storage/testSupport/serializeTransactions';
+import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { conversationVoiceDependencies } from '../../voiceConversation/conversationVoiceDependencies';
 import { ConversationScreen } from '../ConversationScreen';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
@@ -127,9 +128,12 @@ export async function conversationInApp(
     ...input.options?.(f),
   };
   const tree = (covered = false) => (
-    <ConversationSessionsProvider options={options}>
-      <Scene covered={covered} />
-    </ConversationSessionsProvider>
+    // Reduce Motion settles AiResponseText's decorative fade-in immediately in host tests.
+    <NavigationMotionContext.Provider value>
+      <ConversationSessionsProvider options={options}>
+        <Scene covered={covered} />
+      </ConversationSessionsProvider>
+    </NavigationMotionContext.Provider>
   );
   const view = await render(tree());
   let turns = 0;

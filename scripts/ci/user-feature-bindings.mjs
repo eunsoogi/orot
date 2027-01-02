@@ -46,13 +46,25 @@ export const patternContains = (ts, name, target) =>
     ? name.text === target
     : (name.elements ?? []).some((el) => el.name && patternContains(ts, el.name, target));
 
+/** Read a literal member name from `obj.prop` or `obj['prop']`. */
+export const memberAccess = (ts, raw) => {
+  const node = unwrap(ts, raw);
+  if (ts.isPropertyAccessExpression(node)) return { target: node.expression, key: node.name.text };
+  if (ts.isElementAccessExpression(node)) {
+    const arg = unwrap(ts, node.argumentExpression);
+    if (arg && ts.isStringLiteralLike(arg)) return { target: node.expression, key: arg.text };
+  }
+  return null;
+};
+
 /** Extract the root identifier and property-access chain from a forwarded expression. */
 export const chainOf = (ts, raw) => {
   const path = [];
   let cur = unwrap(ts, raw);
-  while (cur && ts.isPropertyAccessExpression(cur)) {
-    path.unshift(cur.name.text);
-    cur = unwrap(ts, cur.expression);
+  let access;
+  while ((access = memberAccess(ts, cur))) {
+    path.unshift(access.key);
+    cur = unwrap(ts, access.target);
   }
   return cur && ts.isIdentifier(cur) ? { root: cur.text, node: cur, path } : null;
 };

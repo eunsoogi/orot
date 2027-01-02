@@ -11,6 +11,7 @@ import {
   findJsxAttr,
   indexCallSites,
   keyOf,
+  memberAccess,
   publicSpec,
   specKey,
   unwrap,
@@ -100,8 +101,9 @@ export function collectForwarded(ts, parsed, bindings, helpers, skipIndex = fals
     const go = (item, rest = path, s = next) => readPath(item, rest, s, seen, allowEnqueue);
 
     if (path.length === 0) {
-      if (ts.isPropertyAccessExpression(node)) {
-        const peeled = go(node.expression, [node.name.text]);
+      const access = memberAccess(ts, node);
+      if (access) {
+        const peeled = go(access.target, [access.key]);
         if (peeled.forms.length || peeled.handsOn) return peeled;
       }
       if (ts.isIdentifier(node) && scope.exprs.has(node.text)) {
@@ -134,7 +136,8 @@ export function collectForwarded(ts, parsed, bindings, helpers, skipIndex = fals
       if (k === ts.SyntaxKind.BarBarToken || k === ts.SyntaxKind.QuestionQuestionToken)
         return mergeResults([go(node.left), go(node.right)]);
     }
-    if (ts.isPropertyAccessExpression(node)) return go(node.expression, [node.name.text, ...path]);
+    const access = memberAccess(ts, node);
+    if (access) return go(access.target, [access.key, ...path]);
     if (ts.isIdentifier(node)) {
       if (scope.exprs.has(node.text)) {
         const b = scope.exprs.get(node.text);

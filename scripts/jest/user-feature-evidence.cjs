@@ -157,7 +157,7 @@ function createRecorder() {
     host(instance) {
       const { type, props, unstable_fiber: fiber } = instance;
       if (isHidden(instance)) return;
-      collectVisibleProps(type, props, (value) => strings.add(value));
+      collectVisibleProps(type, props, (value) => strings.add(value), instance);
       const handlers = Object.keys(props).filter(
         (key) => ACTION_HANDLER.test(key) && typeof props[key] === 'function',
       );

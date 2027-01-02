@@ -122,6 +122,7 @@ test.each(cases)(
     const restore = mockDisplay(display);
     const clock = startupMealClock();
     const app = await startupArchive({
+      now: clock,
       widgets: overviewWidgetChoices,
       visits: state === 'empty' ? [] : [appointment],
       chartsFail: state === 'chart error',
