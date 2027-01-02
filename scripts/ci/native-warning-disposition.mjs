@@ -3,6 +3,12 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, resolve } from 'node:path';
+import {
+  parseReactHeaderWarning,
+  verifyOfficialHeaderCopy,
+  verifyReactHeaderOrigin,
+} from './react-header-warning-disposition.mjs';
+import { isSQLCipherStripNotice, verifySQLCipherNotice } from './sqlcipher-warning-disposition.mjs';
 
 const follyHeaders = new Map([
   [
@@ -48,7 +54,12 @@ function parseFollyWarning(line) {
 }
 
 export function isNativeExternalWarning(line) {
-  return line === metroResetNotice || parseFollyWarning(line) !== null;
+  return (
+    line === metroResetNotice ||
+    parseFollyWarning(line) !== null ||
+    parseReactHeaderWarning(line) !== null ||
+    isSQLCipherStripNotice(line)
+  );
 }
 
 // The cache path is the official RN SwiftPM CLI's shared, versioned artifact owner.
@@ -70,15 +81,14 @@ export function verifyFollyArtifact({
     relativeHeader,
   );
   const generatedHeader = resolve(products, 'include/folly', header);
-  const officialPath = realpathSync(officialHeader);
-  const physicalCacheRoot = realpathSync(cacheRoot);
-  const allowedPaths = ['debug', 'release'].map((flavor) =>
-    resolve(physicalCacheRoot, flavor, artifactName, slice, relativeHeader),
-  );
   return (
-    allowedPaths.includes(officialPath) &&
-    fileSHA(officialPath) === sourceSHA256 &&
-    fileSHA(generatedHeader) === sourceSHA256
+    verifyOfficialHeaderCopy({
+      generatedHeader,
+      officialHeader,
+      cacheRoot,
+      cacheRelative: `${artifactName}/${slice}/${relativeHeader}`,
+      sourceSHA256,
+    }) !== null
   );
 }
 
@@ -139,7 +149,8 @@ export function createNativeWarningClassifier({
     !['iphoneos', 'iphonesimulator'].includes(sdk)
   )
     return () => false;
-  const products = resolve(repositoryRoot, derived, 'Build/Products', `${configuration}-${sdk}`);
+  const derivedRoot = resolve(repositoryRoot, derived);
+  const products = resolve(derivedRoot, 'Build/Products', `${configuration}-${sdk}`);
   const slice = sdk === 'iphoneos' ? 'ios-arm64' : 'ios-arm64_x86_64-simulator';
   const cacheRoot = resolve(homedir(), 'Library/Caches/ReactNative/spm-artifacts/0.89.1');
   return (line) => {
@@ -152,6 +163,37 @@ export function createNativeWarningClassifier({
           source: 'src/lib/TerminalReporter.js',
           notice: 'transform_cache_reset',
         });
+        return true;
+      }
+      if (isSQLCipherStripNotice(line)) {
+        const origin = verifySQLCipherNotice(line, {
+          repositoryRoot,
+          derived: derivedRoot,
+          products,
+          sdk,
+        });
+        if (!origin) return false;
+        reportOrigin(origin);
+        return true;
+      }
+      const reactOrigin = parseReactHeaderWarning(line);
+      if (reactOrigin) {
+        const rn = reactNativeManifest(repositoryRoot);
+        if (
+          !isKnownReactNative(rn) ||
+          fileSHA(resolve(dirname(rn), 'scripts/spm/flavored-frameworks.js')) !==
+            '099e567b41827f13d5cf009f33366b6b76837990edb7d8b20b2fd6226ed293db'
+        )
+          return false;
+        const origin = verifyReactHeaderOrigin({
+          repositoryRoot,
+          products,
+          cacheRoot,
+          slice,
+          origin: reactOrigin,
+        });
+        if (!origin) return false;
+        reportOrigin(origin);
         return true;
       }
       const origin = parseFollyWarning(line);
