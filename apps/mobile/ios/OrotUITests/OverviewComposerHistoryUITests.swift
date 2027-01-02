@@ -197,7 +197,7 @@ import XCTest
                 "-OROT_TEST_PROFILE", "core", "-OROT_E2E_PROBE", "medical-document-import",
                 "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
                 "-OROT_TEST_OVERVIEW_HISTORY_HYDRATION", variant,
-                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge",
+                "-UIPreferredContentSizeCategoryName", UITestConditions.standardContentSize,
                 "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
             ]
             app.launch()
