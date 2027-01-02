@@ -27,9 +27,15 @@ extension EvidenceSourceDuoUITests {
         try require("The saved answer and citation remain reachable after tab return") {
             answer.exists && answer.isHittable && citation.exists && citation.isHittable
         }
-        let readOnly = node(app, "conversation-read-only-transcript")
-        let historyScroll = readOnly.scrollViews["rag-conversation-history"].firstMatch
-        let sourceWindow = try XCTUnwrap(FormWindowOwnership.resolve(app, scroll: historyScroll, target: citation))
+        // UIKit can project the History viewport as an Other sibling of the read-only route.
+        // Require both exact identifiers in the same unique AX window, not a ScrollView role.
+        let roots = app.descendants(matching: .any).matching(identifier: "conversation-read-only-transcript")
+        let histories = app.descendants(matching: .any).matching(identifier: "rag-conversation-history")
+        guard roots.count == 1, histories.count == 1 else { throw RouteError.conditionUnsatisfied }
+        let readOnly = roots.firstMatch
+        let historyScroll = histories.firstMatch
+        guard readOnly.exists, historyScroll.exists else { throw RouteError.conditionUnsatisfied }
+        let sourceWindow = try FormWindowOwnership.resolveStage(app, observed: nil, required: [readOnly.identifier, historyScroll.identifier, citation.identifier])
         let visible = historyScroll.frame.intersection(readOnly.frame).intersection(sourceWindow.frame)
         XCTAssertTrue(FormScrollGeometry.valid(visible))
         for target in [answer, citation] {
@@ -123,8 +129,10 @@ extension EvidenceSourceDuoUITests {
     /// Use typed native targets, not a recursive AX walk or a glyph bounding-box heuristic.
     @MainActor
     func settledHistoryCitation(_ app: XCUIApplication, keyboard: XCUIElement, name: String) throws -> XCUIElement {
-        let transcript = app.otherElements["conversation-read-only-transcript"].firstMatch
-        let history = transcript.scrollViews["rag-conversation-history"].firstMatch
+        let roots = app.descendants(matching: .any).matching(identifier: "conversation-read-only-transcript")
+        let histories = app.descendants(matching: .any).matching(identifier: "rag-conversation-history")
+        let transcript = roots.firstMatch
+        let history = histories.firstMatch
         let answer = history.staticTexts.matching(NSPredicate(
             format: "identifier == %@ AND label CONTAINS %@",
             "rag-conversation-answer-body", "화면 동작 확인을 위한 합성 원문입니다.",
@@ -136,7 +144,7 @@ extension EvidenceSourceDuoUITests {
         let citation = matches.firstMatch
         let end = ProcessInfo.processInfo.systemUptime + 45
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            transcript.exists && history.exists && answer.exists && citation.exists && !keyboard.exists
+            roots.count == 1 && histories.count == 1 && transcript.exists && history.exists && answer.exists && citation.exists && !keyboard.exists
         }, object: nil)
         let outcome = UITestConditions.wait(for: [ready], on: [transcript, history, answer, citation, keyboard], cancelled: { ProcessInfo.processInfo.systemUptime >= end })
         guard outcome == .completed else {
@@ -146,7 +154,7 @@ extension EvidenceSourceDuoUITests {
         }
         XCTAssertEqual(matches.count, 1)
         XCTAssertTrue(citation.isEnabled && citation.isHittable)
-        let window = try XCTUnwrap(FormWindowOwnership.resolve(app, scroll: history, target: citation))
+        let window = try FormWindowOwnership.resolveStage(app, observed: nil, required: [transcript.identifier, history.identifier, citation.identifier])
         let visible = history.frame.intersection(transcript.frame).intersection(window.frame).intersection(app.frame)
         XCTAssertFalse(visible.isNull || visible.isEmpty)
         for element in [answer, citation] {
