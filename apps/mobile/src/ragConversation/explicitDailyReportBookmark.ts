@@ -3,7 +3,7 @@ import {
   latestConversationPossibilityArtifact,
 } from './semanticReportBookmarkSender';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
-import { conversationExecutionNative } from './conversationExecutionNative';
+import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { tellReportBookmark } from './tellReportBookmark';
 import { explicitReportBookmarkCommand } from './explicitReportBookmarkCommand';
 import { Alert, AppState } from 'react-native';
@@ -120,18 +120,25 @@ export function handleExplicitDailyReportBookmark(
         saved,
       );
     // A requested save may finish behind the app, but never on a locked device.
+    const protection = createNativeProtectedDataWitness();
+    let lost = false;
+    const stop = protection?.subscribeToLoss(() => {
+      lost = true;
+    });
+    const mayWrite = () => !lost && capture.mayWrite();
     const confirmProtected = async () =>
-      current() &&
-      (await conversationExecutionNative()?.protectedDataAvailable()) ===
-        true &&
-      current();
+      mayWrite() &&
+      (await protection?.confirmAvailable()) === true &&
+      mayWrite();
     if (!lease || !current()) {
+      stop?.();
       capture.close();
+      if (lease && capture.stored()) await told().catch(() => undefined);
       return;
     }
     try {
       if (!(await confirmProtected())) {
-        if (current()) await told();
+        if (capture.stored()) await told();
         return;
       }
       const bookmarks = await openSavedGeneratedReportReferences();
@@ -140,7 +147,7 @@ export function handleExplicitDailyReportBookmark(
       const parameters = {
         artifactId: target.artifactId,
         lease,
-        current,
+        current: mayWrite,
         confirmProtected,
       };
       const saved =
@@ -150,13 +157,14 @@ export function handleExplicitDailyReportBookmark(
             ? await bookmarks.bookmarkConversationPossibility(parameters)
             : await bookmarks.bookmarkHealthSummary(parameters);
       // A committed link gets its line whatever has changed since.
-      if (saved ? !capture.stored() : !current()) return;
+      if (!capture.stored()) return;
       if (saved) capture.clearCommand();
       // The save is settled, so a line that fails to write never denies it.
       await told(saved).catch(() => undefined);
     } catch {
-      if (current()) await told().catch(() => undefined);
+      if (capture.stored()) await told().catch(() => undefined);
     } finally {
+      stop?.();
       capture.close();
     }
   };

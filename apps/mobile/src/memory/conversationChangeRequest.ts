@@ -51,11 +51,12 @@ function sentences(message: string) {
   });
 }
 
-/** The part of a request that says which item it means, without the new words:
- * "예약 이름을" of "예약 이름을 한강내과로 고쳐 줘". */
 function reference(own: string, whole: string) {
-  const said = withoutAcknowledgement(whole);
+  let said = withoutAcknowledgement(whole);
   if (asksToRemove(own)) return removalReference(said).wanted;
+  const { wanted, excluded } = removalReference(said);
+  if (excluded && /(?:기억|기록|예약|식사)[을를]\s+\S/u.test(wanted))
+    said = wanted;
   const contrast = correctionReference(said);
   if (contrast !== said || !fix.test(own.trim())) return contrast;
   const words = said.trim().split(/\s+/u);
@@ -71,7 +72,6 @@ function reference(own: string, whole: string) {
 export const correctionReference = (said: string) =>
   said.split(/\s+(?:아니라|말고)\s+/u, 1)[0] ?? said;
 
-/** In a removal, "X 말고 Y" excludes X and asks for Y. */
 export function removalReference(said: string) {
   const marker = /\s+말고\s+/u.exec(said);
   return marker
@@ -158,20 +158,20 @@ export const asksToEdit = (message: string) =>
 
 /** A past-tense account of a removal can settle a fact, but is not a request. */
 export const explicitlyAsksToEdit = (message: string) =>
-  asksToFix(message) ||
+  asksToFix(message) || hasRemovalRequest(message);
+
+export const hasRemovalRequest = (message: string) =>
   sentences(message).some(
     ({ own }) =>
       asksToRemove(own) &&
       !/(?:했|됐|되었|졌|앴)(?:어(?:요)?|다|습니다)[.!。]*\s*$/u.test(own),
   );
 
-/** Each request of a message, only with the words that say which item it means. */
 export const requestsIn = (message: string) =>
-  sentences(message)
-    .filter(({ own }) => asksToFix(own) || asksToRemove(own))
-    .map(({ own, whole }) => reference(own, whole));
+  sentences(message).flatMap(({ own, whole }) =>
+    asksToFix(own) || asksToRemove(own) ? [reference(own, whole)] : [],
+  );
 
-/** What a conversation can show but not change. */
 export type FixedKind = 'recording' | 'document' | 'health';
 const fixedKinds: Readonly<Record<FixedKind, string>> = {
   recording: '녹음(?:\\s*파일)?|recordings?',

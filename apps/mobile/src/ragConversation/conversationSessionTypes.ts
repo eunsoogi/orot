@@ -67,6 +67,8 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   ) => import('./conversationTemplateOwner').TemplateSelectionProof | undefined;
   /** False once the person replaced the model, account or key that the last check resolved. */
   readonly selectionUnchanged?: () => boolean;
+  /** An already-sent save keeps the choice it began with across a refresh. */
+  readonly captureSentSaveSelection?: () => (() => boolean) | undefined;
   readonly restoreSteering?: (
     sessionId: string,
     requestId: string,

@@ -15,7 +15,10 @@ import {
 } from '../memory/conversationChangeText';
 import { noteSubject } from '../memory/noteSubject';
 import { saysTheSame } from '../memory/statementMeaning';
-import type { ConversationChangeBatch } from './conversationChangeBatch';
+import {
+  removedHere,
+  type ConversationChangeBatch,
+} from './conversationChangeBatch';
 import {
   listConversationChangeItems,
   type ConversationChangeItem,
@@ -27,6 +30,10 @@ import {
   type ConversationChangeSource,
 } from './conversationChangeSources';
 import { findChangeTarget, isShown } from './conversationChangeTarget';
+import {
+  requestedAction,
+  scopedChangeItems,
+} from './conversationChangeTargetScope';
 
 type Admitted =
   | { readonly status: 'nothing' }
@@ -47,31 +54,6 @@ type Admitted =
       readonly origin: { sessionId: string; requestId: string };
     };
 
-/** A model can repeat a call. What this call has removed is not a failure. */
-async function removedHere(
-  tx: SqlExecutor,
-  source: ConversationChangeSource,
-  change: ProposedConversationChange,
-) {
-  const ids = change.target?.evidence?.ids ?? [change.target?.words ?? ''];
-  // Each live tool call owns one receipt. Text turns can submit several items;
-  // in those turns, only an exact removed ID can stand for a finished deletion.
-  const { rows } = await tx.execute(
-    `SELECT 1 FROM conversation_changes
-     WHERE request_id = ? AND session_id = ? AND item = ? AND action = 'forget'
-       AND state = 'done' AND item_id IS NOT NULL
-       AND (? OR item_id IN (SELECT value FROM json_each(?)))`,
-    [
-      source.requestId,
-      source.sessionId,
-      change.item,
-      source.call ? 1 : 0,
-      JSON.stringify(ids),
-    ],
-  );
-  return rows.length > 0;
-}
-
 /** Whether the person wrote this item, so that they can correct it. */
 const hasOwnText = ({ kind }: ConversationChangeItem) =>
   kind !== 'bookmark' && kind !== 'review';
@@ -89,18 +71,25 @@ export async function admitConversationChange(
   verifiedFact?: string,
   batch?: ConversationChangeBatch,
 ): Promise<Admitted> {
-  if (change.action === 'forget' && (await removedHere(tx, source, change)))
+  if (
+    change.action === 'forget' &&
+    !source.call?.batch &&
+    (await removedHere(tx, source, change))
+  )
     return { status: 'nothing' };
+  const action = requestedAction(source.question);
+  if (action && action !== change.action)
+    return { status: 'refused', unclear: true };
   const original = await batch?.read(tx, change);
   const current = await listConversationChangeItems(
     tx,
     change.item,
     source.question,
   );
-  const items = change.action !== 'save' && original ? [...original] : current;
-  // The app checks this for every model: a request that does not settle the
-  // item itself means one that this conversation has shown or used. On a call
-  // the app found the evidence in the lookups of that same call.
+  const items =
+    change.action === 'save'
+      ? current
+      : scopedChangeItems(source.question, original ?? current);
   const settled = async (how: NamedHow, item: ConversationChangeItem) =>
     how === 'named' ||
     Boolean(source.call && change.target?.evidence) ||
@@ -214,6 +203,7 @@ export async function admitConversationChange(
         ? [...current, ...(await listConversationChangeItems(tx, 'record'))]
         : current;
     if (
+      !fixes &&
       others.some(
         item =>
           item.id !== target?.id &&

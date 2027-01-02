@@ -76,6 +76,8 @@ export function createSavedConversationPossibilityReference(
         if (!current() || (await confirmProtected()) !== true || !current())
           return false;
         await ensure();
+        if (!current() || (await confirmProtected()) !== true || !current())
+          return false;
         await database.transaction(async tx => {
           const accepted = await withWritePeriodCalculations(
             tx,

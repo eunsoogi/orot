@@ -95,6 +95,8 @@ export function liveSaveTurn(input: {
       change: input.change,
       ...(saysWords && {
         lines: spoken?.lines ?? [],
+        batch: spoken?.batch,
+        prior: spoken?.prior,
         lookedUp: id => storedChangeTarget(id, input.registry),
       }),
     },

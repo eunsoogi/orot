@@ -59,13 +59,13 @@ export async function applyConversationChanges(
   const first = await nextPosition(database, source.requestId);
   // One answer is stored once; calls add each tool result in turn.
   if (first && !source.call) return [];
-  // Prove the complete split before applying the write limit.
   const verified = verifiedStatementFacts(source.question, candidates, asked);
   const results: ConversationChangeResult[] = [];
   const removed: string[] = [];
   const kinds = new Set<string>();
   let pointed = false;
-  const batch = conversationChangeBatch(source.question, changes);
+  const batch =
+    source.call?.batch ?? conversationChangeBatch(source.question, changes);
   for (const [index, change] of changes.entries()) {
     const line = {
       source,
@@ -88,7 +88,7 @@ export async function applyConversationChanges(
           await writeChangeLimitLine(tx, source, line.position + 1);
       });
       results.push(done!.result);
-      if (done!.removed) batch.committed(done!.removed);
+      if (done!.result === 'done') batch.committed(done!.removed);
       if (done!.removed) removed.push(done!.removed.id);
       if (done!.removed) kinds.add(done!.removed.kind);
       pointed ||= done!.pointed === true;

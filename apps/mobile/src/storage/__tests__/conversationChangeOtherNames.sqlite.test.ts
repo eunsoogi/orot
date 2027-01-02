@@ -28,6 +28,8 @@ const medicine = '저는 당뇨약을 먹어요.';
 const cancer = '저는 대장암이 있어요.';
 
 describe.each(items)('a %s that a request calls by another name', item => {
+  const requested = (sentence: string) =>
+    item === 'record' ? sentence.replace('기억', '기록') : sentence;
   test.each([
     ['당뇨병 기억 지워 줘.', '당뇨병', [diabetes], []],
     // The model can also give the name that is stored.
@@ -38,14 +40,18 @@ describe.each(items)('a %s that a request calls by another name', item => {
     ['당뇨약 기억 지워 줘.', '당뇨약', [diabetes, medicine], [diabetes]],
   ])('%s (%s) means the one that fits', async (message, words, own, left) => {
     await tell(item, ...own);
-    const said = await f.say(message, [forget(words, item)], elsewhere);
+    const said = await f.say(
+      requested(message),
+      [forget(words, item)],
+      elsewhere,
+    );
     expect(row(said)).toEqual(['forget done']);
     expect(await stored(item)).toEqual(left);
   });
 
   test('is corrected', async () => {
     await tell(item, diabetes);
-    const message = '당뇨병 기억을 고혈압으로 고쳐 줘.';
+    const message = requested('당뇨병 기억을 고혈압으로 고쳐 줘.');
     const said = await f.say(
       message,
       [change('당뇨병', '고혈압이 있어요.', message, item)],
@@ -60,7 +66,7 @@ describe.each(items)('a %s that a request calls by another name', item => {
     await tell(item, ...own);
     for (const words of ['당뇨', '당뇨약']) {
       const said = await f.say(
-        '당뇨 기억 지워 줘.',
+        requested('당뇨 기억 지워 줘.'),
         [forget(words, item)],
         elsewhere,
       );
@@ -74,7 +80,7 @@ describe.each(items)('a %s that a request calls by another name', item => {
     async words => {
       await tell(item, cancer);
       const asked = await f.say(
-        '대장염 기억 지워 줘.',
+        requested('대장염 기억 지워 줘.'),
         [forget('대장염', item)],
         { ...elsewhere, read: [cancer] },
       );

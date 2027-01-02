@@ -9,7 +9,6 @@ import {
   bindArchivedVisitBookmark,
   bindDisplayedArchivedVisitBookmark,
 } from '../../storage/archivedVisitBookmarkIdentity';
-import { readConversationChanges } from '../../storage/conversationChangeLines';
 import {
   storedSaveOriginal,
   type StoredSaveOriginal,
@@ -17,6 +16,10 @@ import {
 import { composerSendWithReportBookmark } from '../composerReportBookmarkSend';
 import { createConversationSessions } from '../conversationSessions';
 import type { ConversationSession } from '../conversationSessionTypes';
+import {
+  countTypedSaveLinks,
+  readTypedSaveLines,
+} from './typedStoredSaveLinks';
 
 const generation = '00000000-0000-4000-8000-000000000001';
 type Options = {
@@ -90,7 +93,11 @@ async function openTypedSave(
 ) {
   const visit = tool === 'remember-visit-questions';
   const command = visit ? '이 진료 질문을 기억해 줘.' : 'Save this report.';
-  const original = await storedSaveOriginal(tool);
+  let writeTransactions: number | undefined;
+  let trackWrite = false;
+  const original = await storedSaveOriginal(tool, undefined, () => {
+    if (trackWrite) writeTransactions = (writeTransactions ?? 0) + 1;
+  });
   const card = archived ? await archivedCard(original) : undefined;
   const app = captureDisplayTransitions();
   const protection = mockDevice.protection.mockReset();
@@ -101,7 +108,13 @@ async function openTypedSave(
       AppState.currentState === 'active' ? generation : null,
   });
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const store = createConversationSessions();
+  let credentialRevision = 0;
+  const store = createConversationSessions({
+    captureSentSaveSelection() {
+      const revision = credentialRevision;
+      return () => revision === credentialRevision;
+    },
+  });
   const id = store.getSnapshot().activeId;
   store.setDraft(id, command);
   jest.spyOn(store, 'savedReportLease').mockReturnValue(original.session);
@@ -135,36 +148,40 @@ async function openTypedSave(
     },
   });
   const asked = jest.fn();
-  /** The status lines in the bubble of the report, oldest first. */
-  const told = async () => {
-    const { rows } = await original.database.execute(
-      "SELECT 1 FROM sqlite_master WHERE name = 'conversation_changes'",
-    );
-    if (!rows.length) return [];
-    const lines = await readConversationChanges(original.database, [
-      original.id,
-    ]);
-    return (lines.get(original.id) ?? []).map(line => line.state);
-  };
+  const told = () => readTypedSaveLines(original.database, original.id);
   return {
     original,
     app,
     protection,
     told,
     alert,
+    replaceAccount: () => {
+      credentialRevision += 1;
+    },
+    writeTransactions: () => writeTransactions,
     draft: () => snapshot().sessions.find(row => row.id === id)!.draft,
     send() {
       composerSendWithReportBookmark(store, id, current, asked, undefined)();
       // The app keeps the link itself: no model gets the command.
       expect(asked).not.toHaveBeenCalled();
     },
-    /** Runs `event` right before the writer starts, or right after it ended. */
-    during(moment: 'before the write' | 'after the commit', event: () => void) {
+    during(
+      moment: 'before the write' | 'after the commit',
+      event: () => void,
+      traceWrite = false,
+    ) {
       const { storage } = original;
       const held = <Input, Result>(write: (input: Input) => Promise<Result>) =>
         jest.fn(async (input: Input) => {
           if (moment === 'before the write') await act(async () => event());
-          const result = await write(input);
+          if (traceWrite) writeTransactions = 0;
+          trackWrite = traceWrite;
+          let result: Result;
+          try {
+            result = await write(input);
+          } finally {
+            trackWrite = false;
+          }
           if (moment === 'after the commit') await act(async () => event());
           return result;
         });
@@ -221,22 +238,7 @@ async function openTypedSave(
       await waitFor(async () => expect(await told()).toEqual(expected));
       expect(alert).not.toHaveBeenCalled();
     },
-    /** Every link row, also one that no list would show. */
-    async rows() {
-      const { rows } = await original.connection.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('saved_generated_report_refs','saved_health_summary_refs','saved_conversation_possibility_refs','saved_visit_question_refs')",
-      );
-      let count = 0;
-      for (const { name } of rows)
-        count += Number(
-          (
-            await original.connection.execute(
-              `SELECT COUNT(*) AS n FROM ${String(name)}`,
-            )
-          ).rows[0]?.n,
-        );
-      return count;
-    },
+    rows: () => countTypedSaveLinks(original.connection),
     close() {
       store.dispose();
       alert.mockRestore();

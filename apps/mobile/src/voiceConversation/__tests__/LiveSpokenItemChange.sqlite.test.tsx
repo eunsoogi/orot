@@ -1,7 +1,8 @@
 import '../../../test-support/mocks/localE5Backend';
 import { liveSpokenSaveCall } from '../testSupport/liveSpokenSaveCall';
 import { mockServices } from '../testSupport/mockLiveSaveServices';
-import { waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
+import { DeviceEventEmitter } from 'react-native';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
 import { save as saveSource } from '../../memory/testSupport/syntheticSources';
@@ -55,6 +56,14 @@ test('a voice tool leaves an unnamed statement alone and uses the next name', ()
     await settles(call, 'nothing_to_save');
     expect(await call.lines()).toEqual([]);
     expect(await call.saved()).toEqual([]);
+    await act(async () => {
+      DeviceEventEmitter.emit('VoiceRealtimeTranscript', {
+        callId: call.callId,
+        itemId: 'observed-2',
+        role: 'assistant',
+        text: '어떤 약인지 알려 주시겠어요?',
+      });
+    });
     await call.say('혈압약이요.', 'observed-3');
     await call.change(
       { from: statement, text: '이제 혈압약을 먹어요.' },

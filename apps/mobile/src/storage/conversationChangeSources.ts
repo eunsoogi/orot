@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
+import type { ConversationChangeBatch } from './conversationChangeBatch';
 
 /** Where a change comes from: a stored message, or a call that is still open. */
 export type ConversationChangeSource = {
@@ -9,6 +10,8 @@ export type ConversationChangeSource = {
   readonly call?: {
     readonly sessionVersion: number;
     readonly lines: readonly string[];
+    readonly batch?: ConversationChangeBatch;
+    readonly prior?: { readonly answer: string; readonly wrote: () => boolean };
     /** The call still owns this change. */
     readonly current: () => boolean;
   };

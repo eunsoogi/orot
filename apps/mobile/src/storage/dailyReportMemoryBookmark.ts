@@ -75,7 +75,11 @@ export function createDailyReportBookmark(
     const automaticCurrent = automatic
       ? setting.consume(automatic.token, input)
       : undefined;
+    if ((confirmProtected && !(await confirmProtected())) || !input.current())
+      return false;
     await ensure();
+    if ((confirmProtected && !(await confirmProtected())) || !input.current())
+      return false;
     let saved = false;
     await database.transaction(async tx => {
       if (!input.current()) return;

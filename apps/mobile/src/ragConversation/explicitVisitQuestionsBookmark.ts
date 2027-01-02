@@ -126,29 +126,36 @@ export function handleExplicitVisitQuestionsBookmark(
     return !retired;
   };
   const unsubscribe = store.subscribe(current);
+  const writeCurrent = () => current() && capture.mayWrite();
   (async () => {
     try {
-      if (!current()) return;
+      if (!current()) {
+        if (capture.stored()) await told(false).catch(() => undefined);
+        return;
+      }
       let saved: boolean;
       if (target.kind === 'archive') {
-        saved = await bookmarkDisplayedArchive(target.marker, lease, current);
+        saved = await bookmarkDisplayedArchive(
+          target.marker,
+          lease,
+          writeCurrent,
+        );
       } else {
         const storage = await openSavedGeneratedReportReferences();
-        if (!current()) return;
         saved = await storage.bookmarkVisitQuestions({
           artifactId: target.artifactId,
           displayed: target.displayed,
           lease,
-          current,
+          current: writeCurrent,
         });
       }
       // A committed link gets its line whatever has changed since.
-      if (saved ? !capture.stored() : !current()) return;
+      if (!capture.stored()) return;
       if (saved) capture.clearCommand();
       // The save is settled, so a line that fails to write never denies it.
       await told(saved).catch(() => undefined);
     } catch {
-      if (current()) await told(false).catch(() => undefined);
+      if (capture.stored()) await told(false).catch(() => undefined);
     } finally {
       unsubscribe();
       capture.close();

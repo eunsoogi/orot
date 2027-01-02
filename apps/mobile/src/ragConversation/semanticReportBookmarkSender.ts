@@ -103,18 +103,18 @@ export function captureGeneratedBookmarks(
         sessionId,
         lease,
         visit,
-        owner.current,
+        owner.mayWrite,
       )
     : undefined;
   const target: BoundReportBookmark | undefined = report && {
     ...report,
     lease,
-    current: owner.current,
+    current: owner.mayWrite,
   };
   const bindPossibility = (signal: AbortSignal) => {
     if (!possibility) return;
     const stillVisible = () => {
-      if (!owner.current()) return false;
+      if (!owner.mayWrite()) return false;
       const session = store
         .getSnapshot()
         .sessions.find(row => row.id === sessionId);
@@ -166,7 +166,7 @@ export function captureGeneratedBookmarks(
             store,
             sessionId,
             { ...report, summaryRevision: report.summaryRevision },
-            owner.current,
+            owner.mayWrite,
             signal,
           )
         : undefined;

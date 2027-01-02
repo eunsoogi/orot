@@ -50,3 +50,89 @@ test.each([
     }
   },
 );
+
+test('with automatic memory off, a clarification only changes a memory when asked to keep it', async () => {
+  let reply = asks;
+  const f = await tellInApp(APPLE_PROVIDER_ID, {
+    automatic: false,
+    model: { reply: () => reply },
+  });
+  try {
+    await earlierConversationNote(f.database, {
+      sessionId: 'elsewhere',
+      requestId: 'old-medicine',
+      text: before,
+    });
+    await f.tell(said);
+    reply = '알겠어요.';
+    await f.tell('혈압약이요.');
+    expect(await f.savedNotes()).toEqual([before]);
+    expect(f.lines()).toEqual([]);
+    reply = asks;
+    await f.tell(`${said} 기억해 줘.`);
+    reply = '알겠어요.';
+    await f.tell('혈압약이요.');
+    expect(await f.savedNotes()).toEqual(['이제 혈압약은 안 먹어요.']);
+  } finally {
+    await f.close();
+  }
+});
+
+test('a reply that asks which medicine leaves a lookup-based proposal pending', async () => {
+  let reply = '알겠어요.';
+  let changes: readonly ProposedChangeFields[] = [savedWords(before)];
+  const f = await tellInApp(APPLE_PROVIDER_ID, {
+    model: { changes: () => changes, reply: () => reply },
+  });
+  try {
+    await f.tell(before);
+    reply = asks;
+    changes = [
+      {
+        item: 'memory',
+        action: 'change',
+        target: '혈압약',
+        from: said,
+        text: '이제 혈압약은 안 먹어요.',
+      },
+    ];
+    await f.tell(said);
+    expect(await f.savedNotes()).toEqual([before]);
+    expect(f.lines()).toEqual(['기억에 저장했어요 | 보기']);
+    reply = '말씀하신 약은 혈압약이군요.';
+    changes = [];
+    await f.tell('혈압약이요.');
+    expect(await f.savedNotes()).toEqual(['이제 혈압약은 안 먹어요.']);
+  } finally {
+    await f.close();
+  }
+});
+
+test.each([
+  [APPLE_PROVIDER_ID, '가족분은 어떤 약을 드시나요?', '혈압약이요'],
+  ['anthropic-api', '여행할 도시 이름을 알려 주세요.', '부산이요'],
+  ['anthropic-api', '어떤 약국을 이용하시나요?', '푸른약국이요'],
+] as const)(
+  'does not join a short answer to a different question (%s, %s)',
+  async (provider, question, answer) => {
+    let reply: string = question;
+    const f = await tellInApp(provider, {
+      automatic: false,
+      model: { reply: () => reply },
+    });
+    try {
+      await earlierConversationNote(f.database, {
+        sessionId: 'elsewhere',
+        requestId: 'old-medicine',
+        text: before,
+      });
+      await f.tell(said);
+      reply = '알겠어요.';
+      await f.tell(answer);
+      expect(await f.savedNotes()).toEqual([before]);
+      expect(f.lines()).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  },
+);

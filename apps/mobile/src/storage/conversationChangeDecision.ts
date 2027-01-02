@@ -7,7 +7,10 @@ import type { ProposedConversationChange } from '../memory/conversationChangeTex
 import { namesSomething } from '../memory/statementNames';
 import { pointingStatement } from '../memory/statementReference';
 import { admitConversationChange } from './conversationChangeAdmission';
-import { admitClarifiedStatement } from './conversationChangeClarification';
+import {
+  admitClarifiedStatement,
+  leavesReferenceOpen,
+} from './conversationChangeClarification';
 import type { ConversationChangeBatch } from './conversationChangeBatch';
 import type { ConversationChangeSource } from './conversationChangeSources';
 
@@ -21,6 +24,7 @@ export async function decideConversationChange(
   verifiedFact?: string,
   batch?: ConversationChangeBatch,
 ): ReturnType<typeof admitConversationChange> {
+  if (await leavesReferenceOpen(tx, source)) return { status: 'nothing' };
   const clarified = await admitClarifiedStatement(tx, source, automaticAllowed);
   if (clarified) return clarified;
   const admitted = await admitConversationChange(

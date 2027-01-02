@@ -207,6 +207,7 @@ export function continuousConversationPolicy<
     continuous: enabled,
     synchronizeModel,
     selectionUnchanged: options.selectionUnchanged,
+    captureSentSaveSelection: options.captureSentSaveSelection,
     recoverReportSelection,
     supportsOwnedReportLease: Boolean(reportLane),
     retryRestore: createCanonicalHistoryRetry(

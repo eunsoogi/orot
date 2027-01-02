@@ -114,6 +114,7 @@ const identity: Record<GeneratedSaveToolId, string> = {
 export async function storedSaveOriginal(
   tool: GeneratedSaveToolId,
   afterCommit?: () => void,
+  beforeTransaction?: () => void,
 ) {
   mockDevice.calendar = calendarFixture();
   mockDevice.keychain.clear();
@@ -133,6 +134,7 @@ export async function storedSaveOriginal(
     settled,
     undefined,
     async (operation, observe) => {
+      beforeTransaction?.();
       await settled.transactionWithSettlement!(operation, observe);
       afterCommit?.();
     },

@@ -122,7 +122,11 @@ export function createSavedHealthSummaryReferences(
       if (!input.current()) return false;
       const confirmProtected =
         input.archive?.confirmProtected ?? input.confirmProtected;
+      if ((confirmProtected && !(await confirmProtected())) || !input.current())
+        return false;
       await ensure();
+      if ((confirmProtected && !(await confirmProtected())) || !input.current())
+        return false;
       let saved = false;
       await database.transaction(async tx => {
         if (!input.current()) return;

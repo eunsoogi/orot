@@ -30,6 +30,7 @@ export type ConversationChangeItem = {
   readonly kind: ConversationChangeItemKind;
   /** The words of the item as the person reads them. */
   readonly text: string;
+  readonly at?: string;
   /** Other words for it, such as "내일" for the day of an appointment. */
   readonly alsoCalled?: readonly string[];
   /** Other identities under which an answer can have read it. */
@@ -137,6 +138,7 @@ export async function listConversationChangeItems(
             id,
             item,
             kind: 'appointment' as const,
+            at: effectiveAt,
             text: `${localDay(effectiveAt)} ${clinicLabel ?? ''} 진료 예약`,
             names: clinicLabel ? [clinicLabel] : [],
             alsoCalled: ['일정', ...calledDay(effectiveAt)],
@@ -152,6 +154,7 @@ export async function listConversationChangeItems(
         id,
         item,
         kind: 'meal' as const,
+        at: occurredAt,
         text: `${localDay(occurredAt)} ${names} 식사`,
         names: menuItems.map(({ name }) => name),
         alsoCalled: [slots[slot], ...calledDay(occurredAt)],

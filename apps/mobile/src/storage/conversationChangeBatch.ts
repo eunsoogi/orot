@@ -1,5 +1,6 @@
 import type { SqlExecutor } from '@orot/storage';
 import type { ProposedConversationChange } from '../memory/conversationChangeText';
+import type { ConversationChangeSource } from './conversationChangeSources';
 import {
   listConversationChangeItems,
   type ConversationChangeItem,
@@ -12,13 +13,18 @@ const identity = ({ kind, id }: Item) => `${kind}:${id}`;
  * selected item in the writer before trusting it, and count only committed work. */
 export function conversationChangeBatch(
   question: string,
-  proposals: readonly ProposedConversationChange[],
+  proposals?: readonly ProposedConversationChange[],
 ) {
-  const kinds = new Set(
-    proposals.filter(({ action }) => action !== 'save').map(({ item }) => item),
+  const kinds = new Set<Item['item']>(
+    proposals
+      ? proposals
+          .filter(({ action }) => action !== 'save')
+          .map(({ item }) => item)
+      : ['memory', 'record'],
   );
   const applied = new Set<string>();
   const attempted = new Set<string>();
+  let wrote = false;
   let original: ReadonlyMap<Item['item'], readonly Item[]> | undefined;
   return {
     repeated(proposal: ProposedConversationChange) {
@@ -28,7 +34,7 @@ export function conversationChangeBatch(
       return false;
     },
     async read(tx: SqlExecutor, proposal: ProposedConversationChange) {
-      if (proposals.length < 2 || !kinds.size) return undefined;
+      if ((proposals && proposals.length < 2) || !kinds.size) return undefined;
       if (!original) {
         const stored = new Map<Item['item'], readonly Item[]>();
         for (const kind of kinds)
@@ -47,10 +53,37 @@ export function conversationChangeBatch(
       return JSON.stringify(match) === JSON.stringify(item);
     },
     applied: (item: Item) => applied.has(identity(item)),
-    committed: (item: Item) => applied.add(identity(item)),
+    committed(item?: Item) {
+      wrote = true;
+      if (item) applied.add(identity(item));
+    },
+    didWrite: () => wrote,
   };
 }
 
 export type ConversationChangeBatch = ReturnType<
   typeof conversationChangeBatch
 >;
+
+/** Older callers can identify a completed deletion by its exact stored ID. */
+export async function removedHere(
+  tx: SqlExecutor,
+  source: ConversationChangeSource,
+  change: ProposedConversationChange,
+) {
+  const ids = change.target?.evidence?.ids ?? [change.target?.words ?? ''];
+  const { rows } = await tx.execute(
+    `SELECT 1 FROM conversation_changes
+     WHERE request_id = ? AND session_id = ? AND item = ? AND action = 'forget'
+       AND state = 'done' AND item_id IS NOT NULL
+       AND (? OR item_id IN (SELECT value FROM json_each(?)))`,
+    [
+      source.requestId,
+      source.sessionId,
+      change.item,
+      source.call ? 1 : 0,
+      JSON.stringify(ids),
+    ],
+  );
+  return rows.length > 0;
+}

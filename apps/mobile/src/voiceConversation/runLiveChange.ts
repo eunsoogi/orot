@@ -10,6 +10,7 @@ import {
 } from '../memory/conversationChangeText';
 import { refusesToKeep } from '../memory/statementMeaning';
 import type { LiveChangeWatch } from './liveChangeWatch';
+import type { ConversationChangeSource } from '../storage/conversationChangeSources';
 import { deviceUnlocked } from './unlockedDevice';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { admitConversationSave, callRequestId } from './liveSaveAdmission';
@@ -25,6 +26,8 @@ import type {
 export type LiveChange = LiveStoredSave &
   Readonly<{
     lines: readonly string[];
+    batch?: NonNullable<ConversationChangeSource['call']>['batch'];
+    prior?: NonNullable<ConversationChangeSource['call']>['prior'];
     /** The stored item behind an evidence ID of an earlier result of the call. */
     lookedUp?: (evidenceId: string) => ConversationChangeTarget['evidence'];
     change?: LiveChangeWatch;
@@ -90,6 +93,8 @@ export async function runLiveChange(
           call: {
             sessionVersion: lease.version,
             lines,
+            batch: input.save.batch,
+            prior: input.save.prior,
             current: () => {
               const now = store.treatment.lease(sessionId);
               return (

@@ -33,6 +33,8 @@ export function captureReportBookmarkOwner(input: {
     .getSnapshot()
     .sessions.find(row => row.id === sessionId);
   const captured = store.savedReportLease(sessionId);
+  const selection =
+    store.captureSentSaveSelection?.() ?? store.selectionUnchanged;
   let invalidated = false;
   let started = false;
   const cleanups: Array<() => void> = [];
@@ -116,7 +118,13 @@ export function captureReportBookmarkOwner(input: {
     if (invalidated) unsubscribe();
     else cleanups.push(unsubscribe);
   };
-  const owner = { current: check, stored, clearCommand, close };
+  const owner = {
+    current: check,
+    mayWrite: () => check() && selection?.() !== false,
+    stored,
+    clearCommand,
+    close,
+  };
   if (!check()) return owner;
   started = input.sent === true;
   track(store.subscribe(check));

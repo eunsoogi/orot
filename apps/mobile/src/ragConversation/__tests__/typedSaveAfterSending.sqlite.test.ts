@@ -31,6 +31,30 @@ describe.each([
   );
 });
 
+test.each([
+  'remember-daily-report',
+  'remember-health-summary',
+  'remember-possibilities-report',
+] as const)(
+  '%s refuses a lock at the writer entrance before opening the write transaction',
+  tool =>
+    typedSave(tool, async save => {
+      const draft = save.draft();
+      save.during(
+        'before the write',
+        () => {
+          save.protection.mockResolvedValue(false);
+        },
+        true,
+      );
+      save.send();
+      await save.settled(['failed']);
+      expect(save.writeTransactions()).toBe(0);
+      expect(await save.rows()).toBe(0);
+      expect(save.draft()).toBe(draft);
+    }),
+);
+
 describe.each([
   ['remember-daily-report', false],
   ['remember-health-summary', false],
@@ -38,6 +62,19 @@ describe.each([
   [visit, false],
   [visit, true],
 ] as const)('typed %s, stored history: %s', (tool, archived) => {
+  test('a replaced account gets one failed line and keeps the command', () =>
+    typedSave(
+      tool,
+      async save => {
+        const draft = save.draft();
+        save.during('before the write', save.replaceAccount);
+        save.send();
+        await save.settled(['failed']);
+        expect(await save.rows()).toBe(0);
+        expect(save.draft()).toBe(draft);
+      },
+      { archived },
+    ));
   test.each(['pending', 'failed'] as const)(
     'returns to the screen with the model check %s before the write',
     result =>
