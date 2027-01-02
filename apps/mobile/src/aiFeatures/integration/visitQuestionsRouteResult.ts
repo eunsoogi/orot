@@ -80,6 +80,47 @@ export function visitRouteGenerationResult(
   };
 }
 
+/** Optional public lookup must never abort local visit-question generation when it throws. */
+export async function runOptionalPublicSearch(
+  run: () => Promise<{
+    readonly result: { readonly status: string };
+    readonly caveat?: EvidenceCaveat;
+    readonly spentModelCall?: boolean;
+  }>,
+  signal: AbortSignal,
+  isCurrentOwner?: () => boolean,
+): Promise<
+  | { readonly cancelled: true }
+  | {
+      readonly cancelled: false;
+      readonly caveat?: EvidenceCaveat;
+      readonly spentModelCall: boolean;
+    }
+> {
+  try {
+    const publicSearch = await run();
+    if (
+      publicSearch.result.status === 'cancelled' ||
+      signal.aborted ||
+      isCurrentOwner?.() === false
+    )
+      return { cancelled: true };
+    return {
+      cancelled: false,
+      caveat: publicSearch.caveat,
+      spentModelCall: Boolean(publicSearch.spentModelCall),
+    };
+  } catch {
+    if (signal.aborted || isCurrentOwner?.() === false)
+      return { cancelled: true };
+    return {
+      cancelled: false,
+      caveat: 'public_search_failed',
+      spentModelCall: false,
+    };
+  }
+}
+
 /** Earlier AI results are optional context; failures disclose them as unread. */
 export async function loadOptionalGeneratedArtifacts<T>(
   load: (() => Promise<T>) | undefined,

@@ -10,7 +10,11 @@ import {
   latestOverviewDisplayMessage,
 } from '../../ragConversation/overviewLiveConversationTurn';
 import { restoredConversationInterruptionCopy } from '../../ragConversation/restoredConversationInterruptionCopy';
-import { isVisitDraftNotStored } from '../../ragConversation/conversationVisitQuestions';
+import {
+  isVisitDraftNotStored,
+  matchesOverviewVisitFailure,
+} from '../../ragConversation/conversationVisitQuestions';
+import type { OverviewActiveVisit } from './overviewInlineErrorOwnership';
 import { isExplicitlyStoppedVisitMessage } from './overviewVisitFailureCopy';
 
 /** Render only the current owned outcome, never an older or restored reply. */
@@ -30,15 +34,33 @@ export function overviewProfileReply(
     | 'restoreFailed'
     | 'restoring'
     | 'dismissedOverviewPlainFinalId'
+    | 'dismissedOverviewInterruptionId'
     | 'overviewVisitFailure'
   >,
   canPaint: boolean,
   analysis?: OverviewReportKind,
   inlineErrorOwner?: 'possibilities',
+  activeVisit?: Pick<
+    OverviewActiveVisit,
+    'appointmentId' | 'appointmentFingerprint'
+  >,
 ) {
   if (!canPaint) return undefined;
   const latest = latestOverviewDisplayMessage(session);
-  if (!session.busy && session.overviewVisitFailure) {
+  const latestId = latest?.id ?? null;
+  const visitFailureMatches = matchesOverviewVisitFailure(
+    session.overviewVisitFailure,
+    {
+      latestMessageId: latestId,
+      ...(activeVisit ? { appointment: activeVisit } : {}),
+    },
+  );
+  const staleVisitErrorForActiveCard =
+    Boolean(session.overviewVisitFailure && activeVisit) &&
+    !visitFailureMatches &&
+    (session.overviewVisitFailure!.latestMessageId === undefined ||
+      session.overviewVisitFailure!.latestMessageId === latestId);
+  if (!session.busy && visitFailureMatches && session.overviewVisitFailure) {
     return !session.overviewVisitFailure.bubbleDismissed
       ? { type: 'error' as const, text: session.overviewVisitFailure.text }
       : undefined;
@@ -48,6 +70,12 @@ export function overviewProfileReply(
     // suppress only the errors that it shows; every other failure
     // still surfaces in the floating reply bubble so they are never silently dropped.
     if (inlineErrorOwner === 'possibilities' && possibilityErrorKind(session))
+      return undefined;
+    if (
+      staleVisitErrorForActiveCard &&
+      session.errorIntent === 'visit-questions' &&
+      session.errorKind === 'generation'
+    )
       return undefined;
     if (
       session.errorIntent === 'visit-questions' &&
@@ -64,7 +92,9 @@ export function overviewProfileReply(
   if (!session.busy) {
     if (isExplicitlyStoppedVisitMessage(latest)) return undefined;
     if (
+      !staleVisitErrorForActiveCard &&
       latest?.role === 'assistant' &&
+      latest.id !== session.dismissedOverviewInterruptionId &&
       latest.incomplete &&
       latest.interruptionReason &&
       latest.interruptionReason !== 'user-stopped' &&

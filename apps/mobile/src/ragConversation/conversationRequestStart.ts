@@ -95,9 +95,9 @@ export function prepareConversationRequest(
   };
   const change: Partial<ConversationSession> = {
     preparingQuickChoice: undefined,
-    ...(requestIntent === 'visit-questions'
-      ? { overviewVisitFailure: undefined }
-      : {}),
+    // Starting any new turn clears prior Overview visit failure and interruption suppression.
+    overviewVisitFailure: undefined,
+    dismissedOverviewInterruptionId: undefined,
     ...(restorePromptToComposer ? { draft: '' } : {}),
     // A file question names the conversation only once it is saved.
     title: conversationQuestionTitle(

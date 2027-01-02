@@ -192,7 +192,14 @@ export function restoreFailedPrompt(
           }
         : message,
     ),
-    ...(error === undefined ? {} : { ...owner, error }),
+    ...(error === undefined
+      ? {}
+      : {
+          ...owner,
+          error,
+          overviewVisitFailure: undefined,
+          dismissedOverviewInterruptionId: undefined,
+        }),
     ...(idle ? { busy: false } : {}),
   });
 }

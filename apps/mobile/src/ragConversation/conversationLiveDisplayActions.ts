@@ -67,6 +67,36 @@ export function conversationLiveDisplayActions(
     setOverviewVisitFailure: (
       id: number,
       overviewVisitFailure: ConversationSession['overviewVisitFailure'],
-    ) => update(id, { overviewVisitFailure }),
+    ) => {
+      if (overviewVisitFailure) {
+        update(id, {
+          overviewVisitFailure,
+          dismissedOverviewInterruptionId: undefined,
+        });
+        return;
+      }
+      const session = find(id);
+      const prev = session?.overviewVisitFailure;
+      const latest = session
+        ? latestOverviewDisplayMessage(session)
+        : undefined;
+      const clearUnderlyingError =
+        session?.errorIntent === 'visit-questions' &&
+        session.errorKind === 'generation';
+      const suppressInterruption =
+        prev &&
+        latest?.role === 'assistant' &&
+        latest.incomplete &&
+        Boolean(latest.interruptionReason) &&
+        (prev.latestMessageId === undefined ||
+          latest.id === prev.latestMessageId);
+      update(id, {
+        overviewVisitFailure: undefined,
+        ...(clearUnderlyingError ? { error: '' } : {}),
+        ...(suppressInterruption && latest
+          ? { dismissedOverviewInterruptionId: latest.id }
+          : {}),
+      });
+    },
   };
 }

@@ -20,6 +20,7 @@ import { saveVisitQuestionRoute } from './visitQuestionsRouteSave';
 import {
   composeVisitRevalidation,
   loadOptionalGeneratedArtifacts,
+  runOptionalPublicSearch,
   visitRouteGenerationResult,
 } from './visitQuestionsRouteResult';
 import {
@@ -108,7 +109,11 @@ async function generate(
 ): Promise<VisitQuestionRouteGeneration> {
   if (input.signal.aborted) return { status: 'cancelled' };
   const context = await observeVisitPreflight('preflight_context', () =>
-    prepareVisitRouteContext(input.appointment.id, input.signal),
+    prepareVisitRouteContext(
+      input.appointment.id,
+      input.signal,
+      input.directOverview === true,
+    ),
   );
   if (input.signal.aborted || context.status === 'cancelled')
     return { status: 'cancelled' };
@@ -125,20 +130,21 @@ async function generate(
   if (preparation === 'cancelled') return { status: preparation };
   if (preparation === 'refresh_required')
     return { status: preparation, message: copy.generation.refreshRequired };
-  const publicSearch = await observeVisitPreflight('preflight_public', () =>
-    visitQuestionPublicSearch({
-      selected: input.selectedAi,
-      confirm: input.confirmConsent,
-      consent: input.consent,
-      query: context.query,
-      signal: input.signal,
-    }),
+  const publicSearch = await runOptionalPublicSearch(
+    () =>
+      observeVisitPreflight('preflight_public', () =>
+        visitQuestionPublicSearch({
+          selected: input.selectedAi,
+          confirm: input.confirmConsent,
+          consent: input.consent,
+          query: context.query,
+          signal: input.signal,
+        }),
+      ),
+    input.signal,
+    input.isCurrentOwner,
   );
-  if (
-    publicSearch.result.status === 'cancelled' ||
-    input.isCurrentOwner?.() === false
-  )
-    return { status: 'cancelled' };
+  if (publicSearch.cancelled) return { status: 'cancelled' };
 
   const collections: EvidenceCoverageState[] = [context.evidence];
   const artifactsLoad = await observeVisitPreflight('preflight_artifacts', () =>

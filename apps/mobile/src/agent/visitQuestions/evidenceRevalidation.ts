@@ -50,6 +50,7 @@ export function createVisitQuestionEvidenceRevalidator(input: {
   readonly validateConversationSource?: (
     source: NonNullable<VisitQuestionEvidenceMetadata['conversationSource']>,
   ) => Promise<boolean>;
+  readonly allowEligibleVisitEdit?: boolean;
 }): RevalidateVisitEvidence {
   // The caller's object is not a live authority. Capture exact revision once.
   const revision = localEvidenceFingerprint(input.appointment);
@@ -59,9 +60,9 @@ export function createVisitQuestionEvidenceRevalidator(input: {
       checkRevalidatedVisitAppointment({
         appointmentId,
         revision,
+        allowEligibleEdit: input.allowEligibleVisitEdit,
         atSave,
         currentTime: input.currentTime,
-        getAppointment: id => input.repository.get('appointment', id),
         queryNext: now =>
           input.queryService.queryNextConfirmedCalendarAppointment(now),
         fingerprint: localEvidenceFingerprint,

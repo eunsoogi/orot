@@ -1,4 +1,6 @@
 import type { Appointment } from '@orot/domain';
+import { localEvidenceFingerprint } from '../agent/visitQuestions/localEvidenceFingerprint';
+import { visitAppointmentRevision } from '../agent/visitQuestions/visitAppointmentRevision';
 import type { VisitQuestionEvidenceItem } from '../agent/visitQuestions/taskContract';
 import type { InlineVisitReview } from '../nextVisitQuestions/inlineVisitReview';
 
@@ -41,10 +43,51 @@ export function isVisitDraftNotStored(
 
 export type OverviewVisitFailureState = Readonly<{
   appointmentId: string;
-  messageId?: number;
+  appointmentFingerprint: string;
+  /** Highest display message id when this failure was published (`null` when empty). */
+  latestMessageId?: number | null;
   text: string;
   bubbleDismissed?: true;
 }>;
+
+/** Captures user-visible appointment fields while ignoring Calendar sync timestamps. */
+export function overviewVisitFailureFingerprint(
+  appointment: Appointment,
+): string {
+  return localEvidenceFingerprint({
+    revision: visitAppointmentRevision(appointment),
+    reason: appointment.reason ?? null,
+    note: appointment.note ?? null,
+    status: appointment.status,
+  });
+}
+
+/** Shared match rule across the At a Glance visit card and avatar reply bubble. */
+export function matchesOverviewVisitFailure(
+  failure: OverviewVisitFailureState | undefined,
+  context: {
+    readonly latestMessageId: number | null;
+    readonly appointment?: {
+      readonly appointmentId?: string;
+      readonly appointmentFingerprint?: string;
+    };
+  },
+): boolean {
+  if (!failure) return false;
+  if (
+    failure.latestMessageId !== undefined &&
+    failure.latestMessageId !== context.latestMessageId
+  )
+    return false;
+  if (context.appointment) {
+    return (
+      failure.appointmentId === context.appointment.appointmentId &&
+      failure.appointmentFingerprint ===
+        context.appointment.appointmentFingerprint
+    );
+  }
+  return true;
+}
 
 export function visitQuestionsForAnswer(
   visit: ConversationVisitQuestions | undefined,

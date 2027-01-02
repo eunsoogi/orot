@@ -51,6 +51,7 @@ export async function prepareUpcomingVisitQuestionContext(input: {
   readonly signal?: AbortSignal;
   /** A save asks whether the database may be used before it reads anything. */
   readonly forSave?: boolean;
+  readonly allowEligibleVisitEdit?: boolean;
   readonly validateGeneratedArtifact?: (
     citation: VisitQuestionEvidenceItem,
     metadata: VisitQuestionEvidenceMetadata,

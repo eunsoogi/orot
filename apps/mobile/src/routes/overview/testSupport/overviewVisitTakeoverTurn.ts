@@ -1,3 +1,6 @@
+import { checkedUpcomingCalendarAppointment } from '../../../agent/visitQuestions/appointmentFreshness';
+import { localEvidenceFingerprint } from '../../../agent/visitQuestions/localEvidenceFingerprint';
+import { now } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { prepareUpcomingVisitQuestionContext } from '../../../agent/visitQuestions/localContext';
 import { visitAppointmentRevision } from '../../../agent/visitQuestions/visitAppointmentRevision';
 import type { VisitFixture } from './overviewVisitTakeoverTypes';
@@ -47,15 +50,36 @@ export function buildVisitTakeoverTurn(input: {
   });
   jest
     .mocked(prepareUpcomingVisitQuestionContext)
-    .mockImplementation((async () => {
+    .mockImplementation((async (opts?: {
+      allowEligibleVisitEdit?: boolean;
+    }) => {
       const latestAppointment =
         (await f.records.get('appointment', appointment.id)) ??
         f.prepared.appointment;
       const latestRevision = visitAppointmentRevision(latestAppointment);
+      const latestFingerprint = localEvidenceFingerprint(latestAppointment);
+      const revalidateEvidence: typeof f.prepared.revalidateEvidence = async (
+        citations,
+        options,
+      ) => {
+        const current = await f.records.get('appointment', appointment.id);
+        if (
+          checkedUpcomingCalendarAppointment(current, now, appointment.id)
+            .kind !== 'available'
+        )
+          return false;
+        if (
+          (!opts?.allowEligibleVisitEdit || options?.atSave) &&
+          localEvidenceFingerprint(current) !== latestFingerprint
+        )
+          return false;
+        return f.prepared.revalidateEvidence(citations, options);
+      };
       return {
         ...f.prepared,
         appointment: latestAppointment,
         appointmentRevision: latestRevision,
+        revalidateEvidence,
         healthContextTool: wrapTool(f.prepared.healthContextTool!),
         overviewHealthContextTool: wrapTool(
           f.prepared.overviewHealthContextTool!,

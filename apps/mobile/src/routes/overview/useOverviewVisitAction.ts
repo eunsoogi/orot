@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { checkedUpcomingCalendarAppointment } from '../../agent/visitQuestions/appointmentFreshness';
 import { t } from '../../i18n';
+import { overviewVisitFailureFingerprint } from '../../ragConversation/conversationVisitQuestions';
+import { latestOverviewDisplayMessage } from '../../ragConversation/overviewLiveConversationTurn';
 import { withScopedConversationPresentation } from '../../ragConversation/scopedConversationRetention';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import type { Appointment } from '@orot/domain';
@@ -38,7 +40,6 @@ export function useOverviewVisitAction({
   loadAppointment,
   loadAppointmentById,
   invalidate,
-  failed,
   clearFailure,
   captureSettlement,
 }: Pick<Owner, 'appointment' | 'prepare' | 'store'> & {
@@ -49,7 +50,6 @@ export function useOverviewVisitAction({
   loadAppointment: (appointment: Appointment) => Promise<boolean>;
   loadAppointmentById?: (id: string) => Promise<Appointment | null>;
   invalidate: () => void;
-  failed: () => void;
   clearFailure: () => void;
   captureSettlement: (
     appointment: Appointment,
@@ -63,19 +63,22 @@ export function useOverviewVisitAction({
     appointmentId: string;
     scope: TerminalScope;
   }>();
-  const [failure, setFailure] = useState<{
-    sessionId: number;
-    appointmentId: string;
-    text: string;
-  }>();
   const publishFailure = (
     sessionId: number,
-    appointmentId: string,
+    target: Appointment,
     text: string,
   ) => {
-    setFailure({ sessionId, appointmentId, text });
-    store.setOverviewVisitFailure(sessionId, { appointmentId, text });
-    failed();
+    const live = store
+      .getSnapshot()
+      .sessions.find(item => item.id === sessionId);
+    store.setOverviewVisitFailure(sessionId, {
+      appointmentId: target.id,
+      appointmentFingerprint: overviewVisitFailureFingerprint(target),
+      latestMessageId: live
+        ? (latestOverviewDisplayMessage(live)?.id ?? null)
+        : null,
+      text,
+    });
   };
   const start = async () => {
     if (
@@ -92,7 +95,6 @@ export function useOverviewVisitAction({
     setPending(true);
     clearFailure();
     setTerminalResult(undefined);
-    setFailure(undefined);
     store.setOverviewVisitFailure(session.id, undefined);
     let settlement: OverviewVisitSettlementOwner | undefined;
     const acceptedCurrent = () => settlement?.current() ?? current(appointment);
@@ -156,7 +158,7 @@ export function useOverviewVisitAction({
         } else if (settled === 'rejected' && acceptedCurrent()) {
           publishFailure(
             session.id,
-            appointment.id,
+            appointment,
             t('overview.widget.visit.answerUnverified'),
           );
         }
@@ -185,14 +187,14 @@ export function useOverviewVisitAction({
           session: liveSession,
         });
         if (!resolved.stopped) {
-          publishFailure(session.id, appointment.id, resolved.text);
+          publishFailure(session.id, appointment, resolved.text);
         }
       }
     } catch {
       if (acceptedCurrent())
         publishFailure(
           session.id,
-          appointment.id,
+          appointment,
           t('overview.widget.visit.failureUnknown'),
         );
     } finally {
@@ -208,12 +210,6 @@ export function useOverviewVisitAction({
   return {
     pending,
     start,
-    failure:
-      failure &&
-      failure.sessionId === session?.id &&
-      failure.appointmentId === appointment?.id
-        ? failure.text
-        : undefined,
     noEvidence: scope === 'no_supported_topic' ? undefined : scope,
     noSupportedTopic: scope === 'no_supported_topic',
   };

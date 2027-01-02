@@ -5,8 +5,10 @@ import {
   type AnalysisProgress,
 } from './useOverviewWidgetActionProgress';
 import {
+  OverviewActiveVisitContext,
   OverviewInlineErrorContext,
   type InlineErrorOwner,
+  type OverviewActiveVisit,
 } from './overviewInlineErrorOwnership';
 import { t } from '../../i18n';
 import { pendingOverviewDirectPhoto } from '../../ragConversation/overviewLiveConversationTurn';
@@ -117,11 +119,13 @@ export function OverviewConversationSurface({
   const showProfileStatusText = !compactPendingComposer;
   const [analysis, setAnalysis] = useState<AnalysisProgress>();
   const [inlineErrorOwner, setInlineErrorOwner] = useState<InlineErrorOwner>();
+  const [activeVisit, setActiveVisit] = useState<OverviewActiveVisit>();
   const reply = overviewProfileReply(
     session,
     mayShowReply,
     analysis?.owner === session.id ? analysis.kind : undefined,
     inlineErrorOwner?.owner === session.id ? inlineErrorOwner.kind : undefined,
+    activeVisit?.owner === session.id ? activeVisit : undefined,
   );
   const appearance = useAssistantAppearance();
   const bodyViewport =
@@ -220,7 +224,9 @@ export function OverviewConversationSurface({
           ) : null}
           <OverviewAnalysisProgress.Provider value={setAnalysis}>
             <OverviewInlineErrorContext.Provider value={setInlineErrorOwner}>
-              {children}
+              <OverviewActiveVisitContext.Provider value={setActiveVisit}>
+                {children}
+              </OverviewActiveVisitContext.Provider>
             </OverviewInlineErrorContext.Provider>
           </OverviewAnalysisProgress.Provider>
         </OverviewConversationScroll>

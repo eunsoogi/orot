@@ -186,6 +186,8 @@ export interface ConversationSession {
   readonly messages: readonly DisplayMessage[];
   /** Dismissal affects only the live Overview overlay, never transcript storage. */
   readonly dismissedOverviewPlainFinalId?: number;
+  /** Suppresses a cleared Overview visit interruption without mutating transcript history. */
+  readonly dismissedOverviewInterruptionId?: number;
   /** Current display-only turns are never read by inference, tools or Memory. */
   readonly currentDisplayMessages?: readonly DisplayMessage[];
   /** Current live photo request after native transport admission, never restored. */

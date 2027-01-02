@@ -88,15 +88,24 @@ export function resolveOverviewVisitFailureText(input: {
     ? latestOverviewDisplayMessage(input.session)
     : undefined;
   if (
-    input.outcome?.status === 'failure' &&
-    input.outcome.kind === 'cancelled'
+    (input.outcome?.status === 'failure' &&
+      input.outcome.kind === 'cancelled') ||
+    input.session?.generationFailureKind === 'cancelled'
   ) {
     if (isExplicitlyStoppedVisitMessage(latest)) return { stopped: true };
-    if (latest?.role === 'assistant' && latest.incomplete) {
+    if (
+      latest?.role === 'assistant' &&
+      latest.incomplete &&
+      latest.interruptionReason !== undefined
+    ) {
       const text = overviewVisitInterruptionCopy(latest.interruptionReason);
       return text ? { stopped: false, text } : { stopped: true };
     }
-    return { stopped: true };
+    // Non-user cancellations (e.g. a self-cancelled public lookup) share one Decision 9 copy.
+    return {
+      stopped: false,
+      text: t('overview.widget.visit.interruptedOther'),
+    };
   }
   if (isExplicitlyStoppedVisitMessage(latest)) return { stopped: true };
   if (input.outcome?.status === 'failure') {

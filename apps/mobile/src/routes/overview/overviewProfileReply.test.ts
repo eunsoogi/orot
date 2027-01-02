@@ -1,5 +1,7 @@
 import { overviewProfileReply } from './overviewProfileReply';
+import { overviewVisitFailureFingerprint } from '../../ragConversation/conversationVisitQuestions';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
+import { appointment } from '../../agent/visitQuestions/testSupport/evidenceServiceFixtures';
 
 const initialResponse = {
   callId: 'current-opening',
@@ -129,5 +131,94 @@ test('analysis acknowledgement respects presentation and protected pending text'
   ).toBeUndefined();
   expect(
     overviewProfileReply({ ...running, busy: false }, true, 'possibilities'),
+  ).toBeUndefined();
+});
+
+test('scopes visit failures away from subsequent ordinary replies and edited or switched visits', () => {
+  const fingerprint = overviewVisitFailureFingerprint(appointment);
+  const activeVisit = {
+    appointmentId: appointment.id,
+    appointmentFingerprint: fingerprint,
+  };
+  const visitFailure = {
+    appointmentId: appointment.id,
+    appointmentFingerprint: fingerprint,
+    latestMessageId: 1,
+    text: 'Visit failure copy',
+  };
+  const failedVisit = {
+    ...live,
+    busy: false,
+    pendingMessage: null,
+    error: 'Underlying visit error',
+    errorKind: 'generation' as const,
+    errorIntent: 'visit-questions' as const,
+    messages: [
+      {
+        id: 1,
+        role: 'assistant' as const,
+        content: '',
+        activity: 'Interrupted copy',
+        incomplete: true,
+        interruptionReason: 'provider-failed' as const,
+      },
+    ],
+    overviewVisitFailure: visitFailure,
+  };
+  const ordinary = {
+    id: 2,
+    role: 'assistant' as const,
+    content: 'Ordinary answer',
+    overviewPlainFinal: true as const,
+  };
+
+  expect(
+    overviewProfileReply(failedVisit, true, undefined, undefined, activeVisit),
+  ).toEqual({ type: 'error', text: 'Visit failure copy' });
+
+  for (const bubbleDismissed of [undefined, true as const]) {
+    expect(
+      overviewProfileReply(
+        {
+          ...failedVisit,
+          error: '',
+          messages: [...failedVisit.messages, ordinary],
+          overviewVisitFailure: { ...visitFailure, bubbleDismissed },
+        },
+        true,
+        undefined,
+        undefined,
+        activeVisit,
+      ),
+    ).toEqual({ type: 'final', messageId: 2, text: 'Ordinary answer' });
+  }
+
+  expect(
+    overviewProfileReply(failedVisit, true, undefined, undefined, {
+      appointmentId: appointment.id,
+      appointmentFingerprint: overviewVisitFailureFingerprint({
+        ...appointment,
+        reason: 'Edited visit reason',
+      }),
+    }),
+  ).toBeUndefined();
+
+  expect(
+    overviewProfileReply(failedVisit, true, undefined, undefined, {
+      appointmentId: 'other-appointment',
+      appointmentFingerprint: 'other-fingerprint',
+    }),
+  ).toBeUndefined();
+
+  expect(
+    overviewProfileReply(
+      {
+        ...failedVisit,
+        error: '',
+        overviewVisitFailure: undefined,
+        dismissedOverviewInterruptionId: 1,
+      },
+      true,
+    ),
   ).toBeUndefined();
 });

@@ -75,7 +75,7 @@ export const createWidgets = {
     return {
       live,
       button: visitCreate,
-      failure: t('overview.artifact.error'),
+      failure: t('overview.widget.visit.failureUnknown'),
       sent: f.prepare,
       phase: f.phase,
       view: (active: boolean) => (
