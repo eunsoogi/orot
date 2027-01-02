@@ -2,6 +2,7 @@ export {
   generateConversationTemplateProposal,
   generateConversationTemplatePrelude,
   type ConversationTemplatePrelude,
+  type ConversationEvidenceIntent,
   type ConversationTemplateProposal,
   type ConversationTemplateUrgency,
 } from './multiAgent/conversationTemplateProposal';

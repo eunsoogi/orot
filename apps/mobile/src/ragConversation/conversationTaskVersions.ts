@@ -1,4 +1,4 @@
-import { restoreScopedConversationTask } from './scopedConversationTask';
+import { restoreEvidenceScopedConversationTask as restoreScopedConversationTask } from './ordinaryEvidenceIntentTask';
 import { restoreUnderSavingGuidance } from './savingGuidanceTask';
 import { restoreGuidedLookup, restorePrefixedLookup } from './guidedLookupTask';
 import {

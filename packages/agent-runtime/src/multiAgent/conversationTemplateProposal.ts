@@ -1,6 +1,13 @@
 import type { LanguageModelProvider, LanguageModelResponse } from '@orot/model-runtime';
 import type { ExecutionConsentPort, MultiAgentExecutionIdentity } from './contracts';
 import { callModel } from './modelCall';
+import {
+  evidenceIntents,
+  evidenceIntentGuidance,
+  separateEvidenceIntent,
+  type ConversationEvidenceIntent,
+} from './conversationEvidenceIntent';
+export type { ConversationEvidenceIntent } from './conversationEvidenceIntent';
 
 const toolName = 'propose_conversation_template';
 // Health Record Summary was removed (Health Pattern Finder replaced it). It is
@@ -110,6 +117,8 @@ type TemplateInput = {
   execution: MultiAgentExecutionIdentity;
   consent: ExecutionConsentPort;
   request: string;
+  /** Fresh ordinary task guidance only, never a tool or permission decision. */
+  classifyEvidenceIntent?: true;
   priorTemplate?: 'visit-questions';
   signal: AbortSignal;
   /** Already admitted canonical IDs from this live route; never raw data or arbitrary proposal targets. */
@@ -123,6 +132,7 @@ export async function generateConversationTemplateProposal(input: TemplateInput)
 
 export type ConversationTemplatePrelude = Readonly<{
   intent: ConversationTemplateProposal;
+  evidenceIntent?: ConversationEvidenceIntent;
   /** The model called this turn urgent, so no opening of any kind may come first. */
   urgent?: true;
   unreviewedOpening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
@@ -168,7 +178,8 @@ async function generatePrelude(
           content:
             guidance +
             (input.priorTemplate === 'visit-questions' ? visitFollowupGuidance : '') +
-            patternGuidance,
+            patternGuidance +
+            (input.classifyEvidenceIntent ? evidenceIntentGuidance : ''),
         },
         { role: 'user', content: input.request },
       ],
@@ -182,6 +193,9 @@ async function generatePrelude(
               ...(combined && openingFields),
               intent: { type: 'string', enum: eligibleIntents },
               urgency: { type: 'string', enum: [...urgencies] },
+              ...(input.classifyEvidenceIntent && {
+                evidenceIntent: { type: 'string', enum: [...evidenceIntents] },
+              }),
               ...(patternChoices.length && {
                 weeks: { type: 'string', enum: ['current', '2', '4', '8'] },
               }),
@@ -201,9 +215,16 @@ async function generatePrelude(
   const response = value.response;
   const [call] = response.toolCalls;
   const choose = (reply: LanguageModelResponse): ConversationTemplatePrelude | undefined => {
-    const intent = parse(reply, eligibleIntents, input.healthPatternWeeks);
+    const { parsed, evidenceIntent } = separateEvidenceIntent(reply, input.classifyEvidenceIntent);
+    const intent = parse(parsed, eligibleIntents, input.healthPatternWeeks);
     if (!intent) return;
-    return call?.arguments.urgency === 'urgent' ? { intent, urgent: true } : { intent };
+    if (call?.arguments.urgency === 'urgent') return { intent, urgent: true };
+    return {
+      intent,
+      ...(intent === 'ordinary' &&
+        evidenceIntent &&
+        evidenceIntent !== 'uncertain' && { evidenceIntent }),
+    };
   };
   if (
     !combined ||

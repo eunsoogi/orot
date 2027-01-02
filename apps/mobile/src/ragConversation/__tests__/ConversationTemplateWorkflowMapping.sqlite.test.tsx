@@ -76,6 +76,9 @@ test.each([
             arguments: {
               intent: mode,
               urgency: 'not-urgent',
+              ...(mode === 'ordinary' && {
+                evidenceIntent: 'general-knowledge',
+              }),
             },
           },
         ],
@@ -195,6 +198,11 @@ test.each([
           ? 1
           : 0,
       );
+      if (mode === 'ordinary')
+        expect(ordinary.mock.calls[0]?.[3]?.ordinaryEvidenceIntent).toEqual({
+          request: prompt,
+          kind: 'general-knowledge',
+        });
       if (mode === 'health-summary')
         expect(ordinary.mock.calls[0]?.[4]).toBeUndefined();
       if (mode === 'possibilities')

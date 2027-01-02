@@ -31,7 +31,10 @@ import {
   withStreamedEvidenceLookup,
 } from './compactOrdinaryConversation';
 
-import { scopedConversationVersion } from './scopedConversationVersion';
+import {
+  scopedConversationVersion,
+  conversationEvidenceIntentVersion,
+} from './scopedConversationVersion';
 
 type Task = TaskResponderContract<GroundedRagAnswer>;
 /** Keep one exact rewrite for both archived prompts and scoped record fragments. */
@@ -130,7 +133,9 @@ export function guidedLookupTools(
   // Saving guidance changes no lookup contract, including a scoped reader.
   const version =
     versionUnderSavingGuidance(task.taskVersion) ?? task.taskVersion;
-  const scoped = scopedConversationVersion(version);
+  const scoped = scopedConversationVersion(
+    conversationEvidenceIntentVersion(version)?.base ?? version,
+  );
   const saved = restoreGuidedLookup(scoped?.base ?? version);
   if (!saved) return tools;
   const legacy = historical.includes(saved);
@@ -153,7 +158,9 @@ const prefixShared = withVersionedConversationPrompt(
   shared,
   shared.systemPrompt,
   '86p1-prefix',
-  { splitConversationTurn },
+  {
+    splitConversationTurn,
+  },
 );
 const prefixStream = withVersionedConversationPrompt(
   orderedShared,

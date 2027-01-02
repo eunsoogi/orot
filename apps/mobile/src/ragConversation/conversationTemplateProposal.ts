@@ -155,6 +155,8 @@ export async function proposeConversationTemplate(input: {
           },
           consent: input.consent,
           request: question,
+          ...(observer.inputOrigin === 'composer' &&
+            !voiceHandoff && { classifyEvidenceIntent: true as const }),
           ...(observer.inputOrigin === 'composer' && !voiceHandoff
             ? {
                 healthPatternPlanIds: input.healthPatternPlanIds,
@@ -180,6 +182,7 @@ export async function proposeConversationTemplate(input: {
     const result = await Promise.race([propose(), retired]);
     return {
       intent: current() ? result?.intent : undefined,
+      evidenceIntent: current() ? result?.evidenceIntent : undefined,
       ...(prelude.combinedOpening &&
         prelude.spent && {
           combinedOpening: true,

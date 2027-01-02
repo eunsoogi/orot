@@ -5,6 +5,7 @@ import {
 } from './scopedConversationTask';
 import { freshGuidedLookup } from './guidedLookupTask';
 import type { RagConversationRunOptions } from './service';
+import { withOrdinaryEvidenceIntent } from './ordinaryEvidenceIntentTask';
 
 /** Run the stock guided task selection and owner binder before scoping its versioned prompt and reader guidance. */
 export function freshScopedConversationTask(
@@ -13,7 +14,13 @@ export function freshScopedConversationTask(
 ) {
   const base = freshGuidedLookup(options);
   const scoped = scopeConversationTask(base, options, evidence);
-  return options.resolveLocalEvidenceIdentity
+  const bound = options.resolveLocalEvidenceIdentity
     ? bindScopedConversationTask(scoped, options.resolveLocalEvidenceIdentity)
     : scoped;
+  return (options.entryIntent ?? 'conversation') === 'conversation' &&
+    !options.selectedSource &&
+    !options.photoEvidence?.length &&
+    !options.workflow.photoInput
+    ? withOrdinaryEvidenceIntent(bound, options.ordinaryEvidenceIntent)
+    : bound;
 }

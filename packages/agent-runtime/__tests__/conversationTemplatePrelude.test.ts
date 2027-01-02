@@ -7,7 +7,7 @@ const tool = createEuropePmcEvidenceSearchTool({
   consent: { authorize: async () => 'authorized' },
 });
 
-async function prelude(args: Record<string, string | number>) {
+async function prelude(args: Record<string, string | number>, classifyEvidenceIntent?: true) {
   const { provider: base, generate } = makeProvider([]);
   const provider = { ...base, capabilities: { ...base.capabilities, toolCalling: true } };
   const seen: LanguageModelRequest[] = [];
@@ -24,6 +24,7 @@ async function prelude(args: Record<string, string | number>) {
     execution: workflowOptions(provider, tool).execution,
     consent: { authorize: async () => 'authorized' },
     request: '요즘 자주 피곤해요.',
+    classifyEvidenceIntent,
     signal: new AbortController().signal,
   });
   return { result, sent: seen[0]! };
@@ -79,4 +80,35 @@ test.each([
 test('says that the model called the turn urgent and hands on no opening', async () => {
   const { result } = await prelude({ intent: 'ordinary', urgency: 'urgent', opening: text });
   expect(result).toEqual({ intent: 'ordinary', urgent: true });
+});
+
+test.each(['record-aggregate', 'record-detail', 'general-knowledge', 'social'])(
+  'same prelude returns only an ordinary evidence hint: %s',
+  async (evidenceIntent) => {
+    const { result, sent } = await prelude({ ...ordinary, evidenceIntent }, true);
+    expect(result).toEqual({ intent: 'ordinary', evidenceIntent });
+    expect(sent.tools).toHaveLength(1);
+    expect(sent.toolChoice).toBe('required');
+  },
+);
+test.each(['uncertain', 'unknown'])(
+  'unusable evidence hint preserves ordinary route: %s',
+  async (evidenceIntent) => {
+    const { result } = await prelude({ ...ordinary, evidenceIntent }, true);
+    expect(result).toEqual({ intent: 'ordinary' });
+  },
+);
+test('urgent and explicit feature choices never carry ordinary evidence intent', async () => {
+  expect(
+    (await prelude({ ...ordinary, urgency: 'urgent', evidenceIntent: 'record-detail' }, true))
+      .result,
+  ).toEqual({ intent: 'ordinary', urgent: true });
+  expect(
+    (
+      await prelude(
+        { intent: 'daily-report', urgency: 'not-urgent', evidenceIntent: 'record-aggregate' },
+        true,
+      )
+    ).result,
+  ).toEqual({ intent: 'daily-report' });
 });

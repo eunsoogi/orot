@@ -52,3 +52,21 @@ export function scopedConversationVersion(version: string) {
     ...(match[5] ? { typedNumeric: true as const } : {}),
   };
 }
+
+/** A new hint-bearing task reconstructs the exact older profile before applying
+ * one fresh request-specific instruction; no older identity gains a hint. */
+export function conversationEvidenceIntentVersion(version: string) {
+  const match =
+    /^(81:[^:]+:[01]{6}(?::no-page)?(?::typed-operation)?):evidence-(record-aggregate|record-detail|general-knowledge|social)$/u.exec(
+      version,
+    );
+  return match && match[0] === version && scopedConversationVersion(match[1]!)
+    ? {
+        base: match[1]!,
+        kind: match[2]! as Exclude<
+          import('@orot/agent-runtime').ConversationEvidenceIntent,
+          'uncertain'
+        >,
+      }
+    : undefined;
+}

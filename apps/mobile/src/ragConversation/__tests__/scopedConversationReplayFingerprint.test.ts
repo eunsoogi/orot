@@ -2,6 +2,11 @@ import type { TaskResponderInput } from '@orot/agent-runtime';
 import * as civilTime from '../../i18n/civilTime';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import { restoreConversationTask } from '../conversationTaskVersions';
+import { withOrdinaryEvidenceIntent } from '../ordinaryEvidenceIntentTask';
+import { guidedLookupTools } from '../guidedLookupTask';
+import { withSavingGuidance } from '../savingGuidanceTask';
+import { healthContextToolDefinition } from '../../conversationTools/healthContextToolDefinition';
+import { parseHealthContextToolInput } from '../../conversationTools/healthContextToolInput';
 
 type HostHash = {
   update(value: string): HostHash;
@@ -146,4 +151,97 @@ test('fresh scoped guidance aligns the existing result contract and necessary re
     old.isEvidenceIndependentResult,
   );
   expect(current.createMessages(input)).toEqual(old.createMessages(input));
+});
+
+test.each([
+  [
+    'record-aggregate',
+    'Summarize recorded exercise duration last month.',
+    'Prefer local-health-context',
+  ],
+  [
+    'record-detail',
+    '지난 화요일 기록된 맥박을 알려줘.',
+    'matching health or record tool',
+  ],
+  [
+    'general-knowledge',
+    '개인 기록 없이 수면 단계의 뜻을 알려줘.',
+    'not personal records',
+  ],
+  [
+    'social',
+    'Thanks, see you later.',
+    'Reply naturally without an evidence search',
+  ],
+] as const)(
+  'fresh %s guidance preserves the common writer and exact replay',
+  (kind, request, text) => {
+    const base = restoreConversationTask({
+      taskType: 'grounded_rag_conversation',
+      taskVersion: '81:76:100000',
+    })!;
+    const task = withOrdinaryEvidenceIntent(base, kind);
+    expect(task.taskVersion).not.toBe(base.taskVersion);
+    expect(task.systemPrompt).toContain(text);
+    expect(task.systemPrompt.startsWith(base.systemPrompt)).toBe(true);
+    expect(task.resultSchema).toBe(base.resultSchema);
+    expect(task.validateResult).toBe(base.validateResult);
+    expect(task.isEvidenceIndependentResult).toBe(
+      base.isEvidenceIndependentResult,
+    );
+    const turn = { ...input, request };
+    expect(task.createMessages(turn)).toEqual(base.createMessages(turn));
+    expect(task.createResultSchema?.(turn)).toEqual(
+      base.createResultSchema?.(turn),
+    );
+    const restored = restoreConversationTask(task)!;
+    expect(restored.systemPrompt).toBe(task.systemPrompt);
+    expect(restored.createMessages(turn)).toEqual(task.createMessages(turn));
+    expect(withOrdinaryEvidenceIntent(base, 'uncertain')).toBe(base);
+    for (const suffix of ['\n', ':unexpected'])
+      expect(
+        restoreConversationTask({
+          ...task,
+          taskVersion: task.taskVersion + suffix,
+        }),
+      ).toBeUndefined();
+  },
+);
+
+// The fresh semantic identity must not accidentally fall back to an unguided
+// numeric/period schema, including a cold saved task with memory guidance.
+test('fresh semantic hint preserves canonical guided read wire and parser on reopen', () => {
+  const base = restoreConversationTask({
+    taskType: 'grounded_rag_conversation',
+    taskVersion: '81:89p1:100000:typed-operation',
+  })!;
+  const task = withSavingGuidance(
+    withOrdinaryEvidenceIntent(base, 'record-aggregate'),
+  );
+  const restored = restoreConversationTask(task)!;
+  const tools = [
+    {
+      ...healthContextToolDefinition('rag'),
+      parseInput: (value: unknown) => parseHealthContextToolInput(value, true),
+      search: jest.fn(),
+    },
+  ];
+  const [expected] = guidedLookupTools(base, tools);
+  for (const current of [task, restored]) {
+    const [actual] = guidedLookupTools(current, tools, true);
+    expect(actual?.id).toBe(expected?.id);
+    expect(actual?.description).toBe(expected?.description);
+    expect(actual?.nativeToolInputSchema).toEqual(
+      expected?.nativeToolInputSchema,
+    );
+    const queryInput = {
+      period: { mode: 'duration', recent: { count: 2, unit: 'weeks' } },
+      topics: ['sleep'],
+    };
+    expect(actual?.parseInput(queryInput)).toEqual(
+      expected?.parseInput(queryInput),
+    );
+  }
+  expect(restored.systemPrompt).toBe(task.systemPrompt);
 });
