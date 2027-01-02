@@ -106,7 +106,9 @@ updates:
 
   # Keep actions pinned to reviewed commit SHAs, not mutable tags.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - '/.github/actions/*'
     schedule:
       interval: weekly
       day: monday

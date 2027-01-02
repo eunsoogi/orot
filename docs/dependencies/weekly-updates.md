@@ -8,7 +8,8 @@ There is no second package resolver, PR publisher, or automatic merge.
 
 The proposals cover the root pnpm workspace and shared lockfile, the Swift host
 package and both Xcode projects, the quality Gemfile and locked gems, and
-GitHub Actions dependencies. The bot's update log is the authoritative account
+GitHub Actions dependencies in workflows and local composite action definitions
+under `.github/actions/`. The bot's update log is the authoritative account
 of resolved, current, and failed updates. A lockfile-only npm transitive library
 may remain at a compatible version; the supported options do not promise
 independent latest-version bumps for every transitive npm dependency.
