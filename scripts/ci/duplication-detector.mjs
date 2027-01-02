@@ -3,12 +3,11 @@ import { createRequire } from 'node:module';
 import { matchesGlob } from 'node:path';
 import { isTestPair, sourceKind } from './duplication-policy.mjs';
 
-// Use the token windows and tokenizer shipped with the pinned jscpd CLI. Importing the
-// CLI itself also executes its entry point, including command-line parsing.
+// Use the official versioned programmatic modules directly. The v5 CLI reports
+// a single original for identical windows, which cannot preserve all-pair policy.
 const require = createRequire(import.meta.url);
-const jscpd = createRequire(require.resolve('jscpd'));
-const { getModeHandler } = jscpd('@jscpd/core');
-const { getFormatByFile, tokenize, TokensMap } = jscpd('@jscpd/tokenizer');
+const { getModeHandler } = require('@jscpd/core');
+const { getFormatByFile, tokenize, TokensMap } = require('@jscpd/tokenizer');
 
 export function sourceFormat(path, config) {
   const kind = sourceKind(path);

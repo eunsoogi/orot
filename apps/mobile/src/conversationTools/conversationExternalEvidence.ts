@@ -52,28 +52,19 @@ export function conversationExternalEvidence(input: {
   const keySearch = !!apiKeyProviderDescriptor(provider.id)?.wire.search;
   let keySearchUnavailable = false;
   const external = createSelectedExternalEvidence({
-    selected:
-      (keySearch || recoveredOwnerIsCurrent) && provider.searchPublicWeb
-        ? {
-            ...selected,
-            provider: {
-              ...provider,
-              async searchPublicWeb(request, options) {
-                if (recoveredOwnerIsCurrent) await checkOwner(options?.signal);
-                const result = await provider.searchPublicWeb!(
-                  request,
-                  options,
-                );
-                keySearchUnavailable =
-                  keySearch &&
-                  !result.ok &&
-                  result.error.code === 'unsupported_capability';
-                return result;
-              },
-            },
-          }
-        : selected,
+    selected,
+    onPublicWebResult: keySearch
+      ? code => {
+          keySearchUnavailable = code === 'unsupported_capability';
+        }
+      : undefined,
     consent,
+    beforePublicWebDispatch: recoveredOwnerIsCurrent
+      ? async signal => {
+          await checkOwner(signal);
+          return true;
+        }
+      : undefined,
     recoverUnavailable: true,
     ...(input.optionalReportLiterature
       ? { retainLiteratureUnavailable: true as const }

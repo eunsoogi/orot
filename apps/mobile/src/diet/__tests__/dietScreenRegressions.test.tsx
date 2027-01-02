@@ -63,7 +63,9 @@ test('the home album opens the picker without a limit', async () => {
   await screenFor('home');
   await screen.findByTestId('diet-empty');
   await fireEvent.press(screen.getByTestId('diet-add'));
-  await waitFor(() => expect(fixture.native.pickPhotos).toHaveBeenCalledWith());
+  await waitFor(() =>
+    expect(fixture.native.pickPhotos).toHaveBeenCalledWith(expect.any(String)),
+  );
 });
 
 test('leaving the home screen preserves a completed deletion and permits photo registration again', async () => {

@@ -5,10 +5,46 @@ const driverPrepare = DatabaseSync.prototype.prepare;
 
 /**
  * Statements kept per connection. A kept write also holds the program of every
- * trigger on its table. With 16 the marks of saved sources needed twice the
- * memory and a quarter more time than with 64; 256 was not faster anywhere.
+ * trigger on its table, which takes long to prepare again. The tests measured
+ * run up to 227 different texts on one connection, so with 256 none of them is
+ * prepared twice. With 64 a sweep prepared most of its writes again and needed
+ * more memory, because Node frees the statements late.
  */
-const keptStatements = 64;
+const keptStatements = 256;
+
+/**
+ * SQLite ends a positional parameter at the last digit, if any. At a token
+ * boundary a BOM is whitespace; inside an identifier it is a name character.
+ * Keep it there so a following dollar sign stays in the name.
+ * Named parameters can contain namespace separators and a parenthesized suffix.
+ * The whole suffix is part of the name, including any comment markers.
+ */
+const tokens =
+  /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|\?[0-9]*|[:@$#](?:[\w$\x80-\uffff]|::)+(?:\([^)]*\))?|[\w$\x80-\ufefe\uff00-\uffff][\w$\x80-\uffff]*|\S/g;
+
+/**
+ * Whether a `*` can stand for all columns. SQLite allows that only after a dot,
+ * a comma or one of four words. A product follows a finished operand. Every
+ * other place counts as a wildcard, except the one of `count(*)`.
+ */
+function hasWildcard(sql) {
+  if (!sql.includes('*')) return false;
+  let before = '';
+  let last = '';
+  for (const [token] of sql.matchAll(tokens)) {
+    if (/^(?:--|\/\*)/.test(token)) continue;
+    if (token === '*') {
+      const product =
+        /[\w$?:@#\x80-\uffff'"`\])]$/.test(last) &&
+        !/^(?:SELECT|DISTINCT|ALL|RETURNING)$/i.test(last);
+      const count = last === '(' && /^count$/i.test(before);
+      if (!product && !count) return true;
+    }
+    before = last;
+    last = token;
+  }
+  return false;
+}
 
 /**
  * Whether a second run of the same statement gives what a new one would.
@@ -16,13 +52,13 @@ const keptStatements = 64;
  *   while they are prepared. No setting tried here gave another result.
  * - A wildcard is left out: after a schema change SQLite renews the statement
  *   during its first step, but Node has counted the result columns before that,
- *   so one read would miss a new column. `count(*)` always has one column.
+ *   so one read would miss a new column.
  * - Schema and transaction commands are left out: they gain nothing.
  */
 function canRunAgain(sql) {
   return (
     /^\s*(?:SELECT|WITH|INSERT|REPLACE|UPDATE|DELETE)\b/i.test(sql) &&
-    !sql.replace(/\bcount\(\s*\*\s*\)/gi, '').includes('*')
+    !hasWildcard(sql)
   );
 }
 

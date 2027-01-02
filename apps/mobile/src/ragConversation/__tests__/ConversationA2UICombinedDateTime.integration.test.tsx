@@ -65,18 +65,20 @@ test('the current ordinary response edits the day in the shared sheet and the ti
     await fireEvent.press(opener());
     expect(wheel()).toHaveProp('mode', 'time');
     expect(wheel()).toHaveProp('locale', 'ko-KR');
-    expect(wheel()).toHaveProp('minimumDate', min);
-    expect(wheel()).toHaveProp('maximumDate', max);
-    expect(wheel()).toHaveProp('value', min);
-    await fireEvent(wheel(), 'valueChange', {}, value);
+    expect(wheel()).toHaveProp('minimumTimestamp', min.getTime());
+    expect(wheel()).toHaveProp('maximumTimestamp', max.getTime());
+    expect(wheel()).toHaveProp('timestamp', min.getTime());
+    await fireEvent(wheel(), 'dateChange', {
+      nativeEvent: { timestamp: value.getTime(), utcOffset: 0 },
+    });
     expect(opener()).toHaveTextContent('날짜와 시간 선택');
-    await fireEvent(
-      wheel(),
-      'valueChange',
-      {},
-      new Date('2035-06-07T01:01:00Z'),
-    );
-    expect(wheel()).toHaveProp('value', value);
+    await fireEvent(wheel(), 'dateChange', {
+      nativeEvent: {
+        timestamp: Date.parse('2035-06-07T01:01:00Z'),
+        utcOffset: 0,
+      },
+    });
+    expect(wheel()).toHaveProp('timestamp', value.getTime());
     await fireEvent.press(day());
     expect(sheet().props.request).toMatchObject({
       date: '',
@@ -90,15 +92,15 @@ test('the current ordinary response edits the day in the shared sheet and the ti
     await fireEvent(sheet(), 'result', {
       nativeEvent: { id: sheet().props.request.id },
     });
-    expect(wheel()).toHaveProp('value', value);
+    expect(wheel()).toHaveProp('timestamp', value.getTime());
     const moved = new Date(value);
     moved.setDate(moved.getDate() - 1);
     await fireEvent.press(day());
     await fireEvent(sheet(), 'result', {
       nativeEvent: { id: sheet().props.request.id, date: localDay(moved) },
     });
-    expect(wheel()).toHaveProp('value', moved);
-    const late: unknown = wheel().props.onValueChange;
+    expect(wheel()).toHaveProp('timestamp', moved.getTime());
+    const late: unknown = wheel().props.onDateChange;
     if (typeof late !== 'function')
       throw new Error('Missing picker event handler');
     await fireEvent.press(confirm());
@@ -109,14 +111,20 @@ test('the current ordinary response edits the day in the shared sheet and the ti
       }),
     );
     await fireEvent.press(opener());
-    await act(() => late({}, new Date(combined.max)));
-    expect(wheel()).toHaveProp('value', moved);
+    await act(() =>
+      late({
+        nativeEvent: { timestamp: Date.parse(combined.max), utcOffset: 0 },
+      }),
+    );
+    expect(wheel()).toHaveProp('timestamp', moved.getTime());
     expect(storeConversationA2UILayout(root, answer)).toBeUndefined();
     expect(result.value.answer).toBe(answer);
     await act(() => {
       active = false;
       notify?.();
-      late({}, new Date(combined.max));
+      late({
+        nativeEvent: { timestamp: Date.parse(combined.max), utcOffset: 0 },
+      });
     });
     expect(
       screen.queryByTestId('conversation-a2ui-local-datetime-time-picker'),

@@ -52,7 +52,7 @@ final class RecordingExportPresentationLifecycle {
 enum RecordingExportFiles {
     /// The temporary folder rules are shared with meal photo exports (`ProtectedExportFolder`).
     private static let folder = ProtectedExportFolder(
-        name: "OrotRecordingExports",
+        folder: .recordingExports,
         failures: ProtectedExportFolderFailures(
             busy: RecordingExportFailure.busy,
             backupExclusionNotApplied: RecordingExportFailure.backupExclusionNotApplied,

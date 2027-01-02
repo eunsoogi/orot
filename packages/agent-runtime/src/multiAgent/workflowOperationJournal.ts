@@ -13,6 +13,7 @@ export interface WorkflowOperationIdentity {
 export type WorkflowOperationRecord =
   | { readonly status: 'ready'; readonly revision: number }
   | { readonly status: 'pending' }
+  | { readonly status: 'closed_unknown' }
   | { readonly status: 'completed'; readonly result: string }
   | { readonly status: 'invalidated' };
 
@@ -84,6 +85,11 @@ export interface WorkflowOperationJournal {
     { readonly status: 'claimed'; readonly claim: string } | { readonly status: 'blocked' }
   >;
   complete(identity: Completion): Promise<boolean>;
+  /** Close only the original pending unknown external dispatch, without saving any result. */
+  closeUnknownExternal?(
+    identity: WorkflowOperationIdentity & { readonly claim: string },
+    current: () => boolean,
+  ): Promise<boolean>;
 }
 
 /** Existing durable adapters keep their original boolean contract. */

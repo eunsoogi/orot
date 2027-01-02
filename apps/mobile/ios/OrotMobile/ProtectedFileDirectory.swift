@@ -21,7 +21,7 @@ protocol ProtectedFileFailure: Error {
 struct ProtectedFileDirectory<Failure: ProtectedFileFailure> {
     let fileManager: FileManager
     /// Directory name under Application Support; on-disk names never change.
-    let name: String
+    let folder: LocalDataFolders.Folder
     /// The store's backup flag for the directory and, unless overridden, for each file.
     let excludedFromBackup: Bool
     /// Fixed log prefix such as `meal-photo-protection`.
@@ -36,9 +36,9 @@ struct ProtectedFileDirectory<Failure: ProtectedFileFailure> {
         if let rootOverride {
             return rootOverride
         }
-        guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        guard let location = folder.location(fileManager: fileManager)
         else { throw Failure.directoryUnavailable }
-        return support.appendingPathComponent(name, isDirectory: true)
+        return location
     }
 
     /// Creates the compartment when missing and verifies its protection and backup flag.

@@ -1,7 +1,10 @@
 import type { EvidenceItem } from '@orot/agent-runtime';
 import type { RecordRepository } from '@orot/storage';
 import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
-import type { LocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
+import type {
+  LocalHealthEvidenceRecord,
+  LocalHealthEvidenceRepository,
+} from '../../healthEvidence/localEvidenceRepository';
 import { fingerprint } from './evidenceUtils';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -42,39 +45,35 @@ export class SavedVisitQuestionsReadError extends Error {
   }
 }
 
-function referenceReviewState(status: string): EvidenceItem['reviewState'] {
-  if (status === 'reviewed') return 'reviewed';
-  if (status === 'unreviewed') return 'unreviewed';
-  return 'unknown';
-}
-
-/** Hashes linked SourceRecord revisions; transcript lineage is fenced by stale-artifact rows. */
-async function linkedSourceRevision(
+/** Resolve only the span's named provenance. Transcript lineage remains fenced
+ * by its existing explicit stale-artifact rows, and is retained for later reuse. */
+async function linkedSourceSnapshot(
   sources: LocalHealthEvidenceRepository,
   sourceRecordIds: readonly string[],
-): Promise<string | null> {
+) {
   const linkedInputs = await Promise.all(
     sourceRecordIds.map(async id => {
       const source = await sources.readRecord('source_record', id);
-      if (source) return { kind: 'source' as const, id, source };
-      // Transcript revisions are a separate record kind and use explicit invalidation rows.
+      if (source) return { kind: 'source_record' as const, record: source };
       const transcript = await sources.readRecord('transcript_segment', id);
       return transcript
-        ? { kind: 'transcript' as const, id }
-        : { kind: 'missing' as const, id };
+        ? { kind: 'transcript_segment' as const, record: transcript }
+        : null;
     }),
   );
+  const records: LocalHealthEvidenceRecord[] = [];
   const revisions: { sourceId: string; revision: string }[] = [];
   for (const input of linkedInputs) {
-    if (input.kind === 'missing') return null;
-    if (input.kind === 'source') {
+    if (!input) return null;
+    records.push(input);
+    if (input.kind === 'source_record') {
       revisions.push({
-        sourceId: input.id,
-        revision: localEvidenceFingerprint(input.source),
+        sourceId: input.record.id,
+        revision: localEvidenceFingerprint(input.record),
       });
     }
   }
-  return localEvidenceFingerprint(revisions);
+  return { records, revision: localEvidenceFingerprint(revisions) };
 }
 
 type SavedCitationInput = {
@@ -101,11 +100,11 @@ async function readSavedCitation(input: SavedCitationInput) {
   );
   if (!span) throw new SavedVisitQuestionsReadError('missing_citation_source');
   const sourceRecordIds = [...new Set(span.provenance.sourceRecordIds)];
-  const [source, sourceRevision] = await Promise.all([
+  const [source, linked] = await Promise.all([
     input.sourceReader.readRecord('source_record', span.sourceRecordId),
-    linkedSourceRevision(input.sourceReader, sourceRecordIds),
+    linkedSourceSnapshot(input.sourceReader, sourceRecordIds),
   ]);
-  if (!source || sourceRevision === null)
+  if (!source || !linked)
     throw new SavedVisitQuestionsReadError('missing_citation_source');
   if (
     await isCurrentTranscriptArtifactStale(
@@ -117,23 +116,18 @@ async function readSavedCitation(input: SavedCitationInput) {
     throw new SavedVisitQuestionsReadError('stale_artifact');
   }
   const spanFingerprint = fingerprint(span);
-  const evidenceRevision = localEvidenceFingerprint(span);
   const sourceFingerprint = fingerprint(source);
-  const reference = {
-    sourceKind: 'personal_record' as const,
-    sourceId: source.id,
-    sourceRevision,
-    evidenceId: span.id,
-    evidenceRevision,
-    locator: span.locator ?? { kind: 'evidence_span', evidenceSpanId: span.id },
-    // An imported excerpt's ingestion time must not become a clinical effective time.
-    effectiveTime: span.effectiveAt ?? null,
-    reviewState: referenceReviewState(span.reviewState.status),
-  };
+  // The full original is a display target, not the dependency set of an answer.
+  // Preserve the exact cited span, original and named provenance without siblings.
+  const dependencies: LocalHealthEvidenceRecord[] = [
+    { kind: 'source_record', record: source },
+    { kind: 'evidence_span', record: span },
+    ...linked.records.filter(
+      row => row.kind !== 'source_record' || row.record.id !== source.id,
+    ),
+  ];
 
   return {
-    reference,
-    content: span.text,
     async validate(signal: AbortSignal) {
       if (
         signal.aborted ||
@@ -145,17 +139,16 @@ async function readSavedCitation(input: SavedCitationInput) {
       ) {
         return false;
       }
-      const [currentSpan, currentSource, currentSourceRevision] =
-        await Promise.all([
-          input.sourceReader.readRecord('evidence_span', span.id),
-          input.sourceReader.readRecord('source_record', source.id),
-          linkedSourceRevision(input.sourceReader, sourceRecordIds),
-        ]);
+      const [currentSpan, currentSource, currentLinked] = await Promise.all([
+        input.sourceReader.readRecord('evidence_span', span.id),
+        input.sourceReader.readRecord('source_record', source.id),
+        linkedSourceSnapshot(input.sourceReader, sourceRecordIds),
+      ]);
       return (
         !signal.aborted &&
         currentSpan !== null &&
         currentSource !== null &&
-        currentSourceRevision === sourceRevision &&
+        currentLinked?.revision === linked.revision &&
         fingerprint(currentSpan) === spanFingerprint &&
         fingerprint(currentSource) === sourceFingerprint &&
         !(await isCurrentTranscriptArtifactStale(
@@ -176,25 +169,9 @@ async function readSavedCitation(input: SavedCitationInput) {
       ) {
         return { status: 'changed' };
       }
-      // Corrections append invalidation rows separately, so recheck after loading the source document.
-      const result = await input.sourceReader.querySource(source.id, {
-        signal,
-      });
-      if (signal.aborted) return { status: 'unavailable' };
-      if (
-        await isCurrentTranscriptArtifactStale(
-          input.records,
-          'evidence_span',
-          span.id,
-        )
-      ) {
-        return { status: 'changed' };
-      }
-      if (result.status === 'source_missing') return { status: 'missing' };
-      if (!result.complete) return { status: 'unavailable' };
       return {
         status: 'available',
-        document: { sourceKind: 'personal_record', records: result.records },
+        document: { sourceKind: 'personal_record', records: dependencies },
       };
     },
   };

@@ -4,7 +4,13 @@ import type {
   ArchivedCitationTarget,
   ResolveArchivedCitation,
 } from '../../ragConversation/useArchivedCitationOpen';
-import { isConversationPhotoSource } from '../../conversationTools/conversationArtifactSources';
+import {
+  isConversationPhotoSource,
+  isVisitConversationSource,
+  isGeneratedResearchSource,
+  isGeneratedSummarySource,
+  isGeneratedConversationSource,
+} from '../../conversationTools/conversationArtifactSources';
 import type { ColdConversationSourceOwner } from './coldConversationSourceResolvers';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { AiFeatureLocalData } from './localData';
@@ -17,33 +23,13 @@ import {
 import { openedAsUsed } from './openedAsUsed';
 import { openSavedSource } from './openSavedSource';
 import { restoreRetainedSources } from './restoreRetainedSources';
-import { isVisitConversationSource } from '../../conversationTools/conversationArtifactSources';
 import { openArchivedVisitConversationSource } from './restoreVisitConversationSources';
+import {
+  archivedCitationDetail,
+  pressedCitation,
+  pressedKind,
+} from './archivedCitationOwner';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
-
-/** Stands for a citation pressed while the archive could not be read. The owner
- * says which one it is, so its source is found on the next try. */
-const pressedKind = 'pressed_citation';
-const pressedCitation = (
-  { turnId }: ArchivedCitationTarget,
-  sourceKind: EvidenceReference['sourceKind'],
-): EvidenceReference => ({
-  sourceKind,
-  sourceId: turnId,
-  sourceRevision: pressedKind,
-  evidenceId: turnId,
-  evidenceRevision: pressedKind,
-  locator: { kind: pressedKind },
-  effectiveTime: null,
-  reviewState: 'unknown',
-});
-
-const isGeneratedResearch = (source: object) =>
-  'kind' in source && source.kind === 'generated_research';
-const isEarlierResult = (source: object) =>
-  'kind' in source &&
-  (source.kind === 'generated_summary' ||
-    source.kind === 'generated_conversation');
 
 /** No archive read until a source chip is pressed. Only this selected reference
  * can reach the canonical viewer; the viewer re-checks the same protected row
@@ -81,21 +67,8 @@ export function createArchivedCitationService(
     signal,
     kind = 'personal_record',
   ) => {
-    const detail = (reference: EvidenceReference) => ({
-      kind: 'detail' as const,
-      reference,
-      owner: {
-        sessionId: target.sessionId,
-        sessionVersion: target.sessionVersion,
-        requestId: target.turnId,
-        operationRunId: 'archived-citation',
-        archiveCitation: {
-          createdAt: target.createdAt,
-          ordinal,
-          ...(target.summary ? { summary: target.summary } : {}),
-        },
-      },
-    });
+    const detail = (reference: EvidenceReference) =>
+      archivedCitationDetail(target, ordinal, reference);
     // Web and medical literature hold no personal data. For any other link the
     // source screen says that it could not be read, and offers another try.
     if (
@@ -144,7 +117,7 @@ export function createArchivedCitationService(
         !!entry && stableJson(entry.source.reference) !== stableJson(reference);
       if (
         !entry ||
-        (linked && !isGeneratedResearch(entry.source)) ||
+        (linked && !isGeneratedResearchSource(entry.source)) ||
         !(await selectedRecordingArchiveIsCurrent(
           entry.data,
           reference,
@@ -156,6 +129,9 @@ export function createArchivedCitationService(
         EvidenceSourceReadResult | undefined
       > => {
         const source = entry.source;
+        const archived = source.archivedRecordState;
+        if (archived === 'missing' || archived === 'unavailable')
+          return { status: archived };
         if (isVisitConversationSource(source))
           return openArchivedVisitConversationSource(source, linked, signal);
         // A link in a saved report opens its target as it is now, corrected or
@@ -168,7 +144,7 @@ export function createArchivedCitationService(
         // A research result opens as it was saved from any answer.
         const registry = new LocalEvidenceReferenceRegistry();
         const opened =
-          savedReport || isGeneratedResearch(source)
+          savedReport || isGeneratedResearchSource(source)
             ? await openSavedSource(source, entry.data, registry, signal)
             : undefined;
         if (opened)
@@ -191,10 +167,29 @@ export function createArchivedCitationService(
         const alias = result.mapping.get(stableJson(entry.source.reference));
         if (signal.aborted) return;
         // An earlier AI result that is closed to new use still opens as saved.
-        if ((!alias || result.sourceChanged) && isEarlierResult(source))
+        if (
+          (!alias || result.sourceChanged) &&
+          (isGeneratedSummarySource(source) ||
+            isGeneratedConversationSource(source))
+        )
           return openSavedSource(source, entry.data, registry, signal);
-        if (!alias || result.sourceChanged) return;
-        return registry.readSource(alias, signal, 'saved-source');
+        // The exact withdrawn citation is display-only; the existing reader
+        // can explain its current change or removal, not authorize model use.
+        if (
+          !alias ||
+          (result.sourceChanged &&
+            archived !== 'withdrawn' &&
+            archived !== 'withdrawn-absent')
+        )
+          return;
+        const resultDocument = await registry.readSource(
+          alias,
+          signal,
+          'saved-source',
+        );
+        return archived === 'withdrawn' && resultDocument.status === 'missing'
+          ? unavailable
+          : resultDocument;
       };
       const document = await readDocument();
       if (!document) return unavailable;

@@ -18,8 +18,8 @@
     "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/agent-runtime/jest.config.js"
   },
   "dependencies": {
-    "@langchain/core": "1.2.14",
-    "@langchain/langgraph": "1.4.18",
+    "@langchain/core": "1.5.7",
+    "@langchain/langgraph": "1.8.2",
     "@orot/domain": "workspace:*",
     "@orot/model-runtime": "workspace:*"
   }

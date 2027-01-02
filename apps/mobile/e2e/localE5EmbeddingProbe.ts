@@ -8,6 +8,11 @@ import {
 import { SqlCipherRagEmbeddingStorage } from '../src/storage/ragEmbeddingStorage';
 import { openLocalAgentMemoryDatabase } from '../src/storage/secureDatabase';
 import { prepareRetrievalCorpus } from './retrievalCorpusPersistence';
+import {
+  seedLocalEmbeddingMigration,
+  verifyLocalEmbeddingMigration,
+  verifyLocalEmbeddingBatchInvariance,
+} from './localEmbeddingMigrationProbe';
 
 export type LocalE5ProbeMode = 'fresh' | 'restart';
 
@@ -91,10 +96,12 @@ export async function runLocalE5EmbeddingProbe(
   let cancellationResponseMilliseconds: number | undefined;
   let cancellationSettlementMilliseconds: number | undefined;
   if (mode === 'fresh') {
+    await seedLocalEmbeddingMigration(corpus);
     await service.index(corpus, {
       batchSize: 4,
       onProgress: value => progress.push(value),
     });
+    await verifyLocalEmbeddingBatchInvariance(corpus);
     const cancelResult = await cancelOneInFlightBatch();
     cancellation = cancelResult.outcome;
     cancellationResponseMilliseconds = cancelResult.responseMilliseconds;
@@ -118,6 +125,7 @@ export async function runLocalE5EmbeddingProbe(
     }
   }
 
+  await verifyLocalEmbeddingMigration(corpus);
   const storage = new SqlCipherRagEmbeddingStorage(
     await openLocalAgentMemoryDatabase(),
   );

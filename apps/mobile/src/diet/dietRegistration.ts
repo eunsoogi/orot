@@ -1,3 +1,4 @@
+import type { AlbumImportOperation } from './albumImportOperation';
 import { t } from '../i18n';
 import type { DietRepository } from './dietRepository';
 import type { DietReview } from './dietSession';
@@ -90,6 +91,7 @@ export async function registerAddedPhotos(
     source: AddPhotoSource,
   ) => Promise<boolean> = noRetry,
   ready?: () => Promise<boolean>,
+  operation?: AlbumImportOperation,
 ): Promise<RegistrationStep> {
   if (outcome.kind === 'cancelled' || outcome.kind === 'camera_denied')
     return { kind: 'none' };
@@ -98,7 +100,10 @@ export async function registerAddedPhotos(
   const { photos, failures, failedPositions, registered } = outcome;
   const discard = () =>
     repository
-      .discardPhotos(photos.map(photo => photo.id))
+      .discardPhotos(
+        photos.map(photo => photo.id),
+        operation?.signal.aborted,
+      )
       .catch(() => undefined);
   if (ready && !(await ready())) {
     await discard();
@@ -107,7 +112,7 @@ export async function registerAddedPhotos(
   const failed = failureNotice(failures, failedPositions);
   const leftOut = [
     registered > 0 ? t('diet.review.registered', { count: registered }) : null,
-    failed,
+    outcome.albumRetry ? null : failed,
   ].filter(Boolean);
   if (photos.length === 0) {
     if (failed) return { kind: 'notice', message: failed };
@@ -123,6 +128,7 @@ export async function registerAddedPhotos(
         registered,
         failures,
         failedPositions,
+        ...(outcome.albumRetry ? { albumRetry: outcome.albumRetry } : {}),
       },
     };
   const drafts = [{ key: photos[0]!.id, photos }];
@@ -136,6 +142,7 @@ export async function registerAddedPhotos(
         drafts,
         mealIdsFor(drafts),
         now,
+        operation?.acceptPhotos,
       );
       if (result.status === 'already_registered')
         return { kind: 'notice', ...alreadyRegisteredNotice(result.mealId) };

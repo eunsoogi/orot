@@ -1,6 +1,6 @@
 import { deviceLocalDateKey } from '@orot/domain';
 import { formatLocaleDateTime } from '../i18n/dateDisplay';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import { AppDateTimePicker } from '../dateSelection/AppDateTimePicker';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import {
@@ -141,7 +141,7 @@ export function ConversationA2UITemporaryDateTime({
               {formatDate(new Date(preview), { dateStyle: 'medium' })}
             </AppText>
           </Pressable>
-          <DateTimePicker
+          <AppDateTimePicker
             testID="conversation-a2ui-local-datetime-time-picker"
             accessibilityLabel={label}
             display="spinner"
@@ -150,7 +150,7 @@ export function ConversationA2UITemporaryDateTime({
             minimumDate={min === undefined ? undefined : new Date(min)}
             maximumDate={max === undefined ? undefined : new Date(max)}
             value={new Date(preview)}
-            onValueChange={(_, selected) => {
+            onValueChange={selected => {
               if (!currentPicker() || !(selected instanceof Date)) return;
               const next = selected.getTime();
               if (

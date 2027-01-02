@@ -65,7 +65,6 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       'apiKeyCard.existingKeyGuide',
       'apiKeyCard.linkedAccountGuide',
       'apiKeyCard.keyScopeGuide',
-      'apiKeyCard.reportedCostGuide',
     ],
     selectionNotices: [],
     wire: anthropicMessagesWire,
@@ -97,7 +96,6 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     // human-reviewed, so health records need a billing-linked key.
     connectionNotices: [
       'apiKeyCard.billingProjectKeyIssuance',
-      'apiKeyCard.billingProjectKeyUsage',
       'apiKeyCard.paidRegion',
       'apiKeyCard.freeTier',
     ],

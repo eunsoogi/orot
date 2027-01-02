@@ -1,4 +1,9 @@
-import * as ts from 'typescript';
+import type * as types from '@typescript/native/ast';
+import {
+  ast as ts,
+  withNativeCompiler,
+  withNativeSource,
+} from '../../../test-support/nativeTypeScript';
 
 /** What one source file does that can put a button at the top of a screen. */
 export type TopActionScan = {
@@ -25,27 +30,20 @@ const base = (specifier: string) => specifier.split('/').at(-1)!;
 
 /** Reads the syntax only, so a screen cannot hide a button behind `require`, a
  * lazy import, another component or a style in a file of its own. */
-export function scanTopActions(path: string, text: string): TopActionScan {
-  const source = ts.createSourceFile(
-    path,
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-    path.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
+function scanTopActions(path: string, source: types.SourceFile): TopActionScan {
   const loads = new Set<string>();
   const overlays: string[] = [];
   const pinned: string[] = [];
   const natives: string[] = [];
   const uses = new Set<string>();
   let buttons = 0;
-  const nameOf = (node: ts.Node) => {
+  const nameOf = (node: types.Node) => {
     const parent = node.parent;
     return ts.isPropertyAssignment(parent) || ts.isVariableDeclaration(parent)
       ? parent.name.getText(source)
       : 'inline';
   };
-  const visit = (node: ts.Node) => {
+  const visit = (node: types.Node) => {
     if (
       (ts.isImportDeclaration(node) &&
         node.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword) ||
@@ -56,7 +54,8 @@ export function scanTopActions(path: string, text: string): TopActionScan {
     } else if (ts.isCallExpression(node)) {
       const callee = node.expression;
       const [first] = node.arguments;
-      const literal = first && ts.isStringLiteralLike(first) ? first.text : '?';
+      const literal =
+        first && ts.isStringLiteralLikeNode(first) ? first.text : '?';
       if (
         callee.kind === ts.SyntaxKind.ImportKeyword ||
         callee.getText(source) === 'require'
@@ -79,7 +78,8 @@ export function scanTopActions(path: string, text: string): TopActionScan {
     } else if (ts.isObjectLiteralExpression(node)) {
       const values = new Map(
         node.properties.map(property => [
-          property.name?.getText(source) ?? 'spread',
+          ('name' in property ? property.name?.getText(source) : undefined) ??
+            'spread',
           ts.isPropertyAssignment(property)
             ? property.initializer.getText(source)
             : '',
@@ -101,10 +101,31 @@ export function scanTopActions(path: string, text: string): TopActionScan {
         pinned.push(nameOf(node));
     }
     if (ts.isPropertyAccessExpression(node)) uses.add(node.name.text);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return { path, loads: [...loads], buttons, overlays, pinned, uses, natives };
+}
+
+/** Scan a batch using one compiler process, and preserve the unchanged-file cache. */
+export function scanTopActionFiles(
+  source: Readonly<Record<string, string>>,
+  shippedSource: Readonly<Record<string, string>>,
+  scans: Map<string, TopActionScan>,
+): readonly TopActionScan[] {
+  return withNativeCompiler(compiler =>
+    Object.entries(source).map(([path, text]) => {
+      // Only a file that a case changes is read again.
+      const known = shippedSource[path] === text ? scans.get(path) : undefined;
+      const scan =
+        known ??
+        withNativeSource(compiler, path, text, parsed =>
+          scanTopActions(path, parsed),
+        );
+      if (shippedSource[path] === text) scans.set(path, scan);
+      return scan;
+    }),
+  );
 }
 
 /** Styles over the content of every file that has a button, its own and those it

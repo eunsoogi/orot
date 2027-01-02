@@ -27,7 +27,7 @@ async function fetchApiHttp(
         ? /^https:\/\/api\.anthropic\.com\/v1\/models\?limit=100(?:&after_id=[^&#]+)?$/.test(
             request.url,
           )
-        : /^https:\/\/api\.anthropic\.com\/v1\/organizations\/(?:workspaces|analytics\/(?:usage|cost))\?[^#]+$/.test(
+        : /^https:\/\/api\.anthropic\.com\/v1\/organizations\/workspaces\?[^#]+$/.test(
             request.url,
           )))
   )
@@ -90,8 +90,8 @@ export const fetchAnthropicAccountIdentityTransport: ApiHttpTransport = (
   signal,
 ) => fetchApiHttp(request, signal, 'anthropicAccount');
 
-/** Read-only organization Admin metadata/reporting routes may return organization
- * identity without a workspace; only these allowlisted routes expose that header. */
+/** The organization workspace catalog establishes the exact inference owner.
+ * It can return organization identity without a workspace; nothing else is admitted here. */
 export const fetchAnthropicOrganizationTransport: ApiHttpTransport = (
   request,
   signal,

@@ -45,7 +45,7 @@ describe('local E5 native backend', () => {
 
     expect(progress).toEqual([
       [7, 10],
-      [475_337_561, 475_337_561],
+      [123_563_626, 123_563_626],
     ]);
     expect(events.listenerCount).toBe(0);
   });

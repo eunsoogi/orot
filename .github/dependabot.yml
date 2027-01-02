@@ -20,9 +20,19 @@ updates:
     commit-message:
       prefix: 'chore(deps)'
     groups:
-      # Version-compatible React Native, renderer, bridge and build-tool changes
-      # belong together for review. Grouping itself does not guarantee compatibility.
-      react-native-cohort:
+      # First-match rules keep lint-specific Babel and TypeScript plugins with
+      # ESLint, rather than the compiler or general transform proposal.
+      eslint-toolchain:
+        patterns:
+          - 'eslint*'
+          - '@eslint/*'
+          - '@babel/eslint-parser'
+          - '@babel/eslint-plugin'
+          - '@typescript-eslint/*'
+          - 'typescript-eslint'
+      # Keep the native runtime, its matching presets, bridges and renderer
+      # together. Grouping is not a guarantee of compatible peer resolutions.
+      react-native-runtime:
         patterns:
           - 'react'
           - 'react-native*'
@@ -35,16 +45,20 @@ updates:
           - 'react-devtools*'
           - 'fast-text-encoding'
           - 'yoga-layout'
-          - '@babel/*'
           - '@types/react*'
-          - '@types/jest'
           - '@testing-library/react-native'
+          - 'test-renderer'
+      babel-jest-toolchain:
+        patterns:
+          - '@babel/*'
+          - 'babel-*'
+          - '@types/jest'
           - '@jest/*'
           - 'jest*'
-          - 'test-renderer'
+      typescript-compiler:
+        patterns:
           - 'typescript'
-          - 'eslint*'
-          - '@typescript-eslint/*'
+          - '@typescript/*'
       libraries:
         patterns: ['*']
 
