@@ -92,6 +92,7 @@ export interface RuntimeContext<TResult> {
   /** Set only while the request of a cut reply is sent again. */
   repeatingReply?: true;
   outcome?: PrivateOutcome<TResult>;
+  terminalPublicationGrant?: import('./modelAuthorization').ModelAuthorizationGrant;
   /** Ephemeral task correction guidance; it is never written to graph checkpoints. */
   responseCorrectionInstruction?: string;
   responseCorrectionOmitRejectedResponse?: true;

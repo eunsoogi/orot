@@ -73,7 +73,6 @@ test.each(['current', 'deadline', 'selective', 'unreadable'] as const)(
           enterDrain();
           await released;
           if (mode === 'deadline') return 'deadline';
-          if (mode === 'stale') current = false;
         }
         return 'drained';
       },

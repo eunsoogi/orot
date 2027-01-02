@@ -30,6 +30,7 @@ type Outcome =
       /** Sources a tool returned; absent for a turn without tool results. */
       citations?: readonly EvidenceReference[];
       readonly mediaSources?: import('./conversationMediaToolSource').MediaSources;
+      readonly mediaConsentCurrent?: () => boolean;
     }
   | { status: 'refused'; reason?: 'provider' }
   | {

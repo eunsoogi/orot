@@ -1,5 +1,7 @@
-import type { LiveResultAuthority } from '@orot/agent-runtime';
-import type { EvidenceReference } from '@orot/agent-runtime';
+import type {
+  EvidenceReference,
+  LiveResultAuthority,
+} from '@orot/agent-runtime';
 import type { ProviderErrorCode } from '@orot/model-runtime';
 import type { HealthPatternPlan } from '../../healthEvidence/healthContext/healthPatternCatalog';
 import type { healthPatternDisplayFacts } from '../../healthEvidence/healthContext/healthPatternComparison';
@@ -20,20 +22,14 @@ export type PatternAiSelector = (
 ) => Promise<Ready>;
 export type Question = Readonly<{ plan: HealthPatternPlan; question: string }>;
 export type Window = Readonly<HealthContextWindow>;
-export type Selection = Readonly<{
-  signal: AbortSignal;
-  isCurrent(): boolean;
-  registerScopeCleanup?(cleanup: () => Promise<void>): boolean;
-}>;
+export type Selection = Readonly<{ signal: AbortSignal; isCurrent(): boolean }>;
 export type PatternLaunchInput = Selection & {
-  /** Asked right before each request to the model, which it may refuse. */
+  /** The caller may refuse a new model request at its actual owner boundary. */
   readonly beforeModelRequest?: RagConversationObserver['beforeModelRequest'];
   publish?(
     result: PatternResult,
     authority: LiveResultAuthority,
-  ): Promise<
-    'published' | 'consent_required' | 'stale_evidence' | 'unavailable'
-  >;
+  ): Promise<'published' | 'consent_required' | 'unavailable'>;
 };
 type Scope = Readonly<{ window: Window }>;
 
@@ -51,7 +47,6 @@ export interface HealthPatternQuestionOwner {
   ) => Promise<
     | {
         status: 'ready';
-        reproveScope(signal: AbortSignal): Promise<boolean>;
         /** Completed source actions recheck the same data owner, not the retired launch. */
         reproveSourceOwner(signal: AbortSignal): Promise<boolean>;
         registry: LocalEvidenceReferenceRegistry;

@@ -26,7 +26,6 @@ import {
   supportsSelectedHealthPatternPlan,
 } from '../selectedPatternQuantityReader';
 import { sendSelectedHealthPatternChoice } from '../selectedHealthPatternTurn';
-
 type Unrelated = Awaited<ReturnType<typeof prepareUnrelatedReportWrites>>;
 type Records = Awaited<ReturnType<typeof seedSelectedPatternObservations>>;
 /** What the app saves while the model answers. The comparison read none of it. */
@@ -46,7 +45,6 @@ const saved = {
     }),
 };
 const every = Object.keys(saved) as (keyof typeof saved)[];
-
 test.each([
   { weeks: 4, revoke: false, remote: false, meanwhile: 'nothing' as const },
   { weeks: 8, revoke: false, remote: false, meanwhile: 'nothing' as const },
@@ -55,7 +53,7 @@ test.each([
     every.map(meanwhile => ({ weeks: 2, revoke: false, remote, meanwhile })),
   ),
 ])(
-  'selected $weeks-week report saves the answer with its original links and opens again (cloud=$remote, consent ends as it arrives=$revoke, saved meanwhile: $meanwhile)',
+  'selected $weeks-week report saves original links unless consent ends before publication (cloud=$remote, revoked=$revoke, saved meanwhile: $meanwhile)',
   async ({ weeks, revoke, remote, meanwhile }) => {
     const f = openFinalSaveSqlite(true);
     const phase = AppState.currentState;
@@ -211,12 +209,16 @@ test.each([
       expect(modelWire).not.toContain('Return every supplied evidenceId');
       expect(modelWire).not.toMatch(/"evidenceId":"e2"/);
       expect(settled).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'ready' }),
+        expect.objectContaining({ status: revoke ? 'denied' : 'ready' }),
       );
       const stored = (await storage.listCompletionIdentities()).find(
         identity => identity.sessionId === sessionId,
       );
-      expect(stored).toBeDefined();
+      expect(
+        sessions.getSnapshot().sessions.find(row => row.id === id)?.draft,
+      ).toBe('Preserve this unsent draft.');
+      expect(stored?.sessionId).toBe(revoke ? undefined : sessionId);
+      if (revoke) return;
       expect(settled.mock.calls[0]?.[0]?.references).toHaveLength(2 * measured);
       const [view] = await storage.readSessionPresentationMany(sessionId, 0, [
         stored!.messageId,

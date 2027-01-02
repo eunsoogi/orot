@@ -12,7 +12,6 @@ import type { Stage } from '../../providers/diagnosticTypes';
 import { conversationModelDiagnostics } from '../../providers/conversationModelDiagnostics';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { RagConversationMessage } from '../../ragConversation/task';
-import type { LanguageModelProvider } from '@orot/model-runtime';
 import type { MultiAgentBudget } from '@orot/agent-runtime';
 import {
   isKnownModelCheckpointScope,
@@ -23,26 +22,20 @@ import type { RagConversationObserver } from '../../ragConversation/conversation
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { DefaultPublicSearchResult } from './defaultPublicSearch';
 import { budgetAfterPublicSearch } from './defaultPublicSearch';
-import { guardHistory } from './conversationHistoryProviderGuard';
 import { conversationStreamObservers } from './conversationStreamObservers';
 import type * as Rag from '../../ragConversation/service';
 import * as dialogue from './freshConversationDialogue';
 import type { createConversationRetentionBridge } from './conversationRetentionBridge';
 import { emptyConversationSnapshot } from './conversationEntryTargets';
-/** Preserve source fences and the actual preflight budget for this invocation. */
+/** Preserve the actual preflight budget for this invocation. */
 export function conversationRunWorkflow<
-  T extends {
-    provider: LanguageModelProvider;
-    execution: { budget: MultiAgentBudget };
-  },
+  T extends { execution: { budget: MultiAgentBudget } },
 >(
   execution: T,
-  current: () => Promise<boolean>,
-  hasHistory: boolean,
   search: { eager: DefaultPublicSearchResult; chargeEagerSearch: boolean },
 ) {
   return {
-    ...guardHistory(execution, current, hasHistory),
+    ...execution,
     execution: {
       ...execution.execution,
       budget: budgetAfterPublicSearch(
@@ -154,8 +147,6 @@ export function conversationRunRequest(input: {
         ownsCanonicalMedicationSensorPromptEvidence(input.registry, item),
       resolveLocalEvidenceIdentity: reference =>
         input.registry.resolve(reference),
-      readHistoricalArtifact: (reference, signal) =>
-        input.registry.readSource(reference, signal),
       workflow: dialogue.withSessionContext(input.workflow, input.history),
       contextWindowTokens: input.analysisSelection?.option?.contextWindowTokens,
     },

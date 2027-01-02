@@ -1,3 +1,4 @@
+import { createLinkedAbortController } from './linkedAbortController';
 import { dailyGraphFailure } from './dailyReportFailureDiagnostics';
 import type { DailyReportSelectedFacts } from './dailyReportResult';
 import { prepareDailyReportGraphExecution } from './dailyReportGraphExecution';
@@ -29,7 +30,10 @@ export async function selectCurrentDailyReportFacts<
   prepared: Awaited<ReturnType<typeof prepareDailyReportFacts>>,
   external: Awaited<ReturnType<typeof prepareReportCalendar>> | undefined,
   awaitOpening: () => Promise<void>,
-  publish: (selection: DailyReportSelectedFacts) => Promise<T>,
+  publish: (
+    selection: DailyReportSelectedFacts,
+    signal: AbortSignal,
+  ) => Promise<T>,
   extendedReadConsent = false,
 ): Promise<T | { status: 'failed'; code: DailyReportFailureCode }> {
   const fail = (code: DailyReportFailureCode) => ({
@@ -85,19 +89,36 @@ export async function selectCurrentDailyReportFacts<
         ? async continuation => documents.takeContinuation(continuation)
         : undefined,
       nativeDocument: native,
-      async publishValidatedResult(response) {
+      async publishValidatedResult(response, authority) {
         await awaitOpening();
         if (!owns()) return 'unavailable';
-        committed = await publish({
-          status: 'selected',
-          selection: {
-            status: 'selected',
-            ...remapDailyReportSelection(response.value, graph.indexes),
-          },
-          snapshot,
-          prepared,
-        });
-        return committed.status === 'completed' ? 'published' : 'unavailable';
+        const linked = createLinkedAbortController(authority.signal);
+        const unsubscribe = authority.subscribe(() =>
+          linked.controller.abort(),
+        );
+        try {
+          if (!authority.isCurrent() || linked.controller.signal.aborted)
+            return 'consent_required';
+          committed = await publish(
+            {
+              status: 'selected',
+              selection: {
+                status: 'selected',
+                ...remapDailyReportSelection(response.value, graph.indexes),
+              },
+              snapshot,
+              prepared,
+            },
+            linked.controller.signal,
+          );
+          if (committed.status === 'completed') return 'published';
+          if (!authority.isCurrent() && !request.signal.aborted)
+            return 'consent_required';
+          return 'unavailable';
+        } finally {
+          unsubscribe();
+          linked.dispose();
+        }
       },
     });
   } finally {
@@ -105,10 +126,9 @@ export async function selectCurrentDailyReportFacts<
     links?.close();
     native?.retire();
   }
-  if (committed)
-    return committed.status === 'completed' && result?.status !== 'result'
-      ? fail(dailyGraphFailure(result))
-      : committed;
+  if (committed?.status === 'completed') return committed;
+  if (result?.status === 'consent_required') return fail('consent_required');
+  if (committed) return committed;
   if (!owns()) return fail('cancelled');
   if (documents?.exhaustedWithoutEvidence()) return fail('source_unavailable');
   return fail(dailyGraphFailure(result));

@@ -74,11 +74,7 @@ export function selectedHealthPatternTurn(input: Input): ConversationSender {
             onRetentionCandidate,
           });
           if (saved !== 'saved')
-            return !live()
-              ? 'consent_required'
-              : saved === 'changed'
-                ? 'stale_evidence'
-                : 'unavailable';
+            return !live() ? 'consent_required' : 'unavailable';
           savedAnswer = answer;
           return 'published';
         } finally {

@@ -107,8 +107,9 @@ export async function generateDailyReportWithCalendar(
   const publish = async (
     { runId, original: context }: Prepared,
     selection: DailyReportSelectedFacts,
+    publishSignal: AbortSignal,
   ) => {
-    if (request.signal.aborted) return fail('cancelled');
+    if (publishSignal.aborted) return fail('cancelled');
     const report = dailyReportResult(
       selection,
       context,
@@ -130,7 +131,7 @@ export async function generateDailyReportWithCalendar(
       return fail('malformed_output');
     }
     reportDailyModelDiagnostic('validation', 'completed');
-    if (request.signal.aborted) return fail('cancelled');
+    if (publishSignal.aborted) return fail('cancelled');
     input.deadlineContext.stage = 'save';
     reportDailyModelDiagnostic('persistence', 'started');
     const { mode } = request;
@@ -145,11 +146,10 @@ export async function generateDailyReportWithCalendar(
       input,
       candidate,
       calendar.context,
-      request.signal,
+      publishSignal,
     );
     if (saved.status === 'failed') return fail(saved.code);
     if (saved.status === 'saved') await input.onReportSaved?.(runId);
-    if (request.signal.aborted) return fail('cancelled');
     reportDailyModelDiagnostic('persistence', 'completed');
     reportDailyModelDiagnostic('workflow', 'result');
     return dailyReportLiveCommit(candidate.result, runId, {
@@ -189,7 +189,7 @@ export async function generateDailyReportWithCalendar(
         prepared,
         external,
         awaitOpening,
-        selection => publish(ready, selection),
+        (selection, publishSignal) => publish(ready, selection, publishSignal),
         extendedReadConsent,
       ),
     extendedReadConsent,

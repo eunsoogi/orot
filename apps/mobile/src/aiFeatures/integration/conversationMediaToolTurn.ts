@@ -40,6 +40,7 @@ export type ConversationMediaToolOutcome =
   | {
       readonly status: 'answer';
       readonly mediaSources?: import('./conversationMediaToolSource').MediaSources;
+      readonly mediaConsentCurrent?: () => boolean;
       readonly text: string;
       readonly citations: readonly EvidenceReference[];
     }
@@ -211,6 +212,7 @@ export async function runConversationMediaToolTurn(input: {
           status: 'answer',
           text,
           citations,
+          ...(witnesses.length && { mediaConsentCurrent }),
         };
       }
       if (!current()) return { status: 'cancelled' };

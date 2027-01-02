@@ -1,3 +1,4 @@
+import { bindResultPublication } from './workflowResultPublication';
 import { stagedResponderDecoderArgs } from './stagedResponderDecoder';
 import { attachStagedConsultedSources } from './stagedConsultedFinal';
 import {
@@ -222,6 +223,7 @@ export async function consumeResponderResponse<TResult>(
     }
   }
   if (!partial) attachStagedConsultedSources(input, validation.value, citations);
+  bindResultPublication(context, response);
   context.outcome = {
     status: 'result',
     value: validation.value,

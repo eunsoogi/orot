@@ -49,7 +49,6 @@ test.each([
   own('required_evidence_tool_missing'),
   own('consent_required'),
   own('overseas_transfer_unselected'),
-  own('stale_evidence'),
   own('visit_no_appointment'),
   own('visit_saved_unavailable'),
   own('budget_exceeded'),

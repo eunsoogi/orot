@@ -15,7 +15,7 @@ export type { SelectedHealthPatternOutcome } from './selectedHealthPatternTypes'
 import {
   selectionIdentity,
   type PatternAiSelector,
-  type Selection,
+  type PatternLaunchInput,
   type Question,
   type PatternResult,
   type HealthPatternQuestionOwner,
@@ -73,12 +73,7 @@ export function createSelectedHealthPatternService({
     },
     async launch(
       question: Question,
-      input: Selection & {
-        publish?(
-          result: PatternResult,
-          signal: AbortSignal,
-        ): Promise<'published' | 'consent_required' | 'unavailable'>;
-      },
+      input: PatternLaunchInput,
     ): Promise<SelectedHealthPatternOutcome> {
       const owner = prepared.get(question);
       const current = () =>
@@ -200,10 +195,10 @@ export function createSelectedHealthPatternService({
           actionCurrent,
           selectedCurrent,
           publish: publish
-            ? async ({ value }, signal) => {
+            ? async ({ value }, authority) => {
                 if (!actionCurrent()) return 'unavailable';
                 const ready = makeResult(value);
-                const publication = await publish(ready, signal);
+                const publication = await publish(ready, authority);
                 if (publication === 'published') published = ready;
                 return publication;
               }

@@ -127,8 +127,6 @@ async function isBack(sent: number, reason = sent ? interrupted : notSent) {
   expect(f.draftsElsewhere()).toEqual([]);
 }
 
-const received = (moment: Moment) => moment === 'answer before it is saved';
-
 const orders = ['the Send', 'the screen'] as const;
 
 describe.each(moments)('a model is saved during: %s', moment => {
@@ -156,9 +154,7 @@ describe.each(moments)('a model is saved during: %s', moment => {
     await f.synchronize();
     if (first === 'the screen') await save();
     await release();
-    // Another model opens another conversation; the same one keeps this answer.
-    if (received(moment) && choice === 'same') await isAnswered();
-    else await isBack(sent);
+    await isBack(sent);
     expect(start).toHaveBeenCalledTimes(sent);
   });
 });
@@ -185,9 +181,7 @@ test.each(
     how === 'consent withdrawn' && moment === 'consent check'
       ? t('ragConversation.photo.imageSettingsRequired')
       : undefined;
-  // What was sent while it was allowed is answered; nothing more is sent.
-  if (received(moment)) await isAnswered();
-  else await isBack(sent, reason);
+  await isBack(sent, reason);
   expect(start).toHaveBeenCalledTimes(sent);
 });
 

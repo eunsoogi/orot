@@ -231,7 +231,10 @@ export { prepareConversationContext } from './conversationContext/contextWorkflo
 export { readStagedConsultedSources } from './multiAgent/stagedConsultedFinal';
 export { utf8ByteLength } from './multiAgent/protocol';
 
-export type { WorkflowResultPublication } from './multiAgent/workflowResultPublication';
+export type {
+  LiveResultAuthority,
+  WorkflowResultPublication,
+} from './multiAgent/workflowResultPublication';
 
 export type {
   OwnedNativeReadContinuation,
