@@ -55,7 +55,7 @@ export function DietHomeRoute({
   const visitCurrent = retained
     ? () => admission.current && ownsVisit()
     : undefined;
-  const { busy, startAdd } = useDietHomeAdd({
+  const { busy, startAdd, operationId, cancel } = useDietHomeAdd({
     repository,
     session,
     actions,
@@ -109,7 +109,9 @@ export function DietHomeRoute({
     if (recoverySettled && admission.current && dayCurrent())
       openMealDetail(session, name => actions.push(name), mealId, meals.length);
   });
-  const onAdd = guard(() => startAdd().catch(() => undefined));
+  const onAdd = guard((origin?: string) =>
+    startAdd(origin).catch(() => undefined),
+  );
   useDietOverviewAddEffect(session, active, canAct, leaving, onAdd);
   const { titleFocusKey, announce } = useDietDeletionNotice(
     session,
@@ -118,7 +120,7 @@ export function DietHomeRoute({
   );
   useDietHomeSidebar({
     addBusy: busy,
-    onAdd,
+    onAdd: () => onAdd('diet-add'),
     exportRail: {
       ...exporting.rail,
       onSelect: guard(exporting.rail.onSelect),
@@ -151,7 +153,12 @@ export function DietHomeRoute({
           measureCurrent={canAct}
         />
       ) : null}
-      <DietProgress adding={busy} exporting={exporting.preparing} />
+      <DietProgress
+        adding={busy}
+        operationId={operationId}
+        cancel={cancel}
+        exporting={exporting.preparing}
+      />
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {day.status !== 'ready' || meals.length === 0 ? (
         <DietHomeDayFallback
@@ -159,7 +166,7 @@ export function DietHomeRoute({
           hasAnyMeal={day.status === 'ready' && day.day.hasAnyMeal}
           busy={busy}
           onRetry={guard(retry)}
-          onAdd={onAdd}
+          onAdd={() => onAdd('diet-empty-add')}
         />
       ) : (
         <>

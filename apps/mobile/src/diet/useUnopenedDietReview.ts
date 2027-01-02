@@ -3,10 +3,11 @@ import type { AlbumRetrySelection } from './albumRetrySelection';
 import type { DietNoticeContent } from './DietNotice';
 import { openDietReview, reviewNotOpenedNotice } from './dietReviewOpening';
 import type { DietReview, DietSession } from './dietSession';
+import type { DietRepository } from './dietRepository';
 import type { useDietAddLock } from './useDietAddLock';
 import type { DietJobAccess } from './useDietJobAccess';
 
-type Unopened = {
+export type UnopenedDietReview = {
   readonly review: DietReview;
   readonly notice: DietNoticeContent;
   readonly held: AbortController;
@@ -21,20 +22,31 @@ export function useUnopenedDietReview({
   transfer,
   onRetry,
   tellIfUnusable,
-  discardReview,
+  repository,
 }: {
   session: DietSession;
   access: DietJobAccess;
   lock: ReturnType<typeof useDietAddLock>;
   setNotice: Dispatch<SetStateAction<DietNoticeContent | null>>;
   transfer: (selection: AlbumRetrySelection | undefined) => void;
-  onRetry: (selection: AlbumRetrySelection, ids: readonly string[]) => void;
+  onRetry: (
+    selection: AlbumRetrySelection,
+    ids: readonly string[],
+    origin: string,
+  ) => void;
   tellIfUnusable: () => void;
-  discardReview: (review: DietReview) => Promise<unknown>;
+  repository: DietRepository;
 }) {
-  const unopened = useRef<Unopened | null>(null);
+  const unopened = useRef<UnopenedDietReview | null>(null);
+  const discardReview = (review: DietReview, deferred?: boolean) =>
+    repository
+      .discardPhotos(
+        review.drafts.flatMap(draft => draft.photos.map(photo => photo.id)),
+        deferred,
+      )
+      .catch(() => undefined);
 
-  function release(entry: Unopened) {
+  function release(entry: UnopenedDietReview) {
     unopened.current = null;
     entry.held.abort();
     setNotice(shown => (shown === entry.notice ? null : shown));
@@ -60,7 +72,7 @@ export function useUnopenedDietReview({
         );
       });
     const selection = review.albumRetry;
-    const entry: Unopened = {
+    const entry: UnopenedDietReview = {
       review,
       held,
       notice: reviewNotOpenedNotice(
@@ -69,8 +81,8 @@ export function useUnopenedDietReview({
           reopen().catch(() => undefined);
         },
         selection
-          ? ids => {
-              onRetry(selection, ids);
+          ? (ids, origin) => {
+              onRetry(selection, ids, origin);
             }
           : undefined,
       ),
@@ -88,5 +100,5 @@ export function useUnopenedDietReview({
       .catch(() => undefined);
   }
 
-  return { unopened, hold, release };
+  return { unopened, hold, release, discardReview };
 }

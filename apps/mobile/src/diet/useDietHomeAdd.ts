@@ -1,8 +1,11 @@
+import { discardCancelledOutcome } from './mealPhotoPreparation';
 import { useRef, type Dispatch, type SetStateAction } from 'react';
 import { t } from '../i18n';
 import type { AlbumRetrySelection } from './albumRetrySelection';
-import { retryHeldAlbumReview, retrySavedAlbumMeal } from './albumRetryHome';
-import { dietErrorMessage } from './mealPhotoErrors';
+import {
+  continueHomeAlbumRetry,
+  settleCancelledHomeRetry,
+} from './albumRetryHome';
 import { albumFailureNotice, albumRetryActions } from './albumRetryNotice';
 import { useAlbumRetryOwnership } from './useAlbumRetryOwnership';
 import type { DietNoticeContent } from './DietNotice';
@@ -41,10 +44,7 @@ export function useDietHomeAdd({
 }) {
   const add = useDietPhotoAdd(repository);
   const ports = useDietMenuAnalysis();
-  // Saving, with its retry question, outlasts `add.busy`; adding and leaving wait for it.
   const lock = useDietAddLock();
-  // A prompt, an app switch or a lock retires the push of the pressed render.
-  // The add waits for them to end and then uses the current render's push.
   const access = useDietJobAccess(actions);
   const album = useAlbumRetryOwnership(access);
   const latestActions = useRef(actions);
@@ -57,107 +57,133 @@ export function useDietHomeAdd({
   const currentRepository = useRef(repository);
   currentRepository.current = repository;
 
-  const discardReview = (review: DietReview) =>
-    repository
-      .discardPhotos(
-        review.drafts.flatMap(draft => draft.photos.map(photo => photo.id)),
-      )
-      .catch(() => undefined);
-
   /** Only lost data needs a word; leaving the screen is the person's own choice. */
-  function tellIfUnusable() {
-    if (access.dataRevoked())
+  function tellIfUnusable(userCancelled = false) {
+    if (!userCancelled && access.dataRevoked())
       session.update({ homeNotice: t('diet.day.photosUnusable') });
   }
 
-  const { unopened, hold, release } = useUnopenedDietReview({
+  const { unopened, hold, release, discardReview } = useUnopenedDietReview({
     session,
     access,
     lock,
     setNotice,
     transfer: selection => album.transfer(selection),
-    onRetry: (selection, ids) => {
-      startAdd({ selection, ids }).catch(() => undefined);
+    onRetry: (selection, ids, origin) => {
+      startAdd({ selection, ids }, origin).catch(() => undefined);
     },
     tellIfUnusable,
-    discardReview,
+    repository,
   });
 
-  const startAdd = (retry?: {
-    selection: AlbumRetrySelection;
-    ids: readonly string[];
-  }): Promise<void> =>
-    lock.run(async isMounted => {
-      const { signal } = new AbortController();
+  const startAdd = (
+    retry?: {
+      selection: AlbumRetrySelection;
+      ids: readonly string[];
+    },
+    origin?: string,
+  ): Promise<void> =>
+    lock.run(async (isMounted, operation) => {
+      const { signal } = operation;
+      operation.show(true);
       const date = session.getState().date;
       const owned = () =>
         isMounted() &&
         session.getState().date === date &&
         currentRepository.current === repository &&
         (visitCurrent?.() ?? true);
+      operation.focusOrigin(origin, () => access.isOwned(owned));
       const ready = () => access.ready(signal, owned);
-      if (!retry) {
-        album.clear();
-        savedTarget.current = null;
-      }
       const previous = unopened.current;
       const retryHeld =
         retry && previous?.review.albumRetry === retry.selection
           ? previous
           : null;
-      if (previous && !retryHeld) {
-        release(previous);
-        await discardReview(previous.review);
-      }
-      setNotice(null);
+      const beforeRetry = albumFailureNotice(retry?.selection);
       const outcome = await add.run(
+        operation,
         ready,
         (task, settled) => access.run(signal, task, settled),
         retry,
       );
-      const selection =
-        outcome.kind === 'prepared' || outcome.kind === 'error'
-          ? (outcome.albumRetry ?? retry?.selection)
-          : retry?.selection;
-      album.adopt(selection, owned, () => {
-        setNotice(shown => (shown === albumNotice.current ? null : shown));
-      });
-      const retryActions = albumRetryActions(selection, ids => {
-        if (selection) startAdd({ selection, ids }).catch(() => undefined);
+      const updateHeld = (updated: DietReview) => {
+        if (!retryHeld || unopened.current !== retryHeld) return false;
+        release(retryHeld);
+        hold(updated, owned);
+        return true;
+      };
+      if (retry)
+        settleCancelledHomeRetry({
+          operation,
+          selection: retry.selection,
+          before: beforeRetry,
+          current: () => access.isOwned(owned),
+          held: retryHeld,
+          updateHeld,
+          notice: albumNotice,
+          report: setNotice,
+          retry: (ids, retryOrigin) =>
+            startAdd({ selection: retry.selection, ids }, retryOrigin).catch(
+              () => undefined,
+            ),
+        });
+      if (signal.aborted) {
+        tellIfUnusable(operation.cancelledByUser);
+        return discardCancelledOutcome(repository, outcome, !retry);
+      }
+      if (outcome.kind === 'cancelled' || outcome.kind === 'camera_denied')
+        return tellIfUnusable();
+      const selection = outcome.albumRetry ?? retry?.selection;
+      const accept = async () => {
+        if (signal.aborted) return false;
+        // Only the completed next add replaces the old stage. Explicit cancellation
+        // never releases another operation's review or retained picker controls.
+        operation.show(false);
+        if (!retry) {
+          album.clear();
+          savedTarget.current = null;
+        }
+        if (previous && !retryHeld) {
+          release(previous);
+          await discardReview(previous.review);
+        }
+        setNotice(null);
+        album.adopt(selection, owned, () => {
+          setNotice(shown => (shown === albumNotice.current ? null : shown));
+        });
+        return true;
+      };
+      const retryActions = albumRetryActions(selection, (ids, retryOrigin) => {
+        if (selection)
+          startAdd({ selection, ids }, retryOrigin).catch(() => undefined);
       });
       const showRetryNotice = (message: string) => {
         albumNotice.current = { message, retryActions };
         setNotice(albumNotice.current);
       };
-      if (retryHeld) {
-        try {
-          const updated = await retryHeldAlbumReview(
-            retryHeld.review,
-            outcome,
-            repository,
-            ready,
-          );
-          if (updated && unopened.current === retryHeld) {
-            release(retryHeld);
-            hold(updated, owned);
-          }
-        } catch (error) {
-          setNotice({ ...retryHeld.notice, message: dietErrorMessage(error) });
-        }
+      if (
+        await continueHomeAlbumRetry({
+          held: retryHeld,
+          saved:
+            retry && savedTarget.current?.selection === retry.selection
+              ? savedTarget.current
+              : null,
+          outcome,
+          repository,
+          ready,
+          operation,
+          selection,
+          updateHeld,
+          reportHeld: message =>
+            retryHeld && setNotice({ ...retryHeld.notice, message }),
+          changed: () => session.changed(),
+          showRetryNotice,
+          clearNotice: () => setNotice(null),
+        })
+      )
         return;
-      }
-      const saved = savedTarget.current;
-      if (retry && saved?.selection === retry.selection) {
-        try {
-          if (
-            await retrySavedAlbumMeal(saved.mealId, outcome, repository, ready)
-          )
-            session.changed();
-          const failed = albumFailureNotice(selection);
-          if (failed) showRetryNotice(failed);
-        } catch (error) {
-          showRetryNotice(dietErrorMessage(error));
-        }
+      if (previous && (outcome.kind !== 'prepared' || !outcome.photos.length)) {
+        if (!retry) selection?.release();
         return;
       }
       const step = await registerAddedPhotos(
@@ -166,26 +192,22 @@ export function useDietHomeAdd({
         new Date().toISOString(),
         askToRetrySave,
         ready,
+        operation,
       );
+      if (!(await ready())) {
+        if (!retry) selection?.release();
+        if (step.kind === 'saved' && repositoryCurrent?.() === true)
+          session.changed();
+        if (step.kind === 'review')
+          await discardReview(step.review, signal.aborted);
+        tellIfUnusable(operation.cancelledByUser);
+        return;
+      }
+      if (!(await accept())) return tellIfUnusable(operation.cancelledByUser);
       if (step.kind === 'none') {
         const failed = albumFailureNotice(selection);
         if (failed && owned()) showRetryNotice(failed);
         return tellIfUnusable();
-      }
-      if (ready && !(await ready())) {
-        if (step.kind === 'saved' && repositoryCurrent?.() === true)
-          session.changed();
-        // A late reviewer owns only these newly prepared candidates, never
-        // the files of an already saved (or restorable) meal.
-        if (step.kind === 'review') {
-          await discardReview(step.review);
-          tellIfUnusable();
-        }
-        return;
-      }
-      if (!isMounted()) {
-        if (step.kind === 'saved') session.changed();
-        return;
       }
       switch (step.kind) {
         case 'notice':
@@ -205,7 +227,7 @@ export function useDietHomeAdd({
               ...actions,
               push: name => latestActions.current.push(name),
             },
-            isMounted: ready ?? isMounted,
+            isMounted: ready,
             mealId: step.mealId,
             notice: step.notice ?? null,
             albumRetry: selection,
@@ -219,5 +241,10 @@ export function useDietHomeAdd({
           return;
       }
     });
-  return { busy: add.busy || lock.saving, startAdd: () => startAdd() };
+  return {
+    busy: add.busy || lock.saving,
+    startAdd: (origin?: string) => startAdd(undefined, origin),
+    operationId: lock.operationId,
+    cancel: lock.cancel,
+  };
 }

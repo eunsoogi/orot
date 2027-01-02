@@ -201,6 +201,7 @@ final class MealPhotoLockWaitTests: XCTestCase {
                 } else {
                     loaded(index == unreadable ? nil : photos[index])
                 }
+                return nil
             }
         }
         let done = expectation(description: "import")

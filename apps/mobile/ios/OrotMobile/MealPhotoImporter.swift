@@ -1,7 +1,7 @@
 import Foundation
 
 /// Loads one picked original when asked; nil when its bytes cannot be read.
-typealias MealPhotoOriginalLoader = (_ loaded: @escaping (Data?) -> Void) -> Void
+typealias MealPhotoOriginalLoader = (_ loaded: @escaping (Data?) -> Void) -> Progress?
 
 /// Turns one picked or captured original into stored meal photo files and a bridge value.
 ///
@@ -26,9 +26,13 @@ struct MealPhotoImporter {
 
     /// A device lock never leaves a photo out: a store that it broke is repeated after the unlock.
     func importOriginal(_ original: Data) -> [String: Any] {
+        importOriginal(original, cancelled: { false })
+    }
+
+    private func importOriginal(_ original: Data, cancelled: () -> Bool) -> [String: Any] {
         lockWait.run {
             importOnce(original)
-        } isBroken: { result in
+        } cancelled: { cancelled() } isBroken: { result in
             let reason = (result["reason"] as? String).flatMap(Reason.init(rawValue:))
             return reason == .protectionUnavailable || reason == .failed
         }
@@ -64,45 +68,87 @@ struct MealPhotoImporter {
         _ originals: [MealPhotoOriginalLoader],
         on queue: DispatchQueue,
         isCurrent: @escaping () -> Bool,
+        operation: MealPhotoImportRun = MealPhotoImportRun(),
         onProgress: @escaping (Int) -> Void = { _ in },
         completion: @escaping ([[String: Any]]) -> Void,
     ) {
         var results: [[String: Any]] = []
+        var loaders = originals
+        var complete: (([[String: Any]]) -> Void)? = completion
+        var ownerCheck: (() -> Bool)? = isCurrent
+        var reportProgress: ((Int) -> Void)? = onProgress
+        var finished = false
+        var attempt = 0
+        let current = { ownerCheck?() == true && !operation.isCancelled }
+        func finish() {
+            guard !finished else { return }
+            finished = true
+            let wasCurrent = current()
+            let accepted = operation.finish()
+            ownerCheck = nil
+            reportProgress = nil
+            let callback = complete
+            complete = nil
+            loaders.removeAll()
+            let output = results
+            results.removeAll()
+            if !wasCurrent || !accepted {
+                discard(output, on: queue)
+                callback?([])
+            } else {
+                callback?(output)
+            }
+        }
         func next(isRepeat: Bool = false) {
-            guard isCurrent() else {
-                discard(results)
-                completion([])
-                return
-            }
+            guard !finished else { return }
+            guard current() else { finish(); return }
             if !isRepeat {
-                onProgress(results.count)
+                reportProgress?(results.count)
             }
-            guard results.count < originals.count else {
-                completion(results)
-                return
-            }
-            let load = originals[results.count]
+            guard results.count < loaders.count else { finish(); return }
+            attempt += 1
+            let loading = attempt
+            let load = loaders[results.count]
             let locksBefore = lockWait.lockCount
-            load { data in
+            operation.track(load { data in
                 queue.async {
-                    guard isCurrent() else { next(); return }
-                    if data == nil, lockWait.waitOut(since: locksBefore) {
+                    guard !finished, loading == attempt else { return }
+                    // Consume this callback once, even when the provider sends it twice.
+                    attempt += 1
+                    operation.track(nil)
+                    guard current() else { finish(); return }
+                    if data == nil, lockWait.waitOut(since: locksBefore, cancelled: { operation.isCancelled }) {
                         return queue.async { next(isRepeat: true) }
                     }
-                    // No bytes from an advertised provider is not an unsupported format.
+                    guard current() else { finish(); return }
                     autoreleasepool {
-                        results.append(data.map(importOriginal) ?? ["status": "failed", "reason": Reason.readFailed.rawValue])
+                        results.append(data.map { importOriginal($0, cancelled: { operation.isCancelled }) }
+                            ?? ["status": "failed", "reason": Reason.readFailed.rawValue])
                     }
-                    // A new turn lets this block release its original before the next one loads.
                     queue.async { next() }
                 }
-            }
+            })
+        }
+        operation.onCancel {
+            lockWait.wake()
+            queue.async { finish() }
         }
         queue.async { next() }
     }
 
-    func discard(_ results: [[String: Any]]) {
-        results.compactMap { $0["id"] as? String }.forEach { try? store.discard($0) }
+    func discard(_ results: [[String: Any]], on queue: DispatchQueue = .global(qos: .utility)) {
+        results.compactMap { $0["id"] as? String }.forEach { discardUnowned($0, on: queue) }
+    }
+
+    private func discardUnowned(_ id: String, on queue: DispatchQueue) {
+        let before = lockWait.unlockCount
+        do {
+            try store.discard(id)
+        } catch {
+            lockWait.afterUnlock(since: before) {
+                queue.async { discardUnowned(id, on: queue) }
+            }
+        }
     }
 
     static func reason(for error: Error) -> Reason {
@@ -181,12 +227,9 @@ final class MealAlbumRetrySelection {
     func finish(_ batch: [Entry], results: [[String: Any]]) -> [[String: Any]] {
         defer { reading.subtract(batch.map(\.id)) }
         guard results.count == batch.count, current(batch) else { return [] }
-        return zip(batch, results).map { entry, result in
-            if result["status"] as? String == "stored" {
-                entries.removeValue(forKey: entry.id)
-            }
-            return entry.result(result)
-        }
+        // The bridge may return after JavaScript has retired this operation.
+        // Successful providers remain until the existing release acknowledgement.
+        return zip(batch, results).map { entry, result in entry.result(result) }
     }
 
     func release(_ ids: [String]) {

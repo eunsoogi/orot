@@ -1,3 +1,4 @@
+import { discardCancelledOutcome } from './mealPhotoPreparation';
 import {
   useCallback,
   useEffect,
@@ -49,19 +50,24 @@ export function useMealReviewAlbumRetry(
     }
   }, [album, selection, owned, update]);
 
-  const retry = (ids: readonly string[]) =>
-    lock.run(async () => {
+  const retry = (ids: readonly string[], origin: string) =>
+    lock.run(async (_, operation) => {
       if (!selection || !canEdit()) return;
       retrying.current = true;
       try {
-        const { signal } = new AbortController();
+        const { signal } = operation;
+        operation.focusOrigin(origin, () => access.isOwned(owned));
+        operation.show(true);
         const ready = () => access.ready(signal, owned);
         const result = await add.run(
+          operation,
           ready,
           (task, settled) => access.run(signal, task, settled),
           { selection, ids },
         );
         update();
+        if (signal.aborted)
+          return discardCancelledOutcome(repository, result, false);
         if (result.kind === 'error')
           report({ message: result.message, tone: 'danger' });
         if (result.kind !== 'prepared' || !result.photos.length) return;
@@ -72,16 +78,27 @@ export function useMealReviewAlbumRetry(
             current: () => drafts.current.current,
             manuallyEdited: () => drafts.manuallyEdited.current,
             ready,
+            operation,
           });
           if (!appended) return;
+          if (signal.aborted) {
+            await repository.discardPhotos(
+              result.photos.map(photo => photo.id),
+              true,
+            );
+            return;
+          }
+          operation.show(false);
           const registered = appended.registered + result.registered;
           if (registered)
             report({
               message: t('diet.review.registered', { count: registered }),
             });
           drafts.replace(appended.drafts);
+          operation.acceptPhotos(result.photos.map(photo => photo.id));
         } catch (error) {
-          report({ message: dietErrorMessage(error), tone: 'danger' });
+          if (!signal.aborted)
+            report({ message: dietErrorMessage(error), tone: 'danger' });
         }
       } finally {
         retrying.current = false;
@@ -90,12 +107,14 @@ export function useMealReviewAlbumRetry(
 
   return {
     busy: add.busy || lock.saving,
+    operationId: lock.operationId,
+    cancel: lock.cancel,
     release: () => album.clear(selection),
     notice: albumFailureNotice(selection),
     actions: albumRetryActions(
       selection,
-      ids => {
-        retry(ids).catch(() => undefined);
+      (ids, origin) => {
+        retry(ids, origin).catch(() => undefined);
       },
       add.busy || lock.saving,
     ),
