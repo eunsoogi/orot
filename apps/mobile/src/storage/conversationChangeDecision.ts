@@ -8,6 +8,7 @@ import { namesSomething } from '../memory/statementNames';
 import { pointingStatement } from '../memory/statementReference';
 import { admitConversationChange } from './conversationChangeAdmission';
 import { admitClarifiedStatement } from './conversationChangeClarification';
+import type { ConversationChangeBatch } from './conversationChangeBatch';
 import type { ConversationChangeSource } from './conversationChangeSources';
 
 /** An unresolved change request stays a refusal. An unresolved statement can
@@ -18,6 +19,7 @@ export async function decideConversationChange(
   change: ProposedConversationChange,
   automaticAllowed: boolean,
   verifiedFact?: string,
+  batch?: ConversationChangeBatch,
 ): ReturnType<typeof admitConversationChange> {
   const clarified = await admitClarifiedStatement(tx, source, automaticAllowed);
   if (clarified) return clarified;
@@ -27,6 +29,7 @@ export async function decideConversationChange(
     change,
     automaticAllowed,
     verifiedFact,
+    batch,
   );
   const { question } = source;
   if (

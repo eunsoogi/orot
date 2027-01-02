@@ -1,4 +1,7 @@
-import { correctionReference } from '../memory/conversationChangeRequest';
+import {
+  correctionReference,
+  removalReference,
+} from '../memory/conversationChangeRequest';
 import { namedBy } from '../memory/statementNames';
 import { mayBundleFacts, statementFacts } from '../memory/statementFacts';
 import type { ConversationChangeItem } from './conversationChangeItems';
@@ -8,6 +11,7 @@ import type { ConversationChangeItem } from './conversationChangeItems';
 export function narrowStoredFact(
   item: ConversationChangeItem | undefined,
   asked: string,
+  removing: boolean,
 ): ConversationChangeItem | 'ambiguous' | undefined {
   if (
     !item ||
@@ -17,7 +21,9 @@ export function narrowStoredFact(
     return item;
   if (item.kind === 'statement') return 'ambiguous';
   const parts = statementFacts(item.text);
-  const reference = correctionReference(asked);
+  const reference = removing
+    ? removalReference(asked).wanted
+    : correctionReference(asked);
   const matching = parts.filter(
     part => namedBy(reference, { text: part.text }, true) instanceof Set,
   );

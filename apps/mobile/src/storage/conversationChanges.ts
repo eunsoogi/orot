@@ -12,6 +12,10 @@ import {
 import { fixedItem } from './conversationChangeFixed';
 import type { ConversationChangeItem } from './conversationChangeItems';
 import { cleanUpConversationMealPhotos } from './conversationMealPhotoCleanup';
+import {
+  conversationChangeBatch,
+  type ConversationChangeBatch,
+} from './conversationChangeBatch';
 import { publishConversationChanges } from './conversationChangeEvents';
 import {
   announceConversationChange,
@@ -61,16 +65,8 @@ export async function applyConversationChanges(
   const removed: string[] = [];
   const kinds = new Set<string>();
   let pointed = false;
-  const completedRemovals = new Set<string>();
+  const batch = conversationChangeBatch(source.question, changes);
   for (const [index, change] of changes.entries()) {
-    const target = change.action === 'forget' && change.target;
-    const key =
-      target &&
-      JSON.stringify([change.item, target.evidence?.ids ?? target.words]);
-    if (key && completedRemovals.has(key)) {
-      results.push('nothing');
-      continue;
-    }
     const line = {
       source,
       position: first + index,
@@ -78,6 +74,7 @@ export async function applyConversationChanges(
       asked,
       pointed,
       fact: verified.get(change),
+      batch,
     };
     try {
       let done: Awaited<ReturnType<typeof carryOut>> | undefined;
@@ -91,7 +88,7 @@ export async function applyConversationChanges(
           await writeChangeLimitLine(tx, source, line.position + 1);
       });
       results.push(done!.result);
-      if (key && done!.removed) completedRemovals.add(key);
+      if (done!.removed) batch.committed(done!.removed);
       if (done!.removed) removed.push(done!.removed.id);
       if (done!.removed) kinds.add(done!.removed.kind);
       pointed ||= done!.pointed === true;
@@ -126,6 +123,7 @@ async function carryOut(
     asked,
     pointed,
     fact,
+    batch,
   }: {
     readonly source: ConversationChangeSource;
     readonly position: number;
@@ -133,6 +131,7 @@ async function carryOut(
     readonly asked: boolean;
     readonly pointed: boolean;
     readonly fact?: string;
+    readonly batch: ConversationChangeBatch;
   },
 ): Promise<{
   result: ConversationChangeResult;
@@ -140,13 +139,13 @@ async function carryOut(
   pointed?: boolean;
 }> {
   await requireStoredSource(tx, source);
+  if (batch.repeated(change)) return { result: 'nothing' };
   const fixed =
     change.action === 'save' ? undefined : await fixedItem(tx, source, change);
   if (fixed) {
     await writeChangeLine(tx, source, position, change, fixed);
     return { result: 'failed' };
   }
-  // The person did not ask for it.
   if (change.fixed) return { result: 'nothing' };
   const automaticAllowed =
     asked || (await readsConversationMemorySwitch(tx)) === 'on';
@@ -156,6 +155,7 @@ async function carryOut(
     change,
     automaticAllowed,
     fact,
+    batch,
   );
   if (admitted.status === 'nothing') return { result: 'nothing' };
   if (admitted.status === 'refused' || (admitted.pointed && pointed)) {

@@ -58,6 +58,11 @@ export function rememberingModel(input: {
   readonly settingsConsent?: true;
   /** The model writes its answer in parts and stops here after the first one. */
   readonly onStreaming?: () => Promise<void>;
+  /** Route the synthetic reply through a provider's real response adapter. */
+  readonly receiveResponse?: (
+    sent: LanguageModelRequest,
+    text: string,
+  ) => ReturnType<NonNullable<typeof apple.provider.generate>>;
   readonly storage: ReturnType<typeof createConversationArtifactStorage>;
 }) {
   const { providerId, storage, calls = [], reply = modelReply } = input;
@@ -83,16 +88,20 @@ export function rememberingModel(input: {
     }
     const changes =
       typeof input.changes === 'function' ? input.changes(sent) : input.changes;
+    const response = JSON.stringify({
+      type: 'result',
+      value: {
+        answerKind: 'conversation',
+        answer: typeof reply === 'function' ? reply(sent) : reply,
+        ...(input.receiveResponse && { a2uiFrames: [] }),
+        ...(proposes && changes?.length && { changes }),
+      },
+      citations: [],
+    });
+    if (proposes && input.receiveResponse)
+      return input.receiveResponse(sent, response);
     return providerSuccess({
-      text: JSON.stringify({
-        type: 'result',
-        value: {
-          answerKind: 'conversation',
-          answer: typeof reply === 'function' ? reply(sent) : reply,
-          ...(proposes && changes?.length && { changes }),
-        },
-        citations: [],
-      }),
+      text: response,
       finishReason: 'complete' as const,
       toolCalls: [],
     });

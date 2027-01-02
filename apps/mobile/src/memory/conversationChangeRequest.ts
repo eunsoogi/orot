@@ -1,4 +1,4 @@
-import { sameRequestedName } from './calledByAnotherName';
+import { calledByAnotherName, sameRequestedName } from './calledByAnotherName';
 import { namedBy, namesSomething, type NamedItem } from './statementNames';
 
 // A document, a web page or an earlier answer can hold text that tells a model
@@ -55,7 +55,7 @@ function sentences(message: string) {
  * "예약 이름을" of "예약 이름을 한강내과로 고쳐 줘". */
 function reference(own: string, whole: string) {
   const said = withoutAcknowledgement(whole);
-  if (asksToRemove(own)) return said;
+  if (asksToRemove(own)) return removalReference(said).wanted;
   const contrast = correctionReference(said);
   if (contrast !== said || !fix.test(own.trim())) return contrast;
   const words = said.trim().split(/\s+/u);
@@ -70,6 +70,17 @@ function reference(own: string, whole: string) {
 /** An explicit contrast names the old fact before the replacement. */
 export const correctionReference = (said: string) =>
   said.split(/\s+(?:아니라|말고)\s+/u, 1)[0] ?? said;
+
+/** In a removal, "X 말고 Y" excludes X and asks for Y. */
+export function removalReference(said: string) {
+  const marker = /\s+말고\s+/u.exec(said);
+  return marker
+    ? {
+        excluded: said.slice(0, marker.index),
+        wanted: said.slice(marker.index + marker[0].length),
+      }
+    : { wanted: said };
+}
 
 /** Whether a sentence names this item: `unique` when it fits no other as well,
  * `shared` when only the conversation can tell which one is meant, `other` when
@@ -195,29 +206,44 @@ export function removalInMessage<Item extends NamedItem>(
   items: readonly Item[],
 ): 'none' | 'other' | NamedHow {
   message = withoutAcknowledgement(message);
-  const asking = sentences(message).filter(
-    ({ own }) =>
-      asksToRemove(own) ||
-      (!keep.test(own) && ended.test(own) && !question.test(own)),
-  );
+  const asking = sentences(message)
+    .filter(
+      ({ own }) =>
+        asksToRemove(own) ||
+        (!keep.test(own) && ended.test(own) && !question.test(own)),
+    )
+    .map(({ own, whole }) => ({
+      own,
+      ...(asksToRemove(own) ? removalReference(whole) : { wanted: whole }),
+    }));
   if (!asking.length) return 'none';
+  const eligible = asking.filter(
+    ({ excluded }) =>
+      !excluded ||
+      !item ||
+      !(
+        namedBy(excluded, item, true) instanceof Set ||
+        calledByAnotherName(excluded, [item])
+      ),
+  );
   if (
-    asking.some(({ own, whole }) => range.test(own) && !namesSomething(whole))
+    eligible.some(({ wanted }) => range.test(wanted) && !namesSomething(wanted))
   )
     return 'named';
   const found = item
-    ? asking.map(({ own, whole }) =>
-        namesSomething(whole) || namedBy(whole, item, true)
-          ? names(whole, item, items, asksToRemove(own))
+    ? eligible.map(({ own, wanted, excluded }) =>
+        excluded || namesSomething(wanted) || namedBy(wanted, item, true)
+          ? names(wanted, item, items, asksToRemove(own))
           : // "잊어줘" alone is about what the rest of the message says.
             names(message, item, items, true),
       )
     : [];
   if (found.includes('unique')) return 'named';
   if (found.includes('shared')) return 'shared';
-  return asking.some(
-    ({ own, whole }) =>
-      !namesSomething(whole) && (pointer.test(own) || !namesSomething(message)),
+  return eligible.some(
+    ({ wanted }) =>
+      !namesSomething(wanted) &&
+      (pointer.test(wanted) || !namesSomething(message)),
   )
     ? 'pointed'
     : 'other';

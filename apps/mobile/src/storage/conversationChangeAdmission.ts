@@ -15,6 +15,7 @@ import {
 } from '../memory/conversationChangeText';
 import { noteSubject } from '../memory/noteSubject';
 import { saysTheSame } from '../memory/statementMeaning';
+import type { ConversationChangeBatch } from './conversationChangeBatch';
 import {
   listConversationChangeItems,
   type ConversationChangeItem,
@@ -86,14 +87,17 @@ export async function admitConversationChange(
   change: ProposedConversationChange,
   automaticAllowed: boolean,
   verifiedFact?: string,
+  batch?: ConversationChangeBatch,
 ): Promise<Admitted> {
   if (change.action === 'forget' && (await removedHere(tx, source, change)))
     return { status: 'nothing' };
-  const items = await listConversationChangeItems(
+  const original = await batch?.read(tx, change);
+  const current = await listConversationChangeItems(
     tx,
     change.item,
     source.question,
   );
+  const items = change.action !== 'save' && original ? [...original] : current;
   // The app checks this for every model: a request that does not settle the
   // item itself means one that this conversation has shown or used. On a call
   // the app found the evidence in the lookups of that same call.
@@ -105,9 +109,16 @@ export async function admitConversationChange(
     change.action === 'save'
       ? { item: undefined, inItsWords: (text: string) => text }
       : await findChangeTarget(tx, source, change, items);
+  if (proposed && proposed !== 'several') {
+    if (batch?.applied(proposed)) return { status: 'nothing' };
+    if (original && !batch?.stillCurrent(proposed, current))
+      return { status: 'refused', unclear: true };
+  }
   const request = inItsWords(source.question);
   const narrowed =
-    proposed === 'several' ? 'ambiguous' : narrowStoredFact(proposed, request);
+    proposed === 'several'
+      ? 'ambiguous'
+      : narrowStoredFact(proposed, request, change.action === 'forget');
   const several = narrowed === 'ambiguous';
   let found = narrowed === 'ambiguous' ? undefined : narrowed;
   const originalIndex = found && items.findIndex(item => item.id === found?.id);
@@ -200,12 +211,14 @@ export async function admitConversationChange(
     if (target && saysTheSame(text, target.text)) return { status: 'nothing' };
     const others =
       change.item === 'memory'
-        ? [...items, ...(await listConversationChangeItems(tx, 'record'))]
-        : items;
-    // A fact that is stored already gives no second item and no status line.
+        ? [...current, ...(await listConversationChangeItems(tx, 'record'))]
+        : current;
     if (
       others.some(
-        item => item !== target && !item.closed && saysTheSame(item.text, text),
+        item =>
+          item.id !== target?.id &&
+          !item.closed &&
+          saysTheSame(item.text, text),
       )
     )
       return target
@@ -216,7 +229,7 @@ export async function admitConversationChange(
     const older =
       target ??
       (change.item === 'memory' && !subject.startsWith('sentence:')
-        ? items.find(
+        ? current.find(
             item =>
               hasOwnText(item) &&
               !item.closed &&
