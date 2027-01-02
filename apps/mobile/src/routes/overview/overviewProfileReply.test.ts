@@ -58,6 +58,40 @@ test('shows the existing error once rather than retaining the old opening', () =
       true,
     ),
   ).toBeUndefined();
+  expect(
+    overviewProfileReply(
+      { ...failed, errorSurface: 'acceptedPhotoFailure' },
+      true,
+    ),
+  ).toEqual({
+    type: 'error',
+    text: failed.error,
+  });
+});
+
+test('dismissing an accepted photo failure hides the bubble and keeps the composer error', () => {
+  let session = {
+    ...live,
+    busy: false,
+    pendingMessage: null,
+    error: 'Photo send failed',
+    errorSurface: 'acceptedPhotoFailure',
+  } as unknown as ConversationSession;
+  const { dismissError } = conversationLiveDisplayActions(
+    () => 1,
+    () => session,
+    (_id, change) => {
+      session = { ...session, ...change };
+    },
+  );
+  expect(overviewProfileReply(session, true)).toEqual({
+    type: 'error',
+    text: 'Photo send failed',
+  });
+  dismissError(1);
+  expect(session.error).toBe('Photo send failed');
+  expect(session.errorSurface).toBe('composerPreflight');
+  expect(overviewProfileReply(session, true)).toBeUndefined();
 });
 
 test('shows only a live exact interruption and never stopped, restored, or completed prose', () => {

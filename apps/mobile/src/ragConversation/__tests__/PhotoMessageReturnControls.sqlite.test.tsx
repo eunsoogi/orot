@@ -8,7 +8,7 @@ import {
   photoModels,
   unavailable,
 } from '../testSupport/photoMessageDeparture';
-import { typed } from '../testSupport/unsentMessageScreen';
+import { pressSend, type, typed } from '../testSupport/unsentMessageScreen';
 import { visitAnotherScreen } from '../testSupport/visitAnotherScreen';
 
 jest.mock('react-native-keychain', () =>
@@ -81,6 +81,74 @@ describe.each(photoModels)('%s', model => {
         });
         expect(sent.requests()).toBe(1);
         expect(await sent.savedRows()).toEqual([]);
+      } finally {
+        sent.close();
+      }
+    },
+  );
+
+  test.each([
+    ['edited', '다음 질문만 남겨 둡니다'],
+    ['cleared', ''],
+  ] as const)(
+    'an away failure keeps the %s composer draft out of the next send',
+    async (_kind, nextDraft) => {
+      const sent = await photoMessageDeparture({
+        model,
+        count: 1,
+        stage: 'transfer',
+        permission: true,
+      });
+      try {
+        await type('다음 질문만 남겨 둡니다');
+        if (!nextDraft) await type('');
+        await sent.phase('inactive');
+        await sent.proceed('failure');
+        await sent.comeBack();
+        expect(sent.shown()).toMatchObject({
+          text: nextDraft,
+          photos: sent.images,
+          notices: [unavailable],
+        });
+        expect(sent.requests()).toBe(1);
+        expect(await sent.savedRows()).toEqual([]);
+        await pressSend();
+        await sent.settle();
+        const rows = await sent.savedRows();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]!.authored_caption).toBe(nextDraft || null);
+        expect(sent.requests()).toBe(2);
+      } finally {
+        sent.close();
+      }
+    },
+  );
+
+  test.each([
+    { count: 1, caption: typed },
+    { count: 2, caption: '' },
+  ])(
+    'an unleased transfer keeps $count thumbnail(s) and sending status after route return (caption length=$caption.length)',
+    async ({ count, caption }) => {
+      const sent = await photoMessageDeparture({
+        model,
+        count,
+        caption,
+        stage: 'transfer',
+        permission: false,
+      });
+      try {
+        await visitAnotherScreen(sent, 'closed');
+        expect(sent.shown()).toMatchObject({
+          sending: 1,
+          questions: caption ? 1 : 0,
+        });
+        expect(sent.sentPhotos()).toBe(count);
+        await sent.proceed();
+        await sent.settle();
+        expect(sent.shown()).toMatchObject({ sending: 0, answers: 1 });
+        expect(sent.requests()).toBe(1);
+        expect(await sent.savedRows()).toHaveLength(1);
       } finally {
         sent.close();
       }

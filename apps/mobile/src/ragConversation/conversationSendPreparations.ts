@@ -59,8 +59,13 @@ export function photoSendConfirmation(input: {
   update: (id: number, change: Partial<ConversationSession>) => void;
 }) {
   const { preparations, update } = input;
-  const refuseSend = (id: number, reason?: string) => {
-    if (!input.disposed() && input.find(id)) update(id, messageNotSent(reason));
+  const refuseSend = (
+    id: number,
+    reason?: string,
+    surface?: ConversationSession['errorSurface'],
+  ) => {
+    if (!input.disposed() && input.find(id))
+      update(id, messageNotSent(reason, surface));
   };
   return {
     refuseSend,

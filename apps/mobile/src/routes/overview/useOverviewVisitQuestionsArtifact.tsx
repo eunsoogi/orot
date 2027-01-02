@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import {
   exactOverviewAppointment,
@@ -27,6 +27,7 @@ import {
   possibilityCreateBlocked,
 } from './possibilityCreateBlocked';
 import { useHeldCreatePress } from './useHeldCreatePress';
+import { visitFailureScope } from './useRetainedVisitFailure';
 import { useOverviewVisitSettlement } from './overviewVisitSettlement';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 export type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
@@ -57,7 +58,7 @@ export function useOverviewVisitQuestionsArtifact(
 ) {
   const owner = useStableVisitAppointment(appointment);
   appointment = owner.current ?? null;
-  const [failed, setFailed] = useState(false);
+  const [failedScope, setFailedScope] = useState<string>();
   const [saving, setSaving] = useState(false);
   // One action scope per mounted owner; retiring the route aborts in-flight
   // actions but never hides content that is already shown.
@@ -68,7 +69,7 @@ export function useOverviewVisitQuestionsArtifact(
   }, []);
   const invalidate = useCallback(() => {
     retire();
-    setFailed(false);
+    setFailedScope(undefined);
   }, [retire]);
   // The conversation store applies every committed deletion to the turn: it
   // withdraws the turn only when its citations can depend on the deleted
@@ -87,7 +88,6 @@ export function useOverviewVisitQuestionsArtifact(
   );
   const { actionVersion } = access;
   const appointmentId = appointment?.id;
-  useEffect(() => setFailed(false), [appointmentId]);
   // Display follows whether the route still exists, not which owner object
   // admitted it: replacing or re-rendering the owner is not a data change.
   const routeOwner = useRef(ownership);
@@ -118,7 +118,7 @@ export function useOverviewVisitQuestionsArtifact(
     access.canAct() &&
     store.getSnapshot().activeId === session?.id &&
     isExpectedVisit(owner.current, ...expected);
-  const { pending, start, fail, failure, noEvidence, noSupportedTopic } =
+  const { pending, start, fail, clear, failure, noEvidence, noSupportedTopic } =
     useOverviewVisitAction({
       appointment,
       prepare,
@@ -129,8 +129,9 @@ export function useOverviewVisitQuestionsArtifact(
       owned: expected => isExpectedVisit(owner.current, expected),
       loadAppointment,
       invalidate,
-      failed: () => setFailed(true),
-      clearFailure: () => setFailed(false),
+      failed: (forAppointment = appointment ?? undefined) =>
+        setFailedScope(visitFailureScope(store, forAppointment, session?.id)),
+      clearFailure: () => setFailedScope(undefined),
       captureSettlement: (expectedAppointment, sessionId) =>
         settlement.capture({
           sessionId,
@@ -185,11 +186,14 @@ export function useOverviewVisitQuestionsArtifact(
         onSavingChange={setSaving}
       />
     ) : undefined;
+  const failureScope = visitFailureScope(store, appointment, session?.id);
+  const localFailed = failedScope !== undefined && failedScope === failureScope;
+  const hasFailure = localFailed || Boolean(failure);
   const read = !appointment
     ? 'empty'
     : !eligible
       ? 'ineligible'
-      : failed
+      : hasFailure
         ? 'error'
         : savedPending
           ? 'loading'
@@ -209,7 +213,7 @@ export function useOverviewVisitQuestionsArtifact(
           : overviewWidgetBlocked(store, session, access.canActForCurrentRender)
       }
       actionBusy={pending || held}
-      generationFailed={failed || Boolean(failure)}
+      generationFailed={hasFailure}
       generationFailure={failure}
       generationNoEvidence={noEvidence}
       generationNoSupportedTopic={noSupportedTopic}
@@ -217,7 +221,7 @@ export function useOverviewVisitQuestionsArtifact(
         if (saving) return;
         if (canCreate) start();
         else {
-          setFailed(false);
+          clear();
           hold();
         }
       }}

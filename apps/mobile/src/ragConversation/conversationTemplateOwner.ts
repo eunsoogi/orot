@@ -3,7 +3,7 @@ import type { RagConversationObserver } from './conversationObserver';
 import type { ContinuousConversationStore } from './conversationSelectionReady';
 import type { ConversationSessionOptions } from './conversationSessionTypes';
 import type { WarmConversationSelectionProof } from './conversationWarmAdmission';
-import { waitForConversationConfirmation } from './waitForConversationConfirmation';
+import { waitAndVerifyConversationConfirmation } from './waitForConversationConfirmation';
 
 type Model = Pick<
   NonNullable<RagConversationObserver['expectedConversationModel']>,
@@ -142,7 +142,7 @@ export function captureConversationTemplateOwner(
     proof,
   });
   if (!router.sameOwner()) return;
-  const { current, scope } = proposalOwnerScope({
+  const { current, scope, verify } = proposalOwnerScope({
     execution,
     signal,
     ownerAlive: () => store.getSnapshot().activeId === id && sentFrom(),
@@ -152,19 +152,14 @@ export function captureConversationTemplateOwner(
     ...model,
     ...scope(current),
     waitForConfirmation: checkSignal =>
-      waitForConversationConfirmation(
-        checkSignal,
-        router.sameOwner,
+      waitAndVerifyConversationConfirmation({
+        signal: checkSignal,
+        execution,
+        owns: router.sameOwner,
         current,
-        check => {
-          const stopStore = store.subscribe?.(check);
-          const stopNative = execution.subscribe(check);
-          return () => {
-            stopStore?.();
-            stopNative();
-          };
-        },
-      ),
+        subscribeStore: check => store.subscribe?.(check),
+        verify: (alive, stillReady) => verify(checkSignal, alive, stillReady),
+      }),
     routing: router.scope(router.sameOwner, true),
   };
 }
@@ -181,53 +176,42 @@ export function proposalOwnerScope(input: {
   const sameOwner = () => !signal.aborted && ownerAlive();
   const foreground = () => execution.currentPhase?.() === 'active';
   const current = () => foreground() && sameOwner();
+  const checkWith = async (
+    checkSignal: AbortSignal,
+    alive: () => boolean,
+    stillReady: () => boolean,
+    afterWrite?: boolean,
+  ): Promise<'ready' | 'retry' | 'failed'> => {
+    try {
+      if (checkSignal.aborted || !alive()) return 'failed';
+      if (!stillReady()) return 'retry';
+      if ((await execution.protectedDataAvailable()) !== true) return 'failed';
+      if (checkSignal.aborted || !alive()) return 'failed';
+      if (!stillReady()) return 'retry';
+      if (!(await proof.recheckOwner(checkSignal, afterWrite))) return 'failed';
+      if (checkSignal.aborted || !alive()) return 'failed';
+      if (!stillReady()) return 'retry';
+      if ((await execution.protectedDataAvailable()) !== true) return 'failed';
+      if (checkSignal.aborted || !alive()) return 'failed';
+      return stillReady() ? 'ready' : 'retry';
+    } catch {
+      return 'failed';
+    }
+  };
   const scope = (now: () => boolean, keepsPhase = false): ProposalOwner => ({
     current: now,
     sameOwner,
     ownerOnly: ownerAlive,
     execution,
-    async recheckOwner(checkSignal, afterWrite) {
-      try {
-        return (
-          !checkSignal.aborted &&
-          foreground() &&
-          ownerAlive() &&
-          (await execution.protectedDataAvailable()) === true &&
-          !checkSignal.aborted &&
-          foreground() &&
-          ownerAlive() &&
-          (await proof.recheckOwner(checkSignal, afterWrite)) &&
-          !checkSignal.aborted &&
-          foreground() &&
-          ownerAlive() &&
-          (await execution.protectedDataAvailable()) === true &&
-          !checkSignal.aborted &&
-          foreground() &&
-          ownerAlive()
-        );
-      } catch {
-        return false;
-      }
-    },
-    async recheck(checkSignal) {
-      try {
-        return (
-          !checkSignal.aborted &&
-          now() &&
-          (await execution.protectedDataAvailable()) === true &&
-          !checkSignal.aborted &&
-          now() &&
-          (await proof.recheckOwner(checkSignal)) &&
-          !checkSignal.aborted &&
-          now() &&
-          (await execution.protectedDataAvailable()) === true &&
-          !checkSignal.aborted &&
-          now()
-        );
-      } catch {
-        return false;
-      }
-    },
+    recheckOwner: (checkSignal, afterWrite) =>
+      checkWith(
+        checkSignal,
+        () => foreground() && ownerAlive(),
+        () => foreground() && ownerAlive(),
+        afterWrite,
+      ).then(outcome => outcome === 'ready'),
+    recheck: checkSignal =>
+      checkWith(checkSignal, now, now).then(outcome => outcome === 'ready'),
     watch(retire) {
       return execution.subscribe(event => {
         if (
@@ -238,5 +222,5 @@ export function proposalOwnerScope(input: {
       });
     },
   });
-  return { sameOwner, foreground, current, scope };
+  return { sameOwner, foreground, current, scope, verify: checkWith };
 }

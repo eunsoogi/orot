@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import type { Appointment } from '@orot/domain';
+import { visitAppointmentRevision } from '../../agent/visitQuestions/visitAppointmentRevision';
 import { createConversationListeners } from '../../ragConversation/conversationListeners';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
+import { latestOverviewDisplayMessage } from '../../ragConversation/overviewLiveConversationTurn';
 
 type Failure = Readonly<{
-  appointmentId: string;
-  messageId: number | undefined;
+  scope: string;
   text: string;
 }>;
 
@@ -18,6 +19,21 @@ function createVisitFailures() {
     rows: new Map<number, Failure>(),
     ...createConversationListeners(),
   };
+}
+
+/** Scope visit card failures to the exact conversation, visit revision, and latest turn. */
+export function visitFailureScope(
+  store: ConversationSessions,
+  appointment: Appointment | null | undefined,
+  sessionId: number | undefined,
+): string | undefined {
+  if (!appointment || sessionId === undefined) return undefined;
+  const session = store
+    .getSnapshot()
+    .sessions.find(item => item.id === sessionId);
+  if (!session) return undefined;
+  const latestId = latestOverviewDisplayMessage(session)?.id;
+  return `${sessionId}:${visitAppointmentRevision(appointment)}:${latestId ?? 'none'}`;
 }
 
 /** The card can remount while its last request settles. The notice follows
@@ -36,26 +52,14 @@ export function useRetainedVisitFailure(
   const failure = useSyncExternalStore(subscribe, () =>
     sessionId === undefined ? undefined : rows.get(sessionId),
   );
-  const latest = () =>
-    store
-      .getSnapshot()
-      .sessions.find(session => session.id === sessionId)
-      ?.messages.at(-1)?.id;
+  const scope = visitFailureScope(store, appointment, sessionId);
   return {
     failure:
-      failure &&
-      appointment?.id === failure.appointmentId &&
-      latest() === failure.messageId
-        ? failure.text
-        : undefined,
-    setFailure(text?: string) {
+      failure && scope && failure.scope === scope ? failure.text : undefined,
+    setFailure(text?: string, forAppointment = appointment) {
       if (sessionId === undefined) return;
-      if (text && appointment)
-        rows.set(sessionId, {
-          appointmentId: appointment.id,
-          messageId: latest(),
-          text,
-        });
+      const next = visitFailureScope(store, forAppointment, sessionId);
+      if (text && next) rows.set(sessionId, { scope: next, text });
       else if (!rows.delete(sessionId)) return;
       emit();
     },

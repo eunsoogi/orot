@@ -49,7 +49,7 @@ export function useConversationDirectPhoto(
       const send =
         sending.current?.controller === controller ? sending.current : null;
       // Only a separately admitted lease can outlive the scene.
-      const leased = accepted.getSnapshot()?.sessionId === sessionId;
+      const leased = accepted.getLeasedSession() === sessionId;
       if (why === 'suspended' && (!controller || leased || send)) return true;
       // A Send goes on behind another screen. Only another model, which also
       // replaces the composer, returns its message.
@@ -82,7 +82,7 @@ export function useConversationDirectPhoto(
     const snapshot = store.getSnapshot();
     const live = snapshot.sessions.find(item => item.id === sessionId);
     return (
-      !accepted.getSnapshot() &&
+      accepted.getLeasedSession() === null &&
       (running || accepted.getRunning() === null) &&
       (running ||
         (visible.current &&
@@ -139,8 +139,17 @@ export function useConversationDirectPhoto(
     if (!current()) return store.refuseSend(sessionId);
     const action = createDirectPhotoSendAction({
       owns: controller => active.current === controller && current(true),
-      giveBack(returns, notice) {
-        if (!returnStoppedPhoto(store, sessionId, images, returns, notice))
+      giveBack(returns, notice, restoreDraft) {
+        if (
+          !returnStoppedPhoto(
+            store,
+            sessionId,
+            images,
+            returns,
+            notice,
+            restoreDraft,
+          )
+        )
           return false;
         // The composer owns the photos again; the ended Send must not clear them.
         active.current = null;

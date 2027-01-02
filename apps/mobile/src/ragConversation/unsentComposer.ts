@@ -10,9 +10,12 @@ import type {
 /** The existing text for a Send that did not start, or the given reason. */
 export const messageNotSent = (
   reason = t('ragConversation.preflight.failed'),
+  surface: NonNullable<
+    ConversationSession['errorSurface']
+  > = 'composerPreflight',
 ) => ({
   error: reason,
-  errorSurface: 'composerPreflight' as const,
+  errorSurface: surface,
 });
 
 /** Text that already waits stays first; what comes along starts a new line. */
@@ -33,7 +36,7 @@ export function carryUnsentText(
   const to = next.sessions.find(item => item.id === next.activeId);
   if (!from || !to || from === to || from.quarantined) return next;
   const notice = from.errorSurface
-    ? { error: from.error, errorSurface: from.errorSurface }
+    ? { error: from.error, errorSurface: 'composerPreflight' as const }
     : from.preparingSend
       ? messageNotSent()
       : undefined;
@@ -62,6 +65,7 @@ export function returnStoppedPhoto(
   images: readonly string[],
   returns: boolean,
   notice?: string,
+  restoreDraft = true,
 ) {
   const { activeId, sessions } = store.getSnapshot();
   const from = sessions.find(item => item.id === sessionId);
@@ -72,15 +76,18 @@ export function returnStoppedPhoto(
   if (!store.continuous || !from || !to || !outgoing) return false;
   // Stop by the person has its own handling.
   if (from === to && !from.modelSelectionPending && !returns) return false;
-  store.setDraft(activeId, joined(to.draft, outgoing.content));
+  // Keep edited or intentionally cleared text in the same conversation;
+  // another conversation still receives carried unsent text.
+  if (from !== to || restoreDraft)
+    store.setDraft(activeId, joined(to.draft, outgoing.content));
   store.directPhotoDrafts.restore(activeId, images);
+  const started = from.directPhotoActivityId === outgoing.id;
   // After the transfer began, "not sent" would not be true.
   store.refuseSend(
     activeId,
     notice ??
-      (from.directPhotoActivityId === outgoing.id
-        ? t('ragConversation.photo.imageInterrupted')
-        : undefined),
+      (started ? t('ragConversation.photo.imageInterrupted') : undefined),
+    from === to && started ? 'acceptedPhotoFailure' : 'composerPreflight',
   );
   return true;
 }

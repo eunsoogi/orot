@@ -35,7 +35,13 @@ export function conversationLiveDisplayActions(
     if (!ownsActiveSession(id)) return;
     const session = find(id);
     if (session.busy) return;
-    if (session.error.trim()) return update(id, { error: '' });
+    if (session.error.trim())
+      return update(
+        id,
+        session.errorSurface === 'acceptedPhotoFailure'
+          ? { errorSurface: 'composerPreflight' }
+          : { error: '' },
+      );
     const latest = latestOverviewDisplayMessage(session);
     if (
       showsOverviewInterruption(latest) &&

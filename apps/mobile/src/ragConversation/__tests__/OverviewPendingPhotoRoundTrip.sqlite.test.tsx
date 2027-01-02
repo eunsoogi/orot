@@ -19,16 +19,18 @@ import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFi
 import { mockDirectPhotoAppState } from '../testSupport/mockDirectPhotoAppState';
 
 test.each([
-  { count: 1, terminal: 'reply' },
-  { count: 2, terminal: 'reply' },
-  { count: 2, terminal: 'protection loss' },
-  { count: 2, terminal: 'cancel' },
-  { count: 2, terminal: 'grant replacement' },
-  { count: 2, terminal: 'session replacement' },
+  { count: 1, permission: true, terminal: 'reply' },
+  { count: 2, permission: true, terminal: 'reply' },
+  { count: 1, permission: false, terminal: 'reply' },
+  { count: 2, permission: false, terminal: 'reply' },
+  { count: 2, permission: true, terminal: 'protection loss' },
+  { count: 2, permission: true, terminal: 'cancel' },
+  { count: 2, permission: true, terminal: 'grant replacement' },
+  { count: 2, permission: true, terminal: 'session replacement' },
 ] as const)(
-  'Overview and History each show one $count-photo send across tab transitions and $terminal',
-  async ({ count, terminal }) => {
-    const appState = mockDirectPhotoAppState();
+  'Overview and History each show one $count-photo send (lease=$permission) across tab transitions and $terminal',
+  async ({ count, permission, terminal }) => {
+    const appState = mockDirectPhotoAppState(permission);
     const stored = new Map<string, readonly string[]>();
     let local!: ReturnType<typeof storedPhotos.createConversationStoredPhotos>;
     const f = await directPhotoComposerFixture({
@@ -212,7 +214,7 @@ test.each([
         expectRevokedPhotoGone();
       }
       expect(f.ordinary).not.toHaveBeenCalled();
-      expect(appState.end).toHaveBeenCalledTimes(1);
+      expect(appState.end).toHaveBeenCalledTimes(permission ? 1 : 0);
     } finally {
       await view.unmount();
       f.close();

@@ -21,9 +21,18 @@ export function captureDirectPhotoPrompt(
   };
   let accepted = false;
   let clearedRevision: number | undefined;
+  const untouched = () => {
+    const row = read();
+    return (
+      clearedRevision !== undefined &&
+      row?.draft === '' &&
+      row.draftEditRevision === clearedRevision
+    );
+  };
   return {
     prompt,
     current: () => accepted || same(),
+    untouched,
     accept(start: (draft: string, revision: number | undefined) => boolean) {
       if (accepted || !same() || !start(prompt, original?.draftEditRevision))
         return false;
@@ -32,13 +41,7 @@ export function captureDirectPhotoPrompt(
       return true;
     },
     restore() {
-      const row = read();
-      if (
-        clearedRevision !== undefined &&
-        row?.draft === '' &&
-        row.draftEditRevision === clearedRevision
-      )
-        store.setDraft(sessionId, prompt);
+      if (untouched()) store.setDraft(sessionId, prompt);
       clearedRevision = undefined;
     },
   };

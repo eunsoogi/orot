@@ -198,7 +198,7 @@ export interface ConversationSession {
   readonly preparingQuickChoice?: import('./conversationQuickChoicePreview').PreparingQuickChoice;
   readonly leaseRefreshRequired?: boolean;
   readonly error: string;
-  readonly errorSurface?: 'composerPreflight';
+  readonly errorSurface?: 'composerPreflight' | 'acceptedPhotoFailure';
   /** What failed, so that a surface never describes another kind of failure. */
   readonly errorKind?: import('./conversationError').ConversationErrorKind;
   /** Original terminal generation reason; never recovered from display text. */

@@ -34,35 +34,46 @@ export async function performDirectPhotoSend(input: {
   setState: (state: DirectPhotoComposerState) => void;
   retired: (controller: AbortController) => void;
 }) {
-  const { action, images, publish, sessionId, ports, store } = input;
-  const { current, visible, setState, retired } = input;
+  const { action, images, publish, sessionId, ports, store, ...view } = input;
+  const { current, visible, setState, retired } = view;
   const { controller, owns, withdraw } = action;
   const { signal } = controller;
   const submission = captureDirectPhotoPrompt(store, sessionId);
+  action.preserveDraft(submission.untouched);
   const { prompt } = submission;
   const unavailable = t('ragConversation.photo.imageUnavailable');
-  const refuse = (message: string) => setState({ images, message });
+  const refuse = () => {
+    setState({ images, message: unavailable });
+    retired(controller);
+  };
   const retain = store.retainDirectPhoto(sessionId);
-  if (!retain) {
-    refuse(unavailable);
-    return retired(controller);
-  }
+  if (!retain) return refuse();
   const ownsPrompt = () => owns() && submission.current();
   let committed = false,
     enteredNative = false;
   const owner = acceptedPhotoPresentation(store.directPhotoDrafts);
   const adapter = conversationExecutionNative();
   const halt = () => (retain.current() ? action.stop() : controller.abort());
-  let transfer: ReturnType<typeof owner.accept>;
-  let lease: Awaited<ReturnType<typeof openAcceptedPhotoExecution>>;
-  let stopWaiting: (() => void) | undefined;
+  let transfer: ReturnType<typeof owner.accept>,
+    lease: Awaited<ReturnType<typeof openAcceptedPhotoExecution>>,
+    stopWaiting: (() => void) | undefined,
+    frame: DirectPhotoPresentation | undefined;
   /** The draft owner can return a failed send after the composer unmounts. */
   const failed = (message?: string, keepsPhotos = true) => {
     const paused = appLeft() || store.directPhotoDrafts.paused();
-    if ((paused || (keepsPhotos && !visible())) && action.fail(message)) return;
-    setState({ ...(keepsPhotos && { images }), ...(message && { message }) });
+    const handed = action.handedOver();
+    if (
+      (paused || (keepsPhotos && (handed || !visible()))) &&
+      action.fail(message)
+    )
+      return;
+    setState({
+      ...(keepsPhotos && { images }),
+      ...(message && (!handed || !store.continuous) && { message }),
+    });
+    if (handed && message)
+      store.refuseSend(sessionId, message, 'acceptedPhotoFailure');
   };
-  let frame: DirectPhotoPresentation | undefined;
   const present: PublishDirectPhoto = event => {
     if (event && 'sessionId' in event && event.pending) frame = event;
     if (
@@ -72,10 +83,7 @@ export async function performDirectPhotoSend(input: {
       publish?.(event);
   };
   setState(publish ? { sending: true } : { images, sending: true });
-  if (!ownsPrompt() || !submission.accept(retain.start)) {
-    refuse(unavailable);
-    return retired(controller);
-  }
+  if (!ownsPrompt() || !submission.accept(retain.start)) return refuse();
   const presentation = beginDirectPhotoPresentation(
     publish ? present : undefined,
     signal,
@@ -83,10 +91,9 @@ export async function performDirectPhotoSend(input: {
     retain.id,
     images,
   );
-  // A locally accepted Send can be interrupted before a UIKit lease exists.
-  // Record only its identity; the registry cannot admit or restart transport.
+  // Keep unleased preview while running so return redraws progress without lease authority.
   const stopObservingUnleased =
-    publish && owner.observeUnleased(controller, sessionId);
+    publish && owner.observeUnleased(controller, sessionId, frame);
   const stop = () => {
     if (!retain.current() || (!transfer && !action.answered() && !ownsPrompt()))
       controller.abort();
@@ -98,14 +105,12 @@ export async function performDirectPhotoSend(input: {
     if (!ownsPrompt()) return halt();
     const delivery =
       authorization && conversationPhotoDelivery(authorization.selected);
-    if (!authorization || delivery?.status !== 'supported') {
-      failed(
+    if (!authorization || delivery?.status !== 'supported')
+      return failed(
         delivery?.status === 'unavailable'
           ? unavailable
           : t('ragConversation.photo.imageUnsupported'),
       );
-      return;
-    }
     const grant = await ports.grant(
       authorization.selected,
       signal,
@@ -113,10 +118,8 @@ export async function performDirectPhotoSend(input: {
     );
     if (!authorization.current() || !delivery.current()) return withdraw();
     if (!ownsPrompt()) return halt();
-    if (!grant || !grant.current()) {
-      failed(t('ragConversation.photo.imageSettingsRequired'));
-      return;
-    }
+    if (!grant || !grant.current())
+      return failed(t('ragConversation.photo.imageSettingsRequired'));
     const authorized = () =>
       authorization.current() && grant.current() && delivery.current();
     const requestOwner = () => retain.current() && authorized();

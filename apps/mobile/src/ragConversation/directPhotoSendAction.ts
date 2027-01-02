@@ -6,7 +6,11 @@ import { t } from '../i18n';
 export function createDirectPhotoSendAction(input: {
   readonly owns: (controller: AbortController) => boolean;
   /** Puts the message back. False when there is no composer to return it to. */
-  readonly giveBack: (returns: boolean, notice?: string) => boolean;
+  readonly giveBack: (
+    returns: boolean,
+    notice?: string,
+    restoreDraft?: boolean,
+  ) => boolean;
   /** Says that the transfer was stopped when its message could not return. */
   readonly showInterruption: () => void;
 }) {
@@ -16,8 +20,9 @@ export function createDirectPhotoSendAction(input: {
   let notice: string | undefined;
   let saving = false;
   let returned = false;
+  let restoreDraft = () => true;
   const giveBack = () => {
-    returned ||= input.giveBack(returns, notice);
+    returned ||= input.giveBack(returns, notice, restoreDraft());
     return returned;
   };
   controller.signal.addEventListener(
@@ -31,6 +36,10 @@ export function createDirectPhotoSendAction(input: {
   return {
     controller,
     owns: () => !controller.signal.aborted && input.owns(controller),
+    /** Only an untouched cleared draft in the same conversation may return. */
+    preserveDraft(untouched: () => boolean) {
+      restoreDraft = untouched;
+    },
     /** The request was handed to the transport and may have left the phone. */
     handedOver: () => stage !== 'preparing',
     answered: () => stage === 'answered',

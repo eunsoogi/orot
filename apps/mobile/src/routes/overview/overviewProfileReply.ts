@@ -44,8 +44,9 @@ export function overviewProfileReply(
     // still surfaces in the floating reply bubble so they are never silently dropped.
     if (inlineErrorOwner === 'possibilities' && possibilityErrorKind(session))
       return undefined;
-    // Draft-bound errors already have their own alert in the composer.
-    return !session.errorSurface
+    // Draft-bound preflight errors stay in the composer; accepted photo
+    // failures also surface their terminal reason in the avatar bubble.
+    return session.errorSurface !== 'composerPreflight'
       ? { type: 'error' as const, text: session.error }
       : undefined;
   }

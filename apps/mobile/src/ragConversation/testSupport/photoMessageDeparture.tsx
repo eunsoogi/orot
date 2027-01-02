@@ -46,12 +46,14 @@ export async function photoMessageDeparture({
   count,
   stage,
   permission = true,
+  caption = typed,
 }: {
   readonly model: (typeof photoModels)[number];
   readonly count: number;
   readonly stage: PhotoSendStage;
   /** Whether iOS gives the transfer background time. */
   readonly permission?: boolean;
+  readonly caption?: string;
 }) {
   const phone = mockDirectPhotoAppState();
   const native = conversationExecutionNative()!;
@@ -165,7 +167,7 @@ export async function photoMessageDeparture({
   await act(async () =>
     f.store.directPhotoDrafts.replace(f.activeId(), images),
   );
-  await type();
+  if (caption) await type(caption);
   await pressSend();
   await waitFor(() => expect(held).toBe(true));
   await settle();
@@ -179,7 +181,7 @@ export async function photoMessageDeparture({
   const shown = () => ({
     sending: screen.queryAllByText(/전송 중/u).length,
     answers: screen.queryAllByText(photoReply).length,
-    questions: screen.queryAllByText(typed).length,
+    questions: caption ? screen.queryAllByText(caption).length : 0,
     text: input().props.value as string,
     photos: f.store.directPhotoDrafts.read(f.activeId()) ?? [],
     notices: [interrupted, notSent, unavailable].filter(notice =>
@@ -192,6 +194,8 @@ export async function photoMessageDeparture({
     settle,
     phase,
     shown,
+    sentPhotos: () =>
+      screen.queryAllByTestId('conversation-sent-photo-image').length,
     savedRows,
     requests: () => requests,
     writesWhileLocked: () => writesWhileLocked,

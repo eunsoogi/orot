@@ -50,7 +50,7 @@ export function useOverviewVisitAction({
   owned: (appointment: Appointment) => boolean;
   loadAppointment: (appointment: Appointment) => Promise<boolean>;
   invalidate: () => void;
-  failed: () => void;
+  failed: (forAppointment?: Appointment) => void;
   clearFailure: () => void;
   captureSettlement: (
     appointment: Appointment,
@@ -69,12 +69,17 @@ export function useOverviewVisitAction({
     appointment,
     session?.id,
   );
+  const clear = () => {
+    clearFailure();
+    setFailure(undefined);
+  };
   const fail = (
     cause?: string,
     owner = session && captureOverviewVisitFailure(store, session.id),
+    forAppointment = appointment ?? undefined,
   ) => {
-    setFailure(owner ? owner.tell(cause) : cause);
-    failed();
+    setFailure(owner ? owner.tell(cause) : cause, forAppointment);
+    failed(forAppointment);
   };
   const start = async () => {
     if (
@@ -147,7 +152,7 @@ export function useOverviewVisitAction({
       if (
         store.getSnapshot().sessions.find(item => item.id === session.id)?.error
       ) {
-        if (acceptedCurrent()) fail(cause, outcome);
+        if (acceptedCurrent()) fail(cause, outcome, appointment);
       } else if (observed.scope) {
         if (acceptedCurrent())
           setTerminalResult({ appointment, scope: observed.scope });
@@ -155,14 +160,14 @@ export function useOverviewVisitAction({
         const verified = await settlement?.settle();
         if (!verified && acceptedCurrent()) {
           // The recheck of an answer names no cause; only the card tells it.
-          if (answered) failed();
-          else fail(cause, outcome);
+          if (answered) failed(appointment);
+          else fail(cause, outcome, appointment);
         }
       }
     } catch {
       if (!acceptedCurrent()) return;
-      if (answered) failed();
-      else fail(cause, outcome);
+      if (answered) failed(appointment);
+      else fail(cause, outcome, appointment);
     } finally {
       settlement?.close();
       starting.current = false;
@@ -177,6 +182,7 @@ export function useOverviewVisitAction({
     pending,
     start,
     fail,
+    clear,
     failure,
     noEvidence: scope === 'no_supported_topic' ? undefined : scope,
     noSupportedTopic: scope === 'no_supported_topic',
