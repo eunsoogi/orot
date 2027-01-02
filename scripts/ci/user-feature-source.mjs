@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
+import { bindingOf, mappedField } from './user-feature-bindings.mjs';
 import { readElements } from './user-feature-controls.mjs';
+import { collectForwarded } from './user-feature-forwarded.mjs';
 
 // Reads from the syntax of the app which test identifiers it can give to a control, and which
 // component opens each sheet. An identifier is a form: a list of texts and holes. The hole DATA
@@ -43,6 +45,15 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
   // The job that checks a test run has no installed dependencies and never gets here.
   const ts = createRequire(import.meta.url)('typescript');
   const { SyntaxKind } = ts;
+  const DECL_KINDS = [
+    ts.isJsxAttribute,
+    ts.isPropertyAssignment,
+    ts.isVariableDeclaration,
+    ts.isParameter,
+    ts.isBindingElement,
+  ];
+  const IGNORED_SHEET = [ts.isImportSpecifier, ts.isJsxClosingElement, ts.isTypeQueryNode];
+  const isSheetHost = (p) => ts.isJsxOpeningElement(p) || ts.isJsxSelfClosingElement(p);
   const parsed = files.map(({ path, text }) =>
     ts.createSourceFile(path, text, 99, true, path.endsWith('x') ? 4 : 3),
   );
@@ -72,6 +83,11 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
       : (name.elements ?? []).flatMap((item) => (item.name ? namesIn(item.name) : []));
   const valueOf = (item, scope) => {
     if (!item) return null;
+    if (ts.isVariableDeclaration(item) && ts.isObjectBindingPattern(item.name)) {
+      const bound = item.name.elements.find((el) => namesIn(el.name).includes(scope.lookup));
+      const key = bound?.propertyName?.text;
+      return key && IDENTIFIER.test(key) ? [[GIVEN]] : null;
+    }
     if (ts.isVariableDeclaration(item) && ts.isIdentifier(item.name) && item.initializer)
       return formsOf(item.initializer, scope);
     return ts.isFunctionDeclaration(item) ? returned(item, scope) : null;
@@ -127,10 +143,13 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
       return node.properties.flatMap((item) => (item.initializer ? go(item.initializer) : []));
     if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return returned(node, next);
     if (node.kind === SyntaxKind.NullKeyword || node.getText() === 'undefined') return [];
+    if (ts.isNewExpression(node)) return [];
     if (node.expression && !ts.isCallExpression(node) && !ts.isPropertyAccessExpression(node))
       if (!ts.isElementAccessExpression(node)) return go(node.expression);
     if (ts.isIdentifier(node)) {
-      const value = scope.values.get(node.text) ?? valueOf(declarationOf(node.text, node), next);
+      const value =
+        scope.values.get(node.text) ??
+        valueOf(declarationOf(node.text, node), { ...next, lookup: node.text });
       if (value) return value;
     }
     if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression)) {
@@ -141,7 +160,11 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
     if (value) return value;
     if (!ts.isCallExpression(node)) return [[IDENTIFIER.test(node.getText()) ? GIVEN : DATA]];
     const [first] = node.arguments;
-    if (/\.map$/.test(node.expression.getText()) && first) return go(first);
+    if (/\.map$/.test(node.expression.getText()) && first) {
+      const mapped = mappedField(ts, node);
+      const resolved = mapped && readPath(mapped.target, [mapped.field]);
+      return resolved?.forms.length ? resolved.forms : go(first);
+    }
     return [[IDENTIFIER.test(node.expression.getText()) ? GIVEN : UNREAD]];
   };
 
@@ -151,8 +174,8 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
   const unreadable = new Set();
   const keep = (form) => forms.set(JSON.stringify(form), form);
   const scope = { values: new Map(), depth: 0 };
-  // Properties such as `id` whose value a component uses as its identifier.
-  const passed = new Set(handed);
+  const bindings = [...handed];
+  const writtenByFile = new Map();
   let handsOn = false;
   const contentOf = (value) => (ts.isJsxExpression(value) ? value.expression : value);
   const readIdentifier = (value, path) => {
@@ -161,11 +184,15 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
       const isKnown = isNamed(form) || (form.length > 0 && textOf(form) === form[0]);
       if (isKnown) keep(form);
       else if (strict) handsOn = true;
-      if (isPlain(form)) passed.add(/\w*$/.exec(node.getText())[0]);
-      else if (!isKnown && !strict && form.length)
+      if (isPlain(form)) {
+        const binding = bindingOf(ts, node, nameOf);
+        if (binding) bindings.push(binding);
+      } else if (!isKnown && !strict && form.length)
         unreadable.add(`${node.getText().replace(/\s+/g, ' ')} in ${path}`);
     }
   };
+  const helpers = { formsOf, declarationOf, nameOf, contentOf, strict };
+  const { readPath } = collectForwarded(ts, parsed, [], helpers, true);
   for (const file of parsed) {
     const aliases = new Map();
     const written = [];
@@ -173,16 +200,9 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
     const walk = (node) => {
       const name = node.name?.text ?? '';
       if (strict && ts.isStringLiteralLike(node) && WORDS.test(node.text)) written.push(node.text);
-      if (
-        ts.isJsxAttribute(node) ||
-        ts.isPropertyAssignment(node) ||
-        ts.isVariableDeclaration(node) ||
-        ts.isParameter(node) ||
-        ts.isBindingElement(node)
-      ) {
-        if (IDENTIFIER.test(name) && node.initializer)
-          readIdentifier(node.initializer, file.fileName);
-      } else if (ts.isShorthandPropertyAssignment(node) && IDENTIFIER.test(name))
+      if (DECL_KINDS.some((isKind) => isKind(node)) && IDENTIFIER.test(name) && node.initializer)
+        readIdentifier(node.initializer, file.fileName);
+      else if (ts.isShorthandPropertyAssignment(node) && IDENTIFIER.test(name))
         readIdentifier(node.name, file.fileName);
       else if (ts.isImportSpecifier(node) && SHEETS.has((node.propertyName ?? node.name).text))
         aliases.set(name, node);
@@ -190,40 +210,23 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
       ts.forEachChild(node, walk);
     };
     walk(file);
+    writtenByFile.set(file, written);
     // A single word is also ordinary text of the app, so it must be written as an identifier there.
     if (handsOn) for (const word of written) names.add(word);
   }
-  const readPassed = (node) => {
-    const isGiven = ts.isJsxAttribute(node) || ts.isPropertyAssignment(node);
-    if (
-      isGiven &&
-      node.initializer &&
-      passed.has(node.name.text) &&
-      !IDENTIFIER.test(node.name.text)
-    )
-      for (const form of formsOf(contentOf(node.initializer), scope))
-        if (
-          typeof form[0] === 'string' &&
-          (strict || form.length === 1 || /\w[-_.:]$/.test(form[0]))
-        )
-          keep(form);
-    ts.forEachChild(node, readPassed);
-  };
-  parsed.forEach(readPassed);
+  const forwarded = collectForwarded(ts, parsed, bindings, helpers);
+  for (const form of forwarded.forms) keep(form);
+  if (strict)
+    for (const file of forwarded.handsOnFiles)
+      for (const word of writtenByFile.get(file) ?? []) names.add(word);
   /** Name the component that opens a sheet, as React and so the recorder does. */
   function readSheet(node, path) {
     const { parent } = node;
-    if (
-      ts.isImportSpecifier(parent) ||
-      ts.isJsxClosingElement(parent) ||
-      ts.isTypeQueryNode(parent)
-    )
-      return;
+    if (IGNORED_SHEET.some((isKind) => isKind(parent))) return;
     let owner = node;
     const isComponent = () => /^[A-Z]/.test(nameOf(owner));
     while (owner && !(ts.isFunctionLike(owner) && isComponent())) owner = owner.parent;
-    if (!owner || !(ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent)))
-      unreadable.add(`the use of ${node.text} in ${path}`);
+    if (!owner || !isSheetHost(parent)) unreadable.add(`the use of ${node.text} in ${path}`);
     else if (!SHEETS.has(nameOf(owner))) sheets.add(nameOf(owner));
   }
   function nameOf(node) {
@@ -237,7 +240,7 @@ export function readAppSource(files, { strict = false, handed = [] } = {}) {
     forms: [...forms.values()].map((form) => form.map((part) => part || DATA)),
     names: [...names],
     sheets: [...sheets],
-    handed: [...passed],
+    handed: forwarded.handed,
     unreadable: [...unreadable],
     elements: readElements(ts, parsed),
   };

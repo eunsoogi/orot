@@ -9,7 +9,7 @@ const {
   withoutValues,
 } = require('./user-feature-owners.cjs');
 const { maskIdentifier } = require('./user-feature-identifier.cjs');
-const { isHidden, visibleText } = require('./user-feature-visibility.cjs');
+const { collectVisibleProps, isHidden, visibleText } = require('./user-feature-visibility.cjs');
 
 // Jest setup file that records what one test file puts on the screen: the screens, the actions a
 // person can take on them and the catalog texts. It is active only when OROT_USER_FEATURE_DIR is
@@ -126,13 +126,6 @@ function screenOf(fiber) {
   return null;
 }
 
-function collectStrings(value, add, depth = 0) {
-  if (typeof value === 'string') add(value);
-  else if (value && typeof value === 'object' && depth < 4 && !value.$$typeof)
-    for (const [key, item] of Object.entries(value))
-      if (!['children', 'style', 'testID'].includes(key)) collectStrings(item, add, depth + 1);
-}
-
 function createRecorder() {
   const strings = new Set();
   const read = new Set();
@@ -158,13 +151,13 @@ function createRecorder() {
     },
     /** Record one committed text with the host element that holds it. */
     text(value, parent) {
-      if (!isHidden(parent, true)) strings.add(value);
+      if (!isHidden(parent)) strings.add(value);
     },
     /** Record one committed host element. */
     host(instance) {
       const { type, props, unstable_fiber: fiber } = instance;
       if (isHidden(instance)) return;
-      collectStrings(props, (value) => strings.add(value));
+      collectVisibleProps(type, props, (value) => strings.add(value));
       const handlers = Object.keys(props).filter(
         (key) => ACTION_HANDLER.test(key) && typeof props[key] === 'function',
       );
@@ -181,7 +174,11 @@ function createRecorder() {
           addAction(screen, 'button', item.accessibilityLabel ?? item.label, item.testID, fiber);
       } else if (handlers.length) {
         const kind = ACTION_ROLES.has(role) ? role : type === 'TextInput' ? 'field' : 'control';
-        const label = props.accessibilityLabel ?? props.placeholder ?? visibleText(instance);
+        const label =
+          props.accessibilityLabel ??
+          props['aria-label'] ??
+          props.placeholder ??
+          visibleText(instance);
         addAction(screen, kind, label, props.testID, fiber);
       }
     },

@@ -168,7 +168,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › #saved-research-open-*` | `apps/mobile/src/ragConversation/__tests__/conversationDeletionFocusAndGuards.sqlite.test.tsx` |
 | `any screen › button › #schedule-date-event-overflow` | `apps/mobile/src/calendar/__tests__/ScheduleMonthGestures.test.tsx` |
 | `any screen › button › #schedule-event-bar-*-next` | `apps/mobile/src/calendar/__tests__/ScheduleAgendaPresentation.test.tsx` |
-| `any screen › button › #tab-*` | `apps/mobile/src/navigation/__tests__/NavigationMenuReflow.test.tsx` |
 | `any screen › button › #unified-import-start` | `apps/mobile/src/healthkit/unifiedImport/__tests__/HealthKitImportScreenConcurrency.test.tsx` |
 | `any screen › button › #voice-account-details` | `apps/mobile/src/providers/selection/__tests__/CatalogAccountAlignment.test.tsx` |
 | `any screen › button › 1시간 전 알림` | `apps/mobile/src/appointmentReminders/__tests__/reminderControlsLayout.test.tsx` |
@@ -270,6 +269,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › 사진 분류 취소` | `apps/mobile/src/diet/__tests__/dayClassificationPause.test.tsx` |
 | `any screen › button › 사진 분류에 실패했어요. 다시 시도` | `apps/mobile/src/diet/__tests__/DayClassificationInline.test.tsx` |
 | `any screen › button › 사진 접근 범위가 달라졌어요. 다시 눌러 확인해 주세요.` | `apps/mobile/src/diet/__tests__/dayClassificationPause.test.tsx` |
+| `any screen › button › 사진 추가 취소` | `apps/mobile/src/diet/__tests__/albumCancellationSettlement.test.tsx` |
 | `any screen › button › 삭제 중…` | `apps/mobile/src/medicalDocuments/__tests__/MedicalDocumentDeleteAction.test.tsx` |
 | `any screen › button › 상세 닫기` | `apps/mobile/src/recording/__tests__/RecordingControlsExportSelection.test.tsx` |
 | `any screen › button › 상세 정보 접기` | `apps/mobile/src/healthkit/__tests__/HealthRecordsHeartRateRange.test.tsx` |
@@ -1919,7 +1919,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `diet.export.selectHint` | `apps/mobile/src/diet/__tests__/mealPhotoLossScreens.test.tsx` |
 | `diet.export.selectLabel` | `apps/mobile/src/diet/__tests__/mealPhotoLossScreens.test.tsx` |
 | `diet.export.selectMeal` | `apps/mobile/src/diet/__tests__/mealPhotoLossScreens.test.tsx` |
-| `diet.export.selected` | `apps/mobile/src/diet/__tests__/DietHomeHeaderActionTone.sqlite.test.tsx` |
+| `diet.export.selected` | none |
 | `diet.export.selectedAnnouncement` | none |
 | `diet.export.selectionEnded` | none |
 | `diet.export.selectionStarted` | none |
@@ -1931,7 +1931,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `diet.food.addAsNamed` | `apps/mobile/src/diet/__tests__/MealFoodSearchResultLayout.test.tsx` |
 | `diet.food.addSearch` | none |
 | `diet.food.amountSection` | `apps/mobile/src/diet/__tests__/MealFoodSearchResultLayout.test.tsx` |
-| `diet.food.amountToSave` | `apps/mobile/src/diet/__tests__/MealFoodSearchResultLayout.test.tsx` |
+| `diet.food.amountToSave` | none |
 | `diet.food.amountUnitAccessibility` | `apps/mobile/src/diet/__tests__/MealFoodSearchResultLayout.test.tsx` |
 | `diet.food.backToResults` | none |
 | `diet.food.basis` | `apps/mobile/src/diet/__tests__/DietEditorDirectTopActions.test.tsx` |
@@ -2004,6 +2004,7 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `diet.food.unitMilliliters` | `apps/mobile/src/diet/__tests__/mealPartyOwnership.sqlite.test.tsx` |
 | `diet.food.unitServings` | `apps/mobile/src/diet/__tests__/MealFoodSearchResultLayout.test.tsx` |
 | `diet.food.verifyValues` | `apps/mobile/src/diet/__tests__/MealDetailNutritionRows.sqlite.test.tsx` |
+| `diet.import.cancel` | `apps/mobile/src/diet/__tests__/albumCancellationSettlement.test.tsx` |
 | `diet.import.progress` | `apps/mobile/src/diet/__tests__/mealPhotoImportProgress.test.tsx` |
 | `diet.loadFailed` | `apps/mobile/src/routes/__tests__/RetainedDietProtectionProof.sqlite.test.tsx` |
 | `diet.loading` | `apps/mobile/src/diet/__tests__/MealDetailPhotoOverlay.sqlite.test.tsx` |
