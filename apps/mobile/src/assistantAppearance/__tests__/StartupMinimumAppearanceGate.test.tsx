@@ -6,12 +6,26 @@ import { AssistantAppearanceProvider } from '../AssistantAppearanceProvider';
 import type { AssistantAppearance } from '../appearance';
 import { appearanceStore } from '../appearanceStore';
 
-jest.mock('react-native-safe-area-context', () => {
+jest.mock('../../navigation/MeasuredNavigationSurface', () => {
   const { View } = jest.requireActual('react-native');
   return {
-    SafeAreaProvider: View,
-    SafeAreaView: View,
-    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+    useOptionalMeasuredInsets:
+      require('../../../test-support/safeAreaMock').optionalFixtureInsets({
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+      }),
+    MeasuredWindowLayout:
+      require('../../../test-support/safeAreaMock').fixtureWindowOwner(() => ({
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+      })),
+    MeasuredLocalLayout: View,
+    MeasuredSurfaceContent: View,
+    useMeasuredSurfaceInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
   };
 });
 

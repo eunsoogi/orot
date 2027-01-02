@@ -21,15 +21,32 @@ jest.mock('../../assistantAppearance/appearanceStore', () => ({
   appearanceStore: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
 }));
 // A phone-like device inset, so a hinge edge that drops it shows up.
-jest.mock('react-native-safe-area-context', () => {
+jest.mock('../../navigation/MeasuredNavigationSurface', () => {
   const React = require('react') as typeof import('react');
   const { View } = require('react-native') as typeof import('react-native');
   return {
-    useSafeAreaInsets: () => ({ top: 47, right: 0, left: 0, bottom: 34 }),
-    useSafeAreaFrame: () => ({ x: 0, y: 0, width: 720, height: 1114 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
+    useOptionalMeasuredInsets:
+      require('../../../test-support/safeAreaMock').optionalFixtureInsets({
+        top: 47,
+        right: 0,
+        left: 0,
+        bottom: 34,
+      }),
+    MeasuredWindowLayout:
+      require('../../../test-support/safeAreaMock').fixtureWindowOwner(
+        () => ({ top: 47, right: 0, left: 0, bottom: 34 }),
+        () => ({ x: 0, y: 0, width: 720, height: 1114 }),
+      ),
+    useMeasuredSurfaceInsets: () => ({
+      top: 47,
+      right: 0,
+      left: 0,
+      bottom: 34,
+    }),
+    useMeasuredSurfaceFrame: () => ({ x: 0, y: 0, width: 720, height: 1114 }),
+    MeasuredLocalLayout: ({ children }: { children?: ReactNode }) =>
       React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({
+    MeasuredSurfaceContent: ({
       children,
       edges,
     }: {

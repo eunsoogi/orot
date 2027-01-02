@@ -1,4 +1,9 @@
 import {
+  emitNativePlotSelection,
+  nativeHealthPlot,
+  nativeHealthPlots,
+} from '../testSupport/nativeHealthPlotFixture';
+import {
   act,
   fireEvent,
   render,
@@ -12,13 +17,6 @@ import { ChartPlot } from '../ChartPlot';
 import { ChartTooltipHost } from '../ChartTooltipHost';
 import type { ChartData } from '../types';
 
-jest.mock('react-native-chart-kit/v2', () => {
-  const { View } = require('react-native');
-  return {
-    ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-    BarChart: (props: object) => <View {...props} testID="bars" />,
-  };
-});
 const transitions = installDisplayTransitions();
 const measurement = installChartBarTooltipTestMeasurements();
 const data: ChartData = {
@@ -53,20 +51,20 @@ const plot = (value = data, width = 160) => (
     />
   </ChartTooltipHost>
 );
-const bars = () => screen.getByTestId('bars', { includeHiddenElements: true });
+const bars = () => nativeHealthPlot('bar');
 const tooltip = () =>
   screen.queryByTestId('chart-plot-tooltip', { includeHiddenElements: true });
 
 test('bar callback shows exact dated duration, deselects, and never restores details', async () => {
   const original = JSON.stringify(data);
-  await render(plot());
+  const view = await render(plot());
+  const owner = bars();
   expect(tooltip()).toBeNull();
-  expect(bars().props.interaction.mode).toBe('tap');
-  // Invoke the chart-kit callback contract: it reports stable x and series identity.
+  expect(bars().props.selectionEnabled).toBe(true);
   await act(() =>
-    bars().props.interaction.onSelect({
+    emitNativePlotSelection(bars(), {
       x: '2026-01-01',
-      seriesKey: 'sleep',
+      seriesId: 'sleep',
       position: { x: 80, y: 90 },
     }),
   );
@@ -76,9 +74,13 @@ test('bar callback shows exact dated duration, deselects, and never restores det
     }),
   ).toBeTruthy();
   expect(screen.queryByTestId('chart-details')).toBeNull();
-  await act(() =>
-    bars().props.interaction.onDeselect({ reason: 'outsidePress' }),
-  );
+  const scheme = jest.spyOn(require('react-native'), 'useColorScheme');
+  scheme.mockReturnValue('dark');
+  await view.rerender(plot());
+  scheme.mockRestore();
+  expect(bars()).toBe(owner);
+  expect(tooltip()).toBeTruthy();
+  await act(() => emitNativePlotSelection(bars(), null));
   expect(tooltip()).toBeNull();
   expect(JSON.stringify(data)).toBe(original);
 });
@@ -130,13 +132,11 @@ test('multi-series selection uses the selected series unit and preserves decimal
     ],
   };
   await render(plot(multi));
-  const renderers = screen.getAllByTestId('bars', {
-    includeHiddenElements: true,
-  });
+  const renderers = nativeHealthPlots('bar');
   await act(() =>
-    renderers[1]!.props.interaction.onSelect({
+    emitNativePlotSelection(renderers[1]!, {
       x: '2026-01-01',
-      seriesKey: 'lb',
+      seriesId: 'lb',
       position: { x: 80, y: 90 },
     }),
   );
@@ -146,9 +146,9 @@ test('multi-series selection uses the selected series unit and preserves decimal
     }),
   ).toBeTruthy();
   await act(() =>
-    renderers[0]!.props.interaction.onSelect({
+    emitNativePlotSelection(renderers[0]!, {
       x: '2026-01-01',
-      seriesKey: 'kg',
+      seriesId: 'kg',
       position: { x: 80, y: 90 },
     }),
   );
@@ -162,9 +162,9 @@ test('multi-series selection uses the selected series unit and preserves decimal
 test('editing a selected value clears its old callout even when its date survives', async () => {
   const view = await render(plot());
   await act(() =>
-    bars().props.interaction.onSelect({
+    emitNativePlotSelection(bars(), {
       x: '2026-01-01',
-      seriesKey: 'sleep',
+      seriesId: 'sleep',
       position: { x: 80, y: 90 },
     }),
   );
@@ -194,9 +194,9 @@ test('floating label uses the route overlay outside the chart and avoids touch/a
   await render(plot());
   const select = (day: string, x: number) =>
     act(() =>
-      bars().props.interaction.onSelect({
+      emitNativePlotSelection(bars(), {
         x: day,
-        seriesKey: 'sleep',
+        seriesId: 'sleep',
         position: { x, y: 90 },
       }),
     );
@@ -239,9 +239,9 @@ test('floating label uses the route overlay outside the chart and avoids touch/a
 test('resizing clears coordinates from the old chart layout', async () => {
   const view = await render(plot());
   await act(() =>
-    bars().props.interaction.onSelect({
+    emitNativePlotSelection(bars(), {
       x: '2026-01-01',
-      seriesKey: 'sleep',
+      seriesId: 'sleep',
       position: { x: 80, y: 90 },
     }),
   );

@@ -15,11 +15,12 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => mockWindow,
 }));
-jest.mock('react-native-safe-area-context', () => ({
-  ...require('../../../../test-support/safeAreaMock').safeAreaMock(),
-  useSafeAreaInsets: () => mockInsets,
-  useSafeAreaFrame: () => ({ x: 0, y: 0, ...mockWindow }),
-}));
+jest.mock('../../../navigation/MeasuredNavigationSurface', () =>
+  require('../../../../test-support/safeAreaMock').layoutGeometryMock(
+    () => ({ x: 0, y: 0, ...mockWindow }),
+    () => mockInsets,
+  ),
+);
 // This page starts from a person who has not selected the overseas transfer yet.
 jest.mock('../overseasTransferSelection', () => ({
   overseasTransferSelected: async () => false,

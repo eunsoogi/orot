@@ -14,7 +14,7 @@ import { press } from '../testSupport/liveSaveInterruptions';
 import { registerLocalSystemEndActionTests } from '../testSupport/localSystemEndActionTests';
 
 // No saved voice settings: the device's own voice conversation is selected.
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
   getGenericPassword: async () => false,
   setGenericPassword: jest.fn(),

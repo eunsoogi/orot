@@ -9,7 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { NavigationGlassFallbackSurface } from '../../navigation/NavigationGlassFallbackSurface';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -48,9 +48,7 @@ test.each([
     const controller = createNavigationController('main');
     const rootTabs = createNavigationRootTabs('diet', jest.fn());
     const home = (gear: boolean) => (
-      <SafeAreaInsetsContext.Provider
-        value={{ top: 59, bottom: 34, left: 0, right: 0 }}
-      >
+      <MeasuredInsetsFixture value={{ top: 59, bottom: 34, left: 0, right: 0 }}>
         <NavigationRouteAdapter
           controller={controller}
           compactChrome
@@ -66,7 +64,7 @@ test.each([
             </DietProviders>
           )}
         </NavigationRouteAdapter>
-      </SafeAreaInsetsContext.Provider>
+      </MeasuredInsetsFixture>
     );
     const app = await render(home(false));
     await fireEvent(

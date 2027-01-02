@@ -2,12 +2,9 @@ import {
   openConversationToolLoadStore,
   runSyntheticToolCalls,
 } from '../testSupport/conversationToolLoadFixture';
-import {
-  localScreenReads,
-  seedSyntheticMemory,
-} from '../testSupport/localScreenReads';
+import { localScreenReads, seedSyntheticMemory } from '../testSupport/localScreenReads';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 const attempts = 8;
 // Upper bound for the tool loop to finish one more call; a live loop needs a
@@ -19,7 +16,7 @@ const toolProgressDeadlineMs = 5_000;
 async function callsAfterProgress(calls: () => number, count: number) {
   const deadline = Date.now() + toolProgressDeadlineMs;
   while (calls() <= count && Date.now() < deadline)
-    await new Promise(resolve => setTimeout(resolve, 1));
+    await new Promise((resolve) => setTimeout(resolve, 1));
   return calls();
 }
 
@@ -33,8 +30,7 @@ async function readsDuringToolCalls(
   await seedSyntheticMemory(store);
   const tools = runSyntheticToolCalls(store, { holdReadMs });
   try {
-    while (tools.calls() < 1)
-      await new Promise(resolve => setTimeout(resolve, 1));
+    while (tools.calls() < 1) await new Promise((resolve) => setTimeout(resolve, 1));
     const results: string[] = [];
     for (let i = 0; i < attempts; i++) {
       try {
@@ -43,7 +39,7 @@ async function readsDuringToolCalls(
         results.push('failed');
       }
       // Start the next read at a different point of the tool-call cycle.
-      await new Promise(resolve => setTimeout(resolve, 1 + (i % 3)));
+      await new Promise((resolve) => setTimeout(resolve, 1 + (i % 3)));
     }
     // Count progress by completed calls, not by how many fit into the reads:
     // a slow runner may finish every read before the second call completes.
@@ -60,8 +56,8 @@ async function readsDuringToolCalls(
 
 // A tool read held inside its transaction (4 ms) and an unheld one (0 ms):
 // the latter keeps a tool-event write pending at almost every screen read.
-describe.each([0, 4])('with tool reads held for %s ms', holdReadMs => {
-  test.each(localScreenReads.map(screen => [screen.name, screen] as const))(
+describe.each([0, 4])('with tool reads held for %s ms', (holdReadMs) => {
+  test.each(localScreenReads.map((screen) => [screen.name, screen] as const))(
     '%s shows its committed data while a Conversation keeps calling tools',
     async (_name, screen) => {
       const { results, callsAfterReads, calls } = await readsDuringToolCalls(

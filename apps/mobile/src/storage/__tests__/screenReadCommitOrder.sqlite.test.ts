@@ -7,11 +7,11 @@ import {
   screenReadStatement,
 } from '../screenReadCommitGate';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 function latch() {
   let release!: () => void;
-  const wait = new Promise<void>(resolve => {
+  const wait = new Promise<void>((resolve) => {
     release = resolve;
   });
   return { wait, release };
@@ -75,7 +75,7 @@ function orderedWriter(
       return result;
     },
     async transaction(work) {
-      await database.transaction(async tx => {
+      await database.transaction(async (tx) => {
         await work(tx);
         // The real fixture commits when its callback returns.
         await beforeWrite();
@@ -88,14 +88,14 @@ function orderedWriter(
 function save(owner: SqlDatabase, kind: Write): Promise<void | SqlResult> {
   return kind === 'autocommit write'
     ? owner.execute(update)
-    : owner.transaction(async tx => {
+    : owner.transaction(async (tx) => {
         await tx.execute(update);
       });
 }
 
 test.each(writes)(
   '%s interrupts, writes immediately after release, then lets a new screen read start',
-  async kind => {
+  async (kind) => {
     const fixture = openSqliteTestDatabase(':memory:');
     const { database } = fixture;
     const readEnds = latch();
@@ -105,9 +105,7 @@ test.each(writes)(
     try {
       await database.execute('CREATE TABLE sample(value INTEGER)');
       await database.execute('INSERT INTO sample VALUES (1)');
-      const owner = guardedNativeDatabase(
-        orderedWriter(database, events, writeEnds),
-      );
+      const owner = guardedNativeDatabase(orderedWriter(database, events, writeEnds));
       pending.push(
         screenReadStatement(
           async () => {
@@ -129,7 +127,7 @@ test.each(writes)(
       const late = screenReadStatement(
         async () => {
           events.push('late-read-start');
-          return (await database.execute(readValue)).rows.map(row => row.value);
+          return (await database.execute(readValue)).rows.map((row) => row.value);
         },
         () => events.push('unexpected-late-interrupt'),
       );
@@ -139,12 +137,7 @@ test.each(writes)(
 
       readEnds.release();
       await jest.advanceTimersByTimeAsync(0);
-      expect(events).toEqual([
-        'read-start',
-        'interrupt',
-        'read-ended',
-        'write-start',
-      ]);
+      expect(events).toEqual(['read-start', 'interrupt', 'read-ended', 'write-start']);
 
       writeEnds.release();
       await saving;

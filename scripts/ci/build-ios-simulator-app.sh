@@ -2,16 +2,16 @@
 set -euo pipefail
 
 mode="${1:-build}"
-if [[ $# -gt 1 || ("$mode" != pods && "$mode" != build) ]]; then
-  printf 'Usage: %s [pods|build]\n' "$0" >&2
+if [[ $# -gt 1 || ("$mode" != spm && "$mode" != build) ]]; then
+  printf 'Usage: %s [spm|build]\n' "$0" >&2
   exit 2
 fi
 
-# Check only repository path names before Pods or Xcode.
+# Check only repository path names before SwiftPM or Xcode.
 node scripts/ci/local-model-artifact-policy.mjs
 
-if [[ "$mode" == pods ]]; then
-  pnpm --filter @orot/mobile ios:pods
+if [[ "$mode" == spm ]]; then
+  pnpm --filter @orot/mobile ios:spm
   exit 0
 fi
 
@@ -33,15 +33,17 @@ case "$host_arch:$node_arch" in
 esac
 
 if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
-  # Capture the actual CocoaPods outputs so manifest writing can detect later drift.
+  # Capture the actual SwiftPM inputs so manifest writing can detect later drift.
   node scripts/ci/ios-derived-data-cache.mjs verify-build-inputs production
 fi
 
-# CI keeps Xcode outputs separate from CocoaPods Codegen under ios/build/generated.
+# CI keeps Xcode outputs separate from SwiftPM Codegen under ios/build/generated.
 # Match Xcode's app slice to the runner and Node architectures required by cache validation.
 # A generic platform destination avoids Xcode selecting the first of several matching simulators.
 # Forward the original diagnostics and fail this build if Xcode emits any warning marker.
 node scripts/ci/fail-on-warning.mjs -- xcodebuild \
+  -disableAutomaticPackageResolution \
+  -onlyUsePackageVersionsFromResolvedFile \
   -workspace apps/mobile/ios/OrotMobile.xcworkspace \
   -scheme OrotMobile \
   -configuration Debug \

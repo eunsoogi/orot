@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../../navigation/MeasuredNavigationSurface';
 import { appColors } from '../../layout/appColors';
 
 /** Applies insets once whether provider selection is standalone or nested in the AI route. */
@@ -18,14 +21,14 @@ export function ProviderSelectionFlowShell({
 
   // The standalone route measures insets before positioning its controls.
   return (
-    <SafeAreaProvider style={styles.container}>
-      <SafeAreaView
+    <MeasuredLocalLayout style={styles.container}>
+      <MeasuredSurfaceContent
         edges={['top', 'right', 'bottom', 'left']}
         style={styles.safeArea}
       >
         {children}
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }
 

@@ -1,10 +1,6 @@
 #import "AppleTranscriptPages.h"
-#ifndef OP_SQLITE_USE_SQLCIPHER
-#define OP_SQLITE_USE_SQLCIPHER 1
-#endif
-#include "../../node_modules/@op-engineering/op-sqlite/cpp/sqlcipher/sqlite3.h"
-#include "../../node_modules/@op-engineering/op-sqlite/cpp/OrotCanonicalLocalOpen.hpp"
-#include "../../node_modules/@op-engineering/op-sqlite/ios/OrotLocalRuntimeHolder+OPSQLite.h"
+#include <SQLCipher/sqlite3.h>
+#import "CanonicalStorage/OfficialCanonicalModule.h"
 #include "AppleTranscriptPageWitness.h"
 #include "AppleTranscriptProtectionEpoch.h"
 #include <mutex>
@@ -23,9 +19,9 @@ NSString *OrotAppleProtectionEpoch(void) {
 }
 @interface OrotAppleTranscriptEntry : NSObject {
   @public
-    std::shared_ptr<const opsqlite::CanonicalLocalOwnership> owner;
-    std::shared_ptr<const opsqlite::OrotCanonicalRetirement::Subscription> observation;
-    std::shared_ptr<const opsqlite::OrotCanonicalRetirement::Subscription> protectionObservation;
+    std::shared_ptr<const orot::storage::CanonicalLocalOwnership> owner;
+    std::shared_ptr<const orot::OrotCanonicalRetirement::Subscription> observation;
+    std::shared_ptr<const orot::OrotCanonicalRetirement::Subscription> protectionObservation;
     uint64_t epoch;
     orot::apple_transcript::PagePermits permits;
     NSDictionary<NSString *, NSString *> *receipt;
@@ -84,9 +80,9 @@ RCT_EXPORT_METHOD(open : (NSString *)operation source : (NSString *)source resol
         resolve(nil);
         return;
     }
-    id module = [self.moduleRegistry moduleForName:"OPSQLite" lazilyLoadIfNecessary:NO];
-    const auto holder = [module isKindOfClass:OPSQLite.class]
-                            ? [(OPSQLite *)module orotInstalledRuntimeHolder]
+    id module = [self.moduleRegistry moduleForName:"OrotOfficialStorage" lazilyLoadIfNecessary:NO];
+    const auto holder = [module isKindOfClass:OrotOfficialStorage.class]
+                            ? [(OrotOfficialStorage *)module orotInstalledRuntimeHolder]
                             : nullptr;
     OrotAppleTranscriptEntry *entry = [OrotAppleTranscriptEntry new];
     entry->owner = holder ? holder->canonicalOwner() : nullptr;

@@ -1,29 +1,16 @@
-import {
-  errorKindLabel,
-  messageDigestLabel,
-  sqliteFailureLabel,
-} from '../storageFailureDetail';
-import {
-  lastStorageOpenFailureStep,
-  noteStorageOpenOutcome,
-} from '../storageOpenStep';
+import { errorKindLabel, messageDigestLabel, sqliteFailureLabel } from '../storageFailureDetail';
+import { lastStorageOpenFailureStep, noteStorageOpenOutcome } from '../storageOpenStep';
 
 test.each([
-  ['[op-sqlite] statement execution error: database is locked', 'BUSY'],
+  ['SQLite error code: 5, description: database is locked', 'BUSY'],
   [
-    '[op-sqlite] statement execution error: UNIQUE constraint failed: meal_photos.content_hash',
+    'SQLite error code: 19, description: UNIQUE constraint failed: meal_photos.content_hash',
     'CONSTRAINT',
   ],
-  [
-    '[op-sqlite] sqlite query error: no such table: visit_preparations',
-    'NO_TABLE',
-  ],
-  [
-    '[op-sqlite] SQLite error code: 26, description: file is not a database',
-    'NOTADB',
-  ],
-  ['[op-sqlite] SQLite error code: 13, description: x', 'CODE_13'],
-  ['[op-sqlite] something else', 'OTHER'],
+  ['SQLite error code: 1, description: no such table: visit_preparations', 'NO_TABLE'],
+  ['SQLite error code: 26, description: file is not a database', 'NOTADB'],
+  ['SQLite error code: 13, description: x', 'CODE_13'],
+  ['Native database transaction control failed (5)', 'CODE_5'],
 ])('labels the SQLite result of %s', (message, label) => {
   expect(sqliteFailureLabel(new Error(message))).toBe(label);
 });
@@ -36,9 +23,7 @@ test('app and native refusals carry no SQLite label', () => {
 test('the error kind is a class name or a fixed word', () => {
   expect(errorKindLabel(new TypeError('x'))).toBe('TypeError');
   expect(errorKindLabel('Canonical database open failed')).toBe('string');
-  expect(errorKindLabel(Object.assign(new Error('x'), { name: 'a b/c' }))).toBe(
-    'Error',
-  );
+  expect(errorKindLabel(Object.assign(new Error('x'), { name: 'a b/c' }))).toBe('Error');
   expect(errorKindLabel(undefined)).toBe('undefined');
 });
 

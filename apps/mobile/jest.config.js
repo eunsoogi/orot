@@ -33,12 +33,14 @@ module.exports = {
     path.resolve(__dirname, 'test-support/mealRecordSharingMock.js'),
   ],
   transform: {
+    // Override the RN preset's exact inherited key as well as covering JSX.
+    '^.+\\.(js|ts|tsx)$': fastTransformer,
     '^.+\\.[jt]sx?$': fastTransformer,
     '[/\\\\]scripts[/\\\\]nutrition-reference[/\\\\]database\\.mjs$':
       fastTransformer,
     '^.+\\.(bmp|gif|jpg|jpeg|mp4|png|psd|svg|webp)$': assetFileTransformer,
   },
   transformIgnorePatterns: [
-    'node_modules/(?!(?:((jest-)?react-native|@react-native(-community)?|@react-navigation|react-native-screens|react-native-chart-kit)/|\\.pnpm/(?:react-native@|@react-native(?:-community)?\\+|@react-navigation\\+|react-native-screens@|react-native-chart-kit@)[^/]+/node_modules/))',
+    'node_modules/(?!(?:((jest-)?react-native|@react-native(-community)?|@react-navigation|react-native-screens)/|\\.pnpm/(?:react-native@|@react-native(?:-community)?\\+|@react-navigation\\+|react-native-screens@)[^/]+/node_modules/))',
   ],
 };

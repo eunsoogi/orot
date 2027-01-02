@@ -34,7 +34,7 @@ jest.mock('../../backup/useICloudBackup', () => ({
 }));
 
 mockMeasureInWindow();
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0),
 );
 const originalWindow = Dimensions.get('window');

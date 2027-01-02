@@ -3,3 +3,5 @@
 #import "CanonicalEncounterStore.h"
 #import "AppleTranscriptPages.h"
 #import "ColdOverviewMounts.h"
+#import "OrotColdOverviewDrawingSource.h"
+#import "AppHealthDecoration.h"

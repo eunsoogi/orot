@@ -1,6 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/localAndMemoryStorage';
-import { resetGenericPassword } from 'react-native-keychain';
+import { resetGenericPassword } from '../../storage/deviceKeychain';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { deferred } from '../../../test-support/deferred';
 import { restoreICloudBackup } from '../../backup/iCloudBackupRestore';
@@ -16,22 +16,13 @@ import {
 import { realtimeVoiceSessionFixture } from '../../voiceConversation/testSupport/realtimeVoiceSessionFixture';
 import { createVoiceSession } from '../../voiceConversation/voiceSession';
 import { admitLocalDataClear } from '../admitLocalDataClear';
-import {
-  duringLocalActivity,
-  type LocalDataClearRefusal,
-} from '../localDataClearActivity';
-import {
-  clearedFiles,
-  everyRow,
-  withSeededLocalData,
-} from '../testSupport/localDataClearFixture';
+import { duringLocalActivity, type LocalDataClearRefusal } from '../localDataClearActivity';
+import { clearedFiles, everyRow, withSeededLocalData } from '../testSupport/localDataClearFixture';
 
-jest.mock('@op-engineering/op-sqlite', () =>
-  require('../../../test-support/opSqliteMock').opSqliteMock(
-    'synthetic-library',
-  ),
+jest.mock('../../storage/officialDatabaseClient', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-library'),
 );
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').resettableKeychainMock(),
 );
 
@@ -58,9 +49,9 @@ async function expectRefused(reason: LocalDataClearRefusal) {
     const notified = jest.fn();
     const stop = subscribeLocalDataClear(notified);
     jest.mocked(resetGenericPassword).mockClear();
-    await expect(
-      removeAllLocalDataWithMemory({ removeFiles: files.remove }),
-    ).rejects.toMatchObject({ reason });
+    await expect(removeAllLocalDataWithMemory({ removeFiles: files.remove })).rejects.toMatchObject(
+      { reason },
+    );
     stop();
     expect(notified).not.toHaveBeenCalled();
     // The last-seen date is the only thing a clear removes before the records.
@@ -72,7 +63,7 @@ async function expectRefused(reason: LocalDataClearRefusal) {
 
 test.each(['recording', 'paused', 'preparing', 'stopping', 'interrupted'])(
   'is refused while the recorder is %s and never touches it',
-  async status => {
+  async (status) => {
     const native = recorder(status, 'synthetic-take');
     await expectRefused('recording');
     for (const control of [
@@ -161,14 +152,11 @@ test('is refused during a backup and allowed after it', async () => {
     runBackup: jest.fn(),
     discardBackup: jest.fn(async () => null),
   };
-  const backingUp = runICloudBackup(
-    { userInitiated: true, allowsCellularAccess: false },
-    {
-      native,
-      database: async () => async () => undefined,
-      openSnapshot: jest.fn(),
-    } as never,
-  );
+  const backingUp = runICloudBackup({ userInitiated: true, allowsCellularAccess: false }, {
+    native,
+    database: async () => async () => undefined,
+    openSnapshot: jest.fn(),
+  } as never);
   await expectRefused('backup');
   prepared.resolve({ status: 'unchanged' });
   await backingUp;

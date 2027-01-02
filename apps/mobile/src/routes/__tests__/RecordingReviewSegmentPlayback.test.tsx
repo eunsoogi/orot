@@ -34,7 +34,7 @@ const segments = [
     text: 'Synthetic second audio excerpt.',
   },
 ];
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(
     () => mockFocused,
   ),

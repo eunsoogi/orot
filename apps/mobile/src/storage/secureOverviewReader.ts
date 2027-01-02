@@ -13,7 +13,7 @@ import type { OverviewStepReadPlan } from '../routes/overview/overviewStepReadPl
 import type { OverviewProjectionPublication } from './overviewReadContinuity';
 import type { OverviewReadScope } from './secureOverviewSelectedChartRead';
 import { AppState, Platform } from 'react-native';
-import { isSQLCipher, type DB } from '@op-engineering/op-sqlite';
+import { isSQLCipher, type DB } from './officialDatabaseClient';
 import type { SqlExecutor } from '@orot/storage';
 import { openProtectedOverviewReader } from './openProtectedOverviewReader';
 import { awaitInitialProtectedForeground } from './nativeProtectedData';
@@ -55,24 +55,21 @@ export function createSecureOverviewReader(
         'ordinary',
         'foreground',
         () => awaitInitialProtectedForeground(signal),
-        ready => (ready ? 'completed' : 'discarded'),
+        (ready) => (ready ? 'completed' : 'discarded'),
       ))
     )
       return 'discarded';
-    await (protectedChart
-      ? observeColdOverview('ordinary', 'owner', readyWriter)
-      : readyWriter());
+    await (protectedChart ? observeColdOverview('ordinary', 'owner', readyWriter) : readyWriter());
     const owner = currentWriter();
     if (!owner || !isSQLCipher())
       return protectedChart ? protectedOverviewUnavailable() : 'unavailable';
-    const ownerIsCurrent = () =>
-      currentWriter() === owner && scope?.current?.() !== false;
+    const ownerIsCurrent = () => currentWriter() === owner && scope?.current?.() !== false;
     if (!ownerIsCurrent()) return 'discarded';
     scope?.beforeRead?.(owner);
     let encryptionKey: string | null;
     try {
       encryptionKey = await (protectedChart
-        ? observeColdOverview('ordinary', 'key', readExistingKey, value =>
+        ? observeColdOverview('ordinary', 'key', readExistingKey, (value) =>
             value ? 'completed' : 'unavailable',
           )
         : readExistingKey());
@@ -87,21 +84,19 @@ export function createSecureOverviewReader(
         onInitialProtectionDenied?.(ownerIsCurrent);
       return 'discarded';
     }
-    if (!encryptionKey || !ownerIsCurrent() || signal.aborted)
-      return 'discarded';
+    if (!encryptionKey || !ownerIsCurrent() || signal.aborted) return 'discarded';
     const source = {
       owner,
       ownerIsCurrent,
       signal,
-      open: () =>
-        openProtectedOverviewReader(name, encryptionKey, protectedChart),
+      open: () => openProtectedOverviewReader(name, encryptionKey, protectedChart),
     };
-    return readForOverviewAnswer(scope?.answer, source, open =>
+    return readForOverviewAnswer(scope?.answer, source, (open) =>
       readSecureOverviewProjection({
         owner,
         ownerIsCurrent,
         open,
-        project: async tx => {
+        project: async (tx) => {
           // The stored finding survives ordinary tab/phase changes; only its
           // canonical database owner can grant a later source read.
           bindOverviewComparisonOwner(tx, () => currentWriter() === owner);
@@ -126,29 +121,20 @@ export function createSecureOverviewReader(
   const readDisplaySteps = (
     plan: OverviewStepReadPlan,
     signal: AbortSignal,
-    publish: OverviewProjectionPublication<
-      Awaited<ReturnType<typeof projectOverviewDisplaySteps>>
-    >,
-  ) => run(tx => projectOverviewDisplaySteps(tx, plan), signal, publish, true);
+    publish: OverviewProjectionPublication<Awaited<ReturnType<typeof projectOverviewDisplaySteps>>>,
+  ) => run((tx) => projectOverviewDisplaySteps(tx, plan), signal, publish, true);
   const readStepsClockDisplay = (
     now: Date,
     signal: AbortSignal,
     current: () => boolean,
     expected: string | null,
-    publish: OverviewProjectionPublication<
-      Awaited<ReturnType<typeof readOverviewStepsClockFacet>>
-    >,
+    publish: OverviewProjectionPublication<Awaited<ReturnType<typeof readOverviewStepsClockFacet>>>,
   ) =>
     run(
-      tx =>
+      (tx) =>
         expected === null
           ? Promise.resolve(undefined)
-          : readOverviewStepsClockFacet(
-              tx,
-              now,
-              expected,
-              () => !signal.aborted && current(),
-            ),
+          : readOverviewStepsClockFacet(tx, now, expected, () => !signal.aborted && current()),
       signal,
       publish,
       true,

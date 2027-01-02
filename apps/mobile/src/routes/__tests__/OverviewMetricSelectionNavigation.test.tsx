@@ -1,4 +1,3 @@
-import '../testSupport/mockChartKit';
 import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockEmptyMetrics';
 import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';

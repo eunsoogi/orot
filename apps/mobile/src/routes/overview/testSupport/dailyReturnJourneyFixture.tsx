@@ -19,15 +19,12 @@ import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempSt
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { activeSessionExecution } from '../../../ragConversation/testSupport/continuousSessionFixture';
 import * as storeModule from '../../../ragConversation/conversationSessions';
-import {
-  dailyArtifactFixture,
-  identity,
-} from './overviewDailyArtifactTestFixture';
+import { dailyArtifactFixture, identity } from './overviewDailyArtifactTestFixture';
 import { installDailyHistorySource } from './overviewDailyHistoryJourney';
 import { registerOverviewNativeSceneFixture } from './overviewNativeSceneFixture';
 
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic',
+jest.mock('../../../storage/officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'synthetic',
   isSQLCipher: () => true,
   open: jest.fn(),
 }));
@@ -43,8 +40,7 @@ const scene = registerOverviewNativeSceneFixture({
 export const readyDailyScene = async () => ({
   status: 'ready',
   window: '00000000-0000-4000-8000-000000000222',
-  lock:
-    '00000000-0000-4000-8000-' + String(protectionGeneration).padStart(12, '0'),
+  lock: '00000000-0000-4000-8000-' + String(protectionGeneration).padStart(12, '0'),
 });
 export const card = 'overview-artifact-daily-report';
 export const back = async () => {
@@ -52,11 +48,7 @@ export const back = async () => {
   await requestSharedBack();
 };
 
-export async function mounted(
-  saved: boolean,
-  remote: boolean,
-  sharedRetention = false,
-) {
+export async function mounted(saved: boolean, remote: boolean, sharedRetention = false) {
   protectedData = true;
   protectionGeneration = 1;
   const app = captureDisplayTransitions();
@@ -64,8 +56,7 @@ export async function mounted(
   scene().dailyReportProbe(readyDailyScene);
   jest.mocked(conversationExecutionNative).mockReturnValue({
     ...activeSessionExecution(),
-    currentPhase: () =>
-      AppState.currentState === 'background' ? 'background' : 'active',
+    currentPhase: () => (AppState.currentState === 'background' ? 'background' : 'active'),
     protectedDataAvailable: async () => protectedData,
   });
   const f = await dailyArtifactFixture(':memory:', identity, remote);
@@ -133,7 +124,7 @@ export async function mounted(
   let store: ReturnType<typeof create> | undefined;
   const createSpy = jest
     .spyOn(storeModule, 'createConversationSessions')
-    .mockImplementation(options => {
+    .mockImplementation((options) => {
       const value = create(options);
       if (value.continuous) store = value;
       return value;
@@ -150,7 +141,7 @@ export async function mounted(
   );
   const active = () => {
     const snapshot = store!.getSnapshot();
-    return snapshot.sessions.find(item => item.id === snapshot.activeId)!;
+    return snapshot.sessions.find((item) => item.id === snapshot.activeId)!;
   };
   return {
     f,

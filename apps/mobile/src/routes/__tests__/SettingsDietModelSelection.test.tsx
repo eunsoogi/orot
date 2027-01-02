@@ -10,10 +10,7 @@ import {
 } from '@testing-library/react-native';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { bindImageInputPort } from '@orot/model-runtime';
-import {
-  getGenericPassword,
-  type UserCredentials,
-} from 'react-native-keychain';
+import { getGenericPassword } from '../../storage/deviceKeychain';
 import {
   ModelSettingsServicesContext,
   useModelSettingsServices,
@@ -30,7 +27,7 @@ import { verifyDietDecisionsSelection } from '../testSupport/verifyDietDecisions
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
 
 jest.mock(
-  'react-native-keychain',
+  '../../storage/deviceKeychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );
@@ -159,7 +156,7 @@ test('an unreadable existing slot cannot inherit the unrelated Calendar model', 
     username: 'synthetic-member',
     password: 'malformed',
     service: 'synthetic',
-    storage: 'synthetic' as UserCredentials['storage'],
+    storage: 'keychain',
   }));
   await expect(loadDietClassificationSelection()).rejects.toThrow();
   if (original) jest.mocked(getGenericPassword).mockImplementation(original);

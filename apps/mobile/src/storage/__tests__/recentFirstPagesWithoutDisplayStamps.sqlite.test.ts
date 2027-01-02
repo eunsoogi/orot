@@ -1,11 +1,8 @@
 import { openConversationToolLoadStore } from '../testSupport/conversationToolLoadFixture';
-import {
-  readRecordsSavedMaterial,
-  seedSyntheticMemory,
-} from '../testSupport/localScreenReads';
+import { readRecordsSavedMaterial, seedSyntheticMemory } from '../testSupport/localScreenReads';
 import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 /** The display-only revision stamp: total changes plus schema and data versions. */
 const displayStamp = (sql: string) =>
@@ -15,14 +12,13 @@ const displayStamp = (sql: string) =>
 // display-only revision stamp or minting a retained-paint receipt.
 test.each(['saved material', 'media'] as const)(
   'the %s first page runs no display-only revision SQL',
-  async page => {
+  async (page) => {
     const store = await openConversationToolLoadStore();
     try {
       await seedSyntheticMemory(store);
       const statements: string[] = [];
-      store.f.observeWorker(sql => statements.push(sql));
-      if (page === 'saved material')
-        expect(await readRecordsSavedMaterial(store)).toBe('ready');
+      store.f.observeWorker((sql) => statements.push(sql));
+      if (page === 'saved material') expect(await readRecordsSavedMaterial(store)).toBe('ready');
       else
         expect(
           (
@@ -31,7 +27,7 @@ test.each(['saved material', 'media'] as const)(
               undefined,
               new AbortController().signal,
             )
-          ).map(row => row.id),
+          ).map((row) => row.id),
         ).toEqual(['synthetic-source-0']);
       expect(statements.filter(displayStamp)).toEqual([]);
     } finally {

@@ -5,18 +5,9 @@
 /** Named statements on the card read paths. Anything else gets
  * `<verb>.<first table>`, which is still a code constant. */
 const named: readonly [RegExp, string][] = [
-  [
-    /FROM sqlite_master WHERE type = 'table' AND name = \?/,
-    'catalog.table_exists',
-  ],
-  [
-    /^\s*SELECT id, created_at, session_id, version FROM \(/,
-    'possibility.candidates',
-  ],
-  [
-    /ORDER BY a\.created_at DESC, a\.id DESC LIMIT/,
-    'possibility.candidates_strict',
-  ],
+  [/FROM sqlite_master WHERE type = 'table' AND name = \?/, 'catalog.table_exists'],
+  [/^\s*SELECT id, created_at, session_id, version FROM \(/, 'possibility.candidates'],
+  [/ORDER BY a\.created_at DESC, a\.id DESC LIMIT/, 'possibility.candidates_strict'],
   [
     /^\s*SELECT s\.id FROM conversation_artifact_sessions s\s+JOIN conversation_artifact_generation/,
     'possibility.session_owner',
@@ -82,18 +73,15 @@ export function overviewQueryName(sql: string): string {
       /\b(?:FROM|INTO|UPDATE|TABLE(?: IF NOT EXISTS)?)\s+([A-Za-z_][A-Za-z0-9_]{0,47})\b/i
         .exec(sql)?.[1]
         ?.toLowerCase();
-    return verb && table && registered.has(table)
-      ? `${verb}.${table}`
-      : 'unregistered';
+    return verb && table && registered.has(table) ? `${verb}.${table}` : 'unregistered';
   } catch {
     return 'unregistered';
   }
 }
 
 /** SQLite primary result codes, recovered from the fixed English text that
- * sqlite3_errmsg/sqlite3_errstr use. op-sqlite keeps the extended code in
- * native code only, so an extended code is reported only when the bridge
- * message carries it (`bind error <code>`). */
+ * sqlite3_errmsg/sqlite3_errstr use. Official native SQLite result
+ * codes are carried by the exact bridge/settlement failure. */
 const sqliteText: readonly [RegExp, number][] = [
   [/database table is locked/i, 6],
   [/database is locked/i, 5],
@@ -115,7 +103,12 @@ const sqliteText: readonly [RegExp, number][] = [
 export function sqliteCode(message: string): number | undefined {
   const bind = /\bbind error (\d{1,6})\b/.exec(message);
   if (bind) return Number(bind[1]);
-  const native = /op-sqlite|SQLITE_|sqlite/i.test(message);
+  const numeric =
+    /SQLite error code: (\d{1,6})\b|Native database transaction control failed \((\d{1,6})\)/.exec(
+      message,
+    );
+  if (numeric) return Number(numeric[1] ?? numeric[2]);
+  const native = /SQLITE_|sqlite/i.test(message);
   for (const [pattern, code] of sqliteText)
     if (pattern.test(message) && (code !== 9 || native)) return code;
   return native ? 0 : undefined;
@@ -129,8 +122,7 @@ const reasons: Readonly<Record<string, string>> = {
   'Report owner was retired.': 'owner_retired',
   'Report owner was retired before display.': 'owner_retired_display',
   'The exact stored report could not be confirmed.': 'exact_unconfirmed',
-  'The stored answer has no supported report structure.':
-    'unsupported_structure',
+  'The stored answer has no supported report structure.': 'unsupported_structure',
   'No saved report can be shown.': 'none_displayable',
   'The earlier report owner was retired.': 'earlier_owner_retired',
   'Startup report display owner retired.': 'startup_owner_retired',
@@ -194,9 +186,7 @@ export function failureKind(error: unknown): string {
     if (fields?.name !== undefined || fields?.message !== undefined) {
       const name = fields.name ?? '';
       if (
-        /^(Error|TypeError|RangeError|SyntaxError|ReferenceError|AbortError|ZodError)$/.test(
-          name,
-        )
+        /^(Error|TypeError|RangeError|SyntaxError|ReferenceError|AbortError|ZodError)$/.test(name)
       )
         return name.toLowerCase();
       if (failureReason(error)) return 'error';

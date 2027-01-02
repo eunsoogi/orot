@@ -16,7 +16,7 @@ const { setImmediate } = require('node:timers') as {
 
 /** Drain synchronous SQLite promise work by one event-loop turn, not by an elapsed-time budget. */
 export function completeSynchronousSqlWork(): Promise<void> {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     setImmediate(resolve);
   });
 }
@@ -25,10 +25,10 @@ export function completeSynchronousSqlWork(): Promise<void> {
 export function resultGate() {
   let enter!: () => void;
   let release!: () => void;
-  const entered = new Promise<void>(resolve => {
+  const entered = new Promise<void>((resolve) => {
     enter = resolve;
   });
-  const held = new Promise<void>(resolve => {
+  const held = new Promise<void>((resolve) => {
     release = resolve;
   });
   return {
@@ -41,14 +41,12 @@ export function resultGate() {
   };
 }
 
-export async function recordingSummaryRaceHarness(
-  beforeAudioCommit?: () => Promise<void>,
-) {
+export async function recordingSummaryRaceHarness(beforeAudioCommit?: () => Promise<void>) {
   const database = createDatabase();
-  // Match the installed op-sqlite transaction queue; raw execute still shares the active connection.
+  // Match the installed the native owner transaction queue; raw execute still shares the active connection.
   const runTransaction = database.transaction.bind(database);
   let transactionTail: Promise<void> = Promise.resolve();
-  database.transaction = operation => {
+  database.transaction = (operation) => {
     const result = transactionTail.then(() => runTransaction(operation));
     transactionTail = result.then(
       () => undefined,
@@ -66,7 +64,7 @@ export async function recordingSummaryRaceHarness(
     loadRepository: async () => repository,
     openMemory: async () => ({}) as AgentMemoryService,
     assertRecordingStopped: async () => {},
-    removeSource: async id => ({
+    removeSource: async (id) => ({
       sourceDeleted: await repository.sourceRecords.delete(id),
       memoriesDeleted: 0,
     }),
@@ -134,17 +132,17 @@ export function holdMetadataResult(repository: RecordRepository) {
   };
   const list = repository.list.bind(repository);
   const transaction = repository.transaction.bind(repository);
-  const read = jest.spyOn(repository, 'list').mockImplementation(async kind => {
+  const read = jest.spyOn(repository, 'list').mockImplementation(async (kind) => {
     const rows = await list(kind);
     if (kind === 'transcript_segment') await holdOnce();
     return rows;
   });
-  const gatedTransaction: RecordRepository['transaction'] = async operation => {
+  const gatedTransaction: RecordRepository['transaction'] = async (operation) => {
     let readMetadata = false;
     const result = await transaction((writer, sql) => {
       const observed: RecordWriter = {
         ...writer,
-        list: async kind => {
+        list: async (kind) => {
           const rows = await writer.list(kind);
           if (kind === 'transcript_segment') readMetadata = true;
           return rows;
@@ -154,8 +152,7 @@ export function holdMetadataResult(repository: RecordRepository) {
         observed,
         sql && {
           async execute(query, binds) {
-            if (query.includes('FROM transcript_segments AS retained'))
-              readMetadata = true;
+            if (query.includes('FROM transcript_segments AS retained')) readMetadata = true;
             return sql.execute(query, binds);
           },
         },
@@ -164,9 +161,7 @@ export function holdMetadataResult(repository: RecordRepository) {
     if (readMetadata) await holdOnce();
     return result;
   };
-  const tx = jest
-    .spyOn(repository, 'transaction')
-    .mockImplementation(gatedTransaction);
+  const tx = jest.spyOn(repository, 'transaction').mockImplementation(gatedTransaction);
   return {
     ...gate,
     restore: () => {

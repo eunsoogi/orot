@@ -8,7 +8,7 @@ import { useSettingsRouteSummaries } from '../SettingsRouteAccountSummaries';
 import { settingsRouteResolverOptions } from '../testSupport/settingsRouteTestSupport';
 
 let mockFocused = true;
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(
     () => mockFocused,
   ),

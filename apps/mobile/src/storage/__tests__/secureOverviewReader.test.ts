@@ -1,4 +1,4 @@
-import { IOS_LIBRARY_PATH, open, type DB } from '@op-engineering/op-sqlite';
+import { databaseLibraryPath, open, type DB } from '../officialDatabaseClient';
 import { AppState } from 'react-native';
 import { overviewShortCommitLock } from '../testSupport/overviewShortCommitLock';
 import { projectOverviewMetricSnapshot } from '../../routes/overview/metricLoader';
@@ -8,10 +8,8 @@ import {
   preferenceUpdatedAt,
 } from '../testSupport/secureOverviewReaderFixture';
 
-jest.mock('@op-engineering/op-sqlite', () =>
-  require('../../../test-support/opSqliteMock').opSqliteMock(
-    'synthetic-library',
-  ),
+jest.mock('../officialDatabaseClient', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-library'),
 );
 jest.mock('react-native', () => ({
   AppState: { currentState: 'active', addEventListener: jest.fn() },
@@ -28,16 +26,14 @@ test('production adapter opens the same existing owner and publishes only after 
   const publish = jest.fn(() => {
     f.events.push('publish');
   });
-  expect(await f.read(new Date(), new AbortController().signal, publish)).toBe(
-    'published',
-  );
+  expect(await f.read(new Date(), new AbortController().signal, publish)).toBe('published');
   expect(f.ready).toHaveBeenCalledTimes(1);
   expect(f.key).toHaveBeenCalledTimes(1);
   expect(f.rawWriter.execute).not.toHaveBeenCalled();
   expect(f.rawWriter.transaction).not.toHaveBeenCalled();
   expect(open).toHaveBeenCalledWith({
     name: 'synthetic.db',
-    location: IOS_LIBRARY_PATH,
+    location: databaseLibraryPath(),
     encryptionKey: 'synthetic-key',
     readOnly: true,
     failOnCreate: true,
@@ -52,10 +48,7 @@ test('production adapter opens the same existing owner and publishes only after 
   expect(publish).toHaveBeenCalledWith(
     expect.objectContaining({
       selection: ['sleep', 'heartRate'],
-      workoutChoiceWitness: JSON.stringify([
-        preferenceUpdatedAt,
-        preferenceValue,
-      ]),
+      workoutChoiceWitness: JSON.stringify([preferenceUpdatedAt, preferenceValue]),
     }),
     expect.any(Function),
   );
@@ -74,9 +67,7 @@ test('a shared-connection write during reader close keeps the committed snapshot
     nativeWrite = f.writer.execute('DELETE FROM health_observations');
   });
   const publish = jest.fn();
-  expect(await f.read(new Date(), new AbortController().signal, publish)).toBe(
-    'published',
-  );
+  expect(await f.read(new Date(), new AbortController().signal, publish)).toBe('published');
   await nativeWrite;
   expect(publish).toHaveBeenCalledTimes(1);
 });
@@ -87,9 +78,7 @@ test('a lock notification during the first read does not discard the chart', asy
     f.event({ kind: 'protectedData', available: false });
   });
   const publish = jest.fn();
-  expect(await f.read(new Date(), new AbortController().signal, publish)).toBe(
-    'published',
-  );
+  expect(await f.read(new Date(), new AbortController().signal, publish)).toBe('published');
   expect(publish).toHaveBeenCalledTimes(1);
   expect(f.protectedDataAvailable).not.toHaveBeenCalled();
 });
@@ -100,9 +89,9 @@ test('a real open failure stays a read failure without fallback', async () => {
     throw new Error('Synthetic open failure.');
   });
   const publish = jest.fn();
-  await expect(
-    f.read(new Date(), new AbortController().signal, publish),
-  ).rejects.toThrow('Protected Overview read unavailable.');
+  await expect(f.read(new Date(), new AbortController().signal, publish)).rejects.toThrow(
+    'Protected Overview read unavailable.',
+  );
   expect(publish).not.toHaveBeenCalled();
   expect(f.protectedDataAvailable).not.toHaveBeenCalled();
 });
@@ -113,9 +102,9 @@ test('keeps the non-iOS chart compatibility route without borrowing native stora
   try {
     const f = fixture();
     const publish = jest.fn();
-    await expect(
-      f.read(new Date(), new AbortController().signal, publish),
-    ).resolves.toBe('unavailable');
+    await expect(f.read(new Date(), new AbortController().signal, publish)).resolves.toBe(
+      'unavailable',
+    );
     expect(f.ready).not.toHaveBeenCalled();
     expect(f.protectedDataAvailable).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
@@ -136,7 +125,7 @@ test('the first protected chart waits for React Native to report startup phase',
   try {
     const publish = jest.fn();
     const result = f.read(new Date(), new AbortController().signal, publish);
-    await new Promise<void>(resolve => setImmediate(resolve));
+    await new Promise<void>((resolve) => setImmediate(resolve));
     expect(f.ready).not.toHaveBeenCalled();
     expect(f.protectedDataAvailable).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
@@ -152,9 +141,9 @@ test('the first protected chart waits for React Native to report startup phase',
 test('legacy reader close does not authorize a protected projection', async () => {
   const f = fixture(false);
   const publish = jest.fn();
-  await expect(
-    f.read(new Date(), new AbortController().signal, publish),
-  ).resolves.toBe('discarded');
+  await expect(f.read(new Date(), new AbortController().signal, publish)).resolves.toBe(
+    'discarded',
+  );
   expect(f.readerExecute).not.toHaveBeenCalled();
   expect(f.close).toHaveBeenCalledTimes(1);
   expect(publish).not.toHaveBeenCalled();
@@ -165,10 +154,10 @@ test('a held chart publishes its committed snapshot once while a shared-connecti
   const publish = jest.fn(() => f.events.push('publish'));
   let releaseSql!: () => void;
   let reached!: () => void;
-  const sqlGate = new Promise<void>(resolve => {
+  const sqlGate = new Promise<void>((resolve) => {
     releaseSql = resolve;
   });
-  const reading = new Promise<void>(resolve => {
+  const reading = new Promise<void>((resolve) => {
     reached = resolve;
   });
   let first = true;
@@ -214,9 +203,7 @@ test.each([
         await expect(snapshot).resolves.toBe('published');
         expect(publish).toHaveBeenCalledTimes(1);
       } else {
-        await expect(snapshot).rejects.toThrow(
-          'Protected Overview read unavailable.',
-        );
+        await expect(snapshot).rejects.toThrow('Protected Overview read unavailable.');
         expect(publish).not.toHaveBeenCalled();
       }
       locked.verifySingleWait();

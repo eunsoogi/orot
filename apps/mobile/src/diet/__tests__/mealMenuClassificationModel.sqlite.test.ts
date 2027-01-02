@@ -29,7 +29,7 @@ import {
 } from '../testSupport/mealMenuRecognitionTestSupport';
 
 jest.mock(
-  'react-native-keychain',
+  '../../storage/deviceKeychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );

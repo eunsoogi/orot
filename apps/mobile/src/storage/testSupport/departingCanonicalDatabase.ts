@@ -1,4 +1,4 @@
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../officialDatabaseClient';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { installConversationExecution } from '../../../test-support/installConversationExecution';
@@ -25,27 +25,18 @@ export async function departingCanonicalDatabase() {
   };
   const restoreModule = installConversationExecution(async () => unlocked, {
     encounterProtectedDataGeneration: async () =>
-      unlocked && !away
-        ? `00000000-0000-4000-8000-${String(epoch).padStart(12, '0')}`
-        : null,
+      unlocked && !away ? `00000000-0000-4000-8000-${String(epoch).padStart(12, '0')}` : null,
   });
   let observer: ((query: string) => void) | undefined;
   const record =
-    <Args extends unknown[], Result>(
-      execute: (query: string, ...args: Args) => Result,
-    ) =>
+    <Args extends unknown[], Result>(execute: (query: string, ...args: Args) => Result) =>
     (query: string, ...args: Args) => {
       statements.push(query);
       observer?.(query);
       return execute(query, ...args);
     };
-  const transactionWithSettlement: NativeSettledTransaction = async (
-    operation,
-    observe,
-  ) => {
-    await sqlite.database.transaction(tx =>
-      operation({ ...tx, execute: record(tx.execute) }),
-    );
+  const transactionWithSettlement: NativeSettledTransaction = async (operation, observe) => {
+    await sqlite.database.transaction((tx) => operation({ ...tx, execute: record(tx.execute) }));
     observe('committed');
   };
   const openedAt = epoch;
@@ -75,8 +66,7 @@ export async function departingCanonicalDatabase() {
       observer = next;
     },
     /** The generic opener would hide the native number, so nothing may use it. */
-    openedOnce: () =>
-      open.mock.calls.length === 0 && openNative.mock.calls.length === 1,
+    openedOnce: () => open.mock.calls.length === 0 && openNative.mock.calls.length === 1,
     startupCurrent: () => epoch === openedAt,
     leave() {
       display.move('inactive');
@@ -106,6 +96,4 @@ export async function departingCanonicalDatabase() {
     },
   };
 }
-export type DepartingCanonicalDatabase = Awaited<
-  ReturnType<typeof departingCanonicalDatabase>
->;
+export type DepartingCanonicalDatabase = Awaited<ReturnType<typeof departingCanonicalDatabase>>;

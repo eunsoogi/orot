@@ -15,7 +15,7 @@ const mockNavigation = {
   isFocused: jest.fn(() => true),
   addListener: jest.fn(() => () => undefined),
 };
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').controlledNavigationMock(
     () => mockNavigation,
   ),

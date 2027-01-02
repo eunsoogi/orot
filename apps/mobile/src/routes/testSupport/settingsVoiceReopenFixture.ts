@@ -1,4 +1,7 @@
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../storage/deviceKeychain';
 import { createConsentAuthority } from '../../agent/execution/consentAuthority';
 import {
   liveVoiceModelId,
@@ -25,14 +28,14 @@ export function installSyntheticKeychain() {
   jest.mocked(getGenericPassword).mockImplementation(async options => {
     const service = options?.service ?? '';
     const item = items.get(service);
-    return item ? { ...item, service, storage: 'synthetic' as never } : false;
+    return item ? { ...item, service, storage: 'keychain' as const } : false;
   });
   jest
     .mocked(setGenericPassword)
     .mockImplementation(async (username, password, options) => {
       const service = options?.service ?? '';
       items.set(service, { username, password });
-      return { service, storage: 'synthetic' as never };
+      return { service, storage: 'keychain' as const };
     });
   return items;
 }

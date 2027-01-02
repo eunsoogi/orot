@@ -1,3 +1,4 @@
+import type { CopyEncryptedTo } from './officialDatabaseFacade';
 import { createGuardedSqlQuery } from './guardedSqlQuery';
 import { observeScopedMutationControl } from './scopedMutationControl';
 import type { NativeSettledTransaction } from './nativeTransactionSettlement';
@@ -12,10 +13,7 @@ import {
   createGuardedRecordTransaction,
   type GuardedTransactionScope,
 } from './guardedRecordTransaction';
-import {
-  dispatchGuardedMutation,
-  type GuardedMutationBoundary,
-} from './guardedMutationBoundary';
+import { dispatchGuardedMutation, type GuardedMutationBoundary } from './guardedMutationBoundary';
 import { registerStepAnchorConnection } from './workoutStepAnchorSql';
 import {
   registerExclusiveDatabaseSection,
@@ -50,11 +48,11 @@ export {
 } from './protectedReadLease';
 function settleTrace<T>(span: DatabaseTraceSpan, work: Promise<T>) {
   return work.then(
-    value => {
+    (value) => {
       span('settled');
       return value;
     },
-    error => {
+    (error) => {
       span('failed');
       throw error;
     },
@@ -87,7 +85,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
   };
   const notifySettlement = () => {
     if (epoch.pending === 0 && epoch.dirtyTransactions === 0)
-      epoch.settleListeners?.forEach(listener => listener());
+      epoch.settleListeners?.forEach((listener) => listener());
   };
   const track = <R>(
     call: () => R,
@@ -104,7 +102,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
       if (!searchIndexOnly) epoch.recordMutation++;
     };
     // Direct execute shares the native connection with tx.execute. Either can
-    // make an admitted callback dirty, and op-sqlite commits after it returns.
+    // make an admitted callback dirty, and the native owner commits after it returns.
     if (metadataOnly) epoch.pendingWorkoutMetadata++;
     else {
       // Each live display admission is retired by this mutation tick.
@@ -126,15 +124,8 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     };
     try {
       if (!possibleAggregateReceipt) retireSettledRecentDisplay(epoch);
-      const result = dispatchGuardedMutation(
-        epoch.preDispatchRetirements,
-        call,
-        trace,
-      );
-      if (
-        result &&
-        typeof (result as unknown as PromiseLike<unknown>).then === 'function'
-      )
+      const result = dispatchGuardedMutation(epoch.preDispatchRetirements, call, trace);
+      if (result && typeof (result as unknown as PromiseLike<unknown>).then === 'function')
         return Promise.resolve(result).finally(finish) as R;
       finish();
       return result;
@@ -146,10 +137,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
   const query = createGuardedSqlQuery(track, epoch);
   const execute: SqlDatabase['execute'] = (sql, binds) => {
     const span = beginDatabaseTrace(isReadStatement(sql) ? 'read' : 'write');
-    if (!span)
-      return admission.shared(() =>
-        query(sql, () => native.execute(sql, binds)),
-      );
+    if (!span) return admission.shared(() => query(sql, () => native.execute(sql, binds)));
     return settleTrace(
       span,
       admission.shared(() => {
@@ -169,13 +157,11 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     query,
     deleteTrace,
   });
-  const ordinaryTransaction: SqlDatabase['transaction'] = operation => {
+  const ordinaryTransaction: SqlDatabase['transaction'] = (operation) => {
     // Queued until the callback is admitted; settled after native settlement.
     const span = beginDatabaseTrace('transaction');
     const run = () => transaction(operation, span);
-    const scheduled = nativeSettlement
-      ? admission.exclusive(run)
-      : admission.shared(run);
+    const scheduled = nativeSettlement ? admission.exclusive(run) : admission.shared(run);
     return span ? settleTrace(span, scheduled) : scheduled;
   };
   const proxy = new Proxy(native, {
@@ -202,8 +188,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
             ),
           );
       if (typeof key === 'string' && synchronousSqlHooks.has(key))
-        return (...args: unknown[]) =>
-          admission.synchronous(() => value.apply(target, args));
+        return (...args: unknown[]) => admission.synchronous(() => value.apply(target, args));
       if (
         key === 'executeSync' ||
         key === 'executeRawSync' ||
@@ -219,18 +204,25 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
       )
         return (...args: unknown[]) =>
           admission.synchronous(() => track(() => value.apply(target, args)));
-      return (...args: unknown[]) =>
-        admission.synchronous(() => value.apply(target, args));
+      return (...args: unknown[]) => admission.synchronous(() => value.apply(target, args));
     },
   });
   attachProtectedReadEpoch(proxy, epoch);
   // Reuse the original statement guard within an already admitted section.
   const executeScoped: SqlDatabase['execute'] = (sql, binds) =>
     query(sql, () => native.execute(sql, binds));
-  registerExclusiveDatabaseSection(proxy, work =>
-    admission.exclusive(() => runDatabaseSection(work, executeScoped)),
+  const copy = Reflect.get(native, 'copyEncryptedTo') as CopyEncryptedTo | undefined;
+  registerExclusiveDatabaseSection(proxy, (work) =>
+    admission.exclusive(() =>
+      runDatabaseSection(
+        work,
+        executeScoped,
+        false,
+        typeof copy === 'function' ? (target) => copy.call(native, target) : undefined,
+      ),
+    ),
   );
-  registerSharedDatabaseReadSection(proxy, work =>
+  registerSharedDatabaseReadSection(proxy, (work) =>
     admission.shared(() => runDatabaseSection(work, executeScoped, true)),
   );
   registerStepAnchorConnection(

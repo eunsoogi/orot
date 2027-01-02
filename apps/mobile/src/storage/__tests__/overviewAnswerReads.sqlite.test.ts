@@ -1,13 +1,9 @@
 import { gate } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
 import { closeScreenReader } from '../committedScreenRead';
 import { beginOverviewAnswerReads } from '../overviewAnswerReads';
-import {
-  deliverLocks,
-  losses,
-  withAnswerReads,
-} from '../testSupport/overviewAnswerReadsFixture';
+import { deliverLocks, losses, withAnswerReads } from '../testSupport/overviewAnswerReadsFixture';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 jest.mock('../nativeProtectedData', () => ({
   createNativeProtectedDataWitness: jest.fn(),
 }));
@@ -47,7 +43,7 @@ test('an idle connection leaves writers free, and reads at once take turns', () 
     release.release();
     expect(await first).toEqual(['a', 'b']);
     expect(await second).toEqual(['a', 'b']);
-    await database.transaction(async tx => {
+    await database.transaction(async (tx) => {
       await tx.execute('DELETE FROM sample');
     });
     expect(await names(signal)).toEqual([]);
@@ -69,8 +65,8 @@ test('a failed statement ends the connection; a cancelled read does not', () =>
     expect(await names(signal)).toEqual(['a', 'b']);
     expect(count).toMatchObject({ opened: 1, closed: 0 });
     await expect(
-      read(signal, open =>
-        open().transaction(async tx => {
+      read(signal, (open) =>
+        open().transaction(async (tx) => {
           await tx.execute('SELECT missing FROM sample');
         }),
       ),

@@ -48,8 +48,7 @@ node "$repository_root/scripts/tests/test-calendar-decisions-transport.mjs"
 # The record of the latest starts: its names, its file and what changed in a widget.
 "$repository_root/scripts/tests/cold-overview-host.sh"
 
-# The installed and patched Keychain and SQLCipher packages, so dependencies must be installed.
-# The app ships OpenSSL 3, so SQLCipher is linked with the same major version.
+# Installed Keychain behavior and the official stock SQLCipher Apple package.
 "$repository_root/scripts/tests/keychain-query-host.sh"
-PKG_CONFIG_PATH="$(brew --prefix openssl@3)/lib/pkgconfig" \
-  "$repository_root/scripts/tests/sqlcipher-counter-host.sh"
+bash "$repository_root/scripts/native-cache/run-tests.sh"
+bash "$repository_root/scripts/native-storage/run-host-tests.sh"

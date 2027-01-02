@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppText } from '../../layout/AppText';

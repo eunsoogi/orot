@@ -41,7 +41,7 @@ export const capabilityScenarios = [
   'visit-questions',
   'openai-tools',
   'chart-foundation',
-  'svg-foundation',
+  'chart-property-foundation',
 ] as const;
 
 export type TestRoute =

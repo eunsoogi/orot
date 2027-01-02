@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { t } from '../i18n';
 import { useDietMenuAnalysis } from '../diet/dietMenuAnalysisPorts';
 import type { MealMenuRecognitionGate } from '../diet/mealMenuRecognitionGate';

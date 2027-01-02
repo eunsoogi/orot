@@ -1,11 +1,9 @@
 import type { SqlDatabase } from '@orot/storage';
+import type { CopyEncryptedTo } from '../storage/officialDatabaseFacade';
 import { removeTransferConsents } from '../storage/removeTransferConsents';
 import { verifyDatabaseSnapshot } from './iCloudBackupDatabaseExport';
 
-const SNAPSHOT_ALIAS = 'orot_icloud_restore_snapshot';
 const HEX_KEY = /^[0-9a-f]{64}$/i;
-
-const sqlString = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
 export interface ICloudBackupRestoreImportTarget {
   directory: string;
@@ -20,16 +18,13 @@ export interface ICloudBackupRestoreImportTarget {
 }
 
 export interface ICloudBackupRestoreDatabaseDriver {
-  /** Creates and opens the restored file with the device database key. */
-  create(directory: string, name: string, key: string): SqlDatabase;
+  /** Opens the already copied restored file with its device key, never creating it. */
+  openRestored(directory: string, name: string, key: string): SqlDatabase;
   /** Opens an existing file read-only, never creating it. */
   openExisting(directory: string, name: string, key: string): SqlDatabase;
 }
 
-async function readUserVersion(
-  database: SqlDatabase,
-  schema: string,
-): Promise<number> {
+async function readUserVersion(database: SqlDatabase, schema: string): Promise<number> {
   const result = await database.execute(`PRAGMA ${schema}.user_version`);
   const version = result.rows[0]?.user_version;
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0)
@@ -37,17 +32,10 @@ async function readUserVersion(
   return version;
 }
 
-/**
- * Re-encrypts the downloaded snapshot into a new file under the device
- * database key, inside the restore folder. The device database is not opened
- * and no file outside the restore folder is written. `sqlcipher_export` does
- * not copy `user_version`, so it is set explicitly and then checked, together
- * with the cipher pages and SQLite's own check, by opening the new file again.
- *
- * A withdrawn consent must not come back with the records, so the new file loses the
- * transfer consents of the backup here, before it can be placed. A failure rejects,
- * and the caller discards the folder. Returns whether the backup held any.
- */
+/** Re-encrypts the independently keyed downloaded snapshot into a new file
+ * under the device key through the official online backup API. Both native
+ * handles settle before the candidate can be placed. Transfer consents are
+ * removed in their existing committed transaction before final readback. */
 export async function importDatabaseSnapshot(
   target: ICloudBackupRestoreImportTarget,
   driver: ICloudBackupRestoreDatabaseDriver,
@@ -55,33 +43,27 @@ export async function importDatabaseSnapshot(
   if (!HEX_KEY.test(target.snapshotKey) || !HEX_KEY.test(target.databaseKey))
     throw new Error('A restore key is invalid.');
   const directory = target.directory.replace(/\/+$/, '');
-  const snapshot = `${directory}/${target.snapshotName}`;
-  const restored = driver.create(
-    directory,
-    target.restoredName,
-    target.databaseKey,
-  );
+  const snapshot = driver.openExisting(directory, target.snapshotName, target.snapshotKey);
+  try {
+    const version = await readUserVersion(snapshot, 'main');
+    if (version !== target.schemaVersion) throw new Error('The snapshot schema version differs.');
+    const copy = Reflect.get(snapshot, 'copyEncryptedTo') as CopyEncryptedTo | undefined;
+    if (typeof copy !== 'function')
+      throw new Error('Native encrypted database copy is unavailable.');
+    await copy.call(snapshot, { directory, name: target.restoredName, key: target.databaseKey });
+  } finally {
+    if (!snapshot.closeAsync) throw new Error('Native database closure is unavailable.');
+    await snapshot.closeAsync();
+  }
+  const restored = driver.openRestored(directory, target.restoredName, target.databaseKey);
   let consentsRemoved = false;
   try {
-    await restored.execute(
-      `ATTACH DATABASE ${sqlString(snapshot)} AS ${SNAPSHOT_ALIAS} KEY ${sqlString(target.snapshotKey)}`,
-    );
-    try {
-      const version = await readUserVersion(restored, SNAPSHOT_ALIAS);
-      if (version !== target.schemaVersion)
-        throw new Error('The snapshot schema version differs.');
-      await restored.execute(
-        `SELECT sqlcipher_export('main', '${SNAPSHOT_ALIAS}')`,
-      );
-      await restored.execute(`PRAGMA main.user_version = ${version}`);
-    } finally {
-      await restored.execute(`DETACH DATABASE ${SNAPSHOT_ALIAS}`);
-    }
-    await restored.transaction(async tx => {
+    await restored.transaction(async (tx) => {
       consentsRemoved = await removeTransferConsents(tx);
     });
   } finally {
-    await restored.closeAsync?.();
+    if (!restored.closeAsync) throw new Error('Native database closure is unavailable.');
+    await restored.closeAsync();
   }
   await verifyDatabaseSnapshot(
     driver.openExisting(directory, target.restoredName, target.databaseKey),

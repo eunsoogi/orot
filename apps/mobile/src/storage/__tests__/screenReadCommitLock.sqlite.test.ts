@@ -12,7 +12,7 @@ import {
   screenReadLockFixture,
 } from '../testSupport/screenReadLockWorkers';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 /** Screen reads and writer commits on separate threads (#4065): a reader
  * statement that holds SQLite's shared lock past the writer's 120 ms commit
@@ -51,18 +51,18 @@ test('a COMMIT after the callback interrupts the running reader statement instea
   try {
     const firstRead = readCommittedScreen(
       owner,
-      async db => (await db.execute(slowRead)).rows.length,
+      async (db) => (await db.execute(slowRead)).rows.length,
       'one',
     );
     await holding;
-    const saved = owner.transaction(async tx => {
+    const saved = owner.transaction(async (tx) => {
       await tx.execute('UPDATE t SET v = v + 1000 WHERE v = 1');
     });
     // Asked after the save started: answered by the reader after the commit.
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20));
     const laterRead = readCommittedScreen(
       owner,
-      async db => (await db.execute('SELECT max(v) AS v FROM t')).rows[0]?.v,
+      async (db) => (await db.execute('SELECT max(v) AS v FROM t')).rows[0]?.v,
       'one',
     );
     // The held reader statement ends only when it is interrupted, so a save that
@@ -73,9 +73,9 @@ test('a COMMIT after the callback interrupts the running reader statement instea
     await expect(laterRead).resolves.toBe(1001);
     expect([...served].sort()).toEqual(['reader', 'writer']);
     expect(fixture.committed(changed)).toEqual([{ v: 1001 }]);
-    expect(
-      fixture.writerLog.filter(entry => entry.sql === 'COMMIT'),
-    ).toMatchObject([{ kind: 'ok' }]);
+    expect(fixture.writerLog.filter((entry) => entry.sql === 'COMMIT')).toMatchObject([
+      { kind: 'ok' },
+    ]);
     expect(runningScreenReadStatements()).toBe(0);
   } finally {
     await fixture.close();
@@ -84,7 +84,7 @@ test('a COMMIT after the callback interrupts the running reader statement instea
 
 test.each(['direct', 'owned'] as const)(
   'a synchronous %s COMMIT interrupts the running reader statement, saves, and the writer answers that read',
-  async kind => {
+  async (kind) => {
     const fixture = screenReadLockFixture();
     const owner = guardedNativeDatabase(
       fixture.native,
@@ -101,11 +101,11 @@ test.each(['direct', 'owned'] as const)(
     try {
       const read = readCommittedScreen(
         owner,
-        async db => (await db.execute(slowRead)).rows.length,
+        async (db) => (await db.execute(slowRead)).rows.length,
         'one',
       );
       await holding;
-      await owner.transaction(async tx => {
+      await owner.transaction(async (tx) => {
         await tx.execute('UPDATE t SET v = v + 1000 WHERE v = 1');
         if (kind === 'owned') ownedTransactionCommit(tx)!(() => undefined);
         else tx.commit();
@@ -128,7 +128,7 @@ test('an autocommit write interrupts the running reader statement, then saves', 
   try {
     const read = readCommittedScreen(
       owner,
-      async db => (await db.execute(slowRead)).rows.length,
+      async (db) => (await db.execute(slowRead)).rows.length,
       'one',
     );
     await holding;
@@ -149,7 +149,7 @@ test('an interrupted multi-statement read restarts on the reader with a fresh ve
     if (fixture.dispatched().includes(slowRead)) signal();
   });
   try {
-    const read = readCommittedScreen(owner, async db => {
+    const read = readCommittedScreen(owner, async (db) => {
       const before = await db.execute(changed);
       await db.execute(slowRead);
       return [before.rows, (await db.execute(changed)).rows];

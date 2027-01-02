@@ -17,22 +17,9 @@ import { ExternalMedicalEvidenceScreen } from '../ExternalMedicalEvidenceScreen'
 import type { EuropePmcMedicalEvidenceService } from '../europePmc';
 import { publications } from '../testSupport/literatureLayoutFixtures';
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: React.ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: React.ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
-});
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
+  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
+);
 
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');

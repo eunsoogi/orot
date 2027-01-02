@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { MeasuredSurfaceContent } from '../navigation/MeasuredNavigationSurface';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
@@ -58,6 +58,17 @@ export function ClassificationReaderWindowBody({
           lane.passive.laneWidth + appSpacing.lg,
       }
     : undefined;
+  const contentRail = rail?.rail ?? lane.passive;
+  const basePadding = {
+    left:
+      contentRail?.side === 'left'
+        ? contentRail.laneWidth + appSpacing.lg
+        : appSpacing.lg,
+    right:
+      contentRail?.side === 'right'
+        ? contentRail.laneWidth + appSpacing.lg
+        : appSpacing.lg,
+  };
   const clearance = useTopActionClearance();
   const label = t('medicalAppointments.closeReader');
   const testID = 'classification-close-reader';
@@ -87,8 +98,9 @@ export function ClassificationReaderWindowBody({
         onAction={lane.activateCompact}
         testID="classification-reader-floating-close"
       >
-        <SafeAreaView
+        <MeasuredSurfaceContent
           style={[styles.fill, rail?.content ?? passiveContent]}
+          basePadding={basePadding}
           testID="classification-reader-safe-body"
         >
           <View
@@ -110,7 +122,7 @@ export function ClassificationReaderWindowBody({
               {children}
             </View>
           </View>
-        </SafeAreaView>
+        </MeasuredSurfaceContent>
       </FloatingTopActionHost>
       {rail && <MeasuredModalCloseButton measurement={rail} />}
     </View>

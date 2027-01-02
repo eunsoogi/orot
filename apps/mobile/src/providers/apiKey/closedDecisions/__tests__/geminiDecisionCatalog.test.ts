@@ -12,7 +12,7 @@ import {
 } from '../decisionCatalog';
 
 jest.mock(
-  'react-native-keychain',
+  '../../../../storage/deviceKeychain',
   () =>
     require('../../../../../test-support/keychainMock').syntheticKeychain()
       .module,

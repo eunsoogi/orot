@@ -8,10 +8,10 @@ import { createEmptyConversation } from '../conversationEmptySession';
 
 async function fixture() {
   const f = await quarantinedHistoryFixture();
-  // OP-SQLite serializes transactions; the raw node:sqlite test adapter does not.
+  // the official native SQLite owner serializes transactions; the raw node:sqlite test adapter does not.
   const transaction = f.database.transaction.bind(f.database);
   let tail = Promise.resolve();
-  f.database.transaction = operation => {
+  f.database.transaction = (operation) => {
     const run = tail.then(() => transaction(operation));
     tail = run.catch(() => {});
     return run;
@@ -55,9 +55,7 @@ test('eleven interrupted turns cross a real ten-row page and terminate with fewe
     expect(f.read).toHaveBeenCalledTimes(2);
     expect(f.current().historyHasMore).toBe(false);
     expect(
-      f
-        .current()
-        .messages.filter(message => !message.incomplete && !message.failed),
+      f.current().messages.filter((message) => !message.incomplete && !message.failed),
     ).toHaveLength(4);
     expect(f.errors).toEqual([]);
   } finally {
@@ -72,9 +70,7 @@ test('stable quarantine notice on the final real page does not block context pre
     await f.quarantine();
     await f.state.start(1, 'session');
     expect(await f.state.prepareContext(1)).toBe(true);
-    expect(
-      f.current().messages.filter(message => message.historyUnavailable),
-    ).toHaveLength(1);
+    expect(f.current().messages.filter((message) => message.historyUnavailable)).toHaveLength(1);
     expect(f.errors).toEqual([]);
   } finally {
     f.state.dispose();
@@ -86,7 +82,7 @@ test('a changed durable lease with an old page cursor repeatedly fails until the
   const f = await fixture();
   try {
     await f.state.start(1, 'session');
-    await f.database.transaction(async tx => {
+    await f.database.transaction(async (tx) => {
       await tx.execute(
         "UPDATE conversation_artifact_sessions SET version = 2 WHERE id = 'session'",
       );
@@ -97,7 +93,7 @@ test('a changed durable lease with an old page cursor repeatedly fails until the
     const version = await f.storage.activeSessionVersion('session');
     expect(version).not.toBe(0);
     expect(await f.state.prepareContext(1)).toBe(false);
-    expect(f.errors.map(error => error.message)).toEqual([
+    expect(f.errors.map((error) => error.message)).toEqual([
       'Invalid conversation timeline cursor.',
       'Invalid conversation timeline cursor.',
     ]);
@@ -133,7 +129,7 @@ test('continuous selection rebinds a same-ID new lease and validates fresh pages
   try {
     await store.synchronizeModel();
     const id = store.getSnapshot().activeId;
-    await f.database.transaction(async tx => {
+    await f.database.transaction(async (tx) => {
       await tx.execute(
         "UPDATE conversation_artifact_sessions SET version = 2 WHERE id = 'session'",
       );
@@ -149,7 +145,7 @@ test('continuous selection rebinds a same-ID new lease and validates fresh pages
     }));
     store.setDraft(id, 'Synthetic new question');
     await store.send(id, send);
-    const session = store.getSnapshot().sessions.find(item => item.id === id)!;
+    const session = store.getSnapshot().sessions.find((item) => item.id === id)!;
     expect(send).toHaveBeenCalledTimes(1);
     expect(session.modelSelectionFailed).toBe(false);
     expect(session.historyLoadFailed).toBe(false);
@@ -167,10 +163,7 @@ test('continuous selection rebinds a same-ID new lease and validates fresh pages
 });
 
 test('a missing page owner cannot certify a failed or partially rebound history', async () => {
-  for (const failure of [
-    { restoreFailed: true },
-    { leaseRefreshRequired: true },
-  ]) {
+  for (const failure of [{ restoreFailed: true }, { leaseRefreshRequired: true }]) {
     const state = createConversationPagedRestoreState({
       read: jest.fn(),
       find: () => ({ ...createEmptyConversation(1), ...failure }),

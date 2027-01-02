@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useOptionalMeasuredInsets } from './MeasuredNavigationSurface';
 import {
   NAVIGATION_CONTENT_GAP,
   navigationContentInsetStyle,
@@ -13,7 +13,7 @@ export const NavigationOcclusionContext =
 /** Returns the shell's shared four-edge reservation and additional scroll clearance. */
 export function useNavigationOcclusion(): NavigationOcclusion {
   const occlusion = useContext(NavigationOcclusionContext);
-  const insets = useContext(SafeAreaInsetsContext);
+  const insets = useOptionalMeasuredInsets();
   return (
     occlusion ??
     resolveNavigationOcclusion({

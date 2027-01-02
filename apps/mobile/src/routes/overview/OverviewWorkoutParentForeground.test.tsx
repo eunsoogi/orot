@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/observableFocus';
 import '../../../test-support/mocks/overviewDatabase';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { AppState, type AppStateStatus } from 'react-native';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { readIsolatedOverview } from '../../storage/secureDatabase';

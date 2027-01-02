@@ -25,23 +25,31 @@ async function pressAppointmentAction(testID: string, label: string) {
     );
 }
 
-jest.mock('react-native-safe-area-context', () => {
+jest.mock('../../navigation/MeasuredNavigationSurface', () => {
   const React = jest.requireActual('react') as typeof import('react');
   const { View: NativeView } = jest.requireActual(
     'react-native',
   ) as typeof import('react-native');
 
   return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
+    useOptionalMeasuredInsets:
+      require('../../../test-support/safeAreaMock').optionalFixtureInsets({
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 34,
+      }),
+    MeasuredWindowLayout:
+      require('../../../test-support/safeAreaMock').fixtureWindowOwner(() => ({
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 34,
+      })),
+    useMeasuredSurfaceInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
+    MeasuredLocalLayout: ({ children }: { children?: ReactNode }) =>
       React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({
+    MeasuredSurfaceContent: ({
       children,
       edges,
       style,

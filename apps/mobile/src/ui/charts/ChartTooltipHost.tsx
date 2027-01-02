@@ -17,7 +17,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import { AppText } from '../../layout/AppText';
 import {
   chartTooltipStyles as styles,

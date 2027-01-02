@@ -3,7 +3,7 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from './deviceKeychain';
 import {
   isWithdrawalUnfinished,
   type ConsentWithdrawal,

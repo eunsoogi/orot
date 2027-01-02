@@ -1,5 +1,8 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { protectedSqlRead } from './guardedMutationBoundary';
+import type { CopyEncryptedTo } from './officialDatabaseFacade';
+
+export type SectionSqlExecutor = SqlExecutor & { copyEncryptedTo?: CopyEncryptedTo };
 
 /**
  * Runs `work` alone on the connection: statements and transactions from the
@@ -13,7 +16,7 @@ import { protectedSqlRead } from './guardedMutationBoundary';
  * as starting a backup) waits for this section to end and never settles.
  */
 export type ExclusiveDatabaseSection = <T>(
-  work: (executor: SqlExecutor) => Promise<T>,
+  work: (executor: SectionSqlExecutor) => Promise<T>,
 ) => Promise<T>;
 
 const sections = new WeakMap<SqlDatabase, ExclusiveDatabaseSection>();
@@ -39,10 +42,7 @@ export function sharedDatabaseReadSection(database: SqlDatabase) {
   return sharedReads.get(database);
 }
 
-export function aliasDatabaseSections(
-  database: SqlDatabase,
-  facade: SqlDatabase,
-) {
+export function aliasDatabaseSections(database: SqlDatabase, facade: SqlDatabase) {
   const section = sections.get(database);
   if (section) sections.set(facade, section);
   const sharedRead = sharedReads.get(database);
@@ -61,16 +61,23 @@ export function exclusiveDatabaseSection(
  * stray late call can never bypass the admission. */
 export function sectionExecutor(
   execute: SqlExecutor['execute'],
-): SqlExecutor & { close(): void } {
+  copyEncryptedTo?: CopyEncryptedTo,
+): SectionSqlExecutor & { close(): void } {
   let open = true;
   return {
     execute: (query, parameters) => {
-      if (!open)
-        return Promise.reject(
-          new Error('The exclusive database section has ended.'),
-        );
+      if (!open) return Promise.reject(new Error('The exclusive database section has ended.'));
       return execute(query, parameters);
     },
+    ...(copyEncryptedTo
+      ? {
+          copyEncryptedTo: (target) => {
+            if (!open)
+              return Promise.reject(new Error('The exclusive database section has ended.'));
+            return copyEncryptedTo(target);
+          },
+        }
+      : {}),
     close: () => {
       open = false;
     },
@@ -78,16 +85,17 @@ export function sectionExecutor(
 }
 
 export async function runDatabaseSection<T>(
-  work: (executor: SqlExecutor) => Promise<T>,
+  work: (executor: SectionSqlExecutor) => Promise<T>,
   execute: SqlExecutor['execute'],
   readOnly = false,
+  copyEncryptedTo?: CopyEncryptedTo,
 ): Promise<T> {
-  const executor = sectionExecutor((sql, binds) =>
-    readOnly && !protectedSqlRead(sql)
-      ? Promise.reject(
-          new Error('A shared read section accepts only read statements.'),
-        )
-      : execute(sql, binds),
+  const executor = sectionExecutor(
+    (sql, binds) =>
+      readOnly && !protectedSqlRead(sql)
+        ? Promise.reject(new Error('A shared read section accepts only read statements.'))
+        : execute(sql, binds),
+    readOnly ? undefined : copyEncryptedTo,
   );
   try {
     return await work(executor);

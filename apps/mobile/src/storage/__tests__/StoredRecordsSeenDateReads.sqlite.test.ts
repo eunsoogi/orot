@@ -1,7 +1,7 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import type { syntheticKeychain } from '../../../test-support/keychainMock';
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { open, type DB } from '../officialDatabaseClient';
 import {
   createManualHistoryRepository,
   createRecordRepository,
@@ -25,10 +25,7 @@ import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetu
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { advanceRecentManualIndex } from '../recentManualCatalogIndex';
 import { createSecureOverviewReader } from '../secureOverviewReader';
-import {
-  forgetStoredRecordsSeenDate,
-  readStoredRecordsSeenDate,
-} from '../storedRecordsSeenDate';
+import { forgetStoredRecordsSeenDate, readStoredRecordsSeenDate } from '../storedRecordsSeenDate';
 
 /* The existing screen reads run on a real SQLite file. The native driver's
  * reader handle and the Keychain are simulated. */
@@ -42,15 +39,15 @@ jest.mock('../../routes/recentSourceStorage', () => ({
     isCurrentLocalAgentMemoryDatabase: () => mockOwner.current,
   }),
 }));
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
 );
-jest.mock('react-native-keychain', () => {
+jest.mock('../deviceKeychain', () => {
   const keychain = require('../../../test-support/keychainMock');
   const { items, module } = keychain.syntheticKeychain();
   return { ...module, items };
 });
-const { items } = jest.requireMock('react-native-keychain') as Pick<
+const { items } = jest.requireMock('../deviceKeychain') as Pick<
   ReturnType<typeof syntheticKeychain>,
   'items'
 >;
@@ -72,11 +69,7 @@ beforeEach(async () => {
   await seed(file.database);
   await file.database.execute('DELETE FROM health_observations');
   owner = guardedNativeDatabase(file.database) as unknown as DB;
-  await completeCanonicalLocalStorageSetup(
-    owner,
-    createRecordRepository(owner),
-    () => true,
-  );
+  await completeCanonicalLocalStorageSetup(owner, createRecordRepository(owner), () => true);
   mockOwner.database = owner;
   mockOwner.current = true;
   jest.mocked(open).mockImplementation(() => {
@@ -150,28 +143,26 @@ const add: Record<Read, () => Promise<unknown>> = {
     });
     let indexed = false;
     while (!indexed)
-      await owner.transaction(async tx => {
+      await owner.transaction(async (tx) => {
         indexed = await advanceRecentManualIndex(tx, () => true);
       });
   },
 };
 const stored = async () => {
   await readStoredRecordsSeenDate();
-  return [...items.values()].map(item => item.password);
+  return [...items.values()].map((item) => item.password);
 };
 
 test.each(Object.keys(reads) as Read[])(
   'the %s stores the date only once it returns a stored record',
-  async name => {
+  async (name) => {
     // The database is open, set up and read, but holds no record.
     await reads[name]();
     expect(await stored()).toEqual([]);
     await add[name]();
     expect(await stored()).toEqual([]);
     await reads[name]();
-    expect(await stored()).toEqual([
-      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u),
-    ]);
+    expect(await stored()).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u)]);
   },
 );
 
@@ -192,7 +183,7 @@ test('a read whose database was replaced stores nothing', async () => {
 test('the chart is delivered unchanged while the Keychain does not answer', async () => {
   await add['At a Glance chart']();
   jest
-    .mocked(jest.requireMock('react-native-keychain').getGenericPassword)
+    .mocked(jest.requireMock('../deviceKeychain').getGenericPassword)
     .mockRejectedValueOnce(new Error('locked'));
   await reads['At a Glance chart']('ordinary');
   expect(await stored()).toEqual([]);
@@ -223,20 +214,12 @@ test.each([
         return installed;
       });
       await expect(
-        restoreICloudBackup(
-          'synthetic-snapshot',
-          { allowsCellularAccess: false },
-          dependencies,
-        ),
+        restoreICloudBackup('synthetic-snapshot', { allowsCellularAccess: false }, dependencies),
       ).resolves.toEqual(installed);
       expect(mockOwner.database).toBe(owner);
       expect(await stored()).toEqual(before);
       // Opening and setting up the restored database is not a read of records.
-      await completeCanonicalLocalStorageSetup(
-        owner,
-        createRecordRepository(owner),
-        () => true,
-      );
+      await completeCanonicalLocalStorageSetup(owner, createRecordRepository(owner), () => true);
       expect(await stored()).toEqual(before);
       await reads['recent recordings and documents']();
       expect(await stored()).toEqual(['2026-12-22']);

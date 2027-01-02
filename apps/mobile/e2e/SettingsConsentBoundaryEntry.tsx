@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, NativeModules, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { openSettingsCredentialNativeFixture } from './settingsCredentialNativeFixture';
 import { consentFixtureIdentity } from './settingsConsentNativeStore';
 import { createRealtimeSettingsPermission } from '../src/voiceConversation/createRealtimeSettingsPermission';
@@ -125,8 +128,8 @@ export function SettingsConsentBoundaryEntry() {
     }
   };
   return (
-    <SafeAreaProvider>
-      <SafeAreaView>
+    <MeasuredLocalLayout>
+      <MeasuredSurfaceContent>
         <View>
           <Text testID="settings-boundary-status">{status}</Text>
           {ready &&
@@ -143,7 +146,7 @@ export function SettingsConsentBoundaryEntry() {
               ),
             )}
         </View>
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }

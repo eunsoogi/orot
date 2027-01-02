@@ -1,5 +1,8 @@
 import { AppRegistry, StyleSheet } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import { ClassificationReaderGeometryProbe } from './ClassificationReaderGeometryProbe';
 import {
@@ -12,11 +15,11 @@ function ClassificationReaderGeometryEntry() {
   const reduceMotion = useNavigationReduceMotion();
   return (
     <NavigationMotionContext.Provider value={reduceMotion}>
-      <SafeAreaProvider>
-        <SafeAreaView style={styles.fill}>
+      <MeasuredLocalLayout>
+        <MeasuredSurfaceContent style={styles.fill}>
           <ClassificationReaderGeometryProbe />
-        </SafeAreaView>
-      </SafeAreaProvider>
+        </MeasuredSurfaceContent>
+      </MeasuredLocalLayout>
     </NavigationMotionContext.Provider>
   );
 }

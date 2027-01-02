@@ -4,10 +4,7 @@ import { captureConversationVisitCandidates } from '../../aiFeatures/integration
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { prepareConversationVisitTarget } from '../../aiFeatures/integration/conversationVisitTarget';
 import { question } from '../../aiFeatures/integration/testSupport/savedVisitQuestionsTestSupport';
-import {
-  configureScreenReads,
-  observeScreenReads,
-} from '../committedScreenRead';
+import { configureScreenReads, observeScreenReads } from '../committedScreenRead';
 import { deletePreparedVisitQuestions } from '../deletePreparedVisitQuestions';
 import { openScreenReadStore } from '../testSupport/screenReadsDuringHealthKitCommit';
 import { installScreenReader } from '../testSupport/screenReadWorkload';
@@ -21,13 +18,11 @@ import {
 } from '../testSupport/visitBackgroundEvidenceFixture';
 import { appendCapturedVisitTurn } from '../testSupport/visitBackgroundEvidenceRun';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 jest.setTimeout(60_000);
 
 beforeEach(() => {
-  jest
-    .spyOn(Date, 'now')
-    .mockReturnValue(Date.parse('2026-10-07T04:00:00.000Z'));
+  jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-07T04:00:00.000Z'));
 });
 afterEach(() => {
   configureScreenReads(undefined);
@@ -42,14 +37,13 @@ test('readSessionPresentationMany stays on read-only screen reader on digest mis
   try {
     const seeded = await seedPriorAiResultsForVisit(store.database, 25, 0);
     const registry = new LocalEvidenceReferenceRegistry();
-    const { background, registerSource } =
-      await readPriorAiResultsInPagesOfEight({
-        database: store.database,
-        storage: seeded.storage,
-        data: seeded.data,
-        registry,
-        expectedCount: 25,
-      });
+    const { background, registerSource } = await readPriorAiResultsInPagesOfEight({
+      database: store.database,
+      storage: seeded.storage,
+      data: seeded.data,
+      registry,
+      expectedCount: 25,
+    });
     const target = await prepareConversationVisitTarget({
       data: seeded.data,
       registry,
@@ -58,11 +52,7 @@ test('readSessionPresentationMany stays on read-only screen reader on digest mis
     });
     const captured = await captureConversationVisitCandidates({
       target: target!,
-      candidates: buildVisitQuestionCandidates(
-        seeded.citationItems,
-        background,
-        3,
-      ),
+      candidates: buildVisitQuestionCandidates(seeded.citationItems, background, 3),
       validate: async () => true,
       register: registerSource,
       registry,
@@ -109,17 +99,13 @@ test('readSessionPresentationMany stays on read-only screen reader on digest mis
     );
 
     const servedLegacy: string[] = [];
-    observeScreenReads(by => servedLegacy.push(by));
+    observeScreenReads((by) => servedLegacy.push(by));
     const closedBeforeLegacy = reader.counts.closed;
-    const [legacyRow] = await store.conversation.readSessionPresentationMany(
-      VISIT_SESSION_ID,
-      0,
-      [legacyId],
-    );
+    const [legacyRow] = await store.conversation.readSessionPresentationMany(VISIT_SESSION_ID, 0, [
+      legacyId,
+    ]);
     expect(
-      legacyRow &&
-        'archivedVisitBookmark' in legacyRow &&
-        legacyRow.archivedVisitBookmark,
+      legacyRow && 'archivedVisitBookmark' in legacyRow && legacyRow.archivedVisitBookmark,
     ).toBeTruthy();
     expect(servedLegacy).toEqual(['reader']);
     expect(reader.counts.closed - closedBeforeLegacy).toBe(0);
@@ -131,28 +117,24 @@ test('readSessionPresentationMany stays on read-only screen reader on digest mis
       createdAt: '2026-10-08T01:00:00.000Z',
     });
     const repo = createRecordRepository(store.database);
-    for (const [
-      index,
-      candidate,
-    ] of materialized.visitQuestions!.candidates.entries()) {
+    for (const [index, candidate] of materialized.visitQuestions!.candidates.entries()) {
       await repo.put('visit_question', {
         ...question(candidate.identity!.id, appointment.id, index + 1, []),
         questionText: candidate.questionText,
       });
     }
-    await store.database.transaction(async tx => {
+    await store.database.transaction(async (tx) => {
       await deletePreparedVisitQuestions(tx, appointment.id, ['vq-bg-1']);
     });
 
     const servedAfterDelete: string[] = [];
-    observeScreenReads(by => servedAfterDelete.push(by));
+    observeScreenReads((by) => servedAfterDelete.push(by));
     const closedBeforeDelete = reader.counts.closed;
-    const [afterDeleteRow] =
-      await store.conversation.readSessionPresentationMany(
-        VISIT_SESSION_ID,
-        0,
-        [VISIT_TURN_ID],
-      );
+    const [afterDeleteRow] = await store.conversation.readSessionPresentationMany(
+      VISIT_SESSION_ID,
+      0,
+      [VISIT_TURN_ID],
+    );
     expect(
       afterDeleteRow &&
         'archivedVisitBookmark' in afterDeleteRow &&

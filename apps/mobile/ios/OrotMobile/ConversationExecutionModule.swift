@@ -22,7 +22,7 @@ final class ConversationExecutionModule: RCTEventEmitter {
         true
     }
 
-    override var methodQueue: DispatchQueue! {
+    override var methodQueue: DispatchQueue {
         DispatchQueue.main
     }
 

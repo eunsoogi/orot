@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState } from 'react';
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import { Alert } from 'react-native';
 import {
   notifyChatGPTAccountChanged,

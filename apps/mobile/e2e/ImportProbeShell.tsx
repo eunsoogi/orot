@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 
 /** Supplies a bounded viewport to the standalone production ScrollView; diagnostics remain ordinary siblings. */
 export function ImportProbeShell({
@@ -9,9 +12,11 @@ export function ImportProbeShell({
   readonly children: ReactNode;
 }) {
   return (
-    <SafeAreaProvider style={styles.root}>
-      <SafeAreaView style={styles.root}>{children}</SafeAreaView>
-    </SafeAreaProvider>
+    <MeasuredLocalLayout style={styles.root}>
+      <MeasuredSurfaceContent style={styles.root}>
+        {children}
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }
 

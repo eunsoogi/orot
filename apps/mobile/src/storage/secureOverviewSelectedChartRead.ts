@@ -2,7 +2,7 @@ import {
   observeOverviewPointCommits,
   type OverviewPointCommitReceipt,
 } from '../routes/overview/overviewPointCommits';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from './officialDatabaseClient';
 import type { SqlExecutor } from '@orot/storage';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import type { OverviewReadOutcome } from '../routes/overview/independentOverviewSnapshot';
@@ -43,9 +43,7 @@ const hasStoredReading = ({ chart }: SelectedOverviewSnapshot) =>
 
 /** Own the full selected snapshot and its commit observers across the protected
  * read, handing them off only when the runner publishes that snapshot. */
-export function createSecureOverviewSelectedChartRead(
-  run: RunSecureOverviewChart,
-) {
+export function createSecureOverviewSelectedChartRead(run: RunSecureOverviewChart) {
   const chart =
     (mode: 'ordinary' | 'initial' | 'committed') =>
     (
@@ -59,18 +57,11 @@ export function createSecureOverviewSelectedChartRead(
       let pointCommits: OverviewPointCommitReceipt | undefined;
       const noteRead = observeStoredRecordsRead();
       return run(
-        async tx => {
-          const snapshot = await readStoredOverview(
-            tx,
-            now,
-            mode !== 'ordinary',
-          );
+        async (tx) => {
+          const snapshot = await readStoredOverview(tx, now, mode !== 'ordinary');
           if (
             !snapshot.selection.some(
-              key =>
-                key === 'bodyMass' ||
-                key === 'bloodPressure' ||
-                key === 'steps',
+              (key) => key === 'bodyMass' || key === 'bloodPressure' || key === 'steps',
             )
           ) {
             pointCommits?.end();
@@ -92,29 +83,25 @@ export function createSecureOverviewSelectedChartRead(
         reborrow,
         mode === 'initial',
         {
-          beforeRead: owner => {
+          beforeRead: (owner) => {
             pointCommits?.end();
             pointCommits = observeOverviewPointCommits(
               agentMemoryDatabaseFacade(owner),
               now,
               signal,
             );
-            receipt = observeOverviewSleepProjection(
-              agentMemoryDatabaseFacade(owner),
-              now,
-              signal,
-            );
+            receipt = observeOverviewSleepProjection(agentMemoryDatabaseFacade(owner), now, signal);
           },
         },
       ).then(
-        result => {
+        (result) => {
           if (result !== 'published') {
             receipt?.end();
             pointCommits?.end();
           }
           return result;
         },
-        error => {
+        (error) => {
           receipt?.end();
           pointCommits?.end();
           throw error;

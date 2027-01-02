@@ -3,7 +3,7 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../../../storage/deviceKeychain';
 import * as generation from '../../../agent/execution/consentGeneration';
 import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentialStore';
 import { apiKeyProviders } from '../../../providers/apiKey/apiKeyProviderRegistry';

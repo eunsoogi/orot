@@ -1,4 +1,4 @@
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../../storage/officialDatabaseClient';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { NativeSettledTransaction } from '../../storage/nativeTransactionSettlement';
 import {
@@ -23,8 +23,13 @@ export async function withClearOpening(
     : secureDatabaseOpenFixture();
   const connections: ReturnType<typeof openSqliteTestDatabase>[] = [];
   const statements: string[] = [];
-  openNative.mockResolvedValue(undefined);
-  open.mockImplementation(() => {
+  open.mockReset();
+  let reservation: symbol | undefined;
+  openNative.mockImplementation(async () => {
+    if (reservation)
+      throw new Error('Synthetic canonical owner is still reserved.');
+    const identity = Symbol();
+    reservation = identity;
     const sql = openSqliteTestDatabase(filename);
     connections.push(sql);
     let closed = false;
@@ -35,7 +40,7 @@ export async function withClearOpening(
       await sql.database.transaction(operation);
       observe('committed');
     };
-    return {
+    const connection = {
       ...sql.database,
       execute: (query: string, params?: never[]) => {
         statements.push(query);
@@ -56,10 +61,21 @@ export async function withClearOpening(
       },
       transactionWithSettlement,
     } as unknown as DB;
+    return {
+      connection,
+      isCurrent: () => reservation === identity && !closed,
+      publish: () => reservation === identity && !closed,
+      releaseAfterClose: () => {
+        if (reservation !== identity || !closed) return false;
+        reservation = undefined;
+        return true;
+      },
+    };
   });
 
   try {
     await run({ storage, statements });
+    expect(open).not.toHaveBeenCalled();
   } finally {
     for (const { close } of connections)
       await Promise.resolve()

@@ -1,4 +1,4 @@
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import { act, render, screen } from '@testing-library/react-native';
 import { createRecordRepository, type RecordRepository } from '@orot/storage';
 import { StyleSheet, Text } from 'react-native';

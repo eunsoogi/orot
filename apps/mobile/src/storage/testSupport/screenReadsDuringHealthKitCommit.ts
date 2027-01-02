@@ -1,9 +1,5 @@
-import type { DB } from '@op-engineering/op-sqlite';
-import {
-  createRecordRepository,
-  insertMeal,
-  type SqlDatabase,
-} from '@orot/storage';
+import type { DB } from '../officialDatabaseClient';
+import { createRecordRepository, insertMeal, type SqlDatabase } from '@orot/storage';
 import {
   food,
   hash,
@@ -64,7 +60,7 @@ async function saveTurn(
 /**
  * #4065 measurement store: one synthetic file database behind the production
  * canonical wrapper (`guardCanonicalConnection`, exclusive native settlement)
- * and the shipping op-sqlite JS scheduler with one FIFO per connection.
+ * and the shipping the native owner JS scheduler with one FIFO per connection.
  * SQL runs on Node's JS thread: numbers show queueing and admission, not
  * SQLCipher or device speed.
  */
@@ -74,10 +70,7 @@ export async function openScreenReadStore(
 ) {
   const f = openOpSqliteFileQueue(options);
   const raw = f.database;
-  const transactionWithSettlement: NativeSettledTransaction = async (
-    operation,
-    settle,
-  ) => {
+  const transactionWithSettlement: NativeSettledTransaction = async (operation, settle) => {
     try {
       await raw.transaction(operation);
       settle('committed');
@@ -157,40 +150,34 @@ export const screenReads: readonly {
 }[] = [
   {
     name: 'historyList',
-    read: async s => (await s.conversation.listSessions()).items.length,
+    read: async (s) => (await s.conversation.listSessions()).items.length,
   },
   {
     name: 'openSession',
     // Restoration reads the newest page, then the display rows of its ids.
-    read: async s => {
+    read: async (s) => {
       const listed = await s.conversation.list(openedSessionId);
       const shown = await s.conversation.readSessionPresentationMany(
         openedSessionId,
         0,
-        listed.items.map(item => item.id),
+        listed.items.map((item) => item.id),
       );
       return shown.length;
     },
   },
   {
     name: 'recentRecords',
-    read: async s =>
-      (
-        await readCommittedRecentSourcePage(
-          s.database,
-          undefined,
-          new AbortController().signal,
-        )
-      ).length,
+    read: async (s) =>
+      (await readCommittedRecentSourcePage(s.database, undefined, new AbortController().signal))
+        .length,
   },
   {
     name: 'savedMemories',
-    read: async s =>
-      (await readSavedLocalMemoryDatabase(s.database, () => true)).length,
+    read: async (s) => (await readSavedLocalMemoryDatabase(s.database, () => true)).length,
   },
   {
     name: 'dietDay',
-    read: async s =>
+    read: async (s) =>
       (
         await diet.loadDay(s.database, mealDate, {
           from: '2026-12-01',

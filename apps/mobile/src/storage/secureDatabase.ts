@@ -8,14 +8,10 @@ import { createSecureOverviewReader } from './secureOverviewReader';
 import { closeScreenReader } from './committedScreenRead';
 import { bindSecureScreenReads } from './secureScreenReads';
 import { validOverviewDatabaseKey } from './overviewKeychainReadiness';
-import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
+import { databaseLibraryPath, isSQLCipher, open } from './officialDatabaseClient';
 import { createAppointmentRepository, resolveDatabaseKey } from '@orot/storage';
-import type {
-  AppointmentRepository,
-  RecordRepository,
-  SqlDatabase,
-} from '@orot/storage';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { AppointmentRepository, RecordRepository, SqlDatabase } from '@orot/storage';
+import type { DB } from './officialDatabaseClient';
 import {
   getDatabaseFileState,
   isDatabaseKeyBackupEligible,
@@ -27,31 +23,24 @@ import { bindCanonicalEvidenceOwner } from './canonicalEvidenceOwner';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import {
   finishCanonicalLocalStartup,
-  openGenericCanonicalRepository,
+  openCanonicalRepositoryAfterKeyRecovery,
   guardPendingCanonicalStartup,
   readCanonicalStartupPath,
 } from './canonicalLocalStartup';
 import { keyStore, fillSecureRandomBytes } from './canonicalDatabaseKeys';
 import { beginDatabaseTrace } from './databaseContentionTrace';
 import { noteCanonicalRetirementUnconfirmed } from './canonicalRetirementState';
-import {
-  noteStorageOpenOutcome,
-  type StorageOpenStep,
-} from './storageOpenStep';
+import { noteStorageOpenOutcome, type StorageOpenStep } from './storageOpenStep';
 export const DATABASE_NAME = 'orot-secure.db';
 let database: DB | null = null;
 let opening: Promise<RecordRepository> | null = null;
 let currentRepository: RecordRepository | null = null;
 bindCanonicalEvidenceOwner(() =>
-  database && currentRepository
-    ? agentMemoryDatabaseFacade(database)
-    : undefined,
+  database && currentRepository ? agentMemoryDatabaseFacade(database) : undefined,
 );
 export function openLocalStorage(): Promise<RecordRepository> {
   if (!isSQLCipher())
-    return Promise.reject(
-      new Error('The native SQLite build does not include SQLCipher.'),
-    );
+    return Promise.reject(new Error('The native SQLite build does not include SQLCipher.'));
   if (!opening) {
     const timing = beginColdOverviewSpan('database', 'owner');
     const openTrace = beginDatabaseTrace('open');
@@ -74,16 +63,12 @@ export function openLocalStorage(): Promise<RecordRepository> {
         // The app runtime retries the migration on the next launch without rotating the SQLCipher key.
       }
       const { state, pending } = await readCanonicalStartupPath(
-        () => getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH),
-        firstInstallState =>
-          resolveDatabaseKey(
-            keyStore,
-            fillSecureRandomBytes,
-            async () => firstInstallState,
-          ),
+        () => getDatabaseFileState(DATABASE_NAME, databaseLibraryPath()),
+        (firstInstallState) =>
+          resolveDatabaseKey(keyStore, fillSecureRandomBytes, async () => firstInstallState),
       );
       if (pending) {
-        const owner = guardPendingCanonicalStartup(pending, retire => {
+        const owner = guardPendingCanonicalStartup(pending, (retire) => {
           retireOpenedDatabase = retire;
         });
         let records: RecordRepository | undefined;
@@ -95,33 +80,30 @@ export function openLocalStorage(): Promise<RecordRepository> {
           enter,
           {
             isAdopted: () =>
-              database === owner &&
-              records !== undefined &&
-              currentRepository === records,
+              database === owner && records !== undefined && currentRepository === records,
             registerStop: retainRemovalCleanup,
           },
         );
         database = owner;
         return records;
       }
-      return openGenericCanonicalRepository({
-        name: DATABASE_NAME,
+      return openCanonicalRepositoryAfterKeyRecovery({
         state,
         observeUpgrade: migration.report,
         enter,
-        captureRetirement: retire => {
+        captureRetirement: (retire) => {
           retireOpenedDatabase = retire;
         },
-        captureDatabase: owner => {
+        captureDatabase: (owner) => {
           database = owner;
         },
-        isDatabaseCurrent: owner => database === owner,
+        isDatabaseCurrent: (owner) => database === owner,
         isRepositoryAdopted: (owner, records) =>
           database === owner && currentRepository === records,
         registerStop: retainRemovalCleanup,
       });
     })()
-      .then(async records => {
+      .then(async (records) => {
         if (database) {
           await resumeLocalDataClear(agentMemoryDatabaseFacade(database));
           attachReadableRecordList(records, database);
@@ -133,7 +115,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
         finishStoppedDeletions(records); // Never awaited: the start goes on.
         return records;
       })
-      .catch(async error => {
+      .catch(async (error) => {
         timing?.('failed');
         openTrace?.('failed');
         reportSecureDatabaseOpenFailure(error);
@@ -174,16 +156,10 @@ export async function openLocalAgentMemoryDatabase(): Promise<SqlDatabase> {
   return agentMemoryDatabaseFacade(database);
 }
 export function isCurrentLocalAgentMemoryDatabase(owner: SqlDatabase): boolean {
-  return (
-    database !== null &&
-    opening !== null &&
-    agentMemoryDatabaseFacade(database) === owner
-  );
+  return database !== null && opening !== null && agentMemoryDatabaseFacade(database) === owner;
 }
 
-export function isCurrentLocalRecordRepository(
-  records: RecordRepository,
-): boolean {
+export function isCurrentLocalRecordRepository(records: RecordRepository): boolean {
   return database !== null && currentRepository === records;
 }
 
@@ -191,23 +167,18 @@ export async function openLocalAppointmentRepository(): Promise<AppointmentRepos
   const records = await openLocalStorage();
   if (!database) throw new Error('The encrypted database is not open.');
   const repository = createAppointmentRepository(records, database);
-  return bindAppointmentRepositoryOwner(
-    withAppointmentChangeEvents(repository),
-    records,
-    () => isCurrentLocalRecordRepository(records),
+  return bindAppointmentRepositoryOwner(withAppointmentChangeEvents(repository), records, () =>
+    isCurrentLocalRecordRepository(records),
   );
 }
-export const hasDatabaseKey = async (): Promise<boolean> =>
-  (await keyStore.getSecret()) !== null;
+export const hasDatabaseKey = async (): Promise<boolean> => (await keyStore.getSecret()) !== null;
 export async function prepareDatabaseForBackup(): Promise<void> {
   await openLocalStorage();
   await migrateDatabaseKeyForBackup();
   if (!database) throw new Error('The encrypted database is not open.');
   await database.execute('SELECT count(*) AS schema_count FROM sqlite_master');
   if (!(await isDatabaseKeyBackupEligible())) {
-    throw new Error(
-      'The database key is not eligible for encrypted device restore.',
-    );
+    throw new Error('The database key is not eligible for encrypted device restore.');
   }
 }
 export async function getCipherVersion(): Promise<string | null> {
@@ -220,31 +191,27 @@ export async function getCipherVersion(): Promise<string | null> {
 export async function verifyWrongKeyRejected(): Promise<boolean> {
   const key = await keyStore.getSecret();
   if (key === null) return false;
-  const { verifyDatabaseRejectsWrongKey } =
-    await import('./secureDatabaseVerification');
+  const { verifyDatabaseRejectsWrongKey } = await import('./secureDatabaseVerification');
   return verifyDatabaseRejectsWrongKey(DATABASE_NAME, key);
 }
 
-export async function prepareLegacyStorageForE2e(
-  record: object,
-): Promise<void> {
-  if (!isSQLCipher())
-    throw new Error('The native SQLite build does not include SQLCipher.');
+export async function prepareLegacyStorageForE2e(record: object): Promise<void> {
+  if (!isSQLCipher()) throw new Error('The native SQLite build does not include SQLCipher.');
   const key = await resolveDatabaseKey(keyStore, fillSecureRandomBytes, () =>
-    getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH),
+    getDatabaseFileState(DATABASE_NAME, databaseLibraryPath()),
   );
   const legacyDatabase = open({
     name: DATABASE_NAME,
-    location: IOS_LIBRARY_PATH,
+    location: databaseLibraryPath(),
     encryptionKey: key,
   });
   await legacyDatabase.execute(
     'CREATE TABLE records (record_type TEXT NOT NULL, payload_json TEXT NOT NULL)',
   );
-  await legacyDatabase.execute(
-    'INSERT INTO records (record_type, payload_json) VALUES (?, ?)',
-    ['source_record', JSON.stringify(record)],
-  );
+  await legacyDatabase.execute('INSERT INTO records (record_type, payload_json) VALUES (?, ?)', [
+    'source_record',
+    JSON.stringify(record),
+  ]);
   await legacyDatabase.execute('PRAGMA user_version = 0');
   await legacyDatabase.closeAsync();
 }

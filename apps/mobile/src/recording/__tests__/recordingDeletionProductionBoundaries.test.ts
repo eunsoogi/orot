@@ -3,7 +3,11 @@ import {
   holdMetadataResult,
   completeSynchronousSqlWork,
 } from '../testSupport/recordingSummaryRaceHarness';
-import { open } from '@op-engineering/op-sqlite';
+import {
+  open,
+  openAppCanonicalDatabase,
+  type DB,
+} from '../../storage/officialDatabaseClient';
 import type { NativeSettledTransaction } from '../../storage/nativeTransactionSettlement';
 import { createAgentMemory } from '@orot/agent-memory';
 import { providerSuccess } from '@orot/model-runtime';
@@ -20,14 +24,14 @@ import { createRecordingLibraryService } from '../recordingLibraryService';
 import { saveRecordingSource } from '../recordingPersistence';
 import { verifyRecordingDeletionPhaseIsolation } from '../testSupport/verifyRecordingDeletionPhaseIsolation';
 import { getAutomaticTranscriptionStore } from '../automaticTranscriptionStore';
-
 // Replace platform I/O only. The secure facade, repository, SQL migrations and deletion cascade stay real.
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: '/synthetic-library',
+jest.mock('../../storage/officialDatabaseClient', () => ({
+  databaseLibraryPath: () => '/synthetic-library',
   isSQLCipher: () => true,
   open: jest.fn(),
+  openAppCanonicalDatabase: jest.fn(),
 }));
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../storage/deviceKeychain', () => ({
   ACCESSIBLE: {
     WHEN_UNLOCKED: 'unlocked',
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only',
@@ -50,7 +54,6 @@ jest.mock('../../rag/localE5NativeBackend', () => ({
 jest.mock('../../transcription/index', () => ({
   appleOnDeviceSpeechTranscriptionProvider: { transcribeRecording: jest.fn() },
 }));
-
 const sqlite = createDatabase();
 const transactionWithSettlement: NativeSettledTransaction = async (
   work,
@@ -64,31 +67,38 @@ const transactionWithSettlement: NativeSettledTransaction = async (
     throw error;
   }
 };
+let closed = false;
+const close = async () => {
+  if (!closed) await sqlite.closeAsync!();
+  closed = true;
+};
+const publish = jest.fn(() => !closed);
 const database = Object.assign(sqlite, {
   selectOwnedTransactions: jest.fn(),
   transactionWithSettlement,
-  closeOwnedPhysical: async () => sqlite.closeAsync?.(),
+  closeOwnedPhysical: close,
 });
 beforeAll(() => {
-  jest
-    .mocked(open)
-    .mockReturnValue(database as unknown as ReturnType<typeof open>);
+  jest.mocked(openAppCanonicalDatabase).mockResolvedValue({
+    connection: database as unknown as DB,
+    isCurrent: () => !closed,
+    publish,
+    releaseAfterClose: () => closed,
+  });
 });
-afterAll(async () => {
-  await database.closeAsync?.();
-});
-
+afterAll(close);
 test('concurrent production opens reuse one limited facade after the storage singleflight succeeds', async () => {
   const [first, second] = await Promise.all([
     openLocalAgentMemoryDatabase(),
     openLocalAgentMemoryDatabase(),
   ]);
-  expect(open).toHaveBeenCalledTimes(1);
+  expect(open).not.toHaveBeenCalled();
+  expect(openAppCanonicalDatabase).toHaveBeenCalledTimes(1);
+  expect(publish).toHaveBeenCalledTimes(1);
   expect(database.selectOwnedTransactions).toHaveBeenCalledTimes(1);
   expect(first).toBe(second);
   expect(Object.keys(first).sort()).toEqual(['execute', 'transaction']);
 });
-
 async function harness(
   sourceId: string,
   removeSource: typeof removeLocalSourceWithMemory = removeLocalSourceWithMemory,
@@ -106,11 +116,13 @@ async function harness(
     },
     openLocalStorage,
   );
-  const storage = new SqlCipherAgentMemoryStorage(
-    await openLocalAgentMemoryDatabase(),
-  );
+  const owner = await openLocalAgentMemoryDatabase();
+  const storage = new SqlCipherAgentMemoryStorage(owner);
   const memory = await createAgentMemory({ embedder, storage });
   const audioOrder: string[] = [];
+  const audioAction = async (action: string) => {
+    audioOrder.push(action);
+  };
   const library = createRecordingLibraryService({
     loadRepository: openLocalStorage,
     openMemory: async () => memory,
@@ -118,20 +130,13 @@ async function harness(
     assertRecordingStopped: async () => {},
     audioDeletion: {
       reconcile: async () => {},
-      stage: async () => {
-        audioOrder.push('stage');
-      },
-      restore: async () => {
-        audioOrder.push('restore');
-      },
-      commit: async () => {
-        audioOrder.push('commit');
-      },
+      stage: () => audioAction('stage'),
+      restore: () => audioAction('restore'),
+      commit: () => audioAction('commit'),
     },
   });
   return { repository, memory, library, audioOrder, storage };
 }
-
 test.each([false, true])(
   'a held real transcription service does not block committed deletion (cancel: %s)',
   async cancel => {
@@ -190,7 +195,6 @@ test.each([false, true])(
     }
   },
 );
-
 test('warm deletion reuses schema preparation through the production database facade', async () => {
   const first = await harness('facade-cold-recording');
   const second = await harness('facade-warm-recording');
@@ -210,7 +214,6 @@ test('warm deletion reuses schema preparation through the production database fa
     await second.memory.close();
   }
 });
-
 test('completed metadata delivery cannot hold deletion behind the production facade', async () => {
   const sourceId = 'metadata-queue-recording';
   const { repository, memory, library, audioOrder } = await harness(sourceId);
@@ -238,10 +241,8 @@ test('completed metadata delivery cannot hold deletion behind the production fac
     await memory.close();
   }
 });
-
 test('separates a held pre-Memory snapshot from a held post-provenance Memory commit', () =>
   verifyRecordingDeletionPhaseIsolation(harness));
-
 test.each([
   ...(['rollback', 'unchanged', 'empty', 'fence'] as const),
   ...(['confirmed', 'unconfirmed'] as const),

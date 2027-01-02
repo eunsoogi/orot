@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
+import { getGenericPassword } from '../../../storage/deviceKeychain';
 import { createRecordRepository } from '@orot/storage';
 import { healthContextFixture } from '../../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
@@ -20,7 +20,7 @@ export type StartupSeedMode =
  * conversation' never saves one, so the pointer table does not exist.
  * 'predecessor' saves a Possibility, then rolls over to another model whose
  * new empty conversation displays it through the predecessor edge.
- * Callers must mock react-native-keychain and conversationExecutionNative. */
+ * Callers must mock device Keychain and conversationExecutionNative. */
 export async function seedStartupSavedReport(
   mode: StartupSeedMode,
   signal: AbortSignal,
@@ -48,7 +48,7 @@ export async function seedStartupSavedReport(
     service: 'com.orot.mobile.provider-selection.v1',
     username: 'provider-selection',
     password: JSON.stringify(model),
-    storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+    storage: 'keychain' as const,
   });
   const base = f.database;
   const {
@@ -100,7 +100,7 @@ export async function seedStartupSavedReport(
       service: 'com.orot.mobile.provider-selection.v1',
       username: 'provider-selection',
       password: JSON.stringify(next),
-      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+      storage: 'keychain' as const,
     });
   }
   return {

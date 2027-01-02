@@ -9,7 +9,7 @@ import {
 } from '../testSupport/materialEdgeNavigation';
 import { openGeometry } from '../testSupport/navigationOpenGeometry';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0, true),
 );
 

@@ -11,7 +11,7 @@ export interface NativeRouteRegistry {
   readonly routes: readonly NavigationRoute<string>[];
   readonly isTransitioning: boolean;
   readonly canNativeGoBack: (routeKey: string) => boolean;
-  readonly prepareNativeBack: (routeKey: string) => void;
+  readonly prepareNativeBack: (routeKey: string) => boolean;
   readonly requestBack: () => Promise<boolean>;
   readonly renderRoute: (route: NavigationRoute<string>) => ReactNode;
 }

@@ -1,4 +1,8 @@
-import { open, type DB } from '@op-engineering/op-sqlite';
+import {
+  open,
+  openAppCanonicalDatabase,
+  type DB,
+} from '../../storage/officialDatabaseClient';
 import { NativeModules, Platform } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import type { NativeSettledTransaction } from '../../storage/nativeTransactionSettlement';
@@ -23,12 +27,13 @@ jest.mock('../healthObservationLibrary', () =>
     require('../../../test-support/loadLocalEntryPoint') as typeof import('../../../test-support/loadLocalEntryPoint')
   ).loadLocalEntryPoint('src/healthkit/healthObservationLibrary'),
 );
-jest.mock('@op-engineering/op-sqlite', () =>
-  require('../../../test-support/opSqliteMock').opSqliteMock(
+jest.mock('../../storage/officialDatabaseClient', () => ({
+  ...require('../../../test-support/opSqliteMock').opSqliteMock(
     'synthetic-library',
   ),
-);
-jest.mock('react-native-keychain', () => ({
+  openAppCanonicalDatabase: jest.fn(),
+}));
+jest.mock('../../storage/deviceKeychain', () => ({
   ACCESSIBLE: {
     WHEN_UNLOCKED: 'unlocked',
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'this-device',
@@ -49,7 +54,11 @@ jest.mock('../../backup/nativeBackupMigration', () => ({
 test('local workout review and incremental sync retain an external workout once the native bridge returns it', async () => {
   const file = openOpSqliteFileQueue();
   let closing: Promise<void> | undefined;
-  const close = () => (closing ??= file.close());
+  let closed = false;
+  const close = () =>
+    (closing ??= file.close().then(() => {
+      closed = true;
+    }));
   const nativeBefore = NativeModules.HealthKitModule;
   const platformBefore = Platform.OS;
   const transactionWithSettlement: NativeSettledTransaction = async (
@@ -59,13 +68,20 @@ test('local workout review and incremental sync retain an external workout once 
     await file.database.transaction(work);
     report('committed');
   };
-  jest.mocked(open).mockReturnValue({
+  const connection = {
     ...file.database,
     closeAsync: close,
     closeOwnedPhysical: close,
     selectOwnedTransactions: () => {},
     transactionWithSettlement,
-  } as unknown as DB);
+  } as unknown as DB;
+  const publish = jest.fn(() => !closing);
+  jest.mocked(openAppCanonicalDatabase).mockResolvedValue({
+    connection,
+    isCurrent: () => !closing,
+    publish,
+    releaseAfterClose: () => closed,
+  });
 
   const apple = healthKitSample('workouts', {
     id: 'AAAAAAAA-1111-4111-8111-111111111111',
@@ -215,7 +231,12 @@ test('local workout review and incremental sync retain an external workout once 
     const repository = await openLocalStorage();
     expect(
       await repository.getSyncCheckpoint('healthkit:workouts:workouts'),
-    ).toMatchObject({ value: 'workout-4' });
+    ).toMatchObject({
+      value: 'workout-4',
+    });
+    expect(open).not.toHaveBeenCalled();
+    expect(openAppCanonicalDatabase).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledTimes(1);
   } finally {
     NativeModules.HealthKitModule = nativeBefore;
     Platform.OS = platformBefore;

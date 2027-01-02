@@ -26,7 +26,7 @@ import { RecordsHubSection } from '../RecordsHubSection';
 import { RecordsRoute } from '../RecordsRoute';
 import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0, true),
 );
 

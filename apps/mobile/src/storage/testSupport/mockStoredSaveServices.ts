@@ -17,7 +17,7 @@ jest.mock('../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (value: string) =>
     require('node:crypto').createHash('sha256').update(value).digest('hex'),
 }));
-jest.mock('react-native-keychain', () => ({
+jest.mock('../deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
   getGenericPassword: async ({ service }: { service: string }) =>
     mockDevice.keychain.get(service) ?? false,

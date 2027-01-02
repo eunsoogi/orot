@@ -1,5 +1,8 @@
 import { externalReportOutputRequest } from '@orot/model-runtime';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../../storage/deviceKeychain';
 import { apiKeyCredentialStore } from '../apiKeyCredentialStore';
 import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
 import {
@@ -13,13 +16,11 @@ import {
   syntheticAnthropicModel,
   syntheticApiHttp,
 } from '../testSupport/syntheticApiHttp';
-
 jest.mock(
-  'react-native-keychain',
+  '../../../storage/deviceKeychain',
   () =>
     require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );
-
 const vendor = apiKeyProviderDescriptor('anthropic-api')!;
 const credentials = apiKeyCredentialStore(vendor);
 const savedId = 'claude-synthetic-exact';
@@ -41,7 +42,6 @@ const catalog = (data: readonly unknown[], next?: string) => ({
   status: 200,
   json: { data, has_more: Boolean(next), ...(next ? { last_id: next } : {}) },
 });
-
 beforeEach(async () => credentials.saveKey(syntheticAnthropicKey));
 
 function fresh(http: ReturnType<typeof syntheticApiHttp>) {

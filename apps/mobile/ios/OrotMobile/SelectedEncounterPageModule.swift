@@ -19,7 +19,7 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
         true
     }
 
-    override var methodQueue: DispatchQueue! {
+    override var methodQueue: DispatchQueue {
         DispatchQueue.main
     }
 
@@ -27,7 +27,7 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
         []
     }
 
-    override func constantsToExport() -> [AnyHashable: Any]! {
+    override func constantsToExport() -> [AnyHashable: Any] {
         ["supportsSelectedEncounterPageOwnerV1": true]
     }
 

@@ -8,7 +8,7 @@ import { parseDailyReminderEntry } from '../dailyReminderDelivery';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import type { ConversationSessionOptions } from '../../ragConversation/conversationSessionTypes';
 
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'when-unlocked' },
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(async () => true),

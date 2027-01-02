@@ -2,11 +2,11 @@ import XCTest
 
 /// Exercises the synthetic shared chart through native touch and actual VoiceOver speech.
 final class ChartFoundationUITests: OrotFailFastTestCase {
-    /// Confirms SVG descendants retain touch and render after native prop updates and remount.
+    /// Confirms actual app chart touch after property updates, restoration, and remount.
     @MainActor
-    func testSVGPropertyUpdatesAndRemount() {
+    func testChartPropertyUpdatesAndRemount() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-OROT_TEST_SCENARIO", "svg-foundation"]
+        app.launchArguments = ["-OROT_TEST_SCENARIO", "chart-property-foundation"]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
         let toggle = app.buttons["변경 및 복원"]
@@ -14,14 +14,30 @@ final class ChartFoundationUITests: OrotFailFastTestCase {
         XCTAssertTrue(toggle.exists && toggle.isHittable)
         toggle.tap()
         XCTAssertTrue(app.staticTexts["상태: 변경 / 적중: 0"].exists)
-        let svg = app.otherElements["svg-foundation"]
-        XCTAssertTrue(svg.exists && svg.isHittable, svg.debugDescription)
-        svg.coordinate(withNormalizedOffset: CGVector(dx: 170.0 / 320.0, dy: 105.0 / 240.0)).tap()
+        let canvas = app.otherElements["chart-property-foundation"]
+        XCTAssertTrue(canvas.exists && canvas.isHittable, canvas.debugDescription)
+        func tapCurrentMark() throws {
+            let target = app.staticTexts["chart-property-target"]
+            let values = target.label.split(separator: ",").compactMap { Double($0) }
+            XCTAssertEqual(values.count, 2, target.label)
+            let x = try XCTUnwrap(values.first)
+            let y = try XCTUnwrap(values.last)
+            XCTAssertTrue((0 ..< Double(canvas.frame.width)).contains(x))
+            XCTAssertTrue((0 ..< Double(canvas.frame.height)).contains(y))
+            canvas.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap()
+        }
+        try tapCurrentMark()
         XCTAssertTrue(app.staticTexts["상태: 변경 / 적중: 1"].exists)
+        XCTAssertTrue(app.staticTexts["선택: 2035-01-01"].exists)
         toggle.tap()
         XCTAssertTrue(app.staticTexts["상태: 기본 / 적중: 1"].exists)
+        try tapCurrentMark()
+        XCTAssertTrue(app.staticTexts["상태: 기본 / 적중: 2"].exists)
         remount.tap()
-        XCTAssertTrue(app.staticTexts["상태: 기본 / 적중: 1"].exists)
+        XCTAssertTrue(app.staticTexts["상태: 기본 / 적중: 2"].exists)
+        try tapCurrentMark()
+        XCTAssertTrue(app.staticTexts["상태: 기본 / 적중: 3"].exists)
+        XCTAssertTrue(app.staticTexts["선택: 2035-01-01"].exists)
     }
 
     @MainActor

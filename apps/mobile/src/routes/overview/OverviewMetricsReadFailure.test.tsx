@@ -1,4 +1,3 @@
-import '../testSupport/mockChartKit';
 import '../../../test-support/mocks/unfocusedNavigator';
 import {
   act,

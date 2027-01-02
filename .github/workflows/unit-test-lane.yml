@@ -65,7 +65,7 @@ jobs:
       - name: Install frozen workspace dependencies
         run: scripts/ci/run-command.sh install artifacts/unit/install.log -- pnpm install --frozen-lockfile
 
-      - name: Run installed native cache host regressions
+      - name: Run portable native storage regressions
         if: ${{ inputs.lane == 'packages' }}
         run: scripts/ci/run-command.sh native-cache artifacts/unit/native-cache.log -- bash scripts/native-cache/run-tests.sh
 

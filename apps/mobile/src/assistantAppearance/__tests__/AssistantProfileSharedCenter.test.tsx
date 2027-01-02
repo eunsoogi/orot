@@ -2,7 +2,7 @@ import '../../../test-support/mocks/focusedNavigator';
 import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet, View } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { useFloatingSettingsLayout } from '../../layout/floatingSettingsInset';
 import { NavigationGlassFallbackSurface } from '../../navigation/NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
@@ -135,9 +135,7 @@ test.each([
     });
     const controller = createNavigationController('main');
     const scene = (session: ConversationSession) => (
-      <SafeAreaInsetsContext.Provider
-        value={{ top: 0, left: 0, right: 0, bottom: 0 }}
-      >
+      <MeasuredInsetsFixture value={{ top: 0, left: 0, right: 0, bottom: 0 }}>
         <NavigationRouteAdapter
           controller={controller}
           compactChrome
@@ -154,7 +152,7 @@ test.each([
             </OverviewConversationSurface>
           )}
         </NavigationRouteAdapter>
-      </SafeAreaInsetsContext.Provider>
+      </MeasuredInsetsFixture>
     );
     const ui = await render(scene(working));
     try {

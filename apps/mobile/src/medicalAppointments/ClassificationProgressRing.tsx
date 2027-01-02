@@ -1,10 +1,10 @@
 import { useContext, useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { HealthDecoration, decorationFill } from '../layout/HealthDecoration';
 import { t } from '../i18n';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
+import { appColors, useResolvedAppColors } from '../layout/appColors';
 import { appFontSizes } from '../layout/appTypography';
 import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
 import { useClassificationProgressMotion } from './useClassificationProgressMotion';
@@ -39,9 +39,6 @@ export interface ClassificationProgressRingProps {
   readonly testIDPrefix?: string;
 }
 
-const radius = 44;
-const circumference = 2 * Math.PI * radius;
-
 /**
  * The shared circular progress ring (calendar classification, meal menu analysis and
  * onboarding sync). Only the drawn arc eases; accessibility always exposes the counted
@@ -59,27 +56,22 @@ export function ClassificationProgressRing({
   showStatusSymbol = false,
   testIDPrefix = 'classification-progress',
 }: ClassificationProgressRingProps) {
-  const percent =
-    total > 0 ? Math.floor((100 * Math.min(classified, total)) / total) : 0;
+  const percent = total > 0 ? Math.floor((100 * Math.min(classified, total)) / total) : 0;
   const shown = useClassificationProgressMotion(percent);
   const indeterminate = mode === 'indeterminate';
   const checking = saving === 'checking' || indeterminate;
   const reduced = useContext(NavigationMotionContext);
   const spinning = indeterminate && animateIndeterminate && !reduced;
   const turn = useSpin(spinning);
-  const arcColor =
-    tone === 'warning' ? appColors.warning : appColors.primaryText;
+  const colors = useResolvedAppColors();
+  const arcColor = tone === 'warning' ? colors.warning : colors.primaryText;
   const symbol = showStatusSymbol && tone === 'warning' && size >= 88;
   return (
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={
-        accessibilityLabel ?? classificationProgressLabel(saving)
-      }
-      accessibilityValue={
-        checking ? undefined : { min: 0, max: 100, now: percent }
-      }
+      accessibilityLabel={accessibilityLabel ?? classificationProgressLabel(saving)}
+      accessibilityValue={checking ? undefined : { min: 0, max: 100, now: percent }}
       style={{ width: size, height: size }}
     >
       <Animated.View
@@ -99,39 +91,17 @@ export function ClassificationProgressRing({
             : null,
         ]}
       >
-        <Svg
-          width="100%"
-          height="100%"
-          viewBox="0 0 100 100"
-          accessible={false}
-        >
-          <Circle
-            cx={50}
-            cy={50}
-            r={radius}
-            stroke={appColors.border}
-            strokeWidth={7}
-            fill="none"
-          />
-          <Circle
-            cx={50}
-            cy={50}
-            r={radius}
-            stroke={arcColor}
-            strokeWidth={7}
-            fill="none"
-            strokeDasharray={[circumference, circumference]}
-            strokeLinecap={indeterminate ? 'round' : undefined}
-            testID={`${testIDPrefix}-arc`}
-            strokeDashoffset={
-              indeterminate
-                ? circumference * 0.75
-                : circumference * (1 - shown / 100)
-            }
-            rotation={-90}
-            origin="50, 50"
-          />
-        </Svg>
+        <HealthDecoration
+          testID={`${testIDPrefix}-arc`}
+          style={decorationFill}
+          decoration={{
+            kind: 'progressRing',
+            color: arcColor,
+            track: colors.border,
+            fraction: indeterminate ? 0.25 : shown / 100,
+            rounded: indeterminate,
+          }}
+        />
       </Animated.View>
       <View pointerEvents="none" style={styles.number}>
         {symbol ? (

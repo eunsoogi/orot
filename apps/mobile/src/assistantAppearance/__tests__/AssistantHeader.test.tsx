@@ -7,7 +7,7 @@ let mockFocused = true;
 let mockName: string | null = '오롯';
 const mockEdit = jest.fn();
 const mockAvatar = jest.fn((_props: unknown) => null);
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(
     () => mockFocused,
   ),

@@ -29,7 +29,7 @@ function walkSources(root, directory, output) {
   assertNoSymbolicPath(root, directory);
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isSymbolicLink()) throw new Error('runtime source path is linked');
-    if (['.git', 'Pods', 'build', 'node_modules'].includes(entry.name)) continue;
+    if (['.git', 'Pods', 'build', 'node_modules', '.build'].includes(entry.name)) continue;
     const path = join(directory, entry.name);
     if (entry.isDirectory()) walkSources(root, path, output);
     else if (entry.isFile() && SOURCE_EXTENSIONS.has(extname(entry.name).toLowerCase()))

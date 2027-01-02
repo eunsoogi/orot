@@ -20,7 +20,7 @@ import { renderStagedFileComposer } from '../testSupport/stagedFileComposer';
 // storage I/O, provider resolution, credentials, consent rows, the original and
 // the transport are synthetic.
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').emptyWritableKeychainMock(),
 );
 jest.mock('../../aiFeatures/integration/provider', () => ({

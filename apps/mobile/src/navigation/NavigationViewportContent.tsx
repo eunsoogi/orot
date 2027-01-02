@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
-  SafeAreaProvider,
-  SafeAreaView,
-  type EdgeInsets,
-} from 'react-native-safe-area-context';
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from './MeasuredNavigationSurface';
+import { type NavigationGeometryInsets } from './navigationGeometryContracts';
 import type { NavigationGeometryRect } from './navigationGeometry';
 
 const zero = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -18,31 +18,29 @@ export function NavigationViewportContent({
   children,
 }: {
   readonly consumed: boolean;
-  readonly safeAreaInsets: EdgeInsets | null;
+  readonly safeAreaInsets: NavigationGeometryInsets | null;
   readonly frame?: NavigationGeometryRect;
   readonly childHandlesSafeArea: boolean;
   readonly children: ReactNode;
 }) {
+  const initialMetrics = {
+    frame: frame ?? { x: 0, y: 0, width: 0, height: 0 },
+    insets: consumed ? zero : (safeAreaInsets ?? zero),
+  };
   return (
-    <SafeAreaProvider
-      style={styles.fill}
-      initialMetrics={{
-        frame: frame ?? { x: 0, y: 0, width: 0, height: 0 },
-        insets: consumed ? zero : (safeAreaInsets ?? zero),
-      }}
-    >
+    <MeasuredLocalLayout style={styles.fill} initialMetrics={initialMetrics}>
       {childHandlesSafeArea ? (
         <View style={styles.fill}>{children}</View>
       ) : (
-        <SafeAreaView
+        <MeasuredSurfaceContent
           edges={['top', 'right', 'left']}
           style={styles.fill}
           testID="navigation-safe-area-content"
         >
           {children}
-        </SafeAreaView>
+        </MeasuredSurfaceContent>
       )}
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 const styles = StyleSheet.create({ fill: { flex: 1 } });

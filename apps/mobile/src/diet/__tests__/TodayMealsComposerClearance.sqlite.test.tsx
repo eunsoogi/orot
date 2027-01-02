@@ -1,4 +1,4 @@
-import { NavigationContainer } from '@react-navigation/native';
+import { BaseNavigationContainer } from '@react-navigation/core';
 import { emptyMealNutrients } from '@orot/domain';
 import {
   act,
@@ -46,7 +46,7 @@ test('the portrait meal tail stays above the same composer clearance before and 
   const nav = createNavigationController<AppNavigationRoute>('root');
 
   const view = await render(
-    <NavigationContainer>
+    <BaseNavigationContainer>
       <NavigationOcclusionContext.Provider
         value={{
           placement: 'bottom',
@@ -85,7 +85,7 @@ test('the portrait meal tail stays above the same composer clearance before and 
           </OverviewConversationSurface>
         </DietProviders>
       </NavigationOcclusionContext.Provider>
-    </NavigationContainer>,
+    </BaseNavigationContainer>,
   );
 
   try {

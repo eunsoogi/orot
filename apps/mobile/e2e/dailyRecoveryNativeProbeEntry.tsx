@@ -1,7 +1,10 @@
 import '../src/agent/polyfills';
 import { useEffect, useState } from 'react';
 import { AppRegistry, Button, NativeModules, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import { openSettingsConsentNativeStore } from './settingsConsentNativeStore';
 import { createDailyRecoveryNativeSession } from './dailyRecoveryNativeSession';
@@ -81,8 +84,8 @@ function DailyRecoveryNativeEntry() {
     }
   };
   return (
-    <SafeAreaProvider>
-      <SafeAreaView>
+    <MeasuredLocalLayout>
+      <MeasuredSurfaceContent>
         <View>
           <Text testID="daily-recovery-native-status">{status}</Text>
           {consumer && session ? (
@@ -103,8 +106,8 @@ function DailyRecoveryNativeEntry() {
             />
           ))}
         </View>
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }
 AppRegistry.registerComponent(appName, () => DailyRecoveryNativeEntry);

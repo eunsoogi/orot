@@ -130,7 +130,7 @@ final class ConversationMaterialShareModule: RCTEventEmitter {
         true
     }
 
-    override var methodQueue: DispatchQueue! {
+    override var methodQueue: DispatchQueue {
         DispatchQueue.main
     }
 

@@ -23,18 +23,12 @@ import { onboardingPanePlacement } from '../useOnboardingColumn';
 jest.mock('../../assistantAppearance/appearanceStore', () => ({
   appearanceStore: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
 }));
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const { View } = require('react-native') as typeof import('react-native');
-  return {
-    useSafeAreaInsets: () => ({ top: 0, right: 0, left: 0, bottom: 0 }),
-    useSafeAreaFrame: () => ({ x: 0, y: 0, width: 720, height: 1114 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(View, null, children),
-  };
-});
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
+  require('../../../test-support/safeAreaMock').framedSafeAreaMock(
+    { width: 720, height: 1114 },
+    () => ({ top: 0, right: 0, left: 0, bottom: 0 }),
+  ),
+);
 
 beforeEach(() => {
   resetOnboardingPort();

@@ -1,6 +1,9 @@
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { providerSuccess } from '@orot/model-runtime';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../storage/deviceKeychain';
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import {
@@ -24,14 +27,14 @@ export function settingsCatalogFixture() {
   jest.mocked(getGenericPassword).mockImplementation(async options => {
     const service = options?.service ?? '';
     const item = files.get(service);
-    return item ? { ...item, service, storage: 'keychain' as never } : false;
+    return item ? { ...item, service, storage: 'keychain' as const } : false;
   });
   jest
     .mocked(setGenericPassword)
     .mockImplementation(async (username, password, options) => {
       const service = options?.service ?? '';
       files.set(service, { username, password });
-      return { service, storage: 'keychain' as never };
+      return { service, storage: 'keychain' as const };
     });
   let epoch = 'a'.repeat(64);
   let revision = 1;

@@ -13,7 +13,7 @@ import { SavedMemoryBrowser } from '../memory/SavedMemoryBrowser';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
 import type { AppRouteContentProps } from './AppProps';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 
 /** Each protected Records destination owns the native stack and its ordinary Back. */
 export function RecordsMaterialDestination({

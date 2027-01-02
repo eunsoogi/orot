@@ -15,13 +15,13 @@ import {
 } from './ios-cache-fingerprint.mjs';
 import { prepareIosManifestFingerprints } from './ios-cache-manifest-fingerprints.mjs';
 import {
-  readCocoapodsInputHashes,
-  readExpectedCocoapodsInputHashes,
+  readSwiftpmInputHashes,
+  readExpectedSwiftpmInputHashes,
   recordPreparedIosBuildInputs,
   validateIosInputsBeforeCacheLookup,
   verifyIosBuildInputs,
   verifyIosBuildInputsBeforeManifest,
-} from './ios-cocoapods-input-provenance.mjs';
+} from './ios-swiftpm-input-provenance.mjs';
 import {
   clearAppOutputs,
   getDerivedDataRoot,
@@ -37,9 +37,9 @@ function requireGitHubActions() {
 }
 
 function makeManifest(repositoryRoot, profile, { reuseSharedFingerprints = false } = {}) {
-  // Capture source inputs before Pods so an exact app hit can skip platform dependency installation.
-  const capturedInputs = readExpectedCocoapodsInputHashes();
-  const baselineInputs = capturedInputs ?? readCocoapodsInputHashes(repositoryRoot);
+  // Capture source inputs before SwiftPM setup so an exact app hit can skip platform dependency installation.
+  const capturedInputs = readExpectedSwiftpmInputHashes();
+  const baselineInputs = capturedInputs ?? readSwiftpmInputHashes(repositoryRoot);
   if (!capturedInputs && process.env.EXPECTED_PRIVACY_MANIFEST_INPUT_SHA256) {
     baselineInputs.privacyManifest = process.env.EXPECTED_PRIVACY_MANIFEST_INPUT_SHA256;
   }
@@ -47,15 +47,15 @@ function makeManifest(repositoryRoot, profile, { reuseSharedFingerprints = false
     ? prepareIosManifestFingerprints(repositoryRoot, baselineInputs, capturedInputs)
     : computeIosCacheFingerprints(repositoryRoot, {
         privacyManifestInputHash: baselineInputs.privacyManifest,
-        cocoapodsProjectInputHash: baselineInputs.projectFile,
+        swiftpmProjectInputHash: baselineInputs.projectFile,
       });
   return {
-    schemaVersion: 7,
+    schemaVersion: 8,
     profile,
     toolchain: getIosCacheToolchain(),
     platformDependencies: fingerprints.platformDependencies,
     buildInputs: fingerprints.buildInputs,
-    cocoapodsInputProvenance: { baseline: baselineInputs },
+    swiftpmInputProvenance: { baseline: baselineInputs },
   };
 }
 
@@ -112,7 +112,7 @@ function writeManifest(repositoryRoot, profile) {
     );
   }
   try {
-    manifest.cocoapodsInputProvenance = verifyIosBuildInputsBeforeManifest(
+    manifest.swiftpmInputProvenance = verifyIosBuildInputsBeforeManifest(
       repositoryRoot,
       profile,
       manifest,
@@ -208,7 +208,7 @@ function main() {
   else if (command === 'verify-build-inputs') {
     verifyIosBuildInputs(process.cwd(), profile);
     console.log(
-      `IOS_DERIVEDDATA_CACHE build_inputs_verified profile=${profile} stage=post-pods-verified`,
+      `IOS_DERIVEDDATA_CACHE build_inputs_verified profile=${profile} stage=post-swiftpm-verified`,
     );
   } else
     writeCachePreparationOutput(prepareCache(process.cwd(), profile), process.env.GITHUB_OUTPUT);

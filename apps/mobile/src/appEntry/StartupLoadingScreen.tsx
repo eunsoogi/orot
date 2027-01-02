@@ -7,7 +7,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { HealthDecoration, decorationFill } from '../layout/HealthDecoration';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -19,9 +19,7 @@ import { appFontSizes } from '../layout/appTypography';
 
 // Match the native launch storyboard's semantic UIColor, not the route chrome.
 const launchBackground =
-  Platform.OS === 'ios'
-    ? PlatformColor('systemBackgroundColor')
-    : appColors.surface;
+  Platform.OS === 'ios' ? PlatformColor('systemBackgroundColor') : appColors.surface;
 
 function StartupBackdrop() {
   const dark = useColorScheme() === 'dark';
@@ -34,24 +32,10 @@ function StartupBackdrop() {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Svg width="100%" height="100%">
-        <Defs>
-          <RadialGradient id="startup-halo" cx="50%" cy="46%" rx="58%" ry="48%">
-            <Stop
-              offset="0%"
-              stopColor={appColors.primary}
-              stopOpacity={dark ? 0.18 : 0.12}
-            />
-            <Stop
-              offset="58%"
-              stopColor={appColors.primary}
-              stopOpacity={dark ? 0.07 : 0.045}
-            />
-            <Stop offset="100%" stopColor={appColors.primary} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#startup-halo)" />
-      </Svg>
+      <HealthDecoration
+        decoration={{ kind: 'startupHalo', color: appColors.primary, dark }}
+        style={decorationFill}
+      />
     </View>
   );
 }
@@ -75,10 +59,7 @@ export function StartupLoadingScreen() {
         style={[styles.center, migrating && styles.withMigration]}
         testID="startup-readable-area"
       >
-        <View
-          style={[styles.lockup, landscape && styles.wideLockup]}
-          testID="startup-lockup"
-        >
+        <View style={[styles.lockup, landscape && styles.wideLockup]} testID="startup-lockup">
           <BrandMark size={markSize} testID="startup-mark" />
           <AppText
             accessibilityRole="header"

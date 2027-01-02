@@ -7,30 +7,23 @@ The iOS dependency and build fingerprints include this directory.
 See [the historical warning dispositions](warning-dispositions.md) for the raw
 four-profile baseline, every classified group, and the current evidence limits.
 
-| Package                          | Version | Repair                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| -------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@op-engineering/op-sqlite`      | 18.2.5  | Remove an incorrect SQLite API constant override, initialize failure data, preserve 64-bit export counters, namespace amalgamation macros, and repair range-sensitive integer, declaration, and expression diagnostics.                                                                                                                                                                                                              |
-| `@react-native/codegen`          | 0.87.1  | Omit generated `States.cpp` files when the pinned state template produces no definitions.                                                                                                                                                                                                                                                                                                                                            |
-| `@react-navigation/elements`     | 2.9.44  | Resolve the web-only `ResizeObserver` through `globalThis` so Hermes does not treat it as an undeclared lexical global.                                                                                                                                                                                                                                                                                                              |
-| `@react-navigation/native`       | 7.5.0   | Resolve the development-tools registry through `globalThis` instead of an undeclared lexical global.                                                                                                                                                                                                                                                                                                                                 |
-| `fast-text-encoding`             | 1.0.6   | Treat `Buffer` as optional on the selected host and retain the existing UTF-8 fallback when it is absent.                                                                                                                                                                                                                                                                                                                            |
-| `jest-worker`                    | 29.7.0  | Preserve inherited `NO_COLOR` without injecting a conflicting `FORCE_COLOR`.                                                                                                                                                                                                                                                                                                                                                         |
-| `metro`                          | 0.87.1  | Preserve `NO_COLOR` in transformer workers and set Metro's default `FORCE_COLOR` only when `NO_COLOR` is absent.                                                                                                                                                                                                                                                                                                                     |
-| `metro-runtime`                  | 0.87.1  | Evaluate HMR bundles in global scope, matching the native evaluator and Hermes's supported evaluation semantics.                                                                                                                                                                                                                                                                                                                     |
-| `p-queue`                        | 6.6.2   | Access interval timers through `globalThis` so Hermes recognizes the globals in LangSmith's bundled queue.                                                                                                                                                                                                                                                                                                                           |
-| `react-devtools-core`            | 6.1.5   | Use a Hermes-supported list iterator, remove backend-unreferenced frontend helpers, access browser storage through `globalThis`, and return safely when native hosts lack DOM globals.                                                                                                                                                                                                                                               |
-| `react-native`                   | 0.87.1  | Repair the legacy root-view compatibility declaration, classify prebuilt textual headers, complete required nullability declarations, expose the feature flags used by VirtualizedLists, declare runtime globals actually supplied by React Native or Hermes, and retain existing configuration-switch behavior. Development bundle evaluation uses global scope consistently.                                                       |
-| `react-native-keychain`          | 10.0.0  | Use modern Biometry flags and fresh `LAContext` instances on supported iOS and macOS targets. Retain Security query keys only as a runtime fallback for deployment targets below iOS 11 or macOS 10.13, and for tvOS, whose `LAContext` API lacks those controls. Preserve the legacy accessibility and shared-web-credential contracts. Remove the unused Codegen registration because this version has no `Native*` spec in `src`. |
-| `react-native-safe-area-context` | 5.10.1  | Match the generated inset field declaration order.                                                                                                                                                                                                                                                                                                                                                                                   |
-| `react-native-screens`           | 4.27.0  | Read window state from its scene, match integer formatting, cover the existing None fallback, and compile a debug helper only with its debug caller. Fade navigation using a transient outgoing snapshot instead of changing live glass ancestry alpha; release it on completion, cancellation, interruption, inactivity and capture changes.                                                                                        |
+The one registered patch below remains a diagnostic blocker for the official-package-only SwiftPM migration. It is not an acceptable final dependency configuration. Historical results below are from the former React Native 0.87.1 graph and do not establish warning-free native acceptance of 0.89.1.
 
-## Prebuilt React Native artifacts
+| Package                          | Version | Repair                                                                                                     |
+| -------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
+| `p-queue`                        | 6.6.2   | Access interval timers through `globalThis` so Hermes recognizes the globals in LangSmith's bundled queue. |
 
-The React Native patch includes `orot-prebuilt-headers.cjs`. The Podfile invokes
-it after installation, and React Native's existing flavor-switch script invokes
-it before publishing a replacement Debug or Release framework. It checks the
-pinned version and expected declarations, supports repeated application, and
-replaces only sandbox headers while preserving read-only modes.
+The former React Native, Codegen, Metro, Metro-runtime, Jest Worker, DevTools, UTF-8 fallback, Screens, SVG, React Navigation native/elements, and SafeArea patches are no longer registered in the migration graph. Their historical source and verification evidence remains in repository history and the warning dispositions. The absence of these patches is not evidence that all former warning or native navigation controls pass under the new versions.
+
+The shared project-owned command environment translates an inherited `NO_COLOR` or `NODE_DISABLE_COLORS` preference to `FORCE_COLOR=0` for Jest and React Native build/start commands when the caller has not supplied `FORCE_COLOR`. Default and explicit force-color choices are otherwise preserved, including genuine conflicting caller settings. Metro may still choose color in its worker processes; raw warning output and parallel execution remain unchanged. The official stock 0.88.2 parallel synthetic production bundle produced identical output with no color conflict. Native release acceptance remains separate.
+
+## Historical prebuilt React Native artifacts (0.87.1)
+
+The former React Native patch included `orot-prebuilt-headers.cjs`. The former Podfile invoked
+it after installation, and React Native's flavor-switch script invoked
+it before publishing a replacement Debug or Release framework. It checked the
+pinned version and expected declarations, supported repeated application, and
+replaced only sandbox headers while preserving read-only modes.
 
 The helper writes only header and module-map files; it does not write framework
 executables or signature files. Its synthetic regression checks that a fixture
@@ -41,7 +34,7 @@ origin or upstream signature validity. A prior check recorded that the
 published 0.87.1 artifact failed strict resource-signature verification before
 these edits.
 
-## Verification and remaining diagnostics
+## Historical verification and remaining diagnostics
 
 Before the additional `p-queue` and Metro patches, the 12-patch candidate passed
 `pnpm install --frozen-lockfile`, repository quality and unit checks, focused
@@ -117,25 +110,24 @@ upstream archive authenticity, a fresh-install result, successful current-head
 Debug and Release flavor switches, or a clean current-head build. Those checks
 remain pending after #204 integration and return of the shared Xcode and
 Simulator slot.
-`scripts/tests/sqlcipher-counter-host.sh` checks that the configured private
-heap size reaches the wide wipe helper intact and exercises SQLCipher values
-above the 32-bit range; it needs a C compiler and OpenSSL available through
-`pkg-config`.
-
-The SQLCipher patch changes individual sites and adds wide-arithmetic regressions;
-the final build must establish which conversions remain and each remaining
-conversion needs a source-level range proof. The Keychain patch retains the
+The former SQLCipher patch and its private injected counter/allocator tests
+were replaced in #5150 by the official Zetetic SwiftPM package and
+[public app-owned storage regressions](../../scripts/native-storage/README.md).
+The prior source-level range findings remain documented there; the migration
+does not claim the stock library fixes all arbitrary private configurations.
+The historical Keychain patch retained the
 deprecated `AccessibleAlways` value and shared-web-credential API because changing
 their behavior or result would break compatibility. Only the `AccessibleAlways`
-compatibility reference has a localized compiler diagnostic exception, and the
-host regression checks that an adjacent deprecated reference still fails under
+compatibility reference had a localized compiler diagnostic exception, and the
+host regression checked that an adjacent deprecated reference still failed under
 `-Werror=deprecated-declarations`.
 
-Orot builds only iOS (minimum 17.0). Its tvOS compatibility branch retains the
-deprecated Security query keys because tvOS lacks the corresponding `LAContext`
-controls. Those warnings are unsuppressed and outside the iOS build inventory.
+Orot builds only iOS (minimum 17.0). The former dependency retained deprecated
+Security query keys in its tvOS compatibility branch because tvOS lacks the
+corresponding `LAContext` controls. Those historical warnings were unsuppressed
+and outside the iOS build inventory.
 
-The root-view compatibility hook is retained and marked deprecated. The clean
+The historical root-view compatibility hook was retained and marked deprecated. The clean
 Debug, Release, and Production logs contain no matching warning, and the
 synthetic prebuilt-header regression confirms that the compatibility
 declaration remains present.
@@ -145,7 +137,7 @@ their source files. Thirty-two are empty iOS translation units: six generated
 Codegen `States.cpp` files, three Keychain spec outputs, 22 Android-only or
 gamma-disabled RNScreens sources, and one Android-only safe-area-context state
 source. At pinned upstream commit `4b4e22c`, Keychain's `src` tree has no
-Codegen spec: [`src/index.ts`](https://github.com/oblador/react-native-keychain/blob/4b4e22cb3d6064c9bd7b897ba63bdba18baca84f/src/index.ts) calls the legacy `NativeModules` bridge, [`KeychainModule`](https://github.com/oblador/react-native-keychain/blob/4b4e22cb3d6064c9bd7b897ba63bdba18baca84f/android/src/main/java/com/oblador/keychain/KeychainModule.kt) extends `ReactContextBaseJavaModule`, [`KeychainPackage`](https://github.com/oblador/react-native-keychain/blob/4b4e22cb3d6064c9bd7b897ba63bdba18baca84f/android/src/main/java/com/oblador/keychain/KeychainPackage.kt) uses `ReactPackage`, and the [iOS manager header](https://github.com/oblador/react-native-keychain/blob/4b4e22cb3d6064c9bd7b897ba63bdba18baca84f/ios/RNKeychainManager/RNKeychainManager.h) conforms to `RCTBridgeModule`. The Keychain patch removes the unused `codegenConfig` metadata that registers those empty specs; it leaves the Android native module and package sources unchanged. The Codegen, Keychain, RNScreens, and safe-area patches omit the diagnosed empty inputs from generation or the iOS pod source list.
+Codegen spec: [`src/index.ts`](https://github.com/oblador/react-native-keychain/blob/4b4e22cb3d6064c9bd7b897ba63bdba18baca84f/src/index.ts) calls the legacy `NativeModules` bridge, [`KeychainModule`](https://github.com/oblador/react-native-keychain/blob/4b4e22cb3d6064c9bd7b897ba63bdba18baca84f/android/src/main/java/com/oblador/keychain/KeychainModule.kt) extends `ReactContextBaseJavaModule`, [`KeychainPackage`](https://github.com/oblador/react-native-keychain/blob/4b4e22cb3d6064c9bd7b897ba63bdba18baca84f/android/src/main/java/com/oblador/keychain/KeychainPackage.kt) uses `ReactPackage`, and the [iOS manager header](https://github.com/oblador/react-native-keychain/blob/4b4e22cb3d6064c9bd7b897ba63bdba18baca84f/ios/RNKeychainManager/RNKeychainManager.h) conforms to `RCTBridgeModule`. The historical Keychain patch removed the unused `codegenConfig` metadata for those empty specs without changing the Android native module or package sources. The former Codegen and RNScreens patches and the safe-area patch omitted the remaining diagnosed empty inputs from generation or the iOS pod source list. After the Keychain dependency is removed, the app-owned device credential module uses first-party Apple Security and LocalAuthentication APIs; the historical warning inventory remains unchanged.
 
 At the historical pre-anchor candidate, the remaining 19 notices came from
 nine Objective-C category implementation files, repeated as five Debug, nine
@@ -154,7 +146,7 @@ configurations set `-ObjC`, and the historical Production link command contains
 it. Apple's
 [QA1490](https://developer.apple.com/library/archive/qa/qa1490/_index.html)
 explains that this flag loads static-library members that implement categories.
-The current RNScreens patch adds nine hidden archive-anchor functions to those
+The former RNScreens patch added nine hidden archive-anchor functions to those
 category implementation files so the members are not empty while preserving
 the category implementations. The integrated product-candidate logs from
 `ff8767a` contain no RNScreens empty-object markers in Debug, Release, or
@@ -176,6 +168,6 @@ prebuilt-header change also needs original-versus-patched executable hashes and
 actual Debug/Release switching evidence.
 
 React Native 0.87.1's iOS package metadata excludes the RNTester-only
-`SampleTurboModule` from eager main-queue resolution. Orot's pinned Debug
-prebuilt does not ship this sample module. The generated provider is checked
+`SampleTurboModule` from eager main-queue resolution. Orot's former pinned Debug
+prebuilt did not ship this sample module. The generated provider is checked
 by the native test producer; all other main-queue registrations are unchanged.

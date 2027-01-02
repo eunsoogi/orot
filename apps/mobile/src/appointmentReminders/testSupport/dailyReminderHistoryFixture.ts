@@ -3,8 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { unusedAppleModel } from '../../providers/testSupport/unusedAppleModel';
@@ -161,23 +160,23 @@ export function installDailyReminderBridge(arrivedBeforeMount: boolean) {
   >();
   jest
     .mocked(getGenericPassword)
-    .mockImplementation(async ({ service } = {}) => {
+    .mockImplementation(async ({ service }) => {
       const saved = credentials.get(service);
       return saved
         ? {
             ...saved,
             service: service ?? '',
-            storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+            storage: 'keychain' as const,
           }
         : false;
     });
   jest
     .mocked(setGenericPassword)
-    .mockImplementation(async (username, password, { service } = {}) => {
+    .mockImplementation(async (username, password, { service }) => {
       credentials.set(service, { username, password });
       return {
         service: service ?? '',
-        storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+        storage: 'keychain' as const,
       };
     });
 

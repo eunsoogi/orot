@@ -21,11 +21,25 @@ jest.mock('../../storage/startupOverviewProjection', () => ({
 jest.mock('../../storage/secureDatabase', () => ({
   readIsolatedOverview: jest.fn(),
 }));
-jest.mock('react-native-safe-area-context', () => {
+jest.mock('../../navigation/MeasuredNavigationSurface', () => {
   const { View } = jest.requireActual('react-native');
   return {
-    SafeAreaView: View,
-    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+    useOptionalMeasuredInsets:
+      require('../../../test-support/safeAreaMock').optionalFixtureInsets({
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+      }),
+    MeasuredWindowLayout:
+      require('../../../test-support/safeAreaMock').fixtureWindowOwner(() => ({
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+      })),
+    MeasuredSurfaceContent: View,
+    useMeasuredSurfaceInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
   };
 });
 

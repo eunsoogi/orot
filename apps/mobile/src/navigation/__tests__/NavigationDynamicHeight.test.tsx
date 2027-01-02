@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import { createNavigationController } from '../navigationController';
 import { NavigationActionBar } from '../NavigationActionBar';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').edgeSafeAreaMock(),
 );
 

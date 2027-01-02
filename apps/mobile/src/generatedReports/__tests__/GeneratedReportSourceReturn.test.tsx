@@ -9,7 +9,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { NavigationGlassFallbackSurface } from '../../navigation/NavigationGlassFallbackSurface';
 import {
   expectNoBand,
@@ -142,7 +142,7 @@ test('an unavailable citation keeps Retry on the shared line over its one scroll
     nativeEvent: { layout: { x, y, width, height } },
   });
   const view = await render(
-    <SafeAreaInsetsContext.Provider value={safe}>
+    <MeasuredInsetsFixture value={safe}>
       <NavigationRouteAdapter
         controller={controller}
         compactChrome
@@ -159,7 +159,7 @@ test('an unavailable citation keeps Retry on the shared line over its one scroll
           />
         )}
       </NavigationRouteAdapter>
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   try {
     await screen.findByTestId('ai-feature-source-unavailable');

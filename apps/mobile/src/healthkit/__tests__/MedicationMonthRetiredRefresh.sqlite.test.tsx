@@ -10,18 +10,18 @@ import {
   medicationDefinition,
 } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../../storage/officialDatabaseClient', () => ({}));
 
 test.each(['retired', 'recoverable'] as const)(
   'a failed refresh hides only rows from a retired protected owner: %s',
-  async variant => {
+  async (variant) => {
     const original = await openConversationToolLoadStore();
     const replacement = await openConversationToolLoadStore();
     let active = original.database;
     let reads = 0;
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    const load: HealthRecordsMedicationLoader = async request => {
+    const load: HealthRecordsMedicationLoader = async (request) => {
       const accepted = await readProtectedMedicationMonth(
         request!,
         async () => {
@@ -31,7 +31,7 @@ test.each(['retired', 'recoverable'] as const)(
           }
           return original.database;
         },
-        owner => active === owner,
+        (owner) => active === owner,
       );
       if (reads > 1) throw new Error('Synthetic recoverable refresh failure');
       return accepted;
@@ -46,9 +46,7 @@ test.each(['retired', 'recoverable'] as const)(
         ...importedDoseEvent('previous-owned-dose', effectiveAt, 'taken'),
         ingestedAt: effectiveAt,
       });
-      const view = await renderHook(() =>
-        useHealthRecordsMedicationSummary(load),
-      );
+      const view = await renderHook(() => useHealthRecordsMedicationSummary(load));
       try {
         await waitFor(() =>
           expect(view.result.current.data.monthlyTaken).toMatchObject({

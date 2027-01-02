@@ -3,7 +3,7 @@
 #include <cassert>
 #include <thread>
 
-using opsqlite::OrotCanonicalRetirement;
+using orot::OrotCanonicalRetirement;
 
 int main() {
     OrotCanonicalRetirement owner;

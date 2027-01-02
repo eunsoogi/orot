@@ -8,7 +8,7 @@ import {
 import { PageTitleText } from '../layout/PageTitleText';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMeasuredSurfaceInsets } from '../navigation/MeasuredNavigationSurface';
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
@@ -74,7 +74,7 @@ function ScheduleEventSheetBody({
   select,
   fullWindow,
 }: ScheduleEventSheetProps & { readonly fullWindow: boolean }) {
-  const insets = useSafeAreaInsets();
+  const insets = useMeasuredSurfaceInsets();
   const {
     rail,
     showCompactClose,

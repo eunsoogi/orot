@@ -1,3 +1,7 @@
+import {
+  nativeHealthPlot,
+  nativePlotModel,
+} from '../../ui/charts/testSupport/nativeHealthPlotFixture';
 import '../../../test-support/mocks/chartRenderers';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { HealthObservationMonthChart } from '@orot/storage';
@@ -59,11 +63,9 @@ test('the records line chart draws only the spaced reading, once per component',
     'layout',
     { nativeEvent: { layout: { width: 138 } } },
   );
-  const chart = screen.getByTestId('line-renderer', {
-    includeHiddenElements: true,
-  });
+  const chart = nativeHealthPlot('line');
   // Day 4 uses underscores, so only day 1 is plotted.
-  expect(chart.props.data).toHaveLength(1);
+  expect(nativePlotModel(chart).rows).toHaveLength(1);
   expect(screen.getAllByText(/^수축기 \(/u)).toHaveLength(1);
   expect(screen.getAllByText(/^이완기 \(/u)).toHaveLength(1);
 });

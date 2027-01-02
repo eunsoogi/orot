@@ -1,5 +1,5 @@
-#include <sqlite3.h>
-#include "OPBridge.hpp"
+#include <SQLCipher/sqlite3.h>
+#include "SqliteQuery.hpp"
 #include "OrotStatementInterrupt.hpp"
 
 #include <cassert>
@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <exception>
 #include <string>
+#include <future>
 #include <thread>
 
 // #4065: a screen reader statement handed to its worker before the writer's
@@ -37,14 +38,14 @@ struct Outcome {
     long long ms = 0;
 };
 
-// The worker side of op-sqlite's async execute.
+// The worker side of the official app adapter's async execute.
 Outcome runOnWorker(StatementInterrupt &interrupts, sqlite3 *reader,
                     StatementInterrupt::Generation handedOver, const std::string &sql) {
     const auto started = Clock::now();
     Outcome outcome;
     try {
         interrupts.run(reader, handedOver,
-                       [&] { return opsqlite::opsqlite_execute(reader, sql, nullptr); });
+                       [&] { return orot::storage::execute(reader, sql); });
     } catch (const std::exception &error) {
         outcome.interrupted = std::string(error.what()).find("interrupted") != std::string::npos;
         assert(outcome.interrupted);
@@ -63,27 +64,44 @@ int commitWithLateReader(const std::string &path, bool generations) {
     StatementInterrupt interrupts;
     exec(writer, "BEGIN");
     exec(writer, "UPDATE t SET v = v + 1 WHERE rowid = 1");
+    // Stock SQLCipher derives each connection's key at first read; prime
+    // it before testing the worker handoff, or wall-clock KDF time can
+    // make COMMIT run before the late reader acquires anything.
+    exec(reader, "SELECT count(*) FROM t");
     const auto handedOver = interrupts.handOver();
+    std::promise<void> mayStart, settledRead, mayClose;
+    auto start = mayStart.get_future(), read = settledRead.get_future(),
+         stop = mayClose.get_future();
     std::thread worker([&] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        start.wait();
+        const auto hold = [&] {
+            exec(reader, "BEGIN");
+            return orot::storage::execute(reader, "SELECT count(*) FROM t");
+        };
+        bool held = false;
         try {
             if (generations)
-                runOnWorker(interrupts, reader, handedOver, slowRead);
+                (void)interrupts.run(reader, handedOver, hold);
             else
-                opsqlite::opsqlite_execute(reader, slowRead, nullptr);
-        } catch (const std::exception &) {
-            // The control's reader is not interrupted; the generation case is.
+                (void)hold();
+            held = true;
+        } catch (const std::exception &error) {
+            assert(generations && std::string(error.what()).find("interrupted") != std::string::npos);
         }
+        settledRead.set_value();
+        stop.wait();
+        if (held) exec(reader, "ROLLBACK");
     });
     if (generations)
         interrupts.interrupt(reader);
     else
         sqlite3_interrupt(reader);
-    // The COMMIT asks for its lock after the reader started.
-    std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    mayStart.set_value();
+    read.wait(); // actual read transaction acquired or exact handoff rejected
     const int commit = sqlite3_exec(writer, "COMMIT", nullptr, nullptr, nullptr);
     if (commit != SQLITE_OK)
         exec(writer, "ROLLBACK");
+    mayClose.set_value();
     worker.join();
     assert(sqlite3_close_v2(reader) == SQLITE_OK);
     assert(sqlite3_close_v2(writer) == SQLITE_OK);
@@ -122,7 +140,7 @@ int main(int argc, char **argv) {
     // no progress handler left afterwards.
     handedOver = interrupts.handOver();
     const auto rows = interrupts.run(reader, handedOver, [&] {
-        return opsqlite::opsqlite_execute(reader, "SELECT count(*) AS n FROM t", nullptr);
+        return orot::storage::execute(reader, "SELECT count(*) AS n FROM t");
     });
     assert(rows.rows.size() == 1);
     exec(reader, "SELECT count(*) FROM t");

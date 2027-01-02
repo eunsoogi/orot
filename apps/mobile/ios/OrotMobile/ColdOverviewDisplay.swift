@@ -1,3 +1,4 @@
+import CoreFoundation
 import UIKit
 
 /// Follows the screen from the end of the splash until nothing more belongs to the start.
@@ -43,9 +44,9 @@ final class ColdOverviewDisplay {
         mounted()
     }
 
-    /// React placed views. Nothing is read before the splash is gone.
+    /// A native update finished in this turn. Do not read widgets under the splash.
     func mounted() {
-        guard let root else { return }
+        guard let root else { return end(.left) }
         switch phase {
         case .revealed:
             guard ColdOverviewDrawing.find(ColdOverviewDrawing.splash, in: root, skipping: ColdOverviewDrawing.coveredScene) == nil
@@ -76,7 +77,8 @@ final class ColdOverviewDisplay {
     }
 
     private func present() {
-        guard phase == .presenting, let root else { return }
+        guard phase == .presenting else { return }
+        guard let root else { return end(.left) }
         phase = .watching
         let now = clock.now()
         update { $0.reach(.firstDisplay, at: now) }
@@ -130,5 +132,70 @@ final class ColdOverviewTouch: UIGestureRecognizer {
 
     override func canPrevent(_: UIGestureRecognizer) -> Bool {
         false
+    }
+}
+
+/// A Fabric mount only marks pending work. Before waiting, after earlier peer
+/// observers (including React Native's order-zero callbacks), sample once. An
+/// idle turn with no mount performs no native view read and starts no timer.
+/// Mutations coalesced in one turn cannot expose intermediate drawn frames.
+final class ColdOverviewLateMountObservation {
+    private var observer: CFRunLoopObserver?
+    private var pending = false
+    private let updated: () -> Void
+
+    init?(_ updated: @escaping () -> Void) {
+        self.updated = updated
+        guard let observer = CFRunLoopObserverCreateWithHandler(
+            nil, CFRunLoopActivity.beforeWaiting.rawValue, true, CFIndex.max,
+            { [weak self] _, _ in self?.sample() },
+        ) else { return nil }
+        self.observer = observer
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, CFRunLoopMode.commonModes)
+    }
+
+    func mark() {
+        pending = true
+    }
+
+    private func sample() {
+        guard pending else { return }
+        pending = false
+        updated()
+    }
+
+    deinit {
+        if let observer {
+            CFRunLoopObserverInvalidate(observer)
+        }
+    }
+}
+
+/// Native owns the end of the bounded watch; JavaScript tears down the marker
+/// without using a second timeout or changing the first-display promise.
+final class ColdOverviewObservationLifetime {
+    private let lock = NSLock()
+    private var ended = false
+    private var waiters: [() -> Void] = []
+
+    func wait(_ work: @escaping () -> Void) {
+        lock.lock()
+        let finished = ended
+        if !finished {
+            waiters.append(work)
+        }
+        lock.unlock()
+        if finished {
+            work()
+        }
+    }
+
+    func end() {
+        lock.lock()
+        ended = true
+        let saved = waiters
+        waiters = []
+        lock.unlock()
+        saved.forEach { $0() }
     }
 }

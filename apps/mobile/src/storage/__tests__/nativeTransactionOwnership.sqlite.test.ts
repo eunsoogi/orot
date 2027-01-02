@@ -1,17 +1,11 @@
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../officialDatabaseClient';
 import { createRecordRepository, type RecordWriter } from '@orot/storage';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
-import {
-  awaitIndependentReadSettlementResult,
-  guardedNativeDatabase,
-} from '../protectedReadEpoch';
+import { awaitIndependentReadSettlementResult, guardedNativeDatabase } from '../protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
-import {
-  fixtureReceipt,
-  gate,
-} from '../testSupport/nativeTransactionOwnershipFixture';
+import { fixtureReceipt, gate } from '../testSupport/nativeTransactionOwnershipFixture';
 
 const checkpoint = {
   key: 'healthkit:steps:steps',
@@ -40,7 +34,7 @@ test('synchronous mutation, prepare, and close veto before native dispatch', asy
       owner,
       () => true,
     );
-    stock = commitHealthKitChanges(repository, async writer => {
+    stock = commitHealthKitChanges(repository, async (writer) => {
       await writer.putSyncCheckpoint(checkpoint);
       entered.release();
       await afterForeign.wait;
@@ -48,27 +42,16 @@ test('synchronous mutation, prepare, and close veto before native dispatch', asy
     });
     await entered.wait;
     expect(() =>
-      owner.executeSync('UPDATE healthkit_sync_checkpoints SET value = ?', [
-        'foreign',
-      ]),
+      owner.executeSync('UPDATE healthkit_sync_checkpoints SET value = ?', ['foreign']),
     ).toThrow('Synchronous database control');
-    expect(() => owner.prepareStatement('SELECT 1')).toThrow(
-      'Synchronous database control',
-    );
+    expect(() => owner.prepareStatement('SELECT 1')).toThrow('Synchronous database control');
     expect(() => owner.close()).toThrow('Synchronous database control');
-    for (const inhibited of [write, prepare, close])
-      expect(inhibited).not.toHaveBeenCalled();
+    for (const inhibited of [write, prepare, close]) expect(inhibited).not.toHaveBeenCalled();
     afterForeign.release();
     await expect(stock).resolves.toBe(0);
-    expect((await repository.getSyncCheckpoint(checkpoint.key))?.value).toBe(
-      checkpoint.value,
-    );
-    expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe(
-      'settled',
-    );
-    expect(owner.executeSync('SELECT 7 AS result').rows).toEqual([
-      { result: 7 },
-    ]);
+    expect((await repository.getSyncCheckpoint(checkpoint.key))?.value).toBe(checkpoint.value);
+    expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe('settled');
+    expect(owner.executeSync('SELECT 7 AS result').rows).toEqual([{ result: 7 }]);
     expect(write).toHaveBeenCalledTimes(1);
   } finally {
     afterForeign.release();
@@ -95,17 +78,13 @@ test('a lost acknowledgement after an actual commit cannot authorize the writer'
     const error = new Error('Synthetic post-COMMIT acknowledgement loss.');
     substitute = error;
     await expect(
-      commitHealthKitChanges(repository, async writer => {
+      commitHealthKitChanges(repository, async (writer) => {
         await writer.putSyncCheckpoint(checkpoint);
         return 0;
       }),
     ).rejects.toBe(error);
-    expect((await repository.getSyncCheckpoint(checkpoint.key))?.value).toBe(
-      checkpoint.value,
-    );
-    expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe(
-      'settlement_failed',
-    );
+    expect((await repository.getSyncCheckpoint(checkpoint.key))?.value).toBe(checkpoint.value);
+    expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe('settlement_failed');
   } finally {
     await f.close();
   }
@@ -118,11 +97,7 @@ test('an escaped transaction executor cannot write to the active owner', async (
   try {
     await prepareBorrowedDatabase(owner);
     await prepareBorrowedDatabase(other.database);
-    const local = bindProtectedLocalRepositories(
-      createRecordRepository(owner),
-      owner,
-      () => true,
-    );
+    const local = bindProtectedLocalRepositories(createRecordRepository(owner), owner, () => true);
     const foreign = bindProtectedLocalRepositories(
       createRecordRepository(other.database),
       owner,
@@ -132,18 +107,14 @@ test('an escaped transaction executor cannot write to the active owner', async (
     expect(foreign).not.toBe(local);
     let escaped: RecordWriter | undefined;
     await expect(
-      commitHealthKitChanges(local, async writer => {
+      commitHealthKitChanges(local, async (writer) => {
         escaped = writer;
         return 0;
       }),
     ).resolves.toBe(0);
-    await expect(escaped?.putSyncCheckpoint(checkpoint)).rejects.toThrow(
-      'ended',
-    );
+    await expect(escaped?.putSyncCheckpoint(checkpoint)).rejects.toThrow('ended');
     expect(await local.getSyncCheckpoint(checkpoint.key)).toBeNull();
-    expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe(
-      'settled',
-    );
+    expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe('settled');
   } finally {
     await other.close();
     await f.close();
@@ -165,24 +136,18 @@ test('an already queued unawaited write drains before rollback but never authori
       () => true,
     );
     const past = f.events.length;
-    f.delayWorker(async sql => {
+    f.delayWorker(async (sql) => {
       if (!sql.startsWith('INSERT INTO healthkit_sync_checkpoints')) return;
       worker.release();
       await release.wait;
     });
-    finished = commitHealthKitChanges(repository, async writer => {
-      orphan = writer
-        .putSyncCheckpoint(checkpoint)
-        .catch((error: unknown) => error);
+    finished = commitHealthKitChanges(repository, async (writer) => {
+      orphan = writer.putSyncCheckpoint(checkpoint).catch((error: unknown) => error);
       return 0;
     }).catch((error: unknown) => error);
     await worker.wait;
-    expect(await awaitIndependentReadSettlementResult(owner, 15)).toBe(
-      'wait_expired',
-    );
-    expect(f.events.slice(past).map(row => row.event)).toEqual([
-      'BEGIN TRANSACTION;',
-    ]);
+    expect(await awaitIndependentReadSettlementResult(owner, 15)).toBe('wait_expired');
+    expect(f.events.slice(past).map((row) => row.event)).toEqual(['BEGIN TRANSACTION;']);
     release.release();
     await orphan;
     expect(await finished).toEqual(
@@ -192,9 +157,7 @@ test('an already queued unawaited write drains before rollback but never authori
     );
     expect(f.events.at(-1)?.event).toBe('ROLLBACK;');
     expect(await repository.getSyncCheckpoint(checkpoint.key)).toBeNull();
-    expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe(
-      'settlement_failed',
-    );
+    expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe('settlement_failed');
   } finally {
     release.release();
     await Promise.allSettled([orphan, finished]);

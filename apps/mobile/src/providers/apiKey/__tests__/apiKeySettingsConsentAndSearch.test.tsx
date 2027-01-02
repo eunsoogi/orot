@@ -26,7 +26,7 @@ const callKeychain =
   (name: keyof typeof mockKeychain.module) =>
   (...args: never[]) =>
     (mockKeychain.module[name] as (...a: never[]) => unknown)(...args);
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../../storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
   getGenericPassword: callKeychain('getGenericPassword'),
   setGenericPassword: callKeychain('setGenericPassword'),

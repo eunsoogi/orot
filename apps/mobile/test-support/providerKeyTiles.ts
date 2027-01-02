@@ -28,7 +28,12 @@ function inlineImage(source: unknown): boolean {
 export function expectNoProviderArtwork(testID: string) {
   const nodes = hostNodes(screen.getByTestId(testID));
   expect(
-    nodes.filter(node => node.type === 'Image' || /^RNSVG/i.test(node.type)),
+    nodes.filter(
+      node =>
+        node.type === 'Image' ||
+        node.type === 'AppHealthDecoration' ||
+        /^RNSVG/i.test(node.type),
+    ),
   ).toHaveLength(0);
   expect(
     nodes.filter(node =>

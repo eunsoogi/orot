@@ -1,4 +1,3 @@
-import '../testSupport/mockChartKit';
 import '../../../test-support/mocks/unfocusedNavigator';
 import { render, screen, within } from '@testing-library/react-native';
 import { OverviewMetrics } from './OverviewMetrics';

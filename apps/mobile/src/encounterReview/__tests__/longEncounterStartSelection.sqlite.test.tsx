@@ -13,8 +13,7 @@ import { useInferenceConsent } from '../../agent/execution/useInferenceConsent';
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import {
@@ -36,9 +35,8 @@ jest.mock('../../agent/execution/settingsConsentCredential', () => ({
     subscribe: () => () => {},
   }),
 }));
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../storage/deviceKeychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(),
 }));
@@ -54,7 +52,7 @@ test('a long review cannot adopt a newer selection after its initial protected r
     username: 'synthetic',
     service: 'synthetic',
     password: JSON.stringify(selection),
-    storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+    storage: 'keychain' as const,
   };
   jest.mocked(getGenericPassword).mockImplementation(async () => keychain);
   jest.mocked(setGenericPassword).mockImplementation(async (_, password) => {

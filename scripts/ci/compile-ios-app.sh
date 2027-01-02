@@ -9,7 +9,7 @@ if [[ $# -gt 1 ]]; then
   exit 2
 fi
 
-# Check only repository path names before Pods or Xcode.
+# Check only repository path names before SwiftPM or Xcode.
 node scripts/ci/local-model-artifact-policy.mjs
 
 xcodebuild -version
@@ -32,6 +32,8 @@ if [[ "${IOS_COMPILE_CACHE_MODE:-}" == 'xcode-cas' && -n "${IOS_COMPILE_CAS_PATH
 fi
 
 SKIP_BUNDLING=1 xcodebuild build \
+  -disableAutomaticPackageResolution \
+  -onlyUsePackageVersionsFromResolvedFile \
   -workspace apps/mobile/ios/OrotMobile.xcworkspace \
   -scheme OrotMobile \
   -configuration Release \
@@ -48,6 +50,10 @@ SKIP_BUNDLING=1 xcodebuild build \
   DEBUG_INFORMATION_FORMAT=dwarf \
   COMPILER_INDEX_STORE_ENABLE=NO \
   ${extra_xcodebuild_args[@]+"${extra_xcodebuild_args[@]}"}
+
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  node scripts/ci/ios-test-project-source-inputs.mjs
+fi
 
 node scripts/ci/local-model-artifact-policy.mjs --app-bundle \
   "$derived_data/Build/Products/Release-iphoneos/Orot.app"

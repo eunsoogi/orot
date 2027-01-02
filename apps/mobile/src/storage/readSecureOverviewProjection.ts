@@ -4,7 +4,7 @@ import {
   bindOverviewReadContinuity,
   type OverviewProjectionPublication,
 } from './overviewReadContinuity';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from './officialDatabaseClient';
 import type { SqlExecutor } from '@orot/storage';
 import {
   readIndependentOverviewSnapshot,
@@ -37,9 +37,7 @@ export async function readSecureOverviewProjection<T>(input: {
   reborrow?: OpenOverviewReborrow | undefined;
 }): Promise<OverviewReadOutcome> {
   const unavailable = () =>
-    input.protectedChart
-      ? protectedOverviewUnavailable()
-      : ('unavailable' as const);
+    input.protectedChart ? protectedOverviewUnavailable() : ('unavailable' as const);
   const admission = new AbortController();
   const abort = () => admission.abort();
   input.signal.addEventListener('abort', abort, { once: true });
@@ -60,17 +58,14 @@ export async function readSecureOverviewProjection<T>(input: {
         current,
         publication.confirm,
         input.protectedChart
-          ? tx =>
-              observeColdOverview('ordinary', 'projection', () =>
-                input.project(tx),
-              )
+          ? (tx) => observeColdOverview('ordinary', 'projection', () => input.project(tx))
           : input.project,
-        value => publication.publish(value, traceAttempt),
+        (value) => publication.publish(value, traceAttempt),
         undefined,
         input.retryInitialContention,
       );
     const outcome = await (input.protectedChart
-      ? observeColdOverview('ordinary', 'read', snapshot, result =>
+      ? observeColdOverview('ordinary', 'read', snapshot, (result) =>
           result === 'published' ? 'completed' : result,
         )
       : snapshot());

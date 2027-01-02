@@ -46,8 +46,8 @@ afterEach(() => databases.forEach(database => database.close()));
 export function start(scope: Scope, database: unknown): Owner {
   let owner!: Owner;
   jest.isolateModules(() => {
-    const native = require('react-native-keychain') as jest.Mocked<
-      typeof import('react-native-keychain')
+    const native = require('../deviceKeychain') as jest.Mocked<
+      typeof import('../deviceKeychain')
     >;
     native.getGenericPassword.mockImplementation(
       async options => (keychain.get(options!.service!) ?? false) as never,

@@ -43,7 +43,7 @@ jest.mock('../src/storage/settingsConsentAuthority', () =>
   ),
 );
 jest.mock(
-  'react-native-keychain',
+  '../src/storage/deviceKeychain',
   () => require('../test-support/keychainMock').syntheticKeychain().module,
 );
 jest.mock('../src/storage/settingsConsentRepository', () => ({

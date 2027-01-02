@@ -1,15 +1,12 @@
 import type { SqlDatabase, SqlResult, SqlTransaction } from '@orot/storage';
-import {
-  configureScreenReads,
-  observeScreenReads,
-} from '../committedScreenRead';
+import { configureScreenReads, observeScreenReads } from '../committedScreenRead';
 import { openSqliteThreadConnection } from '../../../test-support/sqliteThreadConnection';
 import { localDatabaseCommitWaitSql } from '../localDatabaseCommitWait';
 
 declare const __dirname: string;
 
 /**
- * Two SQLite connections on their own threads, like op-sqlite's one native
+ * Two SQLite connections on their own threads, like the native owner's one native
  * thread per connection: a slow read-only reader and the writer. The writer
  * answers synchronously (the main thread blocks on Atomics), so a COMMIT can
  * be synchronous as in the pinned driver, while the reader keeps running.
@@ -33,10 +30,7 @@ const { tmpdir } = require('node:os');
  * statement ends or is interrupted (interrupt generation, as in the driver).
  * The first read of all rows ends only by an interrupt or `release`. */
 const heldRows = 100;
-const slowReaderFile = path.join(
-  __dirname,
-  '../../../test-support/slowSqliteReaderWorker.js',
-);
+const slowReaderFile = path.join(__dirname, '../../../test-support/slowSqliteReaderWorker.js');
 
 export function screenReadLockFixture(
   options: {
@@ -77,7 +71,7 @@ export function screenReadLockFixture(
     onHolding?: () => void;
   };
   const waiting = new Map<unknown, Waiting>();
-  reader.on('message', message => {
+  reader.on('message', (message) => {
     const entry = waiting.get(message.id);
     if (!entry) return;
     if (message.kind === 'holding') return entry.onHolding?.();
@@ -103,14 +97,14 @@ export function screenReadLockFixture(
     }
   }
 
-  /** An op-sqlite shaped writer: `commit` inside the callback is synchronous,
+  /** A native-owner-shaped writer: `commit` inside the callback is synchronous,
    * otherwise the driver commits right after the callback. */
   const native: SqlDatabase = {
     execute: async (sql, bindings) => {
       if (bindings?.length) throw new Error('No bindings in this fixture.');
       return writeSync(sql);
     },
-    transaction: async work => {
+    transaction: async (work) => {
       writeSync('BEGIN');
       let finalized = false;
       const tx: SqlTransaction = {
@@ -142,7 +136,7 @@ export function screenReadLockFixture(
   };
 
   /** The reader handle. Each statement goes to the reader thread at once
-   * and waits there in arrival order, as in op-sqlite's native queue.
+   * and waits there in arrival order, as in the native owner's native queue.
    * `onHolding` runs once a statement holds its shared lock. */
   let nextId = 0;
   const handle = (onHolding?: () => void) => ({
@@ -203,17 +197,17 @@ export function installLockFixtureReader(
   const served: string[] = [];
   configureScreenReads({
     currentWriter: () => owner,
-    isCurrentOwner: candidate => candidate === owner,
+    isCurrentOwner: (candidate) => candidate === owner,
     readKey: async () => 'synthetic-key',
     open: () => fixture.handle(onHolding),
   });
-  observeScreenReads(by => served.push(by));
+  observeScreenReads((by) => served.push(by));
   return served;
 }
 
 /** Resolves `holding` once a reader statement holds its shared lock. */
 export function holdingSignal() {
   let signal!: () => void;
-  const holding = new Promise<void>(resolve => (signal = resolve));
+  const holding = new Promise<void>((resolve) => (signal = resolve));
   return { holding, signal };
 }

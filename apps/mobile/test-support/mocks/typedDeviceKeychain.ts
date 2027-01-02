@@ -1,5 +1,5 @@
-// The consumer reads the storage type as well as the device-only policy.
-jest.mock('react-native-keychain', () =>
-  require('../keychainMock').writableKeychainMock('device-only', true),
+// Synthetic local device-only credential operations.
+jest.mock('../../src/storage/deviceKeychain', () =>
+  require('../keychainMock').writableKeychainMock('device-only'),
 );
 export {};

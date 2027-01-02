@@ -1,5 +1,5 @@
 import type { ViewStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMeasuredSurfaceInsets } from '../navigation/MeasuredNavigationSurface';
 import type { useMeasuredModalClosePlacement } from './MeasuredModalRail';
 
 /**
@@ -10,7 +10,7 @@ import type { useMeasuredModalClosePlacement } from './MeasuredModalRail';
 export function useModalRailContentInset(
   measurement: ReturnType<typeof useMeasuredModalClosePlacement>['rail'],
 ): ViewStyle | undefined {
-  const insets = useSafeAreaInsets();
+  const insets = useMeasuredSurfaceInsets();
   if (!measurement) return;
   const { side, laneWidth } = measurement.rail;
   return {

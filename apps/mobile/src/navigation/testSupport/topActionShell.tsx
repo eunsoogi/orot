@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { View, type HostInstance } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import {
   layoutScreen,
   type LayoutWindow,
@@ -66,7 +66,7 @@ export async function mountTopActionShell({
   if (!settings) controller.push('detail');
   const tabs = createNavigationRootTabs('diet', jest.fn());
   const tree = () => (
-    <SafeAreaInsetsContext.Provider value={safe}>
+    <MeasuredInsetsFixture value={safe}>
       <NavigationRouteAdapter
         controller={controller}
         compactChrome
@@ -83,7 +83,7 @@ export async function mountTopActionShell({
           )
         }
       </NavigationRouteAdapter>
-    </SafeAreaInsetsContext.Provider>
+    </MeasuredInsetsFixture>
   );
   const view = await render(tree());
   const each = async (

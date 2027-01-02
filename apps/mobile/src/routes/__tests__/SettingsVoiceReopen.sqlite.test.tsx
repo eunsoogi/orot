@@ -12,7 +12,7 @@ import {
   mockSettingsRandom,
 } from '../testSupport/settingsFeatureStoreRoute';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { setGenericPassword } from 'react-native-keychain';
+import { setGenericPassword } from '../../storage/deviceKeychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';

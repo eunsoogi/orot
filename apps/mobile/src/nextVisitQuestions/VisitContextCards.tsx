@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { SelectedModelControl } from '../layout/SelectedModelControl';
 import type { Appointment } from '@orot/domain';
-import Svg, { Path, Rect } from 'react-native-svg';
+import { HealthDecoration } from '../layout/HealthDecoration';
 import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import { formatNextVisitTime } from './format';
@@ -34,19 +34,11 @@ export function VisitAppointmentCard({
       >
         {/* The glyph lives in the row's layout box, not a separately mounted
             UIKit image that can paint outside the inline card. */}
-        <Svg
-          width={COMPACT_APP_SYMBOL_POINT_SIZE}
-          height={COMPACT_APP_SYMBOL_POINT_SIZE}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke={theme.colors.accentText}
-          strokeWidth={2}
-          strokeLinecap="round"
+        <HealthDecoration
+          decoration={{ kind: 'calendar', color: theme.colors.accentText }}
+          style={{ width: COMPACT_APP_SYMBOL_POINT_SIZE, height: COMPACT_APP_SYMBOL_POINT_SIZE }}
           testID="next-visit-appointment-calendar"
-        >
-          <Rect x={3} y={5} width={18} height={16} rx={2} />
-          <Path d="M7 3v4m10-4v4M3 10h18" />
-        </Svg>
+        />
       </View>
       <View style={styles.content}>
         <Text style={styles.title}>{title}</Text>
@@ -59,9 +51,7 @@ export function VisitAppointmentCard({
         {time?.timeZoneNote === 'device' ? (
           <Text style={styles.caption}>{copy.appointment.deviceTimeZone}</Text>
         ) : time?.timeZoneNote === 'calendar_unreadable' ? (
-          <Text style={styles.warning}>
-            {copy.appointment.invalidCalendarTimeZone}
-          </Text>
+          <Text style={styles.warning}>{copy.appointment.invalidCalendarTimeZone}</Text>
         ) : null}
       </View>
     </View>
@@ -89,9 +79,7 @@ export function VisitProviderCard({
         testID="next-visit-provider-select"
       />
       <Text style={styles.caption}>
-        {provider.privacyBoundary === 'on-device'
-          ? copy.provider.onDevice
-          : copy.provider.remote}
+        {provider.privacyBoundary === 'on-device' ? copy.provider.onDevice : copy.provider.remote}
       </Text>
     </View>
   );

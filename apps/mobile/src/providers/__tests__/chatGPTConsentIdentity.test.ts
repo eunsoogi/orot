@@ -1,5 +1,8 @@
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
-jest.mock('react-native-keychain', () =>
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../storage/deviceKeychain';
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').writableKeychainMock('device'),
 );
 let persisted: string | null;
@@ -12,13 +15,13 @@ beforeEach(() => {
           username: 'synthetic',
           password: persisted,
           service: 'synthetic',
-          storage: 'synthetic',
+          storage: 'keychain' as const,
         } as never)
       : false,
   );
   jest.mocked(setGenericPassword).mockImplementation(async (_name, value) => {
     persisted = value;
-    return { service: 'synthetic', storage: 'synthetic' } as never;
+    return { service: 'synthetic', storage: 'keychain' as const } as never;
   });
   jest.isolateModules(() => {
     identity = require('../chatGPTConsentIdentity');

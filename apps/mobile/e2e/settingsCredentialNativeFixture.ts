@@ -1,4 +1,4 @@
-import { resetGenericPassword } from 'react-native-keychain';
+import { resetGenericPassword } from '../src/storage/deviceKeychain';
 import { createCredentialMutationOwner } from '../src/agent/execution/credentialMutation';
 import { createVoiceSettingsStore } from '../src/voiceSettings/createVoiceSettingsStore';
 import { createSettingsConsentPersistenceFixture } from './settingsConsentPersistenceFixture';

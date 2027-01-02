@@ -2,13 +2,13 @@ import { installNativeModule } from '../../../../test-support/installNativeModul
 import type { SqlDatabase } from '@orot/storage';
 import { act } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
+import { getGenericPassword } from '../../../storage/deviceKeychain';
 import { installOverviewNativeSceneFixture } from './overviewNativeSceneFixture';
 import * as artifactFreshness from '../../../storage/conversationArtifactFreshness';
 import * as evidenceFreshness from '../../../storage/retainedEvidenceFreshness';
 import * as periods from '../../../storage/symptomSummaryPeriods';
 
-/** Callers mock react-native-keychain and conversationExecutionNative. */
+/** Callers mock device Keychain and conversationExecutionNative. */
 /** Every content, evidence and aggregate check the save path runs. */
 export function spyValidation() {
   const spies = [
@@ -28,7 +28,7 @@ export function selectModel(model: { providerId: string; modelId: string }) {
     service: 'com.orot.mobile.provider-selection.v1',
     username: 'provider-selection',
     password: JSON.stringify(model),
-    storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+    storage: 'keychain' as const,
   });
 }
 

@@ -1,11 +1,6 @@
 import { dateDisplayFormatter } from '../../i18n/dateDisplay';
-import {
-  StyleSheet,
-  View,
-  useColorScheme,
-  useWindowDimensions,
-} from 'react-native';
-import Svg, { Line } from 'react-native-svg';
+import { StyleSheet, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { HealthDecoration } from '../../layout/HealthDecoration';
 import { AppText as Text } from '../../layout/AppText';
 import { formatHealthDurationReading as formatHealthDuration } from '../../i18n/healthMeasurementDisplay';
 import { appColors } from '../../layout/appColors';
@@ -67,13 +62,10 @@ export function OverviewSleepStageTimeline({
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = stagesByAppearance[scheme];
   // Keep label and duration columns aligned; narrow or enlarged cards use two lines per stage.
-  const stacked =
-    fontScale > 1.2 || (typeof cardWidth === 'number' && cardWidth < 280);
+  const stacked = fontScale > 1.2 || (typeof cardWidth === 'number' && cardWidth < 280);
   const rowHeight = Math.ceil((stacked ? 31 : 24) * Math.max(1, fontScale));
   if (!episode?.intervals.length)
-    return (
-      <Text style={styles.note}>{t('overview.sleepStagesUnavailable')}</Text>
-    );
+    return <Text style={styles.note}>{t('overview.sleepStagesUnavailable')}</Text>;
   const clockOptions = {
     timeZone,
     hour: 'numeric',
@@ -86,63 +78,36 @@ export function OverviewSleepStageTimeline({
     timeZoneName: 'shortOffset',
   });
   const shown = overviewSleepStages.filter(
-    stage =>
-      stage !== 'unspecified' ||
-      episode.intervals.some(point => point.stage === stage),
+    (stage) => stage !== 'unspecified' || episode.intervals.some((point) => point.stage === stage),
   );
-  const rowFor = (stage: OverviewSleepStage) =>
-    shown.indexOf(stage) * rowHeight;
+  const rowFor = (stage: OverviewSleepStage) => shown.indexOf(stage) * rowHeight;
   const stageMinutes = new Map<OverviewSleepStage, number>();
   for (const { stage, start, end } of episode.intervals)
-    stageMinutes.set(
-      stage,
-      (stageMinutes.get(stage) ?? 0) + (end - start) / 60_000,
-    );
+    stageMinutes.set(stage, (stageMinutes.get(stage) ?? 0) + (end - start) / 60_000);
   const transitions = sleepStageTransitions(episode);
   const caption = (value: number) => intervalTime.format(value);
   return (
     <View style={styles.content} testID="overview-sleep-stage-timeline">
-      <Svg
-        width="100%"
-        height={shown.length * rowHeight}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-        accessibilityElementsHidden
-      >
-        {shown.slice(0, -1).map(stage => {
-          const y = rowFor(stage) + rowHeight - 0.5;
-          return (
-            <Line
-              key={stage}
-              x1={0}
-              x2="100%"
-              y1={y}
-              y2={y}
-              // eslint-disable-next-line orot-design/no-raw-color-literals -- Dotted chart gridline paired with the stage palette; not text.
-              stroke={scheme === 'dark' ? '#666f7b' : '#949da8'}
-              strokeWidth={1}
-              strokeDasharray="1 3"
-            />
-          );
-        })}
-      </Svg>
+      <HealthDecoration
+        style={[StyleSheet.absoluteFill, { height: shown.length * rowHeight }]}
+        decoration={{
+          kind: 'horizontalGuides',
+          // eslint-disable-next-line orot-design/no-raw-color-literals -- Dotted chart gridline paired with the stage palette; not text.
+          color: scheme === 'dark' ? '#666f7b' : '#949da8',
+          guides: shown.slice(0, -1).map((stage) => ({
+            y: rowFor(stage) + rowHeight - 0.5,
+            relative: false,
+            dash: [1, 3],
+          })),
+        }}
+      />
       <View style={styles.labels}>
-        {shown.map(stage => (
+        {shown.map((stage) => (
           <View
             key={stage}
-            style={[
-              styles.labelRow,
-              !stacked && styles.labelRowInline,
-              { height: rowHeight },
-            ]}
+            style={[styles.labelRow, !stacked && styles.labelRowInline, { height: rowHeight }]}
           >
-            <Text
-              style={[
-                styles.label,
-                !stacked && styles.labelName,
-                { color: colors[stage] },
-              ]}
-            >
+            <Text style={[styles.label, !stacked && styles.labelName, { color: colors[stage] }]}>
               {t(labels[stage])}
             </Text>
             {stageMinutes.has(stage) && (
@@ -175,7 +140,7 @@ export function OverviewSleepStageTimeline({
               ]}
             />
           ))}
-          {episode.intervals.map(point => (
+          {episode.intervals.map((point) => (
             <View
               key={[point.stage, point.start, point.end].join(':')}
               accessible
@@ -198,9 +163,7 @@ export function OverviewSleepStageTimeline({
           ))}
         </View>
         <View style={styles.times} testID="overview-sleep-stage-axis">
-          <Text style={[styles.note, styles.endpoint]}>
-            {axisTime.format(episode.from)}
-          </Text>
+          <Text style={[styles.note, styles.endpoint]}>{axisTime.format(episode.from)}</Text>
           <Text style={[styles.note, styles.endpoint, styles.trailing]}>
             {axisTime.format(episode.to)}
           </Text>

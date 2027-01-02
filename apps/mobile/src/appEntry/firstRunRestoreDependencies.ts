@@ -13,25 +13,15 @@ export function defaultDependencies(
       const [files, secure, sqlite] = await Promise.all([
         import('../backup/nativeBackupMigration'),
         import('../storage/secureDatabase'),
-        import('@op-engineering/op-sqlite'),
+        import('../storage/officialDatabaseClient'),
       ]);
-      return files.getDatabaseFileState(
-        secure.DATABASE_NAME,
-        sqlite.IOS_LIBRARY_PATH,
-      );
+      return files.getDatabaseFileState(secure.DATABASE_NAME, sqlite.databaseLibraryPath());
     },
-    initializationState: async () =>
-      (await keys()).keyStore.getDatabaseInitializationState(),
-    hasDatabaseKey: async () =>
-      (await (await keys()).keyStore.getSecret()) !== null,
+    initializationState: async () => (await keys()).keyStore.getDatabaseInitializationState(),
+    hasDatabaseKey: async () => (await (await keys()).keyStore.getSecret()) !== null,
     availability: async () =>
-      (
-        await import('../backup/iCloudBackupAvailability')
-      ).readICloudBackupAvailability(),
+      (await import('../backup/iCloudBackupAvailability')).readICloudBackupAvailability(),
     restore: async (snapshotID, options) =>
-      (await import('../backup/iCloudBackupRestore')).restoreICloudBackup(
-        snapshotID,
-        options,
-      ),
+      (await import('../backup/iCloudBackupRestore')).restoreICloudBackup(snapshotID, options),
   };
 }

@@ -3,7 +3,7 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { createConsentGeneration } from '../../agent/execution/consentGeneration';
 import { createCredentialMutationOwner } from '../../agent/execution/credentialMutation';
 import { validAnthropicWorkspaceScope } from './anthropicWorkspaceScope';

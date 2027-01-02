@@ -1,4 +1,4 @@
-import { open } from '@op-engineering/op-sqlite';
+import { open } from '../../../storage/officialDatabaseClient';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ToolCall } from '@orot/model-runtime';
 import { createAppointmentRepository, type SqlDatabase } from '@orot/storage';
@@ -28,8 +28,7 @@ import { launchFileConversation } from './savedFileConversationFixture';
 import type { FileTurnModel } from './selectedFileTurnModels';
 
 /** When a record of the answer changes. Each point follows a passed check. */
-export type ChangePoint =
-  'read' | 'model answers' | 'next request' | 'save' | 'write';
+export type ChangePoint = 'read' | 'model answers' | 'next request' | 'save' | 'write';
 /** What stands between the app and its database can cut one of them off. */
 const direct = <Store extends SqlDatabase>(opened: Store) => opened;
 type Step = { readonly tool: string; readonly view: string };
@@ -61,12 +60,8 @@ export async function viewConversation(
   jest.mocked(open).mockImplementation(() => openGlance() as never);
   const isCurrent = (value: unknown) => value === database;
   jest.mocked(secureDatabase.openLocalStorage).mockResolvedValue(records);
-  jest
-    .mocked(secureDatabase.openLocalAgentMemoryDatabase)
-    .mockResolvedValue(database);
-  jest
-    .mocked(secureDatabase.isCurrentLocalAgentMemoryDatabase)
-    .mockImplementation(isCurrent);
+  jest.mocked(secureDatabase.openLocalAgentMemoryDatabase).mockResolvedValue(database);
+  jest.mocked(secureDatabase.isCurrentLocalAgentMemoryDatabase).mockImplementation(isCurrent);
   Object.assign(
     secureDatabase.readIsolatedOverview,
     createSecureOverviewReader(
@@ -80,9 +75,7 @@ export async function viewConversation(
     .mocked(secureDatabase.openLocalAppointmentRepository)
     .mockResolvedValue(appointments as never);
   await seedViewRecords(records);
-  const earlier = earlierResults
-    ? await earlierViewResults(database, records)
-    : undefined;
+  const earlier = earlierResults ? await earlierViewResults(database, records) : undefined;
 
   let step: Step | undefined;
   let change: { at: ChangePoint; run: () => Promise<unknown> } | undefined;
@@ -96,9 +89,7 @@ export async function viewConversation(
     sentAtChange = requests();
   };
   const changeView = (view: string, how: 'delete' | 'edit') =>
-    earlier?.changes(view)
-      ? earlier.change(view, how)
-      : changeSource(records, view, how);
+    earlier?.changes(view) ? earlier.change(view, how) : changeSource(records, view, how);
   let called = false;
   const launch = async () => {
     const registry = new LocalEvidenceReferenceRegistry();
@@ -120,9 +111,7 @@ export async function viewConversation(
               id: 'call-' + index,
               name: step.tool,
               arguments: forModel(kind, {
-                ...(step.tool !== 'local-health-context'
-                  ? { query: 'synthetic' }
-                  : {}),
+                ...(step.tool !== 'local-health-context' ? { query: 'synthetic' } : {}),
                 view: name ?? step.view,
                 ...extra,
               }),
@@ -141,10 +130,7 @@ export async function viewConversation(
               workflow: {
                 ...workflow,
                 async revalidateEvidence(references, signal) {
-                  const valid = await workflow.revalidateEvidence(
-                    references,
-                    signal,
-                  );
+                  const valid = await workflow.revalidateEvidence(references, signal);
                   if (valid && references.length) await at('next request');
                   return valid;
                 },
@@ -183,26 +169,18 @@ export async function viewConversation(
       registry,
       /** The cited original as the app reads it now, or why it cannot. */
       readCited: async (reference: EvidenceReference) =>
-        (await registry.readSource(reference, new AbortController().signal))
-          .status,
+        (await registry.readSource(reference, new AbortController().signal)).status,
       /** What a press on the source opens, and the content that it shows. */
       async press(reference: EvidenceReference) {
         const { signal } = new AbortController();
-        const opened = await registry.readSource(
-          reference,
-          signal,
-          'saved-source',
-        );
-        return opened.status === 'available'
-          ? JSON.stringify(opened.document)
-          : opened.status;
+        const opened = await registry.readSource(reference, signal, 'saved-source');
+        return opened.status === 'available' ? JSON.stringify(opened.document) : opened.status;
       },
       /** The composer's send, for a question the model answers from a view. */
       async askView(next?: Step) {
         if (next && !viewFixtures[next.view])
           throw new Error(`No fixture for the view ${next.view}.`);
-        if (next?.view === 'workout_heart_rate')
-          await putMeasuredWorkout(records);
+        if (next?.view === 'workout_heart_rate') await putMeasuredWorkout(records);
         step = next;
         called = false;
         const first = turn.requests.length;

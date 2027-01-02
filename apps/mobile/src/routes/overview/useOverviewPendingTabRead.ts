@@ -1,4 +1,4 @@
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import { subscribeOverviewWidgetSelection } from './overviewWidgetSelectionEvents';
 import { overviewMetricWindow } from './overviewMetricWindow';

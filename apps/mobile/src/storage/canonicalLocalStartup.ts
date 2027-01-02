@@ -1,27 +1,19 @@
 import { registerPublishedDailyMemorySnapshot } from './publishedDailyMemorySnapshot';
 import { installSavedMemoryShareRevision } from './savedMemoryShareRevision';
-import {
-  IOS_LIBRARY_PATH,
-  open,
-  openAppCanonicalDatabase,
-  type DB,
-} from '@op-engineering/op-sqlite';
+import { openAppCanonicalDatabase, type DB } from './officialDatabaseClient';
 import {
   type DatabaseFileState,
   type RecordRepository,
   ExistingDatabaseFileMissingError,
   initializeOpenedEncryptedStorage,
-  openEncryptedStorage,
+  resolveDatabaseKey,
   PartialDatabaseFileSetError,
 } from '@orot/storage';
 import { fillSecureRandomBytes, keyStore } from './canonicalDatabaseKeys';
 import { publishedRetentionAdmission } from './publishedRetentionAdmission';
 import { completeCanonicalLocalStorageSetup } from './canonicalLocalStorageSetup';
 import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
-import {
-  aliasProtectedReadEpoch,
-  guardedNativeDatabase,
-} from './protectedReadEpoch';
+import { aliasProtectedReadEpoch, guardedNativeDatabase } from './protectedReadEpoch';
 import { inspectSelectedDatabaseConnection } from './selectedDatabaseConnection';
 import { observeSharedDatabase } from './sharedDatabaseDiagnostics';
 import type { StorageOpenStep } from './storageOpenStep';
@@ -51,8 +43,7 @@ export async function readCanonicalStartupPath(
   } catch (error) {
     const current = await fileState();
     if (current === 'partial') throw new PartialDatabaseFileSetError();
-    if (state === 'present' && current === 'missing')
-      throw new ExistingDatabaseFileMissingError();
+    if (state === 'present' && current === 'missing') throw new ExistingDatabaseFileMissingError();
     throw error;
   }
 }
@@ -79,8 +70,7 @@ export async function finishCanonicalLocalStartup(
   const publishedCurrent = () => published && repositoryCurrent();
   let stopRemovalTracking: (() => void) | undefined;
   const removalOwner = {
-    canDrain: () =>
-      published && (removalPublication?.isAdopted() ?? repositoryCurrent()),
+    canDrain: () => published && (removalPublication?.isAdopted() ?? repositoryCurrent()),
     registerStop: (stop: () => void) => {
       stopRemovalTracking = stop;
       removalPublication?.registerStop(stop);
@@ -92,7 +82,7 @@ export async function finishCanonicalLocalStartup(
     database,
     async () => {},
     current,
-    running => {
+    (running) => {
       if (!running || current()) observeUpgrade?.(running);
     },
   );
@@ -115,9 +105,7 @@ export async function finishCanonicalLocalStartup(
     // Only the private primary has a chance to publish this witness. An
     // unsupported TEMP schema must not take down reading or deletion.
     if (current())
-      await database
-        .transaction(installSavedMemoryShareRevision)
-        .catch(() => undefined);
+      await database.transaction(installSavedMemoryShareRevision).catch(() => undefined);
     enter('publication');
     if (!current() || pending.publish() !== true) {
       throw new Error('The native canonical database was not published.');
@@ -154,7 +142,7 @@ export function guardPendingCanonicalStartup(
   pending: PendingCanonicalLocalStartup,
   captureRetirement: (retire: () => Promise<void>) => void,
 ) {
-  return guardCanonicalConnection(pending.connection, retire => {
+  return guardCanonicalConnection(pending.connection, (retire) => {
     captureRetirement(async () => {
       await retire();
       if (!pending.releaseAfterClose())
@@ -163,10 +151,10 @@ export function guardPendingCanonicalStartup(
   });
 }
 
-/** The generic keyed path installs tracking before returning its final protected
- * repository. Only adoption of that exact wrapper permits draining. */
-export async function openGenericCanonicalRepository(input: {
-  name: string;
+/** Keep the existing backup/key recovery errors, but never open a second
+ * generic writable connection for the canonical primary. Once recovery has
+ * supplied a usable key, the same native reservation performs ordinary setup. */
+export async function openCanonicalRepositoryAfterKeyRecovery(input: {
   state: DatabaseFileState;
   observeUpgrade: (running: boolean) => void;
   enter: (step: StorageOpenStep) => void;
@@ -176,43 +164,25 @@ export async function openGenericCanonicalRepository(input: {
   isRepositoryAdopted: (owner: DB, records: RecordRepository) => boolean;
   registerStop: (stop: () => void) => void;
 }): Promise<RecordRepository> {
-  let repositoryOwner: DB | undefined;
   input.enter('generic-key');
-  const records = await openEncryptedStorage({
-    name: input.name,
-    keyStore,
-    randomBytes: fillSecureRandomBytes,
-    databaseFileState: () => Promise.resolve(input.state),
-    observeUpgrade: input.observeUpgrade,
-    openDatabase(name, encryptionKey, allowCreate = true) {
-      input.enter('migration');
-      repositoryOwner = guardCanonicalConnection(
-        open({
-          name,
-          location: IOS_LIBRARY_PATH,
-          encryptionKey,
-          failOnCreate: !allowCreate,
-        }),
-        input.captureRetirement,
-      );
-      input.captureDatabase(repositoryOwner);
-      return repositoryOwner;
-    },
-  });
-  if (!repositoryOwner) throw new Error('The encrypted database is not open.');
-  const owner = repositoryOwner;
-  input.enter('local-setup');
-  let preparedRecords: RecordRepository | undefined;
-  const current = () => input.isDatabaseCurrent(owner);
-  const adopted = () =>
-    preparedRecords !== undefined &&
-    input.isRepositoryAdopted(owner, preparedRecords);
-  preparedRecords = await completeCanonicalLocalStorageSetup(
-    owner,
-    records,
-    current,
-    current,
-    { canDrain: adopted, registerStop: input.registerStop },
+  await resolveDatabaseKey(keyStore, fillSecureRandomBytes, async () => input.state);
+  const pending = await openAppCanonicalDatabase(
+    input.state === 'missing' ? 'first-install' : undefined,
   );
-  return preparedRecords;
+  if (!pending) throw new Error('The native encrypted database is unavailable.');
+  const owner = guardPendingCanonicalStartup(pending, input.captureRetirement);
+  input.captureDatabase(owner);
+  let records: RecordRepository | undefined;
+  records = await finishCanonicalLocalStartup(
+    pending,
+    owner,
+    () => input.isDatabaseCurrent(owner),
+    input.state === 'present' ? input.observeUpgrade : undefined,
+    input.enter,
+    {
+      isAdopted: () => records !== undefined && input.isRepositoryAdopted(owner, records),
+      registerStop: input.registerStop,
+    },
+  );
+  return records;
 }

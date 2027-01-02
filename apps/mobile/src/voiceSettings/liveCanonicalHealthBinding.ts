@@ -2,7 +2,7 @@ import {
   ACCESSIBLE,
   getGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../storage/deviceKeychain';
 import {
   isLiveResponsesBackend,
   type LiveResponsesBackend,

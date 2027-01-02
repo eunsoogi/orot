@@ -1,4 +1,4 @@
-jest.mock('react-native-keychain', () => {
+jest.mock('../../storage/deviceKeychain', () => {
   let password: string | null = null;
   return {
     ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device' },

@@ -32,11 +32,12 @@ function fakeDatabase(version = 22, log: string[] = []): SqlDatabase {
     }),
     execute: jest.fn(async (sql: string) => {
       log.push(sql);
-      if (sql.endsWith('user_version'))
-        return { rows: [{ user_version: version }] };
-      if (sql === 'PRAGMA quick_check')
-        return { rows: [{ quick_check: 'ok' }] };
+      if (sql.endsWith('user_version')) return { rows: [{ user_version: version }] };
+      if (sql === 'PRAGMA quick_check') return { rows: [{ quick_check: 'ok' }] };
       return { rows: [] };
+    }),
+    copyEncryptedTo: jest.fn(async () => {
+      log.push('copy encrypted');
     }),
     closeAsync: jest.fn(async () => {
       log.push('close');
@@ -44,10 +45,7 @@ function fakeDatabase(version = 22, log: string[] = []): SqlDatabase {
   } as unknown as SqlDatabase;
 }
 
-export function setup(
-  overrides: Partial<ICloudBackupRestoreDependencies> = {},
-  version = 22,
-) {
+export function setup(overrides: Partial<ICloudBackupRestoreDependencies> = {}, version = 22) {
   const log: string[] = [];
   const native = {
     restoreOffers: jest.fn(),
@@ -67,8 +65,8 @@ export function setup(
       log.push('cancel');
     }),
   };
-  const create = jest.fn(() => {
-    log.push('create');
+  const openRestored = jest.fn(() => {
+    log.push('openRestored');
     return fakeDatabase(version, log);
   });
   const openExisting = jest.fn(() => {
@@ -82,16 +80,15 @@ export function setup(
       log.push('key');
       return deviceKey;
     }),
-    driver: { create, openExisting },
+    driver: { openRestored, openExisting },
     currentSchemaVersion: 22,
     ...overrides,
   };
-  return { native, dependencies, log, create, openExisting };
+  return { native, dependencies, log, openRestored, openExisting };
 }
 
 export const codeOf = (promise: Promise<unknown>) =>
   promise.then(
     () => 'resolved',
-    (error: unknown) =>
-      error instanceof ICloudBackupRestoreError ? error.code : 'other',
+    (error: unknown) => (error instanceof ICloudBackupRestoreError ? error.code : 'other'),
   );

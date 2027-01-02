@@ -4,30 +4,11 @@ import { Dimensions, StyleSheet, View } from 'react-native';
 import type { ReactNode } from 'react';
 import { NavigationActionBar } from '../NavigationActionBar';
 import { createNavigationController } from '../navigationController';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { withMeasuredLayout } from '../../../test-support/measuredLayoutFixture';
 
 let mockBottomInset = 0;
 let surfaceMountCount = 0;
 let surfaceUnmountCount = 0;
-
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const { View: NativeView } =
-    require('react-native') as typeof import('react-native');
-
-  return {
-    SafeAreaInsetsContext: React.createContext(null),
-    SafeAreaView: ({
-      children,
-      style,
-      testID,
-    }: {
-      children?: ReactNode;
-      style?: object;
-      testID?: string;
-    }) => React.createElement(NativeView, { style, testID }, children),
-  };
-});
 
 function FallbackSurface({
   children,
@@ -40,13 +21,10 @@ function FallbackSurface({
 }
 
 function withSafeAreaInsets(children: ReactNode) {
-  return (
-    <SafeAreaInsetsContext.Provider
-      value={{ top: 0, right: 0, bottom: mockBottomInset, left: 0 }}
-    >
-      {children}
-    </SafeAreaInsetsContext.Provider>
-  );
+  return withMeasuredLayout(children, {
+    frame: { x: 0, y: 0, ...Dimensions.get('window') },
+    insets: { top: 0, right: 0, bottom: mockBottomInset, left: 0 },
+  });
 }
 
 function TrackingSurface({

@@ -1,21 +1,18 @@
-// Only the host compiler dependency is loaded by Node. Jest 29's CommonJS
-// runtime cannot load its published ESM entry points; app modules remain under Jest.
-declare const __filename: string;
-declare const process: {
-  getBuiltinModule(name: 'node:module'): {
-    createRequire(filename: string): (specifier: string) => unknown;
-  };
+// The opt-in test environment loads only the real host compiler ESM modules.
+// App modules, mocks and transforms remain managed by Jest.
+declare const __OROT_NATIVE_TYPESCRIPT__: {
+  readonly ast: typeof import('@typescript/native/ast');
+  readonly native: typeof import('@typescript/native/sync');
 };
 
-const hostRequire = process
-  .getBuiltinModule('node:module')
-  .createRequire(__filename);
-export const ast = hostRequire(
-  '@typescript/native/ast',
-) as typeof import('@typescript/native/ast');
-const native = hostRequire(
-  '@typescript/native/sync',
-) as typeof import('@typescript/native/sync');
+if (typeof __OROT_NATIVE_TYPESCRIPT__ === 'undefined') {
+  throw new Error(
+    'Native TypeScript tests must use nativeTypeScriptEnvironment.',
+  );
+}
+
+export const { ast } = __OROT_NATIVE_TYPESCRIPT__;
+const { native } = __OROT_NATIVE_TYPESCRIPT__;
 
 export type NativeCompiler = InstanceType<typeof native.API>;
 export const createNativeCompiler = () => new native.API();

@@ -8,7 +8,7 @@ import { nativeChatGPTSelectionServices } from '../../providers/selection/chatGP
 import { apiKeyCredentialStore } from '../../providers/apiKey/apiKeyCredentialStore';
 import { openAIApiKeyAccountAdapter } from '../../voiceSettings/openAIApiKeyAccount';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0),
 );
 

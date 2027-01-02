@@ -1,5 +1,5 @@
-// Use the library preset only in suites that supply synthetic safe areas.
-jest.mock('react-native-safe-area-context', () =>
+// Supply the existing synthetic measured geometry only in opt-in fixture suites.
+jest.mock('../../src/navigation/MeasuredNavigationSurface', () =>
   require('../safeAreaMock').safeAreaMock(),
 );
 export {};

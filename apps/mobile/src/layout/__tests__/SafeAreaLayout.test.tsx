@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { ReactNode, ReactElement } from 'react';
 import { Text, StyleSheet, Keyboard } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent } from '@testing-library/react-native';
+import { renderMeasuredLayout } from '../../../test-support/measuredLayoutFixture';
 import SafeAreaLayout from '../SafeAreaLayout';
 import { appColors } from '../appColors';
 import { AppearanceEditor } from '../../assistantAppearance/AppearanceEditor';
@@ -17,38 +17,24 @@ let mockSafeRight = 0;
 let mockSafeLeft = 0;
 let mockSafeFrame = { x: 0, y: 0, width: 390, height: 844 };
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const { View } = require('react-native') as typeof import('react-native');
+const render = (children: ReactElement) =>
+  renderMeasuredLayout(children, () => ({
+    frame: mockSafeFrame,
+    insets: { top: 0, right: mockSafeRight, left: mockSafeLeft, bottom: 34 },
+  }));
 
-  return {
-    useSafeAreaInsets: () => ({
-      top: 0,
-      right: mockSafeRight,
-      left: mockSafeLeft,
-      bottom: 34,
-    }),
-    useSafeAreaFrame: () => mockSafeFrame,
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({
-      children,
-      edges,
-      style,
-      testID,
-    }: {
-      children?: ReactNode;
-      edges?: readonly string[];
-      style?: StyleProp<ViewStyle>;
-      testID?: string;
-    }) =>
-      React.createElement(
-        View,
-        { accessibilityHint: edges?.join(','), style, testID },
-        children,
+/** Assert actual selected physical padding, including zero-valued selected edges. */
+function reservedEdges(style: Parameters<typeof StyleSheet.flatten>[0]) {
+  const flat = StyleSheet.flatten(style);
+  return (['top', 'right', 'bottom', 'left'] as const)
+    .filter(edge =>
+      Object.hasOwn(
+        flat ?? {},
+        `padding${edge[0]!.toUpperCase()}${edge.slice(1)}`,
       ),
-  };
-});
+    )
+    .join(',');
+}
 
 // Native Simulator assertions cover geometry; these tests guard the layout contract.
 test('applies every screen edge to the route root', async () => {
@@ -59,7 +45,7 @@ test('applies every screen edge to the route root', async () => {
   );
 
   const root = getByTestId('safe-area-root');
-  expect(root.props.accessibilityHint).toBe('top,right,bottom,left');
+  expect(reservedEdges(root.props.style)).toBe('top,right,bottom,left');
   expect(root).toHaveStyle({ backgroundColor: appColors.background });
 });
 
@@ -72,7 +58,7 @@ test('configures keyboard-aware scrolling for overflowing route content', async 
 
   const scroll = getByTestId('safe-area-scroll');
   expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
-  expect(getByTestId('safe-area-root').props.accessibilityHint).toBe(
+  expect(reservedEdges(getByTestId('safe-area-root').props.style)).toBe(
     'top,right,left',
   );
   expect(scroll.props.contentInsetAdjustmentBehavior).toBe('never');
@@ -123,7 +109,7 @@ test('lets an explicitly standalone scroll viewport own the physical right edge 
     const scroll = view.getByTestId('safe-area-scroll');
     const editable = view.getByTestId('editable');
     const root = view.getByTestId('safe-area-root');
-    expect(root.props.accessibilityHint).toBe('top,left');
+    expect(reservedEdges(root.props.style)).toBe('top,left');
     expect(root).toHaveStyle({ backgroundColor: appColors.background });
     expect(scroll.props.automaticallyAdjustsScrollIndicatorInsets).toBe(false);
     expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
@@ -180,9 +166,9 @@ test.each([
         />,
       );
       const scroll = view.getByTestId('assistant-appearance-scroll');
-      expect(view.getByTestId('safe-area-root').props.accessibilityHint).toBe(
-        'top',
-      );
+      expect(
+        reservedEdges(view.getByTestId('safe-area-root').props.style),
+      ).toBe('top');
       expect(scroll.props.automaticallyAdjustsScrollIndicatorInsets).toBe(
         false,
       );
@@ -220,7 +206,7 @@ test('onboarding lends the right safe area to its indicator and keeps its column
       <AppearanceEditor onSave={jest.fn()} presentation="screen" />,
     );
     const scroll = view.getByTestId('assistant-appearance-scroll');
-    expect(view.getByTestId('safe-area-root').props.accessibilityHint).toBe(
+    expect(reservedEdges(view.getByTestId('safe-area-root').props.style)).toBe(
       'top,left',
     );
     expect(scroll.props.scrollIndicatorInsets).toEqual({

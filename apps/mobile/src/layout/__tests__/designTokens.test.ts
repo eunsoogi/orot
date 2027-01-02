@@ -62,11 +62,19 @@ describe('resolved app colors', () => {
     const light = resolveAppColors('light');
     const dark = resolveAppColors('dark');
     expect(Object.keys(dark).sort()).toEqual(Object.keys(light).sort());
-    expect(Object.keys(light)).toHaveLength(23);
+    expect(Object.keys(light)).toHaveLength(25);
     for (const value of [...Object.values(light), ...Object.values(dark)])
       expect(value).toMatch(hex);
     expect(dark.background).toBe('#000000');
     expect(light.background).toBe('#f2f4f6');
+    expect(light).toMatchObject({
+      chartBackground: '#ffffff',
+      chartPlotBackground: '#ffffff',
+    });
+    expect(dark).toMatchObject({
+      chartBackground: '#0f172a',
+      chartPlotBackground: '#111827',
+    });
   });
 
   it('follows the system appearance', async () => {

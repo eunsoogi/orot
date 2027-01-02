@@ -1,28 +1,23 @@
-import type { SqlDatabase, SqlResult, SqlValue } from '@orot/storage';
-import { transpileHostModule } from './nativeTypeScript';
+import type { SqlResult, SqlValue } from '@orot/storage';
+import { officialDatabaseFacade } from '../src/storage/officialDatabaseFacade';
 import { reuseStatements } from './reusedSqliteStatements';
 import { openSqliteThreadConnection } from './sqliteThreadConnection';
-
-declare const __dirname: string;
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmpdir } = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
 const { setImmediate: nextTurn } = require('node:timers');
-const { runInNewContext } = require('node:vm');
 
-/** Uses the installed shipping JS transaction scheduler, not a copied lock.
+/** Uses the shipping app-owned JS transaction scheduler, not a copied lock.
  * The proxy models one native FIFO over a real synthetic file database. SQL runs
  * on Node's JS thread here, so timings cannot prove native worker/Hermes costs.
  * With `threaded`, SQL runs on the connection's own worker thread instead, as
- * op-sqlite runs each connection on its own native thread. */
+ * the official app adapter runs each connection on its own native worker. */
 export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
   const directory = fs.mkdtempSync(path.join(tmpdir(), 'active-tool-queue-'));
   const filename = path.join(directory, 'synthetic.sqlite');
-  const thread = options.threaded
-    ? openSqliteThreadConnection(filename)
-    : undefined;
+  const thread = options.threaded ? openSqliteThreadConnection(filename) : undefined;
   const handle = thread ? undefined : new DatabaseSync(filename);
   const prepare = handle && reuseStatements(handle);
   const events: { event: string; at: number }[] = [];
@@ -41,19 +36,21 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
   }
   const native = {
     executeSync(query: string, bindings?: SqlValue[]) {
-      if (!/^(BEGIN|COMMIT|ROLLBACK)/.test(query))
-        return executeSync(query, bindings);
+      if (!/^(BEGIN|COMMIT|ROLLBACK)/.test(query)) return executeSync(query, bindings);
       mark(query);
       const result = executeSync(query, bindings);
       afterControl?.(query);
       return result;
     },
     execute(query: string, bindings?: SqlValue[]) {
+      const control = /^(BEGIN|COMMIT|ROLLBACK)/.test(query);
       const aggregate = query.includes('WITH days(date, from_key, to_key)');
       if (aggregate) mark('aggregate_submitted');
       const executeOnThread = async () => {
         const started = performance.now();
+        if (control) mark(query);
         const value = await thread!.execute(query, bindings);
+        if (control) afterControl?.(query);
         worker?.(query, performance.now() - started);
         return value;
       };
@@ -65,7 +62,9 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
                 try {
                   if (aggregate) mark('aggregate_worker_start');
                   const started = performance.now();
+                  if (control) mark(query);
                   const value = executeSync(query, bindings);
+                  if (control) afterControl?.(query);
                   worker?.(query, performance.now() - started);
                   if (aggregate) mark('aggregate_worker_end');
                   resolve(value);
@@ -75,9 +74,7 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
               });
             });
       const result = tail.then(() =>
-        beforeWorker
-          ? beforeWorker(query).then(executeOnTurn)
-          : executeOnTurn(),
+        beforeWorker ? beforeWorker(query).then(executeOnTurn) : executeOnTurn(),
       );
       tail = result.then(
         () => undefined,
@@ -89,27 +86,33 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
     flushPendingReactiveQueries: async () => undefined,
     close: () => (thread ? thread.close() : handle.close()),
   };
-  // Compile the installed dependency without changing it or Jest's transforms.
-  const source = fs.readFileSync(
-    path.join(
-      __dirname,
-      '../node_modules/@op-engineering/op-sqlite/src/functions.ts',
-    ),
-    'utf8',
-  );
-  const compiled = transpileHostModule(source);
-  const exports: { open?: (options: { name: string }) => SqlDatabase } = {};
-  runInNewContext(compiled, {
-    exports,
-    require: (name: string) => {
-      if (name === 'react-native')
-        return { NativeModules: {}, Platform: { OS: 'ios' } };
-      throw new Error(`Unexpected dependency: ${name}`);
+  const database = officialDatabaseFacade({
+    execute: native.execute,
+    executeSync: native.executeSync,
+    async beginOwnedTransaction() {
+      await native.execute('BEGIN TRANSACTION;');
+      return {
+        execute: native.execute,
+        async finish(commit) {
+          await native.execute(commit ? 'COMMIT;' : 'ROLLBACK;');
+          return { outcome: commit ? 'committed' : 'rolled_back', controlCode: 0 };
+        },
+        finishSync(commit) {
+          native.executeSync(commit ? 'COMMIT;' : 'ROLLBACK;');
+          return { outcome: commit ? 'committed' : 'rolled_back', controlCode: 0 };
+        },
+        release() {},
+      };
     },
-    global: { __OPSQLiteProxy: { open: () => native } },
-    setImmediate: nextTurn,
+    selectOwnedTransactions() {},
+    async closeOwnedPhysical() {
+      await tail;
+      await native.close();
+    },
+    interrupt() {
+      throw new Error('This Node fixture has no native interruption transport.');
+    },
   });
-  const database = exports.open!({ name: 'synthetic.sqlite' });
   return {
     database,
     filename,

@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/readOnlyKeychain';
 import { installNativeModule } from '../../../test-support/installNativeModule';
-import { getGenericPassword } from 'react-native-keychain';
+import { getGenericPassword } from '../../storage/deviceKeychain';
 import { AppState } from 'react-native';
 import { screen } from '@testing-library/react-native';
 import { observeColdOverviewForTest } from '../../appEntry/coldOverviewTrace';

@@ -1,4 +1,4 @@
-import * as Navigation from '@react-navigation/native';
+import * as Navigation from '@react-navigation/core';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, type HostInstance } from 'react-native';
 

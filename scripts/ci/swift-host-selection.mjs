@@ -9,10 +9,17 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 // Include whole trees: the runner builds a temporary Package.swift, reads
 // source fragments through Node helpers and resolves transitive ObjC headers. Test-target sources stay
 // inputs because the runner names their folder. CI tools and actions join in isMacCheckTool.
-const roots = ['apps/mobile/ios/', 'scripts/tests/', '.github/workflows/'];
+const roots = [
+  'apps/mobile/ios/',
+  'scripts/tests/',
+  'scripts/native-cache/',
+  'scripts/native-storage/',
+  '.github/workflows/',
+];
 const anchors = [
   'scripts/tests/native-swift-regressions-host.sh',
   'scripts/tests/host-file-protection-capability.swift',
+  'scripts/native-storage/run-host-tests.sh',
   'scripts/tests/MedicationDoseCursorTests.swift',
   'apps/mobile/ios/OrotMobile/MedicationDoseCursor.swift',
   '.github/actions/ios-host-bootstrap/action.yml',

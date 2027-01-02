@@ -9,6 +9,9 @@ import {
 } from './encounter-review-test-inventory.mjs';
 
 export const coreTests = [
+  // Local synthetic items require actual Security framework behavior, not a native mock.
+  'OrotIntegrationTests/DeviceKeychainStorageIntegrationTests/testReadsLegacyPasswordWithoutRewritingItsPersistentReference',
+  'OrotIntegrationTests/DeviceKeychainStorageIntegrationTests/testExplicitReplacementKeepsLocalServiceOwnershipAndPreservesOtherServices',
   'OrotIntegrationTests/WorkoutAssociatedParentPairTests/testExactlyTwoPendingAndOrderedEquivalenceToSerial',
   'OrotIntegrationTests/WorkoutAssociatedParentPairTests/testLostOwnerAndCancelledCallerCannotConsumeOrStartNextPair',
   'OrotIntegrationTests/WorkoutAssociatedParentPairTests/testInvalidPreparationOrConsumptionDoesNotReadLaterWorkouts',
@@ -92,7 +95,8 @@ export const coreTests = [
   // Verify the appointment wrapper, page scroll, and section ownership on UIKit.
   'OrotIntegrationTests/AppointmentPageScrollOwnershipTests/testWrapperOwnerAndSectionsRejectNestedOrDetachedScrolls',
   // The test-only scene observer must reject duplicate and unrelated geometry phases.
-  'OrotIntegrationTests/SVGFoundationIntegrationTests/testTextPropsAndGradientStorageSurviveNativeReuse',
+  'OrotIntegrationTests/AppChartFoundationIntegrationTests/testPlotUpdatesAndMountRetirement',
+  'OrotIntegrationTests/AppChartFoundationIntegrationTests/testDecorationGradientUpdateAndReset',
   // Keep daily reminder preference and notification boundaries in the core integration cohort.
   'OrotIntegrationTests/DailyReminderNotificationTests/testOptInRestartRevocationAndOwnedCancellation',
   'OrotIntegrationTests/DailyReminderNotificationTests/testReconcileRefreshesOlderPendingTitleWithoutChangingReminder',
@@ -176,7 +180,7 @@ export const coreTests = [
   'OrotUITests/TestHostConnectionTests/testHostLaunches',
   'OrotUITests/TestHostConnectionTests/testViewportObservationFiltersNativeMarker',
   'OrotUITests/ChartFoundationUITests/testDenseChartPagesAndVoiceOverValues',
-  'OrotUITests/ChartFoundationUITests/testSVGPropertyUpdatesAndRemount',
+  'OrotUITests/ChartFoundationUITests/testChartPropertyUpdatesAndRemount',
   // Saved blood-pressure speech remains an explicitly selected Duo diagnostic.
   'OrotUITests/ChartConsumerAcceptanceUITests/testHomeLargeTextChartValuesRemainReachable',
   'OrotUITests/RootNavigationUITests/testBackRemainsReachableWithoutHomeButton',

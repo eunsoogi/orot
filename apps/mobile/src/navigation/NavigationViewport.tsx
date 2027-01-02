@@ -1,12 +1,6 @@
-import {
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useOptionalMeasuredInsets } from './MeasuredNavigationSurface';
 import { FloatingSettingsInsetContext } from '../layout/floatingSettingsInset';
 import { NavigationOcclusionContext } from './useNavigationContentInset';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
@@ -83,7 +77,7 @@ export function NavigationViewport({
       ),
     [geometry, layout, viewportBounds],
   );
-  const safeAreaInsets = useContext(SafeAreaInsetsContext);
+  const safeAreaInsets = useOptionalMeasuredInsets();
   const visibleSide =
     sharedFrame?.side ??
     (layout.placement === 'right' ? (layout.railSide ?? 'right') : 'bottom');

@@ -1,3 +1,8 @@
+import {
+  nativeHealthPlot,
+  nativePlotModel,
+} from '../../ui/charts/testSupport/nativeHealthPlotFixture';
+import { mountedRangeMarks } from '../../ui/charts/testSupport/rangeDrawing';
 import { fireEvent, render } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -110,16 +115,18 @@ test('normal opted-in legacy sync retains real source statistics beneath a daily
     expect(plot.props.accessibilityLabel).toMatch(
       /최저 53 BPM.*최고 82 BPM.*평균 62 BPM/u,
     );
-    const svg = { includeHiddenElements: true };
-    const marks = view.getByTestId('chart-layer.data', svg).children;
+    const model = nativePlotModel(nativeHealthPlot('line'));
     expect(
-      marks.some(
-        path =>
-          typeof path !== 'string' &&
-          JSON.stringify(path.props.strokeDasharray) === '[4,4]',
+      model.lines.some(
+        line => line.bridge && JSON.stringify(line.dash) === '[4,4]',
       ),
     ).toBe(true);
-    expect(view.getAllByTestId(/^line-dot\./u, svg)).toHaveLength(2);
+    expect(
+      model.lines.filter(line => !line.bridge).flatMap(line => line.points),
+    ).toHaveLength(2);
+    expect(
+      model.rows.filter(row => row.measured.length).map(row => row.sourceX),
+    ).toEqual(['2035-01-14', '2035-01-16']);
     expect(plot.props.accessibilityLabel).not.toContain('2035-01-15');
     await fireEvent(plot, 'accessibilityAction', {
       nativeEvent: { actionName: 'increment' },
@@ -130,7 +137,7 @@ test('normal opted-in legacy sync retains real source statistics beneath a daily
     });
     expect(plot.props.accessibilityLabel).toContain('2035-01-16');
 
-    expect(view.queryByTestId('chart-range-span', svg)).toBeNull();
+    expect(mountedRangeMarks('span')).toHaveLength(0);
   } finally {
     f.close();
   }
@@ -235,9 +242,14 @@ test.each([
         `health-record-chart-values-${category}-plot`,
       );
       expect(plot.props.accessibilityLabel).toMatch(/63 BPM/u);
-      const svg = { includeHiddenElements: true };
-      expect(view.getAllByTestId(/^line-dot\./u, svg)).toHaveLength(1);
-      expect(view.queryByTestId('chart-range-flat', svg)).toBeNull();
+      const model = nativePlotModel(nativeHealthPlot('line'));
+      expect(
+        model.lines.filter(line => !line.bridge).flatMap(line => line.points),
+      ).toHaveLength(1);
+      expect(
+        model.rows.filter(row => row.measured.length).map(row => row.sourceX),
+      ).toEqual(['2035-01-17']);
+      expect(mountedRangeMarks('flat')).toHaveLength(0);
     } finally {
       f.close();
     }

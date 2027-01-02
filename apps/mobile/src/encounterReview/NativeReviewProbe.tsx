@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Modal,
+  NativeModules,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { optionalSettingsManagerModule } from '../native/settingsManagerModule';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../navigation/MeasuredNavigationSurface';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import { recordingExportService } from '../recording/recordingExportService';
@@ -32,11 +41,11 @@ function settings() {
  */
 export function NativeReviewProbe() {
   return (
-    <SafeAreaProvider>
+    <MeasuredLocalLayout>
       <RecordingSelectionProvider>
         <ProbeRoute />
       </RecordingSelectionProvider>
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 function ProbeRoute() {
@@ -126,6 +135,13 @@ function ProbeRoute() {
           synthetic.calls,
           service.diagnostics,
         )),
+        modalFirstLayout:
+          mode === 'seed' &&
+          configured.OROT_TEST_MODAL_FIRST_LAYOUT ===
+            'encounter-probe-tools-modal'
+            ? (await NativeModules.OrotTestControl.navigationSnapshot())
+                .modalFirstLayout
+            : undefined,
       }),
     );
   }
@@ -165,7 +181,11 @@ function ProbeRoute() {
         visible={toolsVisible}
         onRequestClose={() => setToolsVisible(false)}
       >
-        <SafeAreaView style={styles.fill}>
+        <MeasuredSurfaceContent
+          selfVisualInsets
+          style={styles.fill}
+          testID="encounter-probe-tools-modal"
+        >
           <ScrollView>
             <AppText testID="encounter-probe-ready">
               {failure ?? (ready ? 'ready' : 'loading')}
@@ -199,7 +219,7 @@ function ProbeRoute() {
               onPress={() => setToolsVisible(false)}
             />
           </ScrollView>
-        </SafeAreaView>
+        </MeasuredSurfaceContent>
       </Modal>
       {ready ? (
         <NavigationRouteAdapter

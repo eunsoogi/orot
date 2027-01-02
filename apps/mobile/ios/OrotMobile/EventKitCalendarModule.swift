@@ -13,7 +13,7 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         false
     }
 
-    override public func constantsToExport() -> [AnyHashable: Any]! {
+    override public func constantsToExport() -> [AnyHashable: Any] {
         ["calendarDisplayLanguage": ScheduleTimelineCalendar.displayLanguage]
     }
 

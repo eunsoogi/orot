@@ -24,25 +24,19 @@ import { startLocalDataClear } from '../localDataClearSession';
 import { serveLocalDatabase } from '../testSupport/localDataClearFixture';
 import { withLocalDataClearRemount } from '../withLocalDataClearRemount';
 
-jest.mock('@op-engineering/op-sqlite', () =>
-  require('../../../test-support/opSqliteMock').opSqliteMock(
-    'synthetic-library',
-  ),
+jest.mock('../../storage/officialDatabaseClient', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-library'),
 );
 const installRecorder = mockNativeModulePerTest('RecordingModule');
 const deleted = '라일락 프로젝트 표지는 수채화예요.';
 
 test.each([APPLE_PROVIDER_ID, 'chatgpt-plan:owner:synthetic'])(
   'nothing said before a clear reaches %s afterwards',
-  async providerId => {
+  async (providerId) => {
     const app = captureDisplayTransitions();
-    jest
-      .mocked(conversationExecutionNative)
-      .mockReturnValue(activeSessionExecution());
+    jest.mocked(conversationExecutionNative).mockReturnValue(activeSessionExecution());
     const selection = { providerId, modelId: apple.modelId };
-    const load = jest
-      .spyOn(providerSelectionStore, 'load')
-      .mockResolvedValue(selection);
+    const load = jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(selection);
     const option = selectedModelOption(providerId, () => true);
     const f = await setup(selection);
     serializeTransactions(f.database);
@@ -80,11 +74,7 @@ test.each([APPLE_PROVIDER_ID, 'chatgpt-plan:owner:synthetic'])(
           execution: activeSessionExecution(),
         }}
       >
-        <ConversationScreen
-          onSend={sendRagMessage}
-          onBack={() => {}}
-          onOpenSource={() => {}}
-        />
+        <ConversationScreen onSend={sendRagMessage} onBack={() => {}} onOpenSource={() => {}} />
       </ConversationSessionsProvider>
     ));
     const view = await render(<Conversation />);
@@ -94,9 +84,7 @@ test.each([APPLE_PROVIDER_ID, 'chatgpt-plan:owner:synthetic'])(
       const input = await screen.findByTestId('rag-conversation-input');
       await waitFor(() => expect(input).toBeEnabled());
       await submit(words);
-      await waitFor(() =>
-        expect(generate.mock.calls.length).toBeGreaterThan(asked),
-      );
+      await waitFor(() => expect(generate.mock.calls.length).toBeGreaterThan(asked));
       await screen.findByText(words);
       return JSON.stringify(generate.mock.calls.slice(asked));
     };

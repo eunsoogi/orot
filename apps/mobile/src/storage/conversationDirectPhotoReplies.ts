@@ -26,9 +26,7 @@ export function isDirectPhotoReplyText(value: unknown): value is string {
     typeof value === 'string' &&
     value.length <= 24000 &&
     Boolean(value.trim()) &&
-    !/\b(?:data\s*:|file\s*:\/|(?:ph|assets-library)\s*:\/)|[A-Za-z0-9+/_-]{256,}/iu.test(
-      value,
-    )
+    !/\b(?:data\s*:|file\s*:\/|(?:ph|assets-library)\s*:\/)|[A-Za-z0-9+/_-]{256,}/iu.test(value)
   );
 }
 
@@ -39,24 +37,18 @@ export async function setupDirectPhotoReplies(tx: SqlExecutor) {
     created_at TEXT NOT NULL, reply_text TEXT NOT NULL, authored_caption TEXT, submitted_at TEXT,
     photo_count INTEGER, tool_sources TEXT)`);
   // An older reply cannot attest its user's caption; leave it NULL.
-  const columns = await tx.execute(
-    'PRAGMA table_info(conversation_direct_photo_replies)',
-  );
-  if (!columns.rows.some(column => column.name === 'authored_caption'))
+  const columns = await tx.execute('PRAGMA table_info(conversation_direct_photo_replies)');
+  if (!columns.rows.some((column) => column.name === 'authored_caption'))
     await tx.execute(
       'ALTER TABLE conversation_direct_photo_replies ADD COLUMN authored_caption TEXT',
     );
   // Existing rows cannot attest a submission instant; NULL also supports older writers.
-  if (!columns.rows.some(column => column.name === 'submitted_at'))
-    await tx.execute(
-      'ALTER TABLE conversation_direct_photo_replies ADD COLUMN submitted_at TEXT',
-    );
-  if (!columns.rows.some(column => column.name === 'tool_sources'))
-    await tx.execute(
-      'ALTER TABLE conversation_direct_photo_replies ADD COLUMN tool_sources TEXT',
-    );
+  if (!columns.rows.some((column) => column.name === 'submitted_at'))
+    await tx.execute('ALTER TABLE conversation_direct_photo_replies ADD COLUMN submitted_at TEXT');
+  if (!columns.rows.some((column) => column.name === 'tool_sources'))
+    await tx.execute('ALTER TABLE conversation_direct_photo_replies ADD COLUMN tool_sources TEXT');
   // Older groups have an attachment event but no reliable image count.
-  if (!columns.rows.some(column => column.name === 'photo_count'))
+  if (!columns.rows.some((column) => column.name === 'photo_count'))
     await tx.execute(
       'ALTER TABLE conversation_direct_photo_replies ADD COLUMN photo_count INTEGER',
     );
@@ -79,21 +71,15 @@ function validDate(value: unknown): value is string {
   );
 }
 
-export function createDirectPhotoReplyWriter(
-  database: SqlDatabase,
-  ensure: () => Promise<void>,
-) {
+export function createDirectPhotoReplyWriter(database: SqlDatabase, ensure: () => Promise<void>) {
   return async (
     sessionId: string,
     version: number,
     reply: DirectPhotoReply,
     current: () => boolean,
   ) => {
-    const { id, createdAt, text, authoredCaption, submittedAt, photoCount } =
-      reply;
-    const caption = isDirectPhotoReplyText(authoredCaption)
-      ? authoredCaption
-      : null;
+    const { id, createdAt, text, authoredCaption, submittedAt, photoCount } = reply;
+    const caption = isDirectPhotoReplyText(authoredCaption) ? authoredCaption : null;
     if (
       !photoId.test(id) ||
       !validDate(createdAt) ||
@@ -112,7 +98,7 @@ export function createDirectPhotoReplyWriter(
     await ensure();
     let saved = false;
     try {
-      await database.transaction(async tx => {
+      await database.transaction(async (tx) => {
         assertCurrent();
         // Put the owner predicate in the INSERT itself so an intervening same-connection
         // Hide/Delete cannot leave a newly inserted orphan after the purge trigger ran.
@@ -144,16 +130,12 @@ export function createDirectPhotoReplyWriter(
         );
         if (!remaining.rows.length) {
           // Respect a deletion or Hide inside this same write; never display the reply.
-          await tx.execute(
-            'DELETE FROM conversation_direct_photo_replies WHERE id = ?',
-            [id],
-          );
+          await tx.execute('DELETE FROM conversation_direct_photo_replies WHERE id = ?', [id]);
           return;
         }
-        if (archive)
-          await assertConversationArtifactCurrent(tx, database, archive, true);
+        if (archive) await assertConversationArtifactCurrent(tx, database, archive, true);
         // The pinned native COMMIT is synchronous. Checking currentness then
-        // leaving COMMIT to op-sqlite after its awaited callback would admit
+        // leaving COMMIT to the native owner after its awaited callback would admit
         // revocation during that gap. There is no await between this check and publication.
         assertCurrent();
         tx.commit();
@@ -174,7 +156,7 @@ async function readDirectPhotoReplyPresentations(
   sessionId: string,
   ids: readonly string[],
 ) {
-  const candidates = ids.filter(id => photoId.test(id));
+  const candidates = ids.filter((id) => photoId.test(id));
   if (!candidates.length) return [];
   const { rows } = await tx.execute(
     `SELECT p.id, p.created_at, p.reply_text, p.authored_caption, p.submitted_at, p.tool_sources FROM conversation_direct_photo_replies p
@@ -183,33 +165,24 @@ async function readDirectPhotoReplyPresentations(
      AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id = p.id)`,
     [JSON.stringify([...new Set(candidates)]), sessionId],
   );
-  return rows.flatMap(row =>
+  return rows.flatMap((row) =>
     typeof row.id === 'string' &&
     photoId.test(row.id) &&
     validDate(row.created_at) &&
     isDirectPhotoReplyText(row.reply_text)
       ? [
           {
-            archive: photoCitationArchive(
-              row.id,
-              sessionId,
-              row.created_at,
-              row.tool_sources,
-            ),
+            archive: photoCitationArchive(row.id, sessionId, row.created_at, row.tool_sources),
             id: row.id,
             sessionId,
             createdAt: row.created_at,
-            question: isDirectPhotoReplyText(row.authored_caption)
-              ? row.authored_caption
-              : '',
+            question: isDirectPhotoReplyText(row.authored_caption) ? row.authored_caption : '',
             status: 'complete' as const,
             answer: row.reply_text,
             directPhoto: true as const,
             // created_at is captured when the answer is committed, never on restoration.
             answerCreatedAt: row.created_at,
-            ...(validDate(row.submitted_at)
-              ? { delivery: { submittedAt: row.submitted_at } }
-              : {}),
+            ...(validDate(row.submitted_at) ? { delivery: { submittedAt: row.submitted_at } } : {}),
           },
         ]
       : [],
@@ -228,11 +201,7 @@ export async function mergePhotoRows<T>(
     row: ConversationHistoryPresentation,
   ) => T | null,
 ) {
-  for (const photo of await readDirectPhotoReplyPresentations(
-    tx,
-    sessionId,
-    ids,
-  )) {
+  for (const photo of await readDirectPhotoReplyPresentations(tx, sessionId, ids)) {
     if (pending.has(photo.id)) pending.delete(photo.id);
     else {
       const { archive, ...row } = photo;

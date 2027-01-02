@@ -1,3 +1,4 @@
+import { mountedRangeMarks } from '../testSupport/rangeDrawing';
 import { mockMeasureInWindow } from '../../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Dimensions } from 'react-native';
@@ -109,15 +110,18 @@ test('range-style single values use a centered flat mark; tooltip and accessibil
       </ChartTooltipHost>,
     );
     const renderer = { includeHiddenElements: true };
-    const flat = screen.getAllByTestId('chart-range-flat', renderer);
+    const flat = mountedRangeMarks('flat');
     expect(flat).toHaveLength(2);
     for (const mark of flat) {
-      expect(mark.props.y1).toBe(mark.props.y2);
-      expect(mark.props.x2 - mark.props.x1).toBe(6);
+      expect(mark.high).toBe(mark.low);
+      expect(mark.mean).toBe(mark.high);
+      expect(mark).toMatchObject({ flatHalfWidth: 3 });
     }
-    expect(screen.getAllByTestId('chart-range-span', renderer)).toHaveLength(1);
-    expect(screen.getAllByTestId('chart-range-mean', renderer)).toHaveLength(1);
-    expect(screen.queryByTestId('chart-range-single', renderer)).toBeNull();
+    expect(mountedRangeMarks('span')).toHaveLength(1);
+    expect(mountedRangeMarks('span')[0]).toEqual(
+      expect.objectContaining({ mean: expect.any(Number) }),
+    );
+    expect(mountedRangeMarks('single')).toHaveLength(0);
     const plot = screen.getByTestId('walking-plot');
     expect(plot.props.accessibilityLabel).toMatch(
       /최저 60 BPM, 최고 90 BPM, 평균 66 BPM/,

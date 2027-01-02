@@ -2,7 +2,7 @@ import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedLocalStorage';
 import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { AppState } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { runPreviouslyRequestedHealthKit } from '../../healthkit/autoSync';
@@ -23,7 +23,7 @@ import {
   assertHeartPanel,
 } from './testSupport/overviewHeartForegroundFixture';
 
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationMock(
     jest.fn(),
     true,

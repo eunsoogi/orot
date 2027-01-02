@@ -45,10 +45,9 @@
         private var observationSequence = 0
         private var gestureEvents: [[String: Any]] = []
         private let navigationObservationID = UUID().uuidString
-
         override func invalidate() {
             DispatchQueue.main.async {
-                ConversationHitObservationTrigger.shared.invalidate(owner: self.navigationObservationID)
+                ConversationHitObservationTrigger.shared.invalidate(owner: self.navigationObservationID); RouteResponsivenessObserver.shared.invalidateModal(owner: self.navigationObservationID)
             }
             super.invalidate()
         }
@@ -160,7 +159,9 @@
                          "menuPresentations": UserDefaults.standard.string(forKey: "OROT_TEST_MENU_PRESENTATION") == "YES" ? MenuPresentationTestObservation.snapshot() : [],
                          "lifecycle": TestLifecycleObservation.snapshot(),
                          "conversationHit": ConversationHitObservationTrigger.shared.cached(session: UserDefaults.standard.string(forKey: "OROT_TEST_CONVERSATION_HIT_OBSERVATION"), owner: self.navigationObservationID, identity: { [weak owner = self] object in owner?.observationIdentifier(object, prefix: "view") ?? "unavailable" }), "windowGeometry": OverviewWidgetDragTestObservation.include(in: NavigationGeometryTestObservation.snapshot(identity: UserDefaults.standard.string(forKey: "OROT_TEST_NAVIGATION_FOCUS_OBSERVATION") == "YES" ? { self.observationIdentifier($0, prefix: "view") } : nil)),
-                         "observerID": self.navigationObservationID, "atMs": Date().timeIntervalSince1970 * 1000])
+                         "observerID": self.navigationObservationID, "atMs": Date().timeIntervalSince1970 * 1000].merging(
+                        RouteResponsivenessObserver.shared.modalSnapshot(owner: self.navigationObservationID, target: UserDefaults.standard.string(forKey: "OROT_TEST_MODAL_FIRST_LAYOUT")),
+                    ) { _, new in new })
             }
         }
 

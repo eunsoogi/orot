@@ -1,4 +1,4 @@
-import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
+import { databaseLibraryPath, isSQLCipher, open } from '../src/storage/officialDatabaseClient';
 import { runMigrations } from '@orot/storage';
 import { seedAiScale } from './aiScaleSeed';
 import { measureAiScale, measuredScaleDatabase } from './aiScaleMeasurements';
@@ -7,9 +7,7 @@ import { measureAiScale, measuredScaleDatabase } from './aiScaleMeasurements';
 export async function runAiScaleTestOperation(identifier: unknown) {
   if (
     typeof identifier !== 'string' ||
-    !/^test-ai-scale-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(
-      identifier,
-    )
+    !/^test-ai-scale-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(identifier)
   )
     throw new Error('Scale verification requires an isolated UUID');
   if (!isSQLCipher()) throw new Error('Scale verification requires SQLCipher');
@@ -17,10 +15,8 @@ export async function runAiScaleTestOperation(identifier: unknown) {
   globalThis.crypto.getRandomValues(random);
   const database = open({
     name: identifier + '.db',
-    location: IOS_LIBRARY_PATH,
-    encryptionKey: Array.from(random, byte =>
-      byte.toString(16).padStart(2, '0'),
-    ).join(''),
+    location: databaseLibraryPath(),
+    encryptionKey: Array.from(random, (byte) => byte.toString(16).padStart(2, '0')).join(''),
   });
   try {
     await runMigrations(database);
@@ -31,25 +27,16 @@ export async function runAiScaleTestOperation(identifier: unknown) {
       await seedAiScale(database, previous, count);
       const seedMs = performance.now() - seedStarted;
       previous = count;
-      console.info(
-        'OROT_AI_SCALE_SEEDED',
-        JSON.stringify({ countPerKind: count, seedMs }),
-      );
+      console.info('OROT_AI_SCALE_SEEDED', JSON.stringify({ countPerKind: count, seedMs }));
       const measured = measuredScaleDatabase(database);
       const result = await measureAiScale(measured.database);
-      const pageCount = Number(
-        (await database.execute('PRAGMA page_count')).rows[0]?.page_count,
-      );
-      const pageSize = Number(
-        (await database.execute('PRAGMA page_size')).rows[0]?.page_size,
-      );
+      const pageCount = Number((await database.execute('PRAGMA page_count')).rows[0]?.page_count);
+      const pageSize = Number((await database.execute('PRAGMA page_size')).rows[0]?.page_size);
       scales.push({
         countPerKind: count,
         totalRecords: count * 6 + 1,
         seedMs,
-        databaseBytes: Number.isFinite(pageCount * pageSize)
-          ? pageCount * pageSize
-          : null,
+        databaseBytes: Number.isFinite(pageCount * pageSize) ? pageCount * pageSize : null,
         ...result,
         sql: { ...measured.metrics },
       });
@@ -62,6 +49,6 @@ export async function runAiScaleTestOperation(identifier: unknown) {
       scales,
     };
   } finally {
-    database.delete();
+    await database.deleteSynthetic!();
   }
 }

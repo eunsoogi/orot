@@ -2,7 +2,7 @@ import {
   ACCESSIBLE,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../storage/deviceKeychain';
 
 /** An accepted shared snapshot is authoritative. If it cannot be persisted,
  * discard its predecessor instead of reoffering a removed row after restart.

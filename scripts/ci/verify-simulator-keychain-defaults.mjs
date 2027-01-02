@@ -23,6 +23,8 @@ function resolvedSettings(configuration, sdk, destination) {
   const output = execFileSync(
     'xcodebuild',
     [
+      '-disableAutomaticPackageResolution',
+      '-onlyUsePackageVersionsFromResolvedFile',
       '-workspace',
       workspace,
       '-scheme',

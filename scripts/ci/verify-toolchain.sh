@@ -10,7 +10,6 @@ expected_simulator_runtime_id="${EXPECTED_IOS_SIMULATOR_RUNTIME_IDENTIFIER:-com.
 expected_simulator_device_name="${EXPECTED_IOS_SIMULATOR_DEVICE_NAME:-iPhone 18 Pro}"
 expected_simulator_device_type_id="${EXPECTED_IOS_SIMULATOR_DEVICE_TYPE_ID:-com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro}"
 expected_ruby="${EXPECTED_RUBY_VERSION:-4.0.7}"
-expected_cocoapods="${EXPECTED_COCOAPODS_VERSION:-1.17.0}"
 
 # Node reads the resolved Simulator targets through process.env when matching xcrun output.
 export EXPECTED_IOS_SIMULATOR_RUNTIME_NAME="$expected_simulator_runtime_name"
@@ -23,27 +22,9 @@ fail_version() {
   exit 1
 }
 
-verify_cocoapods() {
-  actual_ruby="$(ruby -e 'print RUBY_VERSION')"
-  [[ "$actual_ruby" == "$expected_ruby" ]] || fail_version Ruby "$expected_ruby" "$actual_ruby"
-  actual_cocoapods="$(pod --version)"
-  [[ "$actual_cocoapods" == "$expected_cocoapods" ]] || fail_version CocoaPods "$expected_cocoapods" "$actual_cocoapods"
-}
-
-if [[ "${1:-}" == "--cocoapods-only" ]]; then
-  [[ "$#" == 1 ]] || {
-    printf 'Usage: verify-toolchain.sh [--portable|--cocoapods|--cocoapods-only]\n' >&2
-    exit 2
-  }
-  # A caller can verify only CocoaPods without enumerating or booting Simulator destinations.
-  verify_cocoapods
-  printf 'Verified Ruby %s and CocoaPods %s\n' "$actual_ruby" "$actual_cocoapods"
-  exit 0
-fi
-
 if [[ "${1:-}" == "--portable" ]]; then
   [[ "$#" == 1 ]] || {
-    printf 'Usage: verify-toolchain.sh [--portable|--cocoapods|--cocoapods-only]\n' >&2
+    printf 'Usage: verify-toolchain.sh [--portable]\n' >&2
     exit 2
   }
   # Linux quality assets are pinned for x86_64 and need only Node, pnpm, and Ruby.
@@ -63,8 +44,8 @@ if [[ "${1:-}" == "--portable" ]]; then
   exit 0
 fi
 
-if [[ -n "${1:-}" && "${1:-}" != "--cocoapods" ]]; then
-  printf 'Usage: verify-toolchain.sh [--portable|--cocoapods|--cocoapods-only]\n' >&2
+if [[ $# -ne 0 ]]; then
+  printf 'Usage: verify-toolchain.sh [--portable]\n' >&2
   exit 2
 fi
 
@@ -120,10 +101,6 @@ process.stdout.write(
 expected_simulator_device="$expected_simulator_device_name ($expected_simulator_device_type_id)"
 [[ "$actual_simulator_device" == "$expected_simulator_device" ]] || fail_version iOS-Simulator-device "$expected_simulator_device on $expected_simulator_runtime_name" unavailable
 
-if [[ "${1:-}" == "--cocoapods" ]]; then
-  verify_cocoapods
-fi
-
 # Record the observed release for cache identity and diagnostics; pinned tools define compatibility.
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
   printf 'macos_version=%s\n' "$actual_macos" >>"$GITHUB_OUTPUT"
@@ -136,6 +113,3 @@ fi
 
 printf 'Observed macOS release %s (cache identity, not a gate); verified Xcode %s (%s), iOS Simulator SDK %s, runtime %s, device %s, Node %s, pnpm %s\n' \
   "$actual_macos" "$actual_xcode" "$actual_developer_dir" "$actual_simulator_sdk" "$expected_simulator_runtime_name ($actual_simulator_runtime)" "$actual_simulator_device" "$actual_node" "$actual_pnpm"
-if [[ "${1:-}" == "--cocoapods" ]]; then
-  printf 'Verified Ruby %s and CocoaPods %s\n' "$actual_ruby" "$actual_cocoapods"
-fi

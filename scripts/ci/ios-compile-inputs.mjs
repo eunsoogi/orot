@@ -12,14 +12,12 @@ const MOBILE_PACKAGE = 'apps/mobile/package.json';
 const LOCAL_SWIFT_PACKAGE_BLOCK =
   /isa = XCLocalSwiftPackageReference;\s*relativePath = (?:"([^"]+)"|([^;\s]+));/g;
 
-// Dependency, Pods and toolchain manifests change what pnpm, CocoaPods or SwiftPM hand to Xcode,
+// Dependency and toolchain manifests change what pnpm, SwiftPM hand to Xcode,
 // so they count wherever they live (workspace packages, vendored packages and the mobile app).
 export const BUILD_MANIFEST_NAMES = new Set([
   'package.json',
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
-  'Podfile',
-  'Podfile.lock',
   'Package.swift',
   'Package.resolved',
   'Gemfile',
@@ -56,7 +54,7 @@ export function localSwiftPackageSourcePrefixes(projectText) {
   return [...prefixes].sort();
 }
 
-/** React Native Codegen parses these specs during `pod install` and compiles the generated code. */
+/** React Native Codegen parses these specs during SwiftPM setup and compiles the generated code. */
 function codegenInputs(files) {
   const directory = JSON.parse(files.readFile(MOBILE_PACKAGE)).codegenConfig?.jsSrcsDir;
   if (typeof directory !== 'string' || !directory) return { directory: null, specs: [] };
@@ -89,11 +87,11 @@ export function isCodegenSpec(path, directory) {
   return Boolean(directory && path.startsWith(directory) && CODEGEN_SPEC.test(basename(path)));
 }
 
-// Configuration read by the React Native CLI and autolinking (`use_native_modules!` in the Podfile),
+// Configuration read by the React Native CLI and autolinking (official SwiftPM setup),
 // by pnpm install hooks, or by Expo-style module autolinking, in any project or package directory.
 const BUILD_CONFIG =
   /^(react-native\.config|\.pnpmfile|app\.config)\.(js|cjs|mjs|ts|cts|mts|json)$/;
-const BUILD_CONFIG_NAMES = new Set(['expo-module.config.json', 'Podfile.properties.json']);
+const BUILD_CONFIG_NAMES = new Set(['expo-module.config.json']);
 // Top-level mobile files that only Jest, ESLint, Prettier, TypeScript or the skipped Metro bundle read.
 // Any other file directly in apps/mobile/ is treated as a native build input (fail-safe).
 const MOBILE_ROOT_NON_NATIVE = new Set([

@@ -1,12 +1,11 @@
-import { isSQLCipher } from '@op-engineering/op-sqlite';
+import { isSQLCipher } from '../src/storage/officialDatabaseClient';
 import { TurboModuleRegistry } from 'react-native';
 import { assertPeriodNotRemoved } from '../src/storage/conversationPeriodRemoval';
 import type { SavedPeriodSummarySource } from '../src/diseaseHypotheses/savedSummaries';
 import { contextWindow } from './healthContextNativeFixtures';
 
 type Snapshot = {
-  cachedStatements: number;
-  maximumRuns: number;
+  remainingStatements: number;
   ownerClosed: boolean;
   stepEntered: boolean;
   interruptObserved: boolean;
@@ -52,7 +51,7 @@ async function measurementQuery() {
   const queries: string[] = [];
   await assertPeriodNotRemoved(
     {
-      execute: async sql => {
+      execute: async (sql) => {
         queries.push(sql);
         return { rows: [] };
       },
@@ -80,22 +79,17 @@ export async function runNativeCacheOwnerOperation() {
     await fixture.execute(sql);
     await fixture.execute(sql);
     const warm = fixture.snapshot();
-    check(
-      warm.cachedStatements > 0 && warm.maximumRuns >= 2,
-      'compiled statement reuse unobserved',
-    );
+    check(warm.remainingStatements === 0, 'stock query statements were not finalized');
     const cancel = async (invalidate: boolean) => {
       const entered = fixture.arm(sql);
       const outcome = fixture.execute(sql).then(
         () => false,
-        error => /interrupted/i.test(String(error)),
+        (error) => /interrupted/i.test(String(error)),
       );
       await Promise.race([
         entered,
         outcome.then(() => {
-          throw new Error(
-            'Native query completed before active-step acknowledgement',
-          );
+          throw new Error('Native query completed before active-step acknowledgement');
         }),
       ]);
       if (invalidate) fixture.invalidate();
@@ -103,9 +97,7 @@ export async function runNativeCacheOwnerOperation() {
       check(await outcome, 'actual SQLite interruption required');
       const snapshot = fixture.snapshot();
       check(
-        snapshot.stepEntered &&
-          snapshot.interruptObserved &&
-          !snapshot.timedOut,
+        snapshot.stepEntered && snapshot.interruptObserved && !snapshot.timedOut,
         'trace deadline or absent interrupt',
       );
       return snapshot;
@@ -113,14 +105,9 @@ export async function runNativeCacheOwnerOperation() {
     await cancel(false);
     await fixture.execute(sql);
     const invalidated = await cancel(true);
+    check(invalidated.ownerClosed && invalidated.remainingStatements === 0, 'owner did not close');
     check(
-      invalidated.ownerClosed && invalidated.cachedStatements === 0,
-      'owner did not close',
-    );
-    check(
-      invalidated.closeSeen &&
-        invalidated.closeStatements === 0 &&
-        invalidated.closeBusy === 0,
+      invalidated.closeSeen && invalidated.closeStatements === 0 && invalidated.closeBusy === 0,
       'compiled handles remained at close',
     );
     check(fixture.verifyReopen(), 'encrypted owned file did not reopen');
@@ -128,7 +115,7 @@ export async function runNativeCacheOwnerOperation() {
       reopenedAfterInvalidation: true,
       synthetic: true,
       encrypted: true,
-      cacheReuseObserved: true,
+      stockStatementsFinalized: true,
       activeInterruptObserved: true,
       ownerInvalidationObserved: true,
       noStatementsAtClose: true,

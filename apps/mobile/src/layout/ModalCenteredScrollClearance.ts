@@ -1,6 +1,6 @@
 import { useContext, useMemo } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMeasuredSurfaceInsets } from '../navigation/MeasuredNavigationSurface';
 import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
 import { NavigationWindowActionAttachment } from '../navigation/NavigationWindowActionAttachment';
 import { appSpacing } from './appSpacing';
@@ -17,7 +17,7 @@ export function useModalScrollViewport() {
   const { geometry, attachedWindowID, readingWindowID, presentationDetached } =
     useNavigationWindowObservation();
   const { epoch, isCurrent } = useContext(NavigationWindowActionAttachment);
-  const { left, right } = useSafeAreaInsets();
+  const { left, right } = useMeasuredSurfaceInsets();
   const { fontScale } = useWindowDimensions();
   const frame = geometry?.viewportBounds;
   const width = frame ? frame.width - left - right : 0;

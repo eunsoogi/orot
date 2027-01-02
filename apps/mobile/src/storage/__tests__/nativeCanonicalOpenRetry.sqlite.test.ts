@@ -1,6 +1,6 @@
 import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
 import { savedMemoryShareRevision } from '../savedMemoryShareRevision';
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../officialDatabaseClient';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
 import { freshSecureDatabaseOpenFixture } from '../testSupport/secureDatabaseOpenFixture';
@@ -73,8 +73,6 @@ test('first install publishes the original native connection after real SQLite s
     freshSecureDatabaseOpenFixture();
   const { sql, connection, closeOwnedPhysical } = sqliteOffer();
   const keychain = new Map<string, { username: string; password: string }>();
-  const { STORAGE_TYPE } =
-    require('react-native-keychain') as typeof import('react-native-keychain');
   const crypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
   const random = jest.fn((bytes: Uint8Array) => bytes.fill(21));
   Object.defineProperty(globalThis, 'crypto', {
@@ -82,22 +80,20 @@ test('first install publishes the original native connection after real SQLite s
     value: { getRandomValues: random },
   });
   fileState.mockResolvedValue('missing');
-  readKeychain.mockImplementation(async ({ service } = {}) => {
+  readKeychain.mockImplementation(async ({ service }) => {
     const item = keychain.get(service ?? '');
     return item
       ? {
           ...item,
           service: service ?? '',
-          storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+          storage: 'keychain' as const,
         }
       : false;
   });
-  writeKeychain.mockImplementation(
-    async (username, password, { service } = {}) => {
-      keychain.set(service ?? '', { username, password });
-      return { service: service ?? '', storage: STORAGE_TYPE.AES_GCM_NO_AUTH };
-    },
-  );
+  writeKeychain.mockImplementation(async (username, password, { service }) => {
+    keychain.set(service ?? '', { username, password });
+    return { service: service ?? '', storage: 'keychain' as const };
+  });
   const marker = 'com.orot.mobile.database-initialization.v1';
   const publish = jest.fn(() => keychain.get(marker)?.password === 'pending');
   openNative.mockImplementation(async mode => {

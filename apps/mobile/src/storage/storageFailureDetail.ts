@@ -38,13 +38,13 @@ function messageOf(error: unknown): string | undefined {
 export function sqliteFailureLabel(error: unknown): string | undefined {
   const message = messageOf(error);
   if (!message) return undefined;
-  for (const [pattern, label] of sqliteResults)
-    if (pattern.test(message)) return label;
-  const numeric = /SQLite error code: (\d{1,6})\b/.exec(message);
-  if (numeric) return `CODE_${numeric[1]}`;
-  // A RAISE(ABORT, ...) from an app trigger carries app text only; the
-  // digest identifies it. Any other driver failure is still a SQLite one.
-  return message.startsWith('[op-sqlite]') ? 'OTHER' : undefined;
+  for (const [pattern, label] of sqliteResults) if (pattern.test(message)) return label;
+  const numeric =
+    /SQLite error code: (\d{1,6})\b|Native database transaction control failed \((\d{1,6})\)/.exec(
+      message,
+    );
+  if (numeric) return `CODE_${numeric[1] ?? numeric[2]}`;
+  return undefined;
 }
 
 /** The thrown value's kind: a class name such as `TypeError`, or `string`

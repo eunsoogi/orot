@@ -1,19 +1,15 @@
 import { gate } from '../../../test-support/deferred';
-import {
-  screenReads,
-  type JournalMode,
-} from '../testSupport/screenReadsDuringHealthKitCommit';
+import { screenReads, type JournalMode } from '../testSupport/screenReadsDuringHealthKitCommit';
 import { screenReaderStorePerTest } from '../testSupport/screenReadWorkload';
 import { readDuringHeldWorkoutPage } from '../testSupport/screenReadHeldPage';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 const context = screenReaderStorePerTest();
-const readDiet = () =>
-  screenReads.find(screen => screen.name === 'dietDay')!.read(context.store);
+const readDiet = () => screenReads.find((screen) => screen.name === 'dietDay')!.read(context.store);
 const holdMs = 200;
 
-describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
+describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', (journal) => {
   test('the real Diet reader receipt can outlive the minimum hold without racing a commit', async () => {
     const answered = gate();
     const delivery = gate();
@@ -23,7 +19,7 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
       threaded: true,
       // This is the actual single-statement Diet SELECT, after the SQL worker
       // answered. Its receipt stays pending independently of the writer.
-      afterThreadRead: async sql => {
+      afterThreadRead: async (sql) => {
         if (delay && sql.includes('LEFT JOIN meal_entries m')) {
           answered.release();
           await delivery.wait;
@@ -34,11 +30,7 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
     const expected = await readDiet();
     expect(expected).toBe(1);
     delay = true;
-    const { page, result } = readDuringHeldWorkoutPage(
-      context,
-      holdMs,
-      readDiet,
-    );
+    const { page, result } = readDuringHeldWorkoutPage(context, holdMs, readDiet);
     try {
       await Promise.race([
         answered.wait,
@@ -73,11 +65,7 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
     expect(expected).toBe(1);
     // A retired owner causes the real read path to use writer admission.
     context.reader.retireWriter();
-    const { page, result } = readDuringHeldWorkoutPage(
-      context,
-      holdMs,
-      readDiet,
-    );
+    const { page, result } = readDuringHeldWorkoutPage(context, holdMs, readDiet);
     const { value, end } = await result;
     expect(context.served).toEqual(['writer']);
     expect(value).toBe(expected);

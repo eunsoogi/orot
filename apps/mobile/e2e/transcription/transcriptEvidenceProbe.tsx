@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../../src/navigation/MeasuredNavigationSurface';
 import RecordingScreen from '../../src/recording/RecordingScreen';
 import { recordingExportService } from '../../src/recording/recordingExportService';
 import { probeSourceIdentifier } from './transcriptProbeSettings';
@@ -67,8 +70,8 @@ export function TranscriptEvidenceProbe() {
   }, [cleanupId]);
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.fill}>
+    <MeasuredLocalLayout>
+      <MeasuredSurfaceContent style={styles.fill}>
         {status === 'ready' ? (
           <RecordingScreen onBack={() => {}} transcriptService={service} />
         ) : null}
@@ -110,8 +113,8 @@ export function TranscriptEvidenceProbe() {
             shared text
           </Text>
         </View>
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }
 

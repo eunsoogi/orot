@@ -1,7 +1,7 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { open, type DB } from '../officialDatabaseClient';
 import { AppState } from 'react-native';
 import { createSecureOverviewReader } from '../secureOverviewReader';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
@@ -18,53 +18,44 @@ import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
 import { readonlyOpen } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
-jest.mock('@op-engineering/op-sqlite', () =>
+jest.mock('../officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
 );
 
 const when = '2035-01-01T00:00:00.000Z';
 const gate = () => {
   let release!: () => void;
-  const wait = new Promise<void>(resolve => {
+  const wait = new Promise<void>((resolve) => {
     release = resolve;
   });
   return { wait, release };
 };
 
-test.each([
-  'default rollback journal',
-  'WAL control',
-  'no concurrent reader',
-] as const)(
+test.each(['default rollback journal', 'WAL control', 'no concurrent reader'] as const)(
   'stock cold HealthKit nonempty Steps page overlapping actual separate Overview reader: %s',
-  async mode => {
+  async (mode) => {
     const f = openOpSqliteFileQueue();
     const nativeRejections: unknown[] = [];
     const completedRollbacks: string[] = [];
     let submittedGenericWrites = 0;
-    const owner = guardedNativeDatabase(
-      f.database,
-      undefined,
-      async (work, observe) => {
-        // Delivery is simulated; the rollback receipt depends on actual
-        // completed SQLite ROLLBACK on this fixture's serialized owner.
-        const before = completedRollbacks.length;
-        try {
-          await f.database.transaction(work);
-          observe('committed');
-        } catch (error) {
-          nativeRejections.push(error);
-          if (completedRollbacks.length === before + 1) observe('rolled_back');
-          throw error;
-        }
-      },
-    );
-    f.observeControl(query => {
+    const owner = guardedNativeDatabase(f.database, undefined, async (work, observe) => {
+      // Delivery is simulated; the rollback receipt depends on actual
+      // completed SQLite ROLLBACK on this fixture's serialized owner.
+      const before = completedRollbacks.length;
+      try {
+        await f.database.transaction(work);
+        observe('committed');
+      } catch (error) {
+        nativeRejections.push(error);
+        if (completedRollbacks.length === before + 1) observe('rolled_back');
+        throw error;
+      }
+    });
+    f.observeControl((query) => {
       if (query === 'ROLLBACK;') completedRollbacks.push(query);
     });
-    f.observeSubmit(query => {
-      if (/^INSERT INTO .*health_observations/i.test(query))
-        submittedGenericWrites++;
+    f.observeSubmit((query) => {
+      if (/^INSERT INTO .*health_observations/i.test(query)) submittedGenericWrites++;
     });
     let reading: Promise<unknown> | undefined;
     let epoch: ReturnType<typeof acquireIndependentReadEpoch>;
@@ -73,17 +64,12 @@ test.each([
     try {
       await prepareBorrowedDatabase(owner);
       await createSymptomSummaryStorage(owner).list();
-      if (mode === 'WAL control')
-        await owner.execute('PRAGMA journal_mode = WAL');
+      if (mode === 'WAL control') await owner.execute('PRAGMA journal_mode = WAL');
       expect((await owner.execute('PRAGMA journal_mode')).rows).toEqual([
         { journal_mode: mode === 'WAL control' ? 'wal' : 'delete' },
       ]);
-      const repo = bindProtectedLocalRepositories(
-        createRecordRepository(owner),
-        owner,
-        () => true,
-      );
-      await repo.transaction(async tx => {
+      const repo = bindProtectedLocalRepositories(createRecordRepository(owner), owner, () => true);
+      await repo.transaction(async (tx) => {
         await tx.put('source_record', {
           id: 'synthetic-import',
           sourceKind: 'medical_document',
@@ -98,9 +84,7 @@ test.each([
           updatedAt: when,
         });
       });
-      expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe(
-        'settled',
-      );
+      expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe('settled');
       const afterSetup = f.events.length;
       if (mode !== 'no concurrent reader') {
         epoch = acquireIndependentReadEpoch(owner);
@@ -109,7 +93,7 @@ test.each([
           () => readonlyOpen(f.filename, () => {}),
           () => epoch?.current() === true,
           async () => true,
-          async tx => {
+          async (tx) => {
             await tx.execute('SELECT count(*) FROM healthkit_sync_checkpoints');
             readerHeld.release();
             await releaseReader.wait;
@@ -149,7 +133,7 @@ test.each([
       );
       expect(querySampleChanges).toHaveBeenCalledTimes(1);
       expect(result.attemptedFeatures).toEqual(['steps']);
-      const controls = f.events.slice(afterSetup).map(entry => entry.event);
+      const controls = f.events.slice(afterSetup).map((entry) => entry.event);
       expect(controls).toContain('COMMIT;');
       const checkpoint = await repo.getSyncCheckpoint('healthkit:steps:steps');
       if (mode === 'default rollback journal') {
@@ -165,9 +149,7 @@ test.each([
         expect(checkpoint).toBeNull();
         expect(await repo.list('health_observation')).toEqual([]);
         expect(result.status).toBe('retryable');
-        expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe(
-          'settled',
-        );
+        expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe('settled');
         expect(submittedGenericWrites).toBe(1);
         releaseReader.release();
         await reading;
@@ -180,14 +162,11 @@ test.each([
 
         const confirm = jest.fn(async () => true);
         AppState.currentState = 'active';
-        const restoreExecution = installNativeModule(
-          'ConversationExecutionModule',
-          {
-            protectedDataAvailable: confirm,
-            addListener: jest.fn(),
-            removeListeners: jest.fn(),
-          },
-        );
+        const restoreExecution = installNativeModule('ConversationExecutionModule', {
+          protectedDataAvailable: confirm,
+          addListener: jest.fn(),
+          removeListeners: jest.fn(),
+        });
         try {
           const chart = createSecureOverviewReader(
             async () => {},
@@ -205,9 +184,7 @@ test.each([
               },
             } as unknown as DB;
           });
-          await expect(chart(new Date(when), signal, publish)).resolves.toBe(
-            'published',
-          );
+          await expect(chart(new Date(when), signal, publish)).resolves.toBe('published');
           expect(confirm).not.toHaveBeenCalled();
           expect(open).toHaveBeenCalledTimes(1);
           expect(publish).toHaveBeenCalledTimes(1);
@@ -217,7 +194,7 @@ test.each([
             signal,
             async () => true,
           );
-          expect(records.map(row => row.id)).toEqual(['synthetic-import']);
+          expect(records.map((row) => row.id)).toEqual(['synthetic-import']);
         } finally {
           AppState.currentState = initialPhase;
           restoreExecution();
@@ -228,9 +205,7 @@ test.each([
         expect(checkpoint?.value).toBe('synthetic-nonempty-advance');
         expect(await repo.list('health_observation')).toHaveLength(1);
         expect(result.status).toBe('complete');
-        expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe(
-          'settled',
-        );
+        expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe('settled');
       }
     } finally {
       releaseReader.release();

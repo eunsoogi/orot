@@ -1,5 +1,8 @@
 import '../test-support/mocks/deviceKeychain';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../src/storage/deviceKeychain';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createVoiceSettingsStore } from '../src/voiceSettings/createVoiceSettingsStore';
 import { createSettingsConsentPersistenceFixture } from '../e2e/settingsConsentPersistenceFixture';

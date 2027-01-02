@@ -3,7 +3,7 @@ import {
   computeIosCacheFingerprints,
   listChangedIosBuildInputs,
 } from './ios-cache-fingerprint.mjs';
-import { readExpectedIosCacheFingerprints } from './ios-cocoapods-input-provenance.mjs';
+import { readExpectedIosCacheFingerprints } from './ios-swiftpm-input-provenance.mjs';
 
 function readPrecomputedChangedInputs(path) {
   if (!path) return null;
@@ -34,7 +34,7 @@ export function prepareIosManifestFingerprints(repositoryRoot, baselineInputs, c
       return {
         ...shared,
         privacyManifestInputHash: baselineInputs.privacyManifest,
-        cocoapodsProjectInputHash: baselineInputs.projectFile,
+        swiftpmProjectInputHash: baselineInputs.projectFile,
       };
     }
     console.log(
@@ -48,6 +48,6 @@ export function prepareIosManifestFingerprints(repositoryRoot, baselineInputs, c
 
   return computeIosCacheFingerprints(repositoryRoot, {
     privacyManifestInputHash: baselineInputs.privacyManifest,
-    cocoapodsProjectInputHash: baselineInputs.projectFile,
+    swiftpmProjectInputHash: baselineInputs.projectFile,
   });
 }

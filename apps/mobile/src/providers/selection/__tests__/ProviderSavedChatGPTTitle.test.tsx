@@ -24,7 +24,7 @@ jest.mock('../../chatGPTConsentIdentity', () => ({
 // Route tests retain the actual disclosure and solely substitute the persistence
 // service; the independent Keychain test covers the durable write format.
 
-jest.mock('react-native-keychain', () => ({
+jest.mock('../../../storage/deviceKeychain', () => ({
   getGenericPassword: jest.fn(async () => false),
 }));
 

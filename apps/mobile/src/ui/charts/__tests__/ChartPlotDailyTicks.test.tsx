@@ -1,30 +1,13 @@
+import {
+  emitNativePlotSelection,
+  nativeHealthPlot,
+  nativePlotModel,
+} from '../testSupport/nativeHealthPlotFixture';
+import { formatChartValue, formatWorkoutChartAxis } from '../format';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ChartPlot } from '../ChartPlot';
 import { lineSegments } from '../model';
 import type { ChartData } from '../types';
-
-jest.mock('react-native-chart-kit/v2', () => {
-  const { View: NativeView } = require('react-native');
-  return {
-    ChartKitProvider: ({
-      children,
-      theme,
-    }: {
-      children: React.ReactNode;
-      theme: object;
-    }) => (
-      <NativeView testID="chart-kit-theme" theme={theme}>
-        {children}
-      </NativeView>
-    ),
-    LineChart: (props: object) => (
-      <NativeView {...props} testID="line-renderer" />
-    ),
-    BarChart: (props: object) => (
-      <NativeView {...props} testID="bar-renderer" />
-    ),
-  };
-});
 
 const data: ChartData = {
   metric: 'steps',
@@ -61,18 +44,12 @@ test('passes compact daily ticks while keeping full dates in keys and values', a
     />,
   );
 
-  const chart = screen.getByTestId('bar-renderer', {
-    includeHiddenElements: true,
-  });
-  const { data: rows, formatXLabel } = chart.props as {
-    data: { x: string }[];
-    formatXLabel: (value: string, index: number) => string;
-  };
-  expect(rows.map(row => row.x)).toEqual(['2026-10-08', '2026-10-09']);
-  expect(rows.map((row, index) => formatXLabel(row.x, index))).toEqual([
-    '10/08',
-    '10/09',
+  const model = nativePlotModel(nativeHealthPlot('bar'));
+  expect(model.rows.map(row => row.sourceX)).toEqual([
+    '2026-10-08',
+    '2026-10-09',
   ]);
+  expect(model.xTicks.map(tick => tick.label)).toEqual(['10/08', '10/09']);
   const selected = screen.getByTestId('daily-chart-selected-point');
   expect(selected.props.accessibilityLabel).toContain('2026-10-09');
   expect(selected.props.accessibilityLabel).toContain('2걸음');
@@ -122,25 +99,37 @@ test.each([
       />,
     );
     const plot = screen.getByTestId('daily-line-plot');
-    const chart = screen.getByTestId('line-renderer', {
-      includeHiddenElements: true,
-    });
-    expect(chart.props.showHorizontalGridLines).toBe(true);
-    expect(chart.props.showVerticalGridLines).toBe(false);
-    expect(chart.props.series).toMatchObject([
-      { yKey: 'segment_0' },
-      { yKey: 'segment_1', strokeDasharray: [4, 4], dot: false },
-      { yKey: 'segment_2' },
+    const chart = nativeHealthPlot('line');
+    const model = nativePlotModel(chart);
+    expect(model.gridColor).toBeTruthy();
+    expect(model.lines).toMatchObject([
+      { id: 'segment_0', bridge: false, dash: [] },
+      { id: 'segment_1', bridge: true, dash: [4, 4], opacity: 0.6 },
+      { id: 'segment_2', bridge: false, dash: [] },
     ]);
-    expect(chart.props.series[0]).not.toHaveProperty('strokeDasharray');
-    expect(chart.props.series[2]).not.toHaveProperty('strokeDasharray');
-    const rows = chart.props.data as { x: number }[];
+    expect(model.lines.map(line => line.points)).toEqual([
+      [{ x: Date.parse('2026-10-08'), y: 1 }],
+      [
+        { x: Date.parse('2026-10-08'), y: 1 },
+        { x: Date.parse('2026-10-10'), y: 2 },
+      ],
+      [{ x: Date.parse('2026-10-10'), y: 2 }],
+    ]);
+    const rows = model.rows;
     expect(rows).toEqual([
-      { x: Date.parse('2026-10-08'), segment_0: 1, segment_1: 1 },
-      { x: Date.parse('2026-10-09') },
-      { x: Date.parse('2026-10-10'), segment_1: 2, segment_2: 2 },
+      {
+        x: Date.parse('2026-10-08'),
+        sourceX: '2026-10-08',
+        measured: [{ seriesId: metric, y: 1 }],
+      },
+      { x: Date.parse('2026-10-09'), sourceX: '2026-10-09', measured: [] },
+      {
+        x: Date.parse('2026-10-10'),
+        sourceX: '2026-10-10',
+        measured: [{ seriesId: metric, y: 2 }],
+      },
     ]);
-    expect(chart.props.formatXLabel(rows[1]!.x)).toBe('10/09');
+    expect(model.xTicks[1]!.label).toBe('10/09');
     await fireEvent(plot, 'accessibilityAction', {
       nativeEvent: { actionName: 'increment' },
     });
@@ -150,22 +139,15 @@ test.each([
     });
     expect(plot.props.accessibilityLabel).toContain(lastLabel);
     expect(plot.props.accessibilityLabel).not.toContain('2026-10-09');
-    await act(() =>
-      chart.props.interaction.onSelect({
-        raw: rows[1],
-        series: [],
-        position: { x: 100, y: 30 },
-      }),
-    );
+    // Native gap contacts do not emit selection (native ChartProxy proof);
+    // explicit native deselection still clears the previous selected readout.
+    await act(() => emitNativePlotSelection(chart, null));
     expect(plot.props.accessibilityLabel).toContain('측정되지 않음');
     expect(plot.props.accessibilityValue).toBeUndefined();
     await act(() =>
-      chart.props.interaction.onSelect({
-        raw: rows[2],
-        series: [
-          { key: 'segment_1', value: 2 },
-          { key: 'segment_2', value: 2 },
-        ],
+      emitNativePlotSelection(chart, {
+        x: rows[2]!.sourceX,
+        seriesId: metric,
         position: { x: 210, y: 16 },
       }),
     );
@@ -198,14 +180,15 @@ test.each([
   ['bodyMass', 'kg', 'line'],
   ['workouts', 'min', 'bar'],
 ] as const)(
-  'the %s Overview chart has no plot or frame fill, while Records keeps its surface',
+  'the %s Overview chart stays clear and Records keeps its original appearance',
   async (metric, unit, kind) => {
+    const scheme = jest.spyOn(require('react-native'), 'useColorScheme');
+    scheme.mockReturnValue('dark');
     const base: ChartData = {
       ...data,
       metric,
       series: data.series.map(series => ({ ...series, unit })),
     };
-    const hidden = { includeHiddenElements: true };
     const chart = (presentation?: ChartData['presentation']) => (
       <ChartPlot
         data={{ ...base, presentation }}
@@ -216,25 +199,39 @@ test.each([
         lineAxis="day"
       />
     );
-    const nativeTheme = () =>
-      screen.getByTestId('chart-kit-theme', hidden).props.theme;
+    const nativeModel = () => nativePlotModel(nativeHealthPlot(kind));
     const { rerender } = await render(chart('overview-health-trend'));
-    expect(nativeTheme()).toMatchObject({
+    expect(nativeModel()).toMatchObject({
       background: 'transparent',
       plotBackground: 'transparent',
+      pointFill: 'transparent',
     });
     if (kind === 'bar') {
-      const bar = screen.getByTestId('bar-renderer', hidden);
-      expect(bar.props.yTickCount).toBe(4);
-      expect(bar.props.formatYLabel(60)).toBe('60');
+      expect(nativeModel().yDesiredCount).toBe(4);
+      expect(nativeModel().yFormat).toMatchObject({
+        kind: 'number',
+        suffix: '',
+        maximumFractionDigits: 1,
+      });
+      expect(formatWorkoutChartAxis(60)).toBe('60');
     }
     await rerender(chart());
-    expect(nativeTheme()).not.toHaveProperty('background');
-    expect(nativeTheme()).not.toHaveProperty('plotBackground');
+    expect(nativeModel()).toMatchObject({
+      background: '#0f172a',
+      plotBackground: '#111827',
+      pointFill: '#0f172a',
+    });
+    scheme.mockReturnValue('light');
+    await rerender(chart());
+    expect(nativeModel()).toMatchObject({
+      background: '#ffffff',
+      plotBackground: '#ffffff',
+      pointFill: '#ffffff',
+    });
     if (kind === 'bar') {
-      const bar = screen.getByTestId('bar-renderer', hidden);
-      expect(bar.props.yTickCount).toBeUndefined();
-      expect(bar.props.formatYLabel(60)).not.toBe('60');
+      expect(nativeModel().yDesiredCount).toBeUndefined();
+      expect(nativeModel().yFormat.kind).toBe('duration');
+      expect(formatChartValue('workouts', 60, 'min')).not.toBe('60');
     }
   },
 );

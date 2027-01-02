@@ -40,8 +40,10 @@ const mobile = join(repositoryRoot, 'apps/mobile');
 // Preserve earlier baselines when the caller does not choose an output directory.
 const output = process.env.OROT_APPLE_TURN_OUT || join(scratch, 'reports', String(Date.now()));
 const jest = spawnSync(
-  join(mobile, 'node_modules/.bin/jest'),
+  'bash',
   [
+    join(repositoryRoot, 'scripts/ci/with-node-color.sh'),
+    join(mobile, 'node_modules/.bin/jest'),
     '--config',
     'jest.config.js',
     '--runInBand',

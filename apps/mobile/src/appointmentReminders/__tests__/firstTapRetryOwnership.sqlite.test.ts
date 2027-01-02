@@ -11,7 +11,7 @@ import {
   settle,
 } from '../testSupport/firstTapRetryHost';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').missingAccessibilityKeychainMock(),
 );
 

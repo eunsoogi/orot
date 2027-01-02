@@ -8,11 +8,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {
-  SafeAreaProvider,
-  SafeAreaView,
-  useSafeAreaInsets,
-  useSafeAreaFrame,
-} from 'react-native-safe-area-context';
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+  useMeasuredSurfaceInsets,
+  useMeasuredSurfaceFrame,
+} from '../navigation/MeasuredNavigationSurface';
 import { navigationPhysicalRightLayout } from '../navigation/navigationEdgeScroll';
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 import { appColors } from './appColors';
@@ -35,18 +35,18 @@ interface SafeAreaLayoutProps {
 /** Standalone controls keep safe bounds; standalone scrolling moves that bound to end clearance. */
 export default function SafeAreaLayout(props: SafeAreaLayoutProps) {
   return (
-    <SafeAreaProvider style={styles.fill}>
+    <MeasuredLocalLayout style={styles.fill}>
       {props.scrollable && props.horizontalScrollContent ? (
         <HorizontalContent {...props} />
       ) : (
         <SafeAreaContent {...props} />
       )}
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 
 function HorizontalContent(props: SafeAreaLayoutProps) {
-  const { width, height } = useSafeAreaFrame();
+  const { width, height } = useMeasuredSurfaceFrame();
   // In landscape a real side obstruction may extend below the top safe area.
   // Keep those insets inside the scroll canvas; do not shrink its viewport.
   const reserveSides = width <= 0 || height <= 0 || width >= height;
@@ -63,7 +63,7 @@ function SafeAreaContent({
   scrollTestID = 'safe-area-scroll',
   shortModalCloseMeasure,
 }: SafeAreaLayoutProps & { reserveSides?: boolean }) {
-  const insets = useSafeAreaInsets();
+  const insets = useMeasuredSurfaceInsets();
   const hinge = useSafeAreaHingeEdges();
   const { left, right } = insets;
   // A pane edge on a hinge needs no home-indicator clearance.
@@ -97,7 +97,7 @@ function SafeAreaContent({
       ? navigationPhysicalRightLayout(0, right).contentStyle
       : undefined;
   return (
-    <SafeAreaView
+    <MeasuredSurfaceContent
       edges={withoutHingeEdges(
         scrollable
           ? horizontalScrollContent
@@ -145,7 +145,7 @@ function SafeAreaContent({
       ) : (
         children
       )}
-    </SafeAreaView>
+    </MeasuredSurfaceContent>
   );
 }
 const styles = StyleSheet.create({

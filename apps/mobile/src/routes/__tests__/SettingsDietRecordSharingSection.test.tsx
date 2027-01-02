@@ -7,7 +7,7 @@ import {
 import { t } from '../../i18n';
 import { SettingsDietRecordSharingSection } from '../SettingsDietRecordSharingSection';
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
+jest.mock('@react-navigation/core', () => ({ useIsFocused: () => true }));
 jest.mock('../../agent/execution/savedMealRecordSettings', () => ({
   readSavedMealRecordSettings: jest.fn(),
   subscribeSavedMealRecordSettings: () => () => undefined,

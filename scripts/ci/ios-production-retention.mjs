@@ -1,7 +1,7 @@
 import { makeRetentionPlan as makePlan } from './ios-production-retention-report.mjs';
 
 // Pure dry-run policy for production validation caches; it performs no I/O or deletions.
-export const PRODUCTION_CACHE_PREFIX = 'orot-ios-production-v1-';
+export const PRODUCTION_CACHE_PREFIX = 'orot-ios-production-v2-';
 export const PRODUCTION_CACHE_REF = 'refs/heads/main';
 export const PRODUCTION_CACHE_CONSUMER_WORKFLOWS = Object.freeze([
   '.github/workflows/e2e-test.yml',
@@ -30,7 +30,7 @@ export const ACTIVE_RUN_STATUSES = Object.freeze(
 
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const MANAGED_KEY_PATTERN =
-  /^orot-ios-production-v1-[A-Za-z0-9._-]+-[A-Za-z0-9._-]+-macos-[A-Za-z0-9._-]+-xcode-[a-f0-9]{64}-platform-[a-f0-9]{64}-source-[a-f0-9]{64}$/;
+  /^orot-ios-production-v2-[A-Za-z0-9._-]+-[A-Za-z0-9._-]+-macos-[A-Za-z0-9._-]+-xcode-[a-f0-9]{64}-platform-[a-f0-9]{64}-source-[a-f0-9]{64}$/;
 const ISO_UTC_OR_OFFSET_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const POSITIVE_INT_STRING_PATTERN = /^[1-9]\d*$/;

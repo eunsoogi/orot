@@ -1,4 +1,4 @@
-import type { DB } from '@op-engineering/op-sqlite';
+import type { DB } from '../officialDatabaseClient';
 import { syntheticKeychain } from '../../../test-support/keychainMock';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { settledTestConnection } from '../../assistantAppearance/testSupport/settledTestConnection';
@@ -30,13 +30,13 @@ const mockDevice = {
 };
 export const device = mockDevice;
 
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
+jest.mock('../officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'synthetic-library',
   isSQLCipher: () => true,
   open: mockDevice.open,
   openAppCanonicalDatabase: mockDevice.openNative,
 }));
-jest.mock('react-native-keychain', () => ({
+jest.mock('../deviceKeychain', () => ({
   ...mockDevice.keychain,
   ACCESSIBLE: { WHEN_UNLOCKED: 'u', WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'd' },
 }));
@@ -82,7 +82,7 @@ export function setMarker(password: 'pending' | 'ready' | null) {
  * after the app is deleted. Call after `jest.clearAllMocks`. */
 export function resetDevice() {
   device.stored?.close();
-  device.aside.forEach(database => database?.close());
+  device.aside.forEach((database) => database?.close());
   device.stored = undefined;
   device.aside = [];
   device.fileState = 'missing';

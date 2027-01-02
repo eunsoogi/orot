@@ -2,7 +2,7 @@ import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
-import { StackActions, useNavigation } from '@react-navigation/native';
+import { StackActions, useNavigation } from '@react-navigation/core';
 import {
   act,
   fireEvent,

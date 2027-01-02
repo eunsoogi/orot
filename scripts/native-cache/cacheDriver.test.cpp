@@ -1,39 +1,37 @@
-
-#include "OrotCachedExecute.hpp"
-#include "OrotPeriodQueries.hpp"
+#include "SqliteQuery.hpp"
 #include "PeriodRemovalAllowlist.hpp"
 #include <cassert>
 #include <iostream>
-using namespace opsqlite;
-namespace opsqlite {
-BridgeResult opsqlite_execute(sqlite3 *, const std::string &, const std::vector<JSVariant> *);
-}
+using namespace orot::storage;
 void exec(sqlite3 *db, const std::string &sql) {
     assert(sqlite3_exec(db, sql.c_str(), nullptr, nullptr, nullptr) == SQLITE_OK);
 }
-size_t compare(sqlite3 *db, OrotStatementCache &cache, bool expectMarker) {
+size_t compare(sqlite3 *db, bool expectMarker) {
     size_t matched = 0, measurementMatches = 0;
     for (const auto &sql : periodRemovalAllowlist)
         for (const char *topic : {"measurements", "activity", "sleep", "symptoms", "medications"}) {
-            const std::vector<JSVariant> params = {std::string(topic), std::string(""),
-                                                   std::string("~")};
-            auto baseline = opsqlite_execute(db, sql, &params);
-            auto candidate = orotExecuteCached(db, sql, &params, cache);
-            assert(candidate.column_names == baseline.column_names);
-            assert(candidate.affectedRows == baseline.affectedRows &&
-                   candidate.insertId == baseline.insertId);
-            assert(candidate.rows.size() == baseline.rows.size());
+            const std::vector<Value> params = {std::string(topic), std::string(""), std::string("~")};
+            sqlite3_stmt *stmt = nullptr;
+            assert(sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_OK);
+            assert(sqlite3_bind_text(stmt,1,topic,-1,SQLITE_TRANSIENT)==SQLITE_OK);
+            assert(sqlite3_bind_text(stmt,2,"",-1,SQLITE_TRANSIENT)==SQLITE_OK);
+            assert(sqlite3_bind_text(stmt,3,"~",-1,SQLITE_TRANSIENT)==SQLITE_OK);
+            std::vector<std::string> baseline;
+            int rc;
+            while ((rc=sqlite3_step(stmt))==SQLITE_ROW)
+                baseline.emplace_back(reinterpret_cast<const char *>(sqlite3_column_text(stmt,0)));
+            assert(rc==SQLITE_DONE && sqlite3_finalize(stmt)==SQLITE_OK);
+            const auto candidate = execute(db,sql,params);
+            assert(candidate.rows.size()==baseline.size());
             matched += candidate.rows.size();
-            if (std::string(topic) == "measurements")
-                measurementMatches += candidate.rows.size();
-            for (size_t r = 0; r < baseline.rows.size(); ++r) {
-                assert(candidate.rows[r].size() == baseline.rows[r].size());
-                for (size_t c = 0; c < baseline.rows[r].size(); ++c)
-                    assert(std::get<std::string>(candidate.rows[r][c]) ==
-                           std::get<std::string>(baseline.rows[r][c]));
+            if (std::string(topic)=="measurements") measurementMatches += candidate.rows.size();
+            for(size_t r=0;r<baseline.size();++r) {
+                assert(candidate.rows[r].fields.size()==1);
+                assert(std::get<std::string>(candidate.rows[r].fields[0].second)==baseline[r]);
             }
+            assert(!sqlite3_next_stmt(db,nullptr));
         }
-    assert((measurementMatches > 0) == expectMarker);
+    assert((measurementMatches>0)==expectMarker);
     return matched;
 }
 int main() {
@@ -62,26 +60,24 @@ int main() {
              "json_extract(payload_json, '$.revision'))");
 
     {
-        OrotStatementCache cache(db, orotCacheEligible);
-        assert(compare(db, cache, false) == 0);
+        assert(compare(db, false) == 0);
         exec(db, "INSERT INTO source_deletion_tombstones VALUES('record'); INSERT INTO "
                  "agent_memory_removed_sources VALUES('source')");
-        assert(compare(db, cache, true) > 0);
+        assert(compare(db, true) > 0);
         exec(db, "BEGIN; DELETE FROM source_deletion_tombstones; DELETE FROM "
                  "agent_memory_removed_sources");
-        assert(compare(db, cache, false) == 0);
+        assert(compare(db, false) == 0);
         exec(db, "ROLLBACK");
-        assert(compare(db, cache, true) > 0);
+        assert(compare(db, true) > 0);
         exec(db, "ALTER TABLE symptom_entries ADD COLUMN extra TEXT");
-        assert(compare(db, cache, true) > 0);
+        assert(compare(db, true) > 0);
         // Unrecognized SQL and non-three-arity requests still use the original executor.
-        const std::vector<JSVariant> params = {std::string("fallback")};
-        auto fallback = orotExecuteCached(db, "SELECT ? AS test", &params, cache);
-        assert(std::get<std::string>(fallback.rows[0][0]) == "fallback");
-        cache.clear();
+        const std::vector<Value> params = {std::string("fallback")};
+        auto fallback = execute(db, "SELECT ? AS test", params);
+        assert(std::get<std::string>(fallback.rows[0].at("test")) == "fallback");
         assert(!sqlite3_next_stmt(db, nullptr));
     }
     assert(sqlite3_close(db) == SQLITE_OK);
-    std::cout << "PASS: original OPBridge vs cached executor, 400 result+metadata comparisons and "
+    std::cout << "PASS: stock C API vs typed app executor, 400 period query comparisons and "
                  "fallback\n";
 }

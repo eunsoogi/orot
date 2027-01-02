@@ -9,7 +9,7 @@ import {
 import { voiceSettingsStore } from '../voiceSettingsStore';
 
 jest.mock(
-  'react-native-keychain',
+  '../../storage/deviceKeychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );

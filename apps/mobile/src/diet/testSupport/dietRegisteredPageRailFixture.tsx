@@ -6,7 +6,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { Animated } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import {
   firstShortModal,
   modalWindowSensorID,
@@ -92,7 +92,7 @@ export async function mountRegisteredDietRail(
   const tabs = createNavigationRootTabs('diet', jest.fn());
   function scene(contentKey: 'diet' | 'overview') {
     return (
-      <SafeAreaInsetsContext.Provider value={measurement.safeAreaInsets}>
+      <MeasuredInsetsFixture value={measurement.safeAreaInsets}>
         <NavigationRouteAdapter
           controller={controller}
           rootTabs={route =>
@@ -117,7 +117,7 @@ export async function mountRegisteredDietRail(
             )
           }
         </NavigationRouteAdapter>
-      </SafeAreaInsetsContext.Provider>
+      </MeasuredInsetsFixture>
     );
   }
   const view = await render(scene('diet'));

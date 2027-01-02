@@ -10,7 +10,10 @@ import { render, screen } from '@testing-library/react-native';
 import { SavedGeneratedReportDetail } from '../SavedGeneratedReportDetail';
 import { SavedConversationAnswerDetail } from '../SavedConversationAnswerDetail';
 import { t } from '../../i18n';
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import {
+  getGenericPassword,
+  setGenericPassword,
+} from '../../storage/deviceKeychain';
 import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { visitQuestionsLinkMemoryDeviceOwner } from '../../storage/ordinaryConversationMemoryDeviceOwner';

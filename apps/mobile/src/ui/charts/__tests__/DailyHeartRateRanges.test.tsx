@@ -1,3 +1,8 @@
+import {
+  nativeHealthPlot,
+  nativePlotModel,
+} from '../testSupport/nativeHealthPlotFixture';
+import { mountedRangeMarks } from '../testSupport/rangeDrawing';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { overviewMetricChartData } from '../../../routes/overview/overviewMetricChart';
 import type { OverviewMetricProjection } from '../../../routes/overview/metricProjection';
@@ -61,10 +66,11 @@ test.each(['restingHeartRate', 'walkingHeartRate'] as const)(
         rangeAxis="day"
       />,
     );
-    const opts = { includeHiddenElements: true };
-    expect(screen.getAllByTestId('chart-range-span', opts)).toHaveLength(1);
-    expect(screen.getAllByTestId('chart-range-mean', opts)).toHaveLength(1);
-    expect(screen.getAllByTestId('chart-range-flat', opts)).toHaveLength(2);
+    expect(mountedRangeMarks('span')).toHaveLength(1);
+    expect(mountedRangeMarks('span')[0]).toEqual(
+      expect.objectContaining({ mean: expect.any(Number) }),
+    );
+    expect(mountedRangeMarks('flat')).toHaveLength(2);
     const plot = screen.getByTestId('daily-plot');
     await fireEvent(plot, 'accessibilityAction', {
       nativeEvent: { actionName: 'increment' },
@@ -121,9 +127,14 @@ test('Records combines compatible same-day observations across sources', async (
       nativeEvent: { layout: { width: 320 } },
     },
   );
-  const opts = { includeHiddenElements: true };
-  expect(screen.getAllByTestId(/^line-dot\./u, opts)).toHaveLength(3);
-  expect(screen.queryByTestId('chart-range-span', opts)).toBeNull();
+  const model = nativePlotModel(nativeHealthPlot('line'));
+  expect(
+    model.lines.filter(line => !line.bridge).flatMap(line => line.points),
+  ).toHaveLength(3);
+  expect(
+    model.rows.filter(row => row.measured.length).map(row => row.sourceX),
+  ).toEqual([day(1), day(2), day(4)]);
+  expect(mountedRangeMarks('span')).toHaveLength(0);
   const plot = screen.getByTestId(
     'health-record-chart-values-resting_heart_rate-plot',
   );

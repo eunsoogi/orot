@@ -1,24 +1,15 @@
-/** Match the synthetic accessibility and storage constants expected by the
- * caller. No secret store is read and no service state is shared. */
-export function keychainMock(
-  accessible = 'synthetic-unlocked',
-  withStorageType = true,
-) {
+/** Match the synthetic accessibility expected by the caller. No secret
+ * store is read and no service state is shared. */
+export function keychainMock(accessible = 'synthetic-unlocked') {
   return {
     ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: accessible },
-    ...(withStorageType && {
-      STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-    }),
     getGenericPassword: jest.fn(),
   };
 }
 
-export function writableKeychainMock(
-  accessible = 'device-only',
-  withStorageType = false,
-) {
+export function writableKeychainMock(accessible = 'device-only') {
   return {
-    ...keychainMock(accessible, withStorageType),
+    ...keychainMock(accessible),
     setGenericPassword: jest.fn(),
   };
 }
@@ -26,7 +17,7 @@ export function writableKeychainMock(
 /** Existing-database tests require both initialization and synthetic key
  * records. Never consult the actual keychain during the opening sequence. */
 export function readyDatabaseKeychainMock() {
-  const mock = writableKeychainMock('this-device', true);
+  const mock = writableKeychainMock('this-device');
   mock.getGenericPassword.mockImplementation(
     async ({ service }: { service: string }) =>
       service.includes('initialization')
@@ -50,10 +41,9 @@ export function emptyWritableKeychainMock() {
 
 export function resettableKeychainMock(
   accessible = 'WhenUnlockedThisDeviceOnly',
-  withStorageType = true,
 ) {
   return {
-    ...writableKeychainMock(accessible, withStorageType),
+    ...writableKeychainMock(accessible),
     resetGenericPassword: jest.fn(),
   };
 }
@@ -75,7 +65,12 @@ export function syntheticKeychain() {
       getGenericPassword: jest.fn(async ({ service }: { service: string }) => {
         const item = items.get(service);
         return item
-          ? { username: item.account, password: item.password }
+          ? {
+              service,
+              username: item.account,
+              password: item.password,
+              storage: 'keychain' as const,
+            }
           : false;
       }),
       setGenericPassword: jest.fn(
@@ -89,7 +84,7 @@ export function syntheticKeychain() {
             password,
             accessible: options.accessible,
           });
-          return { service: options.service, storage: 'synthetic' };
+          return { service: options.service, storage: 'keychain' as const };
         },
       ),
       resetGenericPassword: jest.fn(

@@ -33,7 +33,7 @@ import {
 import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 
 jest.mock(
-  'react-native-keychain',
+  '../../storage/deviceKeychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );

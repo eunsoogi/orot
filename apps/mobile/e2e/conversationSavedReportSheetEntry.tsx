@@ -1,7 +1,10 @@
 import '../src/agent/polyfills';
 import { useEffect, useState } from 'react';
 import { AppRegistry, NativeModules, StyleSheet, Text } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { HealthObservationSchema } from '@orot/domain';
 import { waitForSavedReportSourceRead } from './savedReportSourceReadGate';
 import { name as appName } from '../app.json';
@@ -206,8 +209,8 @@ function Probe() {
     };
   }, []);
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.root}>
+    <MeasuredLocalLayout>
+      <MeasuredSurfaceContent style={styles.root}>
         <Text testID="saved-report-source-fixture-status">{status}</Text>
         {ready && (
           <DailyReportSourceSheetTestStatus.Provider
@@ -228,8 +231,8 @@ function Probe() {
             </ConversationSourcePresentationScopes>
           </DailyReportSourceSheetTestStatus.Provider>
         )}
-      </SafeAreaView>
-    </SafeAreaProvider>
+      </MeasuredSurfaceContent>
+    </MeasuredLocalLayout>
   );
 }
 

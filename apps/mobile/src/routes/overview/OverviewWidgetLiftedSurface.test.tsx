@@ -1,4 +1,4 @@
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/core';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { I18nManager, StyleSheet, Text, View } from 'react-native';
 import { appColors } from '../../layout/appColors';

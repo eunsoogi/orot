@@ -3,21 +3,17 @@ import {
   parseCanonicalHealthBinding,
   type CanonicalHealthBinding,
 } from '../src/voiceSettings/liveCanonicalHealthBinding';
-import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
+import { databaseLibraryPath, isSQLCipher, open } from '../src/storage/officialDatabaseClient';
 import {
   ACCESSIBLE,
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../src/storage/deviceKeychain';
 import type { ConsentAuthorityPersistence } from '../src/agent/execution/consentAuthority';
 import type { ProviderSelectionStore } from '../src/providers/selection/types';
 
-export const consentFixtureSlots = [
-  'conversation',
-  'calendar',
-  'voice',
-] as const;
+export const consentFixtureSlots = ['conversation', 'calendar', 'voice'] as const;
 type ConsentFixtureSlot = (typeof consentFixtureSlots)[number];
 
 /** Exact UUID namespaces are the only resources this fixture can open or remove.
@@ -25,32 +21,22 @@ type ConsentFixtureSlot = (typeof consentFixtureSlots)[number];
 export function consentFixtureIdentity(value: unknown) {
   if (
     typeof value !== 'string' ||
-    !/^test-settings-consent-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(
-      value,
-    )
+    !/^test-settings-consent-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
   )
     throw new Error('Settings consent fixture requires an isolated UUID');
   return value.toLowerCase();
 }
 
-export async function openSettingsConsentNativeStore(
-  identifier: unknown,
-  create: boolean,
-) {
+export async function openSettingsConsentNativeStore(identifier: unknown, create: boolean) {
   const name = consentFixtureIdentity(identifier);
-  if (!isSQLCipher())
-    throw new Error('Settings consent fixture requires SQLCipher');
+  if (!isSQLCipher()) throw new Error('Settings consent fixture requires SQLCipher');
   const prefix = `com.orot.test.${name}`;
   const service = (suffix: string) => `${prefix}.${suffix}`;
   const write = async (suffix: string, value: unknown) => {
-    const result = await setGenericPassword(
-      'synthetic-settings-consent',
-      JSON.stringify(value),
-      {
-        service: service(suffix),
-        accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-      },
-    );
+    const result = await setGenericPassword('synthetic-settings-consent', JSON.stringify(value), {
+      service: service(suffix),
+      accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+    });
     if (!result) throw new Error('Synthetic protected write failed');
   };
   const read = async (suffix: string): Promise<unknown> => {
@@ -62,28 +48,25 @@ export async function openSettingsConsentNativeStore(
     if (key !== null) throw new Error('Synthetic namespace already exists');
     const random = new Uint8Array(32);
     globalThis.crypto.getRandomValues(random);
-    key = Array.from(random, byte => byte.toString(16).padStart(2, '0')).join(
-      '',
-    );
+    key = Array.from(random, (byte) => byte.toString(16).padStart(2, '0')).join('');
     await write('database-key', key);
   }
   if (typeof key !== 'string' || !/^[0-9a-f]{64}$/.test(key))
     throw new Error('Synthetic encryption key unavailable');
   const database = open({
     name: `${name}.db`,
-    location: IOS_LIBRARY_PATH,
+    location: databaseLibraryPath(),
     encryptionKey: key,
   });
   const slotName = (slot: ConsentFixtureSlot) => {
-    if (!consentFixtureSlots.includes(slot))
-      throw new Error('Unknown synthetic slot');
+    if (!consentFixtureSlots.includes(slot)) throw new Error('Unknown synthetic slot');
     return slot;
   };
   return {
     database,
     authority(slot: ConsentFixtureSlot): ConsentAuthorityPersistence {
       const suffix = `authority-${slotName(slot)}`;
-      return { read: () => read(suffix), write: value => write(suffix, value) };
+      return { read: () => read(suffix), write: (value) => write(suffix, value) };
     },
     voiceResponsesAuthority: {
       read: () => read('authority-voice-responses'),
@@ -91,8 +74,7 @@ export async function openSettingsConsentNativeStore(
     },
     canonicalHealthAuthority: {
       read: () => read('authority-voice-responses-health-context'),
-      write: (value: unknown) =>
-        write('authority-voice-responses-health-context', value),
+      write: (value: unknown) => write('authority-voice-responses-health-context', value),
     },
     // This mirrors an already committed synthetic SQL pair/companion. It never
     // creates a grant and does not access normal credential services.
@@ -150,7 +132,7 @@ export async function openSettingsConsentNativeStore(
             throw new Error('Synthetic selection malformed');
           return { providerId: value.providerId, modelId: value.modelId };
         },
-        save: value => write(suffix, value),
+        save: (value) => write(suffix, value),
         async clear() {
           await resetGenericPassword({ service: service(suffix) });
         },
@@ -161,11 +143,11 @@ export async function openSettingsConsentNativeStore(
       read: () => read('recovery-credential'),
       write: (value: string) => write('recovery-credential', value),
     },
-    close() {
-      database.close();
+    async close() {
+      await database.closeAsync();
     },
     async remove() {
-      database.delete();
+      await database.deleteSynthetic!();
       for (const slot of consentFixtureSlots) {
         await resetGenericPassword({ service: service(`authority-${slot}`) });
         await resetGenericPassword({ service: service(`selection-${slot}`) });

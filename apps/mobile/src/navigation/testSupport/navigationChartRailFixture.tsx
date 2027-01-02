@@ -1,6 +1,5 @@
-import { useContext } from 'react';
 import { View } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useOptionalMeasuredInsets } from '../MeasuredNavigationSurface';
 import { useNavigationGeometry } from '../NavigationGeometryProvider';
 import { useNavigationContentFrame } from '../navigationContentFrame';
 import { useNavigationOcclusion } from '../useNavigationContentInset';
@@ -38,7 +37,7 @@ const data: ChartData = {
 export function PaintedChart() {
   const frame = useNavigationContentFrame();
   const raw = useNavigationGeometry(),
-    safe = useContext(SafeAreaInsetsContext);
+    safe = useOptionalMeasuredInsets();
   const bottom = useNavigationOcclusion().scrollContentInsets.bottom;
   const viewport = resolveChartTooltipViewport(
     frame,

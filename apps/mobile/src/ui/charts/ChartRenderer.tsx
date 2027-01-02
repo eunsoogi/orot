@@ -1,20 +1,9 @@
 import { isHeartRateDisplayUnit } from '../../i18n/heartRateDisplay';
-import { placeChartWindow } from './chartWindowPositions';
-import {
-  BarChart,
-  ChartKitProvider,
-  LineChart,
-} from 'react-native-chart-kit/v2';
 import { useColorScheme, useWindowDimensions, View } from 'react-native';
 import { useResolvedAppColors } from '../../layout/appColors';
-import {
-  formatChartTick,
-  formatChartTimeTick,
-  formatChartValue,
-  formatWorkoutChartAxis,
-  usesWholeBpm,
-} from './format';
-import { chartRows, lineSegments } from './model';
+import { usesWholeBpm } from './format';
+import { NativeHealthPlotView } from './NativeHealthPlot';
+import { nativeHealthPlotInput } from './nativeHealthPlotInput';
 import type { ChartAxis, ChartData, ChartKind } from './types';
 import { ChartRangeRenderer } from './ChartRangeRenderer';
 import { overviewPressureColors } from './OverviewPressureLegend';
@@ -48,7 +37,6 @@ export function ChartRenderer({
     data.presentation === 'paired-blood-pressure-overview'
       ? overviewPressureColors[scheme]
       : undefined;
-  const cardless = data.presentation === 'overview-health-trend';
   const chartHeight = Math.ceil(height * Math.max(1, fontScale));
   const units = [
     ...new Set(
@@ -97,153 +85,24 @@ export function ChartRenderer({
               onSelect={onBarSelect}
             />
           );
-        const line =
-          kind === 'line' ? lineSegments(unitData, lineAxis) : undefined;
-        const rows = placeChartWindow(
-          line?.rows ?? (kind === 'bar' ? chartRows(unitData, 'day') : []),
-          data.xWindow,
-          kind === 'bar' ? 'day' : 'time',
-        );
-        if (rows.length === 0) return null;
-        const baseSeries = unitData.series.map(item => ({
-          yKey: item.id,
-          label: item.label,
-          color:
-            item.style === 'primary'
-              ? primaryColor
-              : data.metric === 'bloodPressure'
-                ? palette.secondary
-                : palette.primaryText,
-          ...(item.style === 'secondary' ? { strokeDasharray: [5, 3] } : {}),
-        }));
-        const series = line
-          ? line.segments.map(segment => ({
-              ...baseSeries[
-                unitData.series.findIndex(item => item.id === segment.seriesId)
-              ]!,
-              yKey: segment.id,
-              ...(segment.bridge
-                ? { strokeDasharray: [4, 4], strokeOpacity: 0.6, dot: false }
-                : {}),
-            }))
-          : baseSeries;
-        const xLabel = (value: string | number | Date) =>
-          formatChartTick(
-            typeof value === 'number'
-              ? new Date(value).toISOString().slice(0, 10)
-              : String(value),
-            kind === 'line' ? lineAxis : 'day',
-          );
-        const timeTick = (value: string | number | Date, pointIndex: number) =>
-          pointIndex === 0 || pointIndex === rows.length - 1
-            ? formatChartTimeTick(
-                value instanceof Date ? value.getTime() : Number(value),
-              )
-            : '';
-        const formatValue = (value: number) =>
-          cardless && data.metric === 'workouts' && unit === 'min'
-            ? formatWorkoutChartAxis(value)
-            : formatChartValue(data.metric, value, unit);
-        return (
-          <ChartKitProvider
-            key={`${unit}-${index}`}
-            mode={scheme}
-            theme={{
-              ...(cardless
-                ? { background: 'transparent', plotBackground: 'transparent' }
-                : {}),
-              grid: palette.border,
-              text: palette.text,
-              mutedText: palette.text,
-              typography: { axisLabelSize: 11 * fontScale },
-            }}
-          >
-            {kind === 'line' ? (
-              <LineChart
-                data={rows}
-                xKey="x"
-                series={series}
-                width={width}
-                height={chartHeight}
-                theme={scheme}
-                curve="linear"
-                connectNulls
-                legend={false}
-                decimation={false}
-                showDots
-                showHorizontalGridLines
-                showVerticalGridLines={false}
-                tooltip={false}
-                interaction={
-                  onBarSelect
-                    ? {
-                        mode: 'tap',
-                        onSelect: event => {
-                          const segment = line?.segments.find(
-                            candidate =>
-                              !candidate.bridge &&
-                              event.series.some(
-                                item =>
-                                  item.key === candidate.id &&
-                                  item.value != null,
-                              ),
-                          );
-                          const x = event.raw?.x;
-                          onBarSelect(
-                            segment && typeof x === 'number'
-                              ? {
-                                  x: new Date(x).toISOString().slice(0, 10),
-                                  seriesId: segment.seriesId,
-                                  position: {
-                                    x: event.position.x,
-                                    y: event.position.y + index * chartHeight,
-                                  },
-                                }
-                              : null,
-                          );
-                        },
-                        onDeselect: () => onBarSelect(null),
-                      }
-                    : 'none'
-                }
-                formatXLabel={lineAxis === 'day' ? xLabel : timeTick}
-                formatYLabel={formatValue}
-              />
-            ) : (
-              <BarChart
-                data={rows}
-                xKey="x"
-                series={series}
-                width={width}
-                height={chartHeight}
-                theme={scheme}
-                interaction={
-                  onBarSelect
-                    ? {
-                        mode: 'tap',
-                        onSelect: event =>
-                          onBarSelect({
-                            x: String(event.x),
-                            seriesId: event.seriesKey,
-                            // Each unit owns a vertically stacked plot.
-                            position: {
-                              x: event.position.x,
-                              y: event.position.y + index * chartHeight,
-                            },
-                          }),
-                        onDeselect: () => onBarSelect(null),
-                      }
-                    : 'none'
-                }
-                tooltip={false}
-                selectionAnimation={false}
-                yTickCount={cardless ? 4 : undefined}
-                formatXLabel={xLabel}
-                formatYLabel={formatValue}
-              />
-            )}
-          </ChartKitProvider>
-        );
+        const plot = nativeHealthPlotInput({
+          data: unitData,
+          kind,
+          lineAxis,
+          palette,
+          scheme,
+          fontScale,
+        });
+        return plot ? (
+          <NativeHealthPlotView
+            key={unit}
+            plot={plot}
+            width={width}
+            height={chartHeight}
+            offsetY={index * chartHeight}
+            onSelect={onBarSelect}
+          />
+        ) : null;
       })}
     </View>
   );

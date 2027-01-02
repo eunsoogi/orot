@@ -17,7 +17,7 @@ import { installDailyReminderBridge } from '../src/appointmentReminders/testSupp
 import { dailyReminderIntentStore } from '../src/appointmentReminders/dailyReminderIntentStore';
 
 /* Hosts the configured App for Daily Summary reminder taps. The caller's test
- * module mocks react-native-keychain, backup support and the safe area. */
+ * module mocks device Keychain, backup support and the safe area. */
 
 export type Entry = 'cold' | 'warm' | 'foreground';
 export const savedAnswer = 'Synthetic saved reminder answer';

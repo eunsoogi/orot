@@ -11,7 +11,7 @@ import {
   type PhotoSendStage,
 } from '../testSupport/photoMessageDeparture';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').emptyWritableKeychainMock(),
 );
 

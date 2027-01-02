@@ -23,8 +23,8 @@ test('an unconfirmed canonical closure is attributed by the settings load diagno
 
   try {
     jest.isolateModules(() => {
-      jest.doMock('@op-engineering/op-sqlite', () => ({
-        IOS_LIBRARY_PATH: 'synthetic-library',
+      jest.doMock('../../storage/officialDatabaseClient', () => ({
+        databaseLibraryPath: () => 'synthetic-library',
         isSQLCipher: () => true,
         open: jest.fn(),
         openAppCanonicalDatabase: jest.fn(async () => {
@@ -37,7 +37,7 @@ test('an unconfirmed canonical closure is attributed by the settings load diagno
           };
         }),
       }));
-      jest.doMock('react-native-keychain', () => ({
+      jest.doMock('../../storage/deviceKeychain', () => ({
         ACCESSIBLE: { WHEN_UNLOCKED: 'u', WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'd' },
         getGenericPassword: jest.fn(async ({ service }: { service: string }) =>
           service.includes('initialization')
@@ -61,13 +61,10 @@ test('an unconfirmed canonical closure is attributed by the settings load diagno
         removeListeners: jest.fn(),
       };
       const secureDb = require('../../storage/secureDatabase');
-      const { createAppearanceStore } =
-        jest.requireActual('../appearanceStore');
+      const { createAppearanceStore } = jest.requireActual('../appearanceStore');
       storeModule = {
         ...jest.requireActual('../appearanceStore'),
-        appearanceStore: createAppearanceStore(() =>
-          secureDb.openLocalAgentMemoryDatabase(),
-        ),
+        appearanceStore: createAppearanceStore(() => secureDb.openLocalAgentMemoryDatabase()),
       };
       attemptModule = require('../appearanceLoadAttempt');
     });
@@ -82,11 +79,9 @@ test('an unconfirmed canonical closure is attributed by the settings load diagno
     }
 
     const appearanceLog = errorSpy.mock.calls.find(
-      c => c[0] === 'Assistant settings load failed:',
+      (c) => c[0] === 'Assistant settings load failed:',
     );
-    expect(String(appearanceLog?.[1])).toContain(
-      'code=CANONICAL_CLOSE_UNCONFIRMED',
-    );
+    expect(String(appearanceLog?.[1])).toContain('code=CANONICAL_CLOSE_UNCONFIRMED');
   } finally {
     sql.close();
   }

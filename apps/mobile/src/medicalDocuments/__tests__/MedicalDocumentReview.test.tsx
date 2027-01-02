@@ -9,7 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { RecordsRoute } from '../../routes/RecordsRoute';
 import type { RecordsRouteProps } from '../../routes/RecordsRoute';
@@ -96,13 +96,13 @@ async function renderRoute(
   documentImportService: MedicalDocumentImportService,
 ) {
   await render(
-    <SafeAreaInsetsContext.Provider value={medicalDocumentReviewInsets}>
-      <NavigationGeometryProvider>
+    <NavigationGeometryProvider>
+      <MeasuredInsetsFixture value={medicalDocumentReviewInsets}>
         <ParentViewport>
           <RecordsRoute {...routeProps(documentImportService)} />
         </ParentViewport>
-      </NavigationGeometryProvider>
-    </SafeAreaInsetsContext.Provider>,
+      </MeasuredInsetsFixture>
+    </NavigationGeometryProvider>,
   );
 }
 

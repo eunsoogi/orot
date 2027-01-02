@@ -15,7 +15,7 @@ import { WelcomeOnboardingScreen } from '../WelcomeOnboardingScreen';
 jest.mock('../../assistantAppearance/appearanceStore', () => ({
   appearanceStore: { save: jest.fn() },
 }));
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').framedSafeAreaMock(
     { width: 1114, height: 720 },
     () => ({ top: 0, right: 0, left: 0, bottom: 0 }),

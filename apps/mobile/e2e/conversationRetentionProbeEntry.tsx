@@ -12,7 +12,10 @@ import {
   continuousRetentionProbeSelection,
   continuousRetentionProbeChoices,
 } from './continuousRetentionProbeSelection';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import { ConversationScreen } from '../src/ragConversation/ConversationScreen';
 import { ConversationSessionsProvider } from '../src/ragConversation/ConversationSessionsContext';
@@ -123,12 +126,12 @@ function Probe() {
   const [status, setStatus] = useState('unread');
   publish = setStatus;
   return (
-    <SafeAreaProvider>
+    <MeasuredLocalLayout>
       <ConversationSessionsProvider options={options}>
         <View style={styles.root}>
           {/* Keep the opt-in navigation root at the production window origin;
               stacked probe controls would invalidate native keyboard coordinates. */}
-          <SafeAreaView
+          <MeasuredSurfaceContent
             edges={['top']}
             style={continuousEntry ? styles.overlayControls : undefined}
           >
@@ -175,7 +178,7 @@ function Probe() {
             ) : (
               <Text testID="retention-probe-status">{status}</Text>
             )}
-          </SafeAreaView>
+          </MeasuredSurfaceContent>
           {otherTab ? (
             <Text testID="retention-probe-other-tab">Other test tab</Text>
           ) : (
@@ -222,7 +225,7 @@ function Probe() {
           )}
         </View>
       </ConversationSessionsProvider>
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 

@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MeasuredLocalLayout } from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import { ConversationReadOnlyRoute } from '../src/aiFeatures/integration/ConversationReadOnlyRoute';
 import { createConversationSessionOptions } from '../src/aiFeatures/integration/conversationSessionOptions';
@@ -185,7 +185,7 @@ function Probe() {
   }, []);
 
   return (
-    <SafeAreaProvider>
+    <MeasuredLocalLayout>
       <View style={styles.root}>
         {setup && (
           <ConversationSessionsProvider options={setup.options}>
@@ -232,7 +232,7 @@ function Probe() {
           </Text>
         </View>
       </View>
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 

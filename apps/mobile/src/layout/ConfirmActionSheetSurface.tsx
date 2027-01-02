@@ -4,9 +4,9 @@ import { ModalShortRailCloseEscape } from './ModalShortRailCloseEscape';
 import { useMeasuredModalInlineCloseContent } from './useMeasuredModalShortCloseContent';
 import { type ColorValue, StyleSheet, View } from 'react-native';
 import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+  MeasuredSurfaceContent,
+  useMeasuredSurfaceInsets,
+} from '../navigation/MeasuredNavigationSurface';
 import {
   MeasuredModalGeometry,
   useModalCompactActionLane,
@@ -81,7 +81,7 @@ function ConfirmActionSheetBody({
   dockTestID,
   windowTestID,
 }: Props) {
-  const insets = useSafeAreaInsets();
+  const insets = useMeasuredSurfaceInsets();
   const { top, occupiedShort } = useModalCompactActionLane();
   // Page sheets can own the native axis when their measured viewport includes it.
   const rail = useRetainedMeasuredModalRail(insets, true);
@@ -151,7 +151,7 @@ function ConfirmActionSheetBody({
         }}
         testID={dockTestID + '-top-lane'}
       >
-        <SafeAreaView style={styles.body}>
+        <MeasuredSurfaceContent style={styles.body}>
           <View
             style={[
               styles.body,
@@ -189,7 +189,7 @@ function ConfirmActionSheetBody({
             )}
           </View>
           {!rail && !top && !occupiedShort ? dock : null}
-        </SafeAreaView>
+        </MeasuredSurfaceContent>
       </FloatingTopActionHost>
       {recover && body.clearance && (
         <ModalShortRailCloseEscape

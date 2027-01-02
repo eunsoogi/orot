@@ -20,7 +20,7 @@ import { createConversationSessions } from '../conversationSessions';
 import { setup } from '../testSupport/continuousSessionFixture';
 
 jest.mock(
-  'react-native-keychain',
+  '../../storage/deviceKeychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );

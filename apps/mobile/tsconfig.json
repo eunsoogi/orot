@@ -5,5 +5,5 @@
     "tsBuildInfoFile": "../../.cache/tsbuildinfo/mobile.tsbuildinfo"
   },
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["**/node_modules", "**/Pods"]
+  "exclude": ["**/node_modules", "ios/build"]
 }

@@ -192,8 +192,15 @@ export function productContext(root, profile, env = process.env) {
       macOS: execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8', env }).trim(),
       developerDirectory,
       node: env.EXPECTED_NODE_VERSION ?? process.version,
-      podLockDigest: createHash('sha256')
-        .update(readFileSync(join(root, 'apps/mobile/ios/Podfile.lock')))
+      swiftPackageLockDigest: createHash('sha256')
+        .update(
+          readFileSync(
+            join(
+              root,
+              'apps/mobile/ios/OrotMobile.xcworkspace/xcshareddata/swiftpm/Package.resolved',
+            ),
+          ),
+        )
         .digest('hex'),
     },
   };

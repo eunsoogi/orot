@@ -5,9 +5,8 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MeasuredFixtureGeometry } from '../../../test-support/measuredLayoutFixture';
 import { NavigationActionBar } from '../../navigation/NavigationActionBar';
-import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { NavigationViewport } from '../../navigation/NavigationViewport';
 import { createNavigationController } from '../../navigation/navigationController';
 import { ClassificationPagedStage } from '../ClassificationPagedStage';
@@ -81,26 +80,24 @@ test.each(cases)(
       />
     );
     const tree = (route = 'original') => (
-      <SafeAreaProvider>
-        <NavigationGeometryProvider>
-          <NavigationViewport
-            key={route}
-            childHandlesSafeArea
-            actionBar={
-              <NavigationActionBar
-                controller={controller}
-                rootTabs={{ activeTab: 'records', onSelect: jest.fn() }}
-              />
-            }
-          >
-            {change === 'nested-sensor' ? (
-              <NavigationGeometryProvider>{stage}</NavigationGeometryProvider>
-            ) : (
-              stage
-            )}
-          </NavigationViewport>
-        </NavigationGeometryProvider>
-      </SafeAreaProvider>
+      <MeasuredFixtureGeometry>
+        <NavigationViewport
+          key={route}
+          childHandlesSafeArea
+          actionBar={
+            <NavigationActionBar
+              controller={controller}
+              rootTabs={{ activeTab: 'records', onSelect: jest.fn() }}
+            />
+          }
+        >
+          {change === 'nested-sensor' ? (
+            <MeasuredFixtureGeometry>{stage}</MeasuredFixtureGeometry>
+          ) : (
+            stage
+          )}
+        </NavigationViewport>
+      </MeasuredFixtureGeometry>
     );
     const rendered = await render(tree());
     const sensors = () =>

@@ -10,7 +10,7 @@ import {
   withAnswerReads,
 } from '../testSupport/overviewAnswerReadsFixture';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 jest.mock('../nativeProtectedData', () => ({
   createNativeProtectedDataWitness: jest.fn(),
 }));
@@ -70,7 +70,7 @@ test('a lock between the check of the device and the opening is not missed', () 
   withAnswerReads(async ({ count, read }) => {
     const { signal } = new AbortController();
     const end = beginOverviewAnswerReads(signal);
-    const late = read(signal, async open => {
+    const late = read(signal, async (open) => {
       lock();
       open();
     });
@@ -82,7 +82,7 @@ test('a lock between the check of the device and the opening is not missed', () 
 
 test.each(['ends', 'is stopped'])(
   'a waiting read goes on by itself at once when the answer %s',
-  how =>
+  (how) =>
     withAnswerReads(async ({ count, names }) => {
       const answer = new AbortController();
       const end = beginOverviewAnswerReads(answer.signal);

@@ -5,7 +5,7 @@ import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetu
 import { openedSessionId } from '../testSupport/screenReadsDuringHealthKitCommit';
 import { screenReaderStorePerTest } from '../testSupport/screenReadWorkload';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 const context = screenReaderStorePerTest();
 
@@ -13,14 +13,11 @@ const context = screenReaderStorePerTest();
  * waits for the writer never finishes, so the test times out. */
 async function whileWriting<T>(run: () => Promise<T>) {
   let release!: () => void;
-  const gate = new Promise<void>(resolve => (release = resolve));
+  const gate = new Promise<void>((resolve) => (release = resolve));
   let entered!: () => void;
-  const inside = new Promise<void>(resolve => (entered = resolve));
-  const write = context.store.database.transaction(async tx => {
-    await tx.execute(
-      'DELETE FROM conversation_artifact_sessions WHERE id = ?',
-      [openedSessionId],
-    );
+  const inside = new Promise<void>((resolve) => (entered = resolve));
+  const write = context.store.database.transaction(async (tx) => {
+    await tx.execute('DELETE FROM conversation_artifact_sessions WHERE id = ?', [openedSessionId]);
     entered();
     await gate;
   });
@@ -40,40 +37,26 @@ test('a saved conversation opens with its committed rows while a write is open',
   const before = await open(openedSessionId, 0, signal);
   expect(before.rows).toHaveLength(5);
   await whileWriting(async () => {
-    expect(await conversation.activeSessionVersion(openedSessionId, true)).toBe(
-      0,
-    );
+    expect(await conversation.activeSessionVersion(openedSessionId, true)).toBe(0);
     expect((await open(openedSessionId, 0, signal)).rows).toEqual(before.rows);
-    expect(
-      await conversation.readTaskCards(openedSessionId, 0, [], true),
-    ).toEqual([]);
+    expect(await conversation.readTaskCards(openedSessionId, 0, [], true)).toEqual([]);
   });
   expect(new Set(context.served)).toEqual(new Set(['reader']));
   // The write hid the conversation, so its next opening is refused.
-  expect(
-    await conversation.activeSessionVersion(openedSessionId, true),
-  ).toBeNull();
+  expect(await conversation.activeSessionVersion(openedSessionId, true)).toBeNull();
   await expect(open(openedSessionId, 0, signal)).rejects.toThrow();
 });
 
 test('the saved-material page of recent records is read while a write is open', async () => {
   await context.open();
   const { database } = context.store;
-  await completeCanonicalLocalStorageSetup(
-    database,
-    createRecordRepository(database),
-    () => true,
-  );
+  await completeCanonicalLocalStorageSetup(database, createRecordRepository(database), () => true);
   const page = async () => {
-    const probe = openAttestedMemoryProbe(
-      database,
-      () => true,
-      new AbortController().signal,
-    );
+    const probe = openAttestedMemoryProbe(database, () => true, new AbortController().signal);
     try {
       return {
         ordinary: await probe.ordinary(),
-        memories: (await probe.read()).entries.map(entry => entry.admitted?.id),
+        memories: (await probe.read()).entries.map((entry) => entry.admitted?.id),
       };
     } finally {
       probe.close();

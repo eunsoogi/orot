@@ -12,7 +12,7 @@ import { Dimensions, StyleSheet, View } from 'react-native';
 import { appointmentTimeLabel } from '../nextAppointment';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
-jest.mock('@react-navigation/native', () =>
+jest.mock('@react-navigation/core', () =>
   require('../../../test-support/navigationMock').navigationContextMock(),
 );
 jest.mock('../../layout/AppSymbol', () =>

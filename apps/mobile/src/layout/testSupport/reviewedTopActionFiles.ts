@@ -111,6 +111,10 @@ export const otherOverlays: Record<string, readonly [string[], string]> = {
     ['liftedSurface', 'placed', 'slot'],
     'the noninteractive lifted background and the tile in its place',
   ],
+  'ui/charts/ChartRangeRenderer.tsx': [
+    ['bucket'],
+    'transparent selection targets aligned with marks inside the clipped chart plot',
+  ],
 };
 
 /** The one screen that keeps a header over its content at the height of the top
@@ -183,6 +187,8 @@ export const glassAreas: Record<string, readonly string[]> = {
 /** Native views that React mounts. None of them has a button at the top; the date
  * sheet takes its buttons from the native form of the shared rule. */
 export const nativeViews: Record<string, readonly string[]> = {
+  // The zero-size, inaccessible startup observation marker has no controls.
+  'appEntry/OrotColdOverviewMountNativeComponent.ts': ['OrotColdOverviewMount'],
   'calendar/OrotScheduleAnchorCommitNativeComponent.ts': [
     'OrotScheduleAnchorCommit',
   ],
@@ -194,6 +200,7 @@ export const nativeViews: Record<string, readonly string[]> = {
   'layout/AppProgress.tsx': ['AppProgressView'],
   'layout/AppSymbol.tsx': ['AppSymbolView'],
   'layout/GlassIconButton.tsx': ['GlassIconButton'],
+  'layout/HealthDecoration.tsx': ['AppHealthDecoration'],
   'layout/NativeAppSlider.ts': ['AppSliderView'],
   'layout/NativeGlassBackdrop.tsx': ['ComposerGlassView'],
   'layout/NativeMaterialSwipe.tsx': ['MaterialSwipeSurface'],
@@ -201,6 +208,7 @@ export const nativeViews: Record<string, readonly string[]> = {
   // `?` is a name in a constant: the thumbnail, the bubble copy and the reply.
   'medicalDocuments/MedicalDocumentThumbnailHost.tsx': ['?'],
   'navigation/NavigationGeometryProvider.tsx': ['NavigationGeometryView'],
+  'navigation/NavigationLocalSurfaceContext.ts': ['NavigationLocalSurfaceView'],
   'navigation/NavigationGlassSurface.tsx': ['NavigationGlassView'],
   'ragConversation/ConversationBubbleCopyHost.tsx': ['?'],
   'ragConversation/ConversationGlassAction.tsx': ['ComposerGlassActionView'],
@@ -208,10 +216,14 @@ export const nativeViews: Record<string, readonly string[]> = {
   'routes/overview/OverviewWidgetLongPressSurface.tsx': [
     'OverviewWidgetLongPressView',
   ],
+  'ui/charts/NativeHealthPlot.tsx': ['AppHealthPlotView'],
+  'ui/charts/NativeRangePlot.tsx': ['AppRangePlot'],
 };
 
 /** Swift files that make a bar, a bar button or a glass button. */
 export const nativeButtons: Record<string, readonly string[]> = {
+  // Hosts only the SwiftUI chart within the native plot bounds, without a bar.
+  'OrotMobile/AppHealthPlotView.swift': ['UIHostingController'],
   // The two screens that UIKit draws, both placed by FloatingTopActionGeometry.
   'OrotMobile/DateSelectionSheetActionHost.swift': [
     'FloatingTopActionRow',

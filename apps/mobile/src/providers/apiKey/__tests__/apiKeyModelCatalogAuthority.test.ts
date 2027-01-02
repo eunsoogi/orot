@@ -2,7 +2,7 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../../../storage/deviceKeychain';
 import {
   beginApiKeyAccountCatalogRefresh,
   readApiKeyAccountCatalog,
@@ -12,7 +12,7 @@ import { apiKeyProviders } from '../apiKeyProviderRegistry';
 import { syntheticAnthropicModel } from '../testSupport/syntheticApiHttp';
 
 jest.mock(
-  'react-native-keychain',
+  '../../../storage/deviceKeychain',
   () =>
     require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );

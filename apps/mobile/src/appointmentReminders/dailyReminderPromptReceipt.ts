@@ -3,7 +3,7 @@ import {
   getGenericPassword,
   resetGenericPassword,
   setGenericPassword,
-} from 'react-native-keychain';
+} from '../storage/deviceKeychain';
 
 const service = 'com.orot.mobile.daily-reminder-prompt-receipt.v1';
 // The report date already requested; a later delivery for it is not fresh.

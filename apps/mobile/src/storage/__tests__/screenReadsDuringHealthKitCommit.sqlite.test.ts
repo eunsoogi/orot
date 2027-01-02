@@ -12,7 +12,7 @@ import {
   round,
 } from '../testSupport/screenReadWorkload';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 declare const console: { log(...values: unknown[]): void };
 
@@ -67,9 +67,7 @@ async function measureSharedConnection(journal: JournalMode) {
         duringHeldPageMedianMs: round(median(during)),
         ratio: round(median(during) / Math.max(0.01, median(idle))),
         readsFinishedAfterCommit: `${waitedForCommit}/${rounds}`,
-        afterCommitMedianMs: afterCommit.length
-          ? round(median(afterCommit))
-          : 0,
+        afterCommitMedianMs: afterCommit.length ? round(median(afterCommit)) : 0,
       };
     }
     const pageWrites: number[] = [];
@@ -88,7 +86,7 @@ async function measureSharedConnection(journal: JournalMode) {
   }
 }
 
-describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
+describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', (journal) => {
   test('shared writer connection (production baseline)', async () => {
     report({
       issue: 4065,

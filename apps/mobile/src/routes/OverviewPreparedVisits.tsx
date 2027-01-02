@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { useConversationSessions } from '../ragConversation/ConversationSessionsContext';
 import { useConversationPresentationSnapshot } from '../ragConversation/useConversationPresentationSnapshot';
 import { ManualVisitTargetPanels } from '../ragConversation/ManualVisitTargetPanels';

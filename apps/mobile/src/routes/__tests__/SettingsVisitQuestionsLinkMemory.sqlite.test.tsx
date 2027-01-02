@@ -12,8 +12,7 @@ import { Alert } from 'react-native';
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   authoredNoteMemoryDeviceOwner,
@@ -54,7 +53,7 @@ function setupHarness() {
     }
     const result = {
       service: options.service,
-      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+      storage: 'keychain' as const,
     };
     keychain.set(options.service, { username, password, ...result });
     return result;
@@ -194,7 +193,7 @@ test('Keychain revoke error still clears SQLite, foreign device fails closed, an
         generation: 'f'.repeat(64),
       }),
       service: visitService,
-      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+      storage: 'keychain' as const,
     });
     expect(
       await visitQuestionsLinkMemoryDeviceOwner.captureAdmission(),

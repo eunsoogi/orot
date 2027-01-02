@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppRegistry, Button, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name as appName } from '../app.json';
 import { t } from '../src/i18n';
 import RecordingWaveform from '../src/recording/RecordingWaveform';
@@ -81,7 +84,10 @@ function Probe() {
   }
   const report = JSON.stringify({ state, statistics });
   return (
-    <SafeAreaView style={styles.screen}>
+    <MeasuredSurfaceContent
+      style={styles.screen}
+      basePadding={{ top: 16, right: 16, bottom: 16, left: 16 }}
+    >
       <Text>{t('probe.microphone.title', { seconds: 25 })}</Text>
       <Text>{t('probe.microphone.notice')}</Text>
       <Button
@@ -132,14 +138,14 @@ function Probe() {
         {report}
       </Text>
       <Text testID="metering-error">{error}</Text>
-    </SafeAreaView>
+    </MeasuredSurfaceContent>
   );
 }
 function Entry() {
   return (
-    <SafeAreaProvider>
+    <MeasuredLocalLayout>
       <Probe />
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 const styles = StyleSheet.create({

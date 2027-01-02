@@ -15,7 +15,7 @@ import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhot
 /** The app's own photo authorization and grant: the saved selection, the
  * account identity and the consent authority notify the Send themselves. Only
  * the Keychain, the model and the photo transport are synthetic. The test file
- * mocks `react-native-keychain` and `aiFeatures/integration/provider`. */
+ * mocks `device Keychain` and `aiFeatures/integration/provider`. */
 export async function appPhotoAuthority(
   selected: ReturnType<typeof setupPhotoSend>['input']['selected'],
 ) {

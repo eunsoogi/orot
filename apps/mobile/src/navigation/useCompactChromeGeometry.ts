@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { useWindowDimensions } from 'react-native';
-import type { EdgeInsets } from 'react-native-safe-area-context';
+import { type NavigationGeometryInsets } from './navigationGeometryContracts';
 import {
   topActionCapacity,
   topActionLine,
@@ -39,8 +39,8 @@ export function useCompactChromeGeometry(
   geometry: NavigationGeometrySnapshot | null,
   physical: NavigationGeometryRect | undefined,
   fallbackWidth: number | undefined,
-  consumed: EdgeInsets | null,
-  safeArea: EdgeInsets | null,
+  consumed: NavigationGeometryInsets | null,
+  safeArea: NavigationGeometryInsets | null,
 ) {
   const { fontScale } = useWindowDimensions();
   const keyboard = useContext(DockedKeyboardContext);

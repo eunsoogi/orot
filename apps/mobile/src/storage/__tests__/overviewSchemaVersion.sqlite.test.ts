@@ -2,7 +2,7 @@ import { mockNativeModulePerTest } from '../../../test-support/installNativeModu
 import type { SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../officialDatabaseClient', () => ({}));
 
 /** A host SQLite handle with the native connection's receipt API. */
 
@@ -60,8 +60,8 @@ const schemaLines = () =>
   sink.report.mock.calls
     .filter(([feature]) => feature === 'overview_trace')
     .map(([, , fields]) => String(fields))
-    .filter(fields => / p=schema /.test(fields))
-    .map(fields => fields.replace(/^t=[0-9a-f]{8} /, ''));
+    .filter((fields) => / p=schema /.test(fields))
+    .map((fields) => fields.replace(/^t=[0-9a-f]{8} /, ''));
 
 /** #3150 (QA): a card trace reports the version of the owner its startup
  * finished migrating, as the database reports it, and never runs SQL for it:
@@ -93,8 +93,7 @@ test('the version is the migrated owner’s, recorded without SQL', async () => 
       createRecordRepository(database),
       () => true,
     );
-    const actual = (await opened.database.execute('PRAGMA user_version'))
-      .rows[0]?.user_version;
+    const actual = (await opened.database.execute('PRAGMA user_version')).rows[0]?.user_version;
     expect(actual).toBe(CURRENT_SCHEMA_VERSION);
     statements.length = 0;
     const trace = beginOverviewReadTrace('visit_questions', 'live')!;
@@ -111,7 +110,7 @@ test('the version is the migrated owner’s, recorded without SQL', async () => 
       `path=live p=schema v=${actual}`,
       `path=live p=schema v=${actual}`,
     ]);
-    expect(statements.filter(sql => /user_version/.test(sql))).toEqual([]);
+    expect(statements.filter((sql) => /user_version/.test(sql))).toEqual([]);
   } finally {
     opened.close();
   }
@@ -186,11 +185,7 @@ test('a failed replacement never reports the replaced owner’s version', async 
   try {
     const a = guardCanonicalConnection(canonical(first.database), () => {});
     await runMigrations(a);
-    await completeCanonicalLocalStorageSetup(
-      a,
-      createRecordRepository(a),
-      () => true,
-    );
+    await completeCanonicalLocalStorageSetup(a, createRecordRepository(a), () => true);
     const late = traceOverviewCard('possibility', 'live', a).hand({});
     const ownerless = traceOverviewCard('visit_questions', 'live').hand({});
     first.close();
@@ -199,9 +194,7 @@ test('a failed replacement never reports the replaced owner’s version', async 
     await expect(runMigrations(b)).rejects.toThrow(/newer/);
     const summary = traceOverviewCard('health_summary', 'live');
     const failure = new Error('The encrypted database is not open.');
-    await expect(summary.open(() => Promise.reject(failure))).rejects.toBe(
-      failure,
-    );
+    await expect(summary.open(() => Promise.reject(failure))).rejects.toBe(failure);
     summary.fail(failure);
     commitOverviewCard(late, 'shown');
     commitOverviewCard(ownerless, 'shown');

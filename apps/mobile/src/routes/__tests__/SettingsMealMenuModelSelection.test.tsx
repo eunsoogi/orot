@@ -1,5 +1,5 @@
 import { localVoiceModel } from '../../voiceSettings/voiceModels';
-import { setGenericPassword } from 'react-native-keychain';
+import { setGenericPassword } from '../../storage/deviceKeychain';
 import { observeBridge } from '../../providers/apiKey/testSupport/httpStreamBridge';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import '../../../test-support/mocks/focusedRoute';
@@ -30,7 +30,7 @@ import {
 import { saveFeatureModel } from '../testSupport/featureModelPersistence';
 
 jest.mock(
-  'react-native-keychain',
+  '../../storage/deviceKeychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );

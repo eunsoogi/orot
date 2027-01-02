@@ -7,10 +7,10 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {
-  SafeAreaProvider,
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+  MeasuredLocalLayout,
+  MeasuredSurfaceContent,
+  useMeasuredSurfaceInsets,
+} from '../src/navigation/MeasuredNavigationSurface';
 import { name } from '../app.json';
 import { ChartPlot } from '../src/ui/charts/ChartPlot';
 import type { ChartData } from '../src/ui/charts/types';
@@ -90,15 +90,15 @@ const dense: ChartData = {
 /** Synthetic local-only fixture for exercising the real native renderer. */
 function ChartFoundationFixture() {
   return (
-    <SafeAreaProvider>
+    <MeasuredLocalLayout>
       <ChartFoundationContent />
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 
 function ChartFoundationContent() {
   const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
+  const insets = useMeasuredSurfaceInsets();
   const [showDense, setShowDense] = useState(true);
   // The renderer needs the content width, excluding landscape safe areas and padding.
   const shared = {
@@ -106,7 +106,7 @@ function ChartFoundationContent() {
     height: 220,
   };
   return (
-    <SafeAreaView style={styles.fill}>
+    <MeasuredSurfaceContent style={styles.fill}>
       <ScrollView contentContainerStyle={styles.content}>
         <ChartPlot
           {...shared}
@@ -130,7 +130,7 @@ function ChartFoundationContent() {
           />
         )}
       </ScrollView>
-    </SafeAreaView>
+    </MeasuredSurfaceContent>
   );
 }
 const styles = StyleSheet.create({

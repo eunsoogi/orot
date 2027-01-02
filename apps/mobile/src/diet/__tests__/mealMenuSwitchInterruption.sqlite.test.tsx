@@ -8,8 +8,8 @@ import {
 } from '../testSupport/mealMenuRecognitionTestSupport';
 import { mealPhotoAdapters } from '../testSupport/mealPhotoAdapters';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
+jest.mock('@react-navigation/core', () => ({
+  ...jest.requireActual('@react-navigation/core'),
   useIsFocused: () => true,
 }));
 

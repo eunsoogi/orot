@@ -13,8 +13,7 @@ import { Alert, Text } from 'react-native';
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { t } from '../../i18n';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
@@ -59,7 +58,7 @@ function fixture(
   write.mockClear();
   write.mockImplementation(async (username, password) => {
     await beforeWrite(JSON.parse(password).status);
-    const result = { service, storage: STORAGE_TYPE.AES_GCM_NO_AUTH };
+    const result = { service, storage: 'keychain' as const };
     device.value = { username, password, ...result };
     return result;
   });
@@ -216,7 +215,7 @@ test('an unreadable device decision is visible and cannot become an opt-in actio
   const f = fixture();
   f.device.value = {
     service,
-    storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+    storage: 'keychain' as const,
     username: 'ordinary-conversation-memory-authority',
     password: '{"malformed":true}',
   };

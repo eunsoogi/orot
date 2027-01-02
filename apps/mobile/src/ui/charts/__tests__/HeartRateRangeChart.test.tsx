@@ -1,3 +1,7 @@
+import {
+  mountedRangeMarks,
+  mountedRangeDrawings,
+} from '../testSupport/rangeDrawing';
 import { mockMeasureInWindow } from '../../../../test-support/measureInWindow';
 import { ChartTooltipHost } from '../ChartTooltipHost';
 import { Dimensions, StyleSheet } from 'react-native';
@@ -69,13 +73,12 @@ test('shows a span and independent mean marker while exposing accessible bounds,
       barTooltip
     />,
   );
-  const renderer = { includeHiddenElements: true };
-  expect(
-    screen.getAllByTestId('chart-range-horizontal-guide', renderer),
-  ).toHaveLength(2);
-  expect(screen.getAllByTestId('chart-range-span', renderer)).toHaveLength(1);
-  expect(screen.getAllByTestId('chart-range-mean', renderer)).toHaveLength(1);
-  expect(screen.getAllByTestId('chart-range-single', renderer)).toHaveLength(1);
+  expect(mountedRangeDrawings().flatMap(plot => plot.guides)).toHaveLength(2);
+  expect(mountedRangeMarks('span')).toHaveLength(1);
+  expect(mountedRangeMarks('span')[0]).toEqual(
+    expect.objectContaining({ mean: expect.any(Number) }),
+  );
+  expect(mountedRangeMarks('single')).toHaveLength(1);
   const plot = screen.getByTestId('heart-plot');
   expect(plot.props.accessibilityLabel).toMatch(
     /2035-01-01.*최저 60 BPM, 최고 100 BPM, 평균 70 BPM/,

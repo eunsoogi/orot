@@ -1,12 +1,6 @@
 import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealSessionDate';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { AppState, Dimensions, Text } from 'react-native';
 import {
@@ -29,15 +23,11 @@ import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { TodayMealsSection } from '../TodayMealsSection';
 import { createDietRepository } from '../dietRepository';
 import { mealIdsFor } from '../dietRegistration';
-import {
-  createDietSession,
-  DietRepositoryContext,
-  DietSessionContext,
-} from '../dietSession';
+import { createDietSession, DietRepositoryContext, DietSessionContext } from '../dietSession';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../../storage/officialDatabaseClient', () => ({}));
 jest.mock('../../storage/nativeProtectedData', () => ({
   createNativeProtectedDataWitness: jest.fn(),
 }));
@@ -56,7 +46,7 @@ test.each([
   'deleted-after-publication',
 ] as const)(
   'only the exact first Diet transition uses the already committed day while the real writer is held: %s',
-  async mode => {
+  async (mode) => {
     const store = await openConversationToolLoadStore();
     const fake = fakeNative();
     const session = createDietSession('2026-12-07');
@@ -89,8 +79,7 @@ test.each([
       },
     });
     const access = {
-      current: (owner: typeof store.database) =>
-        canonical && owner === store.database,
+      current: (owner: typeof store.database) => canonical && owner === store.database,
       protection: createNativeProtectedDataWitness,
     };
     const open = async () => store.database;
@@ -98,11 +87,7 @@ test.each([
     const photo = preparedPhoto('a');
     fake.store(photo.id);
     const drafts = [{ key: photo.id, photos: [photo] }];
-    await repository.saveDrafts(
-      drafts,
-      mealIdsFor(drafts),
-      '2026-12-07T05:00:00.000Z',
-    );
+    await repository.saveDrafts(drafts, mealIdsFor(drafts), '2026-12-07T05:00:00.000Z');
     const days = jest.spyOn(repository, 'loadDay');
     const recover = jest.spyOn(repository, 'recover');
     const controller = createNavigationController<AppNavigationRoute>('root');
@@ -141,8 +126,7 @@ test.each([
       active.current = tab;
       let body: ReactNode = <Text>{tab}</Text>;
       if (tab === 'diet') body = <Diet />;
-      if (tab === 'overview')
-        body = <TodayMealsSection compact={false} onOpenDiet={jest.fn()} />;
+      if (tab === 'overview') body = <TodayMealsSection compact={false} onOpenDiet={jest.fn()} />;
       return (
         <DietRepositoryContext.Provider value={factory}>
           <DietSessionContext.Provider value={session}>
@@ -150,12 +134,7 @@ test.each([
               actions={actions}
               activeTab={tab}
               conversationOnOverview
-              {...rootTabPresentationGuards(
-                controller,
-                actions.route,
-                active,
-                false,
-              )}
+              {...rootTabPresentationGuards(controller, actions.route, active, false)}
               renderConversation={(_, child) => child}
             >
               {body}
@@ -171,18 +150,14 @@ test.each([
       await waitFor(() => expect(confirmAvailable).toHaveBeenCalledTimes(1));
       await act(async () => recover.mock.results[0]?.value);
       expect(days).toHaveBeenCalledTimes(1);
-      if (mode === 'different-date')
-        await act(async () => session.update({ date: '2026-12-08' }));
+      if (mode === 'different-date') await act(async () => session.update({ date: '2026-12-08' }));
       if (mode === 'retired-db') canonical = false;
-      if (mode === 'data-cleared')
-        await act(async () => notifyLocalDataCleared());
+      if (mode === 'data-cleared') await act(async () => notifyLocalDataCleared());
       if (mode === 'locked') lock();
       available = true;
       const { promise: entered, resolve: mark } = Promise.withResolvers<void>();
-      writer = store.database.transaction(async tx => {
-        await tx.execute(
-          'UPDATE health_observations SET payload_json = payload_json',
-        );
+      writer = store.database.transaction(async (tx) => {
+        await tx.execute('UPDATE health_observations SET payload_json = payload_json');
         mark();
         await held;
       });
@@ -222,8 +197,7 @@ test.each([
         canonical = true;
         await fireEvent.press(screen.getByTestId('diet-retry'));
       }
-      if (mode === 'different-date')
-        expect(await screen.findByTestId('diet-empty')).toBeVisible();
+      if (mode === 'different-date') expect(await screen.findByTestId('diet-empty')).toBeVisible();
       else expect(await screen.findByTestId(card)).toBeVisible();
       const settledReads = days.mock.calls.length;
       await ui.rerender(renderTab('records'));

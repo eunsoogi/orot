@@ -15,7 +15,7 @@ import {
 } from '../dailyReminderDelivery';
 import type { SavedDailyReminderEntry } from '../dailyReminderDestination';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').missingAccessibilityKeychainMock(),
 );
 

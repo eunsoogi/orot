@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { MeasuredInsetsFixture } from '../../../test-support/measuredLayoutFixture';
 import { createNavigationController } from '../navigationController';
 import { createNavigationRootTabs } from '../rootTabs';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
@@ -25,7 +25,7 @@ import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 import { useNavigationRouteActions } from '../useNavigationRouteActions';
 import { useNavigationLeaveStateRegistration } from '../useNavigationLeaveStateRegistration';
 
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0),
 );
 
@@ -147,11 +147,9 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
     );
   }
   await render(
-    <SafeAreaInsetsContext.Provider
-      value={{ top: 59, left: 0, right: 0, bottom: 34 }}
-    >
+    <MeasuredInsetsFixture value={{ top: 59, left: 0, right: 0, bottom: 34 }}>
       <Harness />
-    </SafeAreaInsetsContext.Provider>,
+    </MeasuredInsetsFixture>,
   );
   expect(await screen.findByTestId('navigation-tab-settings')).toBeTruthy();
   expect(

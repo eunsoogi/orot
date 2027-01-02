@@ -31,7 +31,7 @@ import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
 jest.mock('../../ragConversation/conversationExecutionNative', () =>
   require('../../../test-support/conversationExecutionNativeMock').conversationExecutionNativeMock(),
 );
-jest.mock('react-native-safe-area-context', () =>
+jest.mock('../../navigation/MeasuredNavigationSurface', () =>
   require('../../../test-support/safeAreaMock').safeAreaMock(),
 );
 

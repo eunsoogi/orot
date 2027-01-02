@@ -1,5 +1,5 @@
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
-import { open, type DB } from '@op-engineering/op-sqlite';
+import { open, type DB } from '../officialDatabaseClient';
 import { AppState, NativeEventEmitter } from 'react-native';
 import { projectOverviewMetricSnapshot } from '../../routes/overview/metricLoader';
 import { createSecureOverviewReader } from '../secureOverviewReader';
@@ -8,11 +8,7 @@ import { guardedNativeDatabase } from '../protectedReadEpoch';
 const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
 
 const preferenceKey = 'home:metric-selection:v1';
-export const preferenceValue = JSON.stringify([
-  'sleep',
-  'workoutHeartRate',
-  'heartRate',
-]);
+export const preferenceValue = JSON.stringify(['sleep', 'workoutHeartRate', 'heartRate']);
 export const preferenceUpdatedAt = '2035-01-15T00:00:00Z';
 
 export function fixture(physicalClose = true) {
@@ -48,12 +44,10 @@ export function fixture(physicalClose = true) {
     execute,
     transaction: async (work: Parameters<DB['transaction']>[0]) => {
       events.push('begin');
-      await work({ execute } as unknown as Parameters<
-        Parameters<DB['transaction']>[0]
-      >[0]);
+      await work({ execute } as unknown as Parameters<Parameters<DB['transaction']>[0]>[0]);
       events.push('settled');
     },
-    close,
+    closeAsync: async () => close(),
     ...(physicalClose && { closeOwnedPhysical: async () => close() }),
   } as unknown as DB);
   // Drive the real neutral witness through the same native event and read
@@ -78,12 +72,7 @@ export function fixture(physicalClose = true) {
     .mockResolvedValue({ metrics: {}, quantityTruncated: false });
   const key = jest.fn(async () => 'synthetic-key');
   const ready = jest.fn(async () => undefined);
-  const read = createSecureOverviewReader(
-    ready,
-    () => writer,
-    key,
-    'synthetic.db',
-  );
+  const read = createSecureOverviewReader(ready, () => writer, key, 'synthetic.db');
   return {
     read,
     writer,

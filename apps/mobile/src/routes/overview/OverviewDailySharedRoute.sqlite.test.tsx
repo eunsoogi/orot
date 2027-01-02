@@ -4,14 +4,7 @@ import {
 } from '../../../test-support/requestSharedBack';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { AppState, Dimensions } from 'react-native';
 import App from '../../../App';
 import { listGeneratedReports } from '../../generatedReports/catalog';
@@ -41,8 +34,8 @@ const goBack = async () => {
   await waitFor(() => expectSharedBackEnabled());
   await requestSharedBack();
 };
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic',
+jest.mock('../../storage/officialDatabaseClient', () => ({
+  databaseLibraryPath: () => 'synthetic',
   isSQLCipher: () => true,
   open: jest.fn(),
 }));
@@ -76,8 +69,7 @@ test.each([
     if (retirement !== 'absent') scene().dailyReportProbe(probe);
     jest.mocked(conversationExecutionNative).mockReturnValue({
       bridgeAvailable: true,
-      currentPhase: () =>
-        AppState.currentState === 'background' ? 'background' : 'active',
+      currentPhase: () => (AppState.currentState === 'background' ? 'background' : 'active'),
       protectedDataAvailable: async () => protectedData,
       begin: async () => true,
       isActive: async () => true,
@@ -97,14 +89,10 @@ test.each([
           loadAppointments={async () => appointments.repository}
           loadRecordings={async () => []}
           loadHealthObservations={async () => []}
-          aiFeatureServiceDependencies={fixture.appDependencies(
-            retirement === 'regenerate',
-          )}
+          aiFeatureServiceDependencies={fixture.appDependencies(retirement === 'regenerate')}
         />,
       );
-      const open = await screen.findByTestId(
-        'overview-artifact-daily-report-details',
-      );
+      const open = await screen.findByTestId('overview-artifact-daily-report-details');
       await waitFor(() => expect(open).toBeEnabled());
       if (retirement === 'absent' || retirement === 'denied') {
         const reads = lookup.mock.calls.length;
@@ -119,9 +107,7 @@ test.each([
         } else {
           await waitFor(() => expect(probe).toHaveBeenCalledTimes(3));
           expect(screen.queryByTestId(legacy)).toBeNull();
-          expect(
-            screen.queryByTestId('overview-daily-report-regenerate'),
-          ).toBeNull();
+          expect(screen.queryByTestId('overview-daily-report-regenerate')).toBeNull();
         }
         expect(screen.queryByTestId(shared)).toBeNull();
         expect(resolve).not.toHaveBeenCalled();
@@ -131,9 +117,7 @@ test.each([
       await fireEvent.press(open);
       const daily = await screen.findByTestId(shared);
       expect(daily).toBeVisible();
-      expect(
-        await within(daily).findByTestId('overview-daily-report-regenerate'),
-      ).toBeEnabled();
+      expect(await within(daily).findByTestId('overview-daily-report-regenerate')).toBeEnabled();
       if (retirement === 'regenerate')
         return await expectOverviewDailyRegeneration(fixture, app.move);
       expect(screen.queryByTestId(legacy)).toBeNull();
@@ -144,15 +128,11 @@ test.each([
       );
       expect(resolve).toHaveBeenCalledTimes(0);
       const reportReads = () =>
-        lookup.mock.calls.filter(
-          ([, , mode]) => mode === 'overview-presentation',
-        ).length;
+        lookup.mock.calls.filter(([, , mode]) => mode === 'overview-presentation').length;
       const reads = reportReads();
       expect(reads).toBeGreaterThan(0);
       await fireEvent.press(sources);
-      const statistic = screen.queryByTestId(
-        'overview-daily-report-source-detail-statistic-0',
-      );
+      const statistic = screen.queryByTestId('overview-daily-report-source-detail-statistic-0');
       if (statistic) await fireEvent.press(statistic);
       const source = await screen.findByTestId(
         'overview-daily-report-source-detail-statistic-0-member-0',
@@ -173,14 +153,10 @@ test.each([
       expect(lookup).toHaveBeenCalledTimes(allReadsAfterSource);
       expect(resolve).toHaveBeenCalledTimes(sourceReads);
       await goBack();
-      expect(
-        await screen.findByTestId('overview-artifact-daily-report-details'),
-      ).toBe(open);
+      expect(await screen.findByTestId('overview-artifact-daily-report-details')).toBe(open);
       expect(reportReads()).toBe(reads);
       await fireEvent.press(open);
-      await within(await screen.findByTestId(shared)).findByTestId(
-        sources.props.testID,
-      );
+      await within(await screen.findByTestId(shared)).findByTestId(sources.props.testID);
       if (retirement === 'lock') {
         const link = screen.getByTestId(sources.props.testID);
         const checks = probe.mock.calls.length;
@@ -210,21 +186,15 @@ test.each([
           replacement.close();
         }
       } else {
-        const materials = await listGeneratedReports(
-          fixture.database,
-          undefined,
-          true,
-        );
-        const row = materials.find(item => item.kind === 'daily_report');
+        const materials = await listGeneratedReports(fixture.database, undefined, true);
+        const row = materials.find((item) => item.kind === 'daily_report');
         if (!row) throw new Error('Expected the saved Daily material');
         const remove = await protectedConversationCatalogRemoval(
           fixture.database,
-          owner => owner === fixture.database,
+          (owner) => owner === fixture.database,
         )(row, new AbortController().signal, () => true);
         await act(async () => expect(await remove?.()).toBe(true));
-        expect((await fixture.reportStorage.lookup(identity)).status).toBe(
-          'deleted',
-        );
+        expect((await fixture.reportStorage.lookup(identity)).status).toBe('deleted');
       }
       await waitFor(() =>
         expect(

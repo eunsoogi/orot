@@ -2,8 +2,7 @@ import { waitFor } from '@testing-library/react-native';
 import {
   getGenericPassword,
   setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+} from '../../storage/deviceKeychain';
 import { createDailyReminderConversation } from '../dailyReminderConversation';
 import { createDailyReminderDestination } from '../dailyReminderDestination';
 import { dailyReminderIntentStore } from '../dailyReminderIntentStore';
@@ -22,10 +21,9 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').writableKeychainMock(
     'when-unlocked',
-    true,
   ),
 );
 
@@ -78,7 +76,7 @@ test('one Daily Summary tap survives an external transition settling before busy
     );
     jest
       .mocked(getGenericPassword)
-      .mockImplementation(async ({ service } = {}) => {
+      .mockImplementation(async ({ service }) => {
         const { rows } = await fixture.database.execute(
           'SELECT username, password FROM synthetic_reminder_keychain WHERE service = ?',
           [service ?? ''],
@@ -90,20 +88,20 @@ test('one Daily Summary tap survives an external transition settling before busy
               username: saved.username,
               password: saved.password,
               service: service ?? '',
-              storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+              storage: 'keychain' as const,
             }
           : false;
       });
     jest
       .mocked(setGenericPassword)
-      .mockImplementation(async (username, password, { service } = {}) => {
+      .mockImplementation(async (username, password, { service }) => {
         await fixture.database.execute(
           'INSERT OR REPLACE INTO synthetic_reminder_keychain VALUES (?, ?, ?)',
           [service ?? '', username, password],
         );
         return {
           service: service ?? '',
-          storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+          storage: 'keychain' as const,
         };
       });
     const receipt = () =>

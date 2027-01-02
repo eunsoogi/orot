@@ -1,8 +1,5 @@
-import { IOS_LIBRARY_PATH } from '@op-engineering/op-sqlite';
-import {
-  getDatabaseFileState,
-  setDatabaseAsideWithoutKey,
-} from '../backup/nativeBackupMigration';
+import { databaseLibraryPath } from './officialDatabaseClient';
+import { getDatabaseFileState, setDatabaseAsideWithoutKey } from '../backup/nativeBackupMigration';
 import { keyStore } from './canonicalDatabaseKeys';
 import { DATABASE_NAME } from './secureDatabase';
 import type { StoredDataRecovery } from './storedDataRecovery';
@@ -23,9 +20,8 @@ async function savePendingInitialization(): Promise<void> {
  * meanwhile (a restore that finished) is never replaced.
  * Only a permitted start removes the last-seen date, without waiting for it. */
 export async function permitFreshLocalStorage(): Promise<void> {
-  const state = await getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH);
-  if (state !== 'missing')
-    throw new Error('The stored database is no longer missing.');
+  const state = await getDatabaseFileState(DATABASE_NAME, databaseLibraryPath());
+  if (state !== 'missing') throw new Error('The stored database is no longer missing.');
   const key = await keyStore.getSecret();
   if (key === null || !/^[0-9a-f]{64}$/i.test(key))
     throw new Error('The existing database key is unavailable.');
@@ -45,12 +41,10 @@ export async function permitFreshLocalStorage(): Promise<void> {
  * database beside the old photos and documents, so they are moved first. */
 export async function permitFreshLocalStorageWithoutKey(): Promise<void> {
   if ((await keyStore.getSecret()) !== null) return;
-  const state = await getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH);
-  if (state === 'partial')
-    throw new Error('Only a part of the stored database is left.');
+  const state = await getDatabaseFileState(DATABASE_NAME, databaseLibraryPath());
+  if (state === 'partial') throw new Error('Only a part of the stored database is left.');
   if (state === 'missing') {
-    if (!(await setDatabaseAsideWithoutKey(DATABASE_NAME, IOS_LIBRARY_PATH)))
-      return;
+    if (!(await setDatabaseAsideWithoutKey(DATABASE_NAME, databaseLibraryPath()))) return;
     await savePendingInitialization();
     forgetStoredRecordsSeenDate().catch(() => undefined);
     return;
@@ -60,7 +54,7 @@ export async function permitFreshLocalStorageWithoutKey(): Promise<void> {
   try {
     await savePendingInitialization();
     // Native code reads the key once more directly before the first move.
-    moved = await setDatabaseAsideWithoutKey(DATABASE_NAME, IOS_LIBRARY_PATH);
+    moved = await setDatabaseAsideWithoutKey(DATABASE_NAME, databaseLibraryPath());
   } finally {
     // Keep the original outcome; a marker left pending beside a present
     // database permits nothing.
@@ -77,6 +71,4 @@ export async function permitFreshLocalStorageWithoutKey(): Promise<void> {
 /** Only the person's confirmed choice reaches this. An existing key stays, and
  * a database without one is moved aside. */
 export const permitConfirmedFreshStart = (reason?: StoredDataRecovery) =>
-  reason === 'key-missing'
-    ? permitFreshLocalStorageWithoutKey()
-    : permitFreshLocalStorage();
+  reason === 'key-missing' ? permitFreshLocalStorageWithoutKey() : permitFreshLocalStorage();

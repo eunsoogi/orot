@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import {
   fireEvent,
   render,
@@ -156,6 +156,22 @@ describe('conversation and research deletion controls', () => {
     );
     expect(screen.getByText(copy.sessionPreviewTitle)).toBeTruthy();
     expect(screen.getByText(copy.unavailableMaterial)).toBeTruthy();
+    const surface = screen.getByTestId('conversation-session-delete-preview');
+    expect(surface.props.accessibilityViewIsModal).toBe(true);
+    expect(StyleSheet.flatten(surface.props.style).padding).toBe(16);
+    await fireEvent(surface, 'experimental_onSafeAreaInsetsChange', {
+      nativeEvent: { insets: { top: 12, right: 8, bottom: 5, left: 3 } },
+    });
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('conversation-session-delete-preview').props.style,
+      ),
+    ).toMatchObject({
+      paddingTop: 28,
+      paddingRight: 24,
+      paddingBottom: 21,
+      paddingLeft: 19,
+    });
     await fireEvent.press(
       screen.getByTestId('conversation-session-delete-close'),
     );

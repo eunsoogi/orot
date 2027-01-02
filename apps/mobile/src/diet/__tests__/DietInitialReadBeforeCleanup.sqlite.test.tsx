@@ -11,7 +11,7 @@ import { mealPhotoNative } from '../mealPhotoNative';
 import { DietProviders } from '../testSupport/dietScreenSupport';
 import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
 
-jest.mock('@op-engineering/op-sqlite', () => ({}));
+jest.mock('../../storage/officialDatabaseClient', () => ({}));
 
 test.each([
   [false, false],
@@ -23,10 +23,7 @@ test.each([
     const store = await openConversationToolLoadStore();
     const fake = fakeNative();
     jest.mocked(mealPhotoNative).mockReturnValue(fake.native);
-    const repository = createDietRepository(
-      async () => store.database,
-      fake.native,
-    );
+    const repository = createDietRepository(async () => store.database, fake.native);
     const actions = {
       push: jest.fn(() => null),
       replace: jest.fn(() => null),
@@ -38,22 +35,18 @@ test.each([
       const photo = preparedPhoto(digit);
       fake.store(photo.id);
       const drafts = [{ key: photo.id, photos: [photo] }];
-      await repository.saveDrafts(
-        drafts,
-        mealIdsFor(drafts),
-        '2026-12-07T05:00:00.000Z',
-      );
+      await repository.saveDrafts(drafts, mealIdsFor(drafts), '2026-12-07T05:00:00.000Z');
       return { id: `meal-${photo.id}`, photoId: photo.id };
     }
     const visible = await save('a');
     const removed = tombstone ? await save('b') : undefined;
     if (removed)
-      await store.database.execute(
-        'UPDATE meal_entries SET deleted_at = ? WHERE id = ?',
-        ['2026-12-07T07:00:00.000Z', removed.id],
-      );
+      await store.database.execute('UPDATE meal_entries SET deleted_at = ? WHERE id = ?', [
+        '2026-12-07T07:00:00.000Z',
+        removed.id,
+      ]);
     let resume!: () => void;
-    const held = new Promise<void>(resolve => {
+    const held = new Promise<void>((resolve) => {
       resume = resolve;
     });
     expect(
@@ -62,10 +55,10 @@ test.each([
           from: '2026-12-07',
           to: '2026-12-07',
         })
-      ).meals.map(x => x.meal.id),
+      ).meals.map((x) => x.meal.id),
     ).toEqual([visible.id]);
     let reached = false;
-    store.f.delayWorker(async sql => {
+    store.f.delayWorker(async (sql) => {
       const legacyScan = sql.includes(
         'SELECT 1 FROM meal_entries WHERE deleted_at IS NOT NULL LIMIT 1',
       );
@@ -88,8 +81,7 @@ test.each([
       await waitFor(() => expect(reached).toBe(true));
       const card = await screen.findByTestId('diet-meal-card-' + visible.id);
       expect(card).toBeDisabled();
-      if (removed)
-        expect(screen.queryByTestId('diet-meal-card-' + removed.id)).toBeNull();
+      if (removed) expect(screen.queryByTestId('diet-meal-card-' + removed.id)).toBeNull();
       expect(fake.native.reconcilePhotoFiles).not.toHaveBeenCalled();
       expect(fake.native.photoFiles).not.toHaveBeenCalled();
       if (leave) {
@@ -103,10 +95,9 @@ test.each([
       expect(recovery).toHaveBeenCalledTimes(1);
       expect(fake.native.reconcilePhotoFiles).toHaveBeenCalledTimes(1);
       if (removed) {
-        const { rows } = await store.database.execute(
-          'SELECT id FROM meal_entries WHERE id = ?',
-          [removed.id],
-        );
+        const { rows } = await store.database.execute('SELECT id FROM meal_entries WHERE id = ?', [
+          removed.id,
+        ]);
         expect(rows).toEqual([]);
       }
       if (leave) expect(fake.native.photoFiles).not.toHaveBeenCalled();
@@ -121,14 +112,9 @@ test.each([
 );
 
 /** Hold one actual boundary, keeping the other ports able to settle. */
-test.each([
-  'canonical-store',
-  'day-query',
-  'native-file',
-  'held-writer',
-] as const)(
+test.each(['canonical-store', 'day-query', 'native-file', 'held-writer'] as const)(
   'first committed day, native thumbnails and warm navigation settle in order: %s',
-  async boundary => {
+  async (boundary) => {
     const store = await openConversationToolLoadStore();
     const fake = fakeNative();
     jest.mocked(mealPhotoNative).mockReturnValue(fake.native);
@@ -140,7 +126,7 @@ test.each([
       onHome: jest.fn(async () => true),
     };
     let release!: () => void;
-    const held = new Promise<void>(resolve => {
+    const held = new Promise<void>((resolve) => {
       release = resolve;
     });
     let pending = false;
@@ -151,37 +137,27 @@ test.each([
     const photo = preparedPhoto('a');
     fake.store(photo.id);
     const drafts = [{ key: photo.id, photos: [photo] }];
-    await repository.saveDrafts(
-      drafts,
-      mealIdsFor(drafts),
-      '2026-12-07T05:00:00.000Z',
-    );
+    await repository.saveDrafts(drafts, mealIdsFor(drafts), '2026-12-07T05:00:00.000Z');
     const read = jest.spyOn(repository, 'loadDay');
     const cleanup = jest.spyOn(repository, 'recover');
-    const actualFiles = jest
-      .mocked(fake.native.photoFiles)
-      .getMockImplementation()!;
-    const files = jest
-      .mocked(fake.native.photoFiles)
-      .mockImplementation(async ids => {
-        if (boundary === 'native-file') await held;
-        return actualFiles(ids);
-      });
-    store.f.delayWorker(async sql => {
-      if (boundary === 'day-query' && sql.includes('d.any_meal, d.dates'))
-        await held;
+    const actualFiles = jest.mocked(fake.native.photoFiles).getMockImplementation()!;
+    const files = jest.mocked(fake.native.photoFiles).mockImplementation(async (ids) => {
+      if (boundary === 'native-file') await held;
+      return actualFiles(ids);
+    });
+    store.f.delayWorker(async (sql) => {
+      if (boundary === 'day-query' && sql.includes('d.any_meal, d.dates')) await held;
     });
     let writer: Promise<unknown> | undefined;
     if (boundary === 'held-writer') {
       let mark!: () => void;
-      const entered = new Promise<void>(resolve => {
+      const entered = new Promise<void>((resolve) => {
         mark = resolve;
       });
-      writer = store.database.transaction(async tx => {
-        await tx.execute(
-          'UPDATE meal_entries SET local_date = local_date WHERE id = ?',
-          [`meal-${photo.id}`],
-        );
+      writer = store.database.transaction(async (tx) => {
+        await tx.execute('UPDATE meal_entries SET local_date = local_date WHERE id = ?', [
+          `meal-${photo.id}`,
+        ]);
         mark();
         await held;
       });

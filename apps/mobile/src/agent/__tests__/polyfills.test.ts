@@ -27,19 +27,13 @@ describe('agent polyfills', () => {
     expect(globalThis.TextDecoder).toBe(nativeTextDecoder);
   });
 
-  it('installs a missing TextDecoder that restores Korean and Unicode UTF-8', () => {
-    Object.defineProperty(globalThis, 'TextDecoder', {
-      configurable: true,
-      writable: true,
-      value: undefined,
-    });
-
+  it('uses the native TextDecoder to restore Korean and Unicode UTF-8', () => {
     jest.isolateModules(() => {
       require('../polyfills');
     });
 
     expect(globalThis.TextEncoder).toBe(nativeTextEncoder);
-    expect(globalThis.TextDecoder).toEqual(expect.any(Function));
+    expect(globalThis.TextDecoder).toBe(nativeTextDecoder);
     const text = '환자 기록: café 🌱🩺';
     expect(
       new globalThis.TextDecoder().decode(

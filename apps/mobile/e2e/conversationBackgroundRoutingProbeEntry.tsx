@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MeasuredLocalLayout } from '../src/navigation/MeasuredNavigationSurface';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { name as appName } from '../app.json';
 import { ConversationScreen } from '../src/ragConversation/ConversationScreen';
@@ -187,7 +187,7 @@ function Probe() {
     true,
   );
   return (
-    <SafeAreaProvider>
+    <MeasuredLocalLayout>
       <ConversationSessionsProvider options={options}>
         <View style={styles.root}>
           <Button
@@ -212,7 +212,7 @@ function Probe() {
           />
         </View>
       </ConversationSessionsProvider>
-    </SafeAreaProvider>
+    </MeasuredLocalLayout>
   );
 }
 AppRegistry.registerComponent(appName, () => Probe);

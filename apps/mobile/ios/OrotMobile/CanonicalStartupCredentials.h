@@ -1,7 +1,6 @@
 #pragma once
 #import <Foundation/Foundation.h>
-#import <LocalAuthentication/LocalAuthentication.h>
-#import <Security/Security.h>
+#import "DeviceKeychainQuery.h"
 #include <CommonCrypto/CommonDigest.h>
 #include <algorithm>
 #include <array>
@@ -17,18 +16,11 @@ struct KeychainItem {
 };
 
 inline KeychainItem readItem(NSString *service, NSString *account, bool persistentRef = false) {
-    LAContext *context = [[LAContext alloc] init];
-    context.interactionNotAllowed = YES;
-    NSMutableDictionary *query = [@{
-        (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
-        (__bridge id)kSecAttrService : service,
-        (__bridge id)kSecAttrAccount : account,
-        (__bridge id)kSecAttrSynchronizable : @NO,
-        (__bridge id)kSecReturnAttributes : @YES,
-        (__bridge id)kSecReturnData : @YES,
-        (__bridge id)kSecUseAuthenticationContext : context,
-        (__bridge id)kSecMatchLimit : (__bridge id)kSecMatchLimitOne,
-    } mutableCopy];
+    NSMutableDictionary *query = OrotLocalPasswordQuery(service, account, nil);
+    query[(__bridge id)kSecReturnAttributes] = @YES;
+    query[(__bridge id)kSecReturnData] = @YES;
+    query[(__bridge id)kSecMatchLimit] = (__bridge id)kSecMatchLimitOne;
+    OrotAttachKeychainAuthentication(query, nil, YES);
     if (persistentRef)
         query[(__bridge id)kSecReturnPersistentRef] = @YES;
     CFTypeRef raw = nullptr;

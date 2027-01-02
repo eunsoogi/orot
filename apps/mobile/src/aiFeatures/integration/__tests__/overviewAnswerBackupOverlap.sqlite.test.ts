@@ -1,7 +1,7 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/deviceKeychain';
 import '../../../../test-support/mocks/viewAnswerDatabase';
-import { open } from '@op-engineering/op-sqlite';
+import { open } from '../../../storage/officialDatabaseClient';
 import { createICloudBackupController } from '../../../backup/iCloudBackupController';
 import { runICloudBackup } from '../../../backup/iCloudBackupRun';
 import { gate } from '../../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
@@ -19,15 +19,13 @@ jest.setTimeout(30_000);
 afterEach(() => jest.restoreAllMocks());
 
 const daily = recordViews.find(({ view }) => view === 'overview_steps')!;
-const settle = () => new Promise<void>(resolve => setImmediate(resolve));
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 const alias = 'orot_icloud_backup_snapshot';
 
 async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
   const conversation = await viewConversation('on-device');
   const { database, glance } = conversation;
-  const section = exclusiveDatabaseSection(
-    agentMemoryDatabaseFacade(database),
-  )!;
+  const section = exclusiveDatabaseSection(agentMemoryDatabaseFacade(database))!;
   const paused = gate();
   const releasePause = gate();
   const exportEntered = gate();
@@ -35,7 +33,7 @@ async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
   let [keyCalls, checkCalls, insideOpens] = [0, 0, 0];
   let [inExport, attached] = [false, false];
   const realOpen = jest.mocked(open).getMockImplementation()!;
-  jest.mocked(open).mockImplementation(options => {
+  jest.mocked(open).mockImplementation((options) => {
     if (inExport) insideOpens++;
     return realOpen(options);
   });
@@ -96,8 +94,8 @@ async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
           cleanup: 'done',
         }),
       } as never,
-      database: async () => async work =>
-        section(async db =>
+      database: async () => async (work) =>
+        section(async (db) =>
           work({
             async execute(sql) {
               if (sql.startsWith('ATTACH')) {
@@ -150,7 +148,7 @@ async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
 
 test.each(['leave', 'foreground'] as const)(
   'automatic backup on %s opens no At a Glance connection during export',
-  async triggerKind => {
+  async (triggerKind) => {
     const h = await setupOverlap('key-lookup');
     let backupRun: ReturnType<typeof runICloudBackup> | undefined;
     let trigger: Promise<void> | undefined;
@@ -177,7 +175,7 @@ test.each(['leave', 'foreground'] as const)(
         accountState: async () => 'available',
         now: Date.now,
         notice: () => ({ title: '', body: '' }),
-        run: options => {
+        run: (options) => {
           expect(options.userInitiated).toBe(false);
           return (backupRun = h.runBackup(options));
         },
@@ -186,8 +184,7 @@ test.each(['leave', 'foreground'] as const)(
       const shownBefore = JSON.stringify(h.app.shown());
       h.conversation.device.leave();
       if (triggerKind === 'foreground') h.conversation.device.comeBack();
-      trigger =
-        triggerKind === 'leave' ? controller.leave() : controller.foreground();
+      trigger = triggerKind === 'leave' ? controller.leave() : controller.foreground();
       await h.exportEntered.reached;
       expect(h.attached()).toBe(true);
       expect(screenReadsSuspended()).toBe(true);
@@ -200,11 +197,7 @@ test.each(['leave', 'foreground'] as const)(
       expect(h.glance).toEqual({ opened: 1, closed: 1, reads: 1 });
       if (triggerKind === 'leave') h.conversation.device.comeBack();
       h.releaseExport.release();
-      const [result, outcome] = await Promise.all([
-        answer,
-        backupRun!,
-        trigger,
-      ]);
+      const [result, outcome] = await Promise.all([answer, backupRun!, trigger]);
       await settle();
       expect(h.attached()).toBe(false);
       expect(outcome.status).toBe('committed');
@@ -220,7 +213,7 @@ test.each(['leave', 'foreground'] as const)(
 
 test.each(['key-lookup', 'recheck-confirm'] as const)(
   'cancelling an answer during backup export (%s) opens no connection',
-  async pauseAt => {
+  async (pauseAt) => {
     const h = await setupOverlap(pauseAt);
     let backupRun: ReturnType<typeof runICloudBackup> | undefined;
     const answer = h.app.askView(daily);

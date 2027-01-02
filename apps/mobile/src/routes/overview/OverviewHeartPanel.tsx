@@ -1,6 +1,6 @@
 import { OverviewWidgetReorderHeader } from './OverviewWidgetReorderGrip';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/core';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { OverviewHeartEmptyReadings } from './OverviewHeartEmptyReadings';
