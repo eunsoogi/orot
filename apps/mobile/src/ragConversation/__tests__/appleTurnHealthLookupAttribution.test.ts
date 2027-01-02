@@ -29,17 +29,28 @@ const onlyHealth = ['local-health-context'] as const;
 test('the stock accepted health lookup graph measures its first actual serialized request, not the continuation', async () => {
   const { transport } = scriptedTransport();
   const stream = transport.stream.bind(transport);
+  let healthCallId: string | undefined;
   transport.stream = (payload, id, emit) => {
     const structured = Boolean(payload.nativeResponseSchema);
     const isHealth = payload.nativeTools.some(
       tool => tool.name === onlyHealth[0],
     );
-    if (!structured || !isHealth) return stream(payload, id, emit);
-    const result = payload.nativeToolResults[0]?.result as
+    // Sizing can remove offers after the checked call; use its actual receipt.
+    const calls = payload.nativeToolCalls.filter(
+      call => call.id === healthCallId && call.name === onlyHealth[0],
+    );
+    const receipts = payload.nativeToolResults.filter(
+      receipt => receipt.toolCallId === healthCallId,
+    );
+    const linked = calls.length === 1 && receipts.length === 1;
+    if (!structured || (!isHealth && !linked)) return stream(payload, id, emit);
+    const result = (linked ? receipts[0]?.result : undefined) as
       { evidenceIds?: string[] } | undefined;
     stream(payload, id, packet => {
       if (packet.type !== 'completed') return;
       if (!result) {
+        if (healthCallId) throw Error('Missing exact synthetic lookup receipt');
+        healthCallId = id + '-health';
         const period = payload.nativeTools[0]?.parameters;
         const guided =
           period?.kind === 'object' &&
@@ -51,7 +62,7 @@ test('the stock accepted health lookup graph measures its first actual serialize
             finishReason: 'tool_calls',
             toolCalls: [
               {
-                id: id + '-health',
+                id: healthCallId,
                 name: onlyHealth[0],
                 arguments: {
                   ...(guided
@@ -69,6 +80,8 @@ test('the stock accepted health lookup graph measures its first actual serialize
           },
         });
       }
+      expect(calls).toHaveLength(1);
+      expect(receipts).toHaveLength(1);
       const evidenceIds = result.evidenceIds;
       if (!evidenceIds?.length)
         throw Error('Missing checked synthetic evidence');

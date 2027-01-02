@@ -10,6 +10,14 @@ import { runRagConversationTurn } from '../service';
 import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
 import { ordinaryMemoryPlanFixture } from '../testSupport/ordinaryMemoryPlanFixture';
 
+const messagesModel = { id: 'synthetic', reportOutputMaximum: 23456 };
+function messagesBody(request: LanguageModelRequest) {
+  return anthropicRequestBody(messagesModel.id, {
+    ...request,
+    maxOutputTokens:
+      request.maxOutputTokens ?? messagesModel.reportOutputMaximum,
+  });
+}
 const reply = '안녕하세요.';
 const result = response({
   type: 'result',
@@ -120,7 +128,7 @@ test.each([false, true])(
         'anthropic-api',
         true,
         (request: LanguageModelRequest) => {
-          const system = anthropicRequestBody('synthetic', request).system;
+          const system = messagesBody(request).system;
           return Array.isArray(system)
             ? system.map(block => block.text).join('\n')
             : system;
@@ -208,7 +216,7 @@ test.each([false, true])(
             ]),
           });
         } else if (id === 'anthropic-api') {
-          const wire = anthropicRequestBody('synthetic', request).tools?.find(
+          const wire = messagesBody(request).tools?.find(
             item => item.name === tool?.name,
           );
           expect(wire?.input_schema).toHaveProperty(
