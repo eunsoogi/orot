@@ -1,5 +1,8 @@
 import { t } from '../i18n';
-import { conversationSessionErrorState } from './conversationSessionErrorState';
+import {
+  conversationSessionErrorState,
+  showsComposerNotice,
+} from './conversationSessionErrorState';
 import type {
   ConversationSession,
   ConversationSessionOptions,
@@ -24,19 +27,24 @@ export const joined = (waiting: string, carried: string) =>
 
 /** The app shows one conversation with one composer. When another conversation
  * becomes current, unsent text and preflight notices move there. A completed
- * photo attempt's failure stays with its original conversation.
+ * or interrupted photo failure stays with its original conversation unless
+ * returned photos are moving with the composer.
  * Nothing is sent. The text of a deleted conversation does not move. */
 export function carryUnsentText(
   options: Pick<ConversationSessionOptions, 'continuousSession'>,
   previous: ConversationSnapshot,
   next: ConversationSnapshot,
   onCarry?: (from: ConversationSession, to: ConversationSession) => void,
+  hasReturnedPhotos = false,
 ): ConversationSnapshot {
   if (!options.continuousSession) return next;
   const from = next.sessions.find(item => item.id === previous.activeId);
   const to = next.sessions.find(item => item.id === next.activeId);
   if (!from || !to || from === to || from.quarantined) return next;
-  const carriedNotice = from.errorSurface === 'composerPreflight';
+  const carriedNotice =
+    Boolean(from.error) &&
+    (from.errorSurface === 'composerPreflight' ||
+      (hasReturnedPhotos && showsComposerNotice(from.errorSurface)));
   const notice = carriedNotice
     ? { error: from.error, errorSurface: 'composerPreflight' as const }
     : from.preparingSend

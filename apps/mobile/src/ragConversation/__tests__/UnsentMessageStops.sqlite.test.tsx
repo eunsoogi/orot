@@ -169,6 +169,30 @@ test.each([
   },
 );
 
+test('removing a returned photo keeps the notice locally without moving it to another draft', async () => {
+  f = await unsentMessageScreen();
+  const reason = t('ragConversation.photo.imageInterrupted');
+  const earlierDraft = 'Already written in the earlier conversation';
+  await attachPhoto();
+  await act(() => {
+    f.store.setDraft(f.earlier, earlierDraft);
+    f.store.refuseSend(f.current, reason, 'acceptedPhotoFailure');
+    f.store.directPhotoDrafts.clear(f.current);
+  });
+  expect(screen.getByText(reason)).toBeTruthy();
+
+  await act(async () => {
+    await f.store.select(f.earlier);
+  });
+  expect(f.activeId()).toBe(f.earlier);
+  expect(f.session()).toMatchObject({ draft: earlierDraft, error: '' });
+  expect(screen.queryByText(reason)).toBeNull();
+  expect(f.session(f.current)).toMatchObject({
+    error: reason,
+    errorSurface: 'acceptedPhotoFailure',
+  });
+});
+
 test('a report that moves to another conversation shows no notice there', async () => {
   f = await unsentMessageScreen(undefined, (_storage, synthetic) => ({
     continuousReportSession: synthetic,
