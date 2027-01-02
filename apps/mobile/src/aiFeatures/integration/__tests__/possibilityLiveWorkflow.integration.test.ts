@@ -6,6 +6,9 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { createRagConversationService } from '../ragConversationService';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import {
+  assertClosedUnknownSearch,
+  assertClarificationWithoutPossibilityReport,
+  assertGroundedPossibilityReply,
   mockGroundedPossibilityGeneration,
   possibilityTextResult,
 } from '../testSupport/possibilityLiveProviderFixture';
@@ -21,6 +24,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 test.each([
   'unavailable',
   'checked-empty',
+  'checked-empty-unexpected',
   'grounded',
   'grounded-denied',
   'grounded-changed',
@@ -54,7 +58,7 @@ test.each([
         question,
         createdAt: '2026-11-16T00:00:00.000Z',
       });
-      const checkedEmpty = mode === 'checked-empty';
+      const checkedEmpty = mode.startsWith('checked-empty');
       const grounded = mode.startsWith('grounded');
       const f = publicEvidenceFixture();
       const controller = new AbortController();
@@ -205,14 +209,13 @@ test.each([
             mode === 'grounded-denied' ? 'consent_required' : 'stale_evidence',
         });
         expect(generate).toHaveBeenCalledTimes(3);
-      } else if (grounded && mode !== 'grounded-unexpected') {
-        expect(result).toMatchObject({
-          status: 'answer',
-          // The reviewed memory and the note saved from conversation.
-          citations: transportFixture.records.map(() =>
-            expect.objectContaining({ sourceKind: 'reviewed_memory' }),
-          ),
-        });
+      } else if (grounded) {
+        assertGroundedPossibilityReply(
+          result,
+          question,
+          transportFixture.records,
+          mode === 'grounded-unexpected',
+        );
         expect(generate).toHaveBeenCalledTimes(
           mode === 'grounded-unoffered' ? 5 : 4,
         );
@@ -221,19 +224,16 @@ test.each([
           f.authorize.mock.calls,
         );
       } else if (checkedEmpty) {
-        // The validated workflow held no evidence. Keep clarification honest:
-        // neither a generated result nor provider-authored prose is accepted.
+        // Checked-empty admits neither a generated report nor provider-authored prose.
         expect(result).toEqual({ status: 'no_evidence' });
         expect(await artifacts.read(identity.requestId)).toBeNull();
         expect(generate).toHaveBeenCalledTimes(4);
-      } else if (mode === 'unavailable') {
-        expect(result).toMatchObject({
-          status: 'answer',
-          answer: expect.stringContaining(
-            '어떤 증상이 있었는지 알려주시겠어요?',
-          ),
-          citations: [],
-        });
+      } else if (mode === 'unavailable' || mode === 'unexpected') {
+        assertClarificationWithoutPossibilityReport(
+          result,
+          question,
+          await artifacts.read(identity.requestId),
+        );
         expect(generate).toHaveBeenCalledTimes(3);
       } else {
         expect(result).toEqual({
@@ -243,6 +243,8 @@ test.each([
         expect(generate).toHaveBeenCalledTimes(2);
       }
       expect(f.search).toHaveBeenCalledTimes(1);
+      if (mode.endsWith('unexpected'))
+        await assertClosedUnknownSearch(opened.database);
     });
   },
 );

@@ -88,7 +88,7 @@ async function showThenHold() {
 }
 
 /** #3172: a kept report passes the same owner, route and database checks as
- * a settled one, and a hide removes it at once. */
+ * a settled one, and a deletion removes it at once. */
 describe('Possibility re-read guard', () => {
   test('a replaced database revokes the kept report', async () => {
     const shown = await showThenHold();
@@ -145,11 +145,11 @@ describe('Possibility re-read guard', () => {
     }
   });
 
-  test('hiding a conversation removes the report before the read settles', async () => {
+  test('deleting a conversation removes the report before the read settles', async () => {
     const shown = await showThenHold();
     try {
       await act(async () =>
-        notifyConversationVisibilityChanged('selected', 'hidden'),
+        notifyConversationVisibilityChanged('selected', 'deleted'),
       );
       expect(screen.queryByText(answer.observations)).toBeNull();
     } finally {

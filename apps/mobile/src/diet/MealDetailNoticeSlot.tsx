@@ -8,12 +8,16 @@ import { DietNotice, DietProgress, type DietNoticeContent } from './DietNotice';
  */
 export function MealDetailNoticeSlot({
   adding = false,
+  operationId,
+  cancel,
   preparing,
   exportNotice,
   detailNotice,
   onOpenMeal,
 }: {
   readonly adding?: boolean;
+  readonly operationId?: string;
+  readonly cancel?: () => void;
   readonly preparing: boolean;
   readonly exportNotice: DietNoticeContent | null;
   readonly detailNotice: DietNoticeContent | null;
@@ -22,7 +26,12 @@ export function MealDetailNoticeSlot({
   // Adding clears both notices before it starts, so its banner never joins one.
   return (
     <>
-      <DietProgress adding={adding} exporting={preparing} />
+      <DietProgress
+        adding={adding}
+        operationId={operationId}
+        cancel={cancel}
+        exporting={preparing}
+      />
       {preparing ? null : exportNotice ? (
         <DietNotice notice={exportNotice} />
       ) : detailNotice ? (

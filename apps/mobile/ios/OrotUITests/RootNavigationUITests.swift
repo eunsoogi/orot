@@ -24,6 +24,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         app.launchArguments = ["-OROT_TEST_PROFILE", "core", "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         defer { app.terminate() }
+        try RoutesAppearanceUITestConditions.prepare(app)
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try RecordingCaptureUITestConditions.open(fromRecords: app)
@@ -128,6 +129,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-OROT_TEST_PROFILE", "core", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         app.launch()
+        XCTAssertNoThrow(try RoutesAppearanceUITestConditions.prepare(app))
         XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         XCTAssertNoThrow(try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"]))

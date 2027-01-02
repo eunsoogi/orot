@@ -26,6 +26,7 @@ export function createConversationOperationSettlement(input: {
   const { admitted, row, matches, keys, scoped } = input;
   return async function settle(
     identity: Parameters<WorkflowOperationJournal['complete']>[0],
+    unknownCurrent?: () => boolean,
   ): Promise<WorkflowOperationSettlement> {
     if (typeof identity.result !== 'string') return 'denied';
     const proof = scoped?.reserveSettlement(identity);
@@ -36,6 +37,7 @@ export function createConversationOperationSettlement(input: {
       await admitted(identity, async sql => {
         const previous = await row(sql, identity);
         if (scoped && !scoped.recoverable) {
+          if (unknownCurrent) return;
           if (!proof || !(await proof(sql))) return;
           // The original global source trigger already erased durable intent and result.
           // A live-only operation never writes a replacement row, even after successful proof.
@@ -57,11 +59,21 @@ export function createConversationOperationSettlement(input: {
           previous.claim !== identity.claim
         )
           return;
+        if (unknownCurrent && !unknownCurrent()) return;
         const updated = await sql.execute(
-          `UPDATE conversation_operation_journal SET status = 'completed', result = ?
+          `UPDATE conversation_operation_journal SET status = ?, result = ?
         WHERE request_id = ? AND run_id = ? AND operation_id = ? AND claim = ? AND status = 'pending'`,
-          [identity.result, ...keys(identity), identity.claim],
+          [
+            unknownCurrent ? 'closed_unknown' : 'completed',
+            unknownCurrent ? null : identity.result,
+            ...keys(identity),
+            identity.claim,
+          ],
         );
+        if (unknownCurrent && !unknownCurrent())
+          throw new Error(
+            'External search permission changed during settlement.',
+          );
         if (updated.rowsAffected === 1) settlement.value = 'durable';
       });
       return settlement.value;

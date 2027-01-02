@@ -120,7 +120,7 @@ test('normal save proves completion; display skips all source data and calculati
   }
 }, 15000);
 
-test('typed deletion and purges, rolled-back deletion, hidden and refreshed lease still govern display', async () => {
+test('typed deletion and purges, rolled-back deletion, final deletion still govern display', async () => {
   const f = await setup();
   try {
     await f.save('blocked', {
@@ -147,22 +147,18 @@ test('typed deletion and purges, rolled-back deletion, hidden and refreshed leas
     await f.db.execute('INSERT INTO source_deletion_tombstones VALUES (?)', [
       f.inside.id,
     ]);
-    // A typed deletion keeps committed answers as saved and withdraws only
-    // the evidence that cited the record (#3158).
+    // A deletion keeps committed answers and original links as saved,
+    // but withdraws the count for the record that they cited.
     const withdrawn = await f.display(['blocked', 'edge']);
     expect(withdrawn.map(row => row?.id)).toEqual(['blocked', 'edge']);
     for (const row of withdrawn) {
       expect(row).toMatchObject({ savedCitationSourceCount: 0 });
-      expect(row).not.toHaveProperty('savedCitations');
+      expect(row).toMatchObject({
+        savedCitations: [{ kind: 'personal_record', ordinal: 0 }],
+      });
     }
-    const hiddenVersion = (await f.storage.hideSession('selected', 0))!;
+    await f.storage.removeOwnedSession('selected', 0);
     await expect(f.display(['plain'])).rejects.toThrow('unavailable');
-    const nextVersion = await f.storage.undoHiddenSession(
-      'selected',
-      hiddenVersion,
-    );
-    await expect(f.display(['plain'])).rejects.toThrow('unavailable');
-    expect((await f.display(['plain'], nextVersion))[0]?.id).toBe('plain');
   } finally {
     f.close();
   }

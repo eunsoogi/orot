@@ -1,4 +1,5 @@
 export const dietPhotoKo = {
+  'diet.import.cancel': '사진 추가 취소',
   'diet.import.progress':
     '선택한 사진을 준비하고 있어요. ({total}장 중 {done}장)',
   'diet.review.failedPositions':

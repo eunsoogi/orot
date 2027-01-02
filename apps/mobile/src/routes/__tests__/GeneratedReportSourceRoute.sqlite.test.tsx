@@ -148,12 +148,11 @@ test('tap reads the one approved original and shared Back returns to the verifie
   }
 });
 
-test('an original whose session was hidden and restored under a new version cannot reopen from its old pill', async () => {
+test('a deleted original cannot reopen from its old pill', async () => {
   const { f, nav, pill, readRecord, selected } = await fixture();
   try {
     await act(async () => {
-      const hidden = await f.storage.hideSession('selected', 0);
-      expect(await f.storage.undoHiddenSession('selected', hidden!)).toBe(2);
+      await f.storage.removeOwnedSession('selected', 0);
     });
     await fireEvent.press(pill);
     expect(nav.getSnapshot().currentRoute.name).toBe('generated-report-detail');

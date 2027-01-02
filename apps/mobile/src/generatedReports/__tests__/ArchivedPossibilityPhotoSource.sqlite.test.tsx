@@ -8,7 +8,7 @@ import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedD
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
-import { notifyConversationVisibilityChanged } from '../../storage/conversationVisibilityEvents';
+import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import {
   openPossibilityPhotoReport,
@@ -96,11 +96,11 @@ test.each(['records', 'overview'] as const)(
         expect(read).toHaveBeenCalledTimes(1);
         unlocked = true;
         await act(async () => {
-          await database.execute(
-            'UPDATE conversation_artifact_sessions SET hidden=1 WHERE id=?',
-            ['selected'],
-          );
-          notifyConversationVisibilityChanged('selected', 'hidden');
+          const storage = createConversationArtifactStorage(database, current);
+          const version = await storage.activeSessionVersion('selected');
+          if (version === null)
+            throw new Error('Missing synthetic source owner');
+          await storage.removeOwnedSession('selected', version);
         });
         expect(screen.queryByTestId(image)).toBeNull();
         expect((await display.open(0, signal.signal)).status).toBe('missing');

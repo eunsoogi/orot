@@ -17,6 +17,7 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
             restoreAppearance(appearance, app: app)
             app.terminate()
         }
+        try RoutesAppearanceUITestConditions.prepare(app)
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self, captureOriginal: { appearance = $0 })
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try RecordingCaptureUITestConditions.open(fromRecords: app)

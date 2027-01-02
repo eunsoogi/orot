@@ -6,6 +6,7 @@ import {
 } from '../../storage/inferenceConsentStorage';
 import {
   expectReopenedMealPhotoChoice,
+  expectPhotoModelPostCommitFeedback,
   installMealPhotoReceiptProofFixture,
 } from '../testSupport/mealPhotoReceiptProofFixture';
 import { apiKeyCredentialStore } from '../../providers/apiKey/apiKeyCredentialStore';
@@ -35,7 +36,6 @@ beforeEach(async () => {
   await unifiedConsentChoicesStore.choose({ overseasTransfer: false });
 });
 afterAll(() => f.end());
-
 const partial =
   'AI 선택은 저장했지만 식단 사진 전송 동의를 저장하지 못했어요. 다시 시도해 주세요.';
 const receipts = async () =>
@@ -111,6 +111,7 @@ test.each([
   'choice',
   'before-callback',
   'post-commit',
+  'post-commit-unconfirmed',
   'unconfirmed',
   'unreadable',
   'present',
@@ -169,8 +170,10 @@ test.each([
         ).removeKey();
       else await saveModelsAs(previous, store);
     });
+  const postCommit =
+    mode === 'post-commit' || mode === 'post-commit-unconfirmed';
   if (
-    mode === 'post-commit' ||
+    postCommit ||
     mode === 'unconfirmed' ||
     mode === 'unreadable' ||
     mode === 'present'
@@ -182,7 +185,8 @@ test.each([
       expect(screen.queryByRole('alert')).toBeNull();
     } else {
       await f.allow();
-      expect(await screen.findByRole('alert')).toHaveTextContent(generic);
+      if (postCommit) await expectPhotoModelPostCommitFeedback(mode, generic);
+      else expect(await screen.findByRole('alert')).toHaveTextContent(generic);
     }
     expect(await store.loadStrict()).toEqual(
       pairOf(
@@ -192,9 +196,7 @@ test.each([
       ),
     );
     expect(await receipts()).toHaveLength(
-      mode === 'post-commit' || mode === 'present' || mode === 'other-part'
-        ? 1
-        : 0,
+      postCommit || mode === 'present' || mode === 'other-part' ? 1 : 0,
     );
     expect(f.requests).toEqual([]);
   } finally {
@@ -204,7 +206,6 @@ test.each([
     await view.unmount();
   }
 });
-
 test.each([true, false])(
   'a separate photo receipt stays valid or succeeds after the own failure: previously saved=%s',
   async priorStored => {

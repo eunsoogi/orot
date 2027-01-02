@@ -10,8 +10,6 @@ import { SettingsMemoryRoute } from '../SettingsMemoryRoute';
 import { SettingsNotificationsRoute } from '../SettingsNotificationsRoute';
 import { SettingsRoute } from '../SettingsRoute';
 
-jest.mock('@react-native-community/datetimepicker', () => () => null);
-
 const originalDimensions = {
   window: Dimensions.get('window'),
   screen: Dimensions.get('screen'),

@@ -21,8 +21,9 @@ struct ConversationStoredPhotoFiles {
     }
 
     static func local() throws -> Self {
-        let parent = try MedicalDocumentFileStore().originalDirectoryLocation().deletingLastPathComponent()
-        return Self(root: parent.appendingPathComponent("ConversationSentPhotos", isDirectory: true))
+        guard let root = LocalDataFolders.Folder.conversationSentPhotos.location()
+        else { throw MedicalDocumentFileStoreFailure.directoryUnavailable }
+        return Self(root: root)
     }
 
     private static func identifier(_ reply: String) throws -> String {

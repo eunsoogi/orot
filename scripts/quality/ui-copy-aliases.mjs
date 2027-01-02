@@ -1,34 +1,16 @@
-import ts from 'typescript';
+import * as ts from '@typescript/native/ast';
 
 /** Resolve same-file scalar const aliases with lexical binding, never imports or mutable data.
  * The in-memory, no-lib program cannot read dependencies, user records or external files. */
-export function displayCopyAliases(parsed) {
-  let checker;
+export function displayCopyAliases(checker) {
   const visited = new Set();
   return (node) => {
     if (!ts.isIdentifier(node)) return undefined;
-    if (!checker) {
-      const host = {
-        getSourceFile: (name) => (name === parsed.fileName ? parsed : undefined),
-        getDefaultLibFileName: () => '',
-        writeFile: () => {},
-        getCurrentDirectory: () => '',
-        getDirectories: () => [],
-        fileExists: (name) => name === parsed.fileName,
-        readFile: () => undefined,
-        getCanonicalFileName: (name) => name,
-        useCaseSensitiveFileNames: () => true,
-        getNewLine: () => '\n',
-      };
-      checker = ts
-        .createProgram([parsed.fileName], { noLib: true, noResolve: true }, host)
-        .getTypeChecker();
-    }
     // A shorthand field binds both a property and a lexical value; follow the value only.
     const symbol = ts.isShorthandPropertyAssignment(node.parent)
       ? checker.getShorthandAssignmentValueSymbol(node.parent)
       : checker.getSymbolAtLocation(node);
-    const declaration = symbol?.valueDeclaration;
+    const declaration = symbol?.valueDeclaration?.resolve();
     if (
       !declaration ||
       visited.has(declaration) ||

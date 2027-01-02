@@ -57,7 +57,7 @@ export async function appendTreatmentTaskCard(
   );
 }
 
-/** Session leases fence deletion/undo and the card revision fences concurrent updates. */
+/** Session leases fence deletion and the card revision fences concurrent updates. */
 export function createConversationTaskCardStorage(
   database: SqlDatabase,
   ensure: () => Promise<void>,

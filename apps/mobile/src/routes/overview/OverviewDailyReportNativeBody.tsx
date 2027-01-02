@@ -1,165 +1,34 @@
 import { OverviewReportRemoval } from './OverviewReportRemoval';
 import type { AiFeatureFlowScreenProps } from '../../aiFeatures/integration/AiFeatureFlowScreenTypes';
-import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
-import { dailyRegenerationAdmission } from './dailyRegenerationAdmission';
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
-import { useRef, useState } from 'react';
-import { AppState } from 'react-native';
 import {
   DailyReportSourceLinks,
   dailyReportSourceAvailability,
 } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { dailyReportOverviewDisplay } from '../../aiFeatures/integration/dailyReportDisplayCopy';
-import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
-import type { ConversationSessions } from '../../ragConversation/conversationSessions';
-import { overviewChoiceOptions } from '../../ragConversation/selectConversationChoice';
-import { startOwnedConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
-import type { ConfirmDailyReportScene } from './dailyReportSceneAdmission';
 import {
   OverviewDailyReportContent,
   useDailyReportDetailSubtitle,
 } from './OverviewDailyReportDetail';
 import { OverviewReportDetail } from './OverviewReportNavigation';
-import { readCompletedDailyUpdate } from './readCompletedDailyUpdate';
-import { useSavedDailyAnalysisPress } from './useDailyAnalysisPress';
-import { useOverviewDailyDetailActionStamp } from './useOverviewDailyDetailActionStamp';
-import type { OverviewDailyPublication } from './overviewDailyPublication';
+import {
+  useNativeDailyReportRegeneration,
+  type NativeDailyReportProps,
+} from './useNativeDailyReportRegeneration';
 
-export function OverviewDailyReportNativeBody({
-  lease,
-  confirmProtection,
-  sharedPublication,
-  store,
-  sessionId,
-  sessionCurrent,
-  isCurrent,
-  onOpenSource,
-  services,
-}: {
-  readonly lease: NonNullable<AiFeatureFlowScreenProps['dailyDetail']>['lease'];
-  /** Bound to the positive native generation before the root's owned push. */
-  readonly confirmProtection: ConfirmDailyReportScene;
-  readonly store: ConversationSessions;
-  readonly sessionId: number;
-  readonly sessionCurrent: () => boolean;
-  readonly sharedPublication: OverviewDailyPublication;
-  readonly isCurrent: () => boolean;
-  readonly onOpenSource: NonNullable<
-    AiFeatureFlowScreenProps['pushDailySource']
-  >;
-  readonly services: Pick<
-    AiFeatureServices,
-    'dailyReportSources' | 'overviewDailyEligibility' | 'sendRagMessage'
-  >;
-}) {
-  // The shell already admitted this publication. Route and phase changes renew
-  // action tickets, never the displayed body.
-  const pending = useRef<AbortController | undefined>(undefined);
-  const { active, actionStamp } = useOverviewDailyDetailActionStamp(
-    lease,
-    sessionId,
-    sharedPublication,
-    pending,
-  );
-  const [busy, setBusy] = useState(false);
-  const snapshot = useConversationPresentationSnapshot(store, isCurrent);
-  const admission = dailyRegenerationAdmission(
-    store,
-    snapshot.sessions.find(
-      item => item.id === sessionId && item.id === snapshot.activeId,
-    ),
-  );
-  const publication = lease.current();
-  const value = publication?.value;
-  const saved =
-    value?.context.identity.key === todayIdentity()?.key ? value : undefined;
-  const currentAction = lease.captureActions();
-  const canAct = () =>
-    Boolean(saved && actionStamp && active.current === actionStamp) &&
-    AppState.currentState === 'active' &&
-    isCurrent() &&
-    sessionCurrent() &&
-    currentAction() &&
-    store.getSnapshot().activeId === sessionId &&
-    saved?.context.identity.key === todayIdentity()?.key;
-  const canRegenerate = () => canAct() && admission?.() === true;
-  const confirmAction = async () =>
-    !!actionStamp &&
-    canAct() &&
-    (await confirmProtection(actionStamp.signal, canAct).catch(() => false)) &&
-    canAct();
-  const { press, refused } = useSavedDailyAnalysisPress(
-    saved && publication,
-    actionStamp,
-    services.overviewDailyEligibility,
-    () => lease.current()?.value === saved && sessionCurrent(),
-  );
-  const regenerate = async () => {
-    if (
-      !publication ||
-      !canRegenerate() ||
-      pending.current ||
-      !(await confirmAction()) ||
-      pending.current ||
-      !canRegenerate()
-    )
-      return;
-    const update = lease.beginUpdate();
-    if (!update) return;
-    const [epoch, afterRead] = [
-      sharedPublication.epoch(),
-      sharedPublication.readSequence(),
-    ];
-    const operation = startOwnedConversationReportTurn(
-      store,
-      canRegenerate,
-      services.sendRagMessage,
-      undefined,
-      'direct-user-tap',
-      overviewChoiceOptions,
-      update.previous.value,
-    );
-    if (!operation) return update.finish();
-    const attempt = new AbortController();
-    pending.current = attempt;
-    setBusy(true);
-    const finish = () => {
-      if (pending.current !== attempt) return;
-      pending.current = undefined;
-      update.finish();
-      setBusy(false);
-    };
-    const stillCurrent = () =>
-      update.current() &&
-      sharedPublication.epoch() === epoch &&
-      AppState.currentState === 'active' &&
-      isCurrent() &&
-      sessionCurrent();
-    readCompletedDailyUpdate({
-      request: operation,
-      store,
-      sessionId,
-      previous: publication,
-      publication: sharedPublication,
-      afterRead,
-      epoch,
-      signal: attempt.signal,
-      current: stillCurrent,
-      confirmProtection: () =>
-        confirmProtection(attempt.signal, update.current),
-    })
-      .then(next => next && !attempt.signal.aborted && update.adopt(next))
-      .then(finish, finish);
-  };
+export function OverviewDailyReportNativeBody(props: NativeDailyReportProps) {
+  const { lease, onOpenSource, services } = props;
+  const {
+    busy,
+    saved,
+    canAct,
+    confirmAction,
+    currentAction,
+    onRegenerate,
+    refused,
+  } = useNativeDailyReportRegeneration(props);
   const { report } = dailyReportOverviewDisplay(saved ?? undefined);
   const subtitle = useDailyReportDetailSubtitle(saved?.report.generatedAt);
-  const onRegenerate =
-    busy || !saved || !admission
-      ? undefined
-      : () => {
-          if (canRegenerate()) press(canRegenerate, regenerate);
-        };
   const sourceLinks = saved ? (
     <DailyReportSourceLinks
       sourceAvailable={dailyReportSourceAvailability(saved.report)}

@@ -5,7 +5,7 @@ import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFi
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
 import {
-  hideThenUndo,
+  removeSavedConversation,
   selectModel,
   spyValidation,
   withScene,
@@ -67,23 +67,9 @@ test('saved Possibility shows across model changes, newest save wins', () =>
       });
       expect(earlierPossibility).not.toHaveProperty('conversationSources');
       validation.reset();
-      // The only saved report: hiding its conversation empties the widget,
-      // an undo shows it again, in the open preview and the live widget.
-      const cycle = () =>
-        hideThenUndo(
-          seeded.database,
-          seeded.storage,
-          'selected',
-          () =>
-            waitFor(() =>
-              expect(screen.queryByText(answer.observations)).toBeNull(),
-            ),
-          () => screen.findByText(answer.observations),
-        );
       const preview = await mountStartupPreview(seeded.database);
       try {
         expect(screen.getByText(answer.observations)).toBeVisible();
-        await cycle();
       } finally {
         await preview.unmount();
       }
@@ -91,7 +77,6 @@ test('saved Possibility shows across model changes, newest save wins', () =>
       const { send } = stockSender(seeded.fixture);
       ({ unmount } = await render(<seeded.Screen store={store} send={send} />));
       expect(await screen.findByText(answer.observations)).toBeVisible();
-      await cycle();
       expect(validation.calls()).toEqual([0, 0, 0]);
 
       // Model C saves a new report: it is now the latest.
@@ -118,10 +103,40 @@ test('saved Possibility shows across model changes, newest save wins', () =>
       expect(await screen.findByText(answer.observations)).toBeVisible();
       await unmount();
       unmount = undefined;
+      // Return to the previously selected model. Its real, fresh lease stays
+      // active while the two independently saved conversations are deleted.
+      const returned = await seeded.storage.continuousSession(
+        seeded.model,
+        'synthetic-return-to-second',
+        '2026-10-08T00:00:00.000Z',
+        controller.signal,
+      );
+      expect(returned.id).not.toBe(owner.id);
+      expect(returned.id).not.toBe('selected');
+      selectModel(seeded.model);
       validation.reset();
       const reopened = await mountStartupPreview(seeded.database);
       try {
         expect(screen.getByText(answer.observations)).toBeVisible();
+        await removeSavedConversation(
+          seeded.database,
+          seeded.storage,
+          owner.id,
+        );
+        await waitFor(async () =>
+          expect(
+            await locateLatestOverviewPossibilitySession(seeded.database),
+          ).toEqual({ id: 'selected', version: 0 }),
+        );
+        expect(await screen.findByText(answer.observations)).toBeVisible();
+        await removeSavedConversation(
+          seeded.database,
+          seeded.storage,
+          'selected',
+        );
+        await waitFor(() =>
+          expect(screen.queryByText(answer.observations)).toBeNull(),
+        );
       } finally {
         await reopened.unmount();
       }

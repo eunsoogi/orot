@@ -97,7 +97,7 @@ final class MealPhotoLockWaitTests: XCTestCase {
         XCTAssertEqual(album.reads, Array(0 ... 10) + Array(10 ..< 30))
         XCTAssertEqual(album.progress, Array(0 ... 30))
         XCTAssertEqual(album.results.count, 30)
-        XCTAssertFalse(album.results.contains { $0["reason"] as? String == "unsupported" })
+        XCTAssertFalse(album.results.contains { ["unsupported", "read_failed"].contains($0["reason"] as? String ?? "") })
         guard LockableFiles.canStore else { return }
         XCTAssertEqual(album.results.map { $0["contentHash"] as? String }, album.photos.map(MealPhotoProcessor.contentHash))
         XCTAssertEqual(album.files.count, 60)
@@ -118,7 +118,7 @@ final class MealPhotoLockWaitTests: XCTestCase {
             let album = try importAlbum(3, locks: locks, unreadable: 1)
             XCTAssertEqual(album.reads, reads)
             XCTAssertEqual(album.progress, [0, 1, 2, 3])
-            XCTAssertEqual(album.results.map { $0["reason"] as? String == "unsupported" }, [false, true, false])
+            XCTAssertEqual(album.results.map { $0["reason"] as? String == "read_failed" }, [false, true, false])
         }
     }
 
@@ -201,6 +201,7 @@ final class MealPhotoLockWaitTests: XCTestCase {
                 } else {
                     loaded(index == unreadable ? nil : photos[index])
                 }
+                return nil
             }
         }
         let done = expectation(description: "import")

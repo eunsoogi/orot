@@ -60,7 +60,7 @@ function Transcript({
   );
 }
 
-test('reload displays original answers, withdraws a source made from a corrected sentence and keeps the control of an absent one', async () => {
+test('reload keeps both original source controls and distinguishes a proven correction from an unresolved legacy source', async () => {
   const f = await setup();
   const strict = jest.fn(async () => {
     throw new Error('Previous answer initiated evidence verification.');
@@ -149,6 +149,8 @@ test('reload displays original answers, withdraws a source made from a corrected
     await expect(f.storage.read(stale.id)).resolves.toBeNull();
     await expect(f.storage.read('missing-evidence')).resolves.toBeNull();
     for (let reload = 0; reload < 2; reload++) {
+      const loadCount = load.mock.calls.length;
+      const readCount = typedRead.mock.calls.length;
       const store = open();
       stores.push(store);
       const ui = await render(
@@ -164,18 +166,24 @@ test('reload displays original answers, withdraws a source made from a corrected
         });
         expect(ui.getByText('Saved answer with stale evidence')).toBeTruthy();
         expect(ui.getByText('Saved answer with missing evidence')).toBeTruthy();
-        expect(load).toHaveBeenCalledTimes(reload * 2);
-        expect(typedRead).toHaveBeenCalledTimes(reload);
-        // As after an edit of the record itself, only the answer that cited it
-        // loses the control. The second answer keeps its own.
+        expect(load).toHaveBeenCalledTimes(loadCount);
+        expect(typedRead).toHaveBeenCalledTimes(readCount);
+        // Preserve both original controls. Only the exact current press
+        // determines whether the saved source changed or is unavailable.
         const chips = ui.queryAllByTestId(/-citation-0$/);
         expect(chips.map(chip => chip.props.testID)).toEqual([
           'rag-conversation-message--2-citation-0',
+          'rag-conversation-message--4-citation-0',
         ]);
         await fireEvent.press(chips[0]!);
         expect(
           await ui.findByTestId('ai-feature-source-unavailable'),
         ).toBeTruthy();
+        await fireEvent.press(ui.getByTestId('ai-feature-source-back'));
+        await fireEvent.press(
+          ui.getByTestId('rag-conversation-message--4-citation-0'),
+        );
+        expect(await ui.findByTestId('ai-feature-source-changed')).toBeTruthy();
         expect(ui.getByText('Saved answer with stale evidence')).toBeTruthy();
         expect(ui.getByText('Saved answer with missing evidence')).toBeTruthy();
         expect(registryFallback).not.toHaveBeenCalled();
@@ -189,7 +197,7 @@ test('reload displays original answers, withdraws a source made from a corrected
       "DELETE FROM conversation_artifacts WHERE id='missing-evidence'",
     );
     expect((await f.display(['missing-evidence']))[0]).toBeNull();
-    await f.storage.hideSession('selected', 0);
+    await f.storage.removeOwnedSession('selected', 0);
     await expect(f.display([stale.id])).rejects.toThrow('unavailable');
   } finally {
     stores.forEach(store => store.dispose());

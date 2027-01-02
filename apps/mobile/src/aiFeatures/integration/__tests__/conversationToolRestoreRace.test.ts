@@ -7,7 +7,7 @@ import { localData } from '../testSupport/featureServiceFixtures';
 
 test.each([1, 2, 3, 'abort-final'])(
   'tool read boundary %s fences session removal or cancellation',
-  async hideAt => {
+  async removeAt => {
     await withMigratedDatabase(async connection => {
       const storage = createConversationArtifactStorage(connection.database);
       await storage.createSession('session', await storage.currentGeneration());
@@ -41,9 +41,9 @@ test.each([1, 2, 3, 'abort-final'])(
           openConversationArtifactStorage: async () => ({
             ...storage,
             async readToolTurnsSnapshot(id, version) {
-              if (++reads === hideAt) await storage.hideSession(id, 0);
+              if (++reads === removeAt) await storage.removeOwnedSession(id, 0);
               const snapshot = await storage.readToolTurnsSnapshot(id, version);
-              if (hideAt === 'abort-final' && reads === 3) controller.abort();
+              if (removeAt === 'abort-final' && reads === 3) controller.abort();
               return snapshot;
             },
           }),

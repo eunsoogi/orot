@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with: { node-version-file: .nvmrc }
       - name: Require selection, selected producers and executors to succeed
         # Unselected configurations must be explicitly skipped; selection and selected work must succeed.
@@ -30,7 +30,7 @@ jobs:
           OROT_IOS_OAUTH_TESTS: ${{ inputs.oauth_required }}
           OROT_IOS_VALIDATION_TIER: ${{ inputs.validation_tier }}
         run: node scripts/ci/ios-test-execution-completeness.mjs
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: always()
         continue-on-error: true
         with:
@@ -58,7 +58,7 @@ jobs:
       - name: Preserve the diagnostic summary separately from strict completeness
         if: ${{ always() && inputs.validation_tier != 'integration' }}
         continue-on-error: true
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-test-run-summary-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-test-run-summary.json
@@ -80,7 +80,7 @@ jobs:
           OROT_IOS_AUTHENTICATION_EVIDENCE: ${{ contains(fromJSON('["full","candidate","integration"]'), inputs.validation_tier) && 'artifacts/ios-authentication' || '' }}
         run: node scripts/ci/ios-test-plan-results.mjs artifacts/ios-reports
       - name: Preserve verified selected results and explicit exclusions
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-e2e-results-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-reports/complete.json
@@ -95,10 +95,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with: { node-version-file: .nvmrc }
       - name: Download the exact source selection manifest
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: ios-e2e-selection-${{ inputs.source_run_id }}-${{ inputs.source_attempt }}
           path: artifacts/ios-source-selection
@@ -116,7 +116,7 @@ jobs:
           persist-credentials: false
       - name: Download exact-attempt cohort receipts when available
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: ios-cohort-report-*-${{ inputs.source_run_id }}-${{ inputs.source_attempt }}
           path: artifacts/ios-reports
@@ -124,7 +124,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Download exact-attempt Keychain evidence when available
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: ios-focused-execution-${{ inputs.source_run_id }}-${{ inputs.source_attempt }}
           path: artifacts/ios-authentication
@@ -137,7 +137,7 @@ jobs:
           OROT_IOS_SOURCE_ATTEMPT: ${{ inputs.source_attempt }}
         run: node scripts/ci/ios-test-run-summary-cli.mjs artifacts/ios-reports artifacts/ios-authentication artifacts/ios-test-run-summary.json artifacts/ios-source-selection/ios-e2e-selection.json artifacts/ios-source
       - name: Preserve the source report and its separate publisher identity
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-test-run-summary-source-${{ inputs.source_run_id }}-${{ inputs.source_attempt }}-publisher-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-test-run-summary.json

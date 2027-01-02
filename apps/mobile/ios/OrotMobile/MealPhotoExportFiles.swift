@@ -18,7 +18,7 @@ enum MealPhotoExportFailure: Error, Equatable {
 /// `orot-meal-YYYYMMDD-HHMM-N.jpg`, which also keeps them inside the export directory.
 enum MealPhotoExportFiles {
     static let folder = ProtectedExportFolder(
-        name: "OrotMealPhotoExports",
+        folder: .mealPhotoExports,
         failures: ProtectedExportFolderFailures(
             busy: MealPhotoExportFailure.busy,
             backupExclusionNotApplied: MealPhotoExportFailure.backupExclusionNotApplied,

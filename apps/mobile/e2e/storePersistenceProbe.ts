@@ -53,7 +53,7 @@ export async function runStorePersistenceProbe(
 ): Promise<Record<string, unknown> & { graphSearches: number }> {
   const fixture = createAgentMemoryProbeFixture(identifier);
   const namespace = ['native-store-persistence', identifier];
-  const foreign = ['native-store-persistence', identifier + ':other'];
+  const foreign = ['native-store-persistence', identifier + '-other'];
   const networkFetch = globalThis.fetch;
   const networkXhr = globalThis.XMLHttpRequest;
   let networkAttempts = 0;

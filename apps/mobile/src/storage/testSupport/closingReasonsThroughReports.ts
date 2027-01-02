@@ -80,7 +80,8 @@ const moveRecord = (f: Fixture) =>
     ...f.inside,
     effectiveAt: '2026-10-02T01:00:00Z',
   });
-const hide = (f: Fixture) => f.storage.hideSession('foreign', 0);
+const removeConversation = (f: Fixture) =>
+  f.storage.removeOwnedSession('foreign', 0);
 /** The row is gone and nothing says why, as after an unknown earlier build. */
 const lose = (row: string) => async (f: Fixture) => {
   await run(row)(f);
@@ -132,18 +133,16 @@ export const reasonsThroughReports = {
     researchOver(record),
     editRecord,
   ),
-  'cited summary built on an answer of a hidden conversation': over(
+  'cited summary built on an answer of a deleted conversation': over(
     summaryOver(answer),
-    hide,
+    removeConversation,
   ),
-  'cited research built on an answer of a hidden conversation': over(
+  'cited research built on an answer of a deleted conversation': over(
     researchOver(answer),
-    hide,
+    removeConversation,
   ),
-  'cited summary built on research on an answer of a hidden conversation': over(
-    summaryOver(researchOver(answer)),
-    hide,
-  ),
+  'cited summary built on research on an answer of a deleted conversation':
+    over(summaryOver(researchOver(answer)), removeConversation),
   'cited summary missing, no mark': over(
     summaryOver(record),
     lose("DELETE FROM symptom_summary_runs WHERE id = 'over'"),

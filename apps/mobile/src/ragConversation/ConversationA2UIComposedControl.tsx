@@ -5,7 +5,7 @@ import {
   isConversationA2UITabSliderValue,
   type ConversationA2UITabSelections,
 } from './conversationA2UITabSelectionLifetime';
-import Slider from '@react-native-community/slider';
+import { AppContinuousSlider } from '../layout/AppContinuousSlider';
 import {
   createContext,
   useCallback,
@@ -126,6 +126,16 @@ function MountedControl({
       ? retained
       : control.min;
   });
+  const selectRange = (next: number) => {
+    if (
+      !owns() ||
+      tabSelections?.isRetired() ||
+      !isConversationA2UITabSliderValue(control, next)
+    )
+      return;
+    tabSelections?.write(control, next);
+    setRange(next);
+  };
   return (
     <View style={styles.control}>
       <AppText allowFontScaling>{control.label}</AppText>
@@ -179,30 +189,14 @@ function MountedControl({
           current={current}
         />
       ) : control.kind === 'slider' ? (
-        <Slider
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel={control.label}
-          accessibilityValue={{
-            min: control.min,
-            max: control.max,
-            now: range,
-          }}
-          minimumValue={control.min}
-          maximumValue={control.max}
-          step={(control.max - control.min) / control.steps}
+        <AppContinuousSlider
+          label={control.label}
+          minimum={control.min}
+          maximum={control.max}
+          steps={control.steps}
           value={range}
           style={styles.slider}
-          onValueChange={next => {
-            if (
-              !owns() ||
-              tabSelections?.isRetired() ||
-              !isConversationA2UITabSliderValue(control, next)
-            )
-              return;
-            tabSelections?.write(control, next);
-            setRange(next);
-          }}
+          onChange={selectRange}
         />
       ) : (
         <ConversationA2UIComposedChoice

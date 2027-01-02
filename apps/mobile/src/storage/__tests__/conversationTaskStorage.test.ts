@@ -63,7 +63,7 @@ test('task cards survive SQLite reopening, use revision checks, and follow sessi
       revision: 2,
       task: saved,
     });
-    const hidden = await storage.hideSession('session', 0);
+    await storage.removeOwnedSession('session', 0);
     await expect(
       storage.writeTaskCard({
         sessionId: 'session',
@@ -75,9 +75,6 @@ test('task cards survive SQLite reopening, use revision checks, and follow sessi
       }),
     ).rejects.toThrow();
     await expect(storage.readTaskCards('session', 0)).rejects.toThrow();
-    const version = await storage.undoHiddenSession('session', hidden!);
-    expect(await storage.readTaskCards('session', version)).toHaveLength(1);
-    await storage.deleteSession('session');
     expect(
       (
         await connection.database.execute(

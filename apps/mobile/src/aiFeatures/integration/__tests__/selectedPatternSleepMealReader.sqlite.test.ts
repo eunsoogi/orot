@@ -1,4 +1,4 @@
-import { commitMealDeletion, markMealDeleted } from '@orot/storage';
+import { deleteMealRows } from '@orot/storage';
 import { compareHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
 import { confirmHealthPatternRecommendationGeneration } from '../../../healthEvidence/healthContext/healthPatternSummary';
@@ -8,7 +8,6 @@ import {
   mealPlans,
   openMealNights,
   planFor,
-  seoul,
 } from '../testSupport/selectedPatternMealNights';
 
 test('meal and sleep records offer every meal question, and opening reads no meal, menu or photo detail', async () => {
@@ -92,7 +91,9 @@ test('days without a meal record are left out, and an early meal with no known n
     await f.night(10, '22:00', '06:00');
     await f.night(11, '22:00', '06:00');
     await f.meal('deleted-11', 11, '12:00');
-    await markMealDeleted(f.database, 'deleted-11', seoul(11, '13:00'));
+    await f.database.transaction(async transaction => {
+      await deleteMealRows(transaction, ['deleted-11']);
+    });
     // No sleep was recorded for the night of the 12th.
     await f.meal('unplaced-13', 13, '00:20');
     await f.meal('dinner-13', 13, '19:00');
@@ -130,8 +131,9 @@ test('nothing is offered without enough meal days, and other comparisons still s
       `first-${d}`,
       `last-${d}`,
     ])) {
-      await markMealDeleted(f.database, id, seoul(12, '00:00'));
-      await commitMealDeletion(f.database, id);
+      await f.database.transaction(async transaction => {
+        await deleteMealRows(transaction, [id]);
+      });
     }
     expect(await confirmHealthPatternRecommendationGeneration(before)).toBe(
       false,

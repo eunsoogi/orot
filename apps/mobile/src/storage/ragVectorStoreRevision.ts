@@ -1,6 +1,12 @@
 import { optionalConsentFingerprintModule } from '../agent/execution/consentFingerprint';
-import type { EvidenceChunk, LocalEmbeddingModelIdentity } from '@orot/rag';
+import {
+  LOCAL_EMBEDDING_IDENTITY,
+  type EvidenceChunk,
+  type LocalEmbeddingModelIdentity,
+} from '@orot/rag';
 import type { SqlExecutor } from '@orot/storage';
+import { EMBEDDING_MODELS_TABLE } from './ragEmbeddingModel';
+import { EMBEDDINGS_TABLE } from './ragEmbeddingSchemaShape';
 
 export const VECTOR_REVISIONS_TABLE = 'rag_vector_document_revisions';
 
@@ -90,4 +96,29 @@ export async function readVectorRevisions(
     }
   }
   return fingerprints;
+}
+
+// The first successfully committed replacement vector retires the incompatible
+// E5 index. Source maps, records and deletion fences are not part of that cache.
+export async function retireLegacyE5Vectors(
+  executor: SqlExecutor,
+  model: LocalEmbeddingModelIdentity,
+): Promise<void> {
+  if (
+    model.id !== LOCAL_EMBEDDING_IDENTITY.id ||
+    model.revision !== LOCAL_EMBEDDING_IDENTITY.revision
+  )
+    return;
+  const retired = 'intfloat/multilingual-e5-small';
+  await executor.execute(
+    `DELETE FROM ${VECTOR_REVISIONS_TABLE} WHERE model_id = ?`,
+    [retired],
+  );
+  await executor.execute(`DELETE FROM ${EMBEDDINGS_TABLE} WHERE model_id = ?`, [
+    retired,
+  ]);
+  await executor.execute(
+    `DELETE FROM ${EMBEDDING_MODELS_TABLE} WHERE model_id = ?`,
+    [retired],
+  );
 }

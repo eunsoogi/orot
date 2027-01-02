@@ -8,15 +8,6 @@ import type {
   RecordingPlaybackState,
 } from '../recordingTypes';
 
-jest.mock('@react-native-community/slider', () => {
-  const React = require('react');
-  return {
-    __esModule: true,
-    default: (props: object) =>
-      React.createElement(require('react-native').View, props),
-  };
-});
-
 test('one playback control and owned whole-source seek survive native clock updates without restarting', async () => {
   let publish: ((state: RecordingPlaybackState) => void) | undefined;
   let finish: ((range: RecordingPlaybackRange) => void) | undefined;
@@ -68,9 +59,9 @@ test('one playback control and owned whole-source seek survive native clock upda
   const indicator = () => screen.getByTestId('recording-playback-progress');
   const slider = () => screen.getByTestId('recording-playback-seek');
   const thumb = () =>
-    screen.queryByTestId('recording-playback-thumb', {
+    screen.getByTestId('recording-playback-thumb', {
       includeHiddenElements: true,
-    }) ?? slider();
+    });
   const reading = (positionMs: number, seekID?: string) => ({
     status: 'playing' as const,
     recordingId: 'synthetic-record',
@@ -96,6 +87,10 @@ test('one playback control and owned whole-source seek survive native clock upda
     await act(async () => publish?.(reading(5_000, 'exact-player')));
     expect(screen.queryByTestId('recording-playback-progress')).toBeNull();
     expect(slider().props.accessibilityRole).toBe('adjustable');
+    expect(screen.getAllByRole('adjustable')).toHaveLength(1);
+    expect(thumb()).toHaveProp('accessible', false);
+    expect(thumb()).toHaveProp('accessibilityElementsHidden', true);
+    expect(thumb().props.onAccessibilityAction).toBeUndefined();
     // v5.2.2 on iOS produces its first ValueChange before SlidingStart.
     // Keep that order so the old app's early native seek is a real failure.
     await fireEvent(thumb(), 'valueChange', 6_000);
@@ -106,13 +101,17 @@ test('one playback control and owned whole-source seek survive native clock upda
       expect(thumb().props.value).toBe(5_000);
     }
     expect(native.seekPlayback).not.toHaveBeenCalled();
-    expect(thumb().props.commitOnRelease).toBe(true);
+    expect(thumb().props.commitOnRelease).toBeUndefined();
+    expect(thumb().props.releaseOnly).toBe(true);
+    expect(thumb().props.onSeekComplete).toEqual(expect.any(Function));
     expect(thumb().props.onSlidingStart).toBeUndefined();
     expect(thumb().props.onValueChange).toBeUndefined();
     expect(screen.getByTestId('recording-playback-position')).toHaveTextContent(
       '00:05',
     );
-    await fireEvent(thumb(), 'slidingComplete', 13_000);
+    await fireEvent(thumb(), 'seekComplete', {
+      nativeEvent: { position: 13_000 },
+    });
     expect(native.seekPlayback).toHaveBeenCalledWith(
       'synthetic-record',
       'exact-player',
@@ -137,14 +136,18 @@ test('one playback control and owned whole-source seek survive native clock upda
       ['synthetic-record', 'exact-player', 8_000],
     ]);
     // The native tap emits the same positive completion without a start event.
-    await fireEvent(thumb(), 'slidingComplete', 11_000);
+    await fireEvent(thumb(), 'seekComplete', {
+      nativeEvent: { position: 11_000 },
+    });
     expect(native.seekPlayback).toHaveBeenNthCalledWith(
       4,
       'synthetic-record',
       'exact-player',
       11_000,
     );
-    const staleComplete = thumb().props.onSlidingComplete;
+    const oldComplete = thumb().props.onSeekComplete;
+    const staleComplete = (position: number) =>
+      oldComplete({ nativeEvent: { position } });
     await fireEvent.press(screen.getByTestId('recording-playback-stop'));
     expect(native.stopPlayback).toHaveBeenCalledTimes(1);
     staleComplete(29_000);

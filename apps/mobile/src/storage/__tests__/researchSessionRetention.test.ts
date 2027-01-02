@@ -77,7 +77,7 @@ test.each(['source_deletion_tombstones', 'agent_memory_removed_sources'])(
   },
 );
 
-test('session removal hides research immediately, fences late writes and permanently removes it on finalize', async () => {
+test('session removal permanently deletes research and fences late writes', async () => {
   await withMigratedDatabase(async db => {
     const conversations = createConversationArtifactStorage(db.database);
     await conversations.createSession(
@@ -134,7 +134,7 @@ test('session removal hides research immediately, fences late writes and permane
       ],
       citations: [reference],
     });
-    const version = await conversations.hideSession('session', 0);
+    await conversations.removeOwnedSession('session', 0);
     expect(await research.read(1)).toBeNull();
     expect(await conversations.read('dependent')).toBeNull();
     await expect(
@@ -143,11 +143,6 @@ test('session removal hides research immediately, fences late writes and permane
         version: 0,
       }),
     ).rejects.toThrow();
-    const restored = await conversations.undoHiddenSession('session', version!);
-    expect(await research.read(1)).not.toBeNull();
-    expect(await conversations.read('dependent')).not.toBeNull();
-    const finalVersion = await conversations.hideSession('session', restored);
-    await conversations.finalizeHiddenSession('session', finalVersion!);
     expect(
       (await db.database.execute('SELECT id FROM research_artifacts')).rows,
     ).toHaveLength(0);

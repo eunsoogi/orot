@@ -192,7 +192,8 @@ test.each([
           operationRunId: 'run',
           callId: 'call',
         });
-      else if (action === 'session') await storage.hideSession('session', 0);
+      else if (action === 'session')
+        await storage.removeOwnedSession('session', 0);
       else
         await connection.database.execute(
           "UPDATE research_artifacts SET snapshot_json = json_set(snapshot_json, ?, 'Changed') WHERE id = ?",

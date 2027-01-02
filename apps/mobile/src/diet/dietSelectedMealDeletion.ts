@@ -1,6 +1,6 @@
 import { recordDietDayOwner } from './dietDayHandoff';
 import {
-  markMealDeleted,
+  deleteMealRows,
   readMeal,
   readMealDay,
   type SqlDatabase,
@@ -28,9 +28,73 @@ interface DeletionAuthority {
 export function createSelectedMealDeletion(
   native: MealPhotoNative,
   authority?: DeletionAuthority,
-  recordUndo?: (mealId: string, database: SqlDatabase) => void,
 ) {
   const owners = new WeakMap<StoredMeal, SqlDatabase>();
+  async function remove(
+    database: SqlDatabase,
+    meals: readonly StoredMeal[],
+    selectionCurrent: () => boolean,
+  ) {
+    const protection = authority?.protection();
+    if (authority && !protection) return false;
+    let lost = false;
+    const stop = protection?.subscribeToLoss(() => {
+      lost = true;
+    });
+    const protectionCurrent = () =>
+      !lost &&
+      protection?.isForeground() !== false &&
+      authority?.current(database) !== false;
+    const current = () => protectionCurrent() && selectionCurrent();
+    const requireCurrent = () => {
+      if (!current()) throw retired;
+    };
+    let photos: string[] = [];
+    try {
+      requireCurrent();
+      if ((await protection?.confirmAvailable()) === false) return false;
+      requireCurrent();
+      // Export files determine what can be chosen, not whether an already
+      // chosen meal still exists. A missing app copy must not block record deletion.
+      let committed = false;
+      await database.transaction(async transaction => {
+        requireCurrent();
+        for (const expected of meals) {
+          const stored = await readMeal(transaction, expected.meal.id);
+          requireCurrent();
+          if (!stored || !sameSelectedMeal(expected, stored)) throw retired;
+        }
+        photos = await deleteMealRows(
+          transaction,
+          meals.map(meal => meal.meal.id),
+        );
+        if ((await protection?.confirmAvailable()) === false) throw retired;
+        requireCurrent();
+        // The same transaction owns validation and deletion. The last owner check
+        // and synchronous native commit have no intervening JS scheduling turn.
+        transaction.commit();
+        committed = true;
+      });
+      if (!committed) return false;
+      if (!protectionCurrent()) return true;
+      // Photos are app-owned copies. Never touch any file without acknowledged
+      // DB settlement; missed cleanup belongs to existing launch reconciliation.
+      const reused = await database
+        .execute(
+          'SELECT id FROM meal_photos WHERE id IN (SELECT value FROM json_each(?)) LIMIT 1',
+          [JSON.stringify(photos)],
+        )
+        .catch(() => null);
+      if (reused && reused.rows.length === 0 && protectionCurrent())
+        await native.discardPhotos(photos).catch(() => undefined);
+      return true;
+    } catch (error) {
+      if (error === retired) return false;
+      throw error;
+    } finally {
+      stop?.();
+    }
+  }
   return {
     async loadDay(
       database: SqlDatabase,
@@ -46,9 +110,14 @@ export function createSelectedMealDeletion(
       for (const meal of day.meals) owners.set(meal, database);
       return day;
     },
+    async deleteMeal(database: SqlDatabase, mealId: string) {
+      const stored = await readMeal(database, mealId);
+      if (!stored || !(await remove(database, [stored], () => true)))
+        throw new Error('Meal deletion was not admitted.');
+    },
     async deleteSelectedMeals(
       choices: readonly MealExportChoice[],
-      now: string,
+      _now: string,
       selectionCurrent: () => boolean,
     ): Promise<boolean> {
       const meals = choices.map(choice => choice.stored);
@@ -68,75 +137,7 @@ export function createSelectedMealDeletion(
         )
       )
         return false;
-      const protection = authority?.protection();
-      if (authority && !protection) return false;
-      let lost = false;
-      const stop = protection?.subscribeToLoss(() => {
-        lost = true;
-      });
-      const protectionCurrent = () =>
-        !lost &&
-        protection?.isForeground() !== false &&
-        authority?.current(database) !== false;
-      const current = () => protectionCurrent() && selectionCurrent();
-      const requireCurrent = () => {
-        if (!current()) throw retired;
-      };
-      const single = ids.length === 1;
-      const photos = meals.flatMap(meal => meal.photos.map(photo => photo.id));
-      try {
-        requireCurrent();
-        if ((await protection?.confirmAvailable()) === false) return false;
-        requireCurrent();
-        // Export files determine what can be chosen, not whether an already
-        // chosen meal still exists. A missing app copy must not block record deletion.
-        let committed = false;
-        await database.transaction(async transaction => {
-          requireCurrent();
-          for (const expected of meals) {
-            const stored = await readMeal(transaction, expected.meal.id);
-            requireCurrent();
-            if (!stored || !sameSelectedMeal(expected, stored)) throw retired;
-          }
-          if (single) await markMealDeleted(transaction, ids[0]!, now);
-          else {
-            const result = await transaction.execute(
-              'DELETE FROM meal_entries WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))',
-              [JSON.stringify(ids)],
-            );
-            if (result.rowsAffected !== ids.length) throw retired;
-          }
-          if ((await protection?.confirmAvailable()) === false) throw retired;
-          requireCurrent();
-          // The same transaction owns validation and deletion. The last owner check
-          // and synchronous native commit have no intervening JS scheduling turn.
-          transaction.commit();
-          committed = true;
-        });
-        if (!committed) return false;
-        if (single) recordUndo?.(ids[0]!, database);
-        if (!protectionCurrent()) return true;
-        // Photos are app-owned copies. Never touch any file without acknowledged
-        // DB settlement; missed cleanup belongs to existing launch reconciliation.
-        if (single)
-          await native.stagePhotoDeletion(photos).catch(() => undefined);
-        else {
-          const reused = await database
-            .execute(
-              'SELECT id FROM meal_photos WHERE id IN (SELECT value FROM json_each(?)) LIMIT 1',
-              [JSON.stringify(photos)],
-            )
-            .catch(() => null);
-          if (reused && reused.rows.length === 0 && protectionCurrent())
-            await native.discardPhotos(photos).catch(() => undefined);
-        }
-        return true;
-      } catch (error) {
-        if (error === retired) return false;
-        throw error;
-      } finally {
-        stop?.();
-      }
+      return remove(database, meals, selectionCurrent);
     },
   };
 }

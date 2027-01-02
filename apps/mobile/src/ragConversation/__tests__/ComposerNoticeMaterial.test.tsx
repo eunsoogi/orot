@@ -8,6 +8,12 @@ import { OverviewComposerOmitsFooter } from '../ConversationOverviewContent';
 import { FloatingComposerSurface } from '../FloatingComposerSurface';
 import { getRagConversationCopy } from '../copy';
 
+// Jest's host-only file access; the app's TS target has no Node types.
+declare const __dirname: string;
+const { readFileSync } = require('node:fs') as {
+  readFileSync(path: string, encoding: 'utf8'): string;
+};
+
 const hidden = { includeHiddenElements: true };
 const notice = () => screen.getByText(getRagConversationCopy().disclaimer);
 const frame = () =>
@@ -141,4 +147,17 @@ test('a resize alone keeps the material', async () => {
   );
   expect(frame()).toBe(before);
   await act(() => Dimensions.set({ window }));
+});
+
+test('the composer material forwards the upward taper to the native view', () => {
+  const source = readFileSync(
+    `${__dirname}/../../../ios/Navigation/NavigationGlassViewManager.m`,
+    'utf8',
+  );
+  const manager = source.match(
+    /@interface\s+RCT_EXTERN_MODULE\s*\(\s*ComposerGlassViewManager\s*,\s*RCTViewManager\s*\)([\s\S]*?)@end/,
+  )?.[1];
+  expect(manager).toMatch(
+    /^\s*RCT_EXPORT_VIEW_PROPERTY\(tapersUpward,\s*BOOL\)\s*$/m,
+  );
 });

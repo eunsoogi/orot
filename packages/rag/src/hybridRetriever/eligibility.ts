@@ -1,4 +1,8 @@
-import type { EvidenceChunk } from '../chunking';
+import {
+  indexedEvidenceReference,
+  indexedEvidenceReferenceKey,
+  type EvidenceChunk,
+} from '../chunking';
 import type { LocalEmbeddingVectorStore } from '../embeddingRetrieval';
 import { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import {
@@ -114,9 +118,7 @@ export async function eligibleHybridChunks(
     [...new Set(localRecords)],
   );
   const typedRemoved =
-    (await reader.findRemovedTypedEvidence?.(
-      chunks.map((chunk) => ({ kind: chunk.metadata.recordType, id: chunk.metadata.evidenceId })),
-    )) ?? [];
+    (await reader.findRemovedTypedEvidence?.(chunks.map(indexedEvidenceReference))) ?? [];
   const typed = new Set(
     typedRemoved.map((reference) => JSON.stringify([reference.kind, reference.id])),
   );
@@ -125,7 +127,7 @@ export async function eligibleHybridChunks(
   return chunks.filter(
     (chunk) =>
       !chunkIds.has(chunk.id) &&
-      !typed.has(JSON.stringify([chunk.metadata.recordType, chunk.metadata.evidenceId])) &&
+      !typed.has(indexedEvidenceReferenceKey(indexedEvidenceReference(chunk))) &&
       !identities.get(chunk.id)!.some((id) => sourceIds.has(id)),
   );
 }

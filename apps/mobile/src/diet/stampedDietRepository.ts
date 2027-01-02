@@ -54,8 +54,7 @@ export const MEAL_STAMP_WAIT_MS = 2500;
  * stamping; only then are the stamped copies drawn, with the stored meal time. Stamping
  * never fails a save, never discards a photo and never holds a save longer than `waitMs`: a
  * missing copy is drawn again when the detail opens or the meal is exported. A full device is reported once through
- * `stampNotices`; failure kinds go only to the opt-in diagnostics, without content. Deleting,
- * undoing and launch cleanup need nothing here: the native store moves or removes each photo's
+ * `stampNotices`; failure kinds go only to the opt-in diagnostics, without content. Deleting and launch cleanup need nothing here: the native store moves or removes each photo's
  * stamped copy together with its display copy and thumbnail.
  */
 export function withMealPhotoStamps(
@@ -118,15 +117,15 @@ export function withMealPhotoStamps(
 
   return {
     ...base,
-    async saveDrafts(drafts, newId, now) {
-      const result = await base.saveDrafts(drafts, newId, now);
+    async saveDrafts(drafts, newId, now, accepted) {
+      const result = await base.saveDrafts(drafts, newId, now, accepted);
       const mealIds =
         result.status === 'saved' ? result.mealIds : result.savedMealIds;
       await afterSave(mealIds, () => stamp(mealIds));
       return result;
     },
-    async addPhotos(mealId, photos) {
-      const added = await base.addPhotos(mealId, photos);
+    async addPhotos(mealId, photos, accepted) {
+      const added = await base.addPhotos(mealId, photos, accepted);
       await afterSave([mealId], () =>
         stamp([mealId], new Set(photos.map(photo => photo.id))),
       );

@@ -75,16 +75,15 @@ test('reading, a new setup and a model change keep every stored conversation as 
   });
 });
 
-test('hiding a conversation takes only its rows, and undo returns them', async () => {
+test('deleting a conversation takes only its rows', async () => {
   await withMigratedDatabase(async ({ database }) => {
     const { storage, generation } = await seedJoinedConversations(database);
     const read = async () =>
       (await joinedPages(storage)).flatMap(page => page.items.map(rowName));
     const all = await read();
-    await storage.hideSession('old-2', 0, generation);
+    await storage.removeOwnedSession('old-2', 0, generation);
     expect(await read()).toEqual(all.filter(row => !row.endsWith('|old-2')));
-    await storage.undoHiddenSession('old-2', 1, generation);
-    expect(await read()).toEqual(all);
+    expect(await storage.activeSessionVersion('old-2')).toBeNull();
   });
 });
 

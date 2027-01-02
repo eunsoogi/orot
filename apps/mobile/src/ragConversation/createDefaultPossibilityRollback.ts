@@ -61,7 +61,7 @@ export function createDefaultPossibilityRollback(
           split = requests.abandon(id, turn);
           return split;
         },
-        hide: () => retention.hide(id, exact),
+        hide: () => retention.remove(id, exact),
         async takeRollback(lifetimeCurrent) {
           await original.settled;
           const ready = await retention.readmitExactPossibilityRollback?.(id, {

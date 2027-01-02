@@ -35,6 +35,7 @@ export function openFinalSaveSqlite(owned: boolean) {
     beforeCommit?: () => void;
     beforeStatement?: (sql: string) => void;
     afterCallback?: () => void;
+    omitCommittedReceipt?: boolean;
     direct?: (sql: string) => void;
   } = {};
   const execute: SqlDatabase['execute'] = async (sql, parameters = []) => {
@@ -53,7 +54,8 @@ export function openFinalSaveSqlite(owned: boolean) {
       if (commit) hooks.beforeCommit?.();
       primary.exec(commit ? 'COMMIT' : 'ROLLBACK');
       settled = true;
-      observe(commit ? 'committed' : 'rolled_back');
+      if (!commit || !hooks.omitCommittedReceipt)
+        observe(commit ? 'committed' : 'rolled_back');
       return { rows: [] };
     };
     const tx: SqlTransaction = {

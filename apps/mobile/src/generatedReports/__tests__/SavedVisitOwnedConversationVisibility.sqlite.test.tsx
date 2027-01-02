@@ -162,15 +162,15 @@ test.each(modes)(
 
       await act(async () => {
         if (mode === 'unknown')
-          notifyConversationVisibilityChanged(undefined, 'hidden', owner);
+          notifyConversationVisibilityChanged(undefined, 'deleted', owner);
         else if (mode === 'malformed')
-          notifyConversationVisibilityChanged('  ', 'hidden', owner);
+          notifyConversationVisibilityChanged('  ', 'deleted', owner);
         else if (mode === 'foreign-owner')
-          notifyConversationVisibilityChanged(session, 'hidden', {});
+          notifyConversationVisibilityChanged(session, 'deleted', {});
         else
-          expect(await conversation.hideSession(session, 0, generation)).toBe(
-            1,
-          );
+          expect(
+            await conversation.removeOwnedSession(session, 0, generation),
+          ).toEqual([]);
       });
       expect(await records.get('visit_question', question.id)).toMatchObject({
         id: question.id,
@@ -180,12 +180,6 @@ test.each(modes)(
         expect(
           screen.queryByTestId('generated-report-source-unavailable'),
         ).toBeNull();
-        expect(screen.getByText(updatedText)).toBeVisible();
-        await act(async () => {
-          expect(
-            await conversation.undoHiddenSession(session, 1, generation),
-          ).toBe(2);
-        });
         expect(screen.getByText(updatedText)).toBeVisible();
       } else {
         expect(

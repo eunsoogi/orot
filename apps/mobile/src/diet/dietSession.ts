@@ -1,6 +1,7 @@
 import { deviceLocalDateKey as localDateKey } from '@orot/domain';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
+import type { AlbumRetrySelection } from './albumRetrySelection';
 import type { MealPhotoImportFailure } from './mealPhotoNative';
 import type { MealDraft } from './mealRegistration';
 import type { DietRepository } from './dietRepository';
@@ -25,6 +26,7 @@ export interface DietReview {
   readonly failedPositions?: readonly number[];
   /** Belongs to the original classification run through review opening/retry. */
   readonly incompleteClassification?: DayReviewIncomplete;
+  readonly albumRetry?: AlbumRetrySelection;
 }
 
 /** What the menu analysis screen works on; the opener stores it before pushing the route. */
@@ -63,10 +65,17 @@ export interface DietSessionState {
     readonly count: number;
   } | null;
   readonly review: DietReview | null;
-  /** A deleted meal whose deletion can still be undone from the home screen. */
-  readonly pendingUndoMealId: string | null;
+  /** A one-time accessibility announcement for an acknowledged deletion. */
+  readonly deletionNotice: {
+    readonly date: string;
+    readonly selectionEnded: boolean;
+  } | null;
   /** A notice for the meal detail that opens next, such as photos left out of the save. */
   readonly mealNotice: string | null;
+  readonly mealAlbumRetry?: {
+    readonly mealId: string;
+    readonly selection: AlbumRetrySelection;
+  } | null;
   /** A one-time notice for the home when it comes back, such as stamping put off. */
   readonly homeNotice: string | null;
   /** The menu analysis the next `diet-menu-analysis` screen runs. */
@@ -104,7 +113,7 @@ export function createDietSession(today: string = localDateKey()): DietSession {
     openMealId: null,
     openMealGrid: null,
     review: null,
-    pendingUndoMealId: null,
+    deletionNotice: null,
     mealNotice: null,
     homeNotice: null,
     analysis: null,
@@ -115,7 +124,7 @@ export function createDietSession(today: string = localDateKey()): DietSession {
   };
   const listeners = new Set<() => void>();
   const emit = (next: DietSessionState) => {
-    state = next;
+    state = next.date === state.date ? next : { ...next, deletionNotice: null };
     for (const listener of listeners) listener();
   };
   return {

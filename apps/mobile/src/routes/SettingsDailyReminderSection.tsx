@@ -80,7 +80,10 @@ export function SettingsDailyReminderSection() {
         </Text>
         <SettingsInformationButton
           title={t('settings.dailyReminder.title')}
-          message={t('settings.dailyReminder.description')}
+          message={[
+            t('settings.dailyReminder.description'),
+            t('settings.dailyReminder.deliveryNote'),
+          ].join('\n\n')}
           testID="settings-daily-reminder-info"
         />
       </View>

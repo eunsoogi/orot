@@ -114,7 +114,7 @@ export const refusals: Record<string, Refusal> = {
   },
   'an AI answer in a deleted conversation': {
     cite: answer,
-    refuse: (_s, f) => f.storage.hideSession('selected', 0),
+    refuse: (_s, f) => f.storage.removeOwnedSession('selected', 0),
   },
   'an AI answer closed by an edit': { cite: answer, refuse: editItsRecord },
   'an AI answer closed by a deleted record': {
@@ -204,6 +204,6 @@ export const refusals: Record<string, Refusal> = {
       const [note] = await createManualHistoryRepository(f.db).list();
       return recordIds(note!.id);
     },
-    refuse: (_s, f) => f.storage.hideSession('selected', 0),
+    refuse: (_s, f) => f.storage.removeOwnedSession('selected', 0),
   },
 };

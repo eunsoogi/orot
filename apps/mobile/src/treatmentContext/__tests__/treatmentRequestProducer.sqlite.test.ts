@@ -159,39 +159,6 @@ test('explicit requests persist and follow-ups use revalidated saved context aft
         ['seek_immediate_emergency_help'],
       ),
     ).toMatchObject({ status: 'urgent' });
-    const hiddenVersion = await store.hideSession('session', 0);
-    expect(
-      await produceTreatmentRequest(
-        db.database,
-        { kind: 'reopen', artifactId: 'first' },
-        forged,
-        signal,
-        [],
-      ),
-    ).toMatchObject({ status: 'withheld' });
-    expect(
-      await produceTreatmentRequest(
-        db.database,
-        {
-          kind: 'follow_up',
-          artifactId: 'first',
-          selection: { kind: 'general_options' },
-        },
-        forged,
-        signal,
-        [],
-      ),
-    ).toMatchObject({ status: 'withheld' });
-    await store.undoHiddenSession('session', hiddenVersion!);
-    expect(
-      await produceTreatmentRequest(
-        db.database,
-        { kind: 'reopen', artifactId: 'first' },
-        forged,
-        signal,
-        [],
-      ),
-    ).toMatchObject({ status: 'validated' });
     expect(
       await produceTreatmentRequest(
         db.database,
@@ -203,10 +170,50 @@ test('explicit requests persist and follow-ups use revalidated saved context aft
         forged,
         signal,
         [],
-        { ...retention, id: 'stale-version' },
+        { ...retention, id: 'stale-version', expectedSessionVersion: 1 },
       ),
     ).toMatchObject({ status: 'withheld' });
     expect(await store.read('stale-version')).toBeNull();
+    // Independent, still-valid context distinguishes deletion from a stale record.
+    await store.createSession(
+      'deleted-session',
+      await store.currentGeneration(),
+    );
+    expect(
+      await produceTreatmentRequest(
+        db.database,
+        { kind: 'request', selection: { kind: 'condition', index: 0 } },
+        request,
+        signal,
+        [],
+        { ...retention, id: 'deleted-first', sessionId: 'deleted-session' },
+      ),
+    ).toMatchObject({ status: 'validated' });
+    await store.removeOwnedSession('deleted-session', 0);
+    expect(
+      await produceTreatmentRequest(
+        db.database,
+        { kind: 'reopen', artifactId: 'deleted-first' },
+        forged,
+        signal,
+        [],
+      ),
+    ).toMatchObject({ status: 'withheld' });
+    expect(
+      await produceTreatmentRequest(
+        db.database,
+        {
+          kind: 'follow_up',
+          artifactId: 'deleted-first',
+          selection: { kind: 'general_options' },
+        },
+        forged,
+        signal,
+        [],
+      ),
+    ).toMatchObject({ status: 'withheld' });
+    expect(await store.read('deleted-first')).toBeNull();
+    expect(await store.read('first')).not.toBeNull();
     await history.correct(entry.id, {
       kind: 'diagnosis_history',
       title: 'Changed',

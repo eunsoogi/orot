@@ -128,8 +128,8 @@ export async function memoriesOverClosedSources(
   return all.map(row => String(row.id));
 }
 
-/** Keep that these memories lost a source. A conversation can be shown again
- * after its deletion, and the memory must not return with it. A memory whose
+/** Keep that these memories lost a source. A permanently removed conversation
+ * cannot make those memories available again. A memory whose
  * own parent cannot be verified has a mark of its own, which asks for a new
  * review. The caller has checked hasSavedMemorySources. */
 export async function recordMemoriesOverClosedSources(tx: SqlExecutor) {

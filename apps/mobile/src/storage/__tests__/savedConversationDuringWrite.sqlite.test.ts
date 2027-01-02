@@ -18,7 +18,7 @@ async function whileWriting<T>(run: () => Promise<T>) {
   const inside = new Promise<void>(resolve => (entered = resolve));
   const write = context.store.database.transaction(async tx => {
     await tx.execute(
-      'UPDATE conversation_artifact_sessions SET hidden = 1, version = version + 1 WHERE id = ?',
+      'DELETE FROM conversation_artifact_sessions WHERE id = ?',
       [openedSessionId],
     );
     entered();

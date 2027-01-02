@@ -146,17 +146,13 @@ test('deletion purges manifest and blocks late checkpoint writes', async () => {
   }
 });
 
-test('hidden, replaced and cancelled sessions cannot claim saved work', async () => {
+test('replaced, cancelled and deleted sessions cannot claim saved work', async () => {
   const f = await fixture();
   try {
     await f.requests.interruptRequest('r', 's', 0, 'interrupted');
+    // A stale saved request lease is rejected even if the active row still exists.
     await f.connection.database.execute(
-      'UPDATE conversation_artifact_sessions SET hidden = 1 WHERE id = ?',
-      ['s'],
-    );
-    expect(await f.resume.eligibility(m, 'c')).toBe('unavailable');
-    await f.connection.database.execute(
-      'UPDATE conversation_artifact_sessions SET hidden = 0, version = 1 WHERE id = ?',
+      'UPDATE conversation_artifact_sessions SET version = 1 WHERE id = ?',
       ['s'],
     );
     expect(await f.resume.eligibility(m, 'c')).toBe('unavailable');
@@ -164,6 +160,8 @@ test('hidden, replaced and cancelled sessions cannot claim saved work', async ()
       "UPDATE conversation_requests SET status = 'cancelled' WHERE id = ?",
       ['r'],
     );
+    await f.requests.removeOwnedSession('s', 1);
+    expect(await f.resume.eligibility(m, 'c')).toBe('unavailable');
     expect(
       (
         await f.connection.database.execute(

@@ -164,9 +164,17 @@ export async function savedResultLine(sql: SqlExecutor) {
   const arms = links(research, memories);
   const indexedParents = present.has('conversation_artifact_source_identity');
   // A leading SELECT keeps each statement a read for the protected read epoch.
-  const read = async (query: string, values: SqlValue[]) =>
-    (await sql.execute(`SELECT * FROM (WITH RECURSIVE ${query})`, values))
-      .rows[0]!;
+  const read = async (
+    columns: readonly string[],
+    query: string,
+    values: SqlValue[],
+  ) =>
+    (
+      await sql.execute(
+        `SELECT ${columns.join(', ')} FROM (WITH RECURSIVE ${query})`,
+        values,
+      )
+    ).rows[0]!;
   return {
     research,
     memories,
@@ -180,6 +188,7 @@ export async function savedResultLine(sql: SqlExecutor) {
     ) {
       const names = Object.keys(conditions) as K[];
       const row = await read(
+        ['line', ...names],
         `${resultLine(roots, arms, indexedParents)}, checked AS MATERIALIZED (
       SELECT l.id, ${names.map(name => `(${conditions[name]}) AS ${name}`).join(', ')}
       FROM line l LEFT JOIN conversation_artifacts a ON a.id = l.id
@@ -196,6 +205,7 @@ export async function savedResultLine(sql: SqlExecutor) {
     /** The results of `line` that name one of `parents` directly. */
     async naming(line: readonly string[], parents: readonly string[]) {
       const { ids } = await read(
+        ['ids'],
         `line(id) AS MATERIALIZED (SELECT value FROM json_each(?1)),
     shut(id) AS MATERIALIZED (SELECT value FROM json_each(?2))
     SELECT json_group_array(id) AS ids FROM (
@@ -207,6 +217,7 @@ export async function savedResultLine(sql: SqlExecutor) {
     /** `parents`, and the results of `line` built on them at any distance. */
     async builtOn(line: readonly string[], parents: readonly string[]) {
       const { ids } = await read(
+        ['ids'],
         `line(id) AS MATERIALIZED (SELECT value FROM json_each(?1)),
       built(id, parent) AS MATERIALIZED (
         ${arms.map(({ to, from }) => `SELECT l.id, ${to} FROM ${from}`).join('\n        UNION ALL ')}

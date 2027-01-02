@@ -1,6 +1,7 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { observeSharedDatabase } from '../../storage/sharedDatabaseDiagnostics';
+import { awaitIndependentReadSettlementResult } from '../../storage/protectedReadEpoch';
 import { openFinalSaveSqlite } from '../../storage/testSupport/finalSaveSqlite';
 import { subscribeRecentSourceSaved } from '../../storage/recentSourceEvents';
 import { createMedicalDocumentImportService } from '../medicalDocumentImportService';
@@ -23,6 +24,7 @@ const modes = [
   'clear starts after save',
   'unknown owner',
   'failed acknowledgement',
+  'committed receipt, late rejection',
 ] as const;
 const cases = (['files', 'photos'] as const).flatMap(source =>
   modes.map(mode => [source, mode] as const),
@@ -88,18 +90,26 @@ test.each(cases)(
           clearing = true;
         };
       if (mode === 'unknown owner') knownOwner = false;
-      if (mode === 'failed acknowledgement')
+      const lostReceipt = mode === 'failed acknowledgement';
+      const lateRejection = mode === 'committed receipt, late rejection';
+      if (lostReceipt || lateRejection) {
+        // The real COMMIT happens before this delivery failure. Only one
+        // mode has the native receipt needed to acknowledge it as saved.
+        fixture.hooks.omitCommittedReceipt = lostReceipt;
         fixture.hooks.afterCallback = () => {
-          throw new Error('Synthetic unacknowledged save.');
+          throw new Error('Synthetic late save rejection.');
         };
+      }
 
       const committed =
         mode === 'save' ||
         mode === 'owner retires after save' ||
         observed ||
         mode === 'clear starts after save' ||
-        mode === 'failed acknowledgement';
-      if (mode === 'save') {
+        lostReceipt ||
+        lateRejection;
+      const acknowledged = mode === 'save' || lateRejection;
+      if (acknowledged) {
         await expect(service.saveDocument(document)).resolves.toBe('saved');
       } else if (mode === 'cancel') {
         await expect(
@@ -112,15 +122,20 @@ test.each(cases)(
         });
       } else {
         await expect(service.saveDocument(document)).rejects.toMatchObject({
-          code:
-            mode === 'failed acknowledgement'
-              ? 'SAVE_FAILED'
-              : 'STALE_DOCUMENT',
+          code: lostReceipt ? 'SAVE_FAILED' : 'STALE_DOCUMENT',
         });
       }
 
       expect(atCommit).toEqual(committed ? [true] : []);
-      expect(saved).toHaveBeenCalledTimes(mode === 'save' ? 1 : 0);
+      expect(saved).toHaveBeenCalledTimes(acknowledged ? 1 : 0);
+      if (lostReceipt || lateRejection)
+        expect(
+          await awaitIndependentReadSettlementResult(
+            database,
+            undefined,
+            new AbortController().signal,
+          ),
+        ).toBe(lostReceipt ? 'settlement_failed' : 'settled');
       expect(lookup).toHaveBeenCalledTimes(
         mode === 'cancel' || mode === 'unknown owner' ? 0 : 1,
       );
@@ -129,12 +144,28 @@ test.each(cases)(
           .prepare('SELECT id FROM source_records WHERE id = ?')
           .get(document.id),
       ).toEqual(committed ? { id: document.id } : undefined);
-      expect(
-        await repository.evidenceSpans.listForSourceRecord(document.id),
-      ).toHaveLength(committed ? 1 : 0);
-      if (mode === 'failed acknowledgement') {
-        // The user may close review after an unacknowledged request. Do not
-        // discard a file whose proved persisted source is retained.
+      const spans = await repository.evidenceSpans.listForSourceRecord(
+        document.id,
+      );
+      expect(spans).toHaveLength(committed ? 1 : 0);
+      if (lostReceipt || lateRejection) {
+        const row = fixture.sibling
+          .prepare('SELECT payload_json FROM source_records WHERE id = ?')
+          .get(document.id);
+        expect(JSON.parse(String(row?.payload_json))).toMatchObject({
+          id: document.id,
+          title: document.displayName,
+          contentHash: document.contentHash,
+        });
+        expect(spans).toMatchObject(
+          document.sections.map(section => ({
+            id: section.id,
+            sourceRecordId: document.id,
+            text: section.text,
+          })),
+        );
+        // Neither a saved result nor a failed delivery may discard a file
+        // whose proved persisted source is retained.
         await expect(
           service.discardDocument(document),
         ).resolves.toBeUndefined();

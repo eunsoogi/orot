@@ -19,8 +19,16 @@ RCT_EXTERN_METHOD(cameraStatus : (RCTPromiseResolveBlock)resolve rejecter : (RCT
                       reject)
 RCT_EXTERN_METHOD(requestCameraAccess : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(pickPhotos : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)
-                      reject)
+RCT_EXTERN_METHOD(pickPhotos : (NSString *)operationId resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(retryPickedPhotos : (NSArray<NSString *> *)ids operation : (NSString *)
+                      operationId resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(restoreAlbumImportFocus : (NSString *)identifier)
+RCT_EXTERN_METHOD(cancelAlbumImport : (NSString *)operationId resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(releasePickedPhotos : (NSArray<NSString *> *)ids resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(capturePhoto : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)
                       reject)
 RCT_EXTERN_METHOD(photoFiles : (NSArray<NSString *> *)ids resolver : (RCTPromiseResolveBlock)
@@ -41,12 +49,6 @@ RCT_EXTERN_METHOD(cancelStampedPhotoExport : (RCTPromiseResolveBlock)
 RCT_EXTERN_METHOD(invalidateCardDecodes)
 RCT_EXTERN_METHOD(discardPhotos : (NSArray<NSString *> *)ids resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(stagePhotoDeletion : (NSArray<NSString *> *)ids resolver : (
-    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(restorePhotoDeletion : (NSArray<NSString *> *)ids resolver : (
-    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(commitPhotoDeletion : (NSArray<NSString *> *)ids resolver : (
-    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(reconcilePhotoFiles : (NSArray<NSString *> *)retainedIDs resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 @end

@@ -1,5 +1,12 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import { exactMemoryMarker } from './agentMemoryDeletionMarkers';
+import {
+  exactMemoryMarker,
+  exactAgentMemoryDeletionRevision,
+} from './agentMemoryDeletionMarkers';
+import {
+  needsReviewedMemoryVectorRetirement,
+  retireReviewedMemoryVectors,
+} from './reviewedMemoryVectorRetirement';
 import {
   endWaitingRequests,
   eraseRetiredMemoryRecovery,
@@ -100,15 +107,30 @@ const retiredText = `SELECT m.id, m.record_json FROM typed_deletion_markers d
  * triggers are installed: an older definition can remove citing results. */
 export async function eraseEarlierRetiredAgentMemories(database: SqlDatabase) {
   await eraseStoppedWaitingRequests(database);
-  if (!(await database.execute(retiredText)).rows.length) return;
+  // Older builds could physically delete the row and leave the vector index.
+  // The typed deletion marker survives and determines the same exact chunk.
+  const markers = (await exactAgentMemoryDeletionRevision(database)).filter(
+    (id): id is string => typeof id === 'string',
+  );
+  if (!markers.length) return;
+  if (
+    !(await database.execute(retiredText)).rows.length &&
+    !(await needsReviewedMemoryVectorRetirement(database, markers))
+  )
+    return;
   await database.transaction(async tx => {
-    for (const row of (await tx.execute(retiredText)).rows)
+    const ids = (await exactAgentMemoryDeletionRevision(tx)).filter(
+      (id): id is string => typeof id === 'string',
+    );
+    await retireReviewedMemoryVectors(tx, ids);
+    const { rows } = await tx.execute(retiredText);
+    for (const row of rows)
       await eraseRetiredAgentMemory(
         tx,
         String(row.id),
         String(row.record_json),
         true,
       );
-    await endWaitingRequests(tx);
+    if (rows.length) await endWaitingRequests(tx);
   });
 }

@@ -35,11 +35,11 @@ describe('committed state', () => {
     const inside = new Promise<void>(resolve => (entered = resolve));
     const write = context.store.database.transaction(async tx => {
       await tx.execute(
-        'UPDATE conversation_artifact_sessions SET hidden = 1, version = version + 1 WHERE id = ?',
+        'DELETE FROM conversation_artifact_sessions WHERE id = ?',
         ['synthetic-session-3'],
       );
       await tx.execute(
-        'UPDATE conversation_artifact_sessions SET hidden = 1, version = version + 1 WHERE id = ?',
+        'DELETE FROM conversation_artifact_sessions WHERE id = ?',
         ['synthetic-session-4'],
       );
       entered();
@@ -75,7 +75,7 @@ describe('committed state', () => {
           if (!committed) {
             committed = true;
             await context.store.database.execute(
-              "UPDATE conversation_artifact_sessions SET hidden = 1 WHERE id = 'synthetic-session-5'",
+              "DELETE FROM conversation_artifact_sessions WHERE id = 'synthetic-session-5'",
             );
           }
           const second = await db.execute(
@@ -95,7 +95,7 @@ describe('committed state', () => {
 test('reads after a save or deletion reflect it on every screen', async () => {
   await open();
   const sessions = await read('historyList');
-  await context.store.conversation.hideSession('synthetic-session-1', 0);
+  await context.store.conversation.removeOwnedSession('synthetic-session-1', 0);
   expect(await read('historyList')).toBe(sessions - 1);
   expect(await sessionIds()).not.toContain('synthetic-session-1');
 
@@ -151,7 +151,7 @@ test('a write through the reader is refused before it reaches SQLite', async () 
     readCommittedScreen(context.store.database, async db => {
       reached.push('projection');
       await db.execute(
-        "UPDATE conversation_artifact_sessions SET hidden = 1 WHERE id = 'x'",
+        "DELETE FROM conversation_artifact_sessions WHERE id = 'x'",
       );
     }),
   ).resolves.toBeUndefined();

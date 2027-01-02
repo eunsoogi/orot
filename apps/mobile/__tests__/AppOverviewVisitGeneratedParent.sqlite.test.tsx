@@ -29,7 +29,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-/** Deleting a conversation (hide, then finalize) leaves the saved questions
+/** Deleting a conversation leaves the saved questions
  * that rest on it, and the card keeps showing them. */
 test.each([
   ['the cited conversation during the first read', 'during'],
@@ -43,8 +43,10 @@ test.each([
     );
     const f = await mountOn(parent);
     try {
+      let before: ReturnType<typeof f.reads> | undefined;
       if (when !== 'during') {
         await waitFor(() => expect(f.body()).not.toBeNull());
+        before = f.reads();
         await act(async () => {
           await parent.remove(
             when === 'after' ? 'parent-session' : 'second-session',
@@ -56,43 +58,7 @@ test.each([
       });
       expect(await f.saved.records.list('visit_question')).toHaveLength(1);
       expect(f.body()).not.toBeNull();
-    } finally {
-      await f.close();
-    }
-  },
-);
-
-/** Hiding a conversation, and undoing it, leaves the saved questions that rest
- * on it on the card. Hiding another conversation reads nothing. */
-test.each([
-  ['the cited conversation', 'parent-session', false],
-  ['another conversation', 'second-session', true],
-] as const)(
-  'a shown saved Visit on a previous conversation after hiding %s, then undoing it',
-  async (_name, session, unrelated) => {
-    const parent = savedOnPreviousConversation();
-    const f = await mountOn(parent);
-    const settle = () =>
-      act(async () => {
-        await jest.advanceTimersByTimeAsync(1000);
-      });
-    try {
-      await waitFor(() => expect(f.body()).not.toBeNull());
-      const before = f.reads();
-      let undo!: () => Promise<unknown>;
-      await act(async () => {
-        undo = await parent.hide(session);
-      });
-      await settle();
-      expect(f.body()).not.toBeNull();
-      if (unrelated) expect(f.reads()).toEqual(before);
-      await act(async () => {
-        await undo();
-      });
-      await settle();
-      expect(await f.saved.records.list('visit_question')).toHaveLength(1);
-      expect(f.body()).not.toBeNull();
-      if (unrelated) expect(f.reads()).toEqual(before);
+      if (when === 'other') expect(f.reads()).toEqual(before);
     } finally {
       await f.close();
     }
@@ -103,11 +69,9 @@ test.each([
   ['the cited conversation', 'parent-session', false],
   ['another conversation', 'second-session', true],
 ] as const)(
-  'a saved Visit read overlapped by hiding %s is still shown',
+  'a saved Visit read overlapped by deleting %s is still shown',
   async (_name, session, unrelated) => {
-    const parent = savedOnPreviousConversation((_remove, hide) =>
-      hide(session),
-    );
+    const parent = savedOnPreviousConversation(remove => remove(session));
     const f = await mountOn(parent);
     try {
       await waitFor(() => expect(f.reads().saved).toBeGreaterThan(0));
@@ -122,7 +86,7 @@ test.each([
   },
 );
 
-test('a saved Visit whose conversation is hidden stays and reads nothing when another one is hidden', async () => {
+test('a saved Visit whose conversation is deleted stays and reads nothing when another one is deleted', async () => {
   const parent = savedOnPreviousConversation();
   const f = await mountOn(parent);
   const settle = () =>
@@ -131,37 +95,34 @@ test('a saved Visit whose conversation is hidden stays and reads nothing when an
     });
   try {
     await waitFor(() => expect(f.body()).not.toBeNull());
-    let undo!: () => Promise<unknown>;
     await act(async () => {
-      undo = await parent.hide('parent-session');
+      await parent.remove('parent-session');
     });
     await settle();
     expect(f.body()).not.toBeNull();
-    const hidden = f.reads();
+    const removed = f.reads();
     await act(async () => {
-      await parent.hide('second-session');
+      await parent.remove('second-session');
     });
     await settle();
-    expect(f.reads()).toEqual(hidden);
-    await act(async () => {
-      await undo();
-    });
-    await settle();
+    expect(f.reads()).toEqual(removed);
     expect(f.body()).not.toBeNull();
   } finally {
     await f.close();
   }
 });
 
-/** Hiding another conversation, during the first read or after it, costs
- * a Visit whose conversation was hidden from the start no further read. */
+/** Deleting another conversation, during the first read or after it, costs
+ * a Visit whose conversation was deleted before opening no further read. */
 test.each([false, true])(
-  'a saved Visit whose conversation was hidden from the start reads once when another one is hidden (during its first read: %s), and stays on undo',
+  'a saved Visit whose conversation was deleted before opening reads once when another is deleted (during first read: %s)',
   async during => {
     const parent = savedOnPreviousConversation(undefined, true);
     const f = await mountVisitDeletionScope('saved', {
       afterSave: parent.afterSave,
-      duringFirstRead: during ? () => parent.hide('second-session') : undefined,
+      duringFirstRead: during
+        ? () => parent.remove('second-session')
+        : undefined,
     });
     const settle = () =>
       act(async () => {
@@ -173,14 +134,10 @@ test.each([false, true])(
       expect(f.body()).not.toBeNull();
       if (!during)
         await act(async () => {
-          await parent.hide('second-session');
+          await parent.remove('second-session');
         });
       await settle();
       expect(f.reads().saved).toBe(1);
-      await act(async () => {
-        await parent.undoStart();
-      });
-      await settle();
       expect(f.body()).not.toBeNull();
     } finally {
       await f.close();
@@ -188,10 +145,10 @@ test.each([false, true])(
   },
 );
 
-/** A question moved to a new conversation is read again; hiding that new
- * conversation during the read, then undoing it, keeps the moved question. */
+/** A question moved to a new conversation is read again; deleting that new
+ * conversation during the read keeps the moved question. */
 test.each([false, true])(
-  'a saved Visit moved to a new conversation stays when that is hidden and undone (hidden during the read: %s)',
+  'a saved Visit moved to a new conversation stays when that is deleted (during the read: %s)',
   async overlap => {
     const parent = savedOnPreviousConversation();
     const f = await mountOn(parent);
@@ -206,10 +163,9 @@ test.each([false, true])(
     try {
       await waitFor(() => expect(f.body()).not.toBeNull());
       await parent.cite('new-session');
-      let undo!: () => Promise<unknown>;
       if (overlap)
         parent.onNextRead(async () => {
-          undo = await parent.hide('new-session');
+          await parent.remove('new-session');
         });
       const [question] = await f.saved.records.list('visit_question');
       await act(async () => {
@@ -219,15 +175,11 @@ test.each([false, true])(
       if (!overlap) {
         expect(moved()).not.toBeNull();
         await act(async () => {
-          undo = await parent.hide('new-session');
+          await parent.remove('new-session');
         });
         await settle();
       }
       expect(moved()).not.toBeNull();
-      await act(async () => {
-        await undo();
-      });
-      await settle();
       expect(moved()).not.toBeNull();
     } finally {
       await f.close();

@@ -21,10 +21,6 @@ jest.mock('../../i18n', () =>
     .requireActual('../testSupport/dateSelectionLanguages')
     .mockAppLanguageI18n(jest.requireActual('../../i18n')),
 );
-jest.mock('@react-native-community/datetimepicker', () => {
-  const { View } = jest.requireActual('react-native');
-  return { __esModule: true, default: View };
-});
 
 afterEach(resetLanguages);
 
@@ -107,9 +103,9 @@ describe.each(languages)('$name', language => {
       screen.getByTestId('conversation-a2ui-local-datetime-time-picker');
     expect(wheel()).toHaveProp('mode', 'time');
     expect(wheel()).toHaveProp('locale', language.locale);
-    expect(wheel()).toHaveProp('minimumDate', new Date(min));
-    expect(wheel()).toHaveProp('maximumDate', new Date(max));
-    expect(wheel()).toHaveProp('value', new Date(min));
+    expect(wheel()).toHaveProp('minimumTimestamp', min);
+    expect(wheel()).toHaveProp('maximumTimestamp', max);
+    expect(wheel()).toHaveProp('timestamp', min);
     const day = () =>
       screen.getByTestId('conversation-a2ui-local-datetime-date');
     expect(day()).toHaveStyle({ borderRadius: appRadii.full, minHeight: 44 });
@@ -123,13 +119,19 @@ describe.each(languages)('$name', language => {
     expectLanguage(language, '가상 독서 일시');
     // The last day keeps 10:00, which is past the 01:00 bound, so it clamps.
     await deliver({ date: '2035-06-07' });
-    expect(wheel()).toHaveProp('value', new Date(max));
+    expect(wheel()).toHaveProp('timestamp', max);
     await fireEvent.press(day());
     await deliver({ date: '2035-06-04' });
-    expect(wheel()).toHaveProp('value', new Date(2035, 5, 4, 1, 0));
+    expect(wheel()).toHaveProp(
+      'timestamp',
+      new Date(2035, 5, 4, 1, 0).getTime(),
+    );
     await fireEvent.press(day());
     await deliver({});
-    expect(wheel()).toHaveProp('value', new Date(2035, 5, 4, 1, 0));
+    expect(wheel()).toHaveProp(
+      'timestamp',
+      new Date(2035, 5, 4, 1, 0).getTime(),
+    );
     // Nothing is stored until the existing confirmation button.
     expect(
       screen.getAllByRole('button', { name: /가상 독서 일시, / })[0],

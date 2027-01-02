@@ -77,7 +77,7 @@ test('canonical legacy Possibility survives an unrelated write without reading s
 
 test.each([
   'body ABA',
-  'hide undo',
+  'legacy lease advance',
   'artifact delete',
   'missing guard',
   'restored schema',
@@ -107,10 +107,12 @@ test.each([
           )
         ).rows,
       ).toEqual([{ id: 'target' }]);
-    } else if (change === 'hide undo') {
-      const hidden = await f.storage.hideSession('selected', 0);
-      if (!hidden) throw new Error('Missing hide receipt.');
-      await f.storage.undoHiddenSession('selected', hidden);
+    } else if (change === 'legacy lease advance') {
+      // A database written by an older release can already have a later active lease.
+      await f.db.execute(
+        'UPDATE conversation_artifact_sessions SET version = 2 WHERE id = ?',
+        ['selected'],
+      );
       expect(await capture()).toMatchObject({
         session: 'selected',
         version: 2,
