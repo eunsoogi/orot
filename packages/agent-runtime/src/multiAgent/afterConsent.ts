@@ -18,7 +18,9 @@ export function afterConsent<TResult>(context: RuntimeContext<TResult>) {
     ) {
       const { grant } = approval;
       const authorized = grant.status === 'authorized';
-      if (options.execution.remoteProcessing && (authorized || (asked.aborted && !signal.aborted)))
+      // A denied decision can still leave a prepared input containing a deleted record.
+      const settled = authorized || grant.status === 'consent_required';
+      if (options.execution.remoteProcessing && (settled || (asked.aborted && !signal.aborted)))
         try {
           await options.confirmAfterConsent?.(
             context.currentEvidence,

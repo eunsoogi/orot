@@ -30,5 +30,8 @@ export function lazyConversationContinuationStore(
     },
     paused: (checkpoint, reason) => ready().paused(checkpoint, reason),
     claim: signal => ready().claim(signal),
+    get captureDeletedConsentRetirement() {
+      return ready().captureDeletedConsentRetirement;
+    },
   };
 }

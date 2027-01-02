@@ -9,7 +9,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../../../i18n';
 import type { SelectableModel } from '../testSupport/closedAnswerRoutes';
 import { settingsApprove } from '../testSupport/settingsApprove';
-import { onceStored } from '../testSupport/onceStored';
+import { onceStored, storedCopies } from '../testSupport/onceStored';
 import {
   savedResultNames,
   savedResults,
@@ -164,36 +164,70 @@ test.each([undefined, 'Synthetic symptom'])(
   60_000,
 );
 
-test('a continued answer is not sent when its record is deleted while the person is asked', async () => {
-  const f = await healthLookupApp('openai', { topic: 'measurements' });
-  try {
-    await lookupRecords.measurements.found(f);
-    const ended = await f.launch();
-    await f.askAndStop(ended);
-    ended.store.dispose();
-    await f.restart();
-    const app = await f.launch();
-    const view = await f.show(app);
-    const from = f.bodies.length;
-    await waitFor(() => expect(continueButton()).not.toBeNull());
-    let questions = 0;
-    whileAsked(f, async () => {
-      if (!questions++) await lookupRecords.measurements.deleted(f);
-    });
-    await act(async () => {
-      fireEvent.press(continueButton()!);
-    });
-    await waitFor(() =>
-      expect(
-        screen.getByText(t('ragConversation.failureReadRecordDeleted')),
-      ).toBeTruthy(),
-    );
-    expect(questions).toBe(1);
-    expect(continueButton()).toBeNull();
-    expect(f.sentSince(from)).toEqual([]);
-    await view.unmount();
-    app.store.dispose();
-  } finally {
-    f.close();
-  }
-}, 60_000);
+const originalSymptom = 'Synthetic symptom';
+async function editAndDeleteReadSymptom(f: HealthLookupApp) {
+  expect(await storedCopies(f)).toContain(originalSymptom);
+  await lookupRecords.symptoms.edited(f);
+  await lookupRecords.symptoms.deleted(f);
+}
+
+test.each(['authorized', 'withdrawn'] as const)(
+  'the first decision clears the deleted symptom from recovery on the current database: %s',
+  decision =>
+    asked(
+      'openai',
+      record('symptoms', async f => {
+        await editAndDeleteReadSymptom(f);
+        if (decision === 'withdrawn') f.withdrawConsent();
+      }),
+      async (f, questions) => {
+        await refused(f, questions);
+        expect(await storedCopies(f)).not.toContain(originalSymptom);
+        expect(await f.count('conversation_artifacts')).toBe(0);
+      },
+    ),
+  60_000,
+);
+
+test.each(['authorized', 'withdrawn'] as const)(
+  'a resumed decision clears the deleted symptom from recovery on the current database: %s',
+  async decision => {
+    const f = await healthLookupApp('openai', { topic: 'symptoms' });
+    try {
+      await lookupRecords.symptoms.found(f);
+      const ended = await f.launch();
+      await f.askAndStop(ended);
+      ended.store.dispose();
+      await f.restart();
+      const app = await f.launch();
+      const view = await f.show(app);
+      const from = f.bodies.length;
+      await waitFor(() => expect(continueButton()).not.toBeNull());
+      let questions = 0;
+      whileAsked(f, async () => {
+        if (!questions++) {
+          await editAndDeleteReadSymptom(f);
+          if (decision === 'withdrawn') f.withdrawConsent();
+        }
+      });
+      await act(async () => {
+        fireEvent.press(continueButton()!);
+      });
+      await waitFor(() =>
+        expect(
+          screen.getByText(t('ragConversation.failureReadRecordDeleted')),
+        ).toBeTruthy(),
+      );
+      expect(questions).toBe(1);
+      expect(continueButton()).toBeNull();
+      expect(f.sentSince(from)).toEqual([]);
+      expect(await storedCopies(f)).not.toContain(originalSymptom);
+      expect(await f.count('conversation_artifacts')).toBe(0);
+      await view.unmount();
+      app.store.dispose();
+    } finally {
+      f.close();
+    }
+  },
+  60_000,
+);

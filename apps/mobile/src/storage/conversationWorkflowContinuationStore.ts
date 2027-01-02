@@ -148,6 +148,13 @@ export async function createConversationWorkflowContinuationStore(
         () => !signal.aborted && continuationInput(options) === exactInput,
       );
     },
+    captureDeletedConsentRetirement() {
+      const owner = manifest;
+      const currentAttempt = attempt;
+      return async () => {
+        if (owner) await store.refuseDeletedConsent(owner, currentAttempt);
+      };
+    },
     async paused(checkpoint, reason) {
       await exclusive(async () => {
         if (

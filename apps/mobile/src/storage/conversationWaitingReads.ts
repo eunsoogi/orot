@@ -226,8 +226,12 @@ export async function closeAnswerOverDeletedRecord(
           [requestId],
         )
       ).rows.length > 0;
-  if (closes)
-    await tx.execute(close('SELECT ? AS id').replace(/;$/u, ''), [requestId]);
+  if (closes) await closeWaitingAnswer(tx, requestId);
+}
+
+/** Mark this request closed to continuation. An interrupted request is erased by the mark trigger. */
+export function closeWaitingAnswer(tx: SqlExecutor, requestId: string) {
+  return tx.execute(close('SELECT ? AS id').replace(/;$/u, ''), [requestId]);
 }
 
 /** The person deleted a record that a waiting answer had read. */

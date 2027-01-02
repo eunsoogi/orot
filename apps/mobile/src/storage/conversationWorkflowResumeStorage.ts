@@ -7,7 +7,12 @@ export type { ConversationResumeBoundary } from './conversationWorkflowResumeBou
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { ensureConversationWorkflowResumeSchema } from './conversationWorkflowResumeSchema';
-import type { ConversationResumeManifest } from './conversationWorkflowResumeManifest';
+import {
+  assertConversationResumeManifest,
+  type ConversationResumeManifest,
+} from './conversationWorkflowResumeManifest';
+import { closeWaitingAnswer } from './conversationWaitingReads';
+import { fenceConversationRequest } from './conversationRequestFence';
 export type { ConversationResumeManifest } from './conversationWorkflowResumeManifest';
 export interface ConversationResumeClaim {
   requestId: string;
@@ -84,36 +89,7 @@ export function createConversationWorkflowResumeStorage(
   }
   return {
     async register(m: ConversationResumeManifest) {
-      if (
-        !Number.isSafeInteger(m.sessionVersion) ||
-        m.sessionVersion < 0 ||
-        [
-          'requestId',
-          'sessionId',
-          'operationRunId',
-          'threadId',
-          'providerId',
-          'modelId',
-          'recipient',
-          'inputIdentity',
-          'contextIdentity',
-          'scopeIdentity',
-          'approvalIdentity',
-          'budgetIdentity',
-          'workflowVersion',
-        ].some(key => {
-          const value = m[key as keyof ConversationResumeManifest];
-          return (
-            typeof value !== 'string' ||
-            !value.trim() ||
-            (!['scopeIdentity', 'approvalIdentity', 'budgetIdentity'].includes(
-              key,
-            ) &&
-              value.length > 2000)
-          );
-        })
-      )
-        throw new Error('Invalid resume manifest.');
+      assertConversationResumeManifest(m);
       await ensure();
       await database.transaction(async sql => {
         if ((await live(sql, m)) !== 'active')
@@ -167,6 +143,29 @@ export function createConversationWorkflowResumeStorage(
             m.requestId,
             attempt,
           ],
+        );
+      });
+    },
+    /** The consent decision refused a deleted read before dispatch. Retire
+     * only this attempt, using the same erasure as a deleted waiting read. */
+    async refuseDeletedConsent(m: ConversationResumeManifest, attempt: number) {
+      await database.transaction(async sql => {
+        if (!(await live(sql, m))) return;
+        const row = (
+          await sql.execute(
+            'SELECT manifest, attempt FROM conversation_workflow_resumes WHERE request_id = ?',
+            [m.requestId],
+          )
+        ).rows[0];
+        if (row?.manifest !== stableJson(m) || row.attempt !== attempt) return;
+        await closeWaitingAnswer(sql, m.requestId);
+        await fenceConversationRequest(
+          sql,
+          m.requestId,
+          m.sessionId,
+          m.sessionVersion,
+          'interrupted',
+          'read-record-deleted',
         );
       });
     },

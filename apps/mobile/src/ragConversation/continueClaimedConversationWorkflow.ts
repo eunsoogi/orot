@@ -14,6 +14,7 @@ import { createConversationWorkflowResumeStorage } from '../storage/conversation
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import type { ConversationResumeBoundary } from '../storage/conversationWorkflowResumeBoundary';
 import { saveConversationColdBoundary } from '../storage/saveConversationColdBoundary';
+import { retireDeletedConsent } from '../aiFeatures/integration/refuseDeletedReads';
 
 /** Both runners enter here only after their own claim and recovery checks. */
 export async function continueClaimedConversationWorkflow<T>({
@@ -42,11 +43,20 @@ export async function continueClaimedConversationWorkflow<T>({
   claim: { readonly attempt: number };
   cache: { snapshotEvidence(): readonly EvidenceBatch[] };
 }) {
-  const result = await runMultiAgentWorkflow(workflowOptions, {
-    ...runnerInput.invocation,
-    signal,
-    config,
-  });
+  const resume = createConversationWorkflowResumeStorage(
+    database,
+    async () => {},
+    async () => false,
+  );
+  const result = await runMultiAgentWorkflow(
+    {
+      ...workflowOptions,
+      ...retireDeletedConsent(workflowOptions, () =>
+        resume.refuseDeletedConsent(d.manifest, claim.attempt),
+      ),
+    },
+    { ...runnerInput.invocation, signal, config },
+  );
   if (result.status !== 'paused') return result;
   const latest = await checkpointer.getTuple(config);
   if (
@@ -58,11 +68,6 @@ export async function continueClaimedConversationWorkflow<T>({
     )
   )
     throw new Error('Cold continuation checkpoint changed.');
-  const resume = createConversationWorkflowResumeStorage(
-    database,
-    async () => {},
-    async () => false,
-  );
   await resume.saveBoundary(
     d.manifest,
     {

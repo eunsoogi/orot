@@ -33,3 +33,22 @@ export function refuseDeletedReads(
     },
   };
 }
+
+/** Let the retained owner erase its private input before the graph publishes
+ * the refusal. This also runs if that graph is interrupted while it unwinds. */
+export function retireDeletedConsent(
+  { confirmAfterConsent }: AfterConsent,
+  retire?: () => Promise<void>,
+): AfterConsent {
+  if (!confirmAfterConsent || !retire) return {};
+  return {
+    async confirmAfterConsent(...args) {
+      try {
+        await confirmAfterConsent(...args);
+      } catch (error) {
+        if (error instanceof ReadRecordDeletedError) await retire();
+        throw error;
+      }
+    },
+  };
+}

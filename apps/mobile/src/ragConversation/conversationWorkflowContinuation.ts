@@ -18,6 +18,7 @@ import type {
   RagConversationObserver,
 } from './conversationObserver';
 import { journalVerifiedConversationDecisions } from './journalVerifiedConversationDecisions';
+import { retireDeletedConsent } from '../aiFeatures/integration/refuseDeletedReads';
 
 export type ConversationGraphInvocation = MultiAgentInvocation &
   Pick<RagConversationObserver, 'backgroundStatusForLease'>;
@@ -88,6 +89,8 @@ export interface ConversationWorkflowContinuation {
       reason?: ConversationCheckpointPauseReason,
     ): Promise<void>;
     claim(signal: AbortSignal): Promise<void>;
+    /** Binds the current attempt before an authorization can suspend. */
+    captureDeletedConsentRetirement?(): () => Promise<void>;
   };
 }
 
@@ -136,7 +139,13 @@ export async function runContinuableConversationWorkflow<T>(
     );
     continuation.bindPause(() => pause.requestPause());
     const result = await runOwnedGraph(
-      durable,
+      {
+        ...durable,
+        ...retireDeletedConsent(
+          durable,
+          continuation.persisted.captureDeletedConsentRetirement?.(),
+        ),
+      },
       {
         ...invocation,
         signal,
