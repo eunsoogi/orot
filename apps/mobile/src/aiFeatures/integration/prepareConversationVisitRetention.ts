@@ -2,7 +2,7 @@ import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { AiFeatureServices } from './featureServices';
 import type { generateConversationVisitQuestions } from './conversationVisitQuestions';
-import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
+import { checkedUpcomingCalendarAppointment } from '../../agent/visitQuestions/appointmentFreshness';
 import { prepareConversationVisitTarget } from './conversationVisitTarget';
 import { captureConversationVisitCandidates } from './captureConversationVisitCandidates';
 import { visitQuestionGenerationField } from '../../ragConversation/conversationVisitQuestionGeneration';
@@ -33,9 +33,11 @@ export function prepareConversationVisitRetention(input: {
         signal,
       );
       return (
-        current &&
-        localEvidenceFingerprint(current) ===
-          localEvidenceFingerprint(result.appointment)
+        checkedUpcomingCalendarAppointment(
+          current,
+          new Date(Date.now()).toISOString(),
+          result.appointment.id,
+        ).kind === 'available'
       );
     };
     if (!(await matches()))
@@ -45,6 +47,7 @@ export function prepareConversationVisitRetention(input: {
       registry: input.registry,
       appointmentId: result.appointment.id,
       signal,
+      allowEligibleEdit: true,
     });
     if (!target || !(await matches()))
       throw new RetainedSourceInvalidError('The visit changed.');

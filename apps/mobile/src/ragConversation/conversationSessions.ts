@@ -12,7 +12,7 @@ import { conversationLiveDisplayActions as liveDisplay } from './conversationLiv
 import type * as S from './conversationSessionTypes';
 import { refreshConversationSources } from './conversationSourceRefresh';
 import { createConversationListeners } from './conversationListeners';
-import { createConversationVisitReviewUpdater } from './conversationVisitReviewUpdate';
+import { createVisitSessionActions } from './conversationVisitReviewUpdate';
 import {
   createConversationSessionSeed,
   initialConversationSnapshot,
@@ -176,11 +176,13 @@ export function createConversationSessions(
     forgetTaskCard: taskState.forgetTaskCard,
     reportTaskOwner: taskState.reportTaskOwner,
     selectDailyReport: taskState.selectDailyReport,
-    updateVisitQuestionReview: createConversationVisitReviewUpdater(
-      () => snapshot,
+    ...createVisitSessionActions({
+      snapshot: () => snapshot,
       update,
-      () => disposed,
-    ),
+      disposed: () => disposed,
+      discardTurn: requests.discardTurn,
+      retention: options.retention,
+    }),
     ...createConversationNavigation({
       snapshot: () => snapshot,
       apply,

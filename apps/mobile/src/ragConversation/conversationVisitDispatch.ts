@@ -12,7 +12,10 @@ import {
 export { visitPreparationSender } from './conversationVisitRetry';
 import { releaseCompletedVisitEntry } from './completedVisitEntry';
 import { entryIntentSender } from './entryIntentSender';
-import { allowReportConversationLease } from './reportConversationSender';
+import {
+  allowReportConversationLease,
+  markOverviewVisitSender,
+} from './reportConversationSender';
 import {
   allowWarmConversationSender,
   isWarmConversationSender,
@@ -112,8 +115,10 @@ export function startExplicitVisitPreparation(
     return;
   const send = quickChoice ? store.sendQuickPrompt : store.sendPrompt;
   const sender = visitPreparationSender(store, id, prepare, context);
-  if (quickChoice && context.directOverviewVisitRequest === true)
+  if (quickChoice && context.directOverviewVisitRequest === true) {
     allowReportConversationLease(sender);
+    markOverviewVisitSender(sender);
+  }
   return send(id, session.entryPrompt!, sender);
 }
 

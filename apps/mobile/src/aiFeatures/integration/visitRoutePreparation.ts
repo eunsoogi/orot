@@ -8,6 +8,7 @@ import { loadVisitQuestionsContext } from './visitQuestionsContextLoader';
 export async function prepareVisitRouteContext(
   appointmentId: string,
   signal: AbortSignal,
+  allowEligibleVisitEdit = false,
 ) {
   const { prepareUpcomingVisitQuestionContext } =
     await loadVisitQuestionsContext();
@@ -17,6 +18,7 @@ export async function prepareVisitRouteContext(
     appointmentId,
     signal,
     maxEvidenceItems: DEFAULT_MULTI_AGENT_BUDGET.maxEvidenceItems - 3,
+    ...(allowEligibleVisitEdit ? { allowEligibleVisitEdit } : {}),
   });
 }
 

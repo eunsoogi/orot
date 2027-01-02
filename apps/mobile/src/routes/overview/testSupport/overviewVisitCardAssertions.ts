@@ -42,7 +42,7 @@ export const visitCard = {
   ) {
     const message = cause
       ? t(`overview.widget.visit.${cause}`)
-      : '결과를 준비하지 못했어요.';
+      : t('overview.widget.visit.failureUnknown');
     expect(await card().findByText(message)).toBeVisible();
     const saved = card().queryByTestId('overview-saved-visit-questions');
     if (hasSaved) expect(saved).toBeVisible();

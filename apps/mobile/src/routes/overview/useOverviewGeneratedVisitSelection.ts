@@ -3,6 +3,7 @@ import type { Appointment } from '@orot/domain';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { latestOverviewVisitMessage } from './overviewVisitAdmission';
+import { overviewVisitMessageReceipt } from './overviewVisitDisplayReceipt';
 
 export function useOverviewGeneratedVisitSelection(
   store: ConversationSessions,
@@ -21,8 +22,9 @@ export function useOverviewGeneratedVisitSelection(
         (!admission || admission.status() === 'verified')
       );
     },
+    { allowUnstored: true },
   );
-  const receipt = message?.retainedTurnId;
+  const receipt = message ? overviewVisitMessageReceipt(message) : undefined;
   const latest = useRef({ message, activeId: snapshot.activeId });
   latest.current = { message, activeId: snapshot.activeId };
   return { snapshot, session, message, receipt, latest };

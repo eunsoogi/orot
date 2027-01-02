@@ -7,6 +7,7 @@ import {
   sameVisitAppointment,
   type ExpectedVisit,
 } from './overviewVisitAdmission';
+import { overviewVisitMessageReceipt } from './overviewVisitDisplayReceipt';
 import { OverviewVisitQuestionsEditor } from './OverviewVisitQuestionsEditor';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
@@ -28,6 +29,7 @@ import {
 } from './possibilityCreateBlocked';
 import { useHeldCreatePress } from './useHeldCreatePress';
 import { useOverviewVisitSettlement } from './overviewVisitSettlement';
+import { useOverviewVisitFailureScope } from './overviewInlineErrorOwnership';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 export type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 
@@ -57,7 +59,7 @@ export function useOverviewVisitQuestionsArtifact(
 ) {
   const owner = useStableVisitAppointment(appointment);
   appointment = owner.current ?? null;
-  const [failed, setFailed] = useState(false);
+  const [heldFailed, setHeldFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   // One action scope per mounted owner; retiring the route aborts in-flight
   // actions but never hides content that is already shown.
@@ -68,7 +70,7 @@ export function useOverviewVisitQuestionsArtifact(
   }, []);
   const invalidate = useCallback(() => {
     retire();
-    setFailed(false);
+    setHeldFailed(false);
   }, [retire]);
   // The conversation store applies every committed deletion to the turn: it
   // withdraws the turn only when its citations can depend on the deleted
@@ -85,11 +87,6 @@ export function useOverviewVisitQuestionsArtifact(
     false,
     keepOnDeletion,
   );
-  const { actionVersion } = access;
-  const appointmentId = appointment?.id;
-  useEffect(() => setFailed(false), [appointmentId]);
-  // Display follows whether the route still exists, not which owner object
-  // admitted it: replacing or re-rendering the owner is not a data change.
   const routeOwner = useRef(ownership);
   routeOwner.current = ownership;
   const routeExists = useCallback(
@@ -111,14 +108,14 @@ export function useOverviewVisitQuestionsArtifact(
     session &&
     canSelectConversationChoice(store, session, overviewChoiceOptions),
   );
-  const [controller, action] = [actions.current, actionVersion.current];
+  const [controller, action] = [actions.current, access.actionVersion.current];
   const canAct = (...expected: ExpectedVisit) =>
-    actionVersion.current === action &&
+    access.actionVersion.current === action &&
     !controller.signal.aborted &&
     access.canAct() &&
     store.getSnapshot().activeId === session?.id &&
     isExpectedVisit(owner.current, ...expected);
-  const { pending, start, failure, noEvidence, noSupportedTopic } =
+  const { pending, start, noEvidence, noSupportedTopic } =
     useOverviewVisitAction({
       appointment,
       prepare,
@@ -128,9 +125,10 @@ export function useOverviewVisitQuestionsArtifact(
       current: canAct,
       signal: controller.signal,
       loadAppointment,
+      loadAppointmentById: id =>
+        operations.loadAppointment(new Date(Date.now()).toISOString(), id),
       invalidate,
-      failed: () => setFailed(true),
-      clearFailure: () => setFailed(false),
+      clearFailure: () => setHeldFailed(false),
       captureSettlement: (expectedAppointment, sessionId) =>
         settlement.capture({
           sessionId,
@@ -139,6 +137,16 @@ export function useOverviewVisitQuestionsArtifact(
           presentation: access.capturePresentation(),
         }),
     });
+  const scope = useOverviewVisitFailureScope({
+    active,
+    pending,
+    appointment,
+    session,
+    store,
+  });
+  useEffect(() => {
+    setHeldFailed(false);
+  }, [scope.visitFingerprint, session?.id, scope.latestDisplayId]);
   const undecided = Boolean(
     eligible &&
     access.canPresentAction() &&
@@ -148,14 +156,14 @@ export function useOverviewVisitQuestionsArtifact(
   const { held, hold } = useHeldCreatePress({
     store,
     kind: 'visit-questions',
-    subject: appointmentId,
+    subject: appointment?.id,
     present: access.canAct(),
     ready: canCreate && !saving && access.canAct(),
     blocked:
       !eligible ||
       (!canCreate && Boolean(possibilityCreateBlocked(store, session))),
     start,
-    fail: () => setFailed(true),
+    fail: () => setHeldFailed(true),
   });
   // While an explicit generation settles, keep showing what was there before.
   const startReceipt = useRef<string | undefined>(undefined);
@@ -176,7 +184,9 @@ export function useOverviewVisitQuestionsArtifact(
         current={() =>
           canAct(appointment, sameVisitAppointment) &&
           latest.current.activeId === session.id &&
-          latest.current.message?.retainedTurnId === receipt
+          (latest.current.message
+            ? overviewVisitMessageReceipt(latest.current.message)
+            : undefined) === receipt
         }
         revalidate={() => loadAppointment(appointment, sameVisitAppointment)}
         services={services}
@@ -191,7 +201,7 @@ export function useOverviewVisitQuestionsArtifact(
     ? 'empty'
     : !eligible
       ? 'ineligible'
-      : failed
+      : heldFailed || scope.retainedFailure
         ? 'error'
         : savedPending
           ? 'loading'
@@ -211,23 +221,22 @@ export function useOverviewVisitQuestionsArtifact(
           : overviewWidgetBlocked(store, session, access.canActForCurrentRender)
       }
       actionBusy={pending || held}
-      generationFailed={failed}
-      generationFailure={failure}
+      generationFailed={heldFailed || Boolean(scope.retainedFailure)}
+      generationFailure={scope.retainedFailure}
       generationNoEvidence={noEvidence}
       generationNoSupportedTopic={noSupportedTopic}
       onCreate={() => {
         if (saving) return;
         if (canCreate) start();
         else {
-          setFailed(false);
+          setHeldFailed(false);
+          if (session) store.setOverviewVisitFailure(session.id, undefined);
           hold();
         }
       }}
       onRetry={
         read === 'loading'
-          ? () => {
-              if (access.canActForCurrentRender()) savedReload?.();
-            }
+          ? () => access.canActForCurrentRender() && savedReload?.()
           : undefined
       }
       status={read}

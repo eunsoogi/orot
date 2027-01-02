@@ -1,4 +1,7 @@
-import { restorationQuestionIds } from '../../ragConversation/conversationVisitQuestions';
+import {
+  isVisitDraftNotStored,
+  restorationQuestionIds,
+} from '../../ragConversation/conversationVisitQuestions';
 import { useState } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
@@ -93,6 +96,11 @@ export function ConversationVisitQuestionCard({
         isSaving={saving}
         controlsDisabled={regenerating}
         saveMessage={notice}
+        draftNotStoredNotice={
+          isVisitDraftNotStored(visit)
+            ? t('overview.widget.visit.draftNotStored')
+            : undefined
+        }
         restorationNotice={
           [
             hasRestoredQuestions &&

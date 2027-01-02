@@ -1,6 +1,6 @@
 import { observeVisitEvidencePhase } from './evidencePhaseDiagnostics';
 import { settleScopedValidation } from '../../healthEvidence/healthContext/scopedValidationSettlement';
-import { checkedUpcomingCalendarAppointment } from './appointmentFreshness';
+import { checkRevalidatedVisitAppointment } from './appointmentFreshness';
 import type { Appointment } from '@orot/domain';
 import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import { LOCAL_MEMORY_MAX_RESULTS } from '@orot/agent-runtime';
@@ -50,29 +50,24 @@ export function createVisitQuestionEvidenceRevalidator(input: {
   readonly validateConversationSource?: (
     source: NonNullable<VisitQuestionEvidenceMetadata['conversationSource']>,
   ) => Promise<boolean>;
+  readonly allowEligibleVisitEdit?: boolean;
 }): RevalidateVisitEvidence {
   // The caller's object is not a live authority. Capture exact revision once.
   const revision = localEvidenceFingerprint(input.appointment);
   const appointmentId = input.appointment.id;
-  const currentAppointment = async () => {
-    const now = input.currentTime();
-    if (!Number.isFinite(Date.parse(now))) return false;
-    const result = await observeVisitEvidencePhase('evidence_appointment', () =>
-      input.queryService.queryNextConfirmedCalendarAppointment(now),
+  const currentAppointment = (atSave?: boolean) =>
+    observeVisitEvidencePhase('evidence_appointment', () =>
+      checkRevalidatedVisitAppointment({
+        appointmentId,
+        revision,
+        allowEligibleEdit: input.allowEligibleVisitEdit,
+        atSave,
+        currentTime: input.currentTime,
+        queryNext: now =>
+          input.queryService.queryNextConfirmedCalendarAppointment(now),
+        fingerprint: localEvidenceFingerprint,
+      }),
     );
-    if (result.status !== 'available' || result.appointment === null)
-      return false;
-    // Check against the answering clock too; the SELECT can wait in the queue.
-    const checked = checkedUpcomingCalendarAppointment(
-      result.appointment,
-      input.currentTime(),
-      appointmentId,
-    );
-    return (
-      checked.kind === 'available' &&
-      localEvidenceFingerprint(checked.appointment) === revision
-    );
-  };
   return (citations, options) => {
     const originals = citations.map(citation =>
       input.metadataByCitation.get(visitQuestionCitationKey(citation)),
@@ -96,7 +91,7 @@ export function createVisitQuestionEvidenceRevalidator(input: {
     if (citations.length === 0 && !options?.allowEmpty) return false;
     const periodStamps: (() => boolean)[] = [];
     try {
-      if (!(await currentAppointment())) return false;
+      if (!(await currentAppointment(options?.atSave))) return false;
 
       for (const citation of citations) {
         if (!input.metadataByCitation.has(visitQuestionCitationKey(citation)))
@@ -234,7 +229,7 @@ export function createVisitQuestionEvidenceRevalidator(input: {
       }
       // An edit/deletion may happen during any awaited citation check.
       return (
-        (citations.length ? await currentAppointment() : true) &&
+        (citations.length ? await currentAppointment(options?.atSave) : true) &&
         (await final(periodStamps))
       );
     } catch {

@@ -50,6 +50,7 @@ jest.mock('../../aiFeatures/integration/visitQuestionsRouteResult', () => {
     '../../aiFeatures/integration/visitQuestionsRouteResult',
   );
   return {
+    ...actual,
     visitRouteGenerationResult: (...args: unknown[]) =>
       require('./testSupport/notedVisitGeneration').withSyntheticNotes(
         actual.visitRouteGenerationResult(...args),

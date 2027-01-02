@@ -1,3 +1,4 @@
+import { discardRemovedVisitArtifact } from './discardRemovedVisitArtifact';
 import { createConversationDisplayPredecessorReader } from './conversationDisplayPredecessor';
 import { createStoredConversationWatch } from './watchStoredConversations';
 import { createSavedConversationPossibilityReference } from './savedConversationPossibilityReference';
@@ -202,6 +203,18 @@ export function createConversationArtifactStorage(
       return 0;
     },
     deleteSession: createDeleteConversationSession(database, ensure),
+    discardRemovedVisitArtifact: (
+      sessionId: string,
+      artifactId: string,
+      appointmentId: string,
+    ) =>
+      discardRemovedVisitArtifact(
+        database,
+        ensure,
+        sessionId,
+        artifactId,
+        appointmentId,
+      ),
     append,
     /** Adds the save-time document context to a new answer before append. */
     withPossibilityDocuments: (value: ConversationArtifact) =>

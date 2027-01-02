@@ -1,3 +1,4 @@
+import { isOverviewVisitSender } from './reportConversationSender';
 import type { ReturnedInput } from './conversationReturnedInput';
 import { beginWarmDispatchTurn as beginTurn } from './conversationWarmDispatchReservation';
 import { hasShownUnsavedAnswer } from './conversationShownAnswerExpiry';
@@ -88,6 +89,7 @@ export function createConversationSessionRequests(
     clearSteering: steering.clear,
     reserveUserMessageId: () => ++messageId,
     discardOpenings: saveRecovery.discardOpenings,
+    discardTurn: saveRecovery.discardTurn,
     awaitsSave: saveRecovery.awaitsSave,
     ...createConversationRequestDisposal(ownership),
     async send(
@@ -107,10 +109,13 @@ export function createConversationSessionRequests(
         explicitQuestion,
         hasPhoto,
         currentFileDraft,
+        {
+          directOverviewVisit: isOverviewVisitSender(onSend),
+          unsavedErrorIntent: saveRecovery.nextErrorIntent(id),
+        },
       );
       if (!start) return;
       const { request, responseId, copy } = start;
-      const currentFile = Boolean(request.localFileDraft);
       const { question, userMessageId } = request;
       const fail = failureReporter(find, update, request, retainPartial, id);
       const history = conversationHistoryPayload(session.messages, question);
@@ -129,7 +134,7 @@ export function createConversationSessionRequests(
       let photoInput: Awaited<ReturnType<typeof startRetainedRequest>>;
       try {
         retained =
-          retention && !currentFile
+          retention && !request.localFileDraft
             ? await beginTurn(retention, id, controller.signal, onSend)
             : undefined;
         returnedInput?.attach(retained);
@@ -147,22 +152,13 @@ export function createConversationSessionRequests(
         snapshot.waiting();
         update(id, { requestActivity: snapshot.getSnapshot() });
         preview = preparePreview(id, retained, current, request);
-        activity = turnActivity.createConversationTurnActivity({
+        activity = requestStart.startConversationRequestActivity(ownership, {
           id,
-          userMessageId,
           request,
           responseId,
-          find,
-          update,
           current,
           retained,
-          activity: snapshot,
-          activityChanged: activityMod.activityNotifier(
-            current,
-            update,
-            id,
-            snapshot,
-          ),
+          snapshot,
         });
         activities.set(id, activity);
         const fileTurn = createFileTurn(ownership, id, request, current);

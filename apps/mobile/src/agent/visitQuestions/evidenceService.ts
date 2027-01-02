@@ -93,6 +93,7 @@ export async function prepareVisitQuestionContext(input: {
   readonly signal?: AbortSignal;
   /** Conversation photos and meals: a current check and a reload for save. */
   readonly conversation?: VisitConversationSourcePort;
+  readonly allowEligibleVisitEdit?: boolean;
 }): Promise<VisitQuestionContextResult> {
   if (!Number.isFinite(Date.parse(input.now))) {
     throw new Error(
@@ -134,7 +135,6 @@ export async function prepareVisitQuestionContext(input: {
     return { status: 'no_confirmed_upcoming_appointment' };
   const appointment = checked.appointment;
   const { context, query } = buildVisitContext(appointment);
-  const buildChunks = input.buildChunks;
   const initialEvidence: VisitQuestionEvidenceCollection = {
     batch: { items: [], coverage: [], conflicts: [] },
     metadataByCitation: new Map(),
@@ -168,7 +168,7 @@ export async function prepareVisitQuestionContext(input: {
       documentsOnly,
       repository: input.repository,
       rag: input.rag,
-      buildChunks,
+      buildChunks: input.buildChunks,
       signal,
     });
     const searched = await projectVisitSensorEvidence({
@@ -203,11 +203,12 @@ export async function prepareVisitQuestionContext(input: {
     metadataByCitation,
     queryService,
     repository: input.repository,
-    buildChunks,
+    buildChunks: input.buildChunks,
     currentTime: input.currentTime ?? (() => new Date().toISOString()),
     validateHealthContext: healthContext?.validate,
     validateGeneratedArtifact: input.validateGeneratedArtifact,
     validateConversationSource: input.conversation?.validate,
+    allowEligibleVisitEdit: input.allowEligibleVisitEdit,
   });
   const { loadCitedSource, stillCurrentForSave } = createCitedSources(
     { ...input, reloadPeriod: healthContext?.reloadCited },
@@ -229,7 +230,7 @@ export async function prepareVisitQuestionContext(input: {
         return healthContext?.reload(reference);
       const mapped = await reloadPersonalVisitEvidence(
         input.repository,
-        buildChunks,
+        input.buildChunks,
         reference,
       );
       if (!mapped) return undefined;

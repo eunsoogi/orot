@@ -138,7 +138,11 @@ test('same protected Overview selection restores settled siblings while Visit fa
       store.getSnapshot().sessions.find(row => row.id === activeId)?.error,
     ).toBe('');
     await act(async () => release());
-    expect(await screen.findByText('결과를 준비하지 못했어요.')).toBeVisible();
+    expect(
+      await screen.findByText(
+        '진료 질문을 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
+      ),
+    ).toBeVisible();
     expect(
       store.getSnapshot().sessions.find(row => row.id === activeId)?.error,
     ).toContain('답변을 만들지 못했어요');

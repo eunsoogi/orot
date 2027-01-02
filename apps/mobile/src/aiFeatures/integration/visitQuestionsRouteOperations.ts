@@ -17,7 +17,12 @@ import type { SelectedAiResolution } from './provider';
 import { nextVisitQuestionsCopy as copy } from '../../nextVisitQuestions/copy';
 import type { GenerationOutcome } from '../../nextVisitQuestions/types';
 import { saveVisitQuestionRoute } from './visitQuestionsRouteSave';
-import { visitRouteGenerationResult } from './visitQuestionsRouteResult';
+import {
+  composeVisitRevalidation,
+  loadOptionalGeneratedArtifacts,
+  runOptionalPublicSearch,
+  visitRouteGenerationResult,
+} from './visitQuestionsRouteResult';
 import {
   runVisitWithConversationEvidence,
   type VisitConversationEvidence,
@@ -104,7 +109,11 @@ async function generate(
 ): Promise<VisitQuestionRouteGeneration> {
   if (input.signal.aborted) return { status: 'cancelled' };
   const context = await observeVisitPreflight('preflight_context', () =>
-    prepareVisitRouteContext(input.appointment.id, input.signal),
+    prepareVisitRouteContext(
+      input.appointment.id,
+      input.signal,
+      input.directOverview === true,
+    ),
   );
   if (input.signal.aborted || context.status === 'cancelled')
     return { status: 'cancelled' };
@@ -121,52 +130,41 @@ async function generate(
   if (preparation === 'cancelled') return { status: preparation };
   if (preparation === 'refresh_required')
     return { status: preparation, message: copy.generation.refreshRequired };
-  const publicSearch = await observeVisitPreflight('preflight_public', () =>
-    visitQuestionPublicSearch({
-      selected: input.selectedAi,
-      confirm: input.confirmConsent,
-      consent: input.consent,
-      query: context.query,
-      signal: input.signal,
-    }),
+  const publicSearch = await runOptionalPublicSearch(
+    () =>
+      observeVisitPreflight('preflight_public', () =>
+        visitQuestionPublicSearch({
+          selected: input.selectedAi,
+          confirm: input.confirmConsent,
+          consent: input.consent,
+          query: context.query,
+          signal: input.signal,
+        }),
+      ),
+    input.signal,
+    input.isCurrentOwner,
   );
-  if (
-    publicSearch.result.status === 'cancelled' ||
-    input.isCurrentOwner?.() === false
-  )
-    return { status: 'cancelled' };
+  if (publicSearch.cancelled) return { status: 'cancelled' };
 
   const collections: EvidenceCoverageState[] = [context.evidence];
-  const generated = await observeVisitPreflight(
-    'preflight_artifacts',
-    async () => input.generatedArtifactTools?.(),
+  const artifactsLoad = await observeVisitPreflight('preflight_artifacts', () =>
+    loadOptionalGeneratedArtifacts(
+      input.generatedArtifactTools,
+      input.signal,
+      input.isCurrentOwner,
+    ),
   );
+  if (artifactsLoad.cancelled) return { status: 'cancelled' };
+  const { generated, unread: extraUnreadCoverage } = artifactsLoad;
   if (input.signal.aborted || input.isCurrentOwner?.() === false)
     return { status: 'cancelled' };
   const periodTool = context.healthContextTool;
   const workflowContext: ReadyContext = {
     ...context,
-    async revalidateEvidence(references) {
-      const artifactReferences = references.filter(reference =>
-        generated?.owns(reference),
-      );
-      const localReferences = references.filter(
-        reference => !generated?.owns(reference),
-      );
-      // The generation signal is aborted on completion; later source opening needs a fresh validation signal.
-      return (
-        (!artifactReferences.length ||
-          Boolean(
-            generated &&
-            (await generated.validate(
-              artifactReferences,
-              new AbortController().signal,
-            )),
-          )) &&
-        (!localReferences.length ||
-          (await context.revalidateEvidence(localReferences)))
-      );
-    },
+    revalidateEvidence: composeVisitRevalidation(
+      generated,
+      context.revalidateEvidence,
+    ),
     ...(periodTool
       ? {
           healthContextTool: {
@@ -234,6 +232,7 @@ async function generate(
     caveats,
     revalidateSource(workflowContext),
     conversation,
+    extraUnreadCoverage,
   );
 }
 

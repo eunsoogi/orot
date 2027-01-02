@@ -22,6 +22,7 @@ import { RetainedSourceInvalidError } from './retainedSourceError';
 import { t } from '../../i18n';
 import { providerFailureKind } from '../../ragConversation/outcome';
 import { stableEvidenceReference } from './stableEvidenceReference';
+import { noticesBelowAnswer } from '../../nextVisitQuestions/questionListNotes';
 import { withUnreadSourceNotice } from '../../ragConversation/unreadSourceNotice';
 import { NO_SUPPORTED_OVERVIEW_VISIT_TOPIC } from '../../agent/visitQuestions/completeOverviewVisitContract';
 
@@ -167,16 +168,17 @@ export function createConversationVisitTurn(deps: {
     // A new card built without an unreadable local source names it in the same
     // app-owned paragraph as a conversation answer, directly above the card.
     // Photo and meal omission lines join it; they are never sent to a model.
+    const unreadAnswer = withUnreadSourceNotice(
+      {
+        status: 'answer',
+        answer: t('visitQuestions.conversation.answer.ready'),
+        citations: [],
+      },
+      result.generation.unreadCoverage ?? [],
+    ).answer;
     const answer = [
-      withUnreadSourceNotice(
-        {
-          status: 'answer',
-          answer: t('visitQuestions.conversation.answer.ready'),
-          citations: [],
-        },
-        result.generation.unreadCoverage ?? [],
-      ).answer,
-      ...(result.generation.localNotices ?? []),
+      unreadAnswer,
+      ...noticesBelowAnswer(result.generation.localNotices ?? [], unreadAnswer),
     ].join('\n\n');
     if (input.observer?.onRetentionCandidate) {
       const prepare = prepareConversationVisitRetention({
