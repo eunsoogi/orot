@@ -6,6 +6,7 @@ import {
   type ConversationPossibilityOriginalInput,
 } from './readConversationPossibilityOriginal';
 import { withWritePeriodCalculations } from './writePeriodCalculationScope';
+import { prepareReportBookmarkWrite } from './prepareReportBookmarkWrite';
 
 const table = 'saved_conversation_possibility_refs';
 
@@ -73,10 +74,9 @@ export function createSavedConversationPossibilityReference(
       const current = () => input.current() && isCurrentDatabase(database);
       let saved = false;
       try {
-        if (!current() || (await confirmProtected()) !== true || !current())
-          return false;
-        await ensure();
-        if (!current() || (await confirmProtected()) !== true || !current())
+        if (
+          !(await prepareReportBookmarkWrite(ensure, current, confirmProtected))
+        )
           return false;
         await database.transaction(async tx => {
           const accepted = await withWritePeriodCalculations(

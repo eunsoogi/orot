@@ -14,6 +14,7 @@ import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
 import { savedHealthSummaryCurrent } from './savedHealthSummaryValidation';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { readBookmarkedHistoricalHealthSummary } from './bookmarkedHistoricalHealthSummary';
+import { prepareReportBookmarkWrite } from './prepareReportBookmarkWrite';
 type Lease = { readonly id: string; readonly version: number };
 type BookmarkInput = {
   readonly artifactId: string;
@@ -122,10 +123,13 @@ export function createSavedHealthSummaryReferences(
       if (!input.current()) return false;
       const confirmProtected =
         input.archive?.confirmProtected ?? input.confirmProtected;
-      if ((confirmProtected && !(await confirmProtected())) || !input.current())
-        return false;
-      await ensure();
-      if ((confirmProtected && !(await confirmProtected())) || !input.current())
+      if (
+        !(await prepareReportBookmarkWrite(
+          ensure,
+          input.current,
+          confirmProtected,
+        ))
+      )
         return false;
       let saved = false;
       await database.transaction(async tx => {
