@@ -301,8 +301,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › button › 식단 탭` | `apps/mobile/src/navigation/__tests__/NavigationMeasuredShortRail.test.tsx` |
 | `any screen › button › 식사 {meals}개, 사진 {photos}장 내보내기` | `apps/mobile/src/diet/__tests__/DietDeletePlace.test.tsx` |
 | `any screen › button › 식사 사진 {index}/{count}` | `apps/mobile/src/diet/__tests__/MealDetailPhotoPreviewAccessibility.test.tsx` |
-| `any screen › button › 실제 비용 다시 확인` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `any screen › button › 실제 비용 확인` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
 | `any screen › button › 실제로 물어봤어요` | `apps/mobile/src/ragConversation/__tests__/ManualVisitSpacing.test.tsx` |
 | `any screen › button › 알림 끄기` | `apps/mobile/__tests__/reminderOriginControl.test.tsx` |
 | `any screen › button › 알림 시간 {time}. 바꾸려면 탭하세요.` | `apps/mobile/src/routes/__tests__/SettingsDailyReminderForeground.test.tsx` |
@@ -455,12 +453,9 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `any screen › link › #rag-conversation-message-*-citation-*` | `apps/mobile/src/ragConversation/__tests__/ConversationArchivedWebOriginalAction.sqlite.test.tsx` |
 | `any screen › link › <MarkdownInline run.text>` | `apps/mobile/src/ragConversation/__tests__/ConversationAssistantMarkdown.test.tsx` |
 | `any screen › link › App Store에서 업데이트` | `apps/mobile/src/appEntry/__tests__/FirstRunRestoreGate.test.tsx` |
-| `any screen › link › {brand} 결제 확인` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyIssuanceGuide.test.tsx` |
-| `any screen › link › {brand} 프로모션 크레딧 확인` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyIssuanceGuide.test.tsx` |
 | `any screen › link › {title} 원본 보기` | `apps/mobile/src/routes/__tests__/SettingsDataSourcesRoute.test.tsx` |
 | `any screen › link › 건강 데이터 연결` | `apps/mobile/src/routes/overview/OverviewDailyRecordStates.sqlite.test.tsx` |
 | `any screen › link › 등록한 식사 보기` | `apps/mobile/src/diet/__tests__/MealReviewRoute.test.tsx` |
-| `any screen › link › 제공자에서 크레딧 확인` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
 | `any screen › radio › #health-record-medication-option-*` | `apps/mobile/src/healthkit/__tests__/HealthRecordsMedicationDetailScreen.test.tsx` |
 | `any screen › radio › #voice-model-*` | `apps/mobile/src/voiceConversation/__tests__/voiceConversationCapability.test.tsx` |
 | `any screen › radio › #voice-tool-model-*` | `apps/mobile/src/voiceSettings/__tests__/OpenAiVoiceToolOptions.test.tsx` |
@@ -1090,7 +1085,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `apiKeyCard.accountInfo` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeySelectionChoices.test.tsx` |
 | `apiKeyCard.billing` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyCard.billingProjectKeyIssuance` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
-| `apiKeyCard.billingProjectKeyUsage` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
 | `apiKeyCard.cancel` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountCardEditing.test.tsx` |
 | `apiKeyCard.checking` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyCard.connect` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
@@ -1105,19 +1099,17 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `apiKeyCard.linkedAccountGuide` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
 | `apiKeyCard.manage` | `apps/mobile/src/providers/selection/__tests__/CatalogAccountAlignment.test.tsx` |
 | `apiKeyCard.openAIKeyIssuance` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
-| `apiKeyCard.openAIKeyUsage` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyCard.paidRegion` | `apps/mobile/src/providers/apiKey/__tests__/apiKeySelectionConfirmation.test.tsx` |
 | `apiKeyCard.placeholder` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyCard.readFailed` | `apps/mobile/src/voiceSettings/__tests__/OpenAIApiKeyAccountCard.test.tsx` |
 | `apiKeyCard.recipient` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyCard.reopen` | `apps/mobile/src/voiceSettings/__tests__/OpenAIApiKeyAccountCard.test.tsx` |
-| `apiKeyCard.reportedCostGuide` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
 | `apiKeyCard.saving` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountCardEditing.test.tsx` |
 | `apiKeyCard.unsupported` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyGuideLines.test.tsx` |
 | `apiKeyProvider.apiKey` | none |
 | `apiKeyProvider.disconnect` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
 | `apiKeyProvider.editKey` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountInitialStatus.test.tsx` |
-| `apiKeyProvider.error.cancelled` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyReportedCostRetention.test.tsx` |
+| `apiKeyProvider.error.cancelled` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyAccountMutationContinuity.test.tsx` |
 | `apiKeyProvider.error.invalid-key` | `apps/mobile/src/providers/apiKey/__tests__/RegistryApiKeyAccountCard.test.tsx` |
 | `apiKeyProvider.error.invalid-key-format` | `apps/mobile/src/voiceSettings/__tests__/OpenAIApiKeyAccountCard.test.tsx` |
 | `apiKeyProvider.error.invalid-request` | none |
@@ -3654,47 +3646,6 @@ Remove an item, or change its test to `none`, only when an issue decided it. Sta
 | `provider.selection.unavailableProvider` | none |
 | `provider.selection.unavailableSelection` | none |
 | `provider.selection.unsupportedCapabilities` | `apps/mobile/src/providers/selection/__tests__/ProviderSelectionAdaptiveLayout.test.tsx` |
-| `provider.usage.amountOf` | none |
-| `provider.usage.billing` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.credits` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.failed` | none |
-| `provider.usage.fiveHour` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.loading` | none |
-| `provider.usage.monthlySpendLimit` | `apps/mobile/src/routes/__tests__/SettingsProviderUsageDetails.test.tsx` |
-| `provider.usage.open` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.openCredits` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.openHint` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.openPromotionalCredits` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyIssuanceGuide.test.tsx` |
-| `provider.usage.openProviderBilling` | `apps/mobile/src/providers/apiKey/__tests__/ApiKeyIssuanceGuide.test.tsx` |
-| `provider.usage.percent` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.reportedCheck` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.reportedCheckAgain` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.reportedCost` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.reportedCostAwaitingPeriod` | `apps/mobile/src/providers/apiKey/__tests__/ReportedCostMonthStart.test.tsx` |
-| `provider.usage.reportedCostChecking` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.reportedCostEarlier` | `apps/mobile/src/providers/__tests__/ProviderReportedCostSection.test.tsx` |
-| `provider.usage.reportedCostFailed` | `apps/mobile/src/providers/__tests__/ProviderReportedCostSection.test.tsx` |
-| `provider.usage.reportedCostNoData` | `apps/mobile/src/providers/__tests__/ProviderReportedCostSection.test.tsx` |
-| `provider.usage.reportedCostNotChecked` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.reportedCostRefused` | `apps/mobile/src/providers/__tests__/ProviderReportedCostSection.test.tsx` |
-| `provider.usage.reportedDefault` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.reportedFreshness` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.reportedObserved` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.reportedPartial` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.reportedPeriod` | none |
-| `provider.usage.reportedTitle` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.reportedUnavailable` | `apps/mobile/src/routes/__tests__/SettingsProviderUsageDetails.test.tsx` |
-| `provider.usage.reset` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.spendLimitChecking` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.spendLimitFailed` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicMonthlySpendLimit.test.tsx` |
-| `provider.usage.spendLimitNone` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicMonthlySpendLimit.test.tsx` |
-| `provider.usage.spendLimitNotChecked` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.spendLimitUnavailable` | `apps/mobile/src/routes/__tests__/SettingsProviderUsageDetails.test.tsx` |
-| `provider.usage.spendLimitUnknown` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
-| `provider.usage.title` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.unavailable` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.weekly` | `apps/mobile/src/providers/__tests__/ProviderUsageSection.test.tsx` |
-| `provider.usage.workspaceSpendScope` | `apps/mobile/src/providers/apiKey/__tests__/AnthropicReportedUsagePanel.test.tsx` |
 | `publicWeb.check` | `apps/mobile/src/externalMedicalEvidence/__tests__/PublicWebSourceLinks.test.tsx` |
 | `publicWeb.generatedHint` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UICitedReopen.sqlite.test.tsx` |
 | `publicWeb.open` | `apps/mobile/src/ragConversation/__tests__/ConversationA2UICitedReopen.sqlite.test.tsx` |
