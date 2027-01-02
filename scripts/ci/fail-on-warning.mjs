@@ -10,6 +10,7 @@ import {
   isHermesUndeclaredWarning,
   hermesWarningClassifier,
 } from './pqueue-warning-disposition.mjs';
+import { parseReactHeaderWarning } from './react-header-warning-disposition.mjs';
 import { createWarningMarkerScanner } from './warning-marker-scanner.mjs';
 
 const command = process.argv.slice(2);
@@ -23,6 +24,7 @@ const mapDirectory =
 const mapPath = mapDirectory ? join(mapDirectory, `${basename(mapDirectory)}.map`) : null;
 const scanner = createWarningMarkerScanner({
   deferWarning: (line) => isHermesUndeclaredWarning(line) || isNativeExternalWarning(line),
+  deferSourceExcerpt: parseReactHeaderWarning,
 });
 
 /** Forward raw output unchanged and fail on warning markers without a documented non-defect disposition. */

@@ -14,17 +14,23 @@ const documentedAppIntentsNotice =
  * Count complete-line markers after joining chunks so split diagnostics match
  * their unsplit form.
  */
-export function createWarningMarkerScanner({ deferWarning = () => false } = {}) {
+export function createWarningMarkerScanner({
+  deferWarning = () => false,
+  deferSourceExcerpt = () => null,
+} = {}) {
   const deferred = [];
   const pending = { stdout: '', stderr: '' };
+  const excerpts = { stdout: null, stderr: null };
   let occurrences = 0;
   let acceptedOccurrences = 0;
   let blockingOccurrences = 0;
 
-  function countLine(line) {
+  function countLine(line, channel) {
     warningMarker.lastIndex = 0;
     // Normalize only the scanner input; the gate forwards the original bytes.
     const normalizedLine = line.replace(ansiControlSequence, '');
+    const excerpt = excerpts[channel];
+    excerpts[channel] = null;
     if (documentedAppIntentsNotice.test(normalizedLine)) {
       occurrences += 1;
       acceptedOccurrences += 1;
@@ -34,7 +40,30 @@ export function createWarningMarkerScanner({ deferWarning = () => false } = {}) 
     while (warningMarker.exec(normalizedLine)) lineOccurrences += 1;
     occurrences += lineOccurrences;
     blockingOccurrences += lineOccurrences;
-    if (lineOccurrences === 1 && deferWarning(normalizedLine)) deferred.push(normalizedLine);
+    if (excerpt) {
+      // Swift repeats a source diagnostic after its adjacent numbered three-line excerpt.
+      const numbered = /^\s*(\d+)\s+\|.*$/.exec(normalizedLine);
+      if (
+        lineOccurrences === 0 &&
+        numbered &&
+        +numbered[1] === excerpt.nextLine &&
+        excerpt.nextLine <= excerpt.sourceLine
+      ) {
+        excerpts[channel] = { ...excerpt, nextLine: excerpt.nextLine + 1 };
+      } else if (lineOccurrences === 1 && excerpt.nextLine === excerpt.sourceLine + 1) {
+        const caret = /^\s*\|([ ]+)(?:`-|\|-) warning: (.+)$/.exec(normalizedLine);
+        if (caret && caret[1].length === excerpt.sourceColumn && caret[2] === excerpt.message) {
+          deferred.push({ parent: excerpt.primary });
+          return;
+        }
+      }
+    }
+    if (lineOccurrences === 1 && deferWarning(normalizedLine)) {
+      const primary = { line: normalizedLine };
+      deferred.push(primary);
+      const origin = deferSourceExcerpt(normalizedLine);
+      if (origin) excerpts[channel] = { ...origin, primary, nextLine: origin.sourceLine - 2 };
+    }
   }
 
   return {
@@ -42,16 +71,17 @@ export function createWarningMarkerScanner({ deferWarning = () => false } = {}) 
       if (!(channel in pending)) throw new Error('Unknown warning output stream');
       const lines = (pending[channel] + chunk.toString('utf8')).split(/\r\n|\n|\r/);
       pending[channel] = lines.pop() ?? '';
-      for (const line of lines) countLine(line);
+      for (const line of lines) countLine(line, channel);
     },
     flush(channel) {
       if (!(channel in pending)) throw new Error('Unknown warning output stream');
-      if (pending[channel]) countLine(pending[channel]);
+      if (pending[channel]) countLine(pending[channel], channel);
       pending[channel] = '';
     },
     classifyDeferred(acceptWarning) {
-      for (const line of deferred.splice(0)) {
-        if (acceptWarning(line)) {
+      for (const entry of deferred.splice(0)) {
+        entry.accepted = entry.parent ? entry.parent.accepted === true : acceptWarning(entry.line);
+        if (entry.accepted) {
           blockingOccurrences -= 1;
           acceptedOccurrences += 1;
         }
