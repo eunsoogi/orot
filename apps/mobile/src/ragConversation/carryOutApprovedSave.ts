@@ -15,23 +15,20 @@ export interface ApprovedSaveLeaseHost {
 }
 
 export interface ApprovedSaveInput<T> {
-  /** Without it nothing can be held for a return, as in a Live voice call: one
-   * attempt is made, a stop also ends the confirmation, and errors are kept. */
+  /** Without an execution adapter, as in a Live call, make one attempt. */
   readonly execution?: ConversationExecutionAdapter;
+  readonly stopOnProtectionLoss?: boolean;
   readonly lease?: ApprovedSaveLeaseHost;
   /** Ends the request before the commit. After it, only another owner or source does. */
   readonly signal: AbortSignal;
-  /** Whether the owner, account, model, displayed questions and source are
-   * still the same, regardless of app phase or post-commit stop. */
+  /** The same owner and source, including after a late stop. */
   readonly sameOwner: () => boolean;
-  /** Optional listener that fires immediately when ownership is lost while held. */
   readonly watchOwner?: (onLost: () => void) => () => void;
   /** Fresh owner and device check before each step. `afterWrite` allows a stopped request. */
   readonly recheck?: (
     signal: AbortSignal,
     afterWrite?: boolean,
   ) => Promise<boolean>;
-  /** Writes the approved entry once while `fence()` remains true through commit. */
   readonly write: (
     fence: () => boolean,
     signal: AbortSignal,
@@ -83,12 +80,16 @@ export function createApprovedSaveSession<T>(
   else signal.addEventListener('abort', abortPreCommit, { once: true });
   const unwatchOwner = input.watchOwner?.(abortOwner);
   let left = false;
+  let protectionLost = false;
   const unwatchExecution = execution?.subscribe(event => {
-    if (
-      event.kind === 'phase' ||
-      (event.kind === 'protectedData' && !event.available)
-    )
+    if (event.kind === 'phase') left = true;
+    if (event.kind === 'protectedData' && !event.available) {
       left = true;
+      if (input.stopOnProtectionLoss) {
+        protectionLost = true;
+        abortPreCommit();
+      }
+    }
   });
   let released = false;
   let committed = false;
@@ -101,7 +102,6 @@ export function createApprovedSaveSession<T>(
   const renewLease = async () => {
     if (!released || !lease) return true;
     released = !(await lease.renew());
-    // A lease that arrived after the person left again must not end the request.
     if (released) lease.release();
     return !released;
   };
@@ -189,7 +189,7 @@ export function createApprovedSaveSession<T>(
       } catch (error) {
         failure = { error };
       }
-      if (execution) {
+      if (execution && !protectionLost) {
         if (until.aborted) break;
         if (await awayOrLocked()) continue;
       }
@@ -205,7 +205,7 @@ export function createApprovedSaveSession<T>(
       const verified = await confirm();
       if (verified !== undefined) return commit(verified);
     }
-    return { status: sameOwner() ? 'cancelled' : 'refused' };
+    return { status: sameOwner() && !protectionLost ? 'cancelled' : 'refused' };
   };
   const finish = () => {
     if (finished) return;

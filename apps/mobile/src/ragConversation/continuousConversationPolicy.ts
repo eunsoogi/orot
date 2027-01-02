@@ -1,4 +1,4 @@
-import { admittedDisplayLease } from './conversationSavedHistoryDisplay';
+import { admittedDisplayLease } from './conversationRefreshDisplay';
 import { planConversationSelectionRefresh } from './conversationRestoreSelectionPlan';
 import {
   createCanonicalHistoryRetry,
@@ -85,12 +85,12 @@ export function continuousConversationPolicy<
       version === epoch && !signal.aborted && nav?.current() !== false;
     const { activeId, sessions } = store.getSnapshot();
     const admitted = sessions.find(item => item.id === activeId);
-    const keepDisplay =
-      origin && admittedDisplayLease(admitted, options.retention);
+    const keepDisplay = admittedDisplayLease(admitted, options, origin);
     update(activeId, {
       modelSelectionPending: true,
       modelSelectionFailed: false,
       modelSelectionKeepsDisplay: Boolean(keepDisplay),
+      modelSelectionDisplayCurrent: keepDisplay?.current,
     });
     const work = (async () => {
       try {

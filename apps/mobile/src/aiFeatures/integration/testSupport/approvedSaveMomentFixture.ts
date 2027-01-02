@@ -160,8 +160,11 @@ export async function runApprovedGeneratedSaveMoment(input: {
       }
     };
 
+    const first = await runOnce(0);
+    const savedBeforeRepeat = await original.saved();
     return {
-      first: await runOnce(0),
+      first,
+      savedBeforeRepeat,
       second: input.repeat ? await runOnce(1) : undefined,
       triggered: st.triggered,
       writesWhileAway: st.writesWhileAway,

@@ -141,6 +141,7 @@ export function answerSaveSessionHooks(
 ) {
   return {
     execution: guard.execution,
+    stopOnProtectionLoss: true,
     lease: observer?.onApprovedSave?.(),
     sameOwner: () =>
       // Without a held save, as in a Live call, a lock also ends the save.

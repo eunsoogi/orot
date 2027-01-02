@@ -15,6 +15,10 @@ export interface SqlTransaction extends SqlExecutor {
 }
 
 export interface SqlDatabase extends SqlExecutor {
-  transaction(operation: (transaction: SqlTransaction) => Promise<void>): Promise<void>;
+  /** Guarded connections can recheck admission after queued work drains. */
+  transaction(
+    operation: (transaction: SqlTransaction) => Promise<void>,
+    beforeBegin?: () => Promise<boolean>,
+  ): Promise<void>;
   closeAsync?: () => Promise<void>;
 }

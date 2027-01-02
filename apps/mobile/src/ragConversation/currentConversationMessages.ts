@@ -1,4 +1,5 @@
 import type { ConversationSession } from './conversationSessionTypes';
+import { modelRefreshWithholdsDisplay } from './conversationRefreshDisplay';
 
 /** Interleave locally owned display-only rows using the same order and IDs as ordinary messages.
  * The result is for presentation/click targets only, never provider context. */
@@ -14,8 +15,7 @@ export function currentConversationMessages(
     session.restoring ||
     session.restoreFailed ||
     session.leaseRefreshRequired ||
-    session.modelSelectionFailed ||
-    (session.modelSelectionPending && !session.modelSelectionKeepsDisplay)
+    modelRefreshWithholdsDisplay(session)
   )
     return messages;
   const merged: (typeof messages)[number][] = [];

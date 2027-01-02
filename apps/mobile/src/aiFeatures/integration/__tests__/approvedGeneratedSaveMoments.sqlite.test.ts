@@ -52,7 +52,16 @@ describe('approved generated saves across departure and lock moments', () => {
           ['after-commit', 'leave'],
           ['after-commit', 'lock'],
         ] as const
-      ).map(row => [tool, ...row] as const),
+      )
+        .filter(
+          ([moment, event]) =>
+            !(
+              tool === 'remember-conversation-answer' &&
+              moment === 'in-write' &&
+              event === 'lock'
+            ),
+        )
+        .map(row => [tool, ...row] as const),
     ),
     models,
   ).map(([row, providerId]) => [...row, providerId] as const);
@@ -78,6 +87,27 @@ describe('approved generated saves across departure and lock moments', () => {
         answer: expect.stringContaining(expectedSavedText(tool)),
       });
       expect(result.second?.status).toBe('answer');
+    },
+    30000,
+  );
+
+  it.each(models)(
+    'an explicitly requested answer save rolls back on lock and only a new request writes (%s)',
+    async providerId => {
+      const result = await runApprovedGeneratedSaveMoment({
+        tool: 'remember-conversation-answer',
+        providerId,
+        app: makeApp(),
+        moment: 'in-write',
+        interruption: 'lock',
+        repeat: true,
+      });
+      expect(result.triggered).toBe(1);
+      expect(result.savedBeforeRepeat).toHaveLength(0);
+      expect(result.first).toMatchObject({ status: 'failure' });
+      expect(result.second).toMatchObject({ status: 'answer' });
+      expect(result.saved).toHaveLength(1);
+      expect(result.writesWhileAway).toBe(0);
     },
     30000,
   );

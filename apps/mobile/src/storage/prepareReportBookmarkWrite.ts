@@ -1,5 +1,8 @@
-/** Check the live owner and protection before setup and again at writer entry. */
+import type { SqlDatabase } from '@orot/storage';
+
+/** Check before setup, at writer entry, and again once the guarded queue admits the write. */
 export async function prepareReportBookmarkWrite(
+  database: SqlDatabase,
   ensure: () => Promise<void>,
   current: () => boolean,
   confirmProtected?: () => Promise<boolean | null>,
@@ -8,7 +11,11 @@ export async function prepareReportBookmarkWrite(
     current() &&
     (!confirmProtected || (await confirmProtected()) === true) &&
     current();
-  if (!(await admitted())) return false;
+  if (!(await admitted())) return;
   await ensure();
-  return admitted();
+  if (!(await admitted())) return;
+  return (write: Parameters<SqlDatabase['transaction']>[0]) =>
+    database.transaction(async tx => {
+      if (await admitted()) await write(tx);
+    }, admitted);
 }

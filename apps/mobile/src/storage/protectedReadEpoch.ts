@@ -103,11 +103,8 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
       epoch.mutation++;
       if (!searchIndexOnly) epoch.recordMutation++;
     };
-    // Direct execute shares the native connection with tx.execute. Either can
-    // make an admitted callback dirty, and op-sqlite commits after it returns.
     if (metadataOnly) epoch.pendingWorkoutMetadata++;
     else {
-      // Each live display admission is retired by this mutation tick.
       for (let i = 0; i < epoch.active; i++) traceDisplayAdmission('retired');
       for (const transaction of openTransactions) {
         if (owner !== transaction) transaction.foreign = true;
@@ -169,10 +166,14 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     query,
     deleteTrace,
   });
-  const ordinaryTransaction: SqlDatabase['transaction'] = operation => {
-    // Queued until the callback is admitted; settled after native settlement.
+  const ordinaryTransaction: SqlDatabase['transaction'] = (
+    operation,
+    admit,
+  ) => {
     const span = beginDatabaseTrace('transaction');
-    const run = () => transaction(operation, span);
+    const run = async () => {
+      if (!admit || (await admit())) await transaction(operation, span);
+    };
     const scheduled = nativeSettlement
       ? admission.exclusive(run)
       : admission.shared(run);
@@ -224,7 +225,6 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     },
   });
   attachProtectedReadEpoch(proxy, epoch);
-  // Reuse the original statement guard within an already admitted section.
   const executeScoped: SqlDatabase['execute'] = (sql, binds) =>
     query(sql, () => native.execute(sql, binds));
   registerExclusiveDatabaseSection(proxy, work =>

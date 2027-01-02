@@ -6,10 +6,7 @@ import type { ArchivedConversationPresentationMetadata } from '../storage/archiv
 import { dailyReportFields } from './dailyReportSectionLayout';
 import type { ConversationHistoryCursor } from './conversationHistoryPage';
 import type { DisplayMessage } from './conversationDisplayMessage';
-import type {
-  ConversationSession,
-  ConversationSessionOptions,
-} from './conversationSessionTypes';
+export { visibleSavedHistoryDisplay } from './conversationRefreshDisplay';
 import { splitContinuedInPlace } from './continuedInPlace';
 import { restoredConversationInterruptionCopy } from './restoredConversationInterruptionCopy';
 import type { ConversationRecoveryReason } from './conversationExecutionLease';
@@ -199,51 +196,4 @@ export function savedHistoryTranscript(
     historical.push(...shownRow);
   }
   return [...historical, ...live];
-}
-/** Never paint another route, pending account owner, or replaced lease's retained prose. */
-export function visibleSavedHistoryDisplay(
-  session: ConversationSession,
-  active = true,
-) {
-  if (
-    !active ||
-    session.quarantined ||
-    session.restoring ||
-    session.restoreFailed ||
-    session.leaseRefreshRequired ||
-    (session.modelSelectionPending && !session.modelSelectionKeepsDisplay) ||
-    session.modelSelectionFailed
-  )
-    return undefined;
-  return session.savedHistoryDisplay;
-}
-/** A send may retain mounted, already admitted rows during model confirmation.
- * It does not authorize dispatch, rehydrate data, or borrow a replacement lease. */
-export function admittedDisplayLease(
-  session: ConversationSession | undefined,
-  retention: ConversationSessionOptions['retention'],
-) {
-  if (
-    !session?.preparingSend ||
-    visibleSavedHistoryDisplay(session) === undefined
-  )
-    return;
-  const lease = retention?.activeLease(session.id);
-  if (!lease) return;
-  const { id, version } = lease;
-  return {
-    withholdUnless(
-      target: { id: string; version: number },
-      withhold: () => void,
-    ) {
-      const live = retention?.activeLease(session.id);
-      if (
-        target.id !== id ||
-        target.version !== version ||
-        live?.id !== id ||
-        live.version !== version
-      )
-        withhold();
-    },
-  };
 }

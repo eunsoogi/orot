@@ -74,11 +74,14 @@ export function createSavedConversationPossibilityReference(
       const current = () => input.current() && isCurrentDatabase(database);
       let saved = false;
       try {
-        if (
-          !(await prepareReportBookmarkWrite(ensure, current, confirmProtected))
-        )
-          return false;
-        await database.transaction(async tx => {
+        const transaction = await prepareReportBookmarkWrite(
+          database,
+          ensure,
+          current,
+          confirmProtected,
+        );
+        if (!transaction) return false;
+        await transaction(async tx => {
           const accepted = await withWritePeriodCalculations(
             tx,
             async validate => {

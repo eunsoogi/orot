@@ -46,7 +46,11 @@ export function carryUnsentText(
       ...(from.errorSurface ? { error: '' } : {}),
     }),
     to.id,
-    { ...editDraft(to, joined(to.draft, from.draft)), ...notice },
+    {
+      ...editDraft(to, joined(to.draft, from.draft)),
+      ...(!to.draft && { draftIdentity: from.draftIdentity }),
+      ...notice,
+    },
   );
 }
 

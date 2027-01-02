@@ -183,6 +183,7 @@ export interface ConversationSession {
   readonly createdAt: string;
   readonly draft: string;
   readonly draftEditRevision?: number;
+  readonly draftIdentity?: symbol;
   readonly messages: readonly DisplayMessage[];
   /** Dismissal affects only the live Overview overlay, never transcript storage. */
   readonly dismissedOverviewPlainFinalId?: number;
@@ -221,6 +222,7 @@ export interface ConversationSession {
   readonly modelSelectionPending?: boolean;
   readonly modelSelectionAdmissionRevision?: number;
   readonly modelSelectionKeepsDisplay?: boolean;
+  readonly modelSelectionDisplayCurrent?: () => boolean;
   readonly modelSelectionFailed?: boolean;
   readonly deletionError?: string;
   readonly quarantined?: boolean;

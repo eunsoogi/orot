@@ -48,15 +48,17 @@ export function captureReportBookmarkOwner(input: {
   /** Takes the sent command out of the input, but never what the person has
    * written there since. */
   const clearCommand = () => {
+    if (!original) return;
     const session = store
       .getSnapshot()
-      .sessions.find(row => row.id === sessionId);
-    if (
-      original &&
-      session?.draft === original.draft &&
-      session.draftEditRevision === original.draftEditRevision
-    )
-      store.setDraft(sessionId, '');
+      .sessions.find(row =>
+        original.draftIdentity
+          ? row.draftIdentity === original.draftIdentity
+          : row.id === sessionId &&
+            row.draftEditRevision === original.draftEditRevision,
+      );
+    if (session?.draft === original.draft && session.draft)
+      store.setDraft(session.id, '');
   };
   const stillCurrent = () => {
     const { activeId, sessions } = store.getSnapshot();
