@@ -117,6 +117,7 @@ export function ArchivedConversationVisitQuestions({
       allowDraftChanges: true,
       // The questions stay on screen while any message is sent.
       allowOwnSend: true,
+      keepAdmittedDisplay: true,
       onLost: lost,
       parkDisplay: park,
     });

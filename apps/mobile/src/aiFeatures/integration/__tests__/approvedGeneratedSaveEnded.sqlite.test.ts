@@ -106,7 +106,12 @@ it.each([
   },
 );
 
-it.each(cases(['leave', 'lock'], 'archived'))(
+it.each(
+  cases(['leave', 'lock'], 'archived').filter(
+    ([tool, , end]) =>
+      tool !== 'remember-conversation-answer' || end !== 'lock',
+  ),
+)(
   '%s of a %s original is stored once after the return when %s comes before the commit (%s)',
   async (tool, shown, end, providerId) => {
     const r = await save({ tool, shown, end, providerId, moment: 'in-write' });
@@ -114,6 +119,24 @@ it.each(cases(['leave', 'lock'], 'archived'))(
     expect(r.saved).toHaveLength(1);
     expect(r.error).toBe('');
     expect(r.last?.content).toContain(savedText(tool));
+  },
+);
+
+it.each(models)(
+  'an interrupted archived answer save does not write after unlock (%s)',
+  async providerId => {
+    const tool = 'remember-conversation-answer';
+    const r = await save({
+      tool,
+      shown: 'archived',
+      end: 'lock',
+      providerId,
+      moment: 'in-write',
+    });
+    expect(r.ended).toBe(1);
+    expect(r.saved).toEqual([]);
+    expect(r.busy).toBe(false);
+    expect(r.last?.content ?? '').not.toContain(savedText(tool));
   },
 );
 

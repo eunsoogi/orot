@@ -20,6 +20,8 @@ export function captureReportBookmarkOwner(input: {
   readonly mounted?: () => boolean;
   readonly allowDraftChanges?: boolean;
   readonly allowOwnSend?: boolean;
+  /** A stored card can read under the same already admitted display lease. */
+  readonly keepAdmittedDisplay?: boolean;
   readonly parkDisplay?: () => boolean;
   /** The person already sent the request. It needs its screen only at that
    * moment: another screen, another app, a new draft or the next message does
@@ -81,6 +83,9 @@ export function captureReportBookmarkOwner(input: {
       // The sent save writes a stored original without the model, even if
       // the refresh started on return is still pending or fails.
       (started ||
+        (input.keepAdmittedDisplay &&
+          session.modelSelectionKeepsDisplay &&
+          session.modelSelectionDisplayCurrent?.() === true) ||
         (!session.modelSelectionFailed &&
           (!session.modelSelectionPending ||
             (input.allowOwnSend &&
