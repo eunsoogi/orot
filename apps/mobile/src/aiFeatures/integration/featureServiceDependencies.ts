@@ -8,7 +8,7 @@ import type { AiFeatureServices } from './featureServiceTypes';
 
 type ConversationFixtureServices = Pick<
   AiFeatureServices,
-  'sendRagMessage' | 'loadSavedVisitQuestions'
+  'sendRagMessage' | 'loadSavedVisitQuestions' | 'dailyReport'
 >;
 
 /** Optional ports keep provider and persistence boundaries replaceable in focused tests. */
@@ -17,7 +17,7 @@ export interface AiFeatureServiceDependencies {
   readonly selectedAi?: SelectedAiResolverOptions;
   readonly loadLocalData?: () => Promise<AiFeatureLocalData>;
   readonly ragRunner?: typeof runRagConversationTurn;
-  /** Native fixtures can intercept dispatch and observe the independent saved visit read. */
+  /** Native fixtures may observe existing dispatch and saved-report presentation services. */
   readonly conversationFixture?: (
     services: ConversationFixtureServices,
   ) => ConversationFixtureServices;

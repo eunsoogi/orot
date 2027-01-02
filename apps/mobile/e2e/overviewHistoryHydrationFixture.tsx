@@ -1,4 +1,3 @@
-import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, NativeModules, StyleSheet, Text, View } from 'react-native';
 import App from '../App';
@@ -9,72 +8,13 @@ import {
   openLocalStorage,
 } from '../src/storage/secureDatabase';
 import { prepareMedicalDocumentPhotoAppearance } from './medicalDocumentPhotoAppearanceFixture';
-import { openAiFeatureLocalData } from '../src/aiFeatures/integration/localData';
-import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
 import {
-  historyFixtureModel as model,
-  historyFixtureReportId as runId,
   seedOverviewHistoryHydration,
+  type HistoryHydrationTarget,
 } from './overviewHistoryHydrationSeed';
-const provider = new InMemoryFakeLanguageModelProvider({
-  id: model.providerId,
-  error: {
-    code: 'invalid_request',
-    message: 'No inference in History fixture.',
-    retryable: false,
-  },
-});
+import { overviewHistoryHydrationDependencies } from './overviewHistoryHydrationDependencies';
 
-/** Delay one exact old report resolvable only on History. Do not hold a SQL
- * transaction or bypass any production source/revision check. */
-export function overviewHistoryHydrationDependencies(
-  wait: (signal: AbortSignal) => Promise<void>,
-): AiFeatureServiceDependencies {
-  return {
-    selectedAi: {
-      selectionStore: {
-        load: async () => model,
-        save: async () => {
-          throw new Error('The History fixture never changes selection.');
-        },
-        clear: async () => {
-          throw new Error('The History fixture never changes selection.');
-        },
-      },
-      loadAppleOption: async () => ({
-        provider,
-        modelId: model.modelId,
-        displayName: 'Synthetic History',
-        privacyBoundary: 'on-device',
-        availability: { status: 'available' },
-      }),
-    },
-    loadLocalData: async () => {
-      const data = await openAiFeatureLocalData();
-      return {
-        ...data,
-        summaryArtifactDiscovery: async registry => {
-          const discovery = await data.summaryArtifactDiscovery?.(registry);
-          if (!discovery)
-            throw new Error('History needs the actual local discovery reader');
-          return {
-            ...discovery,
-            async read(id, signal) {
-              if (id === runId) {
-                if (!signal)
-                  throw new Error('Protected fixture read requires a signal');
-                await wait(signal);
-              }
-              return discovery.read(id, signal);
-            },
-          };
-        },
-      };
-    },
-  };
-}
-
-let preparation: Promise<unknown> | undefined;
+let preparation: Promise<HistoryHydrationTarget> | undefined;
 function prepareProbe() {
   return (preparation ??= (async () => {
     const manager = NativeModules.SettingsManager;
@@ -92,20 +32,27 @@ function prepareProbe() {
       throw new Error('An owned synthetic History entry is required');
     const db = await openLocalConversationArchiveDatabase();
     if (!(await getCipherVersion())) throw new Error('SQLCipher unavailable');
-    await seedOverviewHistoryHydration(db, await openLocalStorage(), variant);
+    const target = await seedOverviewHistoryHydration(
+      db,
+      await openLocalStorage(),
+      variant,
+    );
     await prepareMedicalDocumentPhotoAppearance(settings, appearanceStore);
+    return target;
   })());
 }
 
 /** Reuse the stock App and the existing neutral encrypted appearance in the
  * known signed-out test launch. Do not mount after a failed seed or write. */
 export function OverviewHistoryHydrationProbeEntry() {
-  const [state, setState] = useState('preparing');
+  const [state, setState] = useState<
+    'preparing' | 'failed' | { target: HistoryHydrationTarget }
+  >('preparing');
   useEffect(() => {
     let active = true;
     prepareProbe().then(
-      () => {
-        if (active) setState('ready');
+      target => {
+        if (active) setState({ target });
       },
       () => {
         if (active) setState('failed');
@@ -115,14 +62,18 @@ export function OverviewHistoryHydrationProbeEntry() {
       active = false;
     };
   }, []);
-  return state === 'ready' ? (
-    <OverviewHistoryHydrationApp />
+  return typeof state === 'object' ? (
+    <OverviewHistoryHydrationApp target={state.target} />
   ) : (
     <Text testID="history-fixture-preparation-state">{state}</Text>
   );
 }
 
-function OverviewHistoryHydrationApp() {
+function OverviewHistoryHydrationApp({
+  target,
+}: {
+  readonly target: HistoryHydrationTarget;
+}) {
   const [read, setRead] = useState<'idle' | 'held' | 'cancelled'>('idle');
   const gate = useMemo(() => {
     let release: () => void = () => {};
@@ -131,7 +82,7 @@ function OverviewHistoryHydrationApp() {
       release = resolve;
     });
     return {
-      dependencies: overviewHistoryHydrationDependencies(signal => {
+      dependencies: overviewHistoryHydrationDependencies(target, signal => {
         if (finished || signal.aborted) return Promise.resolve();
         setRead('held');
         return new Promise<void>(resolve => {
@@ -154,7 +105,7 @@ function OverviewHistoryHydrationApp() {
         release();
       },
     };
-  }, []);
+  }, [target]);
   return (
     <View style={styles.root}>
       <App aiFeatureServiceDependencies={gate.dependencies} />

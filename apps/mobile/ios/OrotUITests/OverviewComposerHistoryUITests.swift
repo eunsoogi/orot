@@ -206,7 +206,7 @@ import XCTest
 
         @MainActor
         private func openHydrationHistory(_ app: XCUIApplication) throws -> XCUIElement {
-            XCTAssertTrue(UITestConditions.element(app, "overview-title").waitForExistence(timeout: 15), app.debugDescription)
+            XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "overview-title"), in: app), app.debugDescription)
             let command = UITestConditions.element(app, "conversation-composer-history")
             XCTAssertTrue(command.waitForExistence(timeout: 8) && command.isHittable)
             command.tap()
