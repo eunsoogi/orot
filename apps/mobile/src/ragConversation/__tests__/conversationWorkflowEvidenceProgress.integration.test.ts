@@ -1,5 +1,4 @@
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
-import { wrapEvidenceSearch } from '../../aiFeatures/integration/wrapEvidenceSearch';
 import { createEuropePmcEvidenceSearchTool } from '@orot/agent-runtime';
 import type {
   MultiAgentWorkflowOptions,
@@ -71,7 +70,9 @@ test.each([false, true])(
         parseInput: input => tool.parseInput(input),
         search: failedRead,
       };
-      const reportCalls = optionalGap ? 4 : 3;
+      // The last offered call repeats the same checked unchanged scope; no
+      // extra physical read is needed before the final writer.
+      const reportCalls = optionalGap ? 5 : 4;
       const finalId = 'model-' + (reportCalls + 1);
       const f = makeProvider([]);
       const wires: LanguageModelRequest[] = [];
@@ -89,7 +90,11 @@ test.each([false, true])(
                   id: 'read-' + wires.length,
                   name:
                     optionalGap && wires.length === 2 ? localTool.id : tool.id,
-                  arguments: { query: 'synthetic scope ' + wires.length },
+                  arguments: {
+                    query:
+                      'synthetic scope ' +
+                      Math.min(wires.length, reportCalls - 1),
+                  },
                 },
               ],
             });
@@ -100,14 +105,7 @@ test.each([false, true])(
           });
         },
       };
-      const original = workflowOptions(
-        provider,
-        wrapEvidenceSearch(tool, async (_request, _runtime, dispatch) => {
-          const result = await dispatch();
-          if (reads === 3) pause();
-          return result;
-        }),
-      );
+      const original = workflowOptions(provider, tool);
       const options: MultiAgentWorkflowOptions<unknown> = {
         ...original,
         tools: optionalGap ? [...original.tools, localTool] : original.tools,
@@ -141,6 +139,24 @@ test.each([false, true])(
           sessionVersion: 0,
         },
       );
+      // Interrupt after the real final context was durably prepared. The
+      // unchanged physical read is not terminal until its exact scope is reused.
+      const initialize = persisted.initialize.bind(persisted);
+      jest
+        .spyOn(persisted, 'initialize')
+        .mockImplementation(async (...args) => {
+          await initialize(...args);
+          const journal = persisted.operationJournal;
+          if (!journal) throw new Error('Expected the real operation journal.');
+          const loadOrCreate = journal.loadOrCreate.bind(journal);
+          jest
+            .spyOn(journal, 'loadOrCreate')
+            .mockImplementation(async input => {
+              const record = await loadOrCreate(input);
+              if (input.operationId === finalId + ':context') pause();
+              return record;
+            });
+        });
       const waitForContinue = jest.fn(async () => {
         expect(wires).toHaveLength(reportCalls);
         expect(search).toHaveBeenCalledTimes(3);
@@ -180,13 +196,19 @@ test.each([false, true])(
       expect(wires).toHaveLength(reportCalls + 1);
       expect(failedRead).toHaveBeenCalledTimes(optionalGap ? 1 : 0);
       expect(search).toHaveBeenCalledTimes(3);
+      expect(wires[reportCalls - 1]?.tools).toEqual(
+        expect.arrayContaining([expect.objectContaining({ name: tool.id })]),
+      );
       expect(wires[reportCalls]?.tools ?? []).toEqual([]);
       expect(wires[reportCalls]?.messages).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
             role: 'tool',
             toolCallId: 'read-' + reportCalls,
-            result: expect.objectContaining({ status: 'unchanged' }),
+            result: expect.objectContaining({
+              status: 'unchanged',
+              reused: true,
+            }),
           }),
         ]),
       );

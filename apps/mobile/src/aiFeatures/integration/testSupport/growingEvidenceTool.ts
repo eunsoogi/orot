@@ -96,13 +96,16 @@ export function syntheticReadTool(
   };
 }
 
-export const growingRead = (call: number): LanguageModelResponse => ({
+export const growingRead = (
+  call: number,
+  queryOrdinal = call,
+): LanguageModelResponse => ({
   text: '',
   toolCalls: [
     {
       id: `growing-read-${call}`,
       name: growingToolId,
-      arguments: { query: `synthetic ${call}` },
+      arguments: { query: `synthetic ${queryOrdinal}` },
     },
   ],
   finishReason: 'tool_calls',
