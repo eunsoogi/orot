@@ -203,6 +203,10 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
     await saveOverviewMetricSelection(records, ['sleep', 'steps']);
     expect((await display()).chart.metrics.sleep?.comparison?.recent).toBe(240);
     await expect(guarded(replacement.items)).resolves.toBe(false);
-    await expect(search()).resolves.toMatchObject({ items: [{ content }] });
+    const reselected = await search();
+    expect(reselected).toMatchObject({
+      items: [{ content: result.items[0]!.content }],
+    });
+    expect(materialValues(reselected.items[0]!.content)).toBe(content);
   });
 });
