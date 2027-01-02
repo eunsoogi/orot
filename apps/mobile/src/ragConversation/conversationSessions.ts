@@ -53,8 +53,8 @@ export function createConversationSessions(
       epoch.selection++;
       possibilityRollback?.retireSession?.(snapshot.activeId).catch(() => {});
     }
-    const photo = photoSurface.hasActivePhotos();
-    snapshot = files.keep(carry(options, snapshot, next, returns.carry, photo));
+    const held = photoSurface.activeAttachments();
+    snapshot = files.keep(carry(options, snapshot, next, returns.carry, held));
     if (opened && !disposed) listed?.open(next.activeId);
     photoSurface.directPhotoDrafts.revalidate();
     listeners.emit();

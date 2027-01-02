@@ -43,7 +43,8 @@ export async function performDirectPhotoSend(input: {
   const { prompt } = submission;
   const unavailable = t('ragConversation.photo.imageUnavailable');
   const refuse = () => {
-    setState({ images, message: unavailable });
+    setState({ images, ...(!store.continuous && { message: unavailable }) });
+    if (store.continuous) store.refuseSend(sessionId, unavailable);
     retired(controller);
   };
   const retain = store.retainDirectPhoto(sessionId);
@@ -66,10 +67,11 @@ export async function performDirectPhotoSend(input: {
       return;
     setState({
       ...(keepsPhotos && { images }),
-      ...(message && (!handed || !store.continuous) && { message }),
+      ...(message && !store.continuous && { message }),
     });
-    if (store.continuous && handed && message)
-      store.refuseSend(sessionId, message, 'acceptedPhotoFailure');
+    const surface = handed ? 'acceptedPhotoFailure' : 'composerPreflight';
+    if (store.continuous && message)
+      store.refuseSend(sessionId, message, surface);
   };
   const present: PublishDirectPhoto = event => {
     if (event && 'sessionId' in event && event.pending) frame = event;

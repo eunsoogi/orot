@@ -193,6 +193,40 @@ test('removing a returned photo keeps the notice locally without moving it to an
   });
 });
 
+test.each([false, true])(
+  'empty preflight notice moves across conversations only with a held document (%s)',
+  async hasDocument => {
+    f = await unsentMessageScreen();
+    const earlierDraft = 'Already written in the earlier conversation';
+    await act(() => {
+      f.store.setDraft(f.earlier, earlierDraft);
+      if (hasDocument)
+        f.store.directPhotoDrafts.documents.add({
+          kind: 'file',
+          draftKey: 'synthetic-key',
+          receipt: { id: 'doc-1', mediaType: 'text/plain', byteCount: 4 },
+        });
+      f.store.refuseSend(f.current, notSent, 'composerPreflight');
+    });
+    expect(screen.getByText(notSent)).toBeTruthy();
+
+    await act(async () => {
+      await f.store.select(f.earlier);
+    });
+    expect(f.activeId()).toBe(f.earlier);
+    expect(f.session()).toMatchObject({
+      draft: earlierDraft,
+      error: hasDocument ? notSent : '',
+    });
+    expect(Boolean(screen.queryByText(notSent))).toBe(hasDocument);
+    if (!hasDocument)
+      expect(f.session(f.current)).toMatchObject({
+        error: notSent,
+        errorSurface: 'composerPreflight',
+      });
+  },
+);
+
 test('a report that moves to another conversation shows no notice there', async () => {
   f = await unsentMessageScreen(undefined, (_storage, synthetic) => ({
     continuousReportSession: synthetic,

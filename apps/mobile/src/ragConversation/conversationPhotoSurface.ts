@@ -23,12 +23,14 @@ export function conversationPhotoSurface(
   };
   return {
     ...surface,
-    /** True when the currently active session still holds unsent or returned direct photos. */
-    hasActivePhotos() {
+    /** Unsent attachment state for the active session before a conversation switch. */
+    activeAttachments() {
       const id = activeId();
-      return (
-        id !== false && Boolean(surface.directPhotoDrafts.read(id)?.length)
-      );
+      return {
+        photos:
+          id !== false && Boolean(surface.directPhotoDrafts.read(id)?.length),
+        documents: surface.directPhotoDrafts.documents.all().length > 0,
+      };
     },
     clear(dispose = false) {
       retireAcceptedPhotoPresentation(surface.directPhotoDrafts);
