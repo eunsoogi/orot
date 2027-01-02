@@ -1,18 +1,19 @@
+import type { AlbumImportOperation } from './albumImportOperation';
 import { AlbumRetrySelection } from './albumRetrySelection';
 import { dietErrorMessage } from './mealPhotoErrors';
 export { dietErrorMessage, importFailureMessage } from './mealPhotoErrors';
 import type { DietRepository } from './dietRepository';
-import { runOnce, type InterruptibleRun } from './interruptibleRun';
+import type { InterruptibleRun } from './interruptibleRun';
 import {
   type MealPhotoImportFailure,
   type MealPhotoImportResult,
   type MealPhotoNative,
 } from './mealPhotoNative';
+import type { PreparedMealPhoto } from './mealRegistration';
 import {
-  deviceUtcOffsetMinutes,
-  prepareImportedPhotos,
-  type PreparedMealPhoto,
-} from './mealRegistration';
+  prepareAddResults,
+  discardImportedPhotos,
+} from './mealPhotoPreparation';
 
 /**
  * The add-photo flow shared by the home screen and the meal detail (SPEC 5.1).
@@ -49,6 +50,8 @@ export interface AddPhotoPorts {
   readonly ready?: () => Promise<boolean>;
   /** Repeats the duplicate check when a background or lock broke it. */
   readonly run?: InterruptibleRun;
+  readonly operation: AlbumImportOperation;
+  readonly retrying?: boolean;
 }
 
 async function cameraAllowed({
@@ -107,7 +110,9 @@ export async function addMealPhotos(
       if (!captured) return { kind: 'cancelled' };
       ({ results, cameraAt } = captured);
     } else {
-      results = await ports.native.pickPhotos();
+      results = await ports.operation.read(ports.native, true, () =>
+        ports.native.pickPhotos(ports.operation.id),
+      );
       if (results.length === 0) return { kind: 'cancelled' };
     }
     return prepareAddResults(
@@ -120,7 +125,9 @@ export async function addMealPhotos(
         : undefined,
     );
   } catch (error) {
-    return { kind: 'error', message: dietErrorMessage(error) };
+    return ports.operation.signal.aborted
+      ? { kind: 'cancelled' }
+      : { kind: 'error', message: dietErrorMessage(error) };
   }
 }
 
@@ -132,86 +139,28 @@ export async function retryAlbumPhotos(
 ): Promise<AddPhotoOutcome> {
   try {
     if (ports.ready && !(await ports.ready())) return { kind: 'cancelled' };
-    const { results, accepted } = await selection.read(ids);
+    const { results, accepted } = await selection.read(ids, ports.operation);
     if (!accepted) {
-      await discardImportedPhotos(ports.repository, results);
+      await discardImportedPhotos(
+        ports.repository,
+        results,
+        ports.operation.signal.aborted,
+      );
       return { kind: 'cancelled' };
     }
-    return prepareAddResults('album', results, ports, null, selection);
+    return prepareAddResults(
+      'album',
+      results,
+      { ...ports, retrying: true },
+      null,
+      selection,
+    );
   } catch (error) {
+    if (ports.operation.signal.aborted) return { kind: 'cancelled' };
     return {
       kind: 'error',
       message: dietErrorMessage(error),
       albumRetry: selection,
     };
   }
-}
-
-async function prepareAddResults(
-  source: AddPhotoSource,
-  results: MealPhotoImportResult[],
-  ports: AddPhotoPorts,
-  cameraAt: string | null,
-  albumRetry?: AlbumRetrySelection,
-): Promise<AddPhotoOutcome> {
-  try {
-    if (ports.ready && !(await ports.ready())) {
-      albumRetry?.release();
-      await discardImportedPhotos(ports.repository, results);
-      return { kind: 'cancelled' };
-    }
-    const at = (ports.now ?? (() => new Date()))();
-    const prepared = prepareImportedPhotos(results, {
-      now: at.toISOString(),
-      deviceOffsetMinutes: deviceUtcOffsetMinutes(at),
-      cameraAt,
-    });
-    await ports.repository.discardPhotos(prepared.repeatedIds);
-    const failures = albumRetry
-      ? albumRetry.items.map(item => item.reason)
-      : prepared.failures;
-    const failedPositions = albumRetry
-      ? albumRetry.items.map(item => item.position)
-      : source === 'album' && results.length > 1
-        ? prepared.failedPositions
-        : undefined;
-    const retry = albumRetry ? { albumRetry } : {};
-    // A single photo goes straight to saving, where a duplicate reports the meal that owns it.
-    const { photos, registered } =
-      prepared.photos.length <= 1
-        ? { photos: prepared.photos, registered: 0 }
-        : await (ports.run ?? runOnce)(() =>
-            ports.repository.withoutRegistered(prepared.photos),
-          );
-    return {
-      kind: 'prepared',
-      source,
-      photos,
-      failures,
-      ...retry,
-      failedPositions,
-      registered,
-    };
-  } catch (error) {
-    await discardImportedPhotos(ports.repository, results);
-    if (ports.ready && !(await ports.ready())) {
-      albumRetry?.release();
-      return { kind: 'cancelled' };
-    }
-    return {
-      kind: 'error',
-      message: dietErrorMessage(error),
-      ...(albumRetry ? { albumRetry } : {}),
-    };
-  }
-}
-/** Discard only prepared IDs; the repository protects copies already owned by a stored meal. */
-async function discardImportedPhotos(
-  repository: DietRepository,
-  results: readonly MealPhotoImportResult[],
-) {
-  const ids = results.flatMap(result =>
-    result.status === 'stored' ? [result.id] : [],
-  );
-  if (ids.length) await repository.discardPhotos(ids).catch(() => undefined);
 }

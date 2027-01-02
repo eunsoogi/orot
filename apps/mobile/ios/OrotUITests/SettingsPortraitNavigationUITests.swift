@@ -1,12 +1,12 @@
 import XCTest
 
 extension RootNavigationUITests {
-    /// Permissions and Sync owns one native scroller and no legacy Health Data cards.
+    /// The Anthropic account keeps connection and guidance without reporting.
     @MainActor
-    func verifyAnthropicUsageLayout(_ app: XCUIApplication) throws {
+    func verifyAnthropicAccountLayout(_ app: XCUIApplication) throws {
         tap(app, "settings-external-provider-anthropic-api")
         NavigationUITestConditions.route(app, markers: ["settings-api-account-screen"])
-        verifyAnthropicUsageCard(app)
+        verifyAnthropicAccountCard(app)
         tap(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
     }
@@ -24,32 +24,23 @@ extension RootNavigationUITests {
         verifyAnthropicKeyGuidance(app, screen: screen)
     }
 
-    /// Checks compact and Duo spacing of the connected Anthropic usage card and Korean scope guidance.
+    /// Checks compact and Duo spacing of the connected Anthropic account card and Korean scope guidance.
     @MainActor
-    private func verifyAnthropicUsageCard(_ app: XCUIApplication) {
+    private func verifyAnthropicAccountCard(_ app: XCUIApplication) {
         let screen = UITestConditions.element(app, "settings-api-account-screen")
-        let card = UITestConditions.element(app, "provider-usage-card")
-        let usageLink = UITestConditions.element(app, "provider-usage-official")
-        let creditsLink = UITestConditions.element(app, "provider-usage-official-credits")
-        XCTAssertTrue(card.waitForAppearance(), app.debugDescription)
-        XCTAssertTrue(usageLink.waitForAppearance(), app.debugDescription)
-        XCTAssertTrue(creditsLink.waitForAppearance(), app.debugDescription)
-        verifyReportedCostStates(app, screen: screen, card: card)
-
-        FormUITestConditions.reveal(creditsLink, in: app, scroll: screen)
-        XCTAssertEqual(usageLink.elementType, .link)
-        XCTAssertEqual(creditsLink.elementType, .link)
-        XCTAssertFalse(usageLink.label.isEmpty)
-        XCTAssertFalse(creditsLink.label.isEmpty)
-        XCTAssertTrue(usageLink.isHittable, app.debugDescription)
-        XCTAssertTrue(creditsLink.isHittable, app.debugDescription)
-        XCTAssertGreaterThanOrEqual(usageLink.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(creditsLink.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(usageLink.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(creditsLink.frame.width, 44)
-        // Adjacent 44pt targets sit flush without an extra card gap or excessive bottom padding.
-        XCTAssertEqual(creditsLink.frame.minY - usageLink.frame.maxY, 0, accuracy: 2)
-        XCTAssertLessThanOrEqual(card.frame.maxY - creditsLink.frame.maxY, 12)
+        let edit = UITestConditions.element(app, "anthropic-api-edit")
+        XCTAssertTrue(edit.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(UITestConditions.element(app, "anthropic-api-remove").exists, app.debugDescription)
+        for identifier in ["provider-usage-section", "provider-usage-card", "provider-reported-usage-refresh", "provider-usage-official", "provider-usage-official-credits"] {
+            XCTAssertFalse(UITestConditions.element(app, identifier).exists, app.debugDescription)
+        }
+        let keyLink = UITestConditions.element(app, "anthropic-api-key-page")
+        XCTAssertTrue(keyLink.waitForAppearance(), app.debugDescription)
+        FormUITestConditions.reveal(keyLink, in: app, scroll: screen)
+        XCTAssertEqual(keyLink.elementType, .link)
+        XCTAssertTrue(keyLink.isHittable, app.debugDescription)
+        XCTAssertGreaterThanOrEqual(min(keyLink.frame.height, keyLink.frame.width), 44)
+        XCTAssertFalse(keyLink.label.isEmpty)
 
         verifyAnthropicKeyGuidance(app, screen: screen)
     }
@@ -58,10 +49,10 @@ extension RootNavigationUITests {
     @MainActor
     private func verifyAnthropicKeyGuidance(_ app: XCUIApplication, screen: XCUIElement) {
         let notices = app.staticTexts.matching(identifier: "anthropic-api-notice")
-        XCTAssertEqual(notices.count, 4, app.debugDescription)
+        XCTAssertEqual(notices.count, 3, app.debugDescription)
         let labels = notices.allElementsBoundByIndex.map(\.label)
-        XCTAssertEqual(labels.map { $0.contains("Linked account") }, [false, true, false, false], "\(labels)")
-        XCTAssertEqual(labels.map { $0.contains("Scope") }, [false, false, true, false], "\(labels)")
+        XCTAssertEqual(labels.map { $0.contains("Linked account") }, [false, true, false], "\(labels)")
+        XCTAssertEqual(labels.map { $0.contains("Scope") }, [false, false, true], "\(labels)")
         for index in labels.indices {
             let notice = notices.element(boundBy: index)
             if notice.frame.height > screen.frame.height / 2 {
@@ -100,45 +91,6 @@ extension RootNavigationUITests {
             return nil
         }
         return window
-    }
-
-    /// The synthetic provider reports a cost, then fails, then stays open. The earlier cost must stay beside both later states.
-    @MainActor
-    private func verifyReportedCostStates(_ app: XCUIApplication, screen: XCUIElement, card: XCUIElement) {
-        let state = UITestConditions.element(app, "provider-reported-usage-state")
-        let cost = UITestConditions.element(app, "provider-reported-usage-cost")
-        let earlier = UITestConditions.element(app, "provider-reported-usage-earlier")
-        let action = UITestConditions.element(app, "provider-reported-usage-refresh")
-        func verify(_ texts: [XCUIElement], action label: String) {
-            UITestConditions.value(action, equals: label)
-            FormUITestConditions.reveal(action, in: app, scroll: screen)
-            XCTAssertGreaterThanOrEqual(min(action.frame.height, action.frame.width), 44)
-            for element in texts + [action] {
-                XCTAssertGreaterThanOrEqual(element.frame.minX, card.frame.minX - 1)
-                XCTAssertLessThanOrEqual(element.frame.maxX, card.frame.maxX + 1)
-            }
-            // Separate elements in reading order, without overlap, above the action.
-            for (upper, lower) in zip(texts, texts.dropFirst() + [action]) {
-                XCTAssertLessThanOrEqual(upper.frame.maxY, lower.frame.minY + 1)
-            }
-        }
-
-        UITestConditions.value(state, equals: "아직 실제 비용을 확인하지 않았어요.")
-        XCTAssertFalse(cost.exists)
-        verify([state], action: "실제 비용 확인")
-        action.tap()
-        UITestConditions.value(cost, equals: "크레딧 적용 전 비용 USD 12345.67000000")
-        verify([cost], action: "실제 비용 다시 확인")
-        XCTAssertFalse(state.exists || earlier.exists, app.debugDescription)
-        action.tap()
-        UITestConditions.value(state, equals: "실제 비용을 불러오지 못했어요.")
-        XCTAssertEqual(cost.label, "크레딧 적용 전 비용 USD 12345.67000000")
-        UITestConditions.value(earlier, equals: "위 비용은 이전에 확인한 값이에요.")
-        verify([cost, state, earlier], action: "실제 비용 다시 확인")
-        action.tap()
-        UITestConditions.value(state, equals: "실제 비용을 확인하고 있어요.")
-        XCTAssertFalse(earlier.exists || action.isEnabled, app.debugDescription)
-        verify([cost, state], action: "실제 비용 다시 확인")
     }
 
     @MainActor
@@ -206,7 +158,7 @@ extension RootNavigationUITests {
         NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
         tap(app, "settings-external-provider-anthropic-api")
         NavigationUITestConditions.route(app, markers: ["settings-api-account-screen"])
-        verifyAnthropicUsageCard(app)
+        verifyAnthropicAccountCard(app)
     }
 
     /// Preserves the Settings panel and accessibility checks when rotation is unavailable.

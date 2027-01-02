@@ -1,3 +1,4 @@
+import { AlbumImportOperation } from '../albumImportOperation';
 import type { DietRepository } from '../dietRepository';
 import { failureNotice, registerAddedPhotos } from '../dietRegistration';
 import { addMealPhotos } from '../mealPhotoAdd';
@@ -34,13 +35,14 @@ test.each([6, 30, 100])(
     }));
     fake.enqueue(picked);
     const outcome = await addMealPhotos('album', {
+      operation: new AlbumImportOperation(() => {}),
       native: fake.native,
       repository: repositoryStub(),
       askForAnotherShot: jest.fn(),
       now,
     });
     // The picker gets no limit.
-    expect(fake.native.pickPhotos).toHaveBeenCalledWith();
+    expect(fake.native.pickPhotos).toHaveBeenCalledWith(expect.any(String));
     expect(
       outcome.kind === 'prepared' && outcome.photos.map(photo => photo.id),
     ).toEqual(picked.map(photo => photo.id));
@@ -53,6 +55,7 @@ test('a save left with one photo after removing duplicates still reports them', 
   fake.enqueue([storedResult('a', '2026-12-07T12:10:00'), duplicate]);
   const repository = repositoryStub([duplicate.contentHash]);
   const outcome = await addMealPhotos('album', {
+    operation: new AlbumImportOperation(() => {}),
     native: fake.native,
     repository,
     askForAnotherShot: jest.fn(),
@@ -76,6 +79,7 @@ test('a failed first shot ends the camera without asking about zero photos', asy
   fake.enqueue([{ status: 'failed', reason: 'failed' }]);
   const ask = jest.fn(async () => true);
   const outcome = await addMealPhotos('camera', {
+    operation: new AlbumImportOperation(() => {}),
     native: fake.native,
     repository: repositoryStub(),
     askForAnotherShot: ask,
@@ -104,6 +108,7 @@ test.each([6, 30])(
     );
     const ask = jest.fn(async (taken: number) => taken < count);
     const outcome = await addMealPhotos('camera', {
+      operation: new AlbumImportOperation(() => {}),
       native: fake.native,
       repository: repositoryStub(),
       askForAnotherShot: ask,
@@ -134,6 +139,7 @@ test('photos left out of a large selection are named by their place and reason',
   );
   const notice = async () => {
     const outcome = await addMealPhotos('album', {
+      operation: new AlbumImportOperation(() => {}),
       native: fake.native,
       repository: repositoryStub(),
       askForAnotherShot: jest.fn(),

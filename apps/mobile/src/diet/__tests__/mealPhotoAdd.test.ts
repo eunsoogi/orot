@@ -1,3 +1,4 @@
+import { AlbumImportOperation } from '../albumImportOperation';
 import type { DietRepository } from '../dietRepository';
 import { registerAddedPhotos } from '../dietRegistration';
 import { addMealPhotos } from '../mealPhotoAdd';
@@ -36,6 +37,7 @@ test('camera shots continue with another shot and keep the shutter time', async 
     .mockResolvedValueOnce(false);
   const repository = repositoryStub();
   const outcome = await addMealPhotos('camera', {
+    operation: new AlbumImportOperation(() => {}),
     native: fake.native,
     repository,
     askForAnotherShot: ask,
@@ -69,6 +71,7 @@ test('camera shots continue with another shot and keep the shutter time', async 
 test('a denied camera reports camera_denied without opening the camera', async () => {
   const fake = fakeNative({ camera: 'denied' });
   const outcome = await addMealPhotos('camera', {
+    operation: new AlbumImportOperation(() => {}),
     native: fake.native,
     repository: repositoryStub(),
     askForAnotherShot: jest.fn(),
@@ -82,6 +85,7 @@ test('a cancelled picker creates nothing', async () => {
   const fake = fakeNative();
   const repository = repositoryStub();
   const outcome = await addMealPhotos('album', {
+    operation: new AlbumImportOperation(() => {}),
     native: fake.native,
     repository,
     askForAnotherShot: jest.fn(),
@@ -105,6 +109,7 @@ test('several album photos drop registered ones and go to the review with failur
   ]);
   const repository = repositoryStub([registered.contentHash]);
   const outcome = await addMealPhotos('album', {
+    operation: new AlbumImportOperation(() => {}),
     native: fake.native,
     repository,
     askForAnotherShot: jest.fn(),
@@ -134,6 +139,7 @@ test('one album photo already saved points to its meal', async () => {
     savedMealIds: [],
   });
   const outcome = await addMealPhotos('album', {
+    operation: new AlbumImportOperation(() => {}),
     native: fake.native,
     repository,
     askForAnotherShot: jest.fn(),
@@ -159,6 +165,7 @@ test('a protected-data error becomes the unlock message', async () => {
   });
   await expect(
     addMealPhotos('album', {
+      operation: new AlbumImportOperation(() => {}),
       native: fake.native,
       repository: repositoryStub(),
       askForAnotherShot: jest.fn(),

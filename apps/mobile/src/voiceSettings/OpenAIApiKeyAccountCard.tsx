@@ -1,4 +1,3 @@
-import { ProviderUsageSection } from '../providers/ProviderUsageSection';
 import { ApiKeyAccountCard } from '../providers/apiKey/ApiKeyAccountCard';
 import { useApiKeyAccountState } from '../providers/apiKey/useApiKeyAccount';
 import { openAIApiKeyAccountAdapter } from './openAIApiKeyAccount';
@@ -15,9 +14,6 @@ export function OpenAIApiKeyAccountCard({
       provider={openAIApiKeyCardProvider}
       account={account}
       hideHeading={hideHeading}
-      connectedDetails={
-        hideHeading ? <ProviderUsageSection provider="openai-api" /> : undefined
-      }
     />
   );
 }

@@ -1,3 +1,4 @@
+import type { AlbumImportOperation } from './albumImportOperation';
 import type {
   MealPhotoImportFailure,
   MealPhotoImportResult,
@@ -44,6 +45,7 @@ export class AlbumRetrySelection {
 
   async read(
     ids: readonly string[],
+    operation: AlbumImportOperation,
   ): Promise<{ results: MealPhotoImportResult[]; accepted: boolean }> {
     if (!this.live || this.running || !this.native.retryPickedPhotos)
       return { results: [], accepted: false };
@@ -51,14 +53,42 @@ export class AlbumRetrySelection {
     if (!requested.length) return { results: [], accepted: false };
     this.running = true;
     try {
-      const results = await this.native.retryPickedPhotos(
-        requested.map(item => item.id),
-      );
-      if (results.length !== requested.length || !this.live)
+      const load = () =>
+        this.native.retryPickedPhotos!(
+          requested.map(item => item.id),
+          operation.id,
+        );
+      const results = await operation.read(this.native, false, load);
+      if (
+        results.length !== requested.length ||
+        !this.live ||
+        operation.signal.aborted
+      )
         return { results, accepted: false };
       const byId = new Map(
         requested.map((item, index) => [item.id, results[index]!]),
       );
+      const prior = this.items;
+      const consumed = requested.flatMap((item, index) => {
+        const result = results[index];
+        return result?.status === 'stored'
+          ? [{ retryId: item.id, photoId: result.id }]
+          : [];
+      });
+      const finish = async (cancelled: boolean) => {
+        const accepted = consumed
+          .filter(
+            item =>
+              !cancelled || !this.live || operation.acceptedPhoto(item.photoId),
+          )
+          .map(item => item.retryId);
+        if (this.live && cancelled)
+          this.remaining = prior.filter(item => !accepted.includes(item.id));
+        if (accepted.length)
+          await this.native
+            .releasePickedPhotos?.(accepted)
+            .catch(() => undefined);
+      };
       this.remaining = this.items.flatMap(item => {
         const result = byId.get(item.id);
         if (!result) return [item];
@@ -66,6 +96,7 @@ export class AlbumRetrySelection {
           ? []
           : [{ ...item, reason: result.reason }];
       });
+      operation.settle(finish);
       return { results, accepted: true };
     } finally {
       this.running = false;

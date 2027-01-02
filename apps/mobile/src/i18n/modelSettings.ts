@@ -195,7 +195,7 @@ export const modelSettingsKo = {
   'modelSettings.listPrivacy':
     '목록 조회는 음성이나 대화 내용을 보내지 않으며 통화를 시작하지 않습니다.',
   'modelSettings.apiPrivacy':
-    'API 처리에는 음성과 대화 내용의 OpenAI 전송 및 API 사용 요금이 발생할 수 있습니다. ChatGPT 로그인과 API 키는 별개입니다. 이용 가능한 크레딧은 API 계정에서 확인하세요.',
+    'API 처리에는 음성과 대화 내용의 OpenAI 전송 및 API 사용 요금이 발생할 수 있습니다. ChatGPT 로그인과 API 키는 별개입니다.',
   'modelSettings.selectedAiPrefix': '선택한 AI',
   'modelSettings.savedModelUnavailable':
     '저장된 모델 {model}의 현재 사용 가능 여부를 확인하지 못했습니다. 선택은 유지되며 다른 모델로 자동 전환하지 않습니다.',

@@ -14,7 +14,7 @@ export function albumFailureNotice(selection: AlbumRetrySelection | undefined) {
 
 export function albumRetryActions(
   selection: AlbumRetrySelection | undefined,
-  retry: (ids: readonly string[]) => void,
+  retry: (ids: readonly string[], origin: string) => void,
   disabled = false,
 ): DietNoticeContent['retryActions'] {
   const items = selection?.items ?? [];
@@ -31,15 +31,36 @@ export function albumRetryActions(
       ]
         .filter(Boolean)
         .join(', '),
-      onPress: () => retry([item.id]),
+      onPress: () => retry([item.id], `diet-album-retry-${item.position}`),
       disabled,
       testID: `diet-album-retry-${item.position}`,
     })),
     {
       title: t('diet.day.retryFailed'),
-      onPress: () => retry(items.map(item => item.id)),
+      onPress: () =>
+        retry(
+          items.map(item => item.id),
+          'diet-album-retry-all',
+        ),
       disabled,
       testID: 'diet-album-retry-all',
     },
   ];
+}
+
+/** Keep unrelated notice text/actions; only replace the previously displayed retry failure. */
+export function refreshAlbumRetryNotice(
+  previous: DietNoticeContent,
+  before: string | undefined,
+  selection: AlbumRetrySelection,
+  retry: (ids: readonly string[], origin: string) => void,
+): DietNoticeContent | null {
+  const after = albumFailureNotice(selection);
+  const retryActions = albumRetryActions(selection, retry);
+  const message = before
+    ? previous.message.replace(before, after ?? '').trim()
+    : previous.message;
+  return message || retryActions?.length
+    ? { ...previous, message, retryActions }
+    : null;
 }
