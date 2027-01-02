@@ -1,6 +1,7 @@
 import { createConversationPagedRestoreState } from '../conversationPagedRestoreState';
 import { createEmptyConversation } from '../conversationEmptySession';
 import { render, screen } from '@testing-library/react-native';
+import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { ConversationMessage } from '../ConversationMessage';
 import { conversationRestoredMessages } from '../conversationRestoredMessages';
 import {
@@ -51,13 +52,16 @@ test.each(['history', 'tool'] as const)(
     ).toBeNull();
     store.dispose();
     const resume = jest.fn();
+    // Reduce Motion settles AiResponseText's decorative fade-in immediately in host tests.
     await render(
-      <ConversationMessage
-        message={notice}
-        onContinueCold={resume}
-        onOpenSource={jest.fn()}
-        onLinkError={jest.fn()}
-      />,
+      <NavigationMotionContext.Provider value>
+        <ConversationMessage
+          message={notice}
+          onContinueCold={resume}
+          onOpenSource={jest.fn()}
+          onLinkError={jest.fn()}
+        />
+      </NavigationMotionContext.Provider>,
     );
     expect(
       screen.getByTestId('rag-conversation-unavailable-body'),

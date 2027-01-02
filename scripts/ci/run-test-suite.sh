@@ -53,13 +53,18 @@ if [[ "$is_mobile_shard" == true ]]; then
 fi
 
 log_path="$artifact_dir/unit-test.log"
-if [[ "$is_mobile_shard" == true && "${OROT_MOBILE_TEST_MAP_COLLECT:-0}" == "1" ]]; then
+if [[ "${OROT_MOBILE_TEST_MAP_COLLECT:-0}" == "1" ]]; then
   export OROT_MOBILE_TEST_MAP_DIR="$PWD/$artifact_dir/test-map"
+fi
+# Every mobile run records what its tests show; docs/user-features.md is checked against it.
+if [[ "$is_mobile_shard" == true ]]; then
+  export OROT_USER_FEATURE_DIR="$PWD/$artifact_dir/user-features"
 fi
 
 scripts/ci/run-command.sh unit "$log_path" -- "${command[@]}"
 command_status=$?
 receipt_status=0
+feature_status=0
 
 if [[ "$is_mobile_shard" == true ]]; then
   # Needs the times of the files, which the sanitized result leaves out.
@@ -70,11 +75,19 @@ if [[ "$is_mobile_shard" == true ]]; then
     node scripts/ci/run-mobile-selection.mjs receipt "$OROT_MOBILE_PLAN" "$lane" "$raw_jest_json" "$artifact_dir/jest-sanitized.json" "$artifact_dir/selected-lane.json" || receipt_status=$?
   fi
   rm -f "$raw_jest_json"
-  rm -rf "$artifact_dir/test-map/linemaps"
+  # Resolve source names before uploading. The aggregate job has no installed dependencies.
+  if [[ -d "$OROT_USER_FEATURE_DIR" ]]; then
+    node scripts/ci/user-features.mjs name "$OROT_USER_FEATURE_DIR" || feature_status=$?
+  elif [[ "$command_status" -eq 0 ]]; then
+    printf 'Mobile lane %s did not record user feature evidence.\n' "$lane" >&2
+    feature_status=1
+  fi
 fi
+rm -rf "$artifact_dir/test-map/linemaps"
 
 node scripts/ci/require-jest-summary.mjs "$log_path" unit "$expected_runs"
 summary_status=$?
 if [[ "$command_status" -ne 0 ]]; then exit "$command_status"; fi
 if [[ "$receipt_status" -ne 0 ]]; then exit "$receipt_status"; fi
+if [[ "$feature_status" -ne 0 ]]; then exit "$feature_status"; fi
 exit "$summary_status"

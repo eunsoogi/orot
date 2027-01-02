@@ -35,6 +35,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up pnpm
@@ -60,6 +61,19 @@ jobs:
 
       - name: Install frozen workspace dependencies
         run: scripts/ci/run-command.sh install "$RUNNER_TEMP/orot-gate-tests/install.log" -- pnpm install --frozen-lockfile
+
+      # Both checks read the whole checkout, so they run for every pull request.
+      # The first parent of the merge checkout is the main commit that the pull request merges onto.
+      - name: Check code size budgets
+        shell: bash
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: node scripts/ci/code-size.mjs check ${PULL_REQUEST:+--base HEAD^1 --pr "$PULL_REQUEST"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the list of user-visible features
+        shell: bash
+        env: { BASE: "${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}" }
+        run: node scripts/ci/user-features.mjs check-source ${BASE:+--base "$BASE"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Run app feature tests
         run: scripts/ci/run-command.sh gate-tests "$RUNNER_TEMP/orot-gate-tests/gate-tests.log" -- node --test scripts/ci/tests/*.test.mjs

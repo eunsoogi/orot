@@ -58,6 +58,12 @@ export function commitFiles(cwd, commit) {
     entries,
     paths: new Set(objects.keys()),
     symlinks: new Set(entries.filter((entry) => entry.mode === '120000').map(({ path }) => path)),
+    /** Read many files with one Git process before they are used. */
+    load: (paths) =>
+      readBlobs(
+        cwd,
+        [...paths].map((path) => objects.get(path)),
+      ),
     readFile(path) {
       const object = objects.get(path);
       if (!object) throw new Error('Missing repository file: ' + path);

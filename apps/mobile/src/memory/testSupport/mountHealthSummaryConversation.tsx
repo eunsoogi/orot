@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
+import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';
 import {
   ConversationSessionsProvider,
@@ -22,15 +23,18 @@ export async function mountHealthSummaryConversation(
     return null;
   }
   const view = await render(
-    <ConversationSessionsProvider options={options}>
-      <OwnStore />
-      <ConversationScreen
-        onSend={onSend}
-        isEntryCurrent={active}
-        onBack={jest.fn()}
-        onOpenSource={jest.fn()}
-      />
-    </ConversationSessionsProvider>,
+    // Reduce Motion settles AiResponseText's decorative fade-in immediately in host tests.
+    <NavigationMotionContext.Provider value>
+      <ConversationSessionsProvider options={options}>
+        <OwnStore />
+        <ConversationScreen
+          onSend={onSend}
+          isEntryCurrent={active}
+          onBack={jest.fn()}
+          onOpenSource={jest.fn()}
+        />
+      </ConversationSessionsProvider>
+    </NavigationMotionContext.Provider>,
   );
   await screen.findByTestId('health-summary-card');
   return Object.assign(view, { store });

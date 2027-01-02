@@ -8,6 +8,7 @@ import {
 import { useState, useSyncExternalStore } from 'react';
 import { Pressable, Text } from 'react-native';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
+import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { ConversationHistory } from '../ConversationHistory';
 import {
   createConversationSessions,
@@ -24,7 +25,8 @@ function MountedTranscript({ store }: { store: ConversationSessions }) {
   const session = sessions.find(row => row.id === activeId)!;
   const [passiveCount, setCount] = useState(0);
   return (
-    <>
+    // Reduce Motion settles AiResponseText's decorative fade-in immediately in host tests.
+    <NavigationMotionContext.Provider value>
       <Pressable
         testID="synthetic-sibling-control"
         onPress={() => setCount(count => count + 1)}
@@ -39,7 +41,7 @@ function MountedTranscript({ store }: { store: ConversationSessions }) {
         onOpenSource={jest.fn()}
         onLinkError={jest.fn()}
       />
-    </>
+    </NavigationMotionContext.Provider>
   );
 }
 

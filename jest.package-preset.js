@@ -14,7 +14,8 @@ module.exports = function createPackageJestConfig(rootDir) {
     preset: mobilePresetRoot,
     rootDir,
     maxWorkers: '50%',
-    testEnvironment: 'node',
+    // A map run records the executed lines of package tests in the app's test map environment.
+    testEnvironment: mobileConfig.testEnvironment ?? 'node',
     testMatch: ['<rootDir>/__tests__/**/*.test.ts'],
     transform: {
       '^.+\\.[jt]sx?$': fastTransformer,

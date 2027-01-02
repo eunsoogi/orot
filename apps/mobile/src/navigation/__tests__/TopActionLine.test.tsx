@@ -97,26 +97,31 @@ test.each(cases)(
   },
 );
 
-test('Settings alone and Settings beside buttons have the same frame', async () => {
-  for (const on of Object.keys(lines) as TopActionWindow[])
-    for (const scale of [1, 0.823, 3.571] as const) {
-      const frames = [];
-      for (const count of [0, 2]) {
-        const { view, width } = await mountTopActionShell({
-          on,
-          fontScale: scale,
-          settings: true,
-          titleID: 'page-title',
-          children: <Page count={count} title="기록" />,
-        });
-        frames.push(shellTopFrames(width)[gear]);
-        await view.unmount();
-        jest.restoreAllMocks();
-      }
-      expect(frames[0]).toBeDefined();
-      expect(frames[1]).toEqual(frames[0]);
+// Keep the same frame comparison for every window and text scale, with two mounts per case.
+test.each(
+  (Object.keys(lines) as TopActionWindow[]).flatMap(on =>
+    ([1, 0.823, 3.571] as const).map(scale => ({ on, scale })),
+  ),
+)(
+  '$on, text $scale: Settings alone and Settings beside buttons have the same frame',
+  async ({ on, scale }) => {
+    const frames = [];
+    for (const count of [0, 2]) {
+      const { view, width } = await mountTopActionShell({
+        on,
+        fontScale: scale,
+        settings: true,
+        titleID: 'page-title',
+        children: <Page count={count} title="기록" />,
+      });
+      frames.push(shellTopFrames(width)[gear]);
+      await view.unmount();
+      jest.restoreAllMocks();
     }
-});
+    expect(frames[0]).toBeDefined();
+    expect(frames[1]).toEqual(frames[0]);
+  },
+);
 
 const titleStyle = () =>
   StyleSheet.flatten(screen.getByTestId('page-title').props.style);

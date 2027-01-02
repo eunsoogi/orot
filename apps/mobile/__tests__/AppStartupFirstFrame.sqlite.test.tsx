@@ -71,6 +71,7 @@ test.each(['value', 'empty', 'error'] as const)(
       .mockImplementation(mockOwnRead);
     const clock = startupMealClock();
     const app = await startupArchive({
+      now: clock,
       widgets: overviewWidgetChoices,
       visits: state === 'empty' ? [] : [appointment],
       prepare:
@@ -125,6 +126,7 @@ test('an own read with another answer replaces the stored one in one step', asyn
       };
     });
   const app = await startupArchive({
+    now: clock,
     prepare: database => eatToday(database, fixture),
   });
   jest.useFakeTimers({ now: clock });

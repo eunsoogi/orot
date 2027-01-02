@@ -1,0 +1,27 @@
+name: User feature check
+description: Require the mobile tests of this run to show every listed screen, action and text.
+runs:
+  using: composite
+  steps:
+    # Reruns of failed jobs keep the records of the lanes that passed in an earlier attempt. The
+    # command reads only the last attempt of each lane.
+    - name: Download what the mobile tests showed
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        pattern: ci-unit-component-mobile-*-${{ github.run_id }}-*
+        path: artifacts/user-features
+    - name: Compare with the list
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+      run: node scripts/ci/user-features.mjs check-run artifacts/user-features artifacts/user-feature-result ${BASE:+--base "$BASE"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+    # A later run reads from main's result which items were already lost there.
+    - name: Publish the updated list and the lost items
+      if: ${{ always() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: ci-user-features-${{ github.run_id }}-${{ github.run_attempt }}
+        path: artifacts/user-feature-result/
+        if-no-files-found: ignore
+        retention-days: 14

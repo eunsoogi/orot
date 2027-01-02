@@ -161,6 +161,15 @@ main에서 실패가 나오면 그 검사만 이후 모든 pull request에서 �
 
 ESLint는 파일마다 독립적인 규칙만 사용합니다. import, 타입이나 다른 파일을 읽는 규칙을 추가하려면 영향받는 의존 파일까지 범위를 넓히거나 해당 표면을 전체 실행으로 되돌려야 합니다.
 
+### 사용자에게 보이는 기능과 코드 크기
+
+삭제 작업이 화면 기능을 함께 없애거나, 지운 만큼 다른 코드가 늘어나는 것을 막는 검사입니다. 기존 필수 검사 안에서 실행하며 검사 이름은 그대로입니다.
+
+- [사용자 기능 목록](user-features.md): 화면, 화면에서 할 수 있는 동작, 문구 키와 이를 보여 주는 테스트를 적습니다. 정책 검사는 목록을 소스와 비교합니다. `Unit and component tests`는 모바일 테스트가 실제로 화면에 그린 내용을 기록해, 목록에 있던 항목이 사라지면 실패합니다. 새 동작은 알리기만 하고 실패시키지 않습니다. PR은 자기가 만든 불일치로만 실패하고 `main`에 이미 있던 불일치는 경고로 봅니다. `main` 실행과 #4907 단계 PR은 모든 불일치에 실패합니다. 목록에서 항목을 지우거나 테스트를 `none`으로 바꾸려면 아래 기록 파일에 이슈와 이유를 적습니다.
+- [코드 크기 한도](code-size-budgets.md): 영역마다 빈 줄과 주석을 뺀 줄 수의 상한을 적습니다. PR은 자기가 더한 줄로만 판정합니다. 상한을 넘으면 `docs/code-size-changes/`에 기록 파일을 하나 추가해 이슈 번호와 이유를 적고, 상한을 실제로 넘은 줄 수만큼만 올릴 수 있습니다. 상한에 맞추려고 테스트를 지우거나 약하게 만들지 않습니다.
+
+기록은 `scripts/jest/user-feature-*.cjs`가 하며 `OROT_USER_FEATURE_DIR`가 있을 때만 켜집니다. 카탈로그 문구, 테스트 식별자, 컴포넌트와 속성의 이름만 저장하고 테스트 데이터의 문장은 저장하지 않습니다.
+
 ## CI workflow 경계
 
 Code Quality, Unit Test, Policy Check, iOS Compile workflow는 workflow-level path filter 없이 필수 check를 만듭니다. 중복 검사는 매번 실행하고, 나머지는 각 workflow의 changed-path selector가 적용할 작업을 선택합니다. 정확한 경로 판정과 실패 시 선택 범위는 selector와 각 workflow 구현을 따릅니다. Policy Check는 매번 전체를 실행합니다. Markdown은 코드 formatting과 lint inventory에 포함되지 않습니다.

@@ -37,6 +37,7 @@ export async function startupArchive({
   visits = [],
   prepare,
   chartsFail = false,
+  now: seedClock,
 }: {
   readonly widgets?: readonly OverviewWidgetChoice[];
   readonly visits?: Appointment[];
@@ -44,6 +45,8 @@ export async function startupArchive({
   readonly prepare?: (database: SqlDatabase) => Promise<void>;
   /** The saved charts cannot be read. */
   readonly chartsFail?: boolean;
+  /** Pin workout seed timestamps to the test clock so UTC hour changes do not alter inclusion. */
+  readonly now?: Date;
 } = {}) {
   const phase = AppState.currentState;
   AppState.currentState = 'active';
@@ -54,10 +57,20 @@ export async function startupArchive({
     'no conversation',
     new AbortController().signal,
   );
-  const lane = await setup({
-    database: queuedTransactions(seeded.fixture.database),
-    close: seeded.close,
-  });
+  // overviewWorkoutCardHarness.setup() seeds workouts at Date.now() - 1h/-2h, which would
+  // otherwise fall after startupMealClock() (16:00) between 18:00 and 23:59 local/UTC time.
+  const clockSpy = seedClock
+    ? jest.spyOn(Date, 'now').mockReturnValue(seedClock.getTime())
+    : undefined;
+  let lane: Awaited<ReturnType<typeof setup>>;
+  try {
+    lane = await setup({
+      database: queuedTransactions(seeded.fixture.database),
+      close: seeded.close,
+    });
+  } finally {
+    clockSpy?.mockRestore();
+  }
   const database = await secure.openLocalAgentMemoryDatabase();
   await saveOverviewWidgetSelection(createRecordRepository(database), widgets);
   await prepare?.(database);
