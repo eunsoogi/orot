@@ -10,8 +10,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { COMPILE_CACHE_SCHEMA_VERSION } from './ios-compile-cache-fingerprint.mjs';
 
+const COMPILE_CACHE_SCHEMA_VERSION = 1;
 export const COMPILE_CACHE_MANIFEST = '.orot-ios-compile-cache.json';
 export const MAX_CACHE_BYTES = 2_500_000_000;
 
@@ -127,9 +127,6 @@ export function prepareCompileCache(cacheRoot, expected) {
     manifest.schemaVersion === COMPILE_CACHE_SCHEMA_VERSION &&
     manifest.mode === expected.mode &&
     toolchainMatches(manifest.toolchain, expected.toolchain) &&
-    manifest.dependencyFingerprint === expected.dependencyFingerprint &&
-    manifest.generatedInputFingerprint === expected.generatedInputFingerprint &&
-    manifest.flagsFingerprint === expected.flagsFingerprint &&
     isRecord(manifest.payload) &&
     SHA256_RE.test(manifest.payload.integritySha256 ?? '') &&
     Number.isSafeInteger(manifest.payload.fileCount) &&
@@ -173,9 +170,6 @@ export function finalizeCompileCache(cacheRoot, expected, { maxBytes = MAX_CACHE
     schemaVersion: COMPILE_CACHE_SCHEMA_VERSION,
     mode: expected.mode,
     toolchain: expected.toolchain,
-    dependencyFingerprint: expected.dependencyFingerprint,
-    generatedInputFingerprint: expected.generatedInputFingerprint,
-    flagsFingerprint: expected.flagsFingerprint,
     payload: {
       fileCount: scan.fileCount,
       totalBytes: scan.totalBytes,

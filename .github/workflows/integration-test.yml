@@ -4,6 +4,9 @@ name: Integration Test
 on:
   schedule: [{ cron: '47 18 * * *' }]
   workflow_dispatch:
+    inputs:
+      # `off` makes every build of this run compile everything. Scheduled runs use the cache.
+      compile_cache: { type: choice, options: ['on', 'off'], default: 'on' }
 permissions:
   contents: read
 concurrency:
@@ -35,7 +38,6 @@ jobs:
   production_validation:
     name: Build
     needs: plan
-    permissions: { actions: write, contents: read }
     uses: ./.github/workflows/ios-production-validation.yml
   oauth_products:
     name: Build
@@ -87,15 +89,18 @@ jobs:
       manifest_digest: ${{ needs.release_products.outputs.manifest_digest }}
   authentication:
     name: Test / Keychain authentication
-    # It builds its own app, so it waits for no other Mac job. A rerun repeats every job that depends on
-    # the repeated one: with more needs, a job that got no Mac would repeat these tests after a time
-    # limit or a pass. See "Jobs that got no hosted Mac" in docs/ci-performance.md.
-    needs: plan
+    # It tests the Release product of this run and waits for no other Mac job. A rerun repeats every job
+    # that depends on the repeated one: with more needs, a job that got no Mac would repeat these tests
+    # after a time limit or a pass. See "Jobs that got no hosted Mac" in docs/ci-performance.md.
+    needs: release_products
     uses: ./.github/workflows/ios-focused.yml
     with:
       profile: ios/core
       scenario_file: apps/mobile/ios/OrotIntegrationTests/KeychainAuthenticationIntegrationTests.m
       scenario_name: group/authentication
+      products_artifact: ${{ needs.release_products.outputs.artifact_name }}
+      archive_digest: ${{ needs.release_products.outputs.archive_digest }}
+      manifest_digest: ${{ needs.release_products.outputs.manifest_digest }}
   completeness:
     name: Validate
     needs:

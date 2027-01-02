@@ -119,7 +119,6 @@ jobs:
   production_validation:
     name: Build
     needs: plan
-    permissions: { actions: write, contents: read }
     uses: ./.github/workflows/ios-production-validation.yml
   oauth_products:
     name: Build
@@ -186,6 +185,9 @@ jobs:
       profile: ios/core
       scenario_file: apps/mobile/ios/OrotIntegrationTests/KeychainAuthenticationIntegrationTests.m
       scenario_name: group/authentication
+      products_artifact: ${{ needs.release_products.outputs.artifact_name }}
+      archive_digest: ${{ needs.release_products.outputs.archive_digest }}
+      manifest_digest: ${{ needs.release_products.outputs.manifest_digest }}
   completeness:
     name: Validate
     needs:

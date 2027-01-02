@@ -41,6 +41,16 @@ fi
 # Match Xcode's app slice to the runner and Node architectures required by cache validation.
 # A generic platform destination avoids Xcode selecting the first of several matching simulators.
 # Forward the original diagnostics and fail this build if Xcode emits any warning marker.
+cache_args=()
+if [[ -n "${OROT_IOS_COMPILE_CACHE:-}" ]]; then
+  # Only the hosted build sets this path. The cache returns the same compiler output.
+  mkdir -p "$OROT_IOS_COMPILE_CACHE"
+  cache_args+=(
+    COMPILATION_CACHE_ENABLE_CACHING=YES
+    "COMPILATION_CACHE_CAS_PATH=$(cd "$OROT_IOS_COMPILE_CACHE" && pwd)"
+    COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES
+  )
+fi
 node scripts/ci/fail-on-warning.mjs -- xcodebuild \
   -workspace apps/mobile/ios/OrotMobile.xcworkspace \
   -scheme OrotMobile \
@@ -50,7 +60,8 @@ node scripts/ci/fail-on-warning.mjs -- xcodebuild \
   -derivedDataPath apps/mobile/ios/build-production \
   CODE_SIGNING_ALLOWED=NO \
   ARCHS="$host_arch" \
-  ONLY_ACTIVE_ARCH=YES
+  ONLY_ACTIVE_ARCH=YES \
+  ${cache_args[@]+"${cache_args[@]}"}
 
 node scripts/ci/local-model-artifact-policy.mjs --app-bundle \
   apps/mobile/ios/build-production/Build/Products/Debug-iphonesimulator/Orot.app

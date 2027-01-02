@@ -113,7 +113,7 @@ Decision and safety properties:
 
 - **Enabled winner**: Xcode compilation caching (`xcode-cas`) is enabled in `.github/workflows/ios-compile.yml`. Repeated warm runs completed compile plus transfer in 2m56s and 3m41s (under the 4-minute target, cutting compile+transfer by 65-71% vs the 9m57s-10m50s clean controls) with a 98.3% CAS hit rate and 343 MB compressed storage (3.4% of the 10 GB repository cache limit; total active cache stayed near 4.7 GB).
 - **Rejected method**: Narrowly cached dependency build products (`dep-products`) took 7m05s including transfer on a warm hit (above the 6-minute rejection bar) because fresh `pod install` timestamps still triggered recompilation of 311 C and 383 Swift tasks, and required 455 MB compressed / 11,650 files. `dep-products` is disabled in runtime policy.
-- **Correctness, invalidation, and isolation**: `DerivedData` remains clean on every run; only the validated CAS directory is restored by exact key over OS/arch/macOS/Xcode build/SDK build, lockfiles, Pods/SwiftPM/vendor/codegen inputs, generated `Pods/Manifest.lock` + codegen outputs, and compile scripts/flags. Missing, incompatible, corrupted, symlink-escaping, or oversized (>2.5 GB) entries are deleted and fall back to a clean build. Forbidden paths (`Orot.app`, `OrotMobile.build`, provisioning profiles, certificates, keychains, databases) are never cached. Warm-hit run [50869961821](https://github.com/eunsoogi/orot/actions/runs/50869961821) confirmed an introduced app Swift compile error still fails the required `iOS app compile` check. Full pre-release builds (`release.yml`, `ios-production-validation.yml`) remain independent.
+- **Correctness, invalidation, and isolation**: `DerivedData` remains clean on every run; only the validated CAS directory is restored. Its key covers OS/arch/Xcode build/SDK build, the pnpm, CocoaPods and SwiftPM lockfiles, vendored inputs, the Xcode project, and the compile script. Without an equal key, the newest cache of the same OS, architecture, Xcode and SDK is restored (since #5107). Missing, incompatible, corrupted, symlink-escaping, or oversized (>2.5 GB) entries are deleted and fall back to a clean build. Forbidden paths (`Orot.app`, `OrotMobile.build`, provisioning profiles, certificates, keychains, databases) are never cached. Warm-hit run [50869961821](https://github.com/eunsoogi/orot/actions/runs/50869961821) confirmed an introduced app Swift compile error still fails the required `iOS app compile` check. The `iOS Compile` that `release.yml` calls reads no cache. The Production check (`ios-production-validation.yml`) reads a compile cache of its own since #5107 and still builds and checks the app every time.
 - **Disable switch**: Set repository variable `IOS_COMPILE_CACHE=off` (also accepts `false`, `0`, `disabled`, `none`, `clean`; unknown values fail safe to a clean build) to bypass restore, validation, CAS flags, and save without changing required check names or runner count.
 
 ## Jobs that got no hosted Mac (#4709)
@@ -140,9 +140,35 @@ The first daily `Integration Test`, [52867400859](https://github.com/eunsoogi/or
 - One cancellation by a person or a newer run, or one that cannot be explained, stops the rerun as before.
 - GitHub copies a job that was not repeated into the next attempt with a new id and without its annotations. The script reads them from the attempt in which the job ended.
 
-A rerun also repeats every job that depends on the repeated one, whatever its result was. `Test / Keychain authentication` waited for nearly all Mac jobs only to limit the Macs in use, so any rerun would have repeated it. It now waits for the plan alone, and the run asks for five Macs at its start instead of four. The job records of GitHub do not name dependencies, so the script cannot check this: do not add a job to the `needs` of a test job unless the test uses its result.
+A rerun also repeats every job that depends on the repeated one, whatever its result was. `Test / Keychain authentication` waited for nearly all Mac jobs only to limit the Macs in use, so any rerun would have repeated it. It then waited for the plan alone and built its own app, so the run asked for five Macs at its start instead of four. Since #5107 it waits for the Release build alone and tests that product. The job records of GitHub do not name dependencies, so the script cannot check this: do not add a job to the `needs` of a test job unless the test uses its result.
 
 To check in the next daily runs: how many jobs get no Mac, whether GitHub accepts a rerun request for the copy of a job (if not, the rerun workflow fails with the status of the answer), and whether a repeated `Test / OAuth` uses the build of the earlier attempt.
+
+## Compile time of the Mac builds (#5107)
+
+The figures come from GitHub job records and stage records of runs that had already taken place, up to 2026-12-31. The first daily `Integration Test`, [52867400859](https://github.com/eunsoogi/orot/actions/runs/52867400859), took 132.8 minutes and failed.
+
+| Build | Whole job before | Compile cache before |
+| --- | ---: | --- |
+| Debug test product | 18.1 min (nightly median 17.9, longest 19.4) | None |
+| Release test product | 12.2 min | Hit |
+| Release product built again by Keychain authentication | 11.7 min | Hit |
+| Production signing defaults | median 4.7 min, longest 6.4 | None |
+| Production, after the defaults | median 16.1 min, longest 19.1 | None that was ever found again |
+| `iOS Compile`, no equal cache | 10.5 to 16.2 min | Missed |
+| `iOS Compile`, equal cache | about 4 to 8 min, one 10.5 | Hit |
+
+What changed:
+
+- **One compile cache for every build.** Debug and Production now have one, and `iOS Compile` starts from the newest cache of the same Xcode and SDK when no equal one exists. Xcode finds an entry by compiler, flags and file contents, so a changed file is compiled.
+- **Only `main` stores new caches.** A pull request stores one only when it found none at all. Before, 16 copies from pull requests held 5.8 GB and eight from `main` 2.9 GB, and all caches together were over the 10 GB of the repository.
+- **The Production app cache is gone.** Its key changed from day to day, and in the two successful runs that were read (December 26 and 27) nothing was found. Both stored a new copy.
+- **Signing defaults are checked in the Production job.** In run 52867400859 the separate job got no Mac, and Production was skipped because of it.
+- **Keychain authentication tests the Release product of the run** instead of building it a second time.
+
+Expected, not measured: Debug about 11.4 minutes, Production with the defaults about 11, and about 28 Mac minutes less per daily run. The first run without a stored cache is not faster, and Production is then about 1.3 minutes slower.
+
+Not reached: the limit of 20 minutes for a run. Builds of about 12 minutes, tests of 14 to 20 and two rounds of waiting for a Mac leave the daily run at about 45 to 60 minutes (estimate). That is about as long as before this change, and holds only when no Simulator host stalls (#4671).
 
 ## Mac time without the nightly UI tests (#5031)
 

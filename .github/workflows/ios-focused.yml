@@ -7,8 +7,14 @@ on:
       scenario_name: { required: true, type: string }
       candidate: { required: false, type: boolean, default: false }
       selection_artifact: { required: false, type: string }
+      # Products that another job of this run already built for the same configuration. Without them the
+      # workflow builds its own.
+      products_artifact: { required: false, type: string, default: '' }
+      archive_digest: { required: false, type: string, default: '' }
+      manifest_digest: { required: false, type: string, default: '' }
     outputs:
-      products_artifact: { value: '${{ jobs.products.outputs.artifact_name }}' }
+      products_artifact:
+        { value: '${{ inputs.products_artifact || jobs.products.outputs.artifact_name }}' }
       evidence_artifact: { value: '${{ jobs.execution.outputs.evidence_artifact }}' }
 permissions: { contents: read }
 concurrency:
@@ -32,16 +38,10 @@ jobs:
   products:
     name: Build / ${{ needs.selection.outputs.configuration }}
     needs: selection
+    if: ${{ inputs.products_artifact == '' }}
     runs-on: xcode-27
     timeout-minutes: 20
     outputs:
-      profile: ${{ needs.selection.outputs.profile }}
-      mode: ${{ needs.selection.outputs.mode }}
-      suite: ${{ needs.selection.outputs.suite }}
-      identifier: ${{ needs.selection.outputs.identifier }}
-      prepare_ui: ${{ needs.selection.outputs.prepare_ui }}
-      fixture_suite: ${{ needs.selection.outputs.fixture_suite }}
-      cohorts: ${{ needs.selection.outputs.cohorts }}
       # Reruns of the test jobs keep the attempt that made the products.
       artifact_name: ios-focused-products-${{ github.run_id }}-${{ github.run_attempt }}
       manifest_artifact: ios-focused-manifest-${{ github.run_id }}-${{ github.run_attempt }}
@@ -87,7 +87,7 @@ jobs:
           retention-days: 7
       # Last, so that neither the products nor the evidence wait for it.
       - if: ${{ always() && !cancelled() }}
-        uses: ./.github/actions/ios-test-compile-cache-save
+        uses: ./.github/actions/ios-compile-cache-save
   completeness:
     name: Validate / Complete
     needs: [selection, products, execution, fixture_execution]
@@ -103,7 +103,8 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           COHORTS: ${{ needs.selection.outputs.cohorts }}
-        run: node --input-type=module -e 'import { verifyFocusedIosJobResults } from "./scripts/ci/ios-focused-selection.mjs"; verifyFocusedIosJobResults(JSON.parse(process.env.RESULTS), JSON.parse(process.env.COHORTS));'
+          GIVEN_PRODUCTS: ${{ inputs.products_artifact }}
+        run: node --input-type=module -e 'import { verifyFocusedIosJobResults } from "./scripts/ci/ios-focused-selection.mjs"; verifyFocusedIosJobResults(JSON.parse(process.env.RESULTS), JSON.parse(process.env.COHORTS), process.env.GIVEN_PRODUCTS !== "");'
       - uses: ./.github/actions/ios-focused-evidence
         with:
           cohorts: ${{ needs.selection.outputs.cohorts }}
@@ -116,10 +117,10 @@ jobs:
           SOURCE_FILE: ${{ inputs.scenario_file }}
           TEST_ID: ${{ inputs.scenario_name }}
           OROT_FOCUSED_CANDIDATE: ${{ inputs.candidate }}
-          OROT_IOS_PRODUCT_ARTIFACT: ${{ needs.products.outputs.artifact_name }}
+          OROT_IOS_PRODUCT_ARTIFACT: ${{ inputs.products_artifact || needs.products.outputs.artifact_name }}
           OROT_FOCUSED_EVIDENCE_ARTIFACT: ${{ needs.execution.outputs.evidence_artifact }}
           OROT_FOCUSED_SELECTION_ARTIFACT: ${{ inputs.selection_artifact }}
-          OROT_FOCUSED_MANIFEST_DIGEST: ${{ needs.products.outputs.manifest_digest }}
+          OROT_FOCUSED_MANIFEST_DIGEST: ${{ inputs.manifest_digest || needs.products.outputs.manifest_digest }}
         run: |
           node scripts/ci/ios-focused-results.mjs "$PROFILE" "$SOURCE_FILE" "$TEST_ID" artifacts/ios-focus-results > artifacts/ios-focused-result.json
           cat artifacts/ios-focused-result.json
@@ -133,21 +134,27 @@ jobs:
       - if: always()
         continue-on-error: true
         uses: ./.github/actions/ios-test-attempts
-        with: { candidate: '${{ inputs.candidate }}', needs: '${{ toJSON(needs) }}' }
+        with:
+          candidate: ${{ inputs.candidate }}
+          needs: ${{ toJSON(needs) }}
+          products_artifact: ${{ inputs.products_artifact }}
   fixture_execution:
     name: Test
-    needs: products
-    if: ${{ needs.products.outputs.cohorts != '[]' }}
+    needs: [selection, products]
+    if: ${{ needs.selection.outputs.cohorts != '[]' }}
     uses: ./.github/workflows/ios-release-tests.yml
     with:
       artifact_name: ${{ needs.products.outputs.artifact_name }}
       archive_digest: ${{ needs.products.outputs.archive_digest }}
       manifest_digest: ${{ needs.products.outputs.manifest_digest }}
-      cohorts: ${{ needs.products.outputs.cohorts }}
+      cohorts: ${{ needs.selection.outputs.cohorts }}
   execution:
     name: Test / Selection
-    needs: products
-    if: ${{ needs.products.outputs.cohorts == '[]' }}
+    needs: [selection, products]
+    # A skipped build is right only when the caller passed the products of its own build.
+    if: >-
+      ${{ !cancelled() && needs.selection.result == 'success' && needs.selection.outputs.cohorts == '[]' &&
+      needs.products.result == (inputs.products_artifact == '' && 'success' || 'skipped') }}
     runs-on: xcode-27
     # Single cases and stateful drivers retain their exact sequence within the same hard job limit.
     timeout-minutes: 20
@@ -169,44 +176,44 @@ jobs:
       - name: Download the producer's exact integration products
         uses: ./.github/actions/ios-run-artifact
         with:
-          name: ${{ needs.products.outputs.artifact_name }}
+          name: ${{ inputs.products_artifact || needs.products.outputs.artifact_name }}
           path: artifacts/ios-focus/product-artifact
       - run: node scripts/ci/ios-job-stages.mjs mark download
       - name: Verify product provenance and integrity before boot
         id: verify
         env:
-          OROT_IOS_PRODUCT_ARTIFACT: ${{ needs.products.outputs.artifact_name }}
-          PROFILE: ${{ needs.products.outputs.profile }}
-          ARCHIVE_DIGEST: ${{ needs.products.outputs.archive_digest }}
-          MANIFEST_DIGEST: ${{ needs.products.outputs.manifest_digest }}
+          OROT_IOS_PRODUCT_ARTIFACT: ${{ inputs.products_artifact || needs.products.outputs.artifact_name }}
+          PROFILE: ${{ needs.selection.outputs.profile }}
+          ARCHIVE_DIGEST: ${{ inputs.archive_digest || needs.products.outputs.archive_digest }}
+          MANIFEST_DIGEST: ${{ inputs.manifest_digest || needs.products.outputs.manifest_digest }}
         run: exec node scripts/ci/run-ios-stage.mjs product-verification -- node scripts/ci/ios-test-products.mjs verify "$PROFILE" artifacts/ios-focus/product-artifact "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST"
       - name: Provision the pinned Speech runtime
-        if: needs.products.outputs.profile == 'speech'
+        if: needs.selection.outputs.profile == 'speech'
         run: exec node scripts/ci/run-ios-stage.mjs speech-runtime -- bash scripts/ci/prepare-ios-test-runtime.sh speech
       - name: Boot the dedicated execution destination
-        env: { PROFILE: '${{ needs.products.outputs.profile }}' }
+        env: { PROFILE: '${{ needs.selection.outputs.profile }}' }
         run: exec node scripts/ci/run-ios-stage.mjs simulator-boot -- scripts/ci/run-command.sh ios-focus-boot artifacts/ios-focus/simulator.log -- node scripts/ci/ios-test-simulator.mjs prepare "$PROFILE" artifacts/ios-focus/simulator-owner.json
       - name: Record hosted Simulator biometric controls
-        if: needs.products.outputs.mode == 'authentication'
+        if: needs.selection.outputs.mode == 'authentication'
         run: bash scripts/ci/ios-simulator-biometric-capabilities.sh
       - name: Verify integration app-host preparation before UI execution
-        if: needs.products.outputs.prepare_ui == 'true'
+        if: needs.selection.outputs.prepare_ui == 'true'
         env:
-          PROFILE: ${{ needs.products.outputs.profile }}
+          PROFILE: ${{ needs.selection.outputs.profile }}
           TEST_RUN: ${{ steps.verify.outputs.test_run }}
         run: exec node scripts/ci/run-ios-stage.mjs app-preparation -- scripts/ci/run-command.sh ios-focus-ui-preparation artifacts/ios-focus/ui-preparation.log -- node scripts/ci/prepare-ios-test-ui.mjs "$PROFILE" "$TEST_RUN" artifacts/ios-focus/simulator-owner.json artifacts/ios-focus
       - name: Install Korean Speech assets without recognizing a fixture
-        if: needs.products.outputs.profile == 'speech'
+        if: needs.selection.outputs.profile == 'speech'
         env: { TEST_RUN: '${{ steps.verify.outputs.test_run }}' }
         run: |
           node scripts/ci/run-ios-stage.mjs speech-assets -- scripts/ci/run-command.sh ios-focus-speech-assets artifacts/ios-focus/speech-assets.log -- node scripts/ci/run-ios-tests.mjs speech "$TEST_RUN" artifacts/ios-focus/simulator-owner.json artifacts/ios-focus/speech-assets.xcresult OrotIntegrationTests/SpeechAssetPreparationTests/testSelectedKoreanAssetsInstallWithoutRecognizingAnyFixture
           node scripts/ci/ios-test-results.mjs speech artifacts/ios-focus/speech-assets.xcresult artifacts/ios-focus/speech-assets.json OrotIntegrationTests/SpeechAssetPreparationTests/testSelectedKoreanAssetsInstallWithoutRecognizingAnyFixture
       - name: Execute the selected case or explicit phase group without compilation or retry
         env:
-          PROFILE: ${{ needs.products.outputs.profile }}
-          MODE: ${{ needs.products.outputs.mode }}
-          OROT_IOS_TEST_SUITE: ${{ needs.products.outputs.fixture_suite }}
-          TEST_ID: ${{ needs.products.outputs.identifier }}
+          PROFILE: ${{ needs.selection.outputs.profile }}
+          MODE: ${{ needs.selection.outputs.mode }}
+          OROT_IOS_TEST_SUITE: ${{ needs.selection.outputs.fixture_suite }}
+          TEST_ID: ${{ needs.selection.outputs.identifier }}
           TEST_RUN: ${{ steps.verify.outputs.test_run }}
         run: exec node scripts/ci/run-ios-stage.mjs tests -- bash scripts/ci/run-ios-focused-tests.sh "$PROFILE" "$MODE" "$TEST_ID" "$TEST_RUN" artifacts/ios-focus/simulator-owner.json artifacts/ios-focus
       # A stalled host left no time for this after export and cleanup, so it comes first.
@@ -221,7 +228,7 @@ jobs:
           fi
       - name: Tear down the owned destination
         if: always()
-        env: { PROFILE: '${{ needs.products.outputs.profile }}' }
+        env: { PROFILE: '${{ needs.selection.outputs.profile }}' }
         run: |
           if [[ -f artifacts/ios-focus/simulator-owner.json ]]; then
             exec node scripts/ci/run-ios-stage.mjs simulator-cleanup -- node scripts/ci/ios-test-simulator.mjs cleanup "$PROFILE" artifacts/ios-focus/simulator-owner.json
