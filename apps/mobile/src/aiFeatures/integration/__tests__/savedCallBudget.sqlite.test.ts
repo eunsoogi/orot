@@ -97,8 +97,9 @@ test('a call over the history budget is condensed like typed turns and never dis
     const answered = http.requests.at(-1)!;
     const input = postText(answered);
     expect(input.priorDialogueSummary).toBe(summaryText);
-    expect(input.priorDialogue).toHaveLength(21);
-    expect(summarized).toHaveLength(40);
+    // The scoped conversation prompt leaves room for three more original parts.
+    expect(input.priorDialogue).toHaveLength(24);
+    expect(summarized).toHaveLength(37);
     const original = (await f.storage.readEligiblePromptSession(
       f.session.id,
       0,

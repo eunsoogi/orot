@@ -12,6 +12,8 @@ import {
   onDeviceModel,
   question,
   range,
+  summaryInputs,
+  summaryText,
   WINDOW,
 } from '../testSupport/onDeviceConversationFixture';
 
@@ -19,7 +21,8 @@ import {
  * On-device history and compaction are sized with the model's own token
  * count where the route has one. A stub counter with the host-measured
  * per-character rates stands in for the tokenizer; no device or model runs.
- * The history budget stays half the window (2,048 of 4,096).
+ * The history budget stays half the selected window (2,048 of 4,096 in
+ * the original short-table case).
  */
 const budget = WINDOW / 2;
 const hangul = (count: number) => '가'.repeat(count);
@@ -70,16 +73,21 @@ test('whole Korean history the estimate refuses is sent natively without a summa
 });
 
 test('numeric history the estimate admits is compacted natively instead of sent whole', async () => {
-  const answer = () => table(9);
+  // Long digit runs keep the shared estimate below the actual native-like
+  // full-request count; the old short table no longer has that property.
+  const numericWindow = 6500;
+  const numericBudget = numericWindow / 2;
+  const answerRoom = numericWindow - 1280;
+  const answer = () => '2026041200719384'.repeat(20);
   expect(
-    fitsRemoteConversationHistory({ turns: turns(12, answer) }, budget),
+    fitsRemoteConversationHistory({ turns: turns(12, answer) }, numericBudget),
   ).toBe(true);
-  expect(nativeHistory(turns(12, answer))).toBeGreaterThan(budget);
+  expect(nativeHistory(turns(12, answer))).toBeGreaterThan(numericBudget);
   await withPromptCheckpointFile(async path => {
     const first = await longSession(path, 12, answer);
     try {
-      // Without a counter the estimate sends the whole session, as before.
-      const estimated = onDeviceModel();
+      // Without a native-like counter the measured whole request really fits.
+      const estimated = onDeviceModel(numericWindow);
       const before = conversation(estimated, first);
       await before.send();
       expect(before.seen[0]).toMatchObject({
@@ -87,8 +95,15 @@ test('numeric history the estimate admits is compacted natively instead of sent 
         omitted: false,
       });
 
+      expect(estimated.generate).not.toHaveBeenCalled();
+      expect(
+        await estimated.measure(estimated.answers[0]!),
+      ).toBeLessThanOrEqual(answerRoom);
       const counter = nativeLikeTokenCounter();
-      const model = onDeviceModel(undefined, undefined, counter);
+      const model = onDeviceModel(numericWindow, undefined, counter);
+      expect(await model.measure(estimated.answers[0]!)).toBeGreaterThan(
+        answerRoom,
+      );
       const live = conversation(model, first);
       await live.send();
       const seen = live.seen[0]!;
@@ -98,7 +113,54 @@ test('numeric history the estimate admits is compacted natively instead of sent 
       expect(seen.summary !== undefined || seen.omitted === true).toBe(true);
       expect(
         nativeHistory(turns(12, answer).slice(12 - seen.turns.length)),
-      ).toBeLessThanOrEqual(budget);
+      ).toBeLessThanOrEqual(numericBudget);
+      expect(await model.measure(model.answers[0]!)).toBeLessThanOrEqual(
+        answerRoom,
+      );
+    } finally {
+      first.fixture.close();
+    }
+  });
+});
+
+// The original short table is still covered at its original 4,096-token
+// window. The scoped prompt now has room to retain a real summary instead of
+// falling back to dispatching the unchanged oversized request.
+test('scoped numeric history retains the older summary and latest four inside the measured room', async () => {
+  const answer = () => table(9);
+  expect(
+    fitsRemoteConversationHistory({ turns: turns(12, answer) }, budget),
+  ).toBe(true);
+  expect(nativeHistory(turns(12, answer))).toBeGreaterThan(budget);
+  await withPromptCheckpointFile(async path => {
+    const first = await longSession(path, 12, answer);
+    try {
+      const model = onDeviceModel();
+      const live = conversation(model, first);
+      expect(await live.send()).toMatchObject({ status: 'answer' });
+      expect(await model.measure(model.measuredRequests[0]!)).toBeGreaterThan(
+        WINDOW - 1280,
+      );
+      expect(model.generate).toHaveBeenCalledTimes(1);
+      expect(
+        summaryInputs(model).flatMap(input =>
+          input.turns.map(turn => ({
+            question: turn.question,
+            answer: turn.answer,
+          })),
+        ),
+      ).toEqual(
+        turns(8, answer).map(turn => ({
+          question: turn.question,
+          answer: turn.answer,
+        })),
+      );
+      expect(live.seen).toEqual([
+        { turns: range(9, 12), summary: summaryText, omitted: false },
+      ]);
+      expect(await model.measure(model.answers[0]!)).toBeLessThanOrEqual(
+        WINDOW - 1280,
+      );
     } finally {
       first.fixture.close();
     }
