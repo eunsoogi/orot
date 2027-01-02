@@ -8,9 +8,7 @@ import {
   gate,
   readonlyOpen,
 } from '../../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import * as files from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
 import { screenReadsSuspended } from '../../../storage/committedScreenRead';
 import { exclusiveDatabaseSection } from '../../../storage/exclusiveDatabaseSection';
@@ -72,9 +70,11 @@ async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
       return witness.confirmAvailable();
     },
   });
-  const directory = mkdtempSync(join(tmpdir(), 'orot-overlap-backup-'));
+  const directory = files.mkdtempSync(
+    files.join(files.tmpdir(), 'orot-overlap-backup-'),
+  );
   const target = { directory, name: 'snapshot.sqlite', key: 'a'.repeat(64) };
-  const filename = join(directory, target.name);
+  const filename = files.join(directory, target.name);
   const openSnapshot = () => {
     const snapshot = readonlyOpen(filename, () => {
       snapshotClosed = true;
@@ -142,7 +142,7 @@ async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
       try {
         await conversation.close();
       } finally {
-        rmSync(directory, { recursive: true, force: true });
+        files.rmSync(directory, { recursive: true, force: true });
       }
     },
   };
