@@ -9,9 +9,7 @@ import {
   type SqlExecutor,
 } from '@orot/storage';
 import { listOtherMemories } from './conversationMemoryItems';
-import type { KeptMaterial, KeptMaterialCopy } from './keptMaterialItems';
-import type { StatementCopies } from './statementCopies';
-import type { StoredMemoryCopy } from './storedMemoryUndo';
+import type { KeptMaterial } from './keptMaterialItems';
 
 export type ConversationChangeItemKind =
   | 'manual_history'
@@ -32,8 +30,6 @@ export type ConversationChangeItem = {
   readonly kind: ConversationChangeItemKind;
   /** The words of the item as the person reads them. */
   readonly text: string;
-  /** What a removal shows, when `text` is only its name. */
-  readonly title?: string;
   /** Other words for it, such as "내일" for the day of an appointment. */
   readonly alsoCalled?: readonly string[];
   /** Other identities under which an answer can have read it. */
@@ -49,18 +45,6 @@ export type ConversationChangeItemSource = {
   readonly sessionId: string;
   readonly requestId: string;
 };
-/** What an undo needs. It is stored for a limited time and never shown whole. */
-export type ConversationChangeCopy = {
-  readonly text: string;
-  readonly rows: readonly {
-    readonly payload: unknown;
-    readonly source?: ConversationChangeItemSource;
-  }[];
-  readonly statements?: StatementCopies;
-  readonly kept?: KeptMaterialCopy;
-  readonly review?: StoredMemoryCopy;
-};
-
 const kindTables = {
   symptom_entry: 'symptom_entries',
   appointment: 'appointments',

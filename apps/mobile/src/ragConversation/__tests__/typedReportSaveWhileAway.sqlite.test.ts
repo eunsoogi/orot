@@ -1,13 +1,5 @@
 import { mockDevice } from '../../storage/testSupport/mockStoredSaveServices';
 import { act, waitFor } from '@testing-library/react-native';
-import { removeKeptMemory } from '../../memory/removeKeptMemory';
-import { readSavedBookmarkRemovalCatalog } from '../../memory/savedBookmarkRemoval';
-import {
-  readConversationChanges,
-  undoConversationChange,
-} from '../../storage/conversationChangeLines';
-import { conversationChangeUndoMs } from '../../storage/conversationChangeExpiry';
-import { shownChangeLines } from '../testSupport/shownChangeLines';
 import { typedSave } from '../testSupport/typedStoredSave';
 
 const command = 'Save this report.';
@@ -106,51 +98,5 @@ describe.each([
       await save.settled(['failed', 'done']);
       expect(await save.original.saved()).toEqual([save.original.id]);
       expect(await save.rows()).toBe(1);
-    }));
-
-  test('the undo in the bubble removes the link and keeps the report', () =>
-    typedSave(tool, async save => {
-      save.send();
-      await save.settled(['done']);
-      const { database, storage, id } = save.original;
-      mockDevice.bookmarks = {
-        ...storage,
-        listSavedBookmarkRemovalCatalog: () =>
-          readSavedBookmarkRemovalCatalog(
-            database,
-            () => true,
-            storage.listSavedGeneratedReportReferences,
-            storage.listSavedConversationAnswers,
-            () => true,
-          ),
-      };
-      const [line] = (await readConversationChanges(database, [id])).get(id)!;
-      expect(line).toMatchObject({ undoable: true });
-      expect(
-        await undoConversationChange(database, line!.id, removeKeptMemory),
-      ).toBe(true);
-      expect(await save.told()).toEqual(['undone']);
-      expect(await save.rows()).toBe(0);
-      const { rows } = await database.execute(
-        'SELECT 1 FROM conversation_artifacts WHERE id = ?',
-        [id],
-      );
-      expect(rows).toHaveLength(1);
-    }));
-
-  test('an undo in the bubble after seven days says that it failed', () =>
-    typedSave(tool, async save => {
-      save.send();
-      await save.settled(['done']);
-      const { database, id } = save.original;
-      const bubble = await shownChangeLines(database, [id]);
-      expect(bubble.lines()).toEqual(['기억에 저장했어요 | 실행 취소']);
-      const later = Date.now() + conversationChangeUndoMs + 1;
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
-      await bubble.press('실행 취소');
-      expect(bubble.lines()).toEqual(['실행 취소하지 못했어요']);
-      expect(await save.rows()).toBe(1);
-      await bubble.close();
-      clock.mockRestore();
     }));
 });

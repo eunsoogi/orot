@@ -1,7 +1,6 @@
 import { AppointmentSchema } from '@orot/domain';
 import { readMeal } from '@orot/storage';
 import { subscribeChangedRecords } from '../conversationChangeEvents';
-import { undoConversationChange } from '../conversationChangeLines';
 import {
   change,
   conversationChangeFixture,
@@ -41,9 +40,6 @@ const dishes = async (id: string) =>
     ({ name, nutrientsPerServing }) =>
       `${name} ${nutrientsPerServing.energyKcal ?? '-'}`,
   );
-const undo = async (id: string) =>
-  expect(await undoConversationChange(f.database, id)).toBe(true);
-
 describe('an appointment', () => {
   const ask = (message: string, text: string) =>
     f.say(message, [change('예약', text, message, 'record')]);
@@ -80,24 +76,18 @@ describe('an appointment', () => {
       '메모: 금식',
       { note: '금식' },
     ],
-  ])('gets %s at once and gives it back', async (_, message, text, next) => {
-    const earlier = await visit();
-    const { requestId, lines } = await ask(message, text);
+  ])('gets %s at once', async (_, message, text, next) => {
+    const { lines } = await ask(message, text);
     expect(lines).toMatchObject([
       {
         item: 'record',
         action: 'change',
         state: 'done',
-        undoable: true,
         opens: { kind: 'appointment', id: 'visit-서울내과' },
       },
     ]);
     expect(await visit()).toMatchObject(next);
     expect(changed).toEqual(['appointment']);
-    await undo(lines[0].id);
-    expect(await visit()).toEqual(earlier);
-    expect((await f.lines(requestId))[0]).toMatchObject({ state: 'undone' });
-    expect(changed).toEqual(['appointment', 'appointment']);
   });
 
   test.each([
@@ -148,26 +138,25 @@ describe('a meal', () => {
       '계란말이',
       ['김치찌개 300', '밥 300', '계란말이 -'],
     ],
-  ])('gets %s at once and gives it back', async (_, message, text, next) => {
+  ])('gets %s at once', async (_, message, text, next) => {
     const { lines } = await ask(message, text);
     expect(lines).toMatchObject([
-      { state: 'done', undoable: true, opens: { kind: 'meal', id } },
+      { state: 'done', opens: { kind: 'meal', id } },
     ]);
     expect(await dishes(id)).toEqual(next);
     expect(changed).toEqual(['meal']);
-    await undo(lines[0].id);
-    expect(await dishes(id)).toEqual(['김치찌개 300', '밥 300']);
   });
 
-  test('gets another time and gives it back', async () => {
+  test('gets another time', async () => {
     const time = async () => (await readMeal(f.database, id))!.meal.occurredAt;
     const { lines } = await ask(
       '김치찌개 먹은 시간을 오전 11시로 바꿔 줘.',
       localTime(-1, 11).written,
     );
     expect(await time()).toBe(localTime(-1, 11).at);
-    await undo(lines[0].id);
-    expect(await time()).toBe(localTime(-1, 12).at);
+    expect(lines).toMatchObject([
+      { state: 'done', opens: { kind: 'meal', id } },
+    ]);
   });
 
   test('keeps its dishes when the person did not say the new one', async () => {

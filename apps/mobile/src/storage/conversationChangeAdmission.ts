@@ -10,7 +10,6 @@ import {
   type NamedHow,
 } from '../memory/conversationChangeRequest';
 import {
-  matchTarget,
   textToKeep,
   type ProposedConversationChange,
 } from '../memory/conversationChangeText';
@@ -53,16 +52,23 @@ async function removedHere(
   source: ConversationChangeSource,
   change: ProposedConversationChange,
 ) {
+  const ids = change.target?.evidence?.ids ?? [change.target?.words ?? ''];
+  // Each live tool call owns one receipt. Text turns can submit several items;
+  // in those turns, only an exact removed ID can stand for a finished deletion.
   const { rows } = await tx.execute(
-    `SELECT id, json_extract(copy_json, '$.text') AS text FROM conversation_changes
-     WHERE request_id = ? AND item = ? AND action = 'forget' AND state = 'done' AND copy_json IS NOT NULL`,
-    [source.requestId, change.item],
+    `SELECT 1 FROM conversation_changes
+     WHERE request_id = ? AND session_id = ? AND item = ? AND action = 'forget'
+       AND state = 'done' AND item_id IS NOT NULL
+       AND (? OR item_id IN (SELECT value FROM json_each(?)))`,
+    [
+      source.requestId,
+      source.sessionId,
+      change.item,
+      source.call ? 1 : 0,
+      JSON.stringify(ids),
+    ],
   );
-  const removed = rows.map(row => ({
-    id: String(row.id),
-    text: String(row.text),
-  }));
-  return matchTarget(removed, change.target) !== undefined;
+  return rows.length > 0;
 }
 
 /** Whether the person wrote this item, so that they can correct it. */
@@ -81,6 +87,8 @@ export async function admitConversationChange(
   automaticAllowed: boolean,
   verifiedFact?: string,
 ): Promise<Admitted> {
+  if (change.action === 'forget' && (await removedHere(tx, source, change)))
+    return { status: 'nothing' };
   const items = await listConversationChangeItems(
     tx,
     change.item,
@@ -109,8 +117,6 @@ export async function admitConversationChange(
     const asked = removalInMessage(request, found, items);
     // Only the model, or a text that it read, wants this removal.
     if (asked === 'none') return { status: 'nothing' };
-    if (!found && !several && (await removedHere(tx, source, change)))
-      return { status: 'nothing' };
     // Nothing fits, or the person named something else.
     if (!found || asked === 'other' || !(await settled(asked, found)))
       return { status: 'refused', unclear: true };

@@ -11,7 +11,7 @@ import {
 } from './conversationChangeDefaults';
 import { fixedItem } from './conversationChangeFixed';
 import type { ConversationChangeItem } from './conversationChangeItems';
-import { expireConversationChanges } from './conversationChangeExpiry';
+import { cleanUpConversationMealPhotos } from './conversationMealPhotoCleanup';
 import { publishConversationChanges } from './conversationChangeEvents';
 import {
   announceConversationChange,
@@ -19,7 +19,7 @@ import {
   pointLines,
   writeChangeLine,
 } from './conversationChangeLines';
-import { setupConversationChanges } from './conversationChangeSchema';
+import { requireConversationChangeTables } from './conversationChangeSchema';
 import {
   callLost,
   requireStoredSource,
@@ -33,17 +33,7 @@ import {
 } from './conversationItemWrites';
 import { readsConversationMemorySwitch } from './conversationMemorySwitch';
 
-/** The start of the app creates these tables. A database that was opened without
- * it gets them here, once. */
-async function requireTables(database: SqlDatabase) {
-  const { rows } = await database.execute(
-    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_changes'",
-  );
-  if (!rows.length) await database.transaction(setupConversationChanges);
-}
-
-/** What became of one proposal. `nothing` needs no status line, and `unwritten`
- * is a failure whose line could not be stored either. */
+/** `nothing` needs no status line. `unwritten` means its status could not be stored. */
 export type ConversationChangeResult =
   'done' | 'failed' | 'nothing' | 'unwritten';
 
@@ -55,8 +45,7 @@ export async function applyConversationChanges(
   source: ConversationChangeSource,
   proposed: readonly ProposedConversationChange[],
 ): Promise<readonly ConversationChangeResult[]> {
-  await requireTables(database);
-  await expireConversationChanges(database);
+  await requireConversationChangeTables(database);
   const asked = asksToRemember(source.question);
   const candidates = asked
     ? withAskedStatement(source.question, proposed)
@@ -72,7 +61,16 @@ export async function applyConversationChanges(
   const removed: string[] = [];
   const kinds = new Set<string>();
   let pointed = false;
+  const completedRemovals = new Set<string>();
   for (const [index, change] of changes.entries()) {
+    const target = change.action === 'forget' && change.target;
+    const key =
+      target &&
+      JSON.stringify([change.item, target.evidence?.ids ?? target.words]);
+    if (key && completedRemovals.has(key)) {
+      results.push('nothing');
+      continue;
+    }
     const line = {
       source,
       position: first + index,
@@ -93,6 +91,7 @@ export async function applyConversationChanges(
           await writeChangeLimitLine(tx, source, line.position + 1);
       });
       results.push(done!.result);
+      if (key && done!.removed) completedRemovals.add(key);
       if (done!.removed) removed.push(done!.removed.id);
       if (done!.removed) kinds.add(done!.removed.kind);
       pointed ||= done!.pointed === true;
@@ -114,6 +113,7 @@ export async function applyConversationChanges(
     announceConversationChange(database, removed, kinds);
     publishConversationChanges(source.requestId);
   }
+  if (kinds.has('meal')) await cleanUpConversationMealPhotos(database);
   return results;
 }
 
@@ -194,8 +194,8 @@ async function carryOut(
     await pointLines(tx, earlier, next.id);
     await write(next);
   } else {
-    const copy = await removeConversationItem(tx, target, at);
-    await write({ id: target.id, kind: target.kind, copy });
+    await removeConversationItem(tx, target, at);
+    await write({ id: target.id, kind: target.kind });
   }
   // Leave no gap between the last owner check of a call and the commit.
   if (callLost(source)) throw new Error('The call lost this change.');
@@ -224,7 +224,7 @@ export async function recordConversationChange(
   change: Pick<ProposedConversationChange, 'item' | 'action'>,
   result: { readonly id: string; readonly kind: string } | undefined,
 ) {
-  await requireTables(database);
+  await requireConversationChangeTables(database);
   await database.transaction(async tx => {
     if (source.sessionVersion !== undefined)
       await requireStoredCallSession(
@@ -232,9 +232,9 @@ export async function recordConversationChange(
         source.sessionId,
         source.sessionVersion,
       );
-    // A removal clears the identity, so this one is still kept.
+    // A past removal receipt does not mean the bookmark is still kept.
     const { rows: held } = await tx.execute(
-      "SELECT 1 FROM conversation_changes WHERE item_id = ? AND state = 'done' LIMIT 1",
+      "SELECT 1 FROM conversation_changes WHERE item_id = ? AND state = 'done' AND action <> 'forget' LIMIT 1",
       [result?.id ?? null],
     );
     if (held.length) return;

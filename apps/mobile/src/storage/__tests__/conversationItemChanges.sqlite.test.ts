@@ -1,4 +1,3 @@
-import { undoConversationChange } from '../conversationChangeLines';
 import {
   change,
   conversationChangeFixture,
@@ -17,9 +16,7 @@ afterEach(() => {
 });
 
 const shape = (lines: Awaited<ReturnType<Fixture['lines']>>) =>
-  lines.map(({ item, action, state, undoable }) =>
-    [item, action, state, undoable ? 'undo' : ''].join(' ').trim(),
-  );
+  lines.map(({ item, action, state }) => [item, action, state].join(' '));
 
 describe.each(['memory', 'record'] as const)('a %s', item => {
   const text = '메트포르민을 먹어요.';
@@ -31,8 +28,8 @@ describe.each(['memory', 'record'] as const)('a %s', item => {
     expect(await read()).toEqual([text]);
   });
 
-  test('changes at once and goes back at once', async () => {
-    const { requestId, lines } = await f.say('이제 그 약은 안 먹어요.', [
+  test('replaces the text and links to the new item at once', async () => {
+    const { lines } = await f.say('이제 그 약은 안 먹어요.', [
       change(
         '메트포르민',
         '이제 메트포르민을 안 먹어요.',
@@ -41,52 +38,23 @@ describe.each(['memory', 'record'] as const)('a %s', item => {
       ),
     ]);
     expect(await read()).toEqual(['이제 메트포르민은 안 먹어요.']);
-    expect(shape(lines)).toEqual([`${item} change done undo`]);
+    expect(shape(lines)).toEqual([`${item} change done`]);
     const [entry] = await f.history.list({ includeSuperseded: true });
     expect(entry.id).toBe(lines[0].opens?.id);
-    expect(await undoConversationChange(f.database, lines[0].id)).toBe(true);
-    expect(await read()).toEqual([text]);
-    expect(shape(await f.lines(requestId))).toEqual([`${item} change undone`]);
   });
 
-  test('is removed at once and comes back with its message', async () => {
-    const [message] = await f.sourceOf(text);
+  test('is removed at once and leaves its status line', async () => {
     const { requestId, lines } = await f.say('메트포르민 얘기는 잊어줘.', [
       forget('메트포르민', item),
     ]);
     expect(await read()).toEqual([]);
-    expect(lines).toMatchObject([
-      { action: 'forget', state: 'done', undoable: true, removedText: text },
-    ]);
+    expect(lines).toMatchObject([{ action: 'forget', state: 'done' }]);
     expect(lines[0].opens).toBeUndefined();
     const { rows } = await f.database.execute(
       'SELECT result_json FROM conversation_artifacts WHERE id = ?',
       [requestId],
     );
     expect(String(rows[0].result_json)).not.toContain(text);
-    await undoConversationChange(f.database, lines[0].id);
-    expect(await read()).toEqual([text]);
-    expect(await f.sourceOf(text)).toEqual([message]);
-    expect((await f.lines(requestId))[0]).toMatchObject({ state: 'undone' });
-    expect((await f.lines(requestId))[0].removedText).toBeUndefined();
-  });
-
-  test('that was added is removed by the undo', async () => {
-    const { lines } = await f.say('저는 우유를 싫어해요.', [
-      save('우유를 싫어해요.', '우유를 싫어해요', item),
-    ]);
-    await undoConversationChange(f.database, lines[0].id);
-    expect(await read()).toEqual([text]);
-  });
-
-  test('comes back once when the undo is pressed twice', async () => {
-    const { requestId, lines } = await f.say('메트포르민 얘기는 잊어줘.', [
-      forget('메트포르민', item),
-    ]);
-    const undo = () => undoConversationChange(f.database, lines[0].id);
-    expect((await Promise.all([undo(), undo()])).sort()).toEqual([false, true]);
-    expect(await read()).toEqual([text]);
-    expect(shape(await f.lines(requestId))).toEqual([`${item} forget undone`]);
   });
 
   test('keeps what the person wrote after the change', async () => {
@@ -106,9 +74,10 @@ describe.each(['memory', 'record'] as const)('a %s', item => {
       effectiveDate,
       details: own,
     });
-    expect((await f.lines(requestId))[0].undoable).toBe(false);
-    expect(await undoConversationChange(f.database, lines[0].id)).toBe(false);
     expect(await read()).toEqual([own]);
+    expect((await f.lines(requestId))[0].opens?.id).toBe(
+      (await f.history.list())[0].id,
+    );
   });
 
   test('stays when the request fits no item or several', async () => {

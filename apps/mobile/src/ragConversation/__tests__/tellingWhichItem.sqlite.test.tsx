@@ -4,13 +4,11 @@ import '../../../test-support/mocks/localAndMemoryStorage';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
-import { act } from '@testing-library/react-native';
 import { savedWords } from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import type { ProposedChangeFields } from '../../conversationTools/changeDeclaration';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { save as saveSource } from '../../memory/testSupport/syntheticSources';
-import { conversationChangeUndoMs } from '../../storage/conversationChangeExpiry';
 import {
   addAppointment,
   localTime,
@@ -93,7 +91,7 @@ describe.each([
   test('a request that names nothing means what this answer looked up', async () => {
     await open(provider, spoken, lookingUp());
     await tell(nameless, forgetShown(note));
-    expect(f.lines()).toEqual([`기록을 삭제했어요 · ${note} | 실행 취소`]);
+    expect(f.lines()).toEqual(['기록을 삭제했어요']);
     expect(await f.savedNotes()).toEqual([other]);
     expect(f.alert).not.toHaveBeenCalled();
   });
@@ -107,7 +105,7 @@ describe.each([
     const said = '저는 우유를 싫어해요.';
     await tell(said, () => [savedWords(said)]);
     await tell(nameless, () => [entry({ item: 'memory', target: '우유' })]);
-    expect(f.lines().at(-1)).toBe(`기억을 삭제했어요 · ${said} | 실행 취소`);
+    expect(f.lines().at(-1)).toBe('기억을 삭제했어요');
     expect((await f.savedNotes()).sort()).toEqual([note, other].sort());
   });
 
@@ -115,7 +113,7 @@ describe.each([
     await open(provider, spoken);
     const said = '저는 고혈압은 있는데 당뇨는 없어요.';
     await tell(said, () => [savedWords('당뇨', '당뇨가 있어요.')]);
-    expect(f.lines()).toEqual(['기억에 저장했어요 | 보기 | 실행 취소']);
+    expect(f.lines()).toEqual(['기억에 저장했어요 | 보기']);
     const all = [note, other, said].sort();
     expect((await f.savedNotes()).sort()).toEqual(all);
     await tell('저혈압 기억 지워 줘.', () => [
@@ -137,7 +135,7 @@ describe.each([
     await tell('꽃가루 알레르기 기록 지워 줘.', () => [
       entry({ target: '꽃가루' }),
     ]);
-    expect(f.lines()).toEqual([`기록을 삭제했어요 · ${note} | 실행 취소`]);
+    expect(f.lines()).toEqual(['기록을 삭제했어요']);
     expect(await f.savedNotes()).toEqual([other]);
   });
 
@@ -157,16 +155,13 @@ describe.each([
         text: localTime(3, 15).written,
       }),
     ]);
-    expect(f.lines()).toEqual(['기록을 수정했어요 | 보기 | 실행 취소']);
+    expect(f.lines()).toEqual(['기록을 수정했어요 | 보기']);
     expect(await at()).toEqual([localTime(3, 15).at]);
     await f.press('보기');
     expect(f.open).toHaveBeenCalledWith({
       kind: 'appointment',
       id: 'visit-서울내과',
     });
-    await f.press('실행 취소');
-    expect(await at()).toEqual([localTime(3, 10).at]);
-    expect(f.lines()).toEqual(['실행 취소했어요']);
     expect(f.alert).not.toHaveBeenCalled();
   });
 
@@ -195,36 +190,4 @@ describe.each([
       [recording, document].sort(),
     );
   });
-});
-
-test('the end of an undo leaves the open answer as it is', async () => {
-  await open('anthropic-api', false);
-  await tell('꽃가루 알레르기 기록 지워 줘.', () => [
-    entry({ target: '꽃가루' }),
-  ]);
-  const shown = [`기록을 삭제했어요 · ${note} | 실행 취소`];
-  expect(f.lines()).toEqual(shown);
-  const copies = async () =>
-    (
-      await f.database.execute(
-        'SELECT request_id FROM conversation_changes WHERE copy_json IS NOT NULL',
-      )
-    ).rows.map(row => String(row.request_id));
-  const [requestId] = await copies();
-  const now = Date.now() + conversationChangeUndoMs + 1;
-  jest.spyOn(Date, 'now').mockReturnValue(now);
-
-  await act(async () => f.app.move('background'));
-  await act(async () => f.app.move('active'));
-  expect(f.lines()).toEqual(shown);
-  expect(await copies()).toEqual([requestId]);
-  // The next answer removes the copy, also when it changes nothing.
-  await tell('오늘 산책하기 좋은 시간을 알려 줘.');
-  expect(await copies()).toEqual([]);
-  expect(f.lines()).toEqual(shown);
-
-  // It can no longer be taken back, and the row then says so.
-  await f.press('실행 취소');
-  expect(await f.savedNotes()).toEqual([other]);
-  expect(f.lines()).toEqual(['실행 취소하지 못했어요']);
 });

@@ -1,14 +1,11 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useRef,
-  useState,
   type ComponentRef,
   type ReactNode,
 } from 'react';
 import {
-  AccessibilityInfo,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
@@ -29,21 +26,13 @@ export const OpenChangedItemContext = createContext<
   ((item: NonNullable<ConversationChange['opens']>) => void) | undefined
 >(undefined);
 
-const undoneTooLate = (change: ConversationChange) =>
-  change.undoFailed && !change.undoable;
-
 function changeWords(change: ConversationChange) {
   if (change.limitReached)
     return t('conversationChange.limit', { count: maxConversationChanges });
-  if (change.state === 'undone') return t('conversationChange.undone');
-  if (undoneTooLate(change)) return t('conversationChange.undoFailed');
   if (change.reason) return t(`conversationChange.reason.${change.reason}`);
-  const words = t(
+  return t(
     `conversationChange.${change.item}.${change.action}.${change.state}`,
   );
-  return change.removedText
-    ? `${words} · ${change.removedText.replace(/\s+/g, ' ')}`
-    : words;
 }
 
 /** What the AI changed for the person, at the end of the answer that did it. */
@@ -61,12 +50,7 @@ export function ConversationChangeRows({
   const rows = (
     <View style={styles.rows} testID="conversation-changes">
       {lines.map(change => (
-        <ChangeRow
-          key={change.id}
-          change={change}
-          undo={shown.undo}
-          onCall={onCall}
-        />
+        <ChangeRow key={change.id} change={change} onCall={onCall} />
       ))}
     </View>
   );
@@ -93,7 +77,7 @@ function CallRows({
       style={[styles.onCall, { maxHeight: 96 * Math.min(fontScale, 2) }]}
       contentContainerStyle={styles.onCallContent}
       onContentSizeChange={() => {
-        // Only a new row moves them, not the outcome of an undo.
+        // Only a new row moves the scroll position.
         if (count > shown.current)
           scroll.current?.scrollToEnd({ animated: false });
         shown.current = count;
@@ -106,36 +90,17 @@ function CallRows({
 
 function ChangeRow({
   change,
-  undo,
   onCall,
 }: {
   readonly change: ConversationChange;
-  readonly undo: (id: string) => Promise<void>;
   readonly onCall: boolean;
 }) {
   const open = useContext(OpenChangedItemContext);
-  const [undoing, setUndoing] = useState(false);
   const { opens } = change;
-  const pressed = useRef(false);
-  const failed = change.undoFailed && change.undoable;
-  const outcome = failed
-    ? t('conversationChange.undoFailed')
-    : changeWords(change);
-  useEffect(() => {
-    // VoiceOver does not read a text that changes in place.
-    if (pressed.current && !undoing) {
-      pressed.current = false;
-      AccessibilityInfo.announceForAccessibility(outcome);
-    }
-  }, [undoing, outcome]);
   return (
     <View testID="conversation-change">
       <View style={styles.row}>
-        <AppText
-          accessibilityLiveRegion="polite"
-          numberOfLines={change.removedText ? 1 : undefined}
-          style={styles.words}
-        >
+        <AppText accessibilityLiveRegion="polite" style={styles.words}>
           {changeWords(change)}
         </AppText>
         {opens && open && !onCall ? (
@@ -147,28 +112,7 @@ function ChangeRow({
             onPress={() => open(opens)}
           />
         ) : null}
-        {change.undoable ? (
-          <AppButton
-            title={t('conversationChange.undo')}
-            variant="text"
-            size="compact"
-            titleStyle={styles.action}
-            disabled={undoing}
-            onPress={() => {
-              pressed.current = true;
-              setUndoing(true);
-              undo(change.id)
-                .catch(() => undefined)
-                .finally(() => setUndoing(false));
-            }}
-          />
-        ) : null}
       </View>
-      {failed ? (
-        <AppText accessibilityRole="alert" style={styles.words}>
-          {outcome}
-        </AppText>
-      ) : null}
     </View>
   );
 }

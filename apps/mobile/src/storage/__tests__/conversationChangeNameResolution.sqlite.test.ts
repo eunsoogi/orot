@@ -1,5 +1,4 @@
 import { readMeal } from '@orot/storage';
-import { undoConversationChange } from '../conversationChangeLines';
 import {
   addAppointment,
   addMeal,
@@ -78,7 +77,7 @@ test('an appointment and each dish have their own name, without a particle', asy
 });
 
 test.each(['change', 'forget'] as const)(
-  'a %s of one fact leaves the rest of an earlier compound note, including on undo',
+  'a %s of one fact leaves the rest of an earlier compound note',
   async action => {
     const previous = '저 발목 관절염 있고 진통제를 먹어요.';
     await f.say(previous, [save(previous, previous)]);
@@ -93,10 +92,6 @@ test.each(['change', 'forget'] as const)(
     expect(
       (await f.memories()).some(text => text.includes('진통제를 먹어요')),
     ).toBe(false);
-    expect(await undoConversationChange(f.database, result.lines[0]!.id)).toBe(
-      true,
-    );
-    expect(await f.memories()).toEqual([previous]);
   },
 );
 

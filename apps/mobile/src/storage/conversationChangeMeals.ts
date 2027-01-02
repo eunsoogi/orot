@@ -2,8 +2,7 @@ import type { SqlExecutor } from '@orot/storage';
 
 type Lines = Awaited<ReturnType<SqlExecutor['execute']>>['rows'];
 
-/** The meals of these status lines that are removed. Their rows stay in the
- * table while they can come back, but no screen opens them. */
+/** Meals that Diet marked as deleted cannot be opened from a status line. */
 export async function removedMeals(sql: SqlExecutor, lines: Lines) {
   const ids = lines.flatMap(({ item_kind, item_id }) =>
     item_kind === 'meal' && item_id !== null ? [item_id] : [],

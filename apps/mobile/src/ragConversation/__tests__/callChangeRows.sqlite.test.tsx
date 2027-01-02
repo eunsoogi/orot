@@ -1,10 +1,5 @@
 import '../../../test-support/mocks/memoryDatabase';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { applyConversationChanges } from '../../storage/conversationChanges';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import {
@@ -17,7 +12,7 @@ import { ConversationVoiceEndRow } from '../ConversationVoiceEndRow';
 const marker = 'voice-end:synthetic-call';
 const words = '저는 땅콩 알레르기가 있어요.';
 
-test('the end marker of a call says what the call kept and takes it back', async () => {
+test('the end marker of a call says what the call kept', async () => {
   const f = await conversationChangeFixture();
   jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(f.database);
   try {
@@ -50,11 +45,6 @@ test('the end marker of a call says what the call kept and takes it back', async
       </ConversationChangesProvider>,
     );
     expect(await screen.findByText('기억에 저장했어요')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: '실행 취소' }));
-    await waitFor(() =>
-      expect(screen.getByText('실행 취소했어요')).toBeOnTheScreen(),
-    );
-    expect(await f.memories()).toEqual([]);
   } finally {
     f.close();
   }

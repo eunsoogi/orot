@@ -1,4 +1,3 @@
-import { undoConversationChange } from '../conversationChangeLines';
 import { createConversationMemorySwitch } from '../conversationMemorySwitch';
 import {
   change,
@@ -55,14 +54,14 @@ describe('with the switch off', () => {
   ])(
     '"%s" keeps the fact, also when the model proposes nothing',
     async asks => {
-      for (const proposed of [[save(fact, fact)], []]) {
-        const { lines } = await f.say(`${fact} ${asks}`, proposed);
-        expect(lines).toMatchObject([{ action: 'save', state: 'done' }]);
-        expect(await f.memories()).toEqual([fact]);
-        expect(await undoConversationChange(f.database, lines[0].id)).toBe(
-          true,
-        );
-      }
+      const otherFact = '저는 우유 알레르기가 있어요.';
+      const first = await f.say(`${otherFact} ${asks}`, [
+        save(otherFact, otherFact),
+      ]);
+      expect(first.lines).toMatchObject([{ action: 'save', state: 'done' }]);
+      const { lines } = await f.say(`${fact} ${asks}`, []);
+      expect(lines).toMatchObject([{ action: 'save', state: 'done' }]);
+      expect(await f.memories()).toEqual([fact, otherFact].sort());
     },
   );
 
@@ -87,9 +86,7 @@ test.each(['memory', 'record'] as const)(
     );
     const next = '이제 우유를 좋아해요.';
     const { lines } = await f.say(next, [change('우유', next, next, item)]);
-    expect(lines).toMatchObject([
-      { action: 'change', state: 'failed', undoable: false },
-    ]);
+    expect(lines).toMatchObject([{ action: 'change', state: 'failed' }]);
     expect(await (item === 'memory' ? f.memories() : f.records())).toEqual([
       own,
     ]);

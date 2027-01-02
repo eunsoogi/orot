@@ -12,10 +12,6 @@ import {
   type SqlDatabase,
   type StoredMeal,
 } from '@orot/storage';
-import {
-  expireConversationChanges,
-  mealsHeldForUndo,
-} from '../storage/conversationChangeExpiry';
 import { restoreLostMealPhotos, type LostPhotoRestore } from './lostMealPhotos';
 import type { MealPhotoFiles, MealPhotoNative } from './mealPhotoNative';
 import type { MealDraft, PreparedMealPhoto } from './mealRegistration';
@@ -76,7 +72,7 @@ export interface DietRepository {
   removePhoto(mealId: string, photoId: string): Promise<void>;
   deleteMeal(mealId: string, now: string): Promise<void>;
   deleteSelectedMeals: DeleteSelectedMeals;
-  recover(now: string, verify?: () => void, checked?: true): Promise<void>;
+  recover(now: string, verify?: () => void): Promise<void>;
   discardPhotos(ids: readonly string[]): Promise<void>;
   photoFiles(ids: readonly string[]): Promise<Record<string, MealPhotoFiles>>;
 }
@@ -215,7 +211,7 @@ export function createDietRepository(
     async deleteMeal(mealId) {
       await selection.deleteMeal(await openDatabase(), mealId);
     },
-    async recover(_now, verify = () => {}, expiryAlreadyChecked) {
+    async recover(_now, verify = () => {}) {
       const database = await openDatabase();
       const protection = deletionAuthority?.protection();
       if (deletionAuthority && !protection)
@@ -233,9 +229,7 @@ export function createDietRepository(
         if ((await protection?.confirmAvailable()) === false)
           throw new Error('Protected data unavailable.');
         current();
-        if (!expiryAlreadyChecked)
-          await expireConversationChanges(database, Date.now(), current);
-        await finalizeLegacyMealDeletions(database, current, mealsHeldForUndo);
+        await finalizeLegacyMealDeletions(database, current);
         const ids = await listRetainedMealPhotoIds(database);
         current();
         await native.reconcilePhotoFiles(ids);

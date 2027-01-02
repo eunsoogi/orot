@@ -102,7 +102,7 @@ test('eight changes leave one persistent notice without an item or action', () =
         second!,
       ]);
       expect(rows.get(first!)?.slice(8)).toEqual([
-        expect.objectContaining({ limitReached: true, undoable: false }),
+        expect.objectContaining({ limitReached: true }),
       ]);
       expect(rows.get(first!)?.at(-1)?.opens).toBeUndefined();
       expect(rows.get(second!)).toHaveLength(2);

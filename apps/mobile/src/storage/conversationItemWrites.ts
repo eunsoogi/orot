@@ -3,7 +3,7 @@ import { AppointmentSchema, cancelAppointment } from '@orot/domain';
 import {
   SymptomEntrySchema,
   isAutoLocalConversationMemoryId,
-  markMealDeleted,
+  deleteMealRows,
   readMeal,
   updateMeal,
   type SqlTransaction,
@@ -16,7 +16,6 @@ import {
 import {
   readPayload,
   writePayload,
-  type ConversationChangeCopy,
   type ConversationChangeItem,
   type ConversationChangeItemKind,
   type ConversationChangeItemSource as Source,
@@ -26,47 +25,43 @@ import {
   insertConversationItem,
   takeNote,
 } from './conversationChangeWrites';
-import { takeKeptMaterial } from './keptMaterialItems';
+import { removeKeptMaterial } from './keptMaterialItems';
 import { noteTexts, takeStatementCopies } from './statementCopies';
-import { takeStoredMemory } from './storedMemoryUndo';
+import { removeStoredConversationMemory } from './removeStoredConversationMemory';
+import { conversationMealPhotoCleanupTable } from './conversationMealPhotoCleanup';
 
 /** Takes the earlier copies of this fact with it, so none of them stays in the
  * list or in the AI search. */
 async function copiesOf(
   tx: SqlTransaction,
   target: ConversationChangeItem,
-  versions: ConversationChangeCopy['rows'],
+  sources: readonly (Source | undefined)[],
   at: string,
-): Promise<Pick<ConversationChangeCopy, 'statements'>> {
-  let statements = await takeStatementCopies(
+) {
+  const statements = await takeStatementCopies(
     tx,
     target.text,
-    versions.flatMap(({ source }) => source?.requestId ?? []),
+    sources.flatMap(source => source?.requestId ?? []),
     at,
   );
   if (target.retainedFacts?.length) {
-    const source = versions.at(-1)?.source;
+    const source = sources.at(-1);
     if (!source) throw new Error('The earlier facts have no source.');
-    const added = [...(statements?.added ?? [])];
     const existing = await noteTexts(tx);
     for (const text of target.retainedFacts) {
       if (existing.some(own => saysTheSame(own, text))) continue;
-      added.push(
-        await insertConversationItem(tx, {
-          item: target.item,
-          text,
-          source,
-          at,
-          automatic: isAutoLocalConversationMemoryId(target.id),
-        }),
-      );
+      await insertConversationItem(tx, {
+        item: target.item,
+        text,
+        source,
+        at,
+        automatic: isAutoLocalConversationMemoryId(target.id),
+      });
       existing.push(text);
     }
-    statements = { removed: statements?.removed ?? [], added };
   }
   if (target.kind === 'statement' && !statements)
     throw new Error('The item is no longer stored.');
-  return { ...(statements && { statements }) };
 }
 
 /** Changes one appointment or meal. Undefined when it says this already. */
@@ -81,15 +76,15 @@ async function changeDetails(
     if (!meal) throw new Error('The item is no longer stored.');
     const next = correctedMeal(meal, asked, at);
     if (next) await updateMeal(tx, next);
-    return next && meal;
+    return Boolean(next);
   }
   const previous = AppointmentSchema.parse(await readPayload(tx, target));
   const next = correctedAppointment(previous, asked, at);
   if (next) await writePayload(tx, 'appointment', next);
-  return next && previous;
+  return Boolean(next);
 }
 
-/** Changes the text of one item. The earlier text is only in the copy. */
+/** Changes the text of one item, using its current kind and dates. */
 export async function changeConversationItem(
   tx: SqlTransaction,
   target: ConversationChangeItem,
@@ -100,13 +95,12 @@ export async function changeConversationItem(
   | {
       id: string;
       kind: ConversationChangeItemKind;
-      copy: ConversationChangeCopy;
     }
   | undefined
 > {
   if (target.kind === 'manual_history') {
-    const { versions, entry } = await takeNote(tx, target.id);
-    const statements = await copiesOf(tx, target, versions, at);
+    const { sources, entry } = await takeNote(tx, target.id);
+    await copiesOf(tx, target, sources, at);
     const id = await insertConversationItem(tx, {
       item: target.item,
       text,
@@ -118,12 +112,11 @@ export async function changeConversationItem(
     return {
       id,
       kind: 'manual_history',
-      copy: { text: target.text, rows: versions, ...statements },
     };
   }
   if (target.kind === 'statement') {
     // Nothing can edit this earlier copy. Its fact goes on in a note.
-    const statements = await copiesOf(tx, target, [], at);
+    await copiesOf(tx, target, [], at);
     const id = await insertConversationItem(tx, {
       item: 'memory',
       text,
@@ -134,26 +127,15 @@ export async function changeConversationItem(
     return {
       id,
       kind: 'manual_history',
-      copy: { text: target.text, rows: [], ...statements },
     };
   }
   const { id, kind } = target;
   if (kind === 'bookmark' || kind === 'review')
     throw new Error('This item has no text to change.');
   if (kind !== 'symptom_entry') {
-    const earlier = await changeDetails(
-      tx,
-      { ...target, kind },
-      { text, said },
-      at,
-    );
-    return (
-      earlier && {
-        id,
-        kind,
-        copy: { text: target.text, rows: [{ payload: earlier }] },
-      }
-    );
+    if (await changeDetails(tx, { ...target, kind }, { text, said }, at))
+      return { id, kind };
+    return undefined;
   }
   const previous = await readPayload(tx, target);
   await writePayload(tx, 'symptom_entry', {
@@ -164,7 +146,6 @@ export async function changeConversationItem(
   return {
     id,
     kind,
-    copy: { text: target.text, rows: [{ payload: previous }] },
   };
 }
 
@@ -173,32 +154,24 @@ export async function removeConversationItem(
   tx: SqlTransaction,
   target: ConversationChangeItem,
   at: string,
-): Promise<ConversationChangeCopy> {
+): Promise<void> {
   if (target.kind === 'manual_history') {
-    const { versions } = await takeNote(tx, target.id);
-    const statements = await copiesOf(tx, target, versions, at);
-    return { text: target.text, rows: versions, ...statements };
+    const { sources } = await takeNote(tx, target.id);
+    return copiesOf(tx, target, sources, at);
   }
-  if (target.kind === 'statement')
-    return {
-      text: target.text,
-      rows: [],
-      ...(await copiesOf(tx, target, [], at)),
-    };
-  if (target.kind === 'bookmark') {
-    const kept = await takeKeptMaterial(tx, target.kept!);
-    return { text: target.title!, rows: [], kept };
-  }
+  if (target.kind === 'statement') return copiesOf(tx, target, [], at);
+  if (target.kind === 'bookmark') return removeKeptMaterial(tx, target.kept!);
   if (target.kind === 'review')
-    return {
-      text: target.title ?? target.text,
-      rows: [],
-      review: await takeStoredMemory(tx, target.id),
-    };
+    return removeStoredConversationMemory(tx, target.id);
   if (target.kind === 'meal') {
-    // The rows and photo files stay until the copy is gone; no list reads them.
-    await markMealDeleted(tx, target.id, at);
-    return { text: target.text, rows: [] };
+    const photos = await deleteMealRows(tx, [target.id]);
+    if (photos.length)
+      await tx.execute(
+        `INSERT OR IGNORE INTO ${conversationMealPhotoCleanupTable} (photo_id)
+         SELECT value FROM json_each(?)`,
+        [JSON.stringify(photos)],
+      );
+    return;
   }
   const previous = await readPayload(tx, target);
   if (target.kind === 'appointment')
@@ -216,5 +189,4 @@ export async function removeConversationItem(
     await tx.execute('DELETE FROM symptom_entries WHERE id = ?', [target.id]);
     await forgetSearchText(tx, [], [previous]);
   }
-  return { text: target.text, rows: [{ payload: previous }] };
 }

@@ -51,7 +51,7 @@ describe.each([
     const before = await stored();
     const { lines } = await f.say(removal, proposed(id));
     expect(lines).toMatchObject([
-      { state: 'failed', reason: kind, undoable: false, opens: { kind, id } },
+      { state: 'failed', reason: kind, opens: { kind, id } },
     ]);
     expect(await stored()).toBe(before);
   });

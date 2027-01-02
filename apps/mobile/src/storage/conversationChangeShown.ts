@@ -5,7 +5,7 @@ import { hasStorageTable } from './storageTableExists';
 /** The item of the newest status line here, for "방금 저장한 거". */
 export async function lastLineItem(tx: SqlExecutor, sessionId: string) {
   const { rows } = await tx.execute(
-    `SELECT item_id FROM conversation_changes WHERE session_id = ? AND state = 'done' AND item_id IS NOT NULL
+    `SELECT item_id FROM conversation_changes WHERE session_id = ? AND state = 'done' AND action <> 'forget' AND item_id IS NOT NULL
      ORDER BY changed_at DESC, rowid DESC LIMIT 1`,
     [sessionId],
   );
@@ -26,7 +26,7 @@ export async function shownInConversation(
     for (const { id } of rows) shown.add(String(id));
   };
   await add(
-    'SELECT item_id AS id FROM conversation_changes WHERE session_id = ? AND item_id IS NOT NULL',
+    "SELECT item_id AS id FROM conversation_changes WHERE session_id = ? AND NOT (action = 'forget' AND state = 'done') AND item_id IS NOT NULL",
     [sessionId],
   );
   if (await hasStorageTable(tx, 'conversation_artifact_sources'))

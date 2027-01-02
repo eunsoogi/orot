@@ -7,6 +7,7 @@ import {
   readMeal,
 } from '@orot/storage';
 import { act, renderHook } from '@testing-library/react-native';
+import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { savedWords } from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { withAppointmentChangeEvents } from '../../appointments/appointmentChangeEvents';
 import { createDietRepository } from '../../diet/dietRepository';
@@ -14,7 +15,6 @@ import { useDietSession } from '../../diet/dietSession';
 import { fakeNative } from '../../diet/testSupport/dietTestSupport';
 import { useMealDetail } from '../../diet/useMealDetail';
 import { openLocalManualHistoryRepository } from '../../manualHistory/localRepository';
-import { conversationChangeUndoMs } from '../../storage/conversationChangeExpiry';
 import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
@@ -42,12 +42,9 @@ jest.mock('../../storage/secureDatabase', () =>
 );
 
 const medicine = '저는 아침마다 혈압약 5mg을 먹어요.';
-const kept = '기억에 저장했어요 | 보기 | 실행 취소';
+const kept = '기억에 저장했어요 | 보기';
 
-describe.each([
-  ['at once', 0],
-  ['after its seven days', conversationChangeUndoMs + 1],
-])('a memory that the person changes by hand %s', (_, later) => {
+describe('a memory that the person changes by hand', () => {
   test.each([
     [APPLE_PROVIDER_ID, 'corrects'],
     ['anthropic-api', 'corrects'],
@@ -55,6 +52,14 @@ describe.each([
   ])('is what its line shows: %s %s', async (provider, how) => {
     const f = await tellInApp(provider, {
       model: { changes: [savedWords(medicine)] },
+      options: ({ storage }) => ({
+        readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(
+          async () => storage,
+        ),
+        restoreSessionPage: async () => {
+          throw new Error('Expected the saved history display reader.');
+        },
+      }),
     });
     jest
       .mocked(openLocalStorage)
@@ -62,8 +67,6 @@ describe.each([
     try {
       await f.tell(medicine);
       expect(f.lines()).toEqual([kept]);
-      const at = Date.now() + later;
-      if (later) jest.spyOn(Date, 'now').mockReturnValue(at);
       await act(async () => f.cover(true));
       const memories = await openLocalManualHistoryRepository();
       const [note] = await memories.list();
@@ -90,7 +93,7 @@ describe.each([
       await act(async () => read());
       await settle();
       if (!next) {
-        expect(f.lines().join()).not.toMatch(/보기|실행 취소/);
+        expect(f.lines()).toEqual(['기억에 저장했어요']);
         return;
       }
       expect(f.lines()).toEqual(['기억에 저장했어요 | 보기']);
@@ -119,7 +122,7 @@ describe('a record that the person changes by hand', () => {
       change(words, text, message, 'record'),
     ]);
     const shown = await shownChangeLines(f.database, [requestId], jest.fn());
-    expect(shown.lines()).toEqual(['기록을 수정했어요 | 보기 | 실행 취소']);
+    expect(shown.lines()).toEqual(['기록을 수정했어요 | 보기']);
     return shown;
   };
 

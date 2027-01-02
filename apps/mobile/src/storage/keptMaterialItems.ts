@@ -25,13 +25,6 @@ export type KeptMaterial = {
   /** What a person calls it, the usual name first. */
   readonly called: readonly string[];
 };
-/** The link as it was. A heard answer has its text beside the link. */
-export type KeptMaterialCopy = {
-  readonly kind: SavedBookmarkKind;
-  readonly link: Readonly<Record<string, string | number | null>>;
-  readonly heard?: Readonly<Record<string, string>>;
-};
-
 const possibilities = {
   title: 'savedMemory.generatedReportDiseasePossibilities',
   called: ['질병 가능성', '가능성', '보고서', 'possibilities', 'report'],
@@ -127,53 +120,15 @@ export async function listKeptMaterial(
 export const mentionsKept = ({ called }: KeptMaterial, message: string) =>
   called.some(name => compact(message).includes(compact(name)));
 
-/** Removes the link and returns it. The original stays. */
-export async function takeKeptMaterial(
+/** Removes only the selected link. Its original stays. */
+export async function removeKeptMaterial(
   tx: SqlExecutor,
   { kind, artifactId, savedAt }: KeptMaterial,
-): Promise<KeptMaterialCopy> {
-  const [table, id] = savedBookmarkTables[kind];
-  const where = `WHERE ${id} = ? AND saved_at = ?`;
-  const { rows } = await tx.execute(`SELECT * FROM ${table} ${where}`, [
-    artifactId,
-    savedAt,
-  ]);
-  if (!rows[0]) throw new Error('The item is no longer stored.');
-  const heard =
-    kind === 'conversation_answer' &&
-    (await hasStorageTable(tx, 'heard_call_answers'))
-      ? (
-          await tx.execute(
-            'SELECT id, session_id, answer FROM heard_call_answers WHERE id = ?',
-            [artifactId],
-          )
-        ).rows[0]
-      : undefined;
-  await tx.execute(`DELETE FROM ${table} ${where}`, [artifactId, savedAt]);
-  return {
-    kind,
-    link: { ...rows[0] } as KeptMaterialCopy['link'],
-    ...(heard && { heard: { ...heard } as Record<string, string> }),
-  };
-}
-
-/** Puts the link back when its original can still be opened. */
-export async function putBackKeptMaterial(
-  tx: SqlExecutor,
-  id: string,
-  { kind, link, heard }: KeptMaterialCopy,
 ) {
-  if (heard)
-    await tx.execute(
-      'INSERT INTO heard_call_answers (id, session_id, answer) VALUES (?, ?, ?)',
-      [heard.id!, heard.session_id!, heard.answer!],
-    );
-  const columns = Object.keys(link);
-  await tx.execute(
-    `INSERT INTO ${savedBookmarkTables[kind][0]} (${columns.join(', ')})
-       VALUES (${columns.map(() => '?').join(', ')})`,
-    columns.map(column => link[column]!),
+  const [table, id] = savedBookmarkTables[kind];
+  const { rowsAffected } = await tx.execute(
+    `DELETE FROM ${table} WHERE ${id} = ? AND saved_at = ?`,
+    [artifactId, savedAt],
   );
-  if (!(await listKeptMaterial(tx)).some(item => item.id === id))
-    throw new Error('The original is no longer stored.');
+  if (rowsAffected !== 1) throw new Error('The item is no longer stored.');
 }

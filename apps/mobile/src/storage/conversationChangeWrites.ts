@@ -14,10 +14,7 @@ import {
   type SqlTransaction,
 } from '@orot/storage';
 import { chunkStructuredRecord } from '@orot/rag';
-import type {
-  ConversationChangeCopy,
-  ConversationChangeItemSource as Source,
-} from './conversationChangeItems';
+import type { ConversationChangeItemSource as Source } from './conversationChangeItems';
 import { sourceOfNote } from './conversationNoteSources';
 import { SqlCipherRagEmbeddingStorage } from './ragEmbeddingStorage';
 import { enqueueManualHistoryMemory } from './userStatementMemoryJobs';
@@ -114,12 +111,10 @@ export async function takeNote(tx: SqlTransaction, id: string) {
        ORDER BY versions.depth DESC)`,
     [id],
   );
-  const versions: ConversationChangeCopy['rows'][number][] = [];
-  for (const row of rows) {
-    const source = await sourceOfNote(tx, String(row.id));
-    versions.push({ payload: payload(row), ...(source && { source }) });
-  }
-  const last = versions.at(-1);
+  const last = rows.at(-1);
+  const sources = await Promise.all(
+    rows.map(row => sourceOfNote(tx, String(row.id))),
+  );
   if (!last) throw new Error('The item is no longer stored.');
   for (const row of [...rows].reverse())
     await tx.execute('DELETE FROM manual_history_entries WHERE id = ?', [
@@ -129,5 +124,5 @@ export async function takeNote(tx: SqlTransaction, id: string) {
     tx,
     rows.map(row => String(row.id)),
   );
-  return { versions, entry: ManualHistoryEntrySchema.parse(last.payload) };
+  return { sources, entry: ManualHistoryEntrySchema.parse(payload(last)) };
 }

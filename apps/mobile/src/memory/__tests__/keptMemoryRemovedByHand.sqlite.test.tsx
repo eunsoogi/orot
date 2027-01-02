@@ -111,9 +111,7 @@ test.each([APPLE_PROVIDER_ID, 'anthropic-api'])(
           receipt,
         );
         try {
-          expect(conversation.lines()).toEqual([
-            '기억에 저장했어요 | 보기 | 실행 취소',
-          ]);
+          expect(conversation.lines()).toEqual(['기억에 저장했어요 | 보기']);
           // No reopening or app-state event can hide a missed commit notification.
           await act(async () => {
             expect(

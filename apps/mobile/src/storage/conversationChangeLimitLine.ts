@@ -1,7 +1,7 @@
 import type { SqlExecutor } from '@orot/storage';
 import type { ConversationChangeSource } from './conversationChangeSources';
 
-/** An informational line with no item to open, change or undo. `item_kind`
+/** An informational line with no item to open. `item_kind`
  * carries the marker so this works with existing conversation databases. */
 export const changeLimitLineKind = 'change_limit_notice';
 

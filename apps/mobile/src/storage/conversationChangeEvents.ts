@@ -1,4 +1,4 @@
-/** One group of listeners. A screen cannot undo a stored change. */
+/** Status changes are published to all open views. */
 function changeEvents() {
   const listeners = new Set<(value: string) => void>();
   return {

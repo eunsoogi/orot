@@ -100,15 +100,11 @@ const looksForStopped = (query: string) =>
   query.includes('typed_deletion_markers m') &&
   query.includes('agent_memory_removed_sources r');
 
-const looksForOldTexts = (query: string) =>
-  query.includes('FROM conversation_changes WHERE undoable = 1');
-
 test('a start without a stopped deletion scans exactly once and never removes rows', async () => {
   const without = await start(null);
   const usual = await start(async () => true);
   expect(without.filter(looksForStopped)).toEqual([]);
   expect(usual.filter(looksForStopped)).toHaveLength(1);
-  expect(usual.filter(looksForOldTexts)).toHaveLength(1);
   expect(
     usual.filter(query =>
       /^DELETE FROM (meal_entries|conversation_artifact_sessions)/i.test(

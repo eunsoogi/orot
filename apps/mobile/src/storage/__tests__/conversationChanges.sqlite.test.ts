@@ -24,9 +24,7 @@ afterEach(() => {
 });
 
 const shape = (lines: Awaited<ReturnType<Fixture['lines']>>) =>
-  lines.map(({ item, action, state, undoable }) =>
-    [item, action, state, undoable ? 'undo' : ''].join(' ').trim(),
-  );
+  lines.map(({ item, action, state }) => [item, action, state].join(' '));
 
 test('one message with two facts gives two memories with their own message', async () => {
   const { requestId, lines } = await f.say(told, facts);
@@ -34,10 +32,7 @@ test('one message with two facts gives two memories with their own message', asy
     '당뇨가 있어요.',
     '아침마다 메트포르민 500mg을 먹어요.',
   ]);
-  expect(shape(lines)).toEqual([
-    'memory save done undo',
-    'memory save done undo',
-  ]);
+  expect(shape(lines)).toEqual(['memory save done', 'memory save done']);
   for (const text of await f.memories())
     expect(await f.sourceOf(text)).toEqual([requestId]);
 });
@@ -116,7 +111,7 @@ test('"기억해" is carried out also when the model proposed nothing', async ()
     '저는 매운 음식을 못 먹어요. 이 내용 기억해 줘.',
   );
   expect(await f.memories()).toEqual(['저는 매운 음식을 못 먹어요.']);
-  expect(shape(lines)).toEqual(['memory save done undo']);
+  expect(shape(lines)).toEqual(['memory save done']);
 });
 
 test('the switch stops only what nobody asked for', async () => {

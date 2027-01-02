@@ -9,15 +9,10 @@ import {
   withoutSaveRequest,
 } from '../memory/statementMeaning';
 import { isAboutSomebodyElse } from '../memory/statementPeople';
-import { insertConversationItem, newId } from './conversationChangeWrites';
+import { insertConversationItem } from './conversationChangeWrites';
 import { unusableAgentMemoryIds } from './savedMemorySourceState';
 import { hasStorageTable } from './storageTableExists';
-import {
-  putBackStoredMemory,
-  takeStoredMemory,
-  type StoredMemoryCopy,
-} from './storedMemoryUndo';
-
+import { removeStoredConversationMemory } from './removeStoredConversationMemory';
 /** Earlier versions of the app also kept whole messages, in the store of the AI
  * search and without the switch. Nothing writes these any more. Those that are
  * there stay, and follow what a conversation does with the same fact. */
@@ -76,13 +71,6 @@ export async function listStatementCopies(
   });
 }
 
-/** The earlier copies that a change removed, and the notes that hold what else
- * they said. */
-export type StatementCopies = {
-  readonly removed: readonly (StoredMemoryCopy & { readonly words: string })[];
-  readonly added: readonly string[];
-};
-
 export async function noteTexts(tx: SqlExecutor) {
   const { rows } = await tx.execute(
     `SELECT json_extract(e.payload_json, '$.details') AS text FROM manual_history_entries e
@@ -99,9 +87,8 @@ export async function takeStatementCopies(
   /** The messages that the changed item comes from. */
   requestIds: readonly string[],
   at: string,
-): Promise<StatementCopies | undefined> {
-  const removed: StatementCopies['removed'][number][] = [];
-  const added: string[] = [];
+): Promise<boolean> {
+  let removed = false;
   for (const copy of await listStatementCopies(tx)) {
     const rest = copy.facts.filter(
       text =>
@@ -109,10 +96,8 @@ export async function takeStatementCopies(
         !(requestIds.includes(copy.requestId) && namesPart(text, fact)),
     );
     if (rest.length === copy.facts.length) continue;
-    removed.push({
-      ...(await takeStoredMemory(tx, copy.id)),
-      words: copy.words,
-    });
+    await removeStoredConversationMemory(tx, copy.id);
+    removed = true;
     const source = await sourceOf(tx, copy.requestId);
     for (const text of rest) {
       const known = await noteTexts(tx);
@@ -121,18 +106,16 @@ export async function takeStatementCopies(
         !isAboutSomebodyElse([text]) &&
         !known.some(other => saysTheSame(other, text))
       )
-        added.push(
-          await insertConversationItem(tx, {
-            item: 'memory',
-            text,
-            source,
-            at,
-            automatic: true,
-          }),
-        );
+        await insertConversationItem(tx, {
+          item: 'memory',
+          text,
+          source,
+          at,
+          automatic: true,
+        });
     }
   }
-  return removed.length ? { removed, added } : undefined;
+  return removed;
 }
 
 async function sourceOf(tx: SqlExecutor, requestId: string) {
@@ -142,21 +125,4 @@ async function sourceOf(tx: SqlExecutor, requestId: string) {
   );
   // Without its conversation, AI may not use the note either.
   return { requestId, sessionId: String(rows[0]?.session_id ?? '') };
-}
-
-/** Brings the copies back. One whose message is gone returns as a note. */
-export async function putBackStatementCopies(
-  tx: SqlTransaction,
-  { removed }: StatementCopies,
-  at: string,
-) {
-  for (const { words, ...copy } of removed)
-    if (!(await putBackStoredMemory(tx, copy, newId())))
-      await insertConversationItem(tx, {
-        item: 'memory',
-        text: words,
-        source: { requestId: '', sessionId: '' },
-        at,
-        automatic: true,
-      });
 }

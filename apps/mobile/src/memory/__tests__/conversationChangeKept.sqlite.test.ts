@@ -6,15 +6,11 @@ import '../../../test-support/mocks/typedDeviceKeychain';
 import '../testSupport/mockLookupStorage';
 import { createRecordRepository } from '@orot/storage';
 import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
-import { conversationChangeUndoMs } from '../../storage/conversationChangeExpiry';
 import {
   applyConversationChanges,
   recordConversationChange,
 } from '../../storage/conversationChanges';
-import {
-  readConversationChanges,
-  undoConversationChange,
-} from '../../storage/conversationChangeLines';
+import { readConversationChanges } from '../../storage/conversationChangeLines';
 import {
   isCurrentLocalAgentMemoryDatabase,
   isCurrentLocalRecordRepository,
@@ -41,14 +37,13 @@ jest.mock('../openSavedGeneratedReportReferences', () =>
 );
 
 let f: Awaited<ReturnType<typeof everySavedMemoryKind>>;
-// Every test ends with what it started with.
-beforeAll(async () => {
+beforeEach(async () => {
   installConsentFingerprint();
   f = await everySavedMemoryKind();
   await f.saveHistory();
   await f.saveLinks();
 });
-afterAll(() => f.close());
+afterEach(() => f.close());
 beforeEach(() => {
   jest
     .mocked(openLocalAgentMemoryDatabase)
@@ -164,20 +159,15 @@ test.each<[string, string, ReturnType<typeof aside> | undefined]>([
     ),
   ],
   ['재즈 음악 기억 지워 줘.', '재즈 음악', undefined],
-])(
-  '"%s" removes "%s", and an undo brings it back as it was',
-  async (message, words, alone) => {
-    const back = await alone?.();
-    const before = await listed();
-    const [line] = await say(message, [forget(words)]);
-    expect(line).toMatchObject({ action: 'forget', state: 'done' });
-    const left = await listed();
-    expect(before.filter(row => !left.includes(row))).toHaveLength(1);
-    expect(await undoConversationChange(f.database, line!.id)).toBe(true);
-    expect(await listed()).toEqual(before);
-    await back?.();
-  },
-);
+])('"%s" removes "%s" at once', async (message, words, alone) => {
+  const back = await alone?.();
+  const before = await listed();
+  const [line] = await say(message, [forget(words)]);
+  expect(line).toMatchObject({ action: 'forget', state: 'done' });
+  const left = await listed();
+  expect(before.filter(row => !left.includes(row))).toHaveLength(1);
+  await back?.();
+});
 
 test('two kept answers leave both and ask which one', async () => {
   const before = await listed();
@@ -201,7 +191,6 @@ describe('an answer that this conversation just kept', () => {
   const requestId = 'answer-turn';
   const id = savedBookmarkId('answer', requestId);
   const keep = async () => {
-    await f.database.execute('DELETE FROM conversation_changes');
     await recordConversationChange(
       f.database,
       { requestId, sessionId: 'selected' },
@@ -223,28 +212,8 @@ describe('an answer that this conversation just kept', () => {
       expect(line).toMatchObject({ action: 'forget', state: 'done' });
       expect(await listed()).toHaveLength(before.length - 1);
       const [first] = await linesOf(requestId);
-      expect(first).toMatchObject({ state: 'done', undoable: false });
+      expect(first).toMatchObject({ state: 'done' });
       expect(first!.opens).toBeUndefined();
-      expect(await undoConversationChange(f.database, line!.id)).toBe(true);
-      expect(await listed()).toEqual(before);
     },
   );
-
-  test('an undo after seven days keeps it and says so', async () => {
-    const before = await listed();
-    const [line] = await keep();
-    const at = Date.now() + conversationChangeUndoMs + 1;
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(at);
-    const remove = jest.fn(async () => true);
-    expect(await undoConversationChange(f.database, line!.id, remove)).toBe(
-      false,
-    );
-    expect(remove).not.toHaveBeenCalled();
-    expect((await linesOf(requestId))[0]).toMatchObject({
-      undoable: false,
-      undoFailed: true,
-    });
-    clock.mockRestore();
-    expect(await listed()).toEqual(before);
-  });
 });

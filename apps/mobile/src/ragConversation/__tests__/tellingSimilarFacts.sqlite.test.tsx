@@ -40,8 +40,8 @@ describe.each([
       [one, `저는 ${other}`].sort(),
     );
     expect(f.lines()).toEqual([
-      '기억에 저장했어요 | 보기 | 실행 취소',
-      '기억에 저장했어요 | 보기 | 실행 취소',
+      '기억에 저장했어요 | 보기',
+      '기억에 저장했어요 | 보기',
     ]);
   });
 
@@ -80,7 +80,7 @@ describe.each([
       from: '',
       text: '',
     });
-    expect(f.lines().at(-1)).toBe(`기억을 삭제했어요 · ${own} | 실행 취소`);
+    expect(f.lines().at(-1)).toBe('기억을 삭제했어요');
     expect(await f.savedNotes()).toEqual([]);
   });
 
@@ -91,6 +91,6 @@ describe.each([
     expect(f.lines()).toEqual([]);
     await tell(`${own} 기억해 줘`, savedWords(own, '새우 알레르기가 있어요.'));
     expect(await f.savedNotes()).toEqual([own]);
-    expect(f.lines()).toEqual(['기억에 저장했어요 | 보기 | 실행 취소']);
+    expect(f.lines()).toEqual(['기억에 저장했어요 | 보기']);
   });
 });

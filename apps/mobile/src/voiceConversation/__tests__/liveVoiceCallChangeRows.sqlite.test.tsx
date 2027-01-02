@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Dimensions } from 'react-native';
+import { Dimensions } from 'react-native';
 import {
   layoutScreen,
   overlaps,
@@ -14,7 +14,6 @@ import {
 } from '../../storage/testSupport/conversationChangeFixture';
 import { liveModel } from '../../voiceSettings/liveVoicePreferences';
 import { OpenChangedItemContext } from '../../ragConversation/ConversationChangeRows';
-import { shownLines } from '../../ragConversation/testSupport/shownChangeLines';
 import { settle } from '../../ragConversation/testSupport/leaveWhileRemembering';
 import { callRequestId } from '../liveSaveAdmission';
 import { RealtimeVoiceSurface } from '../RealtimeVoiceSurface';
@@ -167,21 +166,3 @@ test.each(
     ).toEqual([]);
   },
 );
-
-test('a line on the call screen offers only the undo, and says what became of it', async () => {
-  const announce = jest
-    .spyOn(AccessibilityInfo, 'announceForAccessibility')
-    .mockImplementation(() => {});
-  await showCall();
-  expect(screen.queryByTestId('conversation-changes-scroll')).toBeNull();
-  await act(() => keep(1));
-  await settle();
-  expect(shownLines()).toEqual(['기억에 저장했어요 | 실행 취소']);
-  expect(announce).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByRole('button', { name: '실행 취소' }));
-  await settle();
-  expect(shownLines()).toEqual(['실행 취소했어요']);
-  expect(await f.memories()).toEqual([]);
-  expect(announce.mock.calls).toEqual([['실행 취소했어요']]);
-  announce.mockRestore();
-});

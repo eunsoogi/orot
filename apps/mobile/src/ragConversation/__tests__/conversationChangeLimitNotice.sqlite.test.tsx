@@ -112,10 +112,7 @@ test.each([
       );
       expect(await f.savedNotes()).toHaveLength(8);
       expect(f.lines()).toEqual([
-        ...Array.from(
-          { length: 8 },
-          () => '기억에 저장했어요 | 보기 | 실행 취소',
-        ),
+        ...Array.from({ length: 8 }, () => '기억에 저장했어요 | 보기'),
         words,
       ]);
     } finally {

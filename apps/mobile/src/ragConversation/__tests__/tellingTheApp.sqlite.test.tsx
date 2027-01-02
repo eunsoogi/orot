@@ -51,7 +51,7 @@ describe.each(providers)('%s', provider => {
     });
     await tell(allergy);
     expect(await f.savedNotes()).toEqual([allergy]);
-    expect(f.lines()).toEqual(['기억에 저장했어요 | 보기 | 실행 취소']);
+    expect(f.lines()).toEqual(['기억에 저장했어요 | 보기']);
     const bubbles = screen.getAllByTestId('conversation-assistant-message');
     expect(bubbles).toHaveLength(1);
     expect(
@@ -87,7 +87,7 @@ describe.each(providers)('%s', provider => {
     expect(kept.offered).toContain(true);
   });
 
-  test('changes and removes a memory at once, and takes each back', async () => {
+  test('changes and removes a memory while the answer stays visible', async () => {
     const less = '저는 이제 혈압약을 10mg 먹어요.';
     f = await tellInApp(provider, {
       model: {
@@ -108,22 +108,14 @@ describe.each(providers)('%s', provider => {
     });
     await tell(medicine);
     await tell(less);
-    expect(f.lines().at(-1)).toBe('기억을 수정했어요 | 보기 | 실행 취소');
+    expect(f.lines().at(-1)).toBe('기억을 수정했어요 | 보기');
     expect(await f.savedNotes()).toEqual([less]);
-    await f.press('실행 취소');
-    expect(await f.savedNotes()).toEqual([medicine]);
-    expect(f.lines().at(-1)).toBe('실행 취소했어요');
 
     await tell(stopped);
     expect(await f.savedNotes()).toEqual([]);
-    expect(f.lines().at(-1)).toBe(
-      `기억을 삭제했어요 · ${medicine} | 실행 취소`,
-    );
-    // The removed words are only in the row, never in the conversation.
+    expect(f.lines().at(-1)).toBe('기억을 삭제했어요');
+    // The result confirms deletion and keeps the reply.
     expect(f.session().messages.at(-1)!.content).not.toContain('5mg');
-    await f.press('실행 취소');
-    expect(await f.savedNotes()).toEqual([medicine]);
-    expect(f.lines().at(-1)).toBe('실행 취소했어요');
     expect(f.alert).not.toHaveBeenCalled();
     expect(lost).toEqual([]);
     expect(f.session().messages).toHaveLength(6);
@@ -154,7 +146,7 @@ describe.each(providers)('%s', provider => {
     expect(f.lines()).toEqual([]);
     await tell(asked);
     expect(await f.savedNotes()).toEqual([allergy]);
-    expect(f.lines()).toEqual(['기억에 저장했어요 | 보기 | 실행 취소']);
+    expect(f.lines()).toEqual(['기억에 저장했어요 | 보기']);
   });
 
   test('the answer does not wait for the save', async () => {

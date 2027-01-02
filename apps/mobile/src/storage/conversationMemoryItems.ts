@@ -68,7 +68,6 @@ async function reviews(
           {
             ...shared,
             text: '진료 질문',
-            title: text,
             alsoCalled: ['검토한 질문', '질문', 'AI', 'questions', 'review'],
           },
         ]
@@ -95,7 +94,6 @@ async function keptMaterial(
       item,
       kind: 'bookmark',
       text,
-      title,
       alsoCalled: [
         ...others,
         'AI',

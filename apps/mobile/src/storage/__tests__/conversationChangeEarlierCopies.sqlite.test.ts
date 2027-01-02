@@ -1,7 +1,6 @@
 import { createAgentMemory, listSavedMemories } from '@orot/agent-memory';
 import { keepEarlierStatements } from '../../memory/testSupport/earlierStatementCopies';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
-import { undoConversationChange } from '../conversationChangeLines';
 import { createConversationMemorySwitch } from '../conversationMemorySwitch';
 import {
   change,
@@ -65,34 +64,25 @@ test('a message is stored once with the switch on and not at all with it off', a
 test.each([
   ['with a note of the same fact', true],
   ['alone', false],
-])(
-  'a removal takes an earlier copy %s, and an undo brings all back',
-  async (_, noted) => {
-    await earlier(diabetes);
-    if (noted) {
-      await f.database.execute('DELETE FROM agent_memory_records');
-      await f.say(diabetes, [save(diabetes, diabetes)]);
-      await keepEarlierStatements(f.database, memory);
-    }
-    const before = { notes: await f.memories(), copies: await copies() };
-    expect(before).toEqual({
-      notes: noted ? [diabetes] : [],
-      copies: [diabetes],
-    });
-    const said = await f.say('당뇨 기억 지워 줘.', [forget('당뇨')], elsewhere);
-    expect(row(said)).toEqual(['forget done']);
-    expect(await f.memories()).toEqual([]);
-    expect(await copies()).toEqual([]);
-    expect(await undoConversationChange(f.database, said.lines[0].id)).toBe(
-      true,
-    );
-    expect({ notes: await f.memories(), copies: await copies() }).toEqual(
-      before,
-    );
-  },
-);
+])('a removal takes an earlier copy %s', async (_, noted) => {
+  await earlier(diabetes);
+  if (noted) {
+    await f.database.execute('DELETE FROM agent_memory_records');
+    await f.say(diabetes, [save(diabetes, diabetes)]);
+    await keepEarlierStatements(f.database, memory);
+  }
+  const before = { notes: await f.memories(), copies: await copies() };
+  expect(before).toEqual({
+    notes: noted ? [diabetes] : [],
+    copies: [diabetes],
+  });
+  const said = await f.say('당뇨 기억 지워 줘.', [forget('당뇨')], elsewhere);
+  expect(row(said)).toEqual(['forget done']);
+  expect(await f.memories()).toEqual([]);
+  expect(await copies()).toEqual([]);
+});
 
-test('a correction leaves only the new text, and an undo the earlier one', async () => {
+test('a correction leaves only the new text', async () => {
   await earlier(diabetes);
   const message = '당뇨 기억을 고혈압으로 고쳐 줘.';
   const said = await f.say(message, [
@@ -101,9 +91,6 @@ test('a correction leaves only the new text, and an undo the earlier one', async
   expect(row(said)).toEqual(['change done']);
   expect(await f.memories()).toEqual(['고혈압이 있어요.']);
   expect(await copies()).toEqual([]);
-  expect(await undoConversationChange(f.database, said.lines[0].id)).toBe(true);
-  expect(await f.memories()).toEqual([]);
-  expect(await copies()).toEqual([diabetes]);
 });
 
 test('what else the message said stays', async () => {
@@ -113,9 +100,6 @@ test('what else the message said stays', async () => {
   expect(row(said)).toEqual(['forget done']);
   expect(await copies()).toEqual([]);
   expect(await f.memories()).toEqual(['저는 땅콩 알레르기가 있어요.']);
-  expect(await undoConversationChange(f.database, said.lines[0].id)).toBe(true);
-  expect(await copies()).toEqual([both]);
-  expect(await f.memories()).toEqual([]);
 });
 
 test('a fact that an earlier copy says is not stored again', async () => {

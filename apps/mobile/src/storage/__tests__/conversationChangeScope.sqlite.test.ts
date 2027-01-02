@@ -38,7 +38,6 @@ test.each([
   async (_, message, proposed) => {
     const said = await f.say(message, [proposed], elsewhere);
     expect(row(said)).toEqual([`${proposed.action} failed unclear`]);
-    expect(said.lines[0].undoable).toBe(false);
     expect(await f.memories()).toEqual([milk, coffee].sort());
   },
 );
