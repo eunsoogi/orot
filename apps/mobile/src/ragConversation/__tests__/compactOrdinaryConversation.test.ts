@@ -166,7 +166,13 @@ test('normalizes only fresh untagged owner-bound ordinary presentation, includin
     evidence,
   );
   const task = freshScopedConversationTask(options, evidence);
-  expect(task.taskVersion).toBe(previous.taskVersion + ':compact-presentation');
+  expect(previous.taskVersion).toMatch(/:citation-correction$/u);
+  expect(task.taskVersion).toBe(
+    previous.taskVersion.replace(
+      /:citation-correction$/u,
+      ':compact-presentation:citation-correction',
+    ),
+  );
   expect(task.systemPrompt).toBe(previous.systemPrompt);
   expect(task.validateResult).toBe(previous.validateResult);
   expect(task.createMessages(input)).toEqual(previous.createMessages(input));
