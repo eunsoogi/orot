@@ -5,6 +5,7 @@ import {
   composerOpeningId as openingId,
   mountComposerOpening,
 } from '../testSupport/composerOpeningScene';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const opening = '함께 살펴볼게요.';
 const copy = '합성 최종 답변이에요.';
@@ -15,15 +16,17 @@ const reply = {
   urgency: 'not-urgent',
 } as const;
 
-test.each(
-  (['claude', 'gemini', 'openai'] as const).flatMap(route =>
+test.each([
+  ...pairRows(
+    ['claude', 'gemini', 'openai'] as const,
     (['replaceKey', 'removeKey'] as const).flatMap(change =>
       (['duringChoice', 'beforeVerdict'] as const).map(
-        moment => [route, change, moment] as const,
+        moment => [change, moment] as const,
       ),
     ),
-  ),
-)(
+  ).map(([route, row]) => [route, ...row] as const),
+  ['openai', 'replaceKey', 'duringChoice'] as const,
+])(
   'an API key changed in the middle of a turn shows nothing and keeps the next send working: %s %s %s',
   async (route, change, moment) => {
     const changed = jest.fn();

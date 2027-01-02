@@ -167,9 +167,13 @@ export function useAppOverviewData(
           appointmentSettled.current = false;
           appointmentRequest.current += 1;
           appointmentPending.current = undefined;
+          // A shown visit stays until the read after the commit replaces it.
+          if (overviewVisible.current) {
+            refreshAppointments(true);
+            return;
+          }
           setAppointments([]);
           setAppointmentState('loading');
-          if (overviewVisible.current) refreshAppointments();
         })
       : undefined;
     const unsubscribeClear = subscribeLocalDataClear(() => {

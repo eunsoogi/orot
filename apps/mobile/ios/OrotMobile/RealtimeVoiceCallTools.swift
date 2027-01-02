@@ -12,7 +12,9 @@ final class LiveResponsesToolBridge {
     let sendBatch: (@MainActor (LiveNativeResultBatch) -> Bool)?
     var owner: Owner?
     var delegation: (id: String, response: String, offset: Int, timestamp: DispatchTime?)?
-    private(set) var pending: [Request] = [], indexed: LiveCompletedFunctionSet?
+    var pending: [Request] = []
+    private(set) var indexed: LiveCompletedFunctionSet?
+    var responseFault: LiveFaultAnswer?
     private var received: [String: ManagedToolEventReceipt] = [:]
     private var skippedResponses = Set<String>()
     var interruptions = LiveInterruptedRounds()
@@ -25,16 +27,18 @@ final class LiveResponsesToolBridge {
     private var created = false
     private(set) var spent = false
     private var progress = 0
-    private var cycle: UUID?
-    private var issuedContinuation: String?
+    private(set) var cycle: UUID?
+    var issuedContinuation: String?
+    var declaredResults = LiveDeclaredResultTurn()
+    let sendControl: ([String: Any]) -> Bool
     var incomingContinuation: String?, emptyTerminal = false, approvalSettled = false
     private(set) var retired = false
     var cancel: (() -> Void)?
     init(admission: LiveResponsesAdmission, registry: LiveNativeToolRegistry,
          attribution: LiveContinuationAudioAttribution? = nil,
-         sendBatch: (@MainActor (LiveNativeResultBatch) -> Bool)? = nil, discard: @escaping () -> Void)
+         sendBatch: (@MainActor (LiveNativeResultBatch) -> Bool)? = nil, sendControl: @escaping ([String: Any]) -> Bool = { _ in false }, discard: @escaping () -> Void)
     {
-        self.admission = admission; self.registry = registry; self.attribution = attribution; self.sendBatch = sendBatch; self.discard = discard
+        self.admission = admission; self.registry = registry; self.attribution = attribution; self.sendBatch = sendBatch; self.sendControl = sendControl; self.discard = discard
         indexed = admission.serialV3 != nil && admission.canQueueProofBatch && sendBatch != nil ? .init() : nil
         admission.serialV3?.receipt.observe = { [weak self] in self?.receiptConfirmed() }
         admission.serialV3?.interruptedSaves.observe = { [weak self] in self?.settleOwed($0, $1) }
@@ -49,7 +53,7 @@ final class LiveResponsesToolBridge {
         guard !retired else { return }
         retired = true
         admission.retireDispatch?()
-        received.removeAll(); indexed = nil; interruptions = .init()
+        declaredResults = .init(); received.removeAll(); indexed = nil; interruptions = .init()
         let stop = cancel
         cancel = nil
         stop?(); discard(); attribution?.retire()
@@ -60,6 +64,17 @@ final class LiveResponsesToolBridge {
         guard !retired, current(), admission.backendAllowed() else { retire(); return }
         guard self.owner == nil || self.owner == owner else { retire(); return }
         self.owner = owner
+        if envelope["type"] as? String == "session.delegation.created", let next = Self.openedDelegation(envelope), declaredResults.abandoned.contains(next.id) {
+            return
+        }
+        if envelope["type"] as? String == "response.event", let old = envelope["delegation_id"] as? String,
+           declaredResults.abandoned.contains(old) || interruptions.quietlyEnded.contains(old)
+        {
+            return
+        }
+        if holdsDeclaredResultEvent(envelope, replay: { [weak self] in self?.receive(envelope, owner: owner, current: current, send: send) }) {
+            return
+        }
         if waitsForReceipt(envelope, replay: { [weak self] in self?.receive(envelope, owner: owner, current: current, send: send) }) {
             return
         }
@@ -89,7 +104,7 @@ final class LiveResponsesToolBridge {
                 case .deny: retire(); return
                 case .allow:
                     delegation = (delegationID, responseID, offset, LiveManagedToolLatency.start())
-                    incomingContinuation = nil; resetRound()
+                    declaredResults.open(delegationID); incomingContinuation = nil; resetRound()
                     return
                 }
             }
@@ -121,6 +136,7 @@ final class LiveResponsesToolBridge {
             incomingContinuation = issuedContinuation; attribution?.observeResponseCreated(delegationID: delegation.id, continuationID: issuedContinuation, responseID: response)
             resetRound()
             created = true
+            declaredFinalResponseCreated(delegation.id, response)
             return
         }
         if let incomingContinuation, !(spent && admission.serialV3?.allowsFreshSpeech(false) == true),
@@ -138,26 +154,27 @@ final class LiveResponsesToolBridge {
             return
         }
         guard created else { return }
+        if declaredResults.isFinal(delegation.id, delegation.response), type == "response.output_item.done" {
+            return
+        }
         guard indexed?.observe(envelope, event: event, type: type, response: delegation.response) != false else { retire(); return }
         if type == "response.output_item.done", let item = event["item"] as? [String: Any] {
             if item["type"] as? String == "message" || item["type"] as? String == "reasoning" {
                 return
             }
-            guard let request = registry.request(item, owner: owner, delegationID: delegation.id, responseID: delegation.response)
-            else { retire(); return }
-            if let previous = pending.first(where: { $0.functionID == request.functionID }) {
-                return previous == request ? () : retire()
-            }
-            guard pending.isEmpty || ((admission.canQueueProofBatch || admission.serialV3 != nil) && sendBatch != nil && pending.count < 8),
-                  admission.serialV3?.rememberFunction(request.functionID) != false else { retire(); return }
-            pending.append(request)
+            collectCall(item, owner: owner, delegation: (delegation.id, delegation.response), registry: registry)
             return
         }
         guard let response = event["response"] as? [String: Any], response["id"] as? String == delegation.response
         else { return }
         switch (type, response["status"] as? String) {
         case ("response.failed", "failed"), ("response.incomplete", "incomplete"):
-            retire(); return
+            if settlesInterruptions {
+                endFaultyQuestion()
+            } else {
+                retire()
+            }
+            return
         case ("response.completed", "completed") where !pending.isEmpty:
             guard let owned = indexed == nil ? pending : indexed?.completedRequests(pending) else { retire(); return }
             pending = owned
@@ -169,6 +186,9 @@ final class LiveResponsesToolBridge {
         }
         spent = true
         LiveManagedToolLatency.finish(.delegationToToolTerminal, since: delegation.timestamp)
+        if let responseFault {
+            answerFault(responseFault, current: current); return
+        }
         guard pending.allSatisfy(admission.mayRun), current(), admission.backendAllowed() else { retire(); return }
         if answersNotRun {
             answerNotRun(current: current, send: send); return
@@ -184,7 +204,7 @@ final class LiveResponsesToolBridge {
     }
 
     func resetRound() {
-        interruptions.round = .init(); pending.removeAll(); indexed = indexed.map { _ in LiveCompletedFunctionSet() }
+        interruptions.round = .init(); pending.removeAll(); responseFault = nil; indexed = indexed.map { _ in LiveCompletedFunctionSet() }
         issuedContinuation = nil; cycle = UUID()
         created = false; spent = false; approvalSettled = false; emptyTerminal = false; progress = 0
     }
@@ -203,23 +223,7 @@ final class LiveResponsesToolBridge {
                 return results.allSatisfy { notRun ? self.admission.mayRun($0.0) : self.admission.mayDisclose($0.0, $0.1) } && current() && cycle == expectedCycle && pending == expected
             }
             guard permitted() else { retire(); return }
-            let continuation = UUID().uuidString; issuedContinuation = admission.serialV3 == nil ? nil : continuation
-            attribution?.beginContinuationIfPresent(delegationID: pending.first?.delegationID, continuationID: issuedContinuation)
-            if notRun || results.count != 1 {
-                if notRun {
-                    interruptions.round.answers = admission.queueAnswers(results, continuation: continuation, current: permitted, send: sendBatch)
-                }
-                let queued = notRun ? interruptions.round.answers != nil :
-                    admission.queueProofBatch(results, expected: expected, continuation: issuedContinuation, current: permitted, send: sendBatch)
-                return queued ? () : retire()
-            }
-            let frames = Self.resultFrames(results, continuation)
-            let ticket = admission.dispatchTicket?(results[0].0, results[0].1)
-            if admission.dispatchTicket != nil, ticket == nil {
-                retire(); return
-            }
-            interruptions.round.ticket = ticket
-            send(frames, permitted, ticket)
+            sendCompletedBatch(results, expected: expected, notRun: notRun, permitted: permitted, send: send)
             return
         }
         let request = pending[results.count]

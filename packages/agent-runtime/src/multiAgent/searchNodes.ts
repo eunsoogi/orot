@@ -1,3 +1,4 @@
+import { rememberCompletedConversationRead } from './nativeReadProgress';
 import { requiresNativeLocalReadAuthority } from './nativeLocalReadAuthority';
 import { observeModelStage } from './modelStageDiagnostics';
 import { allowCheckedEmptyOwnedConsultedRead } from './ownedInitialConsultedRead';
@@ -194,7 +195,10 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
     };
     if (!(await evidenceIsFresh(context, combined))) return completeState();
     context.currentEvidence = combined;
-    if (toolStatus === 'completed') reportAcceptedSearch(context, combined);
+    if (toolStatus === 'completed') {
+      rememberCompletedConversationRead(context, tool.id, batch);
+      reportAcceptedSearch(context, combined);
+    }
     finishToolEvent(context, toolStatus, next);
     if (
       !owned &&

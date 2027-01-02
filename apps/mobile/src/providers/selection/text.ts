@@ -30,7 +30,6 @@ export const providerSelectionText = {
   saveInProgressMessage: t('provider.selection.saveInProgressMessage'),
   saveInProgressConfirm: t('provider.selection.saveInProgressConfirm'),
   confirmApple: t('provider.selection.confirmApple'),
-  confirmRemote: t('provider.selection.confirmRemote'),
   cancel: t('provider.selection.cancel'),
   unavailableProvider: t('provider.selection.unavailableProvider'),
   appleStatusError: t('provider.selection.appleStatusError'),

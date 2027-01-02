@@ -17,6 +17,7 @@ import { defaultVisitQuestionRouteOperations } from './visitQuestionsRouteOperat
 import { operationRunId } from './featureRunIdentity';
 import { createConversationVisitToolSource } from './conversationVisitToolSource';
 import { prepareConversationVisitRetention } from './prepareConversationVisitRetention';
+import { scopedConversationRetentionTurn } from '../../ragConversation/scopedConversationRetention';
 import { RetainedSourceInvalidError } from './retainedSourceError';
 import { t } from '../../i18n';
 import { providerFailureKind } from '../../ragConversation/outcome';
@@ -32,7 +33,7 @@ export function createConversationVisitTurn(deps: {
   readonly generatedArtifactTools?: AiFeatureServices['generatedArtifactTools'];
   readonly registerSource: AiFeatureServices['registerVisitQuestionSource'];
 }) {
-  return async (input: {
+  const run = async (input: {
     readonly question: string;
     readonly context?: ConversationEntryContext;
     readonly signal: AbortSignal;
@@ -242,4 +243,5 @@ export function createConversationVisitTurn(deps: {
       },
     };
   };
+  return scopedConversationRetentionTurn(run);
 }

@@ -83,18 +83,11 @@ it.each(providers.map(p => [p.displayName, p] as const))(
       t('apiKeyCard.connect'),
     );
     expect(view.queryByTestId(`${id}-cancel`)).toBeNull();
-    expect(view.getByTestId(`${id}-recipient`)).toHaveTextContent(
-      t('apiKeyCard.recipient', {
-        recipient:
-          id === 'openai-api' ? provider.recipient : provider.displayName,
-      }),
-    );
-    expect(view.getByTestId(`${id}-billing`)).toHaveTextContent(
-      t('apiKeyCard.billing', {
-        product: provider.subscriptionProduct,
-        billingEntity: provider.billingEntity,
-      }),
-    );
+    expect(
+      view.queryAllByTestId(
+        new RegExp(`^${id}-(recipient|unsupported|notice|billing)$`),
+      ),
+    ).toEqual([]);
     expect(view.getByTestId(`${id}-key-page`)).toBeTruthy();
     // API cards never use a logo: the tile shows the neutral key icon.
     const tile = hostNodes(view.getByTestId(`${id}-account`));
@@ -113,97 +106,26 @@ it('opens the official key creation page for each provider', () => {
   ]);
 });
 
-it('shows 4, 7 and 7 disclosure lines for OpenAI, Claude and Gemini', async () => {
-  const lines = async (provider: ApiKeyCardProvider) => {
+it.each(providers.map(p => [p.displayName, p] as const))(
+  'shows only the official link in the shared %s account help',
+  async (_, provider) => {
     const view = await renderAccount(provider);
-    const kind = new RegExp(
-      `^${provider.id}-(recipient|unsupported|notice|billing)$`,
-    );
-    return view.getAllByTestId(kind);
-  };
-  const [openai, claude, google] = [
-    await lines(providers[0]!),
-    await lines(providers[1]!),
-    await lines(providers[2]!),
-  ];
-  const kinds = (nodes: HostNode[]) =>
-    nodes.map(node => String(node.props.testID).split('-').pop());
-  expect(kinds(openai)).toEqual(['recipient', 'notice', 'notice', 'billing']);
-  expect(openai[1]).toHaveTextContent(t('apiKeyCard.openAIKeyIssuance'));
-  expect(kinds(claude)).toEqual([
-    'recipient',
-    'unsupported',
-    'notice',
-    'notice',
-    'notice',
-    'notice',
-    'billing',
-  ]);
-  expect(claude[2]).toHaveTextContent(t('apiKeyCard.existingKeyGuide'));
-  expect(kinds(google)).toEqual([
-    'recipient',
-    'unsupported',
-    'notice',
-    'notice',
-    'notice',
-    'notice',
-    'billing',
-  ]);
-  // Unsupported features come from routing; Claude and Gemini stay out of voice.
-  expect(claude[1]).toHaveTextContent(
-    t('apiKeyCard.unsupported', {
-      features: anthropic!.unsupportedFeatures
-        .map(feature => t(`apiKeyProvider.feature.${feature}`))
-        .join(', '),
-    }),
-  );
-  expect(google[1]).toHaveTextContent(/음성 대화/);
-  // Reviewed wording, with values from the Gemini registry entry.
-  expect(google[0]).toHaveTextContent(
-    '모델을 고르면 그 기능에 필요한 내용이 Google Cloud API로 전송돼요. 보내기 전에 동의를 받아요.',
-  );
-  expect(google[6]).toHaveTextContent(
-    'Gemini 구독과 별개로 Google에서 API 사용료가 청구될 수 있어요.',
-  );
-  // Gemini notices follow the registry order; the free-tier line is Gemini-only.
-  expect(google[2]).toHaveTextContent(
-    t('apiKeyCard.billingProjectKeyIssuance'),
-  );
-  expect(google[4]).toHaveTextContent(
-    '유럽경제지역, 스위스, 영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
-  );
-  expect(google[5]).toHaveTextContent(
-    '무료 등급 키로 보낸 내용은 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. 건강 기록에는 결제 계정이 연결된 키를 써 주세요.',
-  );
-});
-
-it('changes the disclosures when the routing values change', async () => {
-  const changed = apiKeyCardProvider({
-    ...anthropic!,
-    recipient: 'Synthetic Recipient',
-    billingEntity: 'Synthetic Billing',
-    unsupportedFeatures: [],
-    connectionNotices: ['apiKeyCard.paidRegion'],
-  });
-  const view = await renderAccount(changed);
-  expect(view.getByTestId('anthropic-api-recipient')).toHaveTextContent(
-    /Synthetic Recipient/,
-  );
-  expect(view.getByTestId('anthropic-api-billing')).toHaveTextContent(
-    /Synthetic Billing/,
-  );
-  // An emptied feature list removes its line without a layout change.
-  expect(view.queryByTestId('anthropic-api-unsupported')).toBeNull();
-  expect(view.getByTestId('anthropic-api-notice')).toBeTruthy();
-});
+    expect(
+      view.queryAllByTestId(
+        new RegExp(`^${provider.id}-(recipient|unsupported|notice|billing)$`),
+      ),
+    ).toEqual([]);
+    expect(view.getAllByRole('link')).toEqual([
+      view.getByTestId(`${provider.id}-key-page`),
+    ]);
+  },
+);
 
 it('keeps disclosure help once connected and shows read failure as blocked', async () => {
   const provider = apiKeyCardProvider(gemini!);
   const connected = await renderAccount(provider, { connected: true });
   expect(connected.getAllByTestId('provider-account-help')).toHaveLength(1);
-  expect(connected.getByTestId('gemini-api-recipient')).toHaveTextContent(
-    /Google Cloud API/,
-  );
+  expect(connected.queryByTestId('gemini-api-recipient')).toBeNull();
   expect(connected.getByTestId('gemini-api-key-page')).toHaveProp(
     'accessibilityRole',
     'link',

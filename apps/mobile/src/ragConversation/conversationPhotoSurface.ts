@@ -3,9 +3,8 @@ import type { ConversationSessionOptions } from './conversationSessionTypes';
 import { createConversationDirectPhotoRetention } from './conversationDirectPhotoRetention';
 import { createDirectPhotoDraftOwner } from './directPhotoDraftOwner';
 import { createConversationPhotoImport } from './conversationPhotoImport';
-import { createConversationPhotoConsentController } from './conversationPhotoConsentController';
 
-/** Expose the existing photo ownership surface without duplicating consent or delivery policy. */
+/** Expose the existing photo ownership surface without duplicating delivery policy. */
 export function conversationPhotoSurface(
   options: ConversationSessionOptions,
   activeId: () => number | false,
@@ -16,7 +15,6 @@ export function conversationPhotoSurface(
       Boolean(options.continuousSession),
     ),
     photoDrafts: createConversationPhotoImport(),
-    photoConsent: createConversationPhotoConsentController(),
     photoRetirement: options.photoPreparation?.retirement,
     photoDeliveryAvailable: Boolean(
       options.photoPreparation && options.retention,
@@ -27,7 +25,6 @@ export function conversationPhotoSurface(
     ...surface,
     clear(dispose = false) {
       retireAcceptedPhotoPresentation(surface.directPhotoDrafts);
-      surface.photoConsent.dispose();
       surface.photoDrafts.clear().catch(() => {});
       if (dispose) surface.directPhotoDrafts.dispose();
       else surface.directPhotoDrafts.retire();

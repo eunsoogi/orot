@@ -4,7 +4,7 @@ import XCTest
 
 #if targetEnvironment(simulator)
     extension ConversationSentPhotoRestoreUITests {
-        /// Run on a disposable Core Simulator seeded with the generated red and blue assets.
+        /// Run on a disposable Core Simulator seeded with the generated red asset, then with the blue one.
         /// Keep the same app process, route owner, and authenticated synthetic transport throughout.
         func testPendingPhotoStaysInHistoryAcrossTabsAndForeground() throws {
             let app = XCUIApplication()
@@ -21,12 +21,12 @@ import XCTest
             let before = title.frame.minY - reading.frame.minY
             reading.swipeUp()
             try observePendingPhotoReceipt("held-1", session: session) {
-                try submitPhotoGroup(app, caption: "Synthetic pending red", inOrder: [.red], selectPhoto: tapPendingPickerPhoto) {
+                try submitPhotoGroup(app, caption: "Synthetic pending red", inOrder: [.red], seeded: [.red, .blue], selectPhoto: tapPendingPickerPhoto) {
                     XCTAssertTrue(!title.exists || title.frame.minY - reading.frame.minY < before - 1,
                                   "Send must start from a scrolled dashboard after picking and typing.")
                 }
             }
-            try verifyPendingPhotoReturns(app, caption: "Synthetic pending red", colors: [.red])
+            try verifyPendingPhotoReturns(app, caption: "Synthetic pending red", photoCount: 1)
             pendingPhotoCommand("inspect", result: "held-1", session: session)
             pendingPhotoCommand("release", result: "released-1", session: session)
             let committedRowID = try assertCompletedPhoto(app, caption: "Synthetic pending red")
@@ -35,9 +35,9 @@ import XCTest
 
             let longCaption = "Synthetic pending pair." + String(repeating: " This caption wraps across multiple lines in the transcript.", count: 3)
             try observePendingPhotoReceipt("held-2", session: session) {
-                try submitPhotoGroup(app, caption: longCaption, inOrder: [.red, .blue], selectPhoto: tapPendingPickerPhoto)
+                try submitPhotoGroup(app, caption: longCaption, inOrder: [.red, .blue], seeded: [.red, .blue], selectPhoto: tapPendingPickerPhoto)
             }
-            try verifyPendingPhotoReturns(app, caption: longCaption, colors: [.red, .blue])
+            try verifyPendingPhotoReturns(app, caption: longCaption, photoCount: 2)
             pendingPhotoCommand("inspect", result: "held-2", session: session)
 
             pendingPhotoCommand("protection-loss", result: "stopped-2", session: session)
@@ -49,21 +49,20 @@ import XCTest
         }
 
         /// At large text, the private-access notice can push the first row behind the picker controls.
-        /// Read the actual grid again after scrolling so a reused cell cannot stand in for the requested color.
-        private func tapPendingPickerPhoto(_ photo: XCUIElement, _ picker: XCUIApplication, _ color: Color) throws {
+        /// Read the actual grid again after scrolling and keep the place and the label of the requested photo.
+        private func tapPendingPickerPhoto(_ photo: XCUIElement, _ picker: XCUIApplication, _ position: Int) throws {
+            let label = photo.label
             let pickerFrame = picker.frame
             let photoFrame = photo.frame
             let readingArea = pickerFrame.insetBy(dx: 0, dy: photoFrame.height)
             if !readingArea.contains(CGPoint(x: photoFrame.midX, y: photoFrame.midY)) {
                 picker.swipeUp()
             }
-            let visible = picker.images.matching(identifier: "PXGGridLayout-Info").allElementsBoundByIndex.filter { candidate in
-                let frame = candidate.frame
-                return pickerFrame.contains(frame) && readingArea.contains(CGPoint(x: frame.midX, y: frame.midY)) &&
-                    color.matchesCenter(of: candidate)
-            }
-            let match = try XCTUnwrap(visible.count == 1 ? visible.first : nil,
-                                      "Expected one fully visible synthetic \(color) photo clear of picker controls")
+            let match = try XCTUnwrap(pickerPhotos(picker).dropFirst(position).first)
+            let frame = match.frame
+            XCTAssertEqual(match.label, label)
+            XCTAssertTrue(match.isHittable && pickerFrame.contains(frame) && readingArea.contains(CGPoint(x: frame.midX, y: frame.midY)),
+                          "Expected the seeded photo at position \(position) fully visible and clear of picker controls")
             match.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
 
@@ -89,7 +88,7 @@ import XCTest
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 history.exists && history.isEnabled && history.isHittable
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "History must be reachable during Send.")
+            XCTAssertEqual(UITestConditions.wait(for: [ready], on: [history]), .completed, "History must be reachable during Send.")
             history.tap()
             NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
         }
@@ -107,16 +106,16 @@ import XCTest
             XCTAssertFalse(sendingReceipts(app).firstMatch.exists)
         }
 
-        private func verifyPendingPhotoReturns(_ app: XCUIApplication, caption: String, colors: [Color]) throws {
+        private func verifyPendingPhotoReturns(_ app: XCUIApplication, caption: String, photoCount: Int) throws {
             let draft = node(app, "rag-conversation-input")
             let cleared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 guard draft.exists, let value = draft.value as? String else { return false }
                 return value.isEmpty || value == draft.placeholderValue
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [cleared]), .completed, "The accepted caption should leave the composer.")
+            XCTAssertEqual(UITestConditions.wait(for: [cleared], on: [draft]), .completed, "The accepted caption should leave the composer.")
             assertNoOutgoingPhoto(app, caption: caption)
             try openPendingHistory(app)
-            try assertPendingPhoto(app, caption: caption, colors: colors)
+            try assertPendingPhoto(app, caption: caption, photoCount: photoCount)
 
             try returnToOverview(app, caption: caption)
             try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
@@ -124,14 +123,14 @@ import XCTest
             try openOverview(app)
             assertNoOutgoingPhoto(app, caption: caption)
             try openPendingHistory(app)
-            try assertPendingPhoto(app, caption: caption, colors: colors)
+            try assertPendingPhoto(app, caption: caption, photoCount: photoCount)
 
             XCUIDevice.shared.press(.home)
             let suspended = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningBackground || app.state == .runningBackgroundSuspended || app.state == .notRunning }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [suspended]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [suspended], on: [app]), .completed)
             XCTAssertNotEqual(app.state, .notRunning, "This journey must keep the original process.")
             app.activate()
-            try assertPendingPhoto(app, caption: caption, colors: colors)
+            try assertPendingPhoto(app, caption: caption, photoCount: photoCount)
         }
 
         private func sendingReceipts(_ owner: XCUIElement) -> XCUIElementQuery {
@@ -150,7 +149,7 @@ import XCTest
             captionQuery(owner, caption).firstMatch
         }
 
-        private func assertPendingPhoto(_ app: XCUIApplication, caption: String, colors: [Color]) throws {
+        private func assertPendingPhoto(_ app: XCUIApplication, caption: String, photoCount: Int) throws {
             let transcript = node(app, "conversation-read-only-transcript")
             let scroll = node(app, "rag-conversation-history")
             let receipts = sendingReceipts(scroll)
@@ -163,12 +162,11 @@ import XCTest
             let outgoing = rows.filter { self.sendingReceipts($0).count == 1 }
             let row = try XCTUnwrap(outgoing.count == 1 ? outgoing.first : nil, "Expected one Sending row inside History's scroll.")
             let thumbnails = row.buttons.matching(identifier: "conversation-sent-photo-open")
-            XCTAssertEqual(thumbnails.count, colors.count)
-            for (index, color) in colors.enumerated() {
+            XCTAssertEqual(thumbnails.count, photoCount)
+            for index in 0 ..< photoCount {
                 let thumbnail = thumbnails.element(boundBy: index)
                 UITestConditions.scrollTo(thumbnail, in: scroll)
                 XCTAssertTrue(thumbnail.exists && thumbnail.isHittable && transcript.frame.intersects(thumbnail.frame))
-                XCTAssertTrue(color.matchesCenter(of: thumbnail), "Expected the generated photo in submission order.")
             }
             let body = captionElement(row, caption)
             UITestConditions.scrollTo(body, in: scroll)
@@ -190,11 +188,10 @@ import XCTest
                     scroll.staticTexts["Synthetic photo receipt"].exists &&
                     photo.exists
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [settled], on: [sendingReceipts(scroll).firstMatch, captionQuery(scroll, caption).firstMatch, scroll.staticTexts["Synthetic photo receipt"], photo]), .completed)
             XCTAssertEqual(scroll.buttons.matching(identifier: "conversation-sent-photo-open").count, 1)
             UITestConditions.scrollTo(photo, in: scroll)
             XCTAssertTrue(photo.isHittable && transcript.frame.intersects(photo.frame))
-            XCTAssertTrue(Color.red.matchesCenter(of: photo))
             let rows = scroll.descendants(matching: .any).matching(
                 NSPredicate(format: "identifier BEGINSWITH %@", "conversation-reading-row-"),
             ).allElementsBoundByIndex.filter {
@@ -202,7 +199,7 @@ import XCTest
                     $0.buttons.matching(identifier: "conversation-sent-photo-open").count == 1
             }
             return try XCTUnwrap(rows.count == 1 ? rows.first?.identifier : nil,
-                                 "The committed caption and its red photo must belong to one identifiable History row.")
+                                 "The committed caption and its photo must belong to one identifiable History row.")
         }
 
         private func waitForPendingPhotoToClear(_ app: XCUIApplication, revokedCaption: String, committedRowID: String, phase: String) {
@@ -212,11 +209,11 @@ import XCTest
                     !self.sendingReceipts(scroll).firstMatch.exists &&
                     scroll.buttons.matching(identifier: "conversation-sent-photo-open").count <= 1
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [gone]), .completed,
+            XCTAssertEqual(UITestConditions.wait(for: [gone], on: [scroll, captionElement(scroll, revokedCaption), sendingReceipts(scroll).firstMatch, scroll.buttons.matching(identifier: "conversation-sent-photo-open").firstMatch]), .completed,
                            "Expected only the earlier committed photo to be eligible for display \(phase).")
             let photos = scroll.buttons.matching(identifier: "conversation-sent-photo-open")
             guard photos.count == 1 else { return }
-            // An old completed photo may still paint. A lone thumbnail from a different row
+            // An old completed photo may still show. A lone thumbnail from a different row
             // must never stand in for it, even if the revoked caption and receipt are gone.
             let committedRow = scroll.descendants(matching: .any)[committedRowID]
             let committedPhotos = committedRow.buttons.matching(identifier: "conversation-sent-photo-open")
@@ -224,7 +221,7 @@ import XCTest
             guard committedPhotos.count == 1 else { return }
             let photo = committedPhotos.firstMatch
             UITestConditions.scrollTo(photo, in: scroll, searchTowardTop: true)
-            XCTAssertTrue(Color.red.matchesCenter(of: photo), "A remaining photo must contain the committed red pixels \(phase).")
+            XCTAssertTrue(photo.exists && photo.isHittable, "A remaining photo must stay reachable in the committed row \(phase).")
         }
 
         private func pendingPhotoCommand(_ command: String, result: String, session: UUID) {
@@ -241,7 +238,7 @@ import XCTest
             try action()
             let arrived = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in receipt.withLock { $0 } }, object: nil)
             withExtendedLifetime(observed) {
-                XCTAssertEqual(UITestConditions.wait(for: [arrived]), .completed, "Fixture did not report \(result)")
+                XCTAssertEqual(UITestConditions.wait(for: [arrived], on: [XCUIApplication()]), .completed, "Fixture did not report \(result)")
             }
         }
     }

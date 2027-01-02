@@ -1,5 +1,11 @@
-import { createRecordRepository } from '@orot/storage';
+import { createRecordRepository, deleteMealRows } from '@orot/storage';
 import type { SettingsConsentPermission } from '../../../agent/execution/settingsConsentGrant';
+import {
+  olderDailyRows,
+  rewriteStoredConsent,
+  withoutMeals,
+} from '../../../diet/testSupport/rewriteStoredConsent';
+import { writeMealRecordSharing } from '../../../agent/execution/mealRecordSharing';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import * as checkpoints from '../../../storage/dailyReportPreDispatchCheckpoint';
 import * as refreshes from '../dailyReportSnapshotRefresh';
@@ -15,32 +21,14 @@ const records = (day: PausedReportDay) => createRecordRepository(day.database);
 const settings = (day: PausedReportDay) => day.photos.settings;
 
 /** Rewrites only the stored grant, without the Settings save around it. */
-async function rewriteGrant(
+const rewriteGrant = (
   day: PausedReportDay,
-  permissions: (
-    saved: readonly SettingsConsentPermission[],
-  ) => readonly SettingsConsentPermission[],
-) {
-  const store = settings(day).reloaded;
-  const grant = (await store.read('conversation', 'model'))!;
-  const token = `${permissions.name}${'g'.repeat(32)}`.slice(0, 32);
-  await store.stage('conversation', token, {
-    ...grant,
-    permissions: [...permissions(grant.permissions)],
-  });
-  await store.activate('conversation', token, () => true);
-  return grant.permissions;
-}
-const olderDailyRows = (saved: readonly SettingsConsentPermission[]) =>
-  saved.filter(
-    row => row.purpose !== 'daily_report' || row.policyVersion.endsWith('-v2'),
-  );
+  permissions: Parameters<typeof rewriteStoredConsent>[1],
+) => rewriteStoredConsent(settings(day).reloaded, permissions);
 const withoutPhotos = (saved: readonly SettingsConsentPermission[]) =>
   saved.filter(row => row.purpose !== 'daily_report_image');
 const onlyDailySummary = (saved: readonly SettingsConsentPermission[]) =>
   saved.filter(row => row.purpose.startsWith('daily_report'));
-const withoutMeals = (saved: readonly SettingsConsentPermission[]) =>
-  saved.filter(row => !row.dataCategories.includes('meal_records'));
 
 /** Saves the older consent first and returns the change that widens it again. */
 export async function pauseUnderOlderConsent(day: PausedReportDay) {
@@ -68,6 +56,8 @@ export const consentChanges: Record<string, PausedReportChange> = {
 };
 export const mealConsentRemoved: PausedReportChange = day =>
   rewriteGrant(day, withoutMeals);
+export const mealSwitchTurnedOff: PausedReportChange = () =>
+  writeMealRecordSharing(false);
 
 export const photoConsentRemoved: PausedReportChange = day =>
   rewriteGrant(day, withoutPhotos);
@@ -101,12 +91,13 @@ export const mealRenamed: PausedReportChange = day =>
   );
 export const supplementChanges: Record<string, PausedReportChange> = {
   'photo deleted': day => day.photos.remove('1'),
-  'photo conversation hidden': day => day.photos.store.hideSession('owned', 0),
+  'photo conversation deleted': day =>
+    day.photos.store.removeOwnedSession('owned', 0),
   'meal renamed': mealRenamed,
   'meal deleted': day =>
-    day.database.execute(
-      "DELETE FROM meal_entries WHERE id = 'synthetic-lunch'",
-    ),
+    day.database.transaction(async transaction => {
+      await deleteMealRows(transaction, ['synthetic-lunch']);
+    }),
 };
 
 /** The records cannot be read while the refusal is decided. */

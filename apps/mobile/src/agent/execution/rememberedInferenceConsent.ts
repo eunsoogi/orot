@@ -4,9 +4,23 @@ import { consentSnapshot } from './consentSnapshot';
 import { canReuseConsent, consentRevision } from './consentRevision';
 import { consentPermissionKey } from './consentPermissionKey';
 
+/** A failed insertion and settled absence of its exact receipt group, not a
+ * generic transaction error. The evidence expires with its original owner. */
+export class InferenceConsentReceiptsNotStored extends Error {
+  constructor(readonly current: () => boolean) {
+    super('Inference consent receipts were not stored');
+  }
+}
+
 export interface InferenceConsentReceipts {
   has(digest: string): Promise<boolean>;
-  save(digest: string, stillValid: () => boolean): Promise<void>;
+  /** More digests of the same decision are stored with the first or not at all. */
+  save(
+    digest: string,
+    stillValid: () => boolean,
+    more?: readonly string[],
+    proveMissing?: true,
+  ): Promise<void>;
   clear(): Promise<void>;
 }
 

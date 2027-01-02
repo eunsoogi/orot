@@ -1,4 +1,3 @@
-import { NativeEventEmitter } from 'react-native';
 import { optionalNativeModule } from '../native/requireNativeModule';
 
 /**
@@ -10,6 +9,7 @@ import { optionalNativeModule } from '../native/requireNativeModule';
  */
 export type MealPhotoImportFailure =
   | 'unsupported'
+  | 'read_failed'
   | 'too_large'
   | 'protection_unavailable'
   | 'storage_full'
@@ -26,7 +26,12 @@ export type MealPhotoImportResult =
       readonly capturedLocalDateTime: string | null;
       readonly capturedOffsetMinutes: number | null;
     }
-  | { readonly status: 'failed'; readonly reason: MealPhotoImportFailure };
+  | {
+      readonly status: 'failed';
+      readonly reason: MealPhotoImportFailure;
+      readonly retryId?: string;
+      readonly position?: number;
+    };
 
 export type CameraStatus =
   'unavailable' | 'notDetermined' | 'authorized' | 'denied' | 'restricted';
@@ -105,7 +110,15 @@ export interface MealPhotoNative {
   cancelDayPhotoPreviews?(): Promise<void>;
   cameraStatus(): Promise<CameraStatus>;
   requestCameraAccess(): Promise<boolean>;
-  pickPhotos(): Promise<MealPhotoImportResult[]>;
+  pickPhotos(operationId: string): Promise<MealPhotoImportResult[]>;
+  cancelAlbumImport(operationId: string): Promise<void>;
+  restoreAlbumImportFocus(identifier: string): void;
+  /** Opaque, live picker handles; never stored or resolved through PhotoKit. */
+  retryPickedPhotos?(
+    ids: readonly string[],
+    operationId: string,
+  ): Promise<MealPhotoImportResult[]>;
+  releasePickedPhotos?(ids: readonly string[]): Promise<void>;
   capturePhoto(): Promise<MealPhotoImportResult[]>;
   photoFiles(ids: readonly string[]): Promise<Record<string, MealPhotoFiles>>;
   /** On-device comparison of protected clean display copies; never opens Photos or uploads. */
@@ -129,9 +142,6 @@ export interface MealPhotoNative {
   /** Stops an export that is still preparing, for example when the app leaves the foreground. */
   cancelStampedPhotoExport(): Promise<void>;
   discardPhotos(ids: readonly string[]): Promise<void>;
-  stagePhotoDeletion(ids: readonly string[]): Promise<void>;
-  restorePhotoDeletion(ids: readonly string[]): Promise<void>;
-  commitPhotoDeletion(ids: readonly string[]): Promise<void>;
   reconcilePhotoFiles(retainedIds: readonly string[]): Promise<void>;
 }
 
@@ -172,71 +182,4 @@ export function invalidateMealPhotoCardDecodes() {
   )?.invalidateCardDecodes?.();
 }
 
-function cardStampResult(value: unknown): MealPhotoStampResult | undefined {
-  if (!value || typeof value !== 'object' || !('status' in value)) return;
-  switch (value.status) {
-    case 'ready':
-      if (
-        'stamped' in value &&
-        typeof value.stamped === 'string' &&
-        value.stamped.startsWith('file://') &&
-        value.stamped.length > 'file://'.length
-      )
-        return { status: 'ready', stamped: value.stamped };
-      return;
-    case 'missing':
-      return { status: 'missing' };
-    case 'failed':
-      if (!('reason' in value)) return;
-      switch (value.reason) {
-        case 'unsupported':
-        case 'too_large':
-        case 'protection_unavailable':
-        case 'storage_full':
-        case 'failed':
-          return { status: 'failed', reason: value.reason };
-      }
-  }
-}
-
-const cardStampEvent = 'MealPhotoCardStamp';
-let cardStampRequest = 0;
-
-/** One bridge call; individual results arrive before the batch finishes.
- * A failed/unavailable native card path never falls back to a full stamp. */
-export async function prepareMealPhotoCardStamps(
-  native: MealPhotoNative,
-  requests: readonly MealPhotoStampRequest[],
-  onResult: (id: string, result: MealPhotoStampResult) => void,
-) {
-  if (
-    !native.prepareCardStamps ||
-    !native.addListener ||
-    !native.removeListeners
-  )
-    return;
-  const batch = String(++cardStampRequest);
-  const requested = new Set(requests.map(({ id }) => id));
-  const subscription = new NativeEventEmitter({
-    addListener: native.addListener.bind(native),
-    removeListeners: native.removeListeners.bind(native),
-  }).addListener(cardStampEvent, (event: unknown) => {
-    if (
-      !event ||
-      typeof event !== 'object' ||
-      !('batch' in event) ||
-      event.batch !== batch ||
-      !('id' in event) ||
-      typeof event.id !== 'string' ||
-      !('result' in event)
-    )
-      return;
-    const result = cardStampResult(event.result);
-    if (result && requested.delete(event.id)) onResult(event.id, result);
-  });
-  try {
-    await native.prepareCardStamps(requests, batch);
-  } finally {
-    subscription.remove();
-  }
-}
+export { prepareMealPhotoCardStamps } from './mealPhotoCardStampNative';

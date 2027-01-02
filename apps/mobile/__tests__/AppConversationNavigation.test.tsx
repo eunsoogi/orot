@@ -49,11 +49,6 @@ test('opens conversation immediately and returns from model Settings without los
   expect(screen.queryByTestId('ai-features-screen')).toBeNull();
   expect(screen.queryByTestId('ai-feature-health-review')).toBeNull();
   expect(screen.queryByTestId('external-evidence-search')).toBeNull();
-  expect(
-    screen.queryByText(
-      '필요하면 동의를 받고 공개 웹자료와 의학 문헌도 찾아요.',
-    ),
-  ).toBeNull();
   expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
   await fireEvent.changeText(
     screen.getByTestId('rag-conversation-input'),

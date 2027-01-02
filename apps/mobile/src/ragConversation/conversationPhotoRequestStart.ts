@@ -1,6 +1,5 @@
 import type { ConversationSessionOptions } from './conversationSessionTypes';
 import type { createConversationPhotoImport } from './conversationPhotoImport';
-import type { createConversationPhotoConsentController } from './conversationPhotoConsentController';
 import type { createConversationTurnRetention } from './conversationTurnRetention';
 import type { createConversationRequestLifetime } from './conversationRequestLifetime';
 
@@ -15,9 +14,6 @@ export async function startConversationRetainedRequest(input: {
   readonly photo?: {
     readonly requested: boolean;
     readonly drafts: ReturnType<typeof createConversationPhotoImport>;
-    readonly consent: ReturnType<
-      typeof createConversationPhotoConsentController
-    >;
     readonly preparation?: ConversationSessionOptions['photoPreparation'];
   };
 }) {
@@ -42,7 +38,6 @@ export async function startConversationRetainedRequest(input: {
     requestId: turn.toolMessageId,
     question: input.question,
     signal: input.controller.signal,
-    confirm: input.photo.consent.confirm,
     start: submitted =>
       input.lifetime.start(
         input.id,

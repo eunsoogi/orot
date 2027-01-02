@@ -1,3 +1,4 @@
+import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import '../../../../test-support/mocks/memoryDatabase';
 import type { DailyReportSourceRecord } from '@orot/domain';
 import { chunkStructuredRecord } from '@orot/rag';
@@ -7,7 +8,6 @@ import { compactVisitEvidence } from '../../../agent/visitQuestions/compactVisit
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceQueries';
 import * as civilTime from '../../../i18n/civilTime';
-import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { dailyReportFacts } from '../dailyReportFacts';
 import { dailyReportProviderFacts } from '../dailyReportProjection';
 import { dailyReportSensorFacts } from '../dailyReportSensorFacts';
@@ -122,8 +122,10 @@ async function dailyMaterial(unit: Unit, share?: number) {
   const data = { findIdentifiers: async () => [] };
   const single = rows.slice(0, 1);
   const facts = [
-    ...dailyReportSensorFacts(rows, sourcesOf(rows)).facts,
-    ...dailyReportSensorFacts(single, sourcesOf(single)).facts,
+    ...dailyReportSensorFacts(rows, sourcesOf(rows), timedWindow.timeZone)
+      .facts,
+    ...dailyReportSensorFacts(single, sourcesOf(single), timedWindow.timeZone)
+      .facts,
   ];
   const { signal } = new AbortController();
   return (await dailyReportProviderFacts(data, rows, facts, signal)).map(
@@ -184,9 +186,11 @@ test('the sentence on one workout says its length, and other amounts keep their 
     ...rows,
     { kind: 'health_observation' as const, record: steps },
   ];
-  const texts = dailyReportFacts(values, sourcesOf(values)).map(
-    ({ text }) => text,
-  );
+  const texts = dailyReportFacts(
+    values,
+    sourcesOf(values),
+    timedWindow.timeZone,
+  ).map(({ text }) => text);
   workoutLengths.forEach(({ shown }, index) =>
     expect(texts[index]).toMatch(
       new RegExp(`^기록된 운동 시간: ${shown} 시각: `, 'u'),

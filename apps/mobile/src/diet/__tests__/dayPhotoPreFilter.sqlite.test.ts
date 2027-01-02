@@ -1,12 +1,6 @@
 import '../testSupport/mockMealPhotoNative';
 import '../../../test-support/mocks/memoryDatabase';
-import {
-  commitMealDeletion,
-  commitMealDeletionsMarkedBefore,
-  markMealDeleted,
-  recordMealPhotoExclusions,
-  undoMealDeletion,
-} from '@orot/storage';
+import { deleteMealRows, recordMealPhotoExclusions } from '@orot/storage';
 import { scanDay } from '../dayPhotoLibrary';
 import { mealPhotoNative, type DayPhoto } from '../mealPhotoNative';
 import { deferred } from '../testSupport/dayClassificationSupport';
@@ -127,7 +121,7 @@ test('scanDay aborts batched native previews and notifies native cancellation', 
   }
 });
 
-test('final deletion releases older scan exclusions, but pending and restored meals stay registered', async () => {
+test('final deletion releases older scan exclusions while active owners stay registered', async () => {
   const f = await lookupFixture();
   try {
     const deleted = await f.addMeal('meal-deleted');
@@ -171,7 +165,6 @@ test('final deletion releases older scan exclusions, but pending and restored me
       ],
       '2026-12-07T05:59:00.000Z',
     );
-    const marked = '2026-12-07T06:02:00.000Z';
     await recordMealPhotoExclusions(
       f.database,
       [{ assetLocalId: 'newer-original', contentHash: null, localDate: day }],
@@ -206,26 +199,23 @@ test('final deletion releases older scan exclusions, but pending and restored me
       );
       return result.fresh.map(p => p.assetLocalId);
     };
-    await markMealDeleted(f.database, 'meal-deleted', marked);
     expect(await scan()).toEqual(['fresh-original']);
-    await undoMealDeletion(f.database, 'meal-deleted');
-    expect(await commitMealDeletion(f.database, 'meal-deleted')).toEqual([]);
-    expect(await scan()).toEqual(['fresh-original']);
-    await markMealDeleted(f.database, 'meal-deleted', marked);
-    await markMealDeleted(f.database, 'meal-newer-exclusion', marked);
-    await markMealDeleted(f.database, 'meal-shared', marked);
-    expect(
-      await commitMealDeletionsMarkedBefore(f.database, lookupNow),
-    ).toEqual([]);
-    expect(await scan()).toEqual(['fresh-original']);
-    // Release the expired deletions using the same durable storage operation as cold recovery.
-    expect(
-      await commitMealDeletionsMarkedBefore(f.database, marked),
-    ).toHaveLength(3);
+    await f.database.transaction(async transaction => {
+      expect(
+        await deleteMealRows(transaction, [
+          'meal-deleted',
+          'meal-newer-exclusion',
+          'meal-shared',
+        ]),
+      ).toHaveLength(3);
+    });
     expect(await scan()).toEqual(['deleted-original', 'fresh-original']);
     // The cross-key intent still belongs to the active meal. Drop it only as that last owner goes.
-    await markMealDeleted(f.database, 'meal-active', marked);
-    expect(await commitMealDeletion(f.database, 'meal-active')).toHaveLength(1);
+    await f.database.transaction(async transaction => {
+      expect(await deleteMealRows(transaction, ['meal-active'])).toHaveLength(
+        1,
+      );
+    });
     expect(await scan()).toEqual([
       'deleted-original',
       'active-original',

@@ -169,16 +169,14 @@ test.each([
     ),
 );
 
-test('a hidden conversation keeps its result out of view', () =>
+test('a deleted conversation removes its saved research', () =>
   withSavedReports(
     async f => {
       await saveResearch(f);
       await derived(f);
     },
     async opened => {
-      await opened.database.execute(
-        "UPDATE conversation_artifact_sessions SET hidden = 1 WHERE id = 'selected'",
-      );
+      await opened.storage.removeOwnedSession('selected', 0);
       expect(await opened.research.readSaved(1)).toBeNull();
     },
   ));

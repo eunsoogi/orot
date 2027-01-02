@@ -15,7 +15,7 @@ import {
 import type { OverviewProjectionPublication } from './overviewReadContinuity';
 import { observeStoredRecordsRead } from './storedRecordsSeenDate';
 import {
-  readSelectedOverviewProjection,
+  readStoredOverview,
   type SelectedOverviewSnapshot,
 } from '../routes/overview/selectedOverviewSnapshot';
 
@@ -60,7 +60,7 @@ export function createSecureOverviewSelectedChartRead(
       const noteRead = observeStoredRecordsRead();
       return run(
         async tx => {
-          const snapshot = await readSelectedOverviewProjection(
+          const snapshot = await readStoredOverview(
             tx,
             now,
             mode !== 'ordinary',

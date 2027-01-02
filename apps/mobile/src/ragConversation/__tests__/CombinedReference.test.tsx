@@ -1,5 +1,4 @@
 import {
-  act,
   fireEvent,
   render,
   screen,
@@ -136,7 +135,6 @@ it('passes the exact selection to the stock sender only after a send tap', async
     expect(
       await screen.findByTestId('conversation-material-selection'),
     ).toBeVisible();
-    expect(screen.queryByText(/처리할 모델과 수신자/)).toBeNull();
     expect(send).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('rag-conversation-send'));
     expect(send).toHaveBeenCalledTimes(1);
@@ -145,7 +143,6 @@ it('passes the exact selection to the stock sender only after a send tap', async
         inputOrigin: 'composer',
         selectedMaterial: expect.objectContaining({
           read: mockRead,
-          confirm: expect.any(Function),
         }),
       }),
     );
@@ -166,26 +163,14 @@ async function renderDraft(send: ConversationScreenProps['onSend']) {
   );
 }
 it.each([1, 2, 3])(
-  'keeps the exact visible recording through confirmation for row %i',
+  'sends the exact visible recording of row %i without another question',
   async index => {
     mockDuplicates = true;
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const send = jest.fn<
       ReturnType<ConversationScreenProps['onSend']>,
       Parameters<ConversationScreenProps['onSend']>
-    >(async (_q, _h, _s, observer) => {
-      const source = observer?.selectedRecordingTranscript;
-      await source?.confirm?.(
-        {
-          providerId: 'test',
-          modelId: 'model',
-          recipient: 'recipient',
-          remoteProcessing: true,
-        },
-        source.signal,
-      );
-      return { status: 'unavailable' };
-    });
+    >(async () => ({ status: 'unavailable' }));
     const view = await renderDraft(send);
     try {
       await fireEvent.changeText(
@@ -213,13 +198,11 @@ it.each([1, 2, 3])(
       expectRecordingAttachment(name);
       expect(send).not.toHaveBeenCalled();
       await fireEvent.press(screen.getByTestId('rag-conversation-send'));
-      expect(alert.mock.calls[0]?.[0]).toContain(name);
-      expect(alert.mock.calls[0]?.[0]).not.toContain('private-');
+      expect(alert).not.toHaveBeenCalled();
       expect(
         send.mock.calls[0]?.[3]?.selectedRecordingTranscript?.sourceId,
       ).toBe('private-key-' + index);
     } finally {
-      await act(async () => alert.mock.calls[0]?.[2]?.[0]?.onPress?.());
       alert.mockRestore();
       mockDuplicates = false;
       await view.unmount();

@@ -39,13 +39,6 @@ enum RecordingFixtureUITestConditions {
         return target
     }
 
-    static func capture(_ app: XCUIApplication, _ name: String, testCase: XCTestCase) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        testCase.add(attachment)
-    }
-
     /// Bring the full consent card into view while the microphone stays fixed outside the reading scroll.
     static func prepareRecordingAction(_ app: XCUIApplication, microphone: XCUIElement) {
         XCTAssertTrue(microphone.exists)
@@ -101,10 +94,10 @@ enum RecordingFixtureUITestConditions {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             button.exists && button.isEnabled && button.isHittable && app.frame.contains(button.frame)
         }, object: button)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [button]), .completed)
         button.tap()
         let state = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == %@", NSNumber(value: open)), object: modal)
-        XCTAssertEqual(UITestConditions.wait(for: [state]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [state], on: [modal]), .completed)
     }
 
     /// The post-rotation action uses a real form drag only when both endpoints fit outside the focused editor.
@@ -138,7 +131,7 @@ enum RecordingFixtureUITestConditions {
         try NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절", lookupDiagnostics: testCase)
         let status = UITestConditions.element(app, "encounter-status")
         let denied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "후보를 거절했어요"), object: status)
-        XCTAssertEqual(UITestConditions.wait(for: [denied]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [denied], on: [status]), .completed)
         let edit = UITestConditions.element(app, "transcript-edit-0")
         FormUITestConditions.reveal(edit, in: app, scrollID: "navigation-route-scroll")
         edit.tap()

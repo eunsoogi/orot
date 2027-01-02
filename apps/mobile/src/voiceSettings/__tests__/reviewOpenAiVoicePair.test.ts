@@ -1,3 +1,4 @@
+import type { SettingsDisclosureSummary } from '../../agent/execution/settingsDisclosureSummary';
 import {
   reviewOpenAiVoicePair,
   selectOpenAiVoicePair,
@@ -21,26 +22,17 @@ test.each([
   expect(selectOpenAiVoicePair({ ...catalog, ...overrides })).toBeUndefined();
 });
 
-test.each([
-  'success',
-  'deny speech',
-  'deny tools',
-  'abort tools',
-  'change account',
-] as const)(
-  'publishes only after both exact settings reviews: %s',
+test.each(['success', 'deny', 'abort', 'change account'] as const)(
+  'one voice save asks once, for the voice and the tool model together: %s',
   async scenario => {
     const pair = selectOpenAiVoicePair(catalog)!;
     const abort = new AbortController();
     let siteCurrent = true;
     const commit = jest.fn(async () => undefined);
-    const review = jest
-      .fn()
-      .mockImplementationOnce(async () => scenario !== 'deny speech');
-    review.mockImplementationOnce(async () => {
-      if (scenario === 'abort tools') abort.abort();
+    const review = jest.fn(async (_summary: SettingsDisclosureSummary) => {
+      if (scenario === 'abort') abort.abort();
       if (scenario === 'change account') siteCurrent = false;
-      return scenario !== 'deny tools';
+      return scenario !== 'deny';
     });
     const result = await reviewOpenAiVoicePair({
       pair,
@@ -49,15 +41,14 @@ test.each([
       review,
       commit,
     });
-    expect(review.mock.calls[0]?.[0]).toMatchObject({
-      modelId: 'gpt-live-1.1',
-      recipient: 'OpenAI Live API',
+    expect(review).toHaveBeenCalledTimes(1);
+    const summary = review.mock.calls[0]![0];
+    expect(summary).toMatchObject({
+      modelId: 'gpt-6-sol',
+      recipient: 'OpenAI Responses (Live)',
     });
-    if (scenario !== 'deny speech')
-      expect(review.mock.calls[1]?.[0]).toMatchObject({
-        modelId: 'gpt-6-sol',
-        recipient: 'OpenAI Responses (Live)',
-      });
+    expect(JSON.stringify(summary)).toContain('OpenAI Live API');
+    expect(JSON.stringify(summary)).toContain('gpt-live-1.1');
     expect(commit).toHaveBeenCalledTimes(scenario === 'success' ? 1 : 0);
     expect(result).toBe(scenario === 'success');
   },

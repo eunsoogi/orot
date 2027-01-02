@@ -92,7 +92,8 @@ export const markWriters: Readonly<Record<string, readonly Writer[]>> = {
       files: [
         ...['conversationArtifactSchema.ts', 'conversationArtifactStorage.ts'],
         'conversationSessionDeletion.ts',
-        'hideOwnedConversationSession.ts',
+        'removeOwnedConversationSession.ts',
+        'conversationSessionDeletionRows.ts',
       ],
       kinds: notesToo,
       ids: 'a deleted Conversation, with everything that it holds',
@@ -195,10 +196,11 @@ export const markWriters: Readonly<Record<string, readonly Writer[]>> = {
           'conversationArtifactStorage.ts',
         ],
         ...['conversationSessionVisibility.ts'],
-        'hideOwnedConversationSession.ts',
+        'removeOwnedConversationSession.ts',
+        'conversationSessionDeletionRows.ts',
       ],
       kinds: notesToo,
-      ids: 'a new, hidden or restored Conversation',
+      ids: 'a new or finally deleted Conversation',
     },
   ],
   conversation_artifact_generation: [

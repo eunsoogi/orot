@@ -41,6 +41,7 @@ type Loose = Record<string, unknown>;
 export async function selectSyntheticModel(
   model: SelectableModel,
   reply: Reply,
+  appleWindow?: number,
 ) {
   const bodies: string[] = [];
   const ask = (body: string) => reply(body, bodies.push(body) - 1);
@@ -56,6 +57,7 @@ export async function selectSyntheticModel(
   } as unknown as ComposerOpeningTurn;
   const { restore, selection } = await installComposerOpeningSelection(
     () => turn,
+    appleWindow,
   );
   return { bodies, restore, selection };
 }

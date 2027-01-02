@@ -18,6 +18,7 @@ import {
   turnsIn,
   type SelectableModel,
 } from '../testSupport/closedAnswerRoutes';
+import { pairRows } from '../../../../test-support/pairRows';
 
 const notice = '확인할 수 없는 일부 이전 대화는 답변에 반영하지 않았어요.';
 type Answers = Awaited<ReturnType<typeof answersBefore>>;
@@ -64,33 +65,36 @@ async function next(
 
 /** The turns that the screen names, or none after a restart. */
 const ways = [places, undefined];
-/** The answer has no mark of its own: only the check for models closes it. */
-const quiet: readonly ClosingReason[] = [
+/** Quietly closed inputs and one final deletion with a persisted withdrawal. */
+const closed: readonly ClosingReason[] = [
   'record of the cited period edited',
-  'built on an answer of a hidden conversation',
+  'built on an answer of a deleted conversation',
   'research missing',
 ];
 
-describe.each(selectableModels)('%s', model => {
-  test.each(quiet)(
-    'only the request says that a turn was left out: %s',
-    async reason => {
-      const f = await answersBefore(reason);
-      try {
-        await f.closeNow();
-        for (const named of ways)
-          expect(await next(f, model, named)).toEqual({
-            sent: ['far'],
-            mark: true,
-            notice: false,
-          });
-      } finally {
-        f.close();
-      }
-    },
-  );
+test.each(pairRows(selectableModels, closed))(
+  '%s: closed turns stay out of the request and only named withdrawals show a notice: %s',
+  async (model, reason) => {
+    const f = await answersBefore(reason);
+    try {
+      await f.closeNow();
+      for (const named of ways)
+        expect(await next(f, model, named)).toEqual({
+          sent: ['far'],
+          mark: true,
+          notice:
+            named !== undefined &&
+            reason === 'built on an answer of a deleted conversation',
+        });
+    } finally {
+      f.close();
+    }
+  },
+);
 
-  test('the notice stays where the screen showed it before', async () => {
+test.each(selectableModels)(
+  '%s: the notice stays where the screen showed it before',
+  async model => {
     const f = await answersBefore('cited record edited');
     try {
       expect(await next(f, model, places)).toMatchObject({ notice: false });
@@ -105,8 +109,8 @@ describe.each(selectableModels)('%s', model => {
     } finally {
       f.close();
     }
-  });
-});
+  },
+);
 
 test('Private Cloud Compute gets every open turn of a session, so no older one is noticed', async () => {
   const f = await answersBefore('research missing', 'near', { later: 2 });

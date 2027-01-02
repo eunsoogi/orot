@@ -12,7 +12,6 @@ jest.mock('../../dailyReminders/nativeDailyReminder', () => ({
     save: jest.fn(),
   }),
 }));
-jest.mock('@react-native-community/datetimepicker', () => () => null);
 
 const setReplyNotification = mockNativeModulePerTest('ReplyNotificationModule');
 

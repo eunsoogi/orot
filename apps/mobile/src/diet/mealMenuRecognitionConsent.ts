@@ -5,7 +5,10 @@ import {
   consentRevision,
 } from '../agent/execution/consentRevision';
 import { overseasTransferSelected } from '../agent/execution/overseasTransferSelection';
-import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
+import {
+  InferenceConsentReceiptsNotStored,
+  type InferenceConsentReceipts,
+} from '../agent/execution/rememberedInferenceConsent';
 
 /**
  * Consent scope for sending meal photos to find menu names. It is separate from the
@@ -47,10 +50,13 @@ export interface MealMenuRecognitionConsent {
   recorded(target: MealMenuRecognitionTarget): Promise<boolean>;
   /** Whether one earlier receipt still exists (it is gone after a withdrawal). */
   digestState(digest: string): Promise<MealPhotoConsentState>;
-  /** Records the agreement given on the unified consent; returns its receipt digest. */
+  /** Records the agreement given on the unified consent; returns its receipt digest.
+   * More scopes of the same agreement are recorded with it or not at all. */
   grant(
     target: MealMenuRecognitionTarget,
     current?: () => boolean,
+    more?: readonly PhotoScope[],
+    proveMissing?: true,
   ): Promise<string | null>;
 }
 
@@ -84,7 +90,7 @@ const DIGEST = /^[a-f0-9]{64}$/;
 
 type Destination = Pick<MealMenuRecognitionTarget, 'destination'>;
 /** No transfer consent exists for photos that never leave this device. */
-const staysOnDevice = (target: Destination) =>
+export const staysOnDevice = (target: Destination) =>
   target.destination === 'on-device';
 
 /** A cleared receipt stays invalid for work started before the reset. */
@@ -92,15 +98,6 @@ export function captureMealMenuConsentValidity(target: Destination = {}) {
   if (staysOnDevice(target)) return () => true;
   const revision = consentRevision();
   return () => canReuseConsent() && consentRevision() === revision;
-}
-
-const listeners = new Set<() => void>();
-/** Settings sections that offer the consent follow a grant given in another one. */
-export function subscribeMealPhotoConsent(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
 }
 
 export function createMealMenuRecognitionConsent(options: {
@@ -115,13 +112,13 @@ export function createMealMenuRecognitionConsent(options: {
   ) => Promise<string | null | undefined>;
 }): MealMenuRecognitionConsent {
   /** `null` while no credential exists that a consent could belong to. */
-  async function digestFor(target: MealMenuRecognitionTarget) {
+  async function digestFor(
+    target: MealMenuRecognitionTarget,
+    scope = options.scope ?? mealMenuRecognitionConsentScope,
+  ) {
     const epoch = await options.credentialEpoch?.(target.providerId);
     if (epoch === null) return null;
-    const key = permissionKey(
-      target,
-      options.scope ?? mealMenuRecognitionConsentScope,
-    );
+    const key = permissionKey(target, scope);
     if (!key) throw new Error('Meal menu permission is not declared.');
     const digest = await options.digest(
       epoch === undefined ? key : `${key}\ncredentialEpoch:${epoch}`,
@@ -160,18 +157,24 @@ export function createMealMenuRecognitionConsent(options: {
       (await read(() => digestFor(target))) === 'granted',
     digestState: async digest =>
       DIGEST.test(digest) ? read(async () => digest) : 'missing',
-    async grant(target, current = () => true) {
+    async grant(target, current = () => true, more = [], proveMissing) {
       const liveConsent = captureMealMenuConsentValidity();
       const valid = () => liveConsent() && current();
       if (staysOnDevice(target) || !valid()) return null;
       try {
         const digest = await digestFor(target);
         if (!digest) return null;
-        await options.receipts.save(digest, valid);
-        if (!valid()) return null;
-        for (const listener of [...listeners]) listener();
-        return digest;
-      } catch {
+        const others: string[] = [];
+        for (const scope of more) {
+          const other = await digestFor(target, scope);
+          if (!other) return null;
+          others.push(other);
+        }
+        await options.receipts.save(digest, valid, others, proveMissing);
+        return valid() ? digest : null;
+      } catch (error) {
+        if (proveMissing && error instanceof InferenceConsentReceiptsNotStored)
+          throw error;
         return null;
       }
     },

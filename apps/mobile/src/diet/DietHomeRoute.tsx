@@ -14,7 +14,6 @@ import { DietNutritionSummary } from './DietNutritionSummary';
 import { DietNotice, DietProgress } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
-import { DietUndoBar } from './DietUndoBar';
 import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
 import {
@@ -26,7 +25,7 @@ import { useDietHomeNotice } from './useDietHomeNotice';
 import { useDietHomeAdd } from './useDietHomeAdd';
 import { useDietHomeExport } from './useDietHomeExport';
 import { selectedMealDeletionContext } from './useDietSelectedMealDeletion';
-import { useDietUndoFocus } from './useDietUndoFocus';
+import { useDietDeletionNotice } from './useDietDeletionNotice';
 import { openMealDetail } from './dietMealNavigation';
 
 /** Date, meal cards and photo export for the Diet tab. */
@@ -36,12 +35,14 @@ export function DietHomeRoute({
 }: Readonly<{ actions: DietRouteActions; active?: boolean }>) {
   const repository = useDietRepository();
   const [state, session] = useDietSession();
-  const { input, guard, canAct, canComplete, ownsVisit, retained } =
-    useDietHomeTabAuthority(active, repository, state);
+  const { input, guard, canAct, ownsVisit, retained } = useDietHomeTabAuthority(
+    active,
+    repository,
+    state,
+  );
   const loaded = useDietHomeDay(input, retained ? session : undefined, canAct);
   const {
     state: day,
-    settledRevision,
     dayCurrent,
     retry,
     photoRecoverySettled,
@@ -54,7 +55,7 @@ export function DietHomeRoute({
   const visitCurrent = retained
     ? () => admission.current && ownsVisit()
     : undefined;
-  const { busy, startAdd } = useDietHomeAdd({
+  const { busy, startAdd, operationId, cancel } = useDietHomeAdd({
     repository,
     session,
     actions,
@@ -77,12 +78,10 @@ export function DietHomeRoute({
     retained,
     dayCanAct,
   );
-  const pendingUndo = input.state.pendingUndoMealId;
   const exporting = useDietHomeExport({
     admission,
     files: photos.files,
     meals,
-    pendingUndoMealId: pendingUndo,
     canSelect:
       recoverySettled && day.status === 'ready' && day.day.hasAnyMeal && !busy,
     onNotice: setNotice,
@@ -110,27 +109,18 @@ export function DietHomeRoute({
     if (recoverySettled && admission.current && dayCurrent())
       openMealDetail(session, name => actions.push(name), mealId, meals.length);
   });
-  const onAdd = guard(() => startAdd().catch(() => undefined));
+  const onAdd = guard((origin?: string) =>
+    startAdd(origin).catch(() => undefined),
+  );
   useDietOverviewAddEffect(session, active, canAct, leaving, onAdd);
-  const { undo, titleFocusKey, cardFocusKey } = useDietUndoFocus({
+  const { titleFocusKey, announce } = useDietDeletionNotice(
     session,
-    repository,
-    pendingUndo,
-    date: input.state.date,
-    settledRevision,
-    meals,
-    onFailed: () => setNotice({ message: t('diet.error.saveFailed') }),
-  });
-  const onUndo = guard(() =>
-    undo(retained ? () => admission.current && canComplete() : undefined).catch(
-      () => undefined,
-    ),
+    state,
+    active,
   );
   useDietHomeSidebar({
     addBusy: busy,
-    onAdd,
-    pendingUndo: Boolean(pendingUndo),
-    onUndo,
+    onAdd: () => onAdd('diet-add'),
     exportRail: {
       ...exporting.rail,
       onSelect: guard(exporting.rail.onSelect),
@@ -140,7 +130,11 @@ export function DietHomeRoute({
   });
   return (
     <View style={styles.container} testID="diet-screen">
-      <PageHeading accessibilityFocusKey={titleFocusKey} testID="diet-title">
+      <PageHeading
+        accessibilityFocusKey={titleFocusKey}
+        onAccessibilityFocus={announce}
+        testID="diet-title"
+      >
         {t('diet.title')}
       </PageHeading>
       <DietDateHeader
@@ -159,18 +153,20 @@ export function DietHomeRoute({
           measureCurrent={canAct}
         />
       ) : null}
-      <DietProgress adding={busy} exporting={exporting.preparing} />
+      <DietProgress
+        adding={busy}
+        operationId={operationId}
+        cancel={cancel}
+        exporting={exporting.preparing}
+      />
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
-      {pendingUndo ? (
-        <DietUndoBar mealId={pendingUndo} onUndo={onUndo} />
-      ) : null}
       {day.status !== 'ready' || meals.length === 0 ? (
         <DietHomeDayFallback
           status={day.status === 'ready' ? 'empty' : day.status}
           hasAnyMeal={day.status === 'ready' && day.day.hasAnyMeal}
           busy={busy}
           onRetry={guard(retry)}
-          onAdd={onAdd}
+          onAdd={() => onAdd('diet-empty-add')}
         />
       ) : (
         <>
@@ -187,7 +183,6 @@ export function DietHomeRoute({
                 <MealCard
                   disabled={!recoverySettled}
                   {...photos}
-                  focusKey={cardFocusKey(stored.meal.id)}
                   key={stored.meal.id}
                   mediaCurrent={() => recoverySettled && stampCurrent()}
                   stampCurrent={stampCurrent}

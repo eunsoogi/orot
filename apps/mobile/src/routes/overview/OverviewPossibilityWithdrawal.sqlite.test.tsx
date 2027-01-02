@@ -27,7 +27,8 @@ registerOverviewNativeSceneFixture();
 
 const deletedCopy =
   '분석에 사용한 기록이 삭제되어 이 결과를 더 이상 표시하지 않아요.';
-const hiddenCopy = '이 분석이 나온 대화가 숨겨져 결과를 표시하지 않아요.';
+const conversationDeletedCopy =
+  '이 분석이 나온 대화가 삭제되어 결과를 표시하지 않아요.';
 test.each(['deleted', 'foreign', 'unknown', 'cancelled'] as const)(
   'classifies only the same mounted owner and confirmed deletion: %s',
   async mode => {
@@ -90,7 +91,7 @@ test.each(['deleted', 'foreign', 'unknown', 'cancelled'] as const)(
       }
       if (mode !== 'deleted')
         expect(screen.queryByText(deletedCopy)).toBeNull();
-      expect(screen.queryByText(hiddenCopy)).toBeNull();
+      expect(screen.queryByText(conversationDeletedCopy)).toBeNull();
       expect(generate).toHaveBeenCalledTimes(1);
     } finally {
       await unmount?.();
@@ -101,7 +102,7 @@ test.each(['deleted', 'foreign', 'unknown', 'cancelled'] as const)(
   },
 );
 
-test('a committed hidden source session explains verified absence until undo, not another session', async () => {
+test('a committed final source session deletion explains verified absence, not another session', async () => {
   const f = await healthContextFixture();
   const previous = AppState.currentState;
   AppState.currentState = 'active';
@@ -129,19 +130,14 @@ test('a committed hidden source session explains verified absence until undo, no
     expect(await screen.findByText(answer.observations)).toBeVisible();
     const lease = writer.savedReportLease(writerId);
     if (!lease) throw new Error('Missing exact synthetic writer lease');
-    let hidden: number | null = null;
     await act(async () => {
-      hidden = await storage.hideSession(lease.id, lease.version);
+      await storage.removeOwnedSession(lease.id, lease.version);
     });
-    expect(await screen.findByText(hiddenCopy)).toBeVisible();
-    expect(screen.getAllByText(hiddenCopy)).toHaveLength(1);
+    expect(await screen.findByText(conversationDeletedCopy)).toBeVisible();
+    expect(screen.getAllByText(conversationDeletedCopy)).toHaveLength(1);
     expect(screen.queryByTestId('overview-possibility-reload')).toBeNull();
-    await act(async () => {
-      if (hidden === null) throw new Error('Hide did not commit');
-      await storage.undoHiddenSession(lease.id, hidden);
-    });
-    expect(await screen.findByText(answer.observations)).toBeVisible();
-    expect(screen.queryByText(hiddenCopy)).toBeNull();
+    expect(await storage.activeSessionVersion(lease.id)).toBeNull();
+    expect(screen.queryByText(answer.observations)).toBeNull();
     expect(screen.queryByText(deletedCopy)).toBeNull();
   } finally {
     await unmount?.();
@@ -177,7 +173,7 @@ test('the mounted archived result displays the document notice only once', async
   }
 });
 test.each(['committed', 'retired', 'rolled-back'] as const)(
-  'only the exact owned Hide commit publishes its database identity: %s',
+  'only the exact owned deletion commit publishes its database identity: %s',
   async outcome => {
     const f = await healthContextFixture();
     const { storage, database } = await openFixture(f);
@@ -217,18 +213,18 @@ test.each(['committed', 'retired', 'rolled-back'] as const)(
           }),
         );
       }
-      const hide = storage.hideSession(
+      const hide = storage.removeOwnedSession(
         sessionId,
         0,
         admission.generation,
         admission.operation,
       );
       if (outcome === 'committed') {
-        await expect(hide).resolves.toBe(1);
+        await expect(hide).resolves.toEqual([]);
         expect(changed).toHaveBeenCalledTimes(1);
         expect(changed).toHaveBeenCalledWith(
           sessionId,
-          'hidden',
+          'deleted',
           protectedDatabaseOwnerIdentity(database),
         );
         expect(await storage.activeSessionVersion(sessionId)).toBeNull();

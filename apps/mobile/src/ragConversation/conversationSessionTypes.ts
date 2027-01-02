@@ -130,16 +130,9 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
     }[]
   >;
 }
-export type DeletedConversation = {
-  session: ConversationSession;
-  index: number;
-  previous?: DeletedConversation | null;
-  handle?: { id: string; version: number | null } | null;
-};
 export interface ConversationSnapshot {
   readonly activeId: number;
   readonly sessions: readonly ConversationSession[];
-  readonly deleted: DeletedConversation | null;
 }
 
 /** An in-flight write must settle before cancellation determines the visible result. */
@@ -208,6 +201,8 @@ export interface ConversationSession {
   readonly errorSurface?: 'composerPreflight';
   /** What failed, so that a surface never describes another kind of failure. */
   readonly errorKind?: import('./conversationError').ConversationErrorKind;
+  /** Original terminal generation reason; never recovered from display text. */
+  readonly generationFailureKind?: import('./outcome').RagConversationFailureKind;
   /** The request intent that owns the error; without one no report surface claims it. */
   readonly errorIntent?: PendingTurn['requestIntent'];
   readonly unsavedCount?: number;

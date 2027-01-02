@@ -92,8 +92,5 @@ test('keeps actual content-review warnings without a generic incomplete notice',
     />,
   );
   expect(screen.getByText(OMITTED_SUMMARY_CONTENT_NOTE)).toBeTruthy();
-  expect(
-    screen.queryByText('일부 자료를 확인하지 못해 제공된 기록만 요약했어요.'),
-  ).toBeNull();
   expect(screen.getAllByRole('alert')).toHaveLength(5);
 });

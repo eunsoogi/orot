@@ -21,6 +21,7 @@ type Props = Omit<
 > & {
   /** Moves VoiceOver to the title whenever this changes to a value. */
   readonly accessibilityFocusKey?: string | null;
+  readonly onAccessibilityFocus?: () => void;
   /** Where the title starts below the safe top, or the edge of its sheet. */
   readonly restTop?: number;
 };
@@ -34,6 +35,7 @@ const size = (value: unknown) => (typeof value === 'number' ? value : 0);
  */
 export function PageTitleText({
   accessibilityFocusKey,
+  onAccessibilityFocus,
   restTop = pageHeadingStyles.inset.paddingTop,
   style,
   onLayout,
@@ -43,6 +45,8 @@ export function PageTitleText({
   const { inset, title } = useFloatingSettingsLayout();
   const ref = useAccessibilityFocus<ComponentRef<typeof Text>>(
     accessibilityFocusKey,
+    true,
+    onAccessibilityFocus,
   );
   const report = useReportFloatingSettingsTitle(ref);
   const beside = () => {

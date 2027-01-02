@@ -10,7 +10,6 @@ import { guidedReadOptions } from '../../../ragConversation/guidedLookupTask';
 import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
-import { photo as boundPhoto } from '../conversationBackgroundProvider';
 import { conversationMutationExecution } from '../conversationMutationExecution';
 import { prepareConversationPhoto } from '../conversationPhotoService';
 import { conversationRunWorkflow } from '../conversationRunOptions';
@@ -77,7 +76,7 @@ export async function prepareTextOffer(request: TextOfferInput) {
   ) as Input['selected'];
   const question = request.question ?? '오늘 걸음 수 알려 줘.';
   const { observer } = request;
-  const photo = boundPhoto(observer);
+  const photo = observer?.photoInput;
   const photoEvidence = photo
     ? await prepareConversationPhoto({
         photo,

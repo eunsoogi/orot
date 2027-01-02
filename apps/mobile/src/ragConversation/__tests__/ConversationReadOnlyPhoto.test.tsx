@@ -13,6 +13,7 @@ import { ConversationReadOnlyRoute } from '../../aiFeatures/integration/Conversa
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import * as nativeProtection from '../../storage/nativeProtectedData';
+import type { ConversationStoredPhotoFiles } from '../conversationStoredPhotoNativeModule';
 import * as storedPhotos from '../conversationStoredPhotos';
 import { createConversationSessions } from '../conversationSessions';
 import * as sessions from '../ConversationSessionsContext';
@@ -70,19 +71,23 @@ test.each([
       });
     let finishStorage: (() => void) | undefined;
     let replyId: string | undefined;
-    let storedReply: string | undefined;
-    const save = jest.fn(async (reply: string) => {
+    let stored: { reply: string; images: string[] } | undefined;
+    const save = jest.fn<
+      ReturnType<ConversationStoredPhotoFiles['save']>,
+      Parameters<ConversationStoredPhotoFiles['save']>
+    >(async (reply, _session, _version, images) => {
       await new Promise<void>(resolve => {
         finishStorage = resolve;
       });
       replyId = reply;
-      if (outcome !== 'missing') storedReply = reply;
+      // Keep what was given, so a restored photo can only be the photo that was sent.
+      if (outcome !== 'missing') stored = { reply, images: [...images] };
       return outcome === 'confirmed' ? true : null;
     });
     const files = {
       save,
       read: jest.fn(async (reply: string) =>
-        reply === storedReply ? [...previews] : undefined,
+        reply === stored?.reply ? [...stored.images] : undefined,
       ),
       reconcile: jest.fn(async () => {}),
     };

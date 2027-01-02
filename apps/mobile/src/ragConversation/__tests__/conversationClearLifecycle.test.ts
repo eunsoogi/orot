@@ -60,28 +60,29 @@ test('clearing local data invalidates cached text and prevents late committed an
   }
 });
 
-test('disposing before acknowledging a committed hide keeps its data hidden and recoverable', async () => {
+test('disposing before acknowledging a committed deletion does not leave a stored conversation', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
     let release!: () => void;
-    let hidden!: () => void;
+    let deleted!: () => void;
     const gate = new Promise<void>(resolve => {
       release = resolve;
     });
     const committed = new Promise<void>(resolve => {
-      hidden = resolve;
+      deleted = resolve;
     });
     let sequence = 0;
-    // A stable archive facade ensures that loss of the live caller, not
-    // replacement of the archive, is what prohibits physical finalization.
+    // Hold the actual committed receipt while the former caller is disposed.
     const archive = {
       ...storage,
-      async hideSession(...args: Parameters<typeof storage.hideSession>) {
-        const version = await storage.hideSession(...args);
-        hidden();
+      async removeOwnedSession(
+        ...args: Parameters<typeof storage.removeOwnedSession>
+      ) {
+        const sources = await storage.removeOwnedSession(...args);
+        deleted();
         await gate;
-        return version;
+        return sources;
       },
     };
     const retention = createConversationSessionRetention({
@@ -89,7 +90,6 @@ test('disposing before acknowledging a committed hide keeps its data hidden and 
       createId: () => `id-${++sequence}`,
       now: () => '2026-10-05T00:00:00.000Z',
     });
-    const finalize = jest.spyOn(retention, 'finalize');
     const store = createConversationSessions({
       retention,
       restoreSession: async () => [],
@@ -114,7 +114,6 @@ test('disposing before acknowledging a committed hide keeps its data hidden and 
     store.dispose();
     release();
     await removing;
-    expect(finalize).not.toHaveBeenCalled();
     expect(
       (
         await f.database.execute(
@@ -122,13 +121,8 @@ test('disposing before acknowledging a committed hide keeps its data hidden and 
           ['id-1'],
         )
       ).rows,
-    ).toEqual([{ id: 'id-1', hidden: 1, version: 1 }]);
+    ).toEqual([]);
     expect(await storage.read('id-2')).toBeNull();
-    await expect(storage.undoHiddenSession('id-1', 1)).resolves.toBe(2);
-    expect(await storage.read('id-2')).toMatchObject({
-      question: 'question',
-      answer: 'answer',
-    });
   } finally {
     f.close();
   }

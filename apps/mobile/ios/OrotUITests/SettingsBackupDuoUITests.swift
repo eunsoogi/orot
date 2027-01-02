@@ -29,7 +29,6 @@ extension RootNavigationUITests {
         let regularTitleHeight = UITestConditions.element(app, "settings-backup-title").frame.height
         assertRecoveryState(app)
         try assertBackupLayout(app)
-        capture(app, "settings-backup-duo-light")
 
         appearanceSnapshot = try AppearanceUITestConditions.select(
             true,
@@ -37,7 +36,6 @@ extension RootNavigationUITests {
             testCase: self,
         )
         try assertBackupLayout(app)
-        capture(app, "settings-backup-duo-dark")
 
         let beforeRotation = try waitForMeasuredGeometry(app)
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -47,7 +45,6 @@ extension RootNavigationUITests {
         )
         try assertBackupLayout(app)
         assertRecoveryState(app)
-        capture(app, "settings-backup-duo-landscape")
         XCUIDevice.shared.orientation = .portrait
         _ = try waitForMeasuredGeometry(
             app,
@@ -77,7 +74,6 @@ extension RootNavigationUITests {
         XCTAssertGreaterThan(largeTitle.frame.height, regularTitleHeight)
         assertRecoveryState(largeTextApp)
         try assertBackupLayout(largeTextApp, expectsStacked: true)
-        capture(largeTextApp, "settings-backup-duo-xxxl")
         let state = UITestConditions.element(largeTextApp, "settings-backup-state")
         _ = FormUITestConditions.reveal(state, in: largeTextApp, scrollID: "settings-permissions-and-sync-scroll")
         XCTAssertTrue(state.exists && state.isHittable)
@@ -161,7 +157,7 @@ extension RootNavigationUITests {
             guard let observed else { return false }
             return previousWidth.map { abs(observed.windowWidth - $0) > 0.5 } ?? true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [UITestConditions.element(app, "navigation-test-observation")]), .completed, app.debugDescription)
         return try XCTUnwrap(observed)
     }
 

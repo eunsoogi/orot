@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
@@ -166,10 +167,12 @@ test('backup route opens from Settings, reflows by usable region and returns', a
   expect(screen.getByTestId('settings-backup-auto-switch')).toBeTruthy();
   // The privacy policy states the same retention rule.
   const notes = screen.getByTestId('settings-backup-notes');
-  expect(notes).toHaveTextContent(
-    /새 백업을 만들 때 오래된 백업을 정리하지만 최근 백업 3개는 기간과 상관없이 남아요\./u,
-  );
-  expect(notes).not.toHaveTextContent(/최대 4주/u);
+  expect(
+    within(notes).getByText(
+      '이 iPhone에서 지운 기록과 사진은 백업에 남을 수 있어요. 새 백업이 완료되면 보관 기준에 따라 오래된 백업을 정리하지만 설치별 최근 백업 3개는 기간과 상관없이 남아요. 오롯에서는 개별 백업을 삭제할 수 없어요.',
+    ),
+  ).toBeVisible();
+  expect(notes).not.toHaveTextContent(/백업 목록에서|최대 4주/u);
   expect(screen.queryByTestId('settings-backup-intro')).toBeNull();
   expect(screen.getByText(/마지막 오롯 백업을 확인해 주세요/u)).toBeVisible();
   const sensor = screen.getByTestId('navigation-window-geometry-sensor');

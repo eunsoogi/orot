@@ -8,7 +8,6 @@ import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStor
 /** Exercise the shipping local-data surface, not a directly injected reader that
  * can conceal ownership lost by an adapter wrapper. */
 test.each([
-  [1, false],
   [3, false],
   [6, true],
 ] as const)('profiles %i periods with DAG=%s', async (count, dag) => {

@@ -31,6 +31,7 @@ extension RootNavigationUITests {
             XCUIDevice.shared.orientation = initialOrientation.isPortrait || initialOrientation.isLandscape ? initialOrientation : .portrait
         }
 
+        try RoutesAppearanceUITestConditions.prepare(app)
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         let initialWindow = try NavigationGeometryUITestConditions.snapshot(app).window
@@ -90,7 +91,6 @@ extension RootNavigationUITests {
         try verifySettingsPanels(app, expectsStacked: true)
         try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
         XCTAssertTrue(UITestConditions.element(app, "settings-open-privacy-policy").isHittable)
-        capture(app, "settings-duo-large-text")
     }
 
     /// Keep integration and recovery routes reachable in Settings after removing redundant import flows.
@@ -105,7 +105,6 @@ extension RootNavigationUITests {
             XCTAssertTrue(control.exists && control.isHittable)
         }
         XCTAssertFalse(app.buttons["settings-open-health-data"].exists)
-        capture(app, "settings-root-light")
 
         FormUITestConditions.reveal(app.buttons["settings-open-permissions-and-sync"], in: app, scrollID: "navigation-route-scroll")
         tap(app, "settings-open-permissions-and-sync")
@@ -122,20 +121,19 @@ extension RootNavigationUITests {
         XCTAssertTrue(UITestConditions.element(app, "settings-calendar-sync-section").exists)
         XCTAssertTrue(UITestConditions.element(app, "settings-sync-retry").exists)
         XCTAssertFalse(UITestConditions.element(app, "settings-sync-open-system-settings").exists)
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], name: "settings-sync-status-boundary", testCase: self)
-        capture(app, "settings-sync-status-light")
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], testCase: self)
         try backToSettings(app)
 
         tap(app, "settings-open-provider")
         NavigationUITestConditions.route(app, markers: ["settings-provider-screen"])
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-provider-screen"], name: "settings-provider-boundary", testCase: self)
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-provider-screen"], testCase: self)
         try backToSettings(app)
         tap(app, "settings-open-accounts")
         NavigationUITestConditions.route(app, markers: ["settings-accounts-screen"])
         XCTAssertTrue(app.staticTexts["외부 제공자"].exists)
         XCTAssertTrue(UITestConditions.element(app, "settings-external-provider-chatgpt").exists)
         XCTAssertFalse(UITestConditions.element(app, "chatgpt-account-setup").exists)
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-accounts-screen"], name: "settings-accounts-boundary", testCase: self)
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-accounts-screen"], testCase: self)
         try backToSettings(app)
         tap(app, "settings-open-permissions-and-sync")
         NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
@@ -144,7 +142,6 @@ extension RootNavigationUITests {
         FormUITestConditions.reveal(backupState, in: app, scrollID: "settings-permissions-and-sync-scroll")
         XCTAssertFalse(UITestConditions.text(backupState).isEmpty)
         try NavigationUITestConditions.contentClearOfNavigation(app, scrollID: "settings-permissions-and-sync-scroll", contentID: "settings-backup-status", testCase: self)
-        capture(app, "settings-backup-light")
         try backToSettings(app)
         tap(app, "settings-open-permissions-and-sync")
         NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
@@ -153,8 +150,7 @@ extension RootNavigationUITests {
         }
         try NavigationUITestConditions.contentClearOfNavigation(app, scrollID: "settings-permissions-and-sync-scroll", contentID: "privacy-open-system-settings", testCase: self)
         XCTAssertTrue(UITestConditions.element(app, "privacy-open-system-settings").isHittable)
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], name: "settings-privacy-boundary", testCase: self)
-        capture(app, "settings-privacy-light")
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], testCase: self)
         try backToSettings(app)
     }
 
@@ -170,7 +166,7 @@ extension RootNavigationUITests {
         _ = try verifyAdaptivePanels(app, prefix: "settings-accounts-panels", navigationID: "navigation-back")
         tap(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
-        try verifyAnthropicUsageLayout(app)
+        try verifyAnthropicAccountLayout(app)
         try backToSettings(app)
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings").control.isSelected)
         verifyAnthropicLargeTextGuidance(app)
@@ -197,7 +193,7 @@ extension RootNavigationUITests {
         XCTAssertTrue(option.isSelected)
         XCUIDevice.shared.orientation = .landscapeLeft
         let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.frame.width > app.frame.height }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [landscape]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [landscape], on: [app]), .completed)
         XCTAssertTrue(option.isSelected, "A pending provider choice must survive native reflow")
         _ = try verifyAdaptivePanels(app, prefix: "settings-provider-panels", navigationID: "navigation-back")
         tap(app, "provider-selection-confirm")

@@ -35,7 +35,6 @@ test('uses one vertical owner and one title across calendar recovery and loaded 
     } else {
       expect(screen.queryByTestId('calendar-screen')).toBeNull();
     }
-    expect(screen.queryByTestId('records-section-tabs')).toBeNull();
   }
   const calendar = screen.getByTestId('schedule-continuous-calendar');
   const scroll = screen.getByTestId('calendar-screen');

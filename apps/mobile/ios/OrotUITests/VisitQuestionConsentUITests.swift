@@ -1,4 +1,3 @@
-import Vision
 import XCTest
 
 /// The original synthetic workflow proves declined consent, cited review and explicit priority changes, not real provider inference.
@@ -38,12 +37,12 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             status.exists && status.label != previous
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [settled], on: [status]), .completed)
         XCTAssertEqual(status.label, expected)
     }
 
     @MainActor
-    func testDeclinedRemoteConsentStopsSendsAndCitedQuestionsRemainReviewable() throws {
+    func testDeclinedRemoteConsentStopsSendsAndCitedQuestionsRemainReviewable() {
         let app = XCUIApplication()
         defer { app.terminate() }
         app.launchArguments = ["-OROT_TEST_SCENARIO", "visit-questions", "-OROT_VISIT_QUESTIONS_PROBE", "synthetic"]
@@ -54,9 +53,9 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         let metrics = node(app, "visit-question-probe-metrics")
         let failure = node(app, "visit-question-probe-failure")
         let finished = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in metrics.exists || failure.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [finished]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [finished], on: [metrics, failure]), .completed, app.debugDescription)
         XCTAssertTrue(metrics.exists, failure.exists ? UITestConditions.text(failure) : app.debugDescription)
-        // Provider counts and opaque aliases are checked at the workflow boundary; this run retains native citation and OCR evidence.
+        // Provider counts and opaque aliases are checked at the workflow boundary; this run retains native citation evidence.
         // Fixture semantic IDs identify the original questions, not whichever card now occupies an ordinal.
         var citationFrames: [CGRect] = []
         for identity in ["first", "second", "third"] {
@@ -77,12 +76,11 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             priority.isSelected
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, app.debugDescription)
-        try assertRenderedPriority(priority, in: app)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "synthetic-cited-questions-explicit-priority"
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [priority]), .completed, app.debugDescription)
+        // A unit test of the card owns the phrase that the button draws.
+        XCTAssertEqual(priority.label, "질문 3 우선순위")
+        XCTAssertFalse(priority.frame.isEmpty)
+        XCTAssertTrue(app.frame.contains(priority.frame), priority.debugDescription)
     }
 
     /// The synthetic provider is local; reviewed questions use the app's encrypted storage and survive a process restart.
@@ -117,7 +115,7 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
             let value = UITestConditions.text(snapshot)
             return value.hasPrefix("[\"") && value != "[]"
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [savedIDs]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [savedIDs], on: [snapshot]), .completed, app.debugDescription)
         let originalIDs = UITestConditions.text(snapshot)
         let originalProcess = UITestConditions.text(node(app, "visit-persistence-process"))
         XCTAssertFalse(originalProcess.isEmpty)
@@ -212,23 +210,5 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         // Drag the scroller's padding: multiline native editors inside the cards consume gestures through their own text viewport.
         FormUITestConditions.reveal(target, in: app, scrollID: "visit-question-probe-scroll",
                                     towardTop: target.frame.minY < scroll.frame.minY, horizontalPosition: 0.03)
-    }
-
-    @MainActor
-    private func assertRenderedPriority(_ priority: XCUIElement, in app: XCUIApplication) throws {
-        // The native accessible button replaces its Text child's AX label. Read only this button's rendered pixels, not another important card.
-        let image = try XCTUnwrap(app.screenshot().image.cgImage)
-        let scaleX = CGFloat(image.width) / app.frame.width
-        let scaleY = CGFloat(image.height) / app.frame.height
-        let frame = priority.frame.offsetBy(dx: -app.frame.minX, dy: -app.frame.minY)
-        let crop = try XCTUnwrap(image.cropping(to: CGRect(x: frame.minX * scaleX, y: frame.minY * scaleY,
-                                                           width: frame.width * scaleX, height: frame.height * scaleY)))
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["ko-KR"]
-        try VNImageRequestHandler(cgImage: crop).perform([request])
-        let rendered = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
-        // The card paints the priority and its action as one phrase, so nothing is normalized before comparing.
-        XCTAssertEqual(rendered, "중요 질문 우선순위 변경")
     }
 }

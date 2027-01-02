@@ -82,7 +82,6 @@ export function offerPhoto(question: string, isRemote = false) {
   const selected = isRemote ? remote() : onDevice;
   return {
     stagingGeneration: 0,
-    confirm: noIO,
     submitted: {
       schemaVersion: 1,
       inputRevision: 1,

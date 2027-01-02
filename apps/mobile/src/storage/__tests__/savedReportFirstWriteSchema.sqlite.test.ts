@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
+import { ensureStepEndIndex } from '../../healthEvidence/healthContext/stepEndIndex';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetup';
@@ -70,6 +71,22 @@ test.each(firstWrites)(
       },
     ),
 );
+
+test('reports already listed open right after the step index is created', () =>
+  withSavedReports(
+    async () => {},
+    async ({ database, unopened }) => {
+      await launch(database);
+      const open = await listReports(database, unopened);
+      const before = await cookie(database);
+      await ensureStepEndIndex(database, () => true);
+      expect(await cookie(database)).toBe(Number(before) + 1);
+      for (const id of conversations) expect(await open(id)).toContain('First');
+      // Only this one index is exempt, not whatever changes the schema next.
+      await database.execute('CREATE TABLE synthetic_later (id TEXT)');
+      expect(await open('typed')).toBe('null');
+    },
+  ));
 
 test('an earlier database gets the schema at one launch and keeps saved rows', () =>
   withSavedReports(

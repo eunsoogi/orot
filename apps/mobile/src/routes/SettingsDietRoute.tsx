@@ -12,13 +12,7 @@ import { SettingsDietRecordSharingSection } from './SettingsDietRecordSharingSec
 import { settingsListSurface } from './settingsListColors';
 
 /** The Diet page moves the existing registration preference, not its consent owner. */
-export function SettingsDietRoute({
-  onOpenModelSettings,
-  onOpenPrivacyPolicy,
-}: {
-  readonly onOpenModelSettings: () => void;
-  readonly onOpenPrivacyPolicy: () => void;
-}) {
+export function SettingsDietRoute() {
   useNavigationLeaveStateRegistration({
     canLeave: true,
     hasUnsavedChanges: false,
@@ -39,12 +33,8 @@ export function SettingsDietRoute({
               {t('navigation.tabs.diet')}
             </PageHeading>
             <View style={settingsListSurface}>
-              <SettingsDietMenuAutoAnalysisSection
-                onOpenModelSettings={onOpenModelSettings}
-              />
-              <SettingsDietRecordSharingSection
-                onOpenPrivacyPolicy={onOpenPrivacyPolicy}
-              />
+              <SettingsDietMenuAutoAnalysisSection />
+              <SettingsDietRecordSharingSection />
             </View>
           </View>
         }

@@ -19,14 +19,14 @@ export interface StoredMeal {
   readonly meal: MealEntry;
   readonly photos: readonly MealPhoto[];
   readonly menuRecognition: MealMenuRecognition | null;
-  /** Set while a deletion can still be undone. */
+  /** A legacy deletion marker awaiting protected first-open cleanup. */
   readonly deletedAt: string | null;
 }
 
 export class MealPhotoAlreadyRegisteredError extends Error {
   constructor(
     readonly mealId: string,
-    /** True when the owning meal is deleted but its deletion can still be undone. */
+    /** True while a legacy marked meal still owns this photo. */
     readonly pendingDeletion: boolean,
   ) {
     super('This photo is already registered.');
@@ -135,12 +135,15 @@ export async function setMealMenuRecognition(
 /**
  * Launch cleanup for AI menu lookups. A `running` state can only survive when the
  * app stopped mid-lookup; it returns to "no state" and is never resumed, so no
- * photo is sent again without a new request. Meals whose deletion is pending are
- * cleared too, so an undo never brings back a stale `running` state.
+ * photo is sent again without a new request. Legacy marked meals are cleared too.
  */
 export async function clearInterruptedMealMenuRecognitions(executor: SqlExecutor): Promise<number> {
+  const interrupted = "json_extract(menu_recognition_json, '$.status') = 'running'";
+  // Launch reads run beside this. A write that changes no row still retires them.
+  const found = await executor.execute(`SELECT 1 FROM meal_entries WHERE ${interrupted} LIMIT 1`);
+  if (!found.rows.length) return 0;
   const result = await executor.execute(
-    "UPDATE meal_entries SET menu_recognition_json = NULL WHERE json_extract(menu_recognition_json, '$.status') = 'running'",
+    `UPDATE meal_entries SET menu_recognition_json = NULL WHERE ${interrupted}`,
   );
   return result.rowsAffected ?? 0;
 }

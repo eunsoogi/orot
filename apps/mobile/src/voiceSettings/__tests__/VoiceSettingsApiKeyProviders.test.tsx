@@ -51,8 +51,8 @@ test('the voice tab shows only the OpenAI account, never a registry API-key vend
   );
   for (const descriptor of apiKeyProviders) {
     expect(screen.queryByText(descriptor.displayName)).toBeNull();
-    expect(
-      screen.queryByText(new RegExp(descriptor.subscriptionProduct)),
-    ).toBeNull();
+    expect(screen.queryByTestId(`${descriptor.id}-account`)).toBeNull();
   }
+  for (const product of ['Claude', 'Gemini'])
+    expect(screen.queryByText(new RegExp(product))).toBeNull();
 });

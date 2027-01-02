@@ -66,7 +66,7 @@ const cases: readonly [string, Step, Step][] = [
       await f.turn('turn-a', later(1));
       await f.daily();
     },
-    f => f.storage.hideSession('session', 0),
+    f => f.storage.removeOwnedSession('session', 0),
   ],
   [
     'a voice call is removed',
@@ -114,7 +114,8 @@ const cases: readonly [string, Step, Step][] = [
   [
     'all data is deleted',
     f => f.daily(),
-    f => sweepLocalData(f.database as never),
+    // One transaction, as in the app. Alone, every statement waits for the disk.
+    f => f.database.transaction(sweepLocalData),
   ],
 ];
 

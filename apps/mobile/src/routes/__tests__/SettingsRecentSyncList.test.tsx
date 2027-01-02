@@ -62,7 +62,6 @@ test('reports mixed per-category states, keeps unknown rows neutral and exposes 
   expect(card.getAllByTestId(/-status$/).at(-1)).toBe(
     card.getByTestId('settings-calendar-sync-section-status'),
   );
-  expect(card.queryByTestId('settings-health-resync-status')).toBeNull();
   expect(card.queryByTestId('settings-health-sync-footer')).toBeNull();
   expect(footer.getByTestId('settings-sync-status-message')).toHaveTextContent(
     '건강 기록 동기화 완료',

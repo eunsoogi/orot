@@ -82,3 +82,14 @@ export async function invalidateDailyReportRun(tx: SqlExecutor, runId: string) {
     [runId, runId],
   );
 }
+
+/** Fence a committed run whose sources a caller could not prove after commit. */
+export const dailyReportStorageInvalidator =
+  (
+    database: import('@orot/storage').SqlDatabase,
+    ensure: () => Promise<unknown>,
+  ) =>
+  async (runId: string) => {
+    await ensure();
+    await database.transaction(tx => invalidateDailyReportRun(tx, runId));
+  };

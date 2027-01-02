@@ -41,10 +41,6 @@ extension EvidenceSourceDuoUITests {
         guard app.buttons["navigation-back"].waitForExistence(timeout: 8) else {
             // Preserve the rendered rail alongside the accessibility failure evidence.
             _ = NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "history-back-native-geometry")
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "history-back-rendered"
-            screenshot.lifetime = .keepAlways
-            add(screenshot)
             let hierarchy = XCTAttachment(string: app.debugDescription)
             hierarchy.name = "history-back-accessibility"
             hierarchy.lifetime = .keepAlways
@@ -77,11 +73,10 @@ extension EvidenceSourceDuoUITests {
 
     /// The vertical indicator and horizontal menu can borrow rail space while their content owners stay inside the lane.
     @MainActor
-    func captureSourceContentBoundary(_ app: XCUIApplication, name: String) throws {
+    func captureSourceContentBoundary(_ app: XCUIApplication) throws {
         try NavigationGeometryUITestConditions.captureChildBoundary(
             app,
             viewportIDs: ["ai-feature-source-heading", "ai-feature-source-detail-columns-primary", "ai-feature-source-selection-owner", "ai-feature-source-content"],
-            name: name,
             testCase: self,
         )
     }
@@ -143,11 +138,7 @@ extension EvidenceSourceDuoUITests {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             transcript.exists && history.exists && answer.exists && citation.exists && !keyboard.exists
         }, object: nil)
-        let outcome = UITestConditions.wait(for: [ready], cancelled: { ProcessInfo.processInfo.systemUptime >= end })
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = name
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
+        let outcome = UITestConditions.wait(for: [ready], on: [transcript, history, answer, citation, keyboard], cancelled: { ProcessInfo.processInfo.systemUptime >= end })
         guard outcome == .completed else {
             attachHistoryOwnershipFailure(app, name: name)
             XCTFail("Native read-only History answer, dated source and closed keyboard were not observed: " + name)
@@ -222,9 +213,5 @@ extension EvidenceSourceDuoUITests {
             throw SettledRouteError.unsatisfied
         }
         XCTAssertTrue(!source.frame.isEmpty && app.frame.contains(source.frame))
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "source-journey-history-exact-source-opened"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
     }
 }

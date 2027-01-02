@@ -67,10 +67,9 @@ test('a photo of a conversation that is deleted', () =>
         [id!, session!, now],
       );
     await saveSecondQuestion(s, source('conversation_photo', 'reply#1'));
-    await f.storage.hideSession('foreign', 0);
+    await f.storage.removeOwnedSession('foreign', 0);
     expect(await s.aiReads()).toEqual(everyRead('v0,v2'));
-    await f.storage.hideSession('selected', 0);
-    await f.storage.undoHiddenSession('selected', 1);
+    await f.storage.removeOwnedSession('selected', 0);
     expect(await s.aiReads()).toEqual(everyRead());
     expect(await s.listed()).toContainEqual(pastRecord('v0,v2'));
   }));

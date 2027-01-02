@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 // Component boundary: encrypted grant/credential transactions are covered by SQLite/service tests.
 jest.mock('../../../agent/execution/saveModelSettingsConsent', () => ({
   saveModelSettingsConsent: jest.fn(
@@ -157,6 +158,7 @@ describe('ProviderSelectionScreen', () => {
     expect(store.save).not.toHaveBeenCalled();
     expect(onSelectionCommitted).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
+    await agreeOnDisclosureSheet();
 
     await waitFor(() =>
       expect(store.save).toHaveBeenCalledWith({
@@ -227,6 +229,7 @@ describe('ProviderSelectionScreen', () => {
     expect(screen.getByText(providerSelectionText.selectPrompt)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('provider-option-0'));
     await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
+    await agreeOnDisclosureSheet();
 
     await waitFor(() =>
       expect(

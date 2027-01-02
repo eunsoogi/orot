@@ -26,11 +26,12 @@ const examDate = (date: string | null) =>
  * An imported document fact names the document and its exam date, or says it
  * is unconfirmed; an excerpt fact carries the stored text with the document's
  * name, exam date and page. Nothing is estimated, and the import time is never
- * presented as the exam date.
+ * presented as the exam date. The import time is in the zone of the report.
  */
 export function dailyReportDocumentFact(
   item: DocumentValue,
   values: readonly LocalHealthEvidenceRecord[],
+  timeZone: string,
 ): { detail: string; displayDetail: string; parentIndex: number } {
   const parentIndex =
     item.kind === 'evidence_span'
@@ -46,7 +47,7 @@ export function dailyReportDocumentFact(
   const title = parent.record.title ?? t('dailyReport.document.untitled');
   const date = medicalDocumentExamDate(parent.record);
   if (item.kind === 'source_record') {
-    const detail = `가져온 의료 문서: ${title} · 검사일: ${date ?? '미확인(추정하지 않음)'} · 가져온 시각: ${readableMoment(item.record.ingestedAt)}`;
+    const detail = `가져온 의료 문서: ${title} · 검사일: ${date ?? '미확인(추정하지 않음)'} · 가져온 시각: ${readableMoment(item.record.ingestedAt, timeZone)}`;
     return {
       detail,
       displayDetail: t('dailyReport.document', {

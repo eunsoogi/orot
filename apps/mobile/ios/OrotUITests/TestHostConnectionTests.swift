@@ -127,7 +127,7 @@ final class TestHostConnectionTests: OrotFailFastTestCase {
             }
             return abs(frame.width - initial.width) > 0.5
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [window, browser]), .completed)
     }
 
     /// A first connection check proves an actual XCUI runner can launch the app and read its test-only host.
@@ -138,10 +138,6 @@ final class TestHostConnectionTests: OrotFailFastTestCase {
         app.launchArguments = ["-OROT_TEST_HOST", "YES"]
         app.launch()
         XCTAssertTrue(app.otherElements["integration-test-host"].waitForAppearance())
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "test-host"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
         app.terminate()
     }
 
@@ -157,6 +153,7 @@ final class TestHostConnectionTests: OrotFailFastTestCase {
         ]
         app.launch()
         defer { app.terminate() }
+        try RoutesAppearanceUITestConditions.prepare(app)
 
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "rag-conversation-screen")))
         try NavigationUITestConditions.openOverviewConversation(app)

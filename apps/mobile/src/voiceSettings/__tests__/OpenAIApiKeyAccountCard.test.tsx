@@ -155,26 +155,16 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
   const help = view.getByTestId('provider-account-help');
   expect(view.queryByTestId(`${id}-key`)).toBeNull();
   expect(view.getByRole('link')).toBeTruthy();
-  expect(view.getByTestId(`${id}-billing`)).toBeTruthy();
+  expect(view.queryByTestId(`${id}-billing`)).toBeNull();
   await fireEvent.press(view.getByTestId(`${id}-edit`));
   expect(view.getByLabelText(t('apiKeyProvider.apiKey', { provider }))).toBe(
     view.getByTestId(`${id}-key`),
   );
-  expect(view.getByTestId(`${id}-recipient`)).toHaveTextContent(
-    // The company name: each OpenAI feature reaches a differently named service.
-    t('apiKeyCard.recipient', { recipient: 'OpenAI' }),
-  );
-  expect(view.getByTestId(`${id}-billing`)).toHaveTextContent(
-    t('apiKeyCard.billing', { product: 'ChatGPT', billingEntity: 'OpenAI' }),
-  );
+  expect(view.queryByTestId(`${id}-recipient`)).toBeNull();
+  expect(view.queryByTestId(`${id}-billing`)).toBeNull();
   expect(view.getAllByTestId('provider-account-help')).toEqual([help]);
   expect(view.queryByTestId(`${id}-unsupported`)).toBeNull();
-  expect(
-    view.getAllByTestId(`${id}-notice`).map(line => line.props.children),
-  ).toEqual([
-    t('apiKeyCard.openAIKeyIssuance'),
-    t('apiKeyCard.openAIKeyUsage'),
-  ]);
+  expect(view.queryAllByTestId(`${id}-notice`)).toEqual([]);
   expect(view.getAllByPlaceholderText(t('apiKeyCard.placeholder'))).toEqual([
     view.getByTestId(`${id}-key`),
   ]);
@@ -185,10 +175,10 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
   open.mockRestore();
 });
 
-it('retains the connected usage panel through a refused replacement', async () => {
+it('retains the connected account through a refused replacement', async () => {
   const view = await render(<OpenAIApiKeyAccountCard hideHeading />);
   await waitFor(() => expect(view.getByTestId(`${id}-edit`)).toBeEnabled());
-  const section = view.getByTestId('provider-usage-section');
+  const connection = view.getByTestId(`${id}-account-connection`);
   let reject!: () => void;
   jest.mocked(voiceSettingsStore.setAccountKey).mockImplementationOnce(
     () =>
@@ -199,9 +189,11 @@ it('retains the connected usage panel through a refused replacement', async () =
   await fireEvent.press(view.getByTestId(`${id}-edit`));
   await fireEvent.changeText(view.getByTestId(`${id}-key`), 'synthetic-new');
   await fireEvent.press(view.getByTestId(`${id}-connect`));
-  expect(view.getByTestId('provider-usage-section')).toBe(section);
+  expect(view.getByTestId(`${id}-account-connection`)).toBe(connection);
+  expect(view.queryByTestId('provider-usage-section')).toBeNull();
   expect(view.getByTestId(`${id}-connect`)).toBeDisabled();
   reject();
   await waitFor(() => expect(view.getByTestId(`${id}-error`)).toBeVisible());
-  expect(view.getByTestId('provider-usage-section')).toBe(section);
+  expect(view.getByTestId(`${id}-account-connection`)).toBe(connection);
+  expect(view.queryByTestId('provider-usage-section')).toBeNull();
 });

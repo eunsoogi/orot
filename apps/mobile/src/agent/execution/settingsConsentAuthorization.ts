@@ -12,6 +12,10 @@ import {
   refuseForOverseasRow,
   reportOverseasRowRefusals,
 } from './overseasTransferRefusal';
+import {
+  mealRecordsMayGo,
+  subscribeMealRecordSharing,
+} from './mealRecordSharing';
 import { overseasTransferSelected } from './overseasTransferSelection';
 import {
   sameSettingsIdentity,
@@ -74,20 +78,25 @@ const sameOwner = (a: SettingsConsentOwner, b: SettingsConsentOwner | null) =>
   a.domain === b.domain &&
   sameSettingsIdentity(a.identity, b.identity);
 
-const inCatalog = (
+/** Whether this stored consent of the owner names everything the request holds. */
+const covers = (
   grant: SettingsConsentGrant,
   slot: Parameters<typeof isCatalogDomainPermission>[0],
   { domain, identity }: SettingsConsentOwner,
+  catalogVersion: string,
+  request: OutboundProcessingRequest,
 ) =>
+  catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
   grant.permissions.every(permission =>
     isCatalogDomainPermission(slot, domain, permission, identity.providerId),
-  );
+  ) &&
+  settingsGrantCoversRequest(grant, identity, catalogVersion, request);
 
 /** No prompt or cached execution verdict: each remote call rechecks its settings owner,
  * durable permission and exact payload. Source/deletion validation remains upstream.
  * The resolver must return null for pending/suspended/legacy or unavailable accounts.
- * A grant counts only while the overseas transfer row is selected. Unselecting it
- * resets the consent, so the revision retires every earlier answer. */
+ * A grant counts only while the overseas transfer row is selected. Withdrawing either
+ * one raises the revision, which retires every earlier answer. */
 export function createSettingsConsentAuthorization(input: {
   readonly catalogVersion: string;
   readonly resolveOwner: (
@@ -97,10 +106,13 @@ export function createSettingsConsentAuthorization(input: {
     slot: SettingsConsentSlot,
     domain: SettingsConsentDomain,
   ) => Promise<SettingsConsentGrant | null>;
-  /** Only for an isolated fixture. */
+  /** This and the next one only for an isolated fixture. */
   readonly overseasTransferSelected?: () => Promise<boolean>;
+  readonly mealRecordSharing?: Parameters<typeof mealRecordsMayGo>[1];
 }): ExecutionConsentPort {
   const selected = input.overseasTransferSelected ?? overseasTransferSelected;
+  const mealsShared = (request: ScopeCheckInput) =>
+    mealRecordsMayGo(request.consentScope, input.mealRecordSharing);
   const witnesses = new WeakMap<OutboundProcessingRequest, () => boolean>();
   const subscriptions = new WeakMap<
     OutboundProcessingRequest,
@@ -156,18 +168,13 @@ export function createSettingsConsentAuthorization(input: {
         if (slot === 'voice-responses-health-context')
           return 'renewal_required';
         const rowSelected = await selected();
+        const shared = await mealsShared(request);
         const grant = await input.readGrant(slot, captured.domain);
         if (
           !grant ||
-          input.catalogVersion !== SETTINGS_CONSENT_CATALOG_VERSION ||
-          !inCatalog(grant, slot, captured) ||
+          !shared ||
           !current() ||
-          !settingsGrantCoversRequest(
-            grant,
-            captured.identity,
-            input.catalogVersion,
-            request,
-          )
+          !covers(grant, slot, captured, input.catalogVersion, request)
         )
           return 'renewal_required';
         const after = await input.resolveOwner(request);
@@ -176,14 +183,16 @@ export function createSettingsConsentAuthorization(input: {
           !sameOwner(captured, after) ||
           !after ||
           !captured.isCurrent() ||
-          !after.isCurrent()
+          !after.isCurrent() ||
+          !shared()
         )
           return 'renewal_required';
         // Last, so that the row is known to be the only thing that is missing.
         if (!rowSelected) return refuseForOverseasRow(request);
         witnesses.set(
           request,
-          () => current() && captured.isCurrent() && after.isCurrent(),
+          () =>
+            current() && captured.isCurrent() && after.isCurrent() && shared(),
         );
         permissions.set(
           request,
@@ -195,12 +204,12 @@ export function createSettingsConsentAuthorization(input: {
           const check = () => {
             if (witnesses.get(request)?.() !== true) listener();
           };
-          const a = captured.subscribeInvalidation?.(check) ?? (() => {});
-          const b = after.subscribeInvalidation?.(check) ?? (() => {});
-          return () => {
-            a();
-            b();
-          };
+          const stops = [
+            captured.subscribeInvalidation?.(check),
+            after.subscribeInvalidation?.(check),
+            subscribeMealRecordSharing(check),
+          ];
+          return () => stops.forEach(stop => stop?.());
         });
         return 'authorized';
       } catch {
@@ -225,20 +234,13 @@ export function createSettingsConsentAuthorization(input: {
       if (!owner || !current() || !owner.isCurrent()) return false;
       const slot = owner.slot;
       if (slot === 'voice-responses-health-context') return false;
-      if (!(await selected())) return false;
+      if (!(await selected()) || !(await mealsShared(request))) return false;
       const grant = await input.readGrant(slot, owner.domain);
       return Boolean(
         grant &&
-        input.catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
-        inCatalog(grant, slot, owner) &&
         current() &&
         owner.isCurrent() &&
-        settingsGrantCoversRequest(
-          grant,
-          owner.identity,
-          input.catalogVersion,
-          probe,
-        ),
+        covers(grant, slot, owner, input.catalogVersion, probe),
       );
     } catch {
       return false;

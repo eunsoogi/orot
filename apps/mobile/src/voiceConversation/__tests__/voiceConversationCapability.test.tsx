@@ -52,7 +52,5 @@ test('the Live model row keeps its model ID without repeating capability or proc
     />,
   );
   expect(live.getByText(liveModel)).toBeVisible();
-  expect(live.queryByText(/API에서 음성 대화/)).toBeNull();
-  expect(live.queryByText(/기본 음성 모드/)).toBeNull();
   expect(live.getByRole('radio')).toBeEnabled();
 });

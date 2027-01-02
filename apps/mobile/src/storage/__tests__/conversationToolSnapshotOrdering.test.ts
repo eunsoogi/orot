@@ -98,7 +98,7 @@ test('canonical SQLite strict snapshots keep exact event and lineage order for a
     );
     const next = await storage.readToolTurns(sessionId);
     expect(next).toEqual(first);
-    await storage.hideSession(sessionId, 0);
+    await storage.removeOwnedSession(sessionId, 0);
     expect(await storage.readToolTurns(sessionId)).toEqual([]);
   });
 });

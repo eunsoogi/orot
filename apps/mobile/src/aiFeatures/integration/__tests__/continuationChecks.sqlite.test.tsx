@@ -16,6 +16,7 @@ import {
 } from '../testSupport/endedAppScreen';
 import { fileTurnModels } from '../testSupport/selectedFileTurnModels';
 import { viewAnswer } from '../testSupport/viewAnswerReplies';
+import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 const ask = askedBeforeFirstRequest();
@@ -58,18 +59,14 @@ const changes = {
   },
 };
 test.each(
-  places.flatMap(place =>
-    Object.keys(changes).flatMap(change =>
-      fileTurnModels.map(
-        kind =>
-          [change, place, kind] as [
-            keyof typeof changes,
-            typeof place,
-            typeof kind,
-          ],
+  pairRows(
+    places.flatMap(place =>
+      (Object.keys(changes) as (keyof typeof changes)[]).map(
+        change => [change, place] as const,
       ),
     ),
-  ),
+    fileTurnModels,
+  ).map(([row, kind]) => [...row, kind] as const),
 )(
   'no button and nothing sent with %s, and the button is back after it, in the %s conversation: %s',
   async (change, place, kind) => {

@@ -5,6 +5,8 @@ import type {
   PersistedLocalEmbedding,
 } from '@orot/rag';
 import type { SqlDatabase, SqlExecutor, SqlTransaction } from '@orot/storage';
+import { reconcileReviewedMemoryVectorMarkers } from './agentMemoryDeletionMarkers';
+import { missingPersistedEvidenceSpans } from './persistedEvidenceSpanIndex';
 import { ensureModelRow, verifyModelRow } from './ragEmbeddingModel';
 import {
   decodeVector,
@@ -79,9 +81,15 @@ export class SqlCipherRagEmbeddingStorage implements LocalEmbeddingVectorStore {
     const deleted =
       selected.matches(symptomIds()) ??
       (await deletedSymptomIds(this.database));
+    const missing = await missingPersistedEvidenceSpans(
+      this.database,
+      references,
+    );
     return references.filter(
       reference =>
-        reference.kind === 'symptom_entry' && deleted.has(reference.id),
+        (reference.kind === 'symptom_entry' && deleted.has(reference.id)) ||
+        (reference.kind === 'persisted_evidence_span' &&
+          missing.has(reference.id)),
     );
   }
 
@@ -220,8 +228,16 @@ export class SqlCipherRagEmbeddingStorage implements LocalEmbeddingVectorStore {
 
   private async ensureSchema(): Promise<void> {
     if (!this.schemaReady) {
-      this.schemaReady = installRagEmbeddingTables(this.database)
-        .then(() => this.database.transaction(installRagEmbeddingIndexes))
+      this.schemaReady = this.database
+        .transaction(async tx => {
+          // Fresh vector adapters reuse only the exact installed schema in
+          // their own transaction. A partial/legacy setup keeps its original
+          // migration and source-map cleanup, atomically.
+          if (await hasExactEmbeddingSchema(tx)) return;
+          await installRagEmbeddingTables(tx);
+          await installRagEmbeddingIndexes(tx);
+          await reconcileReviewedMemoryVectorMarkers(tx);
+        })
         .catch(error => {
           this.schemaReady = null;
           throw error;

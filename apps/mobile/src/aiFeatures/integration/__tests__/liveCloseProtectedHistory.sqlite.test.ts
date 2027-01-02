@@ -162,16 +162,11 @@ test.each(['unchanged', 'reset', 'voice', 'conversation'] as const)(
       expect(input).not.toContain(unprovenText);
       expect(observer?.retentionSession).toEqual(session);
 
-      const hide = await fixture.storage.hideSession(
-        session.id,
-        session.version,
-      );
-      expect(hide).not.toBeNull();
+      await fixture.storage.removeOwnedSession(session.id, session.version);
       await expect(
         readPage(session.id, new AbortController().signal),
       ).rejects.toThrow('Conversation is unavailable.');
 
-      await fixture.storage.deleteSession(session.id);
       await expect(readCaptions(second.callId)).rejects.toThrow();
       const remaining = await fixture.database.execute(
         'SELECT marker_id FROM conversation_voice_observed_captions WHERE session_id = ?',

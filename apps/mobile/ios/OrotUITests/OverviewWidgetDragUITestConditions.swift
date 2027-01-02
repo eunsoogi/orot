@@ -57,7 +57,6 @@ enum OverviewWidgetDragUITestConditions {
         XCTAssertEqual([hearts.count, sleeps.count], [1, 1])
         XCTAssertEqual(nodes.matching(NSPredicate(format: "identifier BEGINSWITH %@", "overview-widget-drag-")).count, 0)
         XCTAssertEqual(UITestConditions.element(app, "overview-metric-summary-sleep").value as? String, "2 / 2")
-        capture(app, name: prior == nil ? "widget-dropped" : "widget-cold-reopened", testCase: testCase)
         try verifyEditor(app)
         return layout
     }
@@ -78,7 +77,7 @@ enum OverviewWidgetDragUITestConditions {
             let frame = grid.frame
             return abs(frame.width - layout.width) <= 1 && cardPrecedes(first.frame, second.frame, grid: frame, paired: layout.paired, rtl: rtl)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, "Widget order must settle with no insertion marker")
+        XCTAssertEqual(UITestConditions.wait(for: [settled], on: [grid, first, second, UITestConditions.element(app, "overview-widget-insertion-slot")]), .completed, "Widget order must settle with no insertion marker")
     }
 
     /// Use the actual scroller, navigation lane and composer bounds; never drag through an overlay.
@@ -117,7 +116,7 @@ enum OverviewWidgetDragUITestConditions {
         g.coordinate(app, scrollStart).press(forDuration: 0.05, thenDragTo: g.coordinate(app, CGPoint(x: scrollStart.x, y: endY)),
                                              withVelocity: .fast, thenHoldForDuration: 0)
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in abs(grid.frame.minY - beforeY) > 5 }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [moved]), .completed, "An ordinary card-body swipe must scroll")
+        XCTAssertEqual(UITestConditions.wait(for: [moved], on: [grid]), .completed, "An ordinary card-body swipe must scroll")
         g = try geometry(app, from: heart, to: sleep)
         assertOrder(app, first: sleep, second: heart, grid: grid, layout: layout, rtl: rtl)
 
@@ -138,7 +137,6 @@ enum OverviewWidgetDragUITestConditions {
 
     private static func drag(_ app: XCUIApplication, heart: XCUIElement, sleep: XCUIElement, grid: XCUIElement, layout: Layout, rtl: Bool, leading: Bool, testCase: XCTestCase) throws {
         let g = try geometry(app, from: heart, to: sleep), original = heart.frame
-        capture(app, name: "widget-before-drag", testCase: testCase)
         let started = Date().timeIntervalSince1970 * 1000
         XCTContext.runActivity(named: "Whole widget body: hold, continuous drag, dwell and release") { _ in
             g.coordinate(app, g.pickup).press(forDuration: 0.65, thenDragTo: g.coordinate(app, g.target), withVelocity: .slow, thenHoldForDuration: 1.60)
@@ -200,7 +198,7 @@ enum OverviewWidgetDragUITestConditions {
         NavigationUITestConditions.route(app, markers: ["overview-metric-selection-screen"])
         let heart = UITestConditions.element(app, "overview-metric-reorder-heartRate"), sleep = UITestConditions.element(app, "overview-metric-reorder-sleep")
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in heart.exists && sleep.exists && heart.value as? String == "1 / 2" && sleep.value as? String == "2 / 2" }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [loaded]), .completed, "Editor must read the same stored order")
+        XCTAssertEqual(UITestConditions.wait(for: [loaded], on: [heart, sleep]), .completed, "Editor must read the same stored order")
         UITestConditions.scrollToAndTap(UITestConditions.element(app, "overview-metric-selection-cancel"), in: UITestConditions.element(app, "navigation-route-scroll"))
         NavigationUITestConditions.route(app, markers: ["overview-overview-sections"])
     }
@@ -218,7 +216,7 @@ enum OverviewWidgetDragUITestConditions {
             let value = observation(app)
             return value?["status"] as? String == "available" && value?["holdCount"] as? Int == cards && value?["markerCount"] as? Int == 0
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "Every actual UIKit hold recognizer must be observed before touching")
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [UITestConditions.element(app, "navigation-test-observation")]), .completed, "Every actual UIKit hold recognizer must be observed before touching")
     }
 
     @discardableResult
@@ -230,7 +228,7 @@ enum OverviewWidgetDragUITestConditions {
             return (value?["atMs"] as? Double ?? 0) >= finished && value?["activeCount"] as? Int == 0 && value?["markerCount"] as? Int == 0 &&
                 events.contains { $0["state"] as? Int == UIGestureRecognizer.State.began.rawValue } && events.contains { $0["state"] as? Int == state.rawValue }
         }, object: nil)
-        let result = UITestConditions.wait(for: [ready])
+        let result = UITestConditions.wait(for: [ready], on: [UITestConditions.element(app, "navigation-test-observation")])
         let raw = NavigationUITestConditions.observationSnapshot(app, testCase: testCase, attachmentName: name)
         XCTAssertEqual(result, .completed, "The real UIKit gesture must terminate and clear the visible marker")
         return try XCTUnwrap((raw?["windowGeometry"] as? [String: Any])?["overviewWidgetDrag"] as? [String: Any])
@@ -239,12 +237,5 @@ enum OverviewWidgetDragUITestConditions {
     static func rect(_ sample: [String: Any], _ key: String) throws -> CGRect {
         let value = try XCTUnwrap(sample[key] as? [String: Double], key)
         return try CGRect(x: XCTUnwrap(value["x"]), y: XCTUnwrap(value["y"]), width: XCTUnwrap(value["width"]), height: XCTUnwrap(value["height"]))
-    }
-
-    static func capture(_ app: XCUIApplication, name: String, testCase: XCTestCase) {
-        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        testCase.add(attachment)
     }
 }

@@ -38,6 +38,7 @@ export function syntheticFileSelection(
       id: 'claude-sonnet-4-6',
       displayName: 'Claude Sonnet',
       directPhoto: true,
+      reportOutputMaximum: 23_456,
     },
     modelDisplayName: 'Claude Sonnet',
     requestKey: async () => {

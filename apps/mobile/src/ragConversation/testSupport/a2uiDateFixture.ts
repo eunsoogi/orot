@@ -2,10 +2,6 @@ import { conversationA2UICatalog } from '../conversationA2UI';
 import type { ragConversationTask } from '../task';
 import { frame } from './a2uiLocalFormFixtures';
 
-jest.mock('@react-native-community/datetimepicker', () => {
-  const { View } = jest.requireActual('react-native');
-  return { __esModule: true, default: View };
-});
 export const answer = '읽기 쉬운 짧은 글로 시작해 봐요.';
 export const input = {
   request: '가상의 독서 주간을 보기 좋게 정리해 줘.',

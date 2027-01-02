@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSettingsDisclosure } from '../agent/execution/useSettingsDisclosure';
+import { useUnifiedConsent } from '../agent/execution/useUnifiedConsent';
 import { t } from '../i18n';
+import { finishEarlierWithdrawals } from '../storage/inferenceConsentStorage';
 import type { Preferences } from './liveVoicePreferences';
 import {
   reviewOpenAiVoicePair,
   type OpenAiVoicePair,
 } from './reviewOpenAiVoicePair';
 import { saveReviewedOpenAiVoicePair } from './saveReviewedOpenAiVoicePair';
+import type { voicePairCovered } from './voicePairConsentPart';
 
 export function useOpenAiVoicePairSave(input: {
   active: boolean;
-  /** Exact composed capability, never inferred from audio or a past heart grant. */
-  commonTools?: true;
   pair?: OpenAiVoicePair;
   commit?: typeof saveReviewedOpenAiVoicePair;
+  /** Whether this exact pair is already saved with both consents. */
+  covered?: typeof voicePairCovered;
+  store?: object;
   preferences?: Preferences;
   onStarted?: () => void;
   onSaved: (pair: OpenAiVoicePair) => void;
@@ -26,11 +29,9 @@ export function useOpenAiVoicePairSave(input: {
   const [error, setError] = useState('');
   // A declined review keeps the draft rows; the line clears when they change.
   const [declined, setDeclined] = useState(false);
-  const { confirmDisclosure, cancelDisclosure, disclosureSheet } =
-    useSettingsDisclosure();
+  const { ask, cancelDisclosure, disclosureSheet } = useUnifiedConsent();
   const {
     active,
-    commonTools,
     pair,
     preferences,
     commit = saveReviewedOpenAiVoicePair,
@@ -47,16 +48,7 @@ export function useOpenAiVoicePairSave(input: {
       operation.current = null;
       cancelDisclosure();
     };
-  }, [
-    active,
-    commonTools,
-    revision,
-    speech,
-    tools,
-    preferences,
-    commit,
-    cancelDisclosure,
-  ]);
+  }, [active, revision, speech, tools, preferences, commit, cancelDisclosure]);
   return {
     busy,
     error,
@@ -72,7 +64,6 @@ export function useOpenAiVoicePairSave(input: {
           operation.current === controller &&
           !controller.signal.aborted &&
           next.active &&
-          next.commonTools === commonTools &&
           next.pair?.accountRevision === revision &&
           next.pair?.speechModel === speech &&
           next.pair?.backendModel === tools &&
@@ -85,23 +76,44 @@ export function useOpenAiVoicePairSave(input: {
       setDeclined(false);
       try {
         live.current.onStarted?.();
+        await finishEarlierWithdrawals();
         let presented: () => boolean = () => false;
         let refused = false;
+        let consents: Awaited<ReturnType<typeof ask>> = null;
         const saved = await reviewOpenAiVoicePair({
           pair,
-          commonTools,
           signal: controller.signal,
           current,
           review: async (summary, signal) => {
-            const allowed = await confirmDisclosure(summary, signal);
-            refused = !allowed;
-            return allowed;
+            const covered = await live.current.covered?.(
+              pair.backendModel,
+              signal,
+            );
+            consents = await ask({
+              own: [
+                // The pair and its consents are one write, made by the commit below.
+                {
+                  section: 'voice',
+                  summary,
+                  missing: !covered,
+                  grant: async () => undefined,
+                },
+              ],
+              sends: true,
+              saving: 'voice',
+              store: live.current.store,
+              signal,
+              isCurrent: current,
+            });
+            refused = consents === null;
+            return !refused;
           },
           commit: async value => {
             presented = await commit({
               ...value,
               preferences,
             });
+            await consents?.grant(current);
           },
         });
         if (saved && current()) {

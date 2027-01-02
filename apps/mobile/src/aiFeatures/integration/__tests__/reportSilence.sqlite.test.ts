@@ -15,6 +15,7 @@ import {
   useVirtualTime,
   type SilentPoint,
 } from '../testSupport/silentReply';
+import { pairRows } from '../../../../test-support/pairRows';
 
 connectResponsesAccount();
 beforeEach(() => {
@@ -82,21 +83,35 @@ async function waitsForStop(run: Run, route: ReportRoute, replies: number) {
   expect(await outcome).toMatch(/cancelled/);
 }
 
-describe.each(reports)('%s', (kind, run) => {
-  const looksUp = kind === 'Visit Questions' || kind === 'Disease Possibility';
-  test.each(
-    reportRoutes.flatMap(route =>
-      (looksUp ? [0, 1] : [0]).map(replies => ({ route, replies })),
+const looksUp = ['Visit Questions', 'Disease Possibility'];
+test.each(
+  pairRows(
+    reports.flatMap(([kind, run]) =>
+      (looksUp.includes(kind) ? [0, 1] : [0]).map(replies => ({
+        ...{ kind, run, replies },
+      })),
     ),
-  )(
-    'with $route stays in progress for a day after $replies replies, and Stop ends it',
-    ({ route, replies }) => waitsForStop(run, route, replies),
-  );
-  test.each(reportRoutes)(
-    'with %s completes when each reply is silent for ten minutes',
-    route => completesThroughSilence(run, route),
-  );
-});
+    reportRoutes,
+  ).map(([row, route]) => ({ ...row, route })),
+)(
+  '$kind with $route stays in progress for a day after $replies replies, and Stop ends it',
+  ({ run, route, replies }) => waitsForStop(run, route, replies),
+);
+test.each(
+  [
+    ...pairRows(reports, reportRoutes),
+    // The requests of these rows differ from every other row.
+    ...reports.flatMap(report =>
+      (report[0] === 'Recap of a recording'
+        ? (['anthropic-api', 'private-cloud-compute'] as const)
+        : (['on-device'] as const)
+      ).map(route => [report, route] as const),
+    ),
+  ].map(([[kind, run], route]) => [kind, route, run] as const),
+)(
+  '%s with %s completes when each reply is silent for ten minutes',
+  (_kind, route, run) => completesThroughSilence(run, route),
+);
 
 test('Disease Possibility with a model that accepts added instructions completes when each reply is silent for ten minutes', () =>
   completesThroughSilence(

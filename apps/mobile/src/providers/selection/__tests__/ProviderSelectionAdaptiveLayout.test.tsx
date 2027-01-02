@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 // View-only boundary; actual grant persistence and revocation use dedicated SQLite service tests.
 import '../../../../test-support/mocks/modelSettingsSave';
 import { mockMeasureInWindow } from '../../../../test-support/measureInWindow';
@@ -188,6 +189,7 @@ test('reflows in measured Duo regions while preserving a pending choice and conf
   ).toBe(true);
   expect(screen.getByTestId('provider-selection-confirm')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
+  await agreeOnDisclosureSheet();
   await waitFor(() => expect(store.save).toHaveBeenCalledTimes(1));
   expect(onSelectionCommitted).toHaveBeenCalledWith(
     { providerId: remote.provider.id, modelId: remote.modelId },

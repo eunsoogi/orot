@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { PillTextEditingInput } from '../../../layout/PillTextInput';
 import { VisitQuestionReviewCard } from '../VisitQuestionReviewCard';
@@ -88,7 +93,12 @@ describe('VisitQuestionReview', () => {
       screen.getByLabelText('질문 1'),
       '이 검사를 다음 진료에서 어떻게 확인하면 좋을까요? ',
     );
+    const priority = (index: number) =>
+      within(screen.getByTestId(`visit-question-priority-${index}`));
+    expect(priority(0).getByText('일반 질문 우선순위 변경')).toBeVisible();
+    expect(priority(1).getByText('중요 질문 우선순위 변경')).toBeVisible();
     await fireEvent.press(screen.getByTestId('visit-question-priority-0'));
+    expect(priority(0).getByText('중요 질문 우선순위 변경')).toBeVisible();
     await fireEvent.press(screen.getByTestId('visit-question-move-down-0'));
     await fireEvent.press(screen.getByTestId('visit-question-confirm'));
 

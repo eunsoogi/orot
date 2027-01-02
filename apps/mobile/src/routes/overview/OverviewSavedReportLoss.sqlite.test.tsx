@@ -28,7 +28,7 @@ registerOverviewNativeSceneFixture();
 test.each([
   'report deleted',
   'local data cleared',
-  'conversation hidden',
+  'conversation deleted',
 ] as const)('a displayed saved Possibility is removed when %s', async mode => {
   const f = await healthContextFixture();
   const previous = AppState.currentState;
@@ -45,8 +45,8 @@ test.each([
     expect(await screen.findByText(answer.observations)).toBeVisible();
     const { items } = await storage.list('selected');
     await act(async () => {
-      if (mode === 'conversation hidden')
-        await storage.hideSession('selected', 0);
+      if (mode === 'conversation deleted')
+        await storage.removeOwnedSession('selected', 0);
       else {
         for (const { id } of items)
           await database.execute(

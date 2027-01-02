@@ -13,6 +13,7 @@ import { DietNutritionSummary } from './DietNutritionSummary';
 import type { DietRouteActions } from './dietRouteActions';
 import type { DietMenuResult, DietSession } from './dietSession';
 import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
+import { joinNotices } from './mealStampNotice';
 import { MealDetailPhotos } from './MealDetailPhotos';
 import { MealFoodEditor } from './MealFoodEditor';
 import type { MealPhotoFiles } from './mealPhotoNative';
@@ -72,11 +73,22 @@ export function MealDetailContent({
   };
   const canFindPhotoMenu =
     !leaving && stored.meal.menuItems.length < MEAL_LIMITS.menuItemsPerMeal;
+  const noticeMessage = joinNotices(detail.error?.message, add.retryMessage);
   return (
     <>
       <MealDetailNoticeSlot
         adding={add.busy}
-        detailNotice={detail.error}
+        operationId={add.operationId}
+        cancel={add.cancel}
+        detailNotice={
+          noticeMessage
+            ? {
+                ...detail.error,
+                message: noticeMessage,
+                retryActions: add.retryActions,
+              }
+            : null
+        }
         exportNotice={exporter.notice}
         onOpenMeal={onOpenOtherMeal}
         preparing={exporter.preparing}

@@ -1,4 +1,6 @@
 import type { SqlExecutor } from '@orot/storage';
+import type { VisitQuestionCreate } from '@orot/domain';
+import { healthPeriodDependencyId } from './healthPeriodDependencies';
 import { memoryPeriodIds } from './agentMemoryPeriodAttestation';
 import { memoryParentAvailable } from './agentMemoryParentQuarantine';
 import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
@@ -35,4 +37,24 @@ export async function citedMemoryPeriods(
       periods.push(...memoryPeriodIds(record));
   }
   return periods;
+}
+
+/** Earlier questions may retain only the provenance of a cited memory. A
+ * directly captured period is governed by the question's own evidence; an
+ * inherited one still needs the available, attested memory that the writer
+ * requires. A missing proof excludes only that question from a new review. */
+export async function inheritedVisitMemoryPeriodsAvailable(
+  tx: SqlExecutor,
+  question: VisitQuestionCreate,
+) {
+  const { sourceRecordIds } = question.provenance;
+  const direct = new Set(
+    (question.healthContextSources ?? []).map(healthPeriodDependencyId),
+  );
+  const inherited = memoryPeriodIds({
+    meta: { provenance: { sourceIds: sourceRecordIds } },
+  }).filter(id => !direct.has(id));
+  if (!inherited.length) return true;
+  const proved = new Set(await citedMemoryPeriods(tx, sourceRecordIds));
+  return inherited.every(id => proved.has(id));
 }

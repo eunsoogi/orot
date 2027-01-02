@@ -58,6 +58,7 @@ export async function renderDayClassification(options?: {
   granted?: boolean;
   modelStatus?: 'unselected' | 'unsupported';
   selectedModel?: SelectedAiResolution;
+  structuredOutput?: true;
 }) {
   const f = await dietScreenFixture();
   const day = options?.day ?? '2026-12-07';
@@ -68,9 +69,14 @@ export async function renderDayClassification(options?: {
     receipts: grants.receipts,
     digest: sha256,
   });
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(grants.database);
+  // Classification and registration must see the same real meal rows.
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(f.database);
   jest.mocked(localMealMenuRecognitionConsent).mockReturnValue(consent);
-  const model = fakePhotoInput(() => ({ status: 'text', text: '["food"]' }));
+  const fake = fakePhotoInput(() => ({ status: 'text', text: '["food"]' }));
+  const model = {
+    ...fake,
+    input: { ...fake.input, structuredOutput: options?.structuredOutput },
+  };
   if (options?.granted) await consent.grant(model.input);
   const selected =
     options?.selectedModel ??
@@ -99,7 +105,7 @@ export async function renderDayClassification(options?: {
     );
   }
   jest.mocked(mealPhotoNative).mockReturnValue(f.native);
-  await render(
+  const view = await render(
     <DietProviders repository={f.repository} session={f.session}>
       <DayClassification day={day} actions={f.actions} />
     </DietProviders>,
@@ -108,6 +114,7 @@ export async function renderDayClassification(options?: {
     ...f,
     model,
     consent,
+    view,
     closeAll() {
       grants.close();
       f.close();

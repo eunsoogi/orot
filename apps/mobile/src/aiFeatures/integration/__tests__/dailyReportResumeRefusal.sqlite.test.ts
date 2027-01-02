@@ -68,6 +68,10 @@ test.each([
     'the meal consent of a used meal removed',
     { change: changes.mealConsentRemoved, photo: true, meal: true },
   ] as [string, Case],
+  [
+    'the meal record switch turned off after a meal was used',
+    { change: changes.mealSwitchTurnedOff, meal: true },
+  ] as [string, Case],
 ])('cloud: %s asks for the consent', async (_name, test) => {
   expect((await refusal('cloud', test)).error).toBe(consent);
 });

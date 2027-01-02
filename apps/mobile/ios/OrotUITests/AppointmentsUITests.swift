@@ -49,14 +49,12 @@ final class AppointmentsUITests: OrotFailFastTestCase {
         XCTAssertEqual(UITestConditions.text(clinic), "Neurology clinic")
         _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
         XCTAssertTrue(selection.isSelected, app.debugDescription)
-        capture(app, "appointments-duo-dark-expanded-selection")
 
         try UITestConditions.rotateAppointmentScene(app, session: rotationSession, landscape: false)
         let compactUsesTwoColumns = try assertAppointmentPanelsFollowGeometry(app, expectsStacked: true)
         XCTAssertFalse(compactUsesTwoColumns)
         XCTAssertTrue(selection.isSelected, app.debugDescription)
         XCTAssertEqual(UITestConditions.text(clinic), "Neurology clinic")
-        capture(app, "appointments-duo-light-compact-selection")
         tap(app, "appointment-edit-\(identity)")
         ReminderJourneyForm.assertAppointmentForm(app, clinic: "Neurology clinic")
     }
@@ -129,7 +127,6 @@ final class AppointmentsUITests: OrotFailFastTestCase {
             longClinic,
         )
         FormUITestConditions.reveal(edit, in: app, scrollID: "appointments-scroll")
-        capture(app, "appointments-large-text-details")
         edit.tap()
         ReminderJourneyForm.assertAppointmentForm(app, clinic: longClinic)
     }
@@ -155,7 +152,6 @@ final class AppointmentsUITests: OrotFailFastTestCase {
         XCTAssertGreaterThanOrEqual(action.control.frame.minY, action.toolbar.frame.minY)
         XCTAssertLessThanOrEqual(action.control.frame.maxY, action.toolbar.frame.maxY)
         XCTAssertFalse(UITestConditions.element(app, "appointments-top-back").exists)
-        capture(app, "manual-appointments-bottom-back-safe-area")
     }
 
     @MainActor
@@ -203,7 +199,6 @@ final class AppointmentsUITests: OrotFailFastTestCase {
             XCTAssertTrue(UITestConditions.exists(input))
             FormUITestConditions.replace(input, with: value, in: app, scrollID: "appointments-scroll", useNativeSelectAllMenu: true)
         }
-        capture(app, "appointment-editor-keyboard")
         app.textFields.matching(identifier: "appointment-note-input").firstMatch.typeText("\n")
         tap(app, "appointment-save")
     }
@@ -222,13 +217,5 @@ final class AppointmentsUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(target), app.debugDescription)
         FormUITestConditions.reveal(target, in: app, scrollID: "appointments-scroll", towardTop: true)
         XCTAssertTrue(target.isHittable)
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

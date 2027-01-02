@@ -14,6 +14,7 @@ import {
   recordViews,
   viewFixtures,
 } from '../testSupport/viewAnswerRecords';
+import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -32,6 +33,7 @@ const halves = {
 async function changeShownRecords(
   { changeView, database }: Conversation,
   how: 'delete' | 'edit',
+  staged = true,
 ) {
   const changed = new Set<string>();
   for (const { view } of recordViews) {
@@ -39,7 +41,7 @@ async function changeShownRecords(
     if (changed.has(id)) continue;
     changed.add(id);
     // The app marks a record as deleted before its row goes.
-    if (how === 'delete')
+    if (how === 'delete' && staged)
       await database.execute(
         'INSERT OR IGNORE INTO source_deletion_tombstones (source_id) VALUES (?)',
         [id],
@@ -71,13 +73,14 @@ const cases: Record<
 };
 
 test.each(
-  kinds.flatMap(kind =>
+  pairRows(
     Object.keys(cases).flatMap(name =>
       (['first sources', 'other sources'] as const).map(
-        half => [half, name, kind] as const,
+        half => [half, name] as const,
       ),
     ),
-  ),
+    kinds,
+  ).map(([row, kind]) => [...row, kind] as const),
 )(
   'the %s of saved answers after a restart when %s: %s',
   async (half, name, kind) => {
@@ -116,14 +119,54 @@ test.each(
   60_000,
 );
 
+/** Every shipped record view retains its original citation, even when the
+ * edit or deletion took place before the later archive owner was launched. */
 test.each(
-  kinds.flatMap(kind =>
-    Object.entries(earlierResultViews).flatMap(([view, { tool }]) =>
-      (['edit', 'delete'] as const).map(
-        how => [view, how, kind, tool] as const,
-      ),
+  (['first sources', 'other sources'] as const).flatMap(half =>
+    (['edit', 'delete'] as const).flatMap(how =>
+      kinds.map(kind => [half, how, kind] as const),
     ),
   ),
+)(
+  'the %s of saved answers are still linked when %s precedes reopening: %s',
+  async (half, how, kind) => {
+    const conversation = await viewConversation(kind);
+    try {
+      await putMeasuredWorkout(conversation.records);
+      const first = await conversation.launch();
+      const saved = [];
+      for (const step of halves[half]) {
+        await first.askView(step);
+        saved.push({ view: step.view, turn: newestTurn(first) });
+      }
+      await changeShownRecords(conversation, how, false);
+      const { app, answer, press } = await reopenedConversation(
+        conversation,
+        first,
+        saved.map(({ turn }) => turn),
+      );
+      for (const { view, turn } of saved) {
+        expect(answer(turn)?.savedCitations).toHaveLength(1);
+        expect({ view, opened: await press(turn) }).toEqual({
+          view,
+          opened: how === 'edit' ? 'changed' : 'missing',
+        });
+      }
+      app.store.dispose();
+    } finally {
+      await conversation.close();
+    }
+  },
+  60_000,
+);
+
+test.each(
+  pairRows(
+    Object.entries(earlierResultViews).flatMap(([view, { tool }]) =>
+      (['edit', 'delete'] as const).map(how => [view, how, tool] as const),
+    ),
+    kinds,
+  ).map(([[view, how, tool], kind]) => [view, how, kind, tool] as const),
 )(
   'an earlier AI result opens after a restart as the answer used it, and is missing once deleted: %s, %s, %s',
   async (view, how, kind, tool) => {

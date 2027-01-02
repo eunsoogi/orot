@@ -16,7 +16,6 @@ export async function restoreColdPhotoExecution(input: {
   owner: Parameters<typeof restoreColdPhotoEvidence>[0]['owner'];
   submitted: ConversationSubmittedInput;
   evidenceIds: readonly string[];
-  confirm: Binding[1]['confirm'];
   signal: AbortSignal;
 }) {
   const submitted = decodeConversationSubmittedInput(
@@ -78,7 +77,6 @@ export async function restoreColdPhotoExecution(input: {
   const photo = {
     submitted,
     stagingGeneration: currentMedicalDocumentGeneration(),
-    confirm: input.confirm,
   };
   return bindConversationPhotoExecution(input.base, photo, evidence, {
     selected,

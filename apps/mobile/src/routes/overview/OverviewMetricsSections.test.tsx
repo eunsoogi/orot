@@ -8,6 +8,10 @@ import { useOverviewMetrics } from './useOverviewMetrics';
 
 jest.mock('./useOverviewMetrics');
 
+// Exercise fast settlement independently of wall-clock host speed.
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
 test('keeps compact section and grid spacing around cardless sleep and heart widgets', async () => {
   jest.mocked(useOverviewMetrics).mockReturnValue({
     selection: ['sleep', 'heartRate'],

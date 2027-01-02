@@ -21,6 +21,7 @@ struct TitleBlurMaterialHostRegression {
             checkContentIsBlurred(name, canvas)
         }
         checkFallbackLifecycle()
+        checkNoticeMaterial()
         print("Title blur material host check passed")
     }
 

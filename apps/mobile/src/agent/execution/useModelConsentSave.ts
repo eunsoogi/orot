@@ -94,12 +94,6 @@ export function useModelConsentSave(
         ...(reviewed.selectedFile
           ? { reviewedSelectedFileOption: option }
           : {}),
-        ...(reviewed.mealRecords
-          ? {
-              reviewedMealRecords: true,
-              mealGeneration: reviewed.mealGeneration,
-            }
-          : {}),
         ...(reviewed.selectedFileGeneration
           ? { selectedFileGeneration: reviewed.selectedFileGeneration }
           : {}),

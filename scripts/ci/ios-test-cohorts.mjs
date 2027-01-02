@@ -20,6 +20,12 @@ const cohorts = {
     minutes: 90,
   },
   speech: { profiles: ['speech'], minutes: 20 },
+  // The daily integration run omits the journey, which starts with a UI test.
+  'speech-integration': {
+    profiles: ['speech'],
+    suites: ['preparation', 'integration'],
+    minutes: 20,
+  },
   debug: {
     profiles: ['provider-data', 'health-import', 'microphone', 'provider-selection'],
     minutes: 180,
@@ -57,7 +63,6 @@ const cohorts = {
     suites: ['encounter-review-persistence'],
     minutes: 20,
   },
-  isolation: { profiles: ['core'], suites: ['isolation'], minutes: 20 },
   backup: { profiles: ['backup'], minutes: 20 },
   'local-model': { profiles: ['local-model'], minutes: 20 },
   navigation: { profiles: ['fixtures'], suites: ['navigation'], minutes: 20 },
@@ -158,7 +163,7 @@ export function iosTestCohort(name) {
 export function iosTestCohortTasks(name) {
   const definition = iosTestCohort(name);
   const tasks =
-    name === 'speech'
+    definition.profiles[0] === 'speech'
       ? [
           { profile: 'speech', suite: 'preparation', mode: 'plain' },
           { profile: 'speech', suite: 'integration', mode: 'plain' },
@@ -173,7 +178,6 @@ export function iosTestCohortTasks(name) {
                   suite: 'encounter-review-persistence',
                   mode: 'encounter-review-persistence',
                 },
-                { profile, suite: 'isolation', mode: 'fixture-isolation' },
                 ...['integration', 'ui'].map((suite) => ({ profile, suite, mode: 'plain' })),
               ]
             : profile === 'fixtures'

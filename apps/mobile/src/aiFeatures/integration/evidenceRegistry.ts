@@ -235,7 +235,7 @@ export class LocalEvidenceReferenceRegistry {
         return false;
       }
     }
-    return context.current();
+    return (await context.confirm()) && !signal.aborted;
   }
 }
 

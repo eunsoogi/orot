@@ -78,7 +78,7 @@ test('invalid route, redirect and sanitized network error cannot disclose respon
   );
 });
 
-test('dedicated Admin reporting and workspace-list metadata use only allowlisted GET routes and org header', async () => {
+test('organization workspace metadata uses only allowlisted GET routes and org header', async () => {
   const admin = {
     ...request,
     url: 'https://api.anthropic.com/v1/organizations/workspaces?include_default=true',
@@ -108,4 +108,48 @@ test('dedicated Admin reporting and workspace-list metadata use only allowlisted
     }),
   ).rejects.toThrow('invalid-request');
   expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+  'analytics/usage?workspace_ids%5B%5D=wrkspc_default',
+  'analytics/cost?workspace_ids%5B%5D=wrkspc_default',
+  'spend_limits?scope_type%5B%5D=workspace&workspace_id=wrkspc_default',
+])(
+  'removed organization reporting route is refused before transport: %s',
+  async path => {
+    const url = 'https://api.anthropic.com/v1/organizations/' + path;
+    const fetcher = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(mockResponse({ url }));
+    await expect(
+      fetchAnthropicOrganizationTransport({ ...request, url }),
+    ).rejects.toThrow('invalid-request');
+    expect(fetcher).not.toHaveBeenCalled();
+  },
+);
+
+test('workspace metadata rejects mutations, nonmetadata and foreign routes before sending', async () => {
+  const url =
+    'https://api.anthropic.com/v1/organizations/workspaces?include_default=true';
+  const allowed = { ...request, url };
+  const fetcher = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(mockResponse({ url }));
+  for (const invalid of [
+    { ...allowed, method: 'POST' as const },
+    { ...allowed, body: '{}' },
+    { ...allowed, url: url + '#other' },
+    { ...allowed, url: url.replace('/workspaces?', '/api_keys?') },
+    {
+      ...allowed,
+      url: url.replace(
+        'https://api.anthropic.com/',
+        'https://foreign.invalid/',
+      ),
+    },
+  ])
+    await expect(fetchAnthropicOrganizationTransport(invalid)).rejects.toThrow(
+      'invalid-request',
+    );
+  expect(fetcher).not.toHaveBeenCalled();
 });

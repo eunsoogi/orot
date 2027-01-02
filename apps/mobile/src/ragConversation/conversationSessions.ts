@@ -84,12 +84,12 @@ export function createConversationSessions(
     {
       requested: false,
       drafts: photoSurface.photoDrafts,
-      consent: photoSurface.photoConsent,
       preparation: options.photoPreparation,
     },
     options.coldResume,
     options.ordinaryMemory,
     selectionEpoch,
+    (id): Promise<void> => restoration.retry(id),
   );
   const { restoration, attachExisting, history, listed, retrySave } =
     createConversationSessionReadPorts({
@@ -192,8 +192,6 @@ export function createConversationSessions(
       taskState.invalidateVoiceEnd(id);
       dispatch.cancelBeforeSend(id);
     }),
-    undoRemove: removal.undo,
-    confirmRemove: removal.confirm,
     cancel: (id: number) => {
       dispatch.cancelBeforeSend(id);
       if (!disposed) requests.cancel(id);
@@ -240,7 +238,7 @@ export function createConversationSessions(
   const policy = continuousConversationPolicy(store, options, update);
   beforeSend = prepareConversationSend({
     select: policy.prepareSend,
-    context: restoration.prepareContext,
+    history: restoration,
     protectedPromptHistory: options.useProtectedPromptHistory,
     find,
     current: store.ownsActiveSession,

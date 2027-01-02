@@ -4,7 +4,7 @@ import {
   type LanguageModelProvider,
 } from '@orot/model-runtime';
 import type { ModelTextObserver } from './modelCall';
-import { isReportRun } from './replyOutputLimit';
+import { isReportRun } from './replyEnding';
 import type { RuntimeContext } from './runtimeContext';
 import { requiredEvidenceDecision } from './verifiedModelReplay';
 
@@ -62,29 +62,29 @@ export function reportObserver<T>(
     task,
     photoInput,
     provider,
-    replyOutputLimit,
+    conversationReply,
     reportReply,
   }: Pick<
     RuntimeContext<T>['options'],
-    'task' | 'photoInput' | 'provider' | 'replyOutputLimit' | 'reportReply'
+    'task' | 'photoInput' | 'provider' | 'conversationReply' | 'reportReply'
   >,
   onTextEvent?: ModelTextObserver,
 ): ModelTextObserver | undefined {
   const report = isReportRun({ task, reportReply }) && !photoInput;
-  const limited =
-    replyOutputLimit !== undefined && provider.capabilities.structuredOutputStreaming === false;
-  if (!report && !limited) return onTextEvent;
+  const conversation =
+    conversationReply === true && provider.capabilities.structuredOutputStreaming === false;
+  if (!report && !conversation) return onTextEvent;
   return Object.assign((event: Parameters<ModelTextObserver>[0]) => onTextEvent?.(event), {
     ...onTextEvent,
     ...(report && { report: true as const }),
-    ...(limited && { limited: true as const }),
+    ...(conversation && { conversationReply: true as const }),
   });
 }
 
 /** Choose how a guided request (schema or tools) may stream. An adapter that
  * declares `structuredOutputStreaming: false` keeps guided requests on its
  * complete path, except when it also declares an ordered stream and the reply is
- * a report, has an output limit, answers after a lookup or can stop early for evidence.
+ * a report, is a conversation answer, answers after a lookup or can stop early for evidence.
  * That stream is private: the display observer sees nothing until the validated
  * result. Undefined means the request uses the complete path. */
 export function guidedStreamObserver(
@@ -96,7 +96,7 @@ export function guidedStreamObserver(
     return { observer: onTextEvent };
   const streams =
     onTextEvent?.report ||
-    onTextEvent?.limited ||
+    onTextEvent?.conversationReply ||
     onTextEvent?.lookupAnswer ||
     onTextEvent?.requiresEvidenceFromStream;
   if (!streams || !canStreamOrderedResult(provider)) return;

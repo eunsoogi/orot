@@ -24,7 +24,6 @@ const savedInputs = [
   'apps/mobile/ios/Podfile.lock',
   'apps/mobile/ios/OrotMobile.xcworkspace/xcshareddata/swiftpm/Package.resolved',
   'vendor/patches',
-  'vendor/onnxruntime-swift-package-manager',
   'scripts/ci/build-ios-tests.mjs',
   'scripts/ci/ios-test-config.mjs',
 ];

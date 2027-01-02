@@ -1,3 +1,7 @@
+import {
+  validatePersonalEvidenceScope,
+  type PersonalEvidenceScopeProof,
+} from './scopedPersonalEvidenceProof';
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { ManualHistoryEvidence } from '@orot/domain';
 import type { EvidenceChunk } from '@orot/rag';
@@ -85,6 +89,7 @@ export function buildManualHistoryEvidence(input: {
   readonly registry: LocalEvidenceReferenceRegistry;
   /** The read is bound to a period, so each entry carries its date for the period checks. */
   readonly calendarDates?: boolean;
+  readonly scopeCurrent?: PersonalEvidenceScopeProof;
 }): {
   readonly items: readonly EvidenceItem[];
   readonly chunks: readonly EvidenceChunk[];
@@ -96,6 +101,18 @@ export function buildManualHistoryEvidence(input: {
     const revision = fingerprint(entry);
     input.registry.registerSensitiveIdentifier(id);
     const text = content(entry);
+    const readSource = async (
+      signal: AbortSignal,
+    ): Promise<EvidenceSourceReadResult> => {
+      if (signal.aborted) return { status: 'unavailable' };
+      const current = await input.repository.getEvidence(id);
+      if (!current) return { status: 'missing' };
+      if (fingerprint(current) !== revision) return { status: 'changed' };
+      return {
+        status: 'available',
+        document: { sourceKind: 'manual_history', evidence: current },
+      };
+    };
     const { item, chunk } = input.registry.addSearchPair(
       {
         reference: {
@@ -118,24 +135,22 @@ export function buildManualHistoryEvidence(input: {
             entry.reviewState.status === 'reviewed' ? 'reviewed' : 'unreviewed',
         },
         content: text,
-        async validate(signal) {
+        async validate(signal, context) {
           if (signal.aborted) return false;
           const current = await input.repository.getEvidence(id);
           return (
             !signal.aborted &&
-            Boolean(current && fingerprint(current) === revision)
+            Boolean(current && fingerprint(current) === revision) &&
+            (await validatePersonalEvidenceScope(
+              input.scopeCurrent,
+              signal,
+              context,
+            )) &&
+            !signal.aborted
           );
         },
-        async readSource(signal) {
-          if (signal.aborted) return { status: 'unavailable' };
-          const current = await input.repository.getEvidence(id);
-          if (!current) return { status: 'missing' };
-          if (fingerprint(current) !== revision) return { status: 'changed' };
-          return {
-            status: 'available',
-            document: { sourceKind: 'manual_history', evidence: current },
-          };
-        },
+        readSource,
+        ...(input.scopeCurrent && { openSaved: readSource }),
       },
       entry.reviewState,
       'evidence_span',

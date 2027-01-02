@@ -16,7 +16,6 @@ function ownedStorage(database: SqlDatabase) {
   const owned = guardedNativeDatabase(database);
   return createConversationArtifactStorage(owned, owner => owner === owned);
 }
-
 async function saveTurn(
   storage: ReturnType<typeof ownedStorage>,
   sessionId: string,
@@ -130,8 +129,7 @@ test.each([false, true])(
     });
   },
 );
-
-test.each(['hide-undo', 'delete', 'clear', 'hide-active'] as const)(
+test.each(['version-change', 'delete', 'clear', 'delete-active'] as const)(
   'retires the persisted predecessor when its exact owner changes: %s',
   async reason => {
     await withMigratedDatabase(async file => {
@@ -146,15 +144,17 @@ test.each(['hide-undo', 'delete', 'clear', 'hide-active'] as const)(
       expect(
         await storage.readConversationDisplayPredecessor(authority, signal()),
       ).toMatchObject({ id: a.id });
-      if (reason === 'hide-undo') {
-        const hidden = await storage.hideSession(a.id, a.version);
-        expect(hidden).not.toBeNull();
-        await storage.undoHiddenSession(a.id, hidden!);
-        expect(await storage.activeSessionVersion(a.id)).toBe(2);
+      if (reason === 'version-change') {
+        // Simulate a stale persisted predecessor lease under a newer row version.
+        await file.database.execute(
+          'UPDATE conversation_artifact_sessions SET version = version + 1 WHERE id = ?',
+          [a.id],
+        );
+        expect(await storage.activeSessionVersion(a.id)).toBe(a.version + 1);
       } else if (reason === 'delete') {
         await storage.deleteSession(a.id);
-      } else if (reason === 'hide-active') {
-        await storage.hideSession(b.id, b.version);
+      } else if (reason === 'delete-active') {
+        await storage.removeOwnedSession(b.id, b.version);
       } else {
         await file.database.execute(
           'UPDATE conversation_artifact_generation SET generation = generation + 1 WHERE singleton = 1',
@@ -174,7 +174,7 @@ test.each(['hide-undo', 'delete', 'clear', 'hide-active'] as const)(
   },
 );
 
-test('initial legacy adoption does not invent a predecessor, and hidden pointer is not borrowed', async () => {
+test('initial legacy adoption does not invent a predecessor, and deleted pointer is not borrowed', async () => {
   await withMigratedDatabase(async file => {
     const storage = ownedStorage(file.database);
     const generation = await storage.currentGeneration();
@@ -188,7 +188,7 @@ test('initial legacy adoption does not invent a predecessor, and hidden pointer 
         signal(),
       ),
     ).toBeNull();
-    await storage.hideSession(a.id, a.version);
+    await storage.removeOwnedSession(a.id, a.version);
     const b = await storage.continuousSession(modelB, 'second', at, signal());
     expect(
       await storage.readConversationDisplayPredecessor(

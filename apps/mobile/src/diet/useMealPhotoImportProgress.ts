@@ -4,12 +4,16 @@ import { t } from '../i18n';
 import { mealPhotoNative } from './mealPhotoNative';
 import { useProgressAnnouncements } from './useDayProgressAnnouncements';
 
-type Progress = { readonly done: number; readonly total: number };
+type Progress = {
+  readonly done: number;
+  readonly total: number;
+  readonly operationId?: string;
+};
 
 function readProgress(event: unknown): Progress | null {
-  const { done, total } = (event ?? {}) as Partial<Progress>;
+  const { done, total, operationId } = (event ?? {}) as Partial<Progress>;
   return typeof done === 'number' && typeof total === 'number'
-    ? { done, total }
+    ? { done, total, operationId }
     : null;
 }
 
@@ -18,10 +22,13 @@ function readProgress(event: unknown): Progress | null {
  * stored one by one, otherwise null. `busy` is the add of this screen: the count belongs to one
  * add only and nothing but its end clears it, so leaving and reopening the app keeps it.
  */
-export function useMealPhotoImportProgress(busy: boolean): string | null {
+export function useMealPhotoImportProgress(
+  busy: boolean,
+  operationId?: string,
+): string | null {
   const [progress, setProgress] = useState<Progress | null>(null);
   useEffect(() => {
-    if (!busy) return;
+    if (!busy || !operationId) return;
     let native: ReturnType<typeof mealPhotoNative>;
     try {
       native = mealPhotoNative();
@@ -35,16 +42,18 @@ export function useMealPhotoImportProgress(busy: boolean): string | null {
       removeListeners: native.removeListeners.bind(native),
     }).addListener('MealPhotoImportProgress', (event: unknown) => {
       const next = readProgress(event);
-      if (next) setProgress(next);
+      if (next?.operationId === operationId && next)
+        setProgress(next.total > 1 ? next : null);
     });
     return () => {
       subscription.remove();
       setProgress(null);
     };
-  }, [busy]);
-  const { done = 0, total = 0 } = progress ?? {};
+  }, [busy, operationId]);
+  const current = progress?.operationId === operationId ? progress : null;
+  const { done = 0, total = 0 } = current ?? {};
   const message = (value: number) =>
     t('diet.import.progress', { total, done: value });
-  useProgressAnnouncements(progress !== null, done, total, message);
-  return progress && message(done);
+  useProgressAnnouncements(current !== null, done, total, message);
+  return current && message(done);
 }

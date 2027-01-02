@@ -13,9 +13,9 @@ import {
   StyleSheet,
   type AppStateStatus,
 } from 'react-native';
-import { t } from '../../i18n';
+import { privacyNoticeVersion } from '../privacyNoticeVersion';
 import { overseasTransferNotice, privacyPolicyNotice } from '../privacyNotices';
-import { SettingsPrivacyRoute } from '../../routes/SettingsPrivacyRoute';
+import { SettingsPrivacyPolicyRoute } from '../../routes/SettingsPrivacyPolicyRoute';
 
 describe('Privacy notices and neutral summary', () => {
   const originalWindow = Dimensions.get('window');
@@ -28,20 +28,12 @@ describe('Privacy notices and neutral summary', () => {
   });
 
   test('renders read-only privacy and overseas notices without fixed vendor, placeholders, or operator fields', async () => {
-    await render(<SettingsPrivacyRoute policy />);
-
-    const summary = screen.getByTestId('settings-privacy-policy-summary');
-    expect(summary).toHaveTextContent(
-      /기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않아요/,
-    );
-    expect(summary).not.toHaveTextContent(/OpenAI|ChatGPT/);
-
+    await render(<SettingsPrivacyPolicyRoute />);
     expect(screen.getByTestId('settings-privacy-policy-document')).toBeTruthy();
     expect(
       screen.getByTestId('settings-privacy-external-transfer'),
     ).toBeTruthy();
     expect(screen.queryByTestId('inference-consent-clear')).toBeNull();
-    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(screen.queryAllByRole('switch')).toHaveLength(0);
 
     // Confirm shipped notice content matches actual code paths and omits bracketed placeholders.
@@ -75,6 +67,7 @@ describe('Privacy notices and neutral summary', () => {
         within(screen.getByTestId(id)).getAllByText(/./)[0],
       ).toHaveTextContent(draft);
     expect(serialized.split(draft)).toHaveLength(3);
+    expect(privacyNoticeVersion).toBe('2026-12-31-draft-4');
     expect(serialized.replaceAll(draft, '')).not.toMatch(
       /시행 전|검토안|확인 필요|정식 명칭|편집자 참고/u,
     );
@@ -90,12 +83,26 @@ describe('Privacy notices and neutral summary', () => {
     );
     // The three newest backups stay whatever their age, so no limit is promised.
     expect(serialized).toContain('4주보다 오래 남을 수 있습니다');
-    expect(serialized).toContain('새 백업을 만들 때 기기마다 최근 백업 3개');
     expect(serialized).not.toMatch(/최대 4주|영국/u);
+    // Both displayed notices use the same retention explanation, without a nonexistent action.
+    expect(screen.queryAllByText(/백업 목록에서/u)).toHaveLength(0);
+    for (const id of [
+      'privacy-item-icloud-backup',
+      'overseas-item-icloud-backup',
+    ]) {
+      const backup = screen.getByTestId(id);
+      expect(
+        within(backup).getByText(
+          '오롯은 새 백업이 완료되면 설치별 최근 백업 3개, 오늘을 포함한 최근 7일의 날짜별 마지막 백업, 이번 주를 포함한 최근 4주의 주별 마지막 백업을 남기고 나머지는 보관 기준에 따라 정리를 시도합니다. 새 백업이 완료되지 않거나 최근 백업 3개에 포함된 경우 이전 백업이 4주보다 오래 남을 수 있습니다. 오롯에서는 개별 백업을 삭제할 수 없습니다.',
+          { exact: false },
+        ),
+      ).toBeVisible();
+      expect(backup).not.toHaveTextContent(/백업 목록에서/u);
+    }
+    expect(serialized).toContain('새 백업이 완료되면 설치별 최근 백업 3개');
     expect(serialized).toContain(
       '기기에 저장했다는 이유만으로 운영자가 해당 내용을 열람하는 것은 아닙니다.',
     );
-    expect(serialized).not.toContain('오롯 측에서 열람하지 않습니다');
     // The minimum age is a paragraph of its own in the first section.
     expect(privacyPolicyNotice.sections[0]).toMatchObject({
       heading: '1. 적용 범위',
@@ -109,9 +116,6 @@ describe('Privacy notices and neutral summary', () => {
       )?.paragraphs?.[1],
     ).toBe(
       '동의에 근거하는 이전은 정보를 보내기 전 외부 전송 동의 화면에서 실제 받는 곳, 사용할 모델, 전송 범위를 확인할 수 있습니다. 선택한 서비스의 최신 약관과 개인정보 처리방침도 함께 확인해 주세요.',
-    );
-    expect(t('settings.externalTransferPrivacy')).toBe(
-      '기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않아요. 외부 AI를 사용하면 질문과 동의한 범위의 기록·첨부 자료가 선택한 AI 서비스로 전송돼요. 받는 곳과 범위는 보내기 전 외부 전송 동의 화면에서 확인하고, 동의는 기능별 모델의 통합 동의에서 철회하거나 초기화할 수 있어요.',
     );
   });
 
@@ -129,7 +133,7 @@ describe('Privacy notices and neutral summary', () => {
       .spyOn(Linking, 'openURL')
       .mockRejectedValueOnce(new Error('offline'));
 
-    await render(<SettingsPrivacyRoute policy />);
+    await render(<SettingsPrivacyPolicyRoute />);
 
     expect(screen.getAllByRole('header').length).toBeGreaterThanOrEqual(10);
     for (const node of screen.getAllByText(/./)) {

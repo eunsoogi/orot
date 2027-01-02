@@ -201,7 +201,7 @@ test('empty or invalid capture remains a duration marker and deletion rejects st
       () => true,
     );
     const pending = store.captureVoiceEnd(home, 'live-12347-3')!;
-    const hidden = await f.storage.hideSession(lease.id, lease.version);
+    await f.storage.removeOwnedSession(lease.id, lease.version);
     await expect(
       f.storage.readObservedVoiceCaptions(
         lease.id,
@@ -209,9 +209,6 @@ test('empty or invalid capture remains a duration marker and deletion rejects st
         mark(second),
       ),
     ).rejects.toThrow();
-    if (hidden === null)
-      throw new Error('Expected the synthetic session to hide.');
-    await f.storage.finalizeHiddenSession(lease.id, hidden);
     await expect(
       pending({ callId: 'live-12347-3', durationSeconds: 4 }),
     ).rejects.toThrow();

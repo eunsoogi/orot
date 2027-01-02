@@ -1,6 +1,12 @@
 import { optionalConsentFingerprintModule } from '../agent/execution/consentFingerprint';
-import type { EvidenceChunk, LocalEmbeddingModelIdentity } from '@orot/rag';
+import {
+  LOCAL_EMBEDDING_IDENTITY,
+  type EvidenceChunk,
+  type LocalEmbeddingModelIdentity,
+} from '@orot/rag';
 import type { SqlExecutor } from '@orot/storage';
+import { EMBEDDING_MODELS_TABLE } from './ragEmbeddingModel';
+import { EMBEDDINGS_TABLE } from './ragEmbeddingSchemaShape';
 
 export const VECTOR_REVISIONS_TABLE = 'rag_vector_document_revisions';
 
@@ -32,12 +38,26 @@ export async function vectorDocumentFingerprint(
   return digest;
 }
 
+const vectorRevisionSchema = `CREATE TABLE ${VECTOR_REVISIONS_TABLE} (chunk_id TEXT NOT NULL, model_id TEXT NOT NULL, model_revision TEXT NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY (chunk_id, model_id, model_revision))`;
+
+export async function hasExactVectorRevisionSchema(executor: SqlExecutor) {
+  const { rows } = await executor.execute(
+    "SELECT sql FROM main.sqlite_master WHERE type='table' AND name=?",
+    [VECTOR_REVISIONS_TABLE],
+  );
+  return rows.length === 1 && rows[0]?.sql === vectorRevisionSchema;
+}
+
 /** Adapter-private cache metadata uses the same encrypted connection, without shared migrations. */
 export async function prepareVectorRevisions(
   executor: SqlExecutor,
 ): Promise<void> {
+  if (await hasExactVectorRevisionSchema(executor).catch(() => false)) return;
   await executor.execute(
-    `CREATE TABLE IF NOT EXISTS ${VECTOR_REVISIONS_TABLE} (chunk_id TEXT NOT NULL, model_id TEXT NOT NULL, model_revision TEXT NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY (chunk_id, model_id, model_revision))`,
+    vectorRevisionSchema.replace(
+      'CREATE TABLE ',
+      'CREATE TABLE IF NOT EXISTS ',
+    ),
   );
 }
 
@@ -76,4 +96,29 @@ export async function readVectorRevisions(
     }
   }
   return fingerprints;
+}
+
+// The first successfully committed replacement vector retires the incompatible
+// E5 index. Source maps, records and deletion fences are not part of that cache.
+export async function retireLegacyE5Vectors(
+  executor: SqlExecutor,
+  model: LocalEmbeddingModelIdentity,
+): Promise<void> {
+  if (
+    model.id !== LOCAL_EMBEDDING_IDENTITY.id ||
+    model.revision !== LOCAL_EMBEDDING_IDENTITY.revision
+  )
+    return;
+  const retired = 'intfloat/multilingual-e5-small';
+  await executor.execute(
+    `DELETE FROM ${VECTOR_REVISIONS_TABLE} WHERE model_id = ?`,
+    [retired],
+  );
+  await executor.execute(`DELETE FROM ${EMBEDDINGS_TABLE} WHERE model_id = ?`, [
+    retired,
+  ]);
+  await executor.execute(
+    `DELETE FROM ${EMBEDDING_MODELS_TABLE} WHERE model_id = ?`,
+    [retired],
+  );
 }

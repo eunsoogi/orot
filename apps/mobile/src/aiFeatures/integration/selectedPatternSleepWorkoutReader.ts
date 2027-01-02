@@ -1,3 +1,4 @@
+import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import {
   healthPatternPlanFor,
@@ -93,7 +94,7 @@ export function createSelectedPatternSleepWorkoutReader(
       database,
       owner,
       input,
-      async (tx, current) => {
+      async (tx, current, signal) => {
         // Compute the two comparable civil date sets before hydrating any
         // selected original records, all in the same protected read.
         const episodes = await readHealthPatternSleepEpisodes(
@@ -126,7 +127,7 @@ export function createSelectedPatternSleepWorkoutReader(
           scope,
           operands.sleep,
           wakeDates,
-          input.signal,
+          signal,
         );
         if (!sleep || !current()) return;
         const workout = await readSelectedPatternWorkoutOperand(
@@ -134,11 +135,12 @@ export function createSelectedPatternSleepWorkoutReader(
           scope,
           operands.workout,
           workoutDates,
-          input.signal,
+          signal,
         );
         if (!workout || !current()) return;
         return { sleep, workout };
       },
+      patternScopedSelection(plan.id, scope.window, ['sleep', 'workout']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, workout } = snapshot.value;

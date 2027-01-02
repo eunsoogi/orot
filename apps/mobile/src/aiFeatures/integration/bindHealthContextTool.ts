@@ -1,3 +1,4 @@
+import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
@@ -12,6 +13,7 @@ export function bindHealthContextTool(
   >,
   registry: LocalEvidenceReferenceRegistry,
   feature: 'disease' | 'rag',
+  ownedRun?: ScopedHealthRun,
 ) {
   const read = data.readHealthContext;
   if (!read) return;
@@ -22,5 +24,8 @@ export function bindHealthContextTool(
     feature,
     feature === 'rag',
     data.resolveHealthContextWindow,
+    undefined,
+    undefined,
+    ownedRun,
   );
 }

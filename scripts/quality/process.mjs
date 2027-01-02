@@ -43,3 +43,22 @@ export function requireFile(path) {
     return false;
   }
 }
+
+// Frozen installation resolves these exact shared workspace pins. Deriving the
+// expected executable versions removes a second version authority without
+// accepting ranges, mismatched mobile pins, or a different installed tool.
+export function verifyJsToolVersions(rootManifest, mobileManifest, capture, env) {
+  for (const name of ['prettier', 'eslint']) {
+    const expected = rootManifest.devDependencies?.[name];
+    if (
+      !/^\d+\.\d+\.\d+$/.test(expected ?? '') ||
+      mobileManifest.devDependencies?.[name] !== expected
+    ) {
+      throw new Error(`Shared ${name} pins must be identical exact versions`);
+    }
+    const actual = capture('pnpm', ['exec', name, '--version'], env);
+    if (actual !== (name === 'eslint' ? `v${expected}` : expected)) {
+      throw new Error(`${name} version mismatch: ${actual}; expected ${expected}`);
+    }
+  }
+}

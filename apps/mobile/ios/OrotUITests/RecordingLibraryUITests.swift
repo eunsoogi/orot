@@ -17,6 +17,7 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
             restoreAppearance(appearance, app: app)
             app.terminate()
         }
+        try RoutesAppearanceUITestConditions.prepare(app)
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self, captureOriginal: { appearance = $0 })
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try RecordingCaptureUITestConditions.open(fromRecords: app)
@@ -24,25 +25,19 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(consent))
         XCTAssertTrue(UITestConditions.text(UITestConditions.element(app, "recording-consent-status")).contains("동의 확인이 필요해요"))
         XCTAssertFalse(UITestConditions.element(app, "recording-library-panel").exists)
-        capture(app, "recording-consent-light-unchecked")
         consent.tap()
         XCTAssertTrue(app.staticTexts["동의 확인됨"].waitForAppearance())
-        capture(app, "recording-consent-light-checked")
         _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
         XCTAssertTrue(app.staticTexts["동의 확인됨"].exists)
-        capture(app, "recording-consent-dark-checked")
         consent.tap()
         XCTAssertTrue(app.staticTexts["동의 확인이 필요해요"].exists)
-        capture(app, "recording-consent-dark-unchecked")
         consent.tap()
         XCTAssertTrue(app.staticTexts["동의 확인됨"].exists)
         UITestConditions.element(app, "recording-open-saved").tap()
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "recording-library-panel")))
         XCTAssertTrue(UITestConditions.element(app, "saved-recordings-new").exists)
         XCTAssertFalse(UITestConditions.element(app, "recording-microphone-control").isHittable)
-        capture(app, "saved-recordings-dark")
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self)
-        capture(app, "saved-recordings-light")
     }
 
     /// Synthetic state proves production pause/resume UI and theme, separately from microphone capture.
@@ -62,19 +57,16 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
                     original = $0
                 }
             })
-            let suffix = dark ? "dark" : "light"
             let pause = UITestConditions.element(app, "recording-pause")
             XCTAssertTrue(UITestConditions.exists(pause))
             XCTAssertTrue(pause.isHittable)
             let position = pause.frame
-            capture(app, "recording-active-\(suffix)-synthetic-state")
             pause.tap()
             let resume = UITestConditions.element(app, "recording-resume")
             XCTAssertTrue(UITestConditions.exists(resume))
             XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "recording-status")), "일시 정지됨")
             XCTAssertEqual(resume.frame.midX, position.midX, accuracy: 1)
             XCTAssertEqual(resume.frame.midY, position.midY, accuracy: 1)
-            capture(app, "recording-paused-\(suffix)-synthetic-state")
             resume.tap()
             XCTAssertTrue(UITestConditions.exists(pause))
             XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "recording-status")), "녹음 중")
@@ -161,7 +153,7 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
             let adjacent = gap >= -1 && gap <= 12
             return fitsLane && adjacent && row.isHittable && play.isHittable
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [lane, row, play]), .completed, app.debugDescription)
         XCTAssertFalse(UITestConditions.element(app, "saved-recordings-selection-summary").exists)
     }
 
@@ -190,7 +182,6 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
         if suffix == "320pt" {
             XCTAssertEqual(UITestConditions.element(app, "recording-review-scroll").frame.width, 320, accuracy: 0.5)
         }
-        capture(app, "recording-library-list-\(suffix)")
         row.tap()
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "recording-detail")))
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "transcript-panel")))
@@ -199,21 +190,17 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
         XCTAssertNotEqual(UITestConditions.text(duration), "길이 확인 불가")
         XCTAssertTrue(UITestConditions.element(app, "recording-detail-date").exists)
         XCTAssertTrue(UITestConditions.element(app, "recording-playback-button").exists)
-        capture(app, "recording-library-detail-\(suffix)")
         if liveTheme || editTranscript {
             reveal(app, "transcript-create").tap()
             _ = reveal(app, "transcript-text-0")
             XCTAssertFalse(UITestConditions.element(app, "transcript-review-0").exists)
             XCTAssertFalse(UITestConditions.element(app, "transcript-engine-0").exists)
             XCTAssertFalse(UITestConditions.element(app, "transcript-runtime-0").exists)
-            capture(app, "recording-transcript-review-\(suffix)")
         }
         if liveTheme {
             // Keep transcript content rendered while the real OS appearance changes in both directions.
             XCTAssertTrue(reveal(app, "transcript-text-0").exists)
-            capture(app, "recording-transcript-review-light-live")
             _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
-            capture(app, "recording-transcript-review-dark-live")
             XCTAssertTrue(reveal(app, "transcript-text-0").exists)
             _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self)
             XCTAssertTrue(reveal(app, "transcript-text-0").exists)
@@ -223,7 +210,6 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
             let input = FormUITestConditions.multilineInput(app, identifier: "transcript-input-0")
             try RecordingTranscriptEditingUITestConditions.replaceTallTranscript(input, with: "수정됨", in: app, scrollID: "recording-review-scroll")
             XCTAssertTrue(app.keyboards.firstMatch.waitForAppearance())
-            capture(app, "recording-transcript-editor-\(suffix)")
             let save = UITestConditions.element(app, "transcript-save-0")
             try RecordingTranscriptEditingUITestConditions.tapSave(save, input: input, app: app, scrollID: "recording-review-scroll")
             XCTAssertEqual(UITestConditions.text(reveal(app, "transcript-text-0")), "수정됨")
@@ -234,17 +220,11 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
             let action = reveal(app, id, maximumScrollFraction: 0.7)
             XCTAssertTrue(!editTranscript || app.buttons.matching(identifier: id).count == 1, "Expected one standalone export button: \(id)")
             XCTAssertTrue(action.isHittable && (!editTranscript || (action.isEnabled && action.elementType == .button)), id)
-            capture(app, id == audioID ? "recording-export-panel-\(suffix)" : "recording-export-transcript-\(suffix)")
         }
     }
 
     @MainActor
     private func reveal(_ app: XCUIApplication, _ id: String, towardTop: Bool = false, maximumScrollFraction: CGFloat = 0.45, keyboardMayBeVisible: Bool = true) -> XCUIElement {
         RecordingFixtureUITestConditions.reveal(app, id, towardTop: towardTop, maximumScrollFraction: maximumScrollFraction, keyboardMayBeVisible: keyboardMayBeVisible)
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        RecordingFixtureUITestConditions.capture(app, name, testCase: self)
     }
 }

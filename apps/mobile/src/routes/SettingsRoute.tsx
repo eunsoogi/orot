@@ -3,7 +3,7 @@ import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { StyleSheet, View } from 'react-native';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { t } from '../i18n';
-import { settingsListSurface } from './settingsListColors';
+import { settingsGroupGap, settingsListSurface } from './settingsListColors';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { SelectedAiResolverOptions } from '../aiFeatures/integration/provider';
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   panel: {
     // The AdaptiveColumns lane already excludes space reserved by navigation.
     width: '100%',
-    gap: appSpacing.xl,
+    gap: settingsGroupGap,
     ...pageHeadingStyles.inset,
     // The outer route scroller already supplies the navigation gap.
     paddingBottom: 28 - NAVIGATION_CONTENT_GAP,

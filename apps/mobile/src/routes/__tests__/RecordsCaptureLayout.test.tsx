@@ -27,8 +27,6 @@ test.each([1, 1.5, 3.571])(
       gap: 12,
     });
     expect(screen.queryByRole('button', { name: '새 상담 녹음' })).toBeNull();
-    expect(screen.queryByTestId('records-capture-actions')).toBeNull();
-    expect(screen.queryByTestId('symptoms-open')).toBeNull();
   },
 );
 

@@ -1,3 +1,4 @@
+import type { ScopedHealthMembers } from './scopedHealthMembers';
 import type { SqlExecutor } from '@orot/storage';
 import {
   supportedTypedHeartRatePeriod,
@@ -15,6 +16,7 @@ export async function readTypedHeartRateContext(
   tx: SqlExecutor,
   window: HealthContextWindow,
   signal?: AbortSignal,
+  scoped?: ScopedHealthMembers,
 ): Promise<HealthContextReport> {
   const category = window.typedHeartRateCategory;
   if (
@@ -34,6 +36,7 @@ export async function readTypedHeartRateContext(
         signal,
         typedHeartRateMaxRows,
         before,
+        scoped,
       )
     : null;
   const generation = await readHealthContextGeneration(tx);

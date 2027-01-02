@@ -20,7 +20,7 @@ const entries = (catalog = conversationToolCatalog()) =>
 const declared = Object.values(conversationToolDeclarations);
 
 /** The widest Live registration the app can make: v6 with both searches
- * granted. The policy test already pins the policy to the text builders. */
+ * granted. */
 const widestLive = () =>
   canonicalLiveCommonRegistration({ policy: 'common-tools-v6' } as never, [
     ...searchGatedLiveConversationTools,

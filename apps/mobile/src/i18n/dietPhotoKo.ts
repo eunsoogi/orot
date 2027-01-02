@@ -1,4 +1,5 @@
 export const dietPhotoKo = {
+  'diet.import.cancel': '사진 추가 취소',
   'diet.import.progress':
     '선택한 사진을 준비하고 있어요. ({total}장 중 {done}장)',
   'diet.review.failedPositions':
@@ -35,7 +36,8 @@ export const dietPhotoKo = {
   'diet.day.offline': '인터넷 연결을 확인해 주세요.',
   'diet.day.openModel': '분류 모델 설정 열기',
   'diet.day.other': '음식 아님',
-  'diet.day.partial': '일부 사진만 확인했어요. {notice}',
+  'diet.day.uncheckedCount': '사진 {count}장은 확인하지 못했어요.',
+  'diet.day.uncheckedRetry': '사진 분류를 다시 하면 남은 사진을 확인해요.',
   'diet.day.progressLabel': '{label} {percent}%',
   'diet.day.quota': '분류 모델 사용 한도에 도달했어요.',
   'diet.day.refused': '모델이 사진 분류에 응답하지 않았어요.',
@@ -56,7 +58,9 @@ export const dietPhotoKo = {
   'diet.day.startHint': '선택한 날짜의 사진에서 음식 사진을 바로 분류합니다',
   'diet.day.summary': '응답 {count}장 선택 {selected}장 음식 아님 {other}장',
   'diet.day.today': '오늘 사진 분류',
-  'diet.day.unavailable': '분류 모델과 전송 동의를 다시 확인해 주세요.',
+  'diet.day.modelUnavailable': '분류 모델과 전송 동의를 다시 확인해 주세요.',
+  'diet.day.unavailable':
+    '분류 모델 설정에서 모델을 다시 선택해 저장해 주세요. 전송 동의가 필요하면 저장할 때 확인해요.',
   'diet.day.unselected': '분류 모델을 먼저 골라 주세요.',
   'diet.day.unsupported': '선택한 분류 모델은 사진을 볼 수 없어요.',
   'diet.day.unsure': '판단 어려움',

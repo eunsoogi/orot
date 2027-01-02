@@ -100,18 +100,16 @@ enum RecordingTranscriptEditingUITestConditions {
         try tapSave(UITestConditions.element(app, "transcript-save-0"), input: input, app: app, scrollID: id, panel: panel)
         UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: corrected)
         XCTAssertFalse(input.exists)
-        RecordingFixtureUITestConditions.capture(app, "saved-route-accessibility-xxxl-correction", testCase: testCase)
         if reopenAfterSaving {
             try reopenSavedRow(row, in: app, scroll: scroll, corrected: corrected)
-            RecordingFixtureUITestConditions.capture(app, "saved-route-accessibility-xxxl-reopened", testCase: testCase)
         }
     }
 
     /// Leave the detail and reopen the same persisted synthetic source, not a new fixture.
     private static func reopenSavedRow(_ row: XCUIElement, in app: XCUIApplication, scroll: XCUIElement, corrected: String) throws {
-        let back = UITestConditions.element(app, "navigation-back")
-        _ = try XCTUnwrap(back.exists && back.isHittable ? true : nil, "Saved recording Back is not reachable")
-        back.tap()
+        let back = try NavigationUITestConditions.backPresentation(app)
+        XCTAssertTrue(back.action?.control.isHittable ?? true, "Saved recording Back is not reachable")
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         _ = try XCTUnwrap(row.waitForExistence(timeout: 10) ? true : nil, "The same saved recording did not return to the list")
         _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scroll: scroll, keyboardMayBeVisible: false, readingEdgeBottom: false))
         XCTAssertTrue(row.isEnabled && row.isHittable)
@@ -141,7 +139,7 @@ enum RecordingTranscriptEditingUITestConditions {
             usable = (data, category)
             return true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [observed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [observed], on: [marker]), .completed)
         let (data, category) = try XCTUnwrap(usable)
         let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
         attachment.name = "saved-route-accessibility-xxxl"

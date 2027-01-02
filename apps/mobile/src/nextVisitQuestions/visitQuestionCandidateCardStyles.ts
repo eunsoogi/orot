@@ -40,7 +40,7 @@ export function createVisitQuestionCandidateCardStyles(
     },
     rationale: {
       width: '100%',
-      color: colors.textMuted,
+      color: colors.text,
       fontSize: tokens.typography.sizes.body,
       lineHeight: tokens.typography.sizes.body * 1.45,
     },
@@ -106,7 +106,8 @@ export function createVisitQuestionCandidateCardStyles(
       height: CHECK_BADGE_DIAMETER,
       borderRadius: appRadii.full,
       borderWidth: 1.5,
-      borderColor: colors.border,
+      // Unlike the card edge, this outline identifies an unchecked control.
+      borderColor: colors.textMuted,
       backgroundColor: colors.surface,
       alignItems: 'center',
       justifyContent: 'center',

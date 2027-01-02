@@ -1,5 +1,4 @@
 import { installCheckpointSchema, type SqlExecutor } from '@orot/storage';
-import { setupDailyReportScopeDeclines } from '../agent/execution/dailyReportScopeDeclineStore';
 import { setupAssistantAppearance } from '../assistantAppearance/appearanceSchema';
 import { setupMealMenuAutoAnalysis } from '../diet/mealMenuAutoAnalysisSetting';
 import { setupReplyNotificationClaims } from '../replyNotifications/replyNotificationLedger';
@@ -27,6 +26,7 @@ import { setupDailyReportWarmCheckpoints } from './dailyReportPreDispatchCheckpo
 import { setupDeletedGeneratedVisitQuestions } from './deletePreparedVisitQuestions';
 import { setupHeardCallAnswers } from './heardCallAnswerStore';
 import { setupInferenceConsentReceipts } from './inferenceConsentStorage';
+import { setupMealRecordSharing } from './mealRecordSharingStorage';
 import { setupNonPeriodVisitMemoryAttestation } from './nonPeriodVisitMemoryAttestation';
 import { setupMemoryEnrollments } from './ordinaryConversationMemoryEnrollment';
 import { setupAuthoredVisitAnswerCapture } from './preserveAuthoredVisitAnswers';
@@ -53,8 +53,9 @@ import { ensureStatementMemoryJobs } from './userStatementMemoryJobs';
  * its own idempotent setup for databases opened without this startup; add a
  * new owner's setup here as well. This installs definitions only: no record,
  * request, consent or resume row is read or written. The exceptions are
- * two first installations: setupRetiredMemoryRecovery marks requests to empty,
- * and closeResultsOverCorrectedTranscripts closes earlier results.
+ * three first installations: setupRetiredMemoryRecovery marks requests to empty,
+ * closeResultsOverCorrectedTranscripts closes earlier results, and
+ * setupMealRecordSharing carries the earlier meal record switch over.
  *
  * Run it last in the startup schema transaction. Several triggers are only
  * installed on tables that already exist, and later entries watch tables of
@@ -69,7 +70,8 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     setupInferenceConsentReceipts,
     setupSettingsConsentGrants,
     setupUnifiedConsentChoices,
-    setupDailyReportScopeDeclines,
+    // After the grants. Its first installation reads the earlier switch from them.
+    setupMealRecordSharing,
     setupMemoryEnrollments,
     // Saved memory and the search cache.
     setupMemoryPeriodAttestation,

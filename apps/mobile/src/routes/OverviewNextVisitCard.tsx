@@ -1,6 +1,7 @@
 import { useStartupOverviewGroupReceipt } from '../appEntry/StartupOverviewViewReceipts';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Appointment } from '@orot/storage';
+import { useLaidOutSize } from '../layout/useLaidOutSize';
 import { AppProgress } from '../layout/AppProgress';
 import { AppText as Text } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -35,6 +36,7 @@ export function OverviewNextVisitCard({
 }: OverviewNextVisitCardProps) {
   const { fontScale = 1, width: windowWidth } = useWindowDimensions();
   const [contentWidth, setContentWidth] = useState(0);
+  const host = useLaidOutSize(({ width }) => setContentWidth(width));
   const laneWidth = useNavigationContentFrame()?.availableContentFrame.width;
   const nextAppointment =
     appointment && appointment.status !== 'cancelled' ? appointment : null;
@@ -57,6 +59,7 @@ export function OverviewNextVisitCard({
   );
   return (
     <View
+      ref={host}
       testID="overview-next-visit-panel"
       style={columns ? styles.columns : styles.stack}
       onLayout={event => setContentWidth(event.nativeEvent.layout.width)}

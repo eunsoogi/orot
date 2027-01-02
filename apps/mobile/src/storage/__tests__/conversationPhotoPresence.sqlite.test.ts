@@ -226,12 +226,7 @@ test('never estimates a legacy group size or treats a reply time as an attachmen
         () => true,
       ),
     ).rejects.toThrow();
-    await store.hideSession('owned', 0);
-    expect(await line()).toBeUndefined();
-    await store.undoHiddenSession('owned', 1);
-    expect(await line()).toBe(notice);
-    await store.hideSession('owned', 2);
-    await store.finalizeHiddenSession('owned', 3);
+    await store.removeOwnedSession('owned', 0);
     expect(await line()).toBeUndefined();
   });
 });

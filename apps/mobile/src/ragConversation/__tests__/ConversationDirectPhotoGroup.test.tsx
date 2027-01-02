@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../agent/execution/testSupport/consentSheet';
 import '../testSupport/mockDirectPhotoPorts';
 import '../../../test-support/mocks/conversationExecution';
 import { openSavedWebSettingsFixture } from '../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
@@ -18,7 +22,6 @@ import {
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
-import { openDisclosureRows } from '../../agent/execution/testSupport/openDisclosureRows';
 
 const protectionListeners = new Set<
   (event: ConversationExecutionEvent) => void
@@ -70,14 +73,12 @@ test.each([1, 2])(
       const confirm = selector.getByTestId('provider-selection-confirm');
       await waitFor(() => expect(confirm).toBeEnabled());
       await fireEvent.press(confirm);
-      await selector.findByTestId('inference-disclosure-scope');
-      await openDisclosureRows();
+      await selector.findByTestId('inference-disclosure-recipient');
+      await openDisclosureFullText();
       expect(
         selector.getByTestId('inference-disclosure-scope'),
       ).toHaveTextContent(/선택한 사진 최대 세 장/);
-      await fireEvent.press(
-        await selector.findByTestId('inference-disclosure-allow'),
-      );
+      await agreeOnDisclosureSheet();
       await waitFor(() => expect(settings.commit).toHaveBeenCalledTimes(1));
       await selector.unmount();
 
@@ -96,7 +97,6 @@ test.each([1, 2])(
           screen.getByRole('button', { name: '2장 중 2번째 첨부 사진 제거' }),
         );
       await send();
-      expect(screen.queryByTestId('conversation-photo-consent')).toBeNull();
       expect(await screen.findByText('합성 이미지 설명')).toBeTruthy();
       expect(f.start).toHaveBeenCalledTimes(1);
       expect(f.start.mock.calls[0]?.[2]).toEqual({
@@ -122,7 +122,6 @@ test.each([1, 2])(
       expect(
         await screen.findByText(/사진 전송에 동의하지 않았거나/),
       ).toBeTruthy();
-      expect(screen.queryByTestId('conversation-photo-consent')).toBeNull();
       expect(f.start).toHaveBeenCalledTimes(1);
       await mounted.unmount();
       const reopened = createConversationSessions(f.createOptions());
@@ -157,7 +156,6 @@ test('keeps a settled group on a picker cancellation or malformed normalization 
     expect(
       await screen.findByText(/사진 전송에 동의하지 않았거나/),
     ).toBeTruthy();
-    expect(screen.queryByTestId('conversation-photo-consent')).toBeNull();
     expect(f.start).not.toHaveBeenCalled();
     expect(f.ordinary).not.toHaveBeenCalled();
   } finally {
@@ -172,7 +170,6 @@ test('does not allow an unsupported selected model to review or send a group', a
     await render(f.view);
     await attach();
     await send();
-    expect(screen.queryByTestId('conversation-photo-consent')).toBeNull();
     expect(f.start).not.toHaveBeenCalled();
     expect(f.ordinary).not.toHaveBeenCalled();
   } finally {
@@ -197,7 +194,6 @@ test.each(['lock', 'destination replacement'] as const)(
         } else f.retire();
         f.release();
       });
-      expect(screen.queryByTestId('conversation-photo-consent')).toBeNull();
       expect(screen.queryByTestId('conversation-photo-preview')).toBeNull();
       expect(f.start).not.toHaveBeenCalled();
     } finally {
@@ -219,7 +215,6 @@ test('accepted group shows one sending row and immediately releases the exact su
       'Original group caption',
     );
     await send();
-    expect(screen.queryByTestId('conversation-photo-consent')).toBeNull();
     await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId('rag-conversation-input').props.value).toBe('');
     expect(screen.getAllByText('Original group caption')).toHaveLength(1);

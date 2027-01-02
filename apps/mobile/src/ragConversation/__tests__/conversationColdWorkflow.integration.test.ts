@@ -157,6 +157,7 @@ test.each([false, true])(
         ).toEqual([{ attempt: 0, claimed: 0 }]);
         expect(second.search).not.toHaveBeenCalled();
         expect(second.queryConsent.authorize).not.toHaveBeenCalled();
+        expect(second.options.consent.authorize).not.toHaveBeenCalled();
         expect(second.generate).not.toHaveBeenCalled();
         return;
       }

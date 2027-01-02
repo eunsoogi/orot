@@ -24,6 +24,7 @@ final class OrientationPresentationAnchorUITests: OrotFailFastTestCase {
             XCUIDevice.shared.orientation = .portrait
         }
 
+        try RoutesAppearanceUITestConditions.prepare(app)
         let portrait = try waitForGeometry(app, after: nil, landscape: false)
         XCTAssertGreaterThan(portrait.width, 0)
         XCTAssertGreaterThan(portrait.height, portrait.width)
@@ -63,10 +64,6 @@ final class OrientationPresentationAnchorUITests: OrotFailFastTestCase {
         XCTAssertNotEqual(landscape.width, portrait.width)
         XCTAssertTrue(sourceDetail.exists && app.frame.contains(sourceDetail.frame), app.debugDescription)
         assertGeometryEvidence(landscape)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "landscape-source-route-window-geometry"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
@@ -86,7 +83,7 @@ final class OrientationPresentationAnchorUITests: OrotFailFastTestCase {
             matched = candidate
             return true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "The native geometry event and committed context must match the active UIKit window")
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [UITestConditions.element(app, "navigation-test-observation")]), .completed, "The native geometry event and committed context must match the active UIKit window")
         return try XCTUnwrap(matched)
     }
 

@@ -44,7 +44,6 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         }
         XCTAssertEqual(name.label, "Synthetic Live assistant")
         let (connecting, viewport) = try liveGeometry("authorizing", name: name, marker: marker)
-        attachLiveScreenshot(app, name: "live-\(mode)-connecting")
         let shortSide = min(viewport.width, viewport.height)
         XCTAssertGreaterThan(viewport.width, viewport.height)
         if expanded {
@@ -60,7 +59,7 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             openReady.exists && UITestConditions.text(openReady) == "ready"
         }, object: nil)
-        guard UITestConditions.wait(for: [opened]) == .completed else {
+        guard UITestConditions.wait(for: [opened], on: [openReady]) == .completed else {
             XCTFail("The synthetic connection did not finish opening")
             return
         }
@@ -73,7 +72,6 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         }
         XCTAssertEqual(app.staticTexts.matching(preparingLabel).count, 0)
         let (connected, connectedViewport) = try liveGeometry("listening", name: name, marker: marker)
-        attachLiveScreenshot(app, name: "live-\(mode)-listening")
         XCTAssertEqual(viewport, connectedViewport)
         let waveform = try connected.indicator(connecting: false)
         let connectedControls = try assertLiveAxis(connected, indicator: waveform, status: listening, name: name, mute: mute, end: end)
@@ -83,7 +81,7 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
             predicate: NSPredicate(format: "exists == false"),
             object: UITestConditions.element(app, "voice-call-screen"),
         )
-        XCTAssertEqual(UITestConditions.wait(for: [dismissed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [dismissed], on: [UITestConditions.element(app, "voice-call-screen")]), .completed)
     }
 
     /// Correlate the fresh, phase-specific UIKit receipt with the real accessible name, status, and controls.
@@ -93,7 +91,7 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             marker.exists && UITestConditions.text(marker).contains("\"phase\":\"\(phase)\"")
         }, object: nil)
-        guard UITestConditions.wait(for: [ready]) == .completed else {
+        guard UITestConditions.wait(for: [ready], on: [marker]) == .completed else {
             throw LiveVoiceGeometryError.missingReceipt(phase)
         }
         let payload = Data(UITestConditions.text(marker).utf8)
@@ -142,13 +140,6 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         return controls
     }
 
-    private func attachLiveScreenshot(_ app: XCUIApplication, name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
     func testSyntheticFullScreenCallMuteResumeAndEndWithLargeText() {
         let app = XCUIApplication()
         app.launchArguments = [
@@ -167,10 +158,6 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         XCTAssertEqual(identity.frame.midX, surface.frame.midX, accuracy: 2)
         XCTAssertGreaterThanOrEqual(identity.frame.minY, surface.frame.minY)
         XCTAssertLessThanOrEqual(identity.frame.maxX, surface.frame.maxX)
-        let initial = XCTAttachment(screenshot: app.screenshot())
-        initial.name = "synthetic-voice-large-text"
-        initial.lifetime = .keepAlways
-        add(initial)
         guard ready("Synthetic listening", in: app) else { return }
         guard tap("음소거", in: app, scroll: surface) else { return }
         guard ready("음소거 중이에요. 내 목소리는 전달되지 않아요.", in: app) else { return }
@@ -193,7 +180,7 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         guard tap("음성 대화 종료", in: app, scroll: surface) else { return }
         let closed = UITestConditions.element(app, "voice-fixture-state")
         let ended = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "closed"), object: closed)
-        XCTAssertEqual(UITestConditions.wait(for: [ended]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ended], on: [closed]), .completed, app.debugDescription)
         XCTAssertFalse(surface.exists, "The call modal must leave the native hierarchy after End")
     }
 

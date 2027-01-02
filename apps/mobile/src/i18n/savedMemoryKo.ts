@@ -25,7 +25,7 @@ export const savedMemoryKo = {
   'savedMemory.generatedReportUnavailable': '원본 보고서를 확인할 수 없어요.',
   'savedMemory.generatedReportDaily': `AI가 만든 ${generatedMaterialTitles.daily_report}`,
   'savedMemory.generatedReportOrigin':
-    'AI가 작성한 원본 보고서 링크예요. 내가 말한 내용을 저장한 기억이 아니에요. AI는 저장된 보고서를 찾아 읽을 수 있어요.',
+    'AI가 작성한 원본 보고서 링크예요. 내가 말한 내용을 저장한 기억이 아니에요.',
 
   'savedMemory.quarantinedParent':
     '이 기억의 저장된 내용을 표시할 수 없어요. 사용할 수 없는 기억은 AI가 재사용하지 않아요.',

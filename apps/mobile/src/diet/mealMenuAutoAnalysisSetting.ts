@@ -77,6 +77,12 @@ export async function setupMealMenuAutoAnalysis(tx: SqlExecutor) {
   );
 }
 
+/** Changes a row only when the analysis was on, which includes no row. */
+export const turnOffMealMenuAutoAnalysis =
+  "INSERT INTO meal_menu_auto_analysis (singleton, state) VALUES (1, 'off') " +
+  "ON CONFLICT(singleton) DO UPDATE SET state = 'off', granted_digest = NULL " +
+  "WHERE state = 'on'";
+
 export function createMealMenuAutoAnalysisStore(
   database: SqlDatabase,
 ): MealMenuAutoAnalysisStore {
@@ -113,8 +119,7 @@ export function createMealMenuAutoAnalysisStore(
         await tx.execute(
           on
             ? 'DELETE FROM meal_menu_auto_analysis WHERE singleton = 1'
-            : "INSERT INTO meal_menu_auto_analysis (singleton, state) VALUES (1, 'off') " +
-                "ON CONFLICT(singleton) DO UPDATE SET state = 'off', granted_digest = NULL",
+            : turnOffMealMenuAutoAnalysis,
         );
       });
     },

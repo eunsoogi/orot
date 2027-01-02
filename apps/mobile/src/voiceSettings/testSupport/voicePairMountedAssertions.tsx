@@ -1,5 +1,4 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { t } from '../../i18n';
 import { openAiCatalogRefreshFixture } from './openAiCatalogRefreshFixture';
 import { VoiceSettingsPanel } from '../VoiceSettingsPanel';
 import { loadLiveResponsesSettings } from '../liveResponsesSettings';
@@ -38,7 +37,6 @@ export async function assertVerifiedVoicePairRows(
     revision: 4,
   });
   let current = true;
-  // The preview and the tools status both observe the same settings.
   const listeners = new Set<() => void>();
   const invalidate = () => listeners.forEach(notify => notify());
   // An older or turned-off tools grant restores the same saved rows.
@@ -116,10 +114,7 @@ export async function assertVerifiedVoicePairRows(
         { text: '노을 (한국어)' },
       );
       expect(view.getByTestId('voice-tool-model-gpt-6-sol')).toBeDisabled();
-      expect(view.getByTestId('live-tools-review')).toBeDisabled();
-      expect(
-        view.getByText(t('modelSettings.liveToolsReviewRefreshRequired')),
-      ).toBeVisible();
+      expect(view.queryByTestId('live-tools-status')).toBeNull();
     } else {
       expect(view.queryByTestId('live-voice-language')).toBeNull();
       expect(view.queryByTestId('live-voice-voice')).toBeNull();

@@ -148,8 +148,6 @@ test('an indexed source failure keeps the verified report visible and offers a s
     await waitFor(() => {
       expect(screen.queryByTestId('records-recent-sources-loading')).toBeNull();
     });
-    expect(screen.queryByTestId('records-recent-partial')).toBeNull();
-    expect(screen.queryByTestId('records-recent-partial-retry')).toBeNull();
     expect(
       await screen.findByTestId('records-recent-sources-error'),
     ).toBeVisible();

@@ -14,6 +14,7 @@ export function useMealReviewDrafts(
   const [drafts, setDrafts] = useState(initial);
   const current = useRef(drafts);
   const mounted = useRef(true);
+  const manuallyEdited = useRef(false);
   useLayoutEffect(() => {
     mounted.current = true;
     return () => {
@@ -27,6 +28,7 @@ export function useMealReviewDrafts(
   return {
     drafts,
     current,
+    manuallyEdited,
     replace,
     merge(index: number, before: MealDraft, after: MealDraft) {
       const live = current.current;
@@ -38,6 +40,7 @@ export function useMealReviewDrafts(
         !canMergeWithPrevious(live, index)
       )
         return;
+      manuallyEdited.current = true;
       replace(mergeWithPrevious(live, index));
     },
     split(index: number, draft: MealDraft, photoIndex: number) {
@@ -50,6 +53,7 @@ export function useMealReviewDrafts(
         photoIndex >= draft.photos.length
       )
         return;
+      manuallyEdited.current = true;
       replace(splitMealDraft(live, index, photoIndex));
     },
   };

@@ -1,5 +1,10 @@
+import type { VisitSaveSceneInput } from './visitQuestionSaveSceneInput';
+import { scopeMutationAfterHealthRead } from './visitScopedMutationModel';
 import { act, screen, waitFor } from '@testing-library/react-native';
-import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
+import {
+  visitHealthFixture,
+  periodWindow,
+} from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { closeLocalAgentMemory } from '../../../memory/localAgentMemory';
@@ -8,8 +13,6 @@ import { createConversationSessions } from '../../../ragConversation/conversatio
 import {
   syntheticVisitProvider,
   visitModelId,
-  type SyntheticVisitReply,
-  type VisitModelKind,
 } from '../../../routes/overview/testSupport/syntheticVisitReplies';
 import { installExecutionPhases } from '../../../routes/overview/testSupport/syntheticExecutionPhases';
 import { health } from '../../../routes/overview/testSupport/visitReplyScripts';
@@ -28,58 +31,23 @@ import {
   putEarlierAnswers,
   putThreeTopics,
   questionsReply,
-  type Artifacts,
-  type Fixture,
 } from './visitQuestionSaveRecords';
 import {
   pressWhenEnabled,
   showGeneratedVisitQuestion,
-  type visitSaveSurfaces,
 } from './visitQuestionSaveSurface';
 
 /** Generates questions on a real surface over SQLite, saves all of them
  * unedited in one press and reads them back as a new launch does. The model
  * reads three periods, then `earlier` AI answers `searches` times. Only its
  * replies and the native ports are synthetic. The caller mocks secureDatabase. */
-export async function saveGeneratedVisitQuestions(input: {
-  readonly surface: (typeof visitSaveSurfaces)[number];
-  readonly model?: VisitModelKind;
-  readonly earlier: number;
-  readonly searches?: number;
-  /** Evidence numbers that each question cites: 1 to 3 are the periods (sleep,
-   * heart rate, symptoms), 4 and later are the earlier AI answers. */
-  readonly cites: readonly (readonly number[])[];
-  /** Before generation, when only the synthetic records are stored. */
-  readonly beforeCreate?: (
-    f: Fixture,
-    artifacts: Artifacts,
-  ) => Promise<unknown>;
-  /** Reads after the searches. One that follows a disclosed source needs what
-   * the model was sent. */
-  readonly reads?: readonly (
-    SyntheticVisitReply | ((sent: string) => SyntheticVisitReply)
-  )[];
-  /** The generated texts, when the usual ones do not fit. */
-  readonly texts?: readonly string[];
-  /** The reason of every question, when the usual one does not fit. */
-  readonly rationale?: string;
-  /** How the model asks for the periods. */
-  readonly detail?: 'summary' | 'weekly';
-  /** After the question is shown and before the save button is pressed. */
-  readonly beforeSave?: (f: Fixture) => Promise<unknown>;
-  /** After the first press has settled, while the surface is still shown. */
-  readonly afterSave?: (shown: {
-    readonly f: Fixture;
-    readonly save: jest.SpyInstance;
-    /** Presses the save button again and waits until the card settled. */
-    readonly press: () => Promise<void>;
-    /** Unmounts a card and draws it again over the same conversation. */
-    readonly redraw: () => Promise<void>;
-    readonly emit: ReturnType<typeof installExecutionPhases>;
-  }) => Promise<unknown>;
-}) {
+export async function saveGeneratedVisitQuestions(input: VisitSaveSceneInput) {
   const { model = 'account' } = input;
-  const f = await visitHealthFixture('sleep');
+  const f = await visitHealthFixture(
+    'sleep',
+    ':memory:',
+    !!input.scopedMutation,
+  );
   const ports = jest.mocked(secureDatabase);
   ports.openLocalStorage.mockResolvedValue(f.records as never);
   ports.openLocalAgentMemoryDatabase.mockResolvedValue(f.database as never);
@@ -139,10 +107,13 @@ export async function saveGeneratedVisitQuestions(input: {
     loadSavedVisitQuestions: loadSaved,
     resolveSource: registry.resolve.bind(registry),
   };
-  const runTurn = createConversationVisitTurn({
+  const runVisit = createConversationVisitTurn({
     ...{ loadLocalData, registry, loadSaved, generatedArtifactTools },
     registerSource: registerVisitQuestionSource,
   });
+  let generation: Awaited<ReturnType<typeof runVisit>> | undefined;
+  const runTurn: typeof runVisit = async value =>
+    (generation = await runVisit(value));
   const search = {
     calls: [{ name: appDataReads.conversation, args: { query: '합성' } }],
   };
@@ -150,6 +121,7 @@ export async function saveGeneratedVisitQuestions(input: {
     {
       calls: [
         health({
+          ...(input.scopedMutation ? { window: periodWindow } : {}),
           topics: ['sleep', 'measurements', 'symptoms'],
           detail: input.detail ?? 'summary',
         }),
@@ -163,7 +135,19 @@ export async function saveGeneratedVisitQuestions(input: {
     const next = replies.length > 1 ? replies.shift()! : replies[0]!;
     return typeof next === 'function' ? next(JSON.stringify(wire)) : next;
   });
-  const provider = syntheticVisitProvider(model, receive);
+  const base = syntheticVisitProvider(model, receive);
+  let mutationAtCalls: number | undefined;
+  let postMutationDispatches = 0;
+  const provider = input.scopedMutation
+    ? scopeMutationAfterHealthRead(
+        base,
+        async () => {
+          mutationAtCalls = receive.mock.calls.length;
+          await input.scopedMutation!(f);
+        },
+        () => postMutationDispatches++,
+      )
+    : base;
   const local = model === 'on-device';
   const selectedAi = {
     ...{ status: 'ready', provider, modelId: visitModelId },
@@ -198,7 +182,30 @@ export async function saveGeneratedVisitQuestions(input: {
       ...{ f, store, services, access, loadSaved, runTurn },
       // Questions saved before come first and are selected already.
       select: input.cites.map((_, index) => savedBefore + index),
+      ...(input.expectGenerationFailure
+        ? { failed: () => generation?.status === 'failure' }
+        : {}),
     });
+    if (input.expectGenerationFailure) {
+      expect(save).not.toHaveBeenCalled();
+      expect(mutationAtCalls).toBeDefined();
+      expect(receive).toHaveBeenCalledTimes(mutationAtCalls!);
+      expect(postMutationDispatches).toBe(0);
+      expect(
+        (await artifacts.listCompletionIdentities()).filter(identity =>
+          identity.sessionId.startsWith('visit-save-'),
+        ),
+      ).toEqual([]);
+      return {
+        rows: await f.records.list('visit_question'),
+        restored: await loadSaved(
+          f.prepared.appointment.id,
+          new LocalEvidenceReferenceRegistry(),
+        ),
+        generation,
+        errors: store.getSnapshot().sessions.map(session => session.error),
+      };
+    }
     const button = shown.saveButton;
     await waitFor(() => expect(screen.getByTestId(button)).toBeEnabled());
     await input.beforeSave?.(f);
@@ -216,6 +223,8 @@ export async function saveGeneratedVisitQuestions(input: {
     } else expect(save).toHaveBeenCalledTimes(1);
     expect(receive).toHaveBeenCalledTimes(modelCalls);
     return {
+      generation,
+      errors: store.getSnapshot().sessions.map(session => session.error),
       rows: await f.records.list('visit_question'),
       restored: await loadSaved(
         f.prepared.appointment.id,

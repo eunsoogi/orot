@@ -73,6 +73,7 @@ const visualSessionRetention: NonNullable<
     if (signal.aborted) throw new Error('Conversation is unavailable.');
     return {
       toolMessageId: 'conversation-visual-tool-message',
+      beginScopedToolActivity: () => async () => {},
       requestCreatedAt: new Date(0).toISOString(),
       answerCreatedAt: () => undefined,
       ordinaryMemorySource: () => undefined,
@@ -109,16 +110,10 @@ const visualSessionRetention: NonNullable<
       discardRetry() {},
     };
   },
-  async hide() {
-    return null;
-  },
-  async undo() {},
-  async finalize() {
-    return true;
-  },
+  async remove() {},
 };
 
-/** General history journeys stay memory-only so their delete and undo path is preserved. */
+/** General history journeys stay memory-only so their final deletion path is preserved. */
 export const conversationVisualSessionOptions: ConversationSessionOptions = {};
 
 /** Only the tool-source journey needs this retained identity to resolve its synthetic source. */

@@ -35,6 +35,7 @@ test('binds typed PDF and UTF-8 document transport for Claude and Gemini API pro
     catalogModel: {
       id: 'claude-sonnet-4-6',
       displayName: 'Claude Sonnet',
+      reportOutputMaximum: 23456,
       directPhoto: true,
     },
     modelDisplayName: 'Claude Sonnet',

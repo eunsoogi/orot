@@ -12,8 +12,8 @@ test('an uncertain deletion stays visible as failed and can retry without revivi
     const retention = createConversationSessionRetention({
       openStorage: async () => ({
         ...storage,
-        async hideSession(...args) {
-          const result = await storage.hideSession(...args);
+        async removeOwnedSession(...args) {
+          const result = await storage.removeOwnedSession(...args);
           if (first) {
             first = false;
             throw new Error('connection lost after commit');
@@ -83,7 +83,7 @@ test('an unverified failed hide keeps a draft until a later active-lease check s
           if (++activeReads === 2) throw new Error('temporarily unavailable');
           return storage.activeSessionVersion(id);
         },
-        async hideSession() {
+        async removeOwnedSession() {
           throw new Error('hide failed before commit');
         },
       }),
@@ -124,7 +124,7 @@ test('a confirmed precommit deletion failure preserves the failed output for the
           }
           return storage.append(...args);
         },
-        async hideSession() {
+        async removeOwnedSession() {
           throw new Error('hide failed before commit');
         },
       }),

@@ -12,15 +12,12 @@ extension RootNavigationUITests {
         for (label, scheme) in [("라이트 모드", "light"), ("다크 모드", "dark")] {
             chooseDisplayMode(label, in: app)
             assertApplicationScheme(scheme, in: app)
-            capture(app, "display-mode-explicit-\(scheme)")
             app.terminate()
             app.launch()
             assertWindowAppearance(scheme, in: app)
-            capture(app, "display-mode-cold-start-\(scheme)")
             try openDisplayMode(app)
             assertDisplayMode(label, in: app)
             assertApplicationScheme(scheme, in: app)
-            capture(app, "display-mode-relaunched-\(scheme)")
         }
         chooseDisplayMode("시스템", in: app)
         // Read the existing device trait so this journey never needs to toggle it.
@@ -125,7 +122,7 @@ extension RootNavigationUITests {
                 observation.applicationScheme == expected && observation.windowStyle == expectedStyle &&
                 observation.overrideStyle == expectedOverride && observation.originalOverrideStyle == expectedOverride
         }, object: nil)
-        let result = UITestConditions.wait(for: [ready])
+        let result = UITestConditions.wait(for: [ready], on: [marker])
         if observingSystem {
             let attachment = XCTAttachment(string: lastObservation ?? "unavailable")
             attachment.name = "system-window-appearance-\(expected)"

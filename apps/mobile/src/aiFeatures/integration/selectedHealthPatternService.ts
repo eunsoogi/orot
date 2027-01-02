@@ -1,14 +1,14 @@
-import type {
-  LiveResultAuthority,
-  MultiAgentWorkflowOptions,
-} from '@orot/agent-runtime';
+import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import { healthPatternDisplayFacts } from '../../healthEvidence/healthContext/healthPatternComparison';
 import {
   selectedPatternComparisonEvidence,
   validSelectedPatternWindow,
 } from './selectedHealthPatternEvidence';
 import { createHealthPatternResultReceipts } from './healthPatternResultReceipts';
-import { createLinkedAbortController } from './linkedAbortController';
+import {
+  startSelectedPatternScopeAction,
+  type SelectedPatternScopeAction,
+} from './selectedPatternScopeAction';
 import {
   runHealthPatternPresentation,
   type PatternPresentation,
@@ -21,7 +21,7 @@ export type {
 import {
   selectionIdentity,
   type PatternAiSelector,
-  type Selection,
+  type PatternLaunchInput,
   type Question,
   type PatternResult,
   type HealthPatternQuestionOwner,
@@ -54,7 +54,7 @@ export function createSelectedHealthPatternService({
   >();
   const consumed = new WeakSet<Question>();
   const receipts = createHealthPatternResultReceipts();
-  let active: AbortController | undefined;
+  let active: SelectedPatternScopeAction | undefined;
   return {
     openSource: receipts.openSource,
     retain: receipts.retain,
@@ -78,14 +78,7 @@ export function createSelectedHealthPatternService({
     },
     async launch(
       question: Question,
-      input: Selection & {
-        publish?(
-          result: PatternResult,
-          authority: LiveResultAuthority,
-        ): Promise<
-          'published' | 'consent_required' | 'stale_evidence' | 'unavailable'
-        >;
-      },
+      input: PatternLaunchInput,
     ): Promise<SelectedHealthPatternOutcome> {
       const owner = prepared.get(question);
       const current = () =>
@@ -97,14 +90,16 @@ export function createSelectedHealthPatternService({
         return cancelled;
       consumed.add(question);
       prepared.delete(question);
-      active?.abort();
-      const linked = createLinkedAbortController(input.signal);
-      const { signal: launchSignal } = (active = linked.controller);
+      const { action, linked, previousCleanup } =
+        startSelectedPatternScopeAction(active, input.signal);
+      active = action;
+      const { signal: launchSignal } = action.controller;
       let retired = false;
       let selectionCurrent = () => true;
       let unsubscribeSelection: (() => void) | undefined;
       const ownsAction = () =>
         !retired &&
+        active === action &&
         !launchSignal.aborted &&
         input.isCurrent() &&
         owner.isCurrent() &&
@@ -115,11 +110,13 @@ export function createSelectedHealthPatternService({
       };
       const cause = createHealthPatternRunCause(actionCurrent);
       try {
+        // Await predecessor-owned source cleanup, never its model response.
+        if (previousCleanup) await previousCleanup;
+        if (!actionCurrent()) return cancelled;
         const selected = await selectedAi(launchSignal, ownsAction);
         const witness = selected.onDeviceSelectionWitness;
         const account = apiOptionOwner(selected.option);
-        // The canonical resolver captures this before the async saved-choice
-        // lookup. Do not mint a fresh proof for a selection that no longer owns it.
+        // Keep the resolver's captured owner across the saved-choice lookup.
         if (
           requireOnDeviceSelectionWitness &&
           !selected.remoteProcessing &&
@@ -150,6 +147,8 @@ export function createSelectedHealthPatternService({
           owner.readSelectedSeries(question.plan, scope, {
             signal: launchSignal,
             isCurrent: actionCurrent,
+            registerScopeCleanup: cleanup =>
+              actionCurrent() && action.run.own(cleanup),
           }),
         );
         if (!actionCurrent()) return cancelled;
@@ -215,7 +214,7 @@ export function createSelectedHealthPatternService({
           registry,
           references,
           window: owner.window,
-          tools: cause.tools(tools),
+          tools: action.tools(cause.tools(tools)),
           signal: launchSignal,
           actionCurrent,
           selectedCurrent: async () =>
@@ -241,8 +240,9 @@ export function createSelectedHealthPatternService({
       } catch (error) {
         return cause.thrown(error);
       } finally {
+        await action.run.dispose();
         unsubscribeSelection?.();
-        if (active === linked.controller) active = undefined;
+        if (active === action) active = undefined;
         linked.dispose();
       }
     },

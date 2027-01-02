@@ -58,7 +58,7 @@ import XCTest
             XCTAssertFalse(UITestConditions.element(app, "conversation-history-list").exists)
             XCTAssertFalse(composer.isHittable, "The underlying Overview composer cannot accept input on History")
             XCTAssertFalse(UITestConditions.element(app, "rag-conversation-send").isHittable)
-            XCTAssertTrue(app.buttons["navigation-back"].waitForExistence(timeout: 8))
+            XCTAssertTrue(NavigationUITestConditions.compactBackGestureRegion(app) != nil || app.buttons["navigation-back"].waitForExistence(timeout: 8))
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             XCTAssertTrue(heading.waitForExistence(timeout: 10))
             XCTAssertFalse(history.exists)
@@ -137,7 +137,7 @@ import XCTest
                             abs(restored.frame.minY - reopened.frame.minY - relativeY) <= 2
                     }
                 }, object: nil)
-                XCTAssertEqual(UITestConditions.wait(for: [positioned]), .completed, "Restore measured reading position without another gesture")
+                XCTAssertEqual(UITestConditions.wait(for: [positioned], on: [restored, reopened]), .completed, "Restore measured reading position without another gesture")
                 XCTAssertTrue(latest.waitForExistence(timeout: 8) && latest.isHittable)
                 XCTAssertTrue(report.waitForExistence(timeout: 10))
                 let reportBottomBeforeJump = report.frame.maxY
@@ -151,7 +151,7 @@ import XCTest
                         return bottom < reportBottomBeforeJump - 2 && bottom >= viewport.minY && bottom <= viewport.maxY
                     }
                 }, object: nil)
-                XCTAssertEqual(UITestConditions.wait(for: [followed]), .completed, "Jump to Latest must scroll the report's end into view")
+                XCTAssertEqual(UITestConditions.wait(for: [followed], on: [latest, report, reopened]), .completed, "Jump to Latest must scroll the report's end into view")
             }
         }
 

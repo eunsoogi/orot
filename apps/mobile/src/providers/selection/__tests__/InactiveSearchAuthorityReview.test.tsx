@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 import '../../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import {
@@ -117,23 +118,24 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
   const choose = () => fireEvent.press(view.getByTestId('provider-option-0'));
   const confirm = () =>
     fireEvent.press(view.getByTestId('provider-selection-confirm'));
-  const allow = () =>
-    fireEvent.press(view.getByTestId('inference-disclosure-allow'));
-  const localSave = () =>
-    fireEvent.press(view.getByTestId('inference-disclosure-save-local'));
+  const allow = agreeOnDisclosureSheet;
+  const localSave = () => fireEvent.press(view.getByText('동의 없이 저장'));
   const expectLocalSelection = async (commits: number) => {
     await waitFor(() => expect(close).toHaveBeenCalledTimes(commits));
     expect(await providerSelectionStore.load()).toMatchObject(selection);
   };
   try {
     await choose();
-    expect(view.queryByTestId('settings-consent-medical')).toBeNull();
     await confirm();
     expect(
       view.getByTestId('inference-disclosure-recipient'),
     ).toHaveTextContent('Europe PMC');
     expect(await grants.read(slot, domain)).toBeNull();
-    await fireEvent.press(view.getByTestId('inference-disclosure-cancel'));
+    // Closing the sheet saves nothing, not even the choice.
+    await fireEvent(
+      view.getByTestId('inference-disclosure-modal'),
+      'requestClose',
+    );
     expect(await providerSelectionStore.load()).toBeNull();
     expect(close).not.toHaveBeenCalled();
     await confirm();
@@ -162,7 +164,6 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
     await waitFor(() =>
       expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
     );
-    expect(view.queryByTestId('settings-consent-medical')).toBeNull();
     await confirm();
     expect(
       view.getByTestId('inference-disclosure-recipient'),
@@ -207,7 +208,7 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
     view = await render(screen());
     await choose();
     await confirm();
-    await view.findByTestId('inference-disclosure-save-local');
+    await view.findByText('동의 없이 저장');
     const entered = Promise.withResolvers<void>();
     const held = Promise.withResolvers<void>();
     jest.mocked(settingsConsentCredential).mockImplementationOnce(async () => {

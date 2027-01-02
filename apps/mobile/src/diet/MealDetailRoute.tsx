@@ -8,8 +8,7 @@ import { PageHeading } from '../layout/PageHeading';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
 import { mealDetailTitleLabel } from './dietFormat';
-import { useDietUndoRemovalFocus } from './dietUndoRemovalFocus';
-import { startMealUndo } from './dietUndo';
+import { useDietRemovalFocus } from './dietRemovalFocus';
 import { confirmMealDeletion, confirmMealPhotoRemoval } from './dietPrompts';
 import type { DietRouteActions } from './dietRouteActions';
 import { openLinkedMeal, useOpenMealDetail } from './dietMealNavigation';
@@ -36,6 +35,23 @@ type DetailProps = { readonly actions: DietRouteActions };
 
 export function MealDetailRoute({ actions }: DetailProps) {
   const pending = useRegistrationAnalysis(actions);
+  const [, session] = useDietSession();
+  const [pendingRetry] = useState(() => {
+    const current = session.getState();
+    return current.mealAlbumRetry?.mealId === current.openMealId
+      ? current.mealAlbumRetry
+      : undefined;
+  });
+  useEffect(
+    () => () => {
+      // If analysis never returns to the editor, the route must release its pending selection.
+      if (pendingRetry && session.getState().mealAlbumRetry === pendingRetry) {
+        session.update({ mealAlbumRetry: null });
+        pendingRetry.selection.release();
+      }
+    },
+    [pendingRetry, session],
+  );
   return pending ? null : <MealDetailEditor actions={actions} />;
 }
 
@@ -47,7 +63,25 @@ function MealDetailEditor({ actions }: DetailProps) {
   const [mealId] = useState(state.openMealId);
   useOpenMealDetail(session, mealId);
   const detail = useMealDetail(repository, session, mealId, state.revision);
-  const add = useMealDetailPhotoAdd(repository, mealId, detail, actions);
+  const [carriedRetry] = useState(() =>
+    state.mealAlbumRetry?.mealId === mealId
+      ? state.mealAlbumRetry.selection
+      : undefined,
+  );
+  useEffect(() => {
+    if (
+      carriedRetry &&
+      session.getState().mealAlbumRetry?.selection === carriedRetry
+    )
+      session.update({ mealAlbumRetry: null });
+  }, [carriedRetry, session]);
+  const add = useMealDetailPhotoAdd(
+    repository,
+    detail.state.status === 'missing' ? null : mealId,
+    detail,
+    actions,
+    carriedRetry,
+  );
   const stored = detail.state.status === 'ready' ? detail.state.stored : null;
   const files = useMealPhotoFiles(
     repository,
@@ -91,17 +125,19 @@ function MealDetailEditor({ actions }: DetailProps) {
   });
 
   const [deleting, setDeleting] = useState(false);
-  const deferUndoFocus = useDietUndoRemovalFocus();
+  const deferRemovalFocus = useDietRemovalFocus();
   const deleteMeal = async (admitted = () => true) => {
     if (!mealId || !admitted() || !(await confirmMealDeletion()) || !admitted())
       return;
+    const date = session.getState().date;
     setDeleting(true);
     const deleted = await detail
       .write(() => repository.deleteMeal(mealId, new Date().toISOString()))
       .finally(() => setDeleting(false));
-    if (!deleted) return;
-    const abandonFocus = deferUndoFocus(session, actions.route?.key, mealId);
-    startMealUndo(session, repository, mealId, { openMealId: null });
+    if (!deleted || !admitted() || session.getState().date !== date) return;
+    const notice = { date, selectionEnded: false };
+    const abandonFocus = deferRemovalFocus(session, actions.route?.key, notice);
+    session.update({ openMealId: null, deletionNotice: notice });
     let requested = false;
     try {
       requested = await actions.onHome();

@@ -45,9 +45,19 @@ export function boundedSummaryWindow(option: BudgetOption) {
  * carries earlier sessions. In a small window a summary may use half of that, so
  * it can travel with a verbatim tail, and one summary request stays within the
  * window (`conversationSummaryFits`). */
-export function conversationHistorySizes(option: BudgetOption, reserved = 0) {
-  const budget = remoteConversationHistoryBudget(option) - reserved;
-  const window = boundedSummaryWindow(option);
+export function conversationHistorySizes(
+  option: BudgetOption,
+  reserved = 0,
+  measured?: {
+    budget: number;
+    window: number;
+    summaryRoom: number;
+    nativeCount: boolean;
+  },
+) {
+  const budget =
+    measured?.budget ?? remoteConversationHistoryBudget(option) - reserved;
+  const window = measured?.window ?? boundedSummaryWindow(option);
   return {
     budget,
     bounded:
@@ -56,7 +66,8 @@ export function conversationHistorySizes(option: BudgetOption, reserved = 0) {
         : boundedSummary(
             budget,
             window,
-            option.nativeContextAdmission === true,
+            measured?.nativeCount ?? option.nativeContextAdmission === true,
+            measured?.summaryRoom,
           ),
   };
 }
@@ -66,10 +77,15 @@ function boundedSummary(
   budget: number,
   contextWindowTokens: number,
   nativeContextAdmission: boolean,
+  measuredSummaryRoom?: number,
 ) {
-  const maxOutputTokens = Math.max(1, Math.floor(budget / 2));
+  const maxOutputTokens = Math.max(
+    1,
+    Math.floor(measuredSummaryRoom ?? budget / 2),
+  );
   return {
     budget,
+    maxSummaryTokens: maxOutputTokens,
     bound: {
       contextWindowTokens,
       maxOutputTokens,
@@ -88,7 +104,6 @@ function boundedSummary(
       const room = budget - conversationHistoryTokens({ turns: latest });
       const summaryTokens = Math.min(
         room - estimatedMessagesTokens([{ role: 'user', content: '' }]),
-        Math.floor(budget / 2),
         maxOutputTokens,
       );
       return { room, summaryTokens };
@@ -99,7 +114,7 @@ function boundedSummary(
 /** Charge each redacted piece of dialogue once as a message through the shared
  * estimator (text plus its per-message cost). Local identifiers, the new
  * request, instruction text, tools, evidence and JSON framing are not history. */
-function conversationHistoryTokens(
+export function conversationHistoryTokens(
   { summary, turns }: ConversationPromptContext,
   limit = Infinity,
 ) {

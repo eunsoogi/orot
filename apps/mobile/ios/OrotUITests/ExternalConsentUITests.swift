@@ -1,6 +1,6 @@
 import XCTest
 
-/// The production consent with every kind of information it can name, on one page without scrolling.
+/// The production consent for each kind of information, on one page at the ordinary text size.
 /// The probe uses synthetic names only. Nothing is sent and no consent is stored.
 @MainActor
 final class ExternalConsentUITests: OrotFailFastTestCase {
@@ -18,73 +18,162 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         }
     }
 
+    /// The settings show both stored consents, withdraw each one and keep that after a relaunch.
+    func testStoredConsentRowsAreReadAndWithdrawnOnAnOrdinaryIPhone() throws {
+        typealias Page = SettingsConsentUITestConditions
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        defer { UITestConditions.terminateStandaloneApp(app) }
+        Page.launchWithStoredConsents(app)
+        try RoutesAppearanceUITestConditions.prepare(app)
+        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        func openPolicy() throws {
+            try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
+            Page.openPolicy(app)
+        }
+        try openPolicy()
+        Page.readBothNotices(app)
+        // The overseas row first here and the external AI row first on the Duo, so each is withdrawn alone.
+        Page.withdraw(app, Page.overseas, thenTransfer: true, overseas: false)
+        Page.relaunch(app)
+        try openPolicy()
+        Page.assertRows(app, transfer: true, overseas: false)
+        Page.withdraw(app, Page.transfer, thenTransfer: false, overseas: false)
+        Page.relaunch(app)
+        try openPolicy()
+        Page.assertRows(app, transfer: false, overseas: false)
+    }
+
     private func assertEveryConsentFitsOnePage(_ inspect: (CGRect) -> Void = { _ in }) {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         defer { UITestConditions.terminateStandaloneApp(app) }
-        let all = ["conversation", "meals", "photos", "files", "search", "calendar"].map { "group-" + $0 }
-        assertOnePage(app, "all-groups", rows: all + ["notice-line"], inspect)
-        assertOnePage(app, "all-groups-with-vendor", rows: all + ["vendor-line", "notice-line"], inspect)
-        assertOnePage(app, "voice-tools", rows: ["group-conversation", "notice-line"], inspect)
+        assertOnePage(app, "all-groups", item: "외부 AI 전송 동의", inspect)
+        assertOnePage(app, "all-groups-with-vendor", item: "외부 AI 전송 동의", vendor: true, inspect)
+        assertOnePage(app, "voice-tools", item: "외부 AI 전송 동의", inspect)
+        assertOnePage(app, "literature", item: "외부 검색 전송 동의", inspect)
+        assertLargestTextStaysReachable(app)
     }
 
-    private func assertOnePage(_ app: XCUIApplication, _ consent: String, rows: [String], _ inspect: (CGRect) -> Void) {
+    private func launch(_ app: XCUIApplication, _ consent: String, size: String) {
         app.terminate()
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", "external-consent", "-OROT_EXTERNAL_CONSENT", consent,
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
+            "-UIPreferredContentSizeCategoryName", size,
             "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
         ]
         app.launch()
-        let allow = UITestConditions.element(app, Consent.allow)
-        let cancel = UITestConditions.element(app, Consent.cancel)
-        XCTAssertTrue(allow.waitForAppearance(), app.debugDescription)
-        XCTAssertTrue(Consent.waitUntilPressable(allow) && Consent.waitUntilPressable(cancel), app.debugDescription)
-        NavigationGeometryUITestConditions.captureScreen(app, name: "external-consent-\(consent)", testCase: self)
+        XCTAssertTrue(UITestConditions.element(app, Consent.overseas).waitForAppearance(), app.debugDescription)
+    }
 
+    private func assertOnePage(_ app: XCUIApplication, _ consent: String, item: String, vendor: Bool = false,
+                               _ inspect: (CGRect) -> Void)
+    {
+        launch(app, consent, size: "UICTContentSizeCategoryL")
         let window = app.windows.firstMatch.frame
-        recordFrames(app, consent, ["body", "footer", "recipient"] + rows, window: window)
+        let warnings = app.descendants(matching: .any).matching(identifier: "inference-disclosure-vendor-line")
+            .allElementsBoundByIndex
+        XCTAssertEqual(warnings.count, vendor ? 2 : 0)
+        let ids = ["title", "recipient"] + (vendor ? ["vendor-line"] : []) +
+            ["all-checkbox", "transfer-checkbox", "overseas-transfer-checkbox", "caption", "allow", "cancel"]
+        // Every warning has its own accessibility element and must fit in reading order.
+        let parts = ids.flatMap { id -> [(String, XCUIElement)] in
+            if id == "vendor-line" {
+                return warnings.enumerated().map { ("vendor-line-\($0.offset + 1)", $0.element) }
+            }
+            return [(id, UITestConditions.element(app, "inference-disclosure-" + id))]
+        }
+        recordFrames(consent, parts, window: window)
         inspect(window)
         // An unknown text size draws every text at one small size, which would make any page fit.
-        let title = app.staticTexts["외부 전송 동의"].firstMatch
-        XCTAssertTrue(title.exists && window.contains(title.frame), app.debugDescription)
-        XCTAssertGreaterThanOrEqual(title.frame.height, 33, "The title must have its ordinary size")
-        XCTAssertGreaterThanOrEqual(UITestConditions.element(app, "inference-disclosure-recipient").frame.height, 23)
-        XCTAssertFalse(UITestConditions.element(app, Consent.scroll).exists, "The consent must not scroll in \(window)")
-        for id in ["recipient"] + rows {
-            let row = UITestConditions.element(app, "inference-disclosure-" + id)
-            XCTAssertTrue(row.exists, "Missing \(id) in \(consent)")
-            XCTAssertTrue(window.contains(row.frame), "\(id) at \(row.frame) leaves \(window)")
-            XCTAssertLessThanOrEqual(row.frame.maxY, allow.frame.minY, "\(id) must end above the buttons")
+        XCTAssertGreaterThanOrEqual(UITestConditions.element(app, "inference-disclosure-title").frame.height, 41)
+        var previous: CGRect?
+        for (id, part) in parts {
+            XCTAssertTrue(part.exists, "Missing \(id) in \(consent)")
+            XCTAssertTrue(window.contains(part.frame), "\(id) at \(part.frame) leaves \(window)")
+            if let previous {
+                XCTAssertLessThanOrEqual(previous.maxY, part.frame.minY + 1, "\(id) is out of order")
+            }
+            previous = part.frame
         }
-        // Another model handles the calendar here, so its row names who receives it without being opened.
-        if rows.contains("group-calendar") {
-            let calendar = UITestConditions.element(app, "inference-disclosure-group-calendar")
-            XCTAssertTrue(calendar.label.contains("OpenAI API(GPT-6-Luna)에 보내요"), calendar.label)
+        let transfer = UITestConditions.element(app, Consent.transfer)
+        let overseas = UITestConditions.element(app, Consent.overseas)
+        XCTAssertEqual(transfer.label, "필수, " + item)
+        XCTAssertEqual(overseas.label, "필수, 개인정보 국외 이전 동의")
+        let allow = UITestConditions.element(app, Consent.allow)
+        XCTAssertFalse(allow.isEnabled, "Every item starts unticked")
+
+        // The full text opens over the page and changes no tick.
+        for (title, id) in [(item, "inference-disclosure"), ("개인정보 국외 이전 동의", "overseas")] {
+            app.buttons["\(title) 전체 보기"].tap()
+            readToTheEnd(app, id)
+            XCTAssertTrue(Consent.waitUntilPressable(UITestConditions.element(app, Consent.all)), app.debugDescription)
+            XCTAssertFalse(allow.isEnabled)
         }
-        // The call audio and the records go to two recipients, so the closed row names both.
-        if consent == "voice-tools" {
-            let call = UITestConditions.element(app, "inference-disclosure-group-conversation")
-            XCTAssertTrue(call.label.contains("통화 음성과 대화는 OpenAI Live API(gpt-live-1.1)에 보내요. 통화 중"), call.label)
-            XCTAssertTrue(call.label.hasSuffix("등은 GPT-6-Luna에 보내요"), call.label)
-            // A title of 22 points and at most four lines of 18 points.
-            XCTAssertLessThanOrEqual(call.frame.height, 94.5)
-        }
-        // Cancel leads and the consent trails, on one line.
-        XCTAssertEqual(cancel.frame.midY, allow.frame.midY, accuracy: 1)
-        XCTAssertLessThan(cancel.frame.maxX, allow.frame.minX)
-        for button in [cancel, allow] {
+
+        Consent.tickItems(app)
+        for button in [allow, UITestConditions.element(app, Consent.cancel)] {
+            XCTAssertTrue(Consent.waitUntilPressable(button), app.debugDescription)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
-            XCTAssertTrue(window.contains(button.frame))
         }
     }
 
-    /// Keeps the measured frames with the result. The heights of the body and the footer are the height of the content.
-    private func recordFrames(_ app: XCUIApplication, _ consent: String, _ parts: [String], window: CGRect) {
-        let frames = parts.map { part -> String in
-            let element = UITestConditions.element(app, "inference-disclosure-" + part)
-            return "\(part)=\(element.exists ? String(describing: element.frame) : "missing")"
+    /// One close control stays in one place while the document scrolls below or beside it.
+    private func readToTheEnd(_ app: XCUIApplication, _ id: String) {
+        let close = UITestConditions.element(app, "privacy-notice-modal-close-" + id)
+        XCTAssertTrue(Consent.waitUntilPressable(close), app.debugDescription)
+        let place = close.frame
+        let document = UITestConditions.element(app, "privacy-notice-modal-scroll-" + id)
+        let window = app.windows.firstMatch.frame
+        // The scroll indicator follows this edge, outside the side area of a Duo.
+        XCTAssertEqual(document.frame.maxX, window.maxX, accuracy: 1)
+        let title = UITestConditions.element(app, "privacy-notice-modal-title-" + id)
+        XCTAssertTrue(title.isHittable)
+        let titleTop = title.frame.minY
+        XCTAssertGreaterThanOrEqual(title.frame.height, 41)
+        // The frame of the title holds the room it leaves for a close control on its line.
+        if title.frame.intersects(place) {
+            // Its first line, 41 points high, stands beside the control; a long title goes on below.
+            XCTAssertEqual(title.frame.minY + 20.5, place.midY, accuracy: 2)
+        }
+        for position in ["top", "middle", "end"] {
+            XCTAssertTrue(close.isHittable, position)
+            XCTAssertEqual(close.frame, place, position)
+            let closes = app.buttons.matching(NSPredicate(format: "label IN %@", ["현재 화면 닫기", "닫기"]))
+            XCTAssertEqual(closes.allElementsBoundByIndex.filter(\.isHittable).count, 1, position)
+            for _ in 0 ..< (position == "top" ? 1 : 8) where position != "end" {
+                document.swipeUp(velocity: .fast)
+            }
+        }
+        // The last line rests above the home indicator, with no further empty space below its card.
+        // A text that fits the window does not scroll, so its title stays and the rest of the page is free.
+        if let last = document.staticTexts.allElementsBoundByIndex.last {
+            XCTAssertTrue(last.isHittable)
+            XCTAssertLessThanOrEqual(last.frame.maxY, window.maxY)
+            if abs(title.frame.minY - titleTop) > 1 {
+                XCTAssertLessThanOrEqual(window.maxY - last.frame.maxY, 68)
+            }
+        }
+        close.tap()
+    }
+
+    /// The largest text scrolls as one page; every control is still a whole target.
+    private func assertLargestTextStaysReachable(_ app: XCUIApplication) {
+        launch(app, "all-groups-with-vendor", size: "UICTContentSizeCategoryAccessibilityXXXL")
+        for id in [Consent.all, Consent.transfer, Consent.overseas, Consent.cancel] {
+            let control = UITestConditions.element(app, id)
+            FormUITestConditions.reveal(control, in: app, scrollID: Consent.scroll)
+            XCTAssertTrue(control.isHittable, id)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        }
+    }
+
+    /// Keeps the measured frames with the result.
+    private func recordFrames(_ consent: String, _ parts: [(String, XCUIElement)], window: CGRect) {
+        let frames = parts.map { part, element -> String in
+            "\(part)=\(element.exists ? String(describing: element.frame) : "missing")"
         }
         let record = XCTAttachment(string: (["consent=\(consent)", "window=\(window)"] + frames).joined(separator: "\n"))
         record.name = "external-consent-frames-\(consent)"
@@ -93,54 +182,43 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
     }
 }
 
-/// The consent has a scroll element only while it does not fit on one page.
+/// The controls of the one consent layout. Its page is always one scroll view.
 @MainActor
 enum ExternalConsentUITestConditions {
     static let allow = "inference-disclosure-allow"
     static let cancel = "inference-disclosure-cancel"
+    static let all = "inference-disclosure-all-checkbox"
+    static let transfer = "inference-disclosure-transfer-checkbox"
+    static let overseas = "inference-disclosure-overseas-transfer-checkbox"
     static let scroll = "inference-disclosure-content"
-
-    static func scrolls(_ app: XCUIApplication) -> Bool {
-        UITestConditions.element(app, scroll).exists
-    }
 
     static func waitUntilPressable(_ element: XCUIElement) -> Bool {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             MainActor.assumeIsolated { element.exists && element.isHittable && element.isEnabled }
         }, object: nil)
-        return UITestConditions.wait(for: [ready]) == .completed
+        return UITestConditions.wait(for: [ready], on: [element]) == .completed
     }
 
-    /// Ticks the overseas transfer row, which the sheet shows until the person selected it once.
-    static func selectOverseasTransfer(_ app: XCUIApplication) {
+    /// Ticks every required item. The overseas item is there until the person selected it once.
+    static func tickItems(_ app: XCUIApplication) {
         let button = UITestConditions.element(app, allow)
-        XCTAssertTrue(button.waitForAppearance(), app.debugDescription)
-        let row = UITestConditions.element(app, "inference-disclosure-overseas-transfer-checkbox")
-        let known = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            MainActor.assumeIsolated { button.isEnabled || row.exists }
-        }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [known]), .completed, app.debugDescription)
-        guard row.exists, !button.isEnabled else { return }
-        if scrolls(app) {
-            FormUITestConditions.reveal(row, in: app, scrollID: scroll)
-        }
-        row.tap()
-        // A second call must read the new state instead of clearing the row again.
+        let every = UITestConditions.element(app, all)
+        XCTAssertTrue(every.waitForAppearance(), app.debugDescription)
+        guard !button.isEnabled else { return }
+        FormUITestConditions.reveal(every, in: app, scrollID: scroll)
+        every.tap()
         let ticked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             MainActor.assumeIsolated { button.isEnabled }
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ticked]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ticked], on: [button]), .completed, app.debugDescription)
     }
 
-    /// Presses the consent button, after scrolling to it only when the page scrolls.
+    /// Ticks the items, then presses the consent button.
     @discardableResult
     static func approve(_ app: XCUIApplication) -> Bool {
+        tickItems(app)
         let button = UITestConditions.element(app, allow)
-        XCTAssertTrue(button.waitForAppearance(), app.debugDescription)
-        selectOverseasTransfer(app)
-        if scrolls(app) {
-            FormUITestConditions.reveal(button, in: app, scrollID: scroll)
-        }
+        FormUITestConditions.reveal(button, in: app, scrollID: scroll)
         let pressable = waitUntilPressable(button)
         XCTAssertTrue(pressable, app.debugDescription)
         guard pressable else { return false }

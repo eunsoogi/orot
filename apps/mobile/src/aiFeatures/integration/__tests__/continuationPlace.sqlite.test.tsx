@@ -14,6 +14,7 @@ import {
 } from '../testSupport/endedAppScreen';
 import { fileTurnModels } from '../testSupport/selectedFileTurnModels';
 import { viewAnswer } from '../testSupport/viewAnswerReplies';
+import { pairRows } from '../../../../test-support/pairRows';
 
 afterEach(() => jest.restoreAllMocks());
 const later = 'What came later?';
@@ -26,9 +27,7 @@ const transcript = () =>
     .map(item => String(item.props.children))
     .map(text => (text.includes(viewAnswer) ? 'answer' : text));
 
-test.each(
-  places.flatMap(place => fileTurnModels.map(kind => [place, kind] as const)),
-)(
+test.each(pairRows(places, fileTurnModels))(
   'the answer goes under its own question after a newer message, in the %s conversation: %s',
   async (place, kind) => {
     const f = await endedApp(kind);

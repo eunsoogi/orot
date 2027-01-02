@@ -16,7 +16,7 @@ import {
   type SupportedPhotoInput,
 } from '../mealMenuRecognitionGate';
 import { createMealMenuRecognitionStore } from '../mealMenuRecognitionStore';
-import { preparedPhoto } from './dietTestSupport';
+import { nextPhotoId, preparedPhoto } from './dietTestSupport';
 
 /** Synthetic meals, photos, receipts and replies only. No real AI or device is used. */
 export const lookupNow = '2026-12-07T06:00:00.000Z';
@@ -28,8 +28,8 @@ export function memoryReceipts(): InferenceConsentReceipts & {
   return {
     digests,
     has: async digest => digests.has(digest),
-    save: async (digest, valid) => {
-      if (valid()) digests.add(digest);
+    save: async (digest, valid, more = []) => {
+      if (valid()) for (const each of [digest, ...more]) digests.add(each);
     },
     clear: async () => digests.clear(),
   };
@@ -106,8 +106,8 @@ export async function storeSwitchWithConsent(
   });
 }
 
-export async function lookupFixture() {
-  const connection = openSqliteTestDatabase(':memory:');
+export async function lookupFixture(filename = ':memory:') {
+  const connection = openSqliteTestDatabase(filename);
   const database: SqlDatabase = connection.database;
   await runMigrations(database);
   const receipts = memoryReceipts();
@@ -122,7 +122,12 @@ export async function lookupFixture() {
       ids.map((_, i) => cleanJpeg(i)),
     ),
   };
-  let hashes = 0;
+  // A reopened file already holds photos, and each photo is registered once.
+  let hashes = Number(
+    (await database.execute('SELECT COUNT(*) AS photos FROM meal_photos'))
+      .rows[0]?.photos,
+  );
+  for (let used = 0; used < hashes; used += 1) nextPhotoId();
   async function addMeal(
     id: string,
     options: { photos?: number; menu?: MealMenuItem[] } = {},

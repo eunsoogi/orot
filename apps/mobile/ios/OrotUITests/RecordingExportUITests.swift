@@ -59,7 +59,7 @@ final class RecordingExportUITests: OrotFailFastTestCase {
             try ExportDismissalGeometry.controller(snapshot: snapshot, session: session, applicationFrame: app.frame, nowMs: now)
         }
         try assertCurrentWindowAnchor(app, marker: marker)
-        try add(ExportDismissalGeometryRegression.verifyModalRemainsOpenAcrossOrientationChanges(app: app, marker: marker, session: session, controller: controller))
+        try ExportDismissalGeometryRegression.verifyModalRemainsOpenAcrossOrientationChanges(app: app, marker: marker, session: session, controller: controller)
         let (resizedSnapshot, resizedFrame, resizedApplicationFrame, resizedPoint): (String, CGRect, CGRect, CGVector) = try ExportDismissalGeometryRegression.observe(marker) { snapshot, now in
             let application = app.frame
             let frame = try ExportDismissalGeometry.presentedFrame(snapshot: snapshot, session: session, applicationFrame: application, nowMs: now)
@@ -68,10 +68,6 @@ final class RecordingExportUITests: OrotFailFastTestCase {
                                                           nowMs: now, preferredFrame: backgroundRow.frame)
             return (snapshot, frame, application, point)
         }
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "actual-audio-share-sheet"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
         // Tap the real background row through the measured safe corridor while the native sheet owns dismissal.
         // The audio path never consumes the synthetic cancellation hook.
         captureDismissalGeometry(app, "before-audio-dismissal-touch", frame: resizedFrame, point: resizedPoint,
@@ -111,12 +107,6 @@ final class RecordingExportUITests: OrotFailFastTestCase {
             attachment.name = stage
             attachment.lifetime = .keepAlways
             add(attachment)
-        }
-        if stage == "after-audio-dismissal-touch" {
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = stage
-            screenshot.lifetime = .keepAlways
-            add(screenshot)
         }
         let hierarchy = XCTAttachment(string: app.debugDescription)
         hierarchy.name = stage + "-accessibility"
@@ -159,7 +149,7 @@ final class RecordingExportUITests: OrotFailFastTestCase {
     @MainActor
     private func json(_ target: XCUIElement) throws -> [String: Any] {
         let ready = NSPredicate { _, _ in UITestConditions.text(target).hasPrefix("{") }
-        XCTAssertEqual(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)], on: [target]), .completed)
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(UITestConditions.text(target).utf8)) as? [String: Any])
     }
 
@@ -176,7 +166,7 @@ final class RecordingExportUITests: OrotFailFastTestCase {
             completion = lifecycle.last(where: { $0["event"] as? String == "export-presentation-completion" })
             return anchor != nil && completion != nil
         }
-        XCTAssertEqual(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)], on: [marker]), .completed, app.debugDescription)
         let observation = try XCTUnwrap(anchor)
         let presentation = try XCTUnwrap(completion)
         XCTAssertEqual(observation["presenterSharesWindow"] as? Bool, true)

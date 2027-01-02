@@ -1,3 +1,4 @@
+import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { dateKey } from '../../healthEvidence/healthContext/calendarDate';
 import {
@@ -9,12 +10,10 @@ import {
   workoutPressurePlan,
   workoutDateForPressureDay,
 } from '../../healthEvidence/healthContext/healthPatternWorkoutPressureCohorts';
-import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
+import { readPatternScopedQuantity } from '../../healthEvidence/healthContext/readPatternScopedQuantity';
 import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
-import {
-  healthContextDays,
-  validateHealthContextWindow,
-} from '../../healthEvidence/healthContext/window';
+import { healthContextDays } from '../../healthEvidence/healthContext/window';
+import { selectedPatternStockWindow } from './selectedPatternStockSnapshot';
 import {
   readProtectedPatternSnapshot,
   type ProtectedPatternOwner,
@@ -39,25 +38,20 @@ export function createSelectedPatternWorkoutPressureReader(
     const selected = workoutPressurePlan(plan);
     if (!selected) return nonComparable;
     const { window } = scope;
-    const { from, to, formatter } = validateHealthContextWindow(window);
-    if (
-      to - from > 92 * 86_400_000 ||
-      window.dataAvailableThrough ||
-      window.typedHeartRateCategory ||
-      window.doseHistory
-    )
-      return nonComparable;
+    const validated = selectedPatternStockWindow(window, 92, true);
+    if (!validated) return nonComparable;
+    const { formatter } = validated;
     const snapshot = await readProtectedPatternSnapshot(
       database,
       owner,
       input,
-      async (tx, current) => {
+      async (tx, current, signal) => {
         const wholeDays = healthContextDays(window).filter(day => !day.partial);
         if (!wholeDays.length) return;
-        const pressureRead = await readHealthQuantityContext(
+        const pressureRead = await readPatternScopedQuantity(
           tx,
           wholeDays,
-          input.signal,
+          signal,
           'pattern-point-measurements',
           undefined,
           false,
@@ -100,7 +94,7 @@ export function createSelectedPatternWorkoutPressureReader(
           scope,
           selected.workout,
           dates,
-          input.signal,
+          signal,
         );
         if (!workout || !current()) return;
         const workoutDates = new Set(
@@ -116,6 +110,7 @@ export function createSelectedPatternWorkoutPressureReader(
           return;
         return { workout, sourceKey: pressure.source, matched };
       },
+      patternScopedSelection(plan.id, scope.window, ['quantity', 'workout']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { workout, sourceKey, matched } = snapshot.value;

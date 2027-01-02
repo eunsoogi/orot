@@ -22,15 +22,12 @@ jest.mock('@react-navigation/native', () => ({
 
 async function renderSection(gate: MealMenuRecognitionGate, automatic = true) {
   const ports = fakeDietMenuAnalysis({ gate, automatic });
-  const onOpenModelSettings = jest.fn();
   await render(
     <DietMenuAnalysisContext.Provider value={() => ports}>
-      <SettingsDietMenuAutoAnalysisSection
-        onOpenModelSettings={onOpenModelSettings}
-      />
+      <SettingsDietMenuAutoAnalysisSection />
     </DietMenuAnalysisContext.Provider>,
   );
-  return { ports, onOpenModelSettings };
+  return { ports };
 }
 const toggle = () => screen.getByTestId('settings-diet-menu-auto-toggle');
 const status = () => screen.queryByTestId('settings-diet-menu-auto-status');
@@ -38,7 +35,7 @@ const openModel = () =>
   screen.queryByRole('button', { name: '모델 설정 열기' });
 
 test('settled on and off have no duplicate status or model text; changing the switch asks nothing', async () => {
-  const { ports, onOpenModelSettings } = await renderSection(passedGate());
+  const { ports } = await renderSection(passedGate());
   await waitFor(() => expect(toggle()).toHaveProp('value', true));
   expect(status()).toBeNull();
   expect(screen.queryByText(/Synthetic provider|Synthetic model/)).toBeNull();
@@ -50,26 +47,37 @@ test('settled on and off have no duplicate status or model text; changing the sw
   expect(toggle()).toHaveProp('value', true);
   expect(status()).toBeNull();
   expect(ports.setAutomatic.mock.calls).toEqual([[false], [true]]);
-  expect(onOpenModelSettings).not.toHaveBeenCalled();
 });
 
-test('on without a consent points to the model settings', async () => {
-  const { ports, onOpenModelSettings } = await renderSection(
-    passedGate('consent_required'),
-  );
-  await waitFor(() =>
-    expect(status()).toHaveTextContent(
-      '모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
-    ),
-  );
-  await fireEvent.press(openModel()!);
-  expect(onOpenModelSettings).toHaveBeenCalledTimes(1);
-  await fireEvent(toggle(), 'valueChange', false);
+test('on without consent keeps guidance in the existing info and never opens another page', async () => {
+  const { ports } = await renderSection(passedGate('consent_required'));
+  await waitFor(() => expect(toggle()).toHaveProp('value', true));
+  expect(status()).toBeNull();
   expect(openModel()).toBeNull();
-  // Turning it on again opens nothing by itself.
-  await fireEvent(toggle(), 'valueChange', true);
-  expect(ports.setAutomatic).toHaveBeenLastCalledWith(true);
-  expect(onOpenModelSettings).toHaveBeenCalledTimes(1);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await fireEvent.press(screen.getByTestId('settings-diet-menu-auto-info'));
+    expect(alert).toHaveBeenCalledWith(
+      t('settings.dietMenuAuto.title'),
+      [
+        t('settings.dietMenuAuto.info'),
+        t('settings.dietMenuAuto.onWithoutConsent'),
+      ].join('\n\n'),
+    );
+    await fireEvent(toggle(), 'valueChange', false);
+    expect(status()).toBeNull();
+    expect(openModel()).toBeNull();
+    await fireEvent.press(screen.getByTestId('settings-diet-menu-auto-info'));
+    expect(alert).toHaveBeenLastCalledWith(
+      t('settings.dietMenuAuto.title'),
+      t('settings.dietMenuAuto.info'),
+    );
+    await fireEvent(toggle(), 'valueChange', true);
+    expect(ports.setAutomatic).toHaveBeenLastCalledWith(true);
+    expect(alert).toHaveBeenCalledTimes(2);
+  } finally {
+    alert.mockRestore();
+  }
 });
 
 test.each(['unselected', 'unsupported', 'unavailable'] as const)(
@@ -100,8 +108,22 @@ test('a model change shows the new state without passing through another one', a
   expect(status()).toBeNull();
   ports.check.mockResolvedValue(passedGate('consent_required'));
   await act(async () => ports.subscribeModel.mock.calls[0]![0]());
-  await waitFor(() => expect(openModel()).toBeVisible());
+  expect(status()).toBeNull();
+  expect(openModel()).toBeNull();
   expect(toggle()).toHaveProp('value', true);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await fireEvent.press(screen.getByTestId('settings-diet-menu-auto-info'));
+    expect(alert).toHaveBeenCalledWith(
+      t('settings.dietMenuAuto.title'),
+      [
+        t('settings.dietMenuAuto.info'),
+        t('settings.dietMenuAuto.onWithoutConsent'),
+      ].join('\n\n'),
+    );
+  } finally {
+    alert.mockRestore();
+  }
 });
 
 test('a choice that was not stored goes back with the reason', async () => {
@@ -121,7 +143,7 @@ test('until the first answer the row keeps a disabled neutral control', async ()
   ports.automatic.mockImplementation(() => new Promise(() => {}));
   await render(
     <DietMenuAnalysisContext.Provider value={() => ports}>
-      <SettingsDietMenuAutoAnalysisSection onOpenModelSettings={jest.fn()} />
+      <SettingsDietMenuAutoAnalysisSection />
     </DietMenuAnalysisContext.Provider>,
   );
   expect(status()).toBeNull();
@@ -130,7 +152,7 @@ test('until the first answer the row keeps a disabled neutral control', async ()
 });
 
 test('the information describes the analysis without a transfer claim', async () => {
-  await renderSection(passedGate('consent_required'));
+  await renderSection(passedGate());
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   try {
     await fireEvent.press(screen.getByTestId('settings-diet-menu-auto-info'));

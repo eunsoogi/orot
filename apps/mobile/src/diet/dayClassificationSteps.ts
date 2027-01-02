@@ -2,7 +2,7 @@ import { classifyDay, dayConsent, dayModel } from './classifyDayPhotos';
 import {
   dayProblems,
   inlineOutcomeForScan,
-  unavailableInline,
+  consentMissingInline,
   type DayErrorReason,
   type DayScanInfo,
 } from './dayClassificationState';
@@ -68,7 +68,14 @@ export async function runDayPhotoBatches(input: {
     outcome.reason === 'complete' && input.info.failed > 0
       ? 'scanError'
       : outcome.reason;
-  return { status: 'done' as const, outcome: { ...outcome, reason } };
+  // Only admitted photos with a real judgment count as checked. Failed preview
+  // copies never entered a batch; registered and filtered photos are not missed.
+  const unchecked = fresh.length - outcome.results.size + input.info.failed;
+  return {
+    status: 'done' as const,
+    outcome: { ...outcome, reason },
+    unchecked,
+  };
 }
 
 /**
@@ -111,6 +118,6 @@ export async function prepareDayClassification(input: {
   const consented = await run(() => dayConsent().has(model), Boolean);
   if (input.signal.aborted) return { status: 'aborted' as const };
   if (!consented)
-    return { status: 'stop' as const, model, info, stop: unavailableInline };
+    return { status: 'stop' as const, model, info, stop: consentMissingInline };
   return { status: 'ready' as const, model, info };
 }

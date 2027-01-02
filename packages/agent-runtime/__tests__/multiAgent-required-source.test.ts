@@ -179,3 +179,56 @@ test('does not execute a stale local-tool proposal while the missing medical kin
   expect(f.localSearch).not.toHaveBeenCalled();
   expect(f.search).not.toHaveBeenCalled();
 });
+
+test('size planning retains the remaining required evidence kind after one admitted read', async () => {
+  const f = fixture();
+  const requests: LanguageModelRequest[] = [];
+  const provider = {
+    ...f.options.provider,
+    capabilities: { ...f.options.provider.capabilities, contextWindowTokens: 1 },
+    generate: async (request: LanguageModelRequest) => {
+      requests.push(request);
+      const name = requests.length === 1 ? 'local-records' : f.external.id;
+      if (requests.length <= 2)
+        return providerSuccess({
+          text: '',
+          toolCalls: [
+            {
+              id: 'scope-' + requests.length,
+              name,
+              arguments: requests.length === 1 ? {} : { query: 'model selected public query' },
+            },
+          ],
+          finishReason: 'tool_calls' as const,
+        });
+      return providerSuccess({
+        text: JSON.stringify({
+          type: 'result',
+          value: { summary: 'Synthetic supported facts' },
+          citations: ['personal-e1', 'MED:12345'],
+        }),
+        toolCalls: [],
+        finishReason: 'complete' as const,
+      });
+    },
+  };
+  const result = await runMultiAgentWorkflow({
+    ...f.options,
+    provider,
+    conversationReply: true,
+    initialEvidence: { items: [], coverage: [], conflicts: [] },
+    execution: {
+      ...f.options.execution,
+      budget: { ...f.options.execution.budget, maxToolCalls: 2 },
+    },
+  });
+  expect(result.status).toBe('result');
+  expect(requests).toHaveLength(3);
+  expect(requests[0]?.toolChoice).toBe('required');
+  expect(requests[1]?.toolChoice).toBe('required');
+  expect(requests[1]?.tools?.map((tool) => tool.name)).toEqual([f.external.id]);
+  expect(requests[2]?.tools).toBeUndefined();
+  expect(requests[2]?.toolChoice).toBeUndefined();
+  expect(f.localSearch).toHaveBeenCalledTimes(1);
+  expect(f.search).toHaveBeenCalledTimes(1);
+});

@@ -3,6 +3,7 @@ import { verifiedConversationStreamFixture } from '../../../ragConversation/test
 import { conversationReceiptProvider } from '../conversationReceiptProvider';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { warmConversationProviderGuard } from '../warmConversationProviderGuard';
+import { pairRows } from '../../../../test-support/pairRows';
 
 test.each(['volatile epoch', 'durable owner'])(
   '%s loss after provider resolution cannot enter any warm transport',
@@ -59,12 +60,11 @@ test.each(['volatile epoch', 'durable owner'])(
 
 // Retire the selection while next() is pending, not just before dispatch.
 test.each(
-  apiKeyProviders.flatMap(descriptor =>
-    (['chunk', 'completion', 'durable completion'] as const).map(boundary => ({
-      descriptor,
-      boundary,
-    })),
-  ),
+  pairRows(apiKeyProviders, [
+    'chunk',
+    'completion',
+    'durable completion',
+  ] as const).map(([descriptor, boundary]) => ({ descriptor, boundary })),
 )(
   '$descriptor.displayName rejects stale $boundary before receipt or validation',
   async ({ descriptor, boundary }) => {

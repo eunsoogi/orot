@@ -1,3 +1,5 @@
+import type { ScopedHealthMembers } from './scopedHealthMembers';
+import { scopedPhysicalColumns } from './scopedHealthMembers';
 import {
   healthContextCalendarParameter,
   healthContextCalendarSql,
@@ -12,7 +14,11 @@ import {
   readHealthContextCalendar,
   type HealthContextCalendarScope,
 } from './calendarReadScope';
-import type { HealthContextWindow, HealthMedicationProfile } from './types';
+import type {
+  HealthContextDay,
+  HealthContextWindow,
+  HealthMedicationProfile,
+} from './types';
 
 /** Current registrations use ingestion cutoff; dose history uses actual occurrence time. */
 export async function readHealthMedicationContext(
@@ -20,67 +26,20 @@ export async function readHealthMedicationContext(
   window: HealthContextWindow,
   signal?: AbortSignal,
   calendar?: HealthContextCalendarScope,
+  scoped?: ScopedHealthMembers,
 ): Promise<{
   medications: readonly HealthMedicationProfile[];
   truncated: boolean;
 }> {
   if (signal?.aborted) throw new Error('Health context was cancelled.');
-  const at = localQueryTimestampKeyExpression('d.effective_at');
-  const hasCutoff = window.dataAvailableThrough !== undefined;
-  const definitionIngestionFilter = hasCutoff
-    ? `AND ${localQueryTimestampKeyExpression('r.ingested_at')} <= ?`
-    : '';
-  const assertionIngestionFilter = hasCutoff
-    ? `AND ${localQueryTimestampKeyExpression('r.ingested_at')} <= ?`
-    : '';
-  const doseIngestionFilter = hasCutoff
-    ? `AND ${localQueryTimestampKeyExpression('d.ingested_at')} <= ?`
-    : '';
-  const days = readHealthContextCalendar(calendar, window);
-  const parameters: SqlValue[] = [healthContextCalendarParameter(days)];
-  if (window.dataAvailableThrough)
-    parameters.push(localQueryTimestampKey(window.dataAvailableThrough));
-  parameters.push(localQueryTimestampKey(window.toExclusive));
-  if (window.dataAvailableThrough)
-    parameters.push(localQueryTimestampKey(window.dataAvailableThrough));
-  parameters.push(localQueryTimestampKey(window.fromInclusive));
-  if (window.dataAvailableThrough)
-    parameters.push(localQueryTimestampKey(window.dataAvailableThrough));
-  // Each local-day interval is already clipped to the exact report window.
-  // Lead with the calendar so the dose-time index seeks each interval once.
-  // Repeating the whole-window bounds can make SQLite use those for every day.
-  // Compute both exact endpoints in one shared medication partition instead
-  // of sorting all accepted doses in opposite directions. At an equal
-  // normalized instant, MIN preserves the original raw timestamp tie-break.
+  const { selection, parameters } = medicationContextSelection(
+    window,
+    readHealthContextCalendar(calendar, window),
+    scoped !== undefined,
+  );
   const result = await executor.execute(
     `SELECT * FROM (
-    WITH days(date, from_key, to_key) AS (${healthContextCalendarSql}), catalog AS (
-      SELECT id, json_extract(payload_json, '$.displayText') AS name,
-        'healthkit_registration' AS source, json_extract(payload_json, '$.hasSchedule') AS schedule,
-        json_extract(payload_json, '$.isArchived') AS archived, NULL AS instruction, NULL AS confirmed
-      FROM medication_definitions r WHERE ${currentEvidenceCondition('medication_definition')}
-        ${definitionIngestionFilter}
-      UNION ALL
-      SELECT id, json_extract(payload_json, '$.medicationName') AS name,
-        CASE json_extract(payload_json, '$.assertionKind')
-          WHEN 'current_medication_confirmation' THEN 'current_user_confirmation' ELSE 'prescription_record' END,
-        NULL, NULL, json_extract(payload_json, '$.dosageInstruction'), effective_at
-      FROM medication_assertions r
-      WHERE effective_at IS NOT NULL AND ${localQueryTimestampKeyExpression('effective_at')} < ?
-        ${assertionIngestionFilter}
-        AND ${currentEvidenceCondition('medication_assertion')}
-        AND (json_extract(payload_json, '$.endsAt') IS NULL
-          OR ${localQueryTimestampKeyExpression("json_extract(payload_json, '$.endsAt')")} >= ?)
-    ), scoped_doses AS (
-      SELECT coalesce(json_extract(d.payload_json, '$.medicationDefinitionId'),
-                      json_extract(d.payload_json, '$.medicationAssertionId')) AS medication,
-        json_extract(d.payload_json, '$.eventKind') AS event,
-        json_extract(d.payload_json, '$.observationStatus') AS status,
-        d.effective_at AS occurred_at, ${at} AS time_key, day.date AS date
-      FROM days day CROSS JOIN dose_events d ON ${at} >= day.from_key AND ${at} < day.to_key
-      WHERE ${currentEvidenceCondition('dose_event').replaceAll('r.id', 'd.id')}
-        ${doseIngestionFilter}
-    ), dose_bounds AS (
+    ${selection}, dose_bounds AS (
       SELECT *, min(time_key) OVER medication_doses AS first_key,
         max(time_key) OVER medication_doses AS last_key
       FROM scoped_doses
@@ -103,6 +62,32 @@ export async function readHealthMedicationContext(
     parameters,
   );
   if (signal?.aborted) throw new Error('Health context was cancelled.');
+  if (scoped) {
+    await scoped.read(
+      executor,
+      'medication_definitions',
+      'medication_definition',
+      `${selection} SELECT ${scopedPhysicalColumns} FROM medication_definitions r
+       JOIN catalog c ON c.id = r.id AND c.source = 'healthkit_registration' ORDER BY r.id`,
+      parameters,
+    );
+    await scoped.read(
+      executor,
+      'medication_assertions',
+      'medication_assertion',
+      `${selection} SELECT ${scopedPhysicalColumns} FROM medication_assertions r
+       JOIN catalog c ON c.id = r.id AND c.source <> 'healthkit_registration' ORDER BY r.id`,
+      parameters,
+    );
+    await scoped.read(
+      executor,
+      'dose_events',
+      'dose_event',
+      `${selection} SELECT ${scopedPhysicalColumns} FROM dose_events r
+       JOIN (SELECT DISTINCT dose_id FROM scoped_doses) d ON d.dose_id = r.id ORDER BY r.id`,
+      parameters,
+    );
+  }
   const medications = result.rows.map(row => {
     if (
       typeof row.id !== 'string' ||
@@ -150,4 +135,66 @@ export async function readHealthMedicationContext(
     };
   });
   return { medications, truncated: false };
+}
+
+/** Exact catalog and admitted dose cohort shared by live row witnesses. */
+export function medicationContextSelection(
+  window: HealthContextWindow,
+  days: readonly HealthContextDay[],
+  scoped = false,
+) {
+  const at = localQueryTimestampKeyExpression('d.effective_at');
+  const hasCutoff = window.dataAvailableThrough !== undefined;
+  const definitionIngestionFilter = hasCutoff
+    ? `AND ${localQueryTimestampKeyExpression('r.ingested_at')} <= ?`
+    : '';
+  const assertionIngestionFilter = hasCutoff
+    ? `AND ${localQueryTimestampKeyExpression('r.ingested_at')} <= ?`
+    : '';
+  const doseIngestionFilter = hasCutoff
+    ? `AND ${localQueryTimestampKeyExpression('d.ingested_at')} <= ?`
+    : '';
+  const parameters: SqlValue[] = [healthContextCalendarParameter(days)];
+  if (window.dataAvailableThrough)
+    parameters.push(localQueryTimestampKey(window.dataAvailableThrough));
+  parameters.push(localQueryTimestampKey(window.toExclusive));
+  if (window.dataAvailableThrough)
+    parameters.push(localQueryTimestampKey(window.dataAvailableThrough));
+  parameters.push(localQueryTimestampKey(window.fromInclusive));
+  if (window.dataAvailableThrough)
+    parameters.push(localQueryTimestampKey(window.dataAvailableThrough));
+  // Each local-day interval is already clipped to the exact report window.
+  // Lead with the calendar so the dose-time index seeks each interval once.
+  // Repeating the whole-window bounds can make SQLite use those for every day.
+  // Compute both exact endpoints in one shared medication partition instead
+  // of sorting all accepted doses in opposite directions. At an equal
+  // normalized instant, MIN preserves the original raw timestamp tie-break.
+  const selection = `WITH days(date, from_key, to_key) AS (${healthContextCalendarSql}), catalog AS (
+      SELECT id, json_extract(payload_json, '$.displayText') AS name,
+        'healthkit_registration' AS source, json_extract(payload_json, '$.hasSchedule') AS schedule,
+        json_extract(payload_json, '$.isArchived') AS archived, NULL AS instruction, NULL AS confirmed
+      FROM medication_definitions r WHERE ${currentEvidenceCondition('medication_definition')}
+        ${definitionIngestionFilter}
+      UNION ALL
+      SELECT id, json_extract(payload_json, '$.medicationName') AS name,
+        CASE json_extract(payload_json, '$.assertionKind')
+          WHEN 'current_medication_confirmation' THEN 'current_user_confirmation' ELSE 'prescription_record' END,
+        NULL, NULL, json_extract(payload_json, '$.dosageInstruction'), effective_at
+      FROM medication_assertions r
+      WHERE effective_at IS NOT NULL AND ${localQueryTimestampKeyExpression('effective_at')} < ?
+        ${assertionIngestionFilter}
+        AND ${currentEvidenceCondition('medication_assertion')}
+        AND (json_extract(payload_json, '$.endsAt') IS NULL
+          OR ${localQueryTimestampKeyExpression("json_extract(payload_json, '$.endsAt')")} >= ?)
+    ), scoped_doses AS (
+      SELECT ${scoped ? 'd.id AS dose_id,' : ''} coalesce(json_extract(d.payload_json, '$.medicationDefinitionId'),
+                      json_extract(d.payload_json, '$.medicationAssertionId')) AS medication,
+        json_extract(d.payload_json, '$.eventKind') AS event,
+        json_extract(d.payload_json, '$.observationStatus') AS status,
+        d.effective_at AS occurred_at, ${at} AS time_key, day.date AS date
+      FROM days day CROSS JOIN dose_events d ON ${at} >= day.from_key AND ${at} < day.to_key
+      WHERE ${currentEvidenceCondition('dose_event').replaceAll('r.id', 'd.id')}
+        ${doseIngestionFilter}
+    )`;
+  return { selection, parameters };
 }

@@ -22,10 +22,6 @@ import type { ApiKeyCredentialStore } from '../src/providers/apiKey/apiKeyCreden
 import { createAppleSelectionOption } from '../src/providers/selection/options';
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import type { ProviderSelectionStore } from '../src/providers/selection/types';
-import {
-  createSyntheticReportingTransport,
-  syntheticWorkspace,
-} from './syntheticCostReporting';
 import { name as appName } from '../app.json';
 
 const fixtureAccount = {
@@ -83,7 +79,10 @@ const syntheticAnthropicStore: ApiKeyCredentialStore = {
   },
   consentCredential: async () => ({
     epoch: '0'.repeat(64),
-    anthropicWorkspace: syntheticWorkspace,
+    anthropicWorkspace: {
+      organizationId: '12345678-1234-5678-1234-567812345678',
+      workspaceId: 'wrkspc_layout_fixture',
+    },
     isCurrent: () => true,
     subscribe: () => () => undefined,
   }),
@@ -127,7 +126,6 @@ function AnthropicAccountFixture({
 }: {
   readonly actions: NavigationRouteActions<AppNavigationRoute>;
 }) {
-  const transport = useMemo(createSyntheticReportingTransport, []);
   useNavigationLeaveStateRegistration({
     canLeave: true,
     hasUnsavedChanges: false,
@@ -145,7 +143,11 @@ function AnthropicAccountFixture({
             <PageHeading>{anthropicDescriptor.displayName}</PageHeading>
             <RegistryApiKeyAccountCard
               store={syntheticAnthropicStore}
-              transport={transport}
+              transport={async () => {
+                throw new Error(
+                  'The layout fixture does not send API requests.',
+                );
+              }}
               active={actions.ownership?.isRouteActive?.() ?? true}
               ownership={actions.ownership}
               hideHeading

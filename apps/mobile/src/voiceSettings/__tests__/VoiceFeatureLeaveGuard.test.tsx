@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
@@ -93,8 +94,9 @@ test('exact reopened speech unchanged does not hide backend-only or preference-o
   await chooseTool('GPT-6 Luna');
   expect(onFeatureBusy).toHaveBeenLastCalledWith(true, false);
   expect(model).toHaveProp('accessibilityValue', { text: 'GPT-Live-1.1' });
+  // Choosing the saved model again is a choice that can be saved.
   await chooseTool('GPT-6 Sol');
-  expect(onFeatureBusy).toHaveBeenLastCalledWith(false, false);
+  expect(onFeatureBusy).toHaveBeenLastCalledWith(true, false);
   await chooseSystemOption('live-voice-voice', 'Quartz (호주 영어)');
   expect(onFeatureBusy).toHaveBeenLastCalledWith(true, false);
   expect(model).toHaveProp('accessibilityValue', { text: 'GPT-Live-1.1' });
@@ -219,12 +221,9 @@ test('the compact Save reviews, commits and reopens the distinct speech and tool
   expect(toolSelect()).toHaveProp('accessibilityValue', { text: 'GPT-6 Luna' });
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
   expect(screen.queryByTestId('voice-settings-save')).toBeNull();
-  const allow = async () =>
-    fireEvent.press(await screen.findByTestId('inference-disclosure-allow'));
   await fireEvent.press(save);
-  await allow();
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
-  await allow();
+  await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledTimes(1),
   );

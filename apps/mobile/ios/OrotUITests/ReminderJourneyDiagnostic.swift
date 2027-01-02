@@ -21,7 +21,7 @@ enum ReminderJourneyDiagnostic {
                 return status != nil && status != "pending"
             } catch { observationError = error; return true }
         }, object: nil)
-        let result = UITestConditions.wait(for: [ready])
+        let result = UITestConditions.wait(for: [ready], on: [marker])
         if let observationError {
             throw observationError
         }
@@ -49,7 +49,7 @@ enum ReminderJourneyDiagnostic {
                 return value["status"] as? String != "ready" || (value["healthSequence"] as? Int ?? 0) > baseline
             } catch { observationError = error; return true }
         }, object: nil)
-        let result = UITestConditions.wait(for: [fresh])
+        let result = UITestConditions.wait(for: [fresh], on: [marker])
         if let observationError {
             throw observationError
         }
@@ -88,14 +88,13 @@ enum ReminderJourneyDiagnostic {
                 return true
             } catch { observationError = error; return true }
         }, object: nil)
-        let result = UITestConditions.wait(for: [settled])
+        let result = UITestConditions.wait(for: [settled], on: [marker])
         if let observationError {
             throw observationError
         }
         // Preserve the actual marker and screen before the original success assertions can run.
         let value = try diagnosticValue(marker)
         attach(value, name: "selected-action-terminal", testCase: testCase)
-        ReminderJourneyObservation.capture(app, "selected-action-terminal", testCase: testCase)
         if writerFailed {
             try attach(diagnosticValue(UITestConditions.element(app, "reminder-diagnostic-readiness")), name: "diagnostic-writer-failure", testCase: testCase)
         }

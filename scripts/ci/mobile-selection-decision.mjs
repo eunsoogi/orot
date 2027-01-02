@@ -1,7 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { affectedPaths } from './check-scope.mjs';
-import { readMainHistory, selectionHealth } from './mobile-selection-health.mjs';
-import { mobileTestInputs, runtimeIdentity } from './mobile-selection-inputs.mjs';
+import {
+  readMainHistory,
+  readPrComparisonHistory,
+  selectionHealth,
+} from './mobile-selection-health.mjs';
+import { mobileTestInputs } from './mobile-selection-inputs.mjs';
 import {
   completeRunReason,
   planMobileTests,
@@ -53,19 +57,18 @@ export async function decidePlan({
     const { isAncestor } = source;
     const health = selectionHealth({ ...history, qualification, isAncestor });
     if (!health.healthy) return planMobileTests({ tests, completeReason: health.reason });
-    const { number, base, head } = payload.pull_request;
+    const prEvidence = await readPrComparisonHistory(source, history.states, qualification, {
+      excludedRunId: env.GITHUB_RUN_ID,
+    });
+    const comparisonHealth = selectionHealth({ ...history, qualification, isAncestor, prEvidence });
+    if (!comparisonHealth.healthy)
+      return planMobileTests({ tests, completeReason: comparisonHealth.reason });
+    const { base } = payload.pull_request;
     const map = await source.mainMap(base.sha);
     if (!map) return planMobileTests({ tests, completeReason: 'map-unavailable' });
-    const inputs = readInputs({
-      root: ROOT,
-      baseSha: base.sha,
-      runtime: runtimeIdentity(env),
-    });
+    const inputs = readInputs({ root: ROOT });
     const prediction = predictTests(map, env.GITHUB_SHA, inputs);
-    const priorPasses = qualification.reuse
-      ? await source.priorPasses({ prNumber: number, branch: head.ref, runId: env.GITHUB_RUN_ID })
-      : [];
-    return planMobileTests({ tests, prediction, inputs, priorPasses, reuse: qualification.reuse });
+    return planMobileTests({ tests, prediction });
   } catch (error) {
     process.stderr.write(`Mobile selection evidence failed: ${error.message}\n`);
     return planMobileTests({ tests, completeReason: 'evidence-unavailable' });

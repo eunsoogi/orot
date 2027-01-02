@@ -77,7 +77,6 @@ test.each([true, false])(
         registry,
         isCurrent: currentSignal => validate(submitted, currentSignal),
       });
-      const confirm = jest.fn().mockResolvedValue(true);
       const selected = f.selected;
       const base = f.options;
       f.local.data.openConversationArtifactStorage = async () => storage;
@@ -97,10 +96,8 @@ test.each([true, false])(
         } as AiFeatureLocalData,
         registry,
         evidenceIds: [item!.evidenceId],
-        confirm,
         signal,
       });
-      expect(confirm).not.toHaveBeenCalled();
       const generate = coldPhotoGenerate();
       const provider = { ...selected.provider, generate, stream: undefined };
       f.dependencies.selectedAi.mockResolvedValue({ ...selected, provider });
@@ -146,23 +143,13 @@ test.each([true, false])(
         descriptor,
         dependencies: f.dependencies,
         signal,
-        observer: { confirmPhotoResume: confirm },
         readKnownCallIds: async () => [],
       });
       expect(continuationInput(restored.options)).toBe(descriptor.exactInput);
       expect(restored.registry.resolve(item!)).toEqual(registry.resolve(item!));
       expect(restored.submittedInput).toEqual(submitted);
-      expect(confirm).not.toHaveBeenCalled();
       for (const operation of [f.authorize, f.search])
         expect(operation).not.toHaveBeenCalled();
-      await expect(
-        restoreColdRagConversationFactory({
-          descriptor,
-          dependencies: f.dependencies,
-          signal,
-          readKnownCallIds: async () => [],
-        }),
-      ).rejects.toThrow();
       let pause = () => {};
       f.authorize.mockImplementationOnce(async () => {
         pause();
@@ -207,12 +194,10 @@ test.each([true, false])(
         owner,
       );
       expect(saved).toBeDefined();
-      const coldConfirm = jest.fn().mockResolvedValue(true);
       const factory = await restoreColdRagConversationFactory({
         descriptor: saved!,
         dependencies: f.dependencies,
         signal,
-        observer: { confirmPhotoResume: coldConfirm },
         readKnownCallIds: async () => [],
       });
       f.authorize.mockResolvedValue(allow ? 'authorized' : 'renewal_required');
@@ -225,7 +210,6 @@ test.each([true, false])(
         capture: factory.capture,
       });
       expect(result.status).toBe(allow ? 'result' : 'consent_required');
-      expect(coldConfirm).not.toHaveBeenCalled();
       expect(f.authorize).toHaveBeenCalled();
       expect(generate).toHaveBeenCalledTimes(allow ? 1 : 0);
       await expect(

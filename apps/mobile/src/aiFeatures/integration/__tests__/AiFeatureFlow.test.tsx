@@ -117,10 +117,13 @@ test('preserves the source, draft and provider state of a screen through retaine
   );
   await fireEvent.press(screen.getByTestId('provider-option-0'));
   await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
-  expect(testSelectionStore.save).toHaveBeenCalledWith({
-    providerId: 'apple-foundation-models',
-    modelId: 'apple-foundation-models-system-default',
-  });
+  await fireEvent.press(await screen.findByText('동의 없이 저장'));
+  await waitFor(() =>
+    expect(testSelectionStore.save).toHaveBeenCalledWith({
+      providerId: 'apple-foundation-models',
+      modelId: 'apple-foundation-models-system-default',
+    }),
+  );
   await waitFor(() =>
     expect(screen.queryByTestId('provider-selection-screen')).toBeNull(),
   );

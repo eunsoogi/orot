@@ -6,7 +6,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { t } from '../../i18n';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { ConversationSteeringComposer } from '../ConversationSteeringComposer';
 import { conversationHistoryPayload } from '../conversationHistoryPayload';
@@ -41,12 +40,8 @@ test('an image without text traverses the attached composer and only the dedicat
   await render(f.view);
   await attach();
   expect(screen.getByTestId('conversation-photo-preview')).toBeTruthy();
-  expect(
-    screen.queryByText(t('ragConversation.photo.imageDisclosure')),
-  ).toBeNull();
   expect(f.start).not.toHaveBeenCalled();
   await send();
-  expect(screen.queryByTestId('conversation-photo-consent')).toBeNull();
   expect(await screen.findByText('합성 이미지 설명')).toBeTruthy();
   expect(f.start).toHaveBeenCalledTimes(1);
   expect(f.start).toHaveBeenCalledWith('image-request', 'synthetic-owner', {
@@ -133,9 +128,6 @@ test.each(['denied', 'retired', 'unsupported'])(
           /선택한 AI에서 사진을 이미지로 전송할 수 없어요/,
         ),
       ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: '텍스트만 읽어 첨부' }),
-    ).toBeNull();
     expect(onPickOCR).not.toHaveBeenCalled();
     expect(f.start).not.toHaveBeenCalled();
     expect(f.ordinary).not.toHaveBeenCalled();
@@ -170,7 +162,6 @@ test('an accepted photo-only send does not consume or send the newly edited draf
   await act(() => f.release());
   await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
   expect(f.start.mock.calls[0]?.[2].directPhoto?.text).toBe('');
-  expect(screen.queryByTestId('conversation-photo-consent')).toBeNull();
   expect(f.session().draft).toBe('A newer synthetic question');
 });
 
@@ -225,9 +216,6 @@ test('a missing native image picker never falls back to OCR or prevents typed Se
     />,
   );
   expect(screen.getByRole('button', { name: '사진 첨부' })).toBeDisabled();
-  expect(
-    screen.queryByRole('button', { name: '텍스트만 읽어 첨부' }),
-  ).toBeNull();
   await attach();
   expect(ports.pick).not.toHaveBeenCalled();
   expect(onPickOCR).not.toHaveBeenCalled();

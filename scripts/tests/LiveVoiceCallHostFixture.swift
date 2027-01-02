@@ -83,18 +83,18 @@ final class HostVoiceCall {
     private(set) var call: RealtimeVoiceCall!
     private(set) var transport: LiveCanonicalContextV3Transport!
     private(set) var requested: [[String: String]] = []
-    private(set) var emitted: [String] = []
-    private(set) var bodies: [(name: String, body: [String: Any])] = []
+    private(set) var emitted: [String] = []; private(set) var bodies: [(name: String, body: [String: Any])] = []
     private(set) var endings: [String] = []
-    private var sequence = 0
-    private var offset = 0
-    init(model: String = "gpt-6-luna", permission: @escaping (@escaping (Bool) -> Void) -> Void = { $0(true) },
+    private var sequence = 0; private var offset = 0
+    private let catalog: LiveCommonToolCatalog
+    init(model: String = "gpt-6-luna", policy: String = "common-tools-v4", searches: Set<String> = [], permission: @escaping (@escaping (Bool) -> Void) -> Void = { $0(true) },
          echo: (inout [String: Any]) -> Void = { _ in })
     {
         let selected = LiveConversationToolsSettingsWitness(
             backendModel: model, credentialEpoch: "synthetic", generation: "generation",
-            grantID: "generation-model", voiceGeneration: "voice", policy: "common-tools-v4",
+            grantID: "generation-model", voiceGeneration: "voice", policy: policy,
         )
+        catalog = LiveCommonToolCatalog.named(policy, requested: ["tools": searches.map { ["name": $0] }])!
         let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { [wire] in wire }))
         call = RealtimeVoiceCall(
             audio: audio, socket: socket,
@@ -104,7 +104,7 @@ final class HostVoiceCall {
         )
         call.reportTermination = { [weak self] stage in MainActor.assumeIsolated { self?.endings.append(stage.rawValue) } }
         transport = LiveCanonicalContextV3Transport(
-            call: "call", requested: LiveCanonicalContextV3Transport.registration(selected), witness: { [app] in app.consented ? selected : nil },
+            call: "call", requested: LiveCanonicalContextV3Transport.registration(selected, catalog: catalog), witness: { [app] in app.consented ? selected : nil },
             startupCurrent: { $0 == "call" }, owns: { [weak self] in self?.call.ownsManagedV3($0) == true },
             ownsRequest: { [weak self] in self?.call.managedResponses?.ownsCompleted($0) == true },
             sourceTicketCurrent: pins.matches,
@@ -201,8 +201,8 @@ final class HostVoiceCall {
     /// Settle the pending app request the way JavaScript does: attest, claim, then send.
     func settle(_ output: String) -> Bool {
         guard let item = requested.last, let challenge = item["challengeId"] else { return false }
-        let catalog = LiveCommonToolCatalog.v4.descriptors.map { $0.merging(["canonicalId": $0["name"] ?? ""]) { $1 } }
-        let bytes = try! JSONSerialization.data(withJSONObject: catalog)
+        let preparedCatalog = catalog.descriptors.map { $0.merging(["canonicalId": $0["name"] ?? ""]) { $1 } }
+        let bytes = try! JSONSerialization.data(withJSONObject: preparedCatalog)
         guard pins.attest(call: "call", session: "session", delegation: item["delegationId"] ?? "", response: item["responseId"] ?? "",
                           challenge: challenge, function: item["toolCallId"] ?? "", catalog: String(decoding: bytes, as: UTF8.self)),
             pins.claim("call", challenge, output)
@@ -235,7 +235,7 @@ final class HostVoiceCall {
         HostVoiceWire.drain()
     }
 
-    private func nested(_ delegation: String, _ value: [String: Any], echo: Bool = false) {
+    func nested(_ delegation: String, _ value: [String: Any], echo: Bool = false) {
         var frame: [String: Any] = ["type": "response.event", "event_id": event(), "delegation_id": delegation, "event": value]
         if echo {
             frame["client_event_id"] = wire.frames.last { $0["type"] as? String == "response.create" }?["event_id"]
@@ -243,7 +243,7 @@ final class HostVoiceCall {
         wire.deliver(frame)
     }
 
-    private func event() -> String {
+    func event() -> String {
         sequence += 1
         return "event-\(sequence)"
     }

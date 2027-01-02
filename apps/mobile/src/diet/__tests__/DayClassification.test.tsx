@@ -47,13 +47,11 @@ test('without a consent it sends nothing and leads to the model settings, and se
   const button = () => screen.getByTestId('diet-day-classification-button');
 
   await fireEvent.press(button());
-  const reason = await screen.findByText(
-    '분류 모델과 전송 동의를 다시 확인해 주세요.',
-  );
+  const consentMissing =
+    '분류 모델 설정에서 모델을 다시 선택해 저장해 주세요. 전송 동의가 필요하면 저장할 때 확인해요.';
+  const reason = await screen.findByText(consentMissing);
   await transitions(() => {
-    expect(
-      screen.getByText('분류 모델과 전송 동의를 다시 확인해 주세요.'),
-    ).toBe(reason);
+    expect(screen.getByText(consentMissing)).toBe(reason);
     expect(f.model.send).not.toHaveBeenCalled();
   });
   expect(button()).toHaveProp('accessibilityHint', '분류 모델 설정 열기');
@@ -84,7 +82,6 @@ test('limited access opens Registration with just the admitted food photo', asyn
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
   expect(f.actions.push).toHaveBeenCalledWith('diet-review');
-  expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(f.native.extendDayAccess).not.toHaveBeenCalled();
   expect(
     f.session
@@ -193,7 +190,6 @@ test('uses the admitted local Apple classification model and needs no consent fo
     },
   ]);
   expect(screen.queryByText('모두 보기')).toBeNull();
-  expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(screen.queryByLabelText(/음식 아님$/)).toBeNull();
   expect(screen.queryByLabelText(/판단 어려움$/)).toBeNull();
   expect(

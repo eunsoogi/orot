@@ -22,15 +22,17 @@ import {
   withPromptSessionConnections,
   type PromptSession,
 } from '../../../storage/testSupport/promptCheckpointSessions';
+import { syntheticConversationMetadata } from './remoteConversationMetadata';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from './featureServiceFixtures';
 import type { AiFeatureServiceDependencies } from '../featureServiceDependencies';
 
 type Vendor = ApiKeyProviderDescriptor;
 export const summaryText = 'Synthetic condensed earlier dialogue.';
-/** A small window. Its history budget is less than the twenty long turns, and
- * one summary request with the sixteen oldest still fits into it. */
-export const smallWindow = 4096;
+/** A measured synthetic window: the whole twenty-turn wire is 25,700 tokens,
+ * the four-turn floor is 20,307, and 24,500 leaves room for the summary
+ * and the existing planning reserve. No provider window is inferred in product. */
+export const smallWindow = 24500;
 type Connections = Parameters<typeof withPromptSessionConnections>;
 export const withLongTurns = (
   exercise: Connections[0],
@@ -63,10 +65,10 @@ export function catalogEntry(vendor: Vendor, id: string, limit: unknown) {
   return vendor.id === 'anthropic-api'
     ? {
         data: [
-          syntheticAnthropicModel(
-            id,
-            limit === undefined ? {} : { max_input_tokens: limit },
-          ),
+          syntheticAnthropicModel(id, {
+            max_tokens: 23_456,
+            ...(limit === undefined ? {} : { max_input_tokens: limit }),
+          }),
         ],
       }
     : {
@@ -133,13 +135,18 @@ export function reply(vendor: Vendor, text: string = answer): ApiHttpResponse {
 export function postText(request: ApiHttpRequest) {
   const body = JSON.parse(request.body!);
   const segments = body.messages?.[0]?.content ?? body.contents?.[0]?.parts;
-  if (typeof segments === 'string') return JSON.parse(segments);
+  if (typeof segments === 'string')
+    return parseConversationTextBlocks([segments]);
   const texts: string[] = (
     body.messages?.[0]?.content ??
     (body.contents ?? []).flatMap(
       (content: { parts: unknown[] }) => content.parts,
     )
   ).map((segment: { text?: string }) => segment.text ?? '');
+  return parseConversationTextBlocks(texts);
+}
+
+export function parseConversationTextBlocks(texts: readonly string[]) {
   const first = JSON.parse(texts[0]!);
   if (typeof first.historyLayout !== 'string') return first;
   const header = { ...first };
@@ -179,6 +186,7 @@ export function syntheticConversation(
   } = {},
 ) {
   const http = syntheticApiHttp(...replies);
+  const metadata: ApiHttpRequest[] = [];
   const authorize = jest.fn(
     (request: OutboundProcessingRequest) =>
       options.authorize?.(request) ?? Promise.resolve('authorized' as const),
@@ -191,6 +199,7 @@ export function syntheticConversation(
     selectedAi: {
       selectionStore,
       loadApiKeyOptions: catalog,
+      loadReportApiKeyOption: syntheticConversationMetadata(metadata),
       loadSavedApiKeyOption: (descriptor, selected, store) =>
         loadSavedApiKeyOption(
           {
@@ -214,6 +223,7 @@ export function syntheticConversation(
   });
   return {
     requests: http.requests,
+    metadata,
     authorize,
     catalog,
     services,

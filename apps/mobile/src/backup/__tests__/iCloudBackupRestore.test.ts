@@ -40,6 +40,7 @@ test('imports under the device key in the restore folder, then installs', async 
     "SELECT sqlcipher_export('main', 'orot_icloud_restore_snapshot')",
     'PRAGMA main.user_version = 22',
     'DETACH DATABASE orot_icloud_restore_snapshot',
+    'remove consents',
     'close',
     'openExisting',
     'PRAGMA cipher_integrity_check',

@@ -78,6 +78,10 @@ export async function consumeResponderResponse<TResult>(
     return completeState();
   }
   if (decoded.type === 'request_evidence') {
+    if (context.finalizeForConversationSize) {
+      stop(context, 'The final answer step did not offer any tools.', 'invalid_output');
+      return completeState();
+    }
     if (context.options.provider.capabilities.toolCalling && context.options.tools.length > 0) {
       stop(
         context,

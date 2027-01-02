@@ -1,5 +1,5 @@
-/** Row titles and short lines of the external transfer consent. A line names only what
- * is sent; the full text of each kind stays in its own catalog and opens under the row. */
+/** Group titles and short lines of the external transfer consent. A line names only what
+ * is sent; the full text of each kind stays in its own catalog and follows the line. */
 export const disclosureGroupsKo = {
   'disclosureGroup.conversation': '대화와 기록',
   'disclosureGroup.conversationLine':
@@ -36,8 +36,4 @@ export const disclosureGroupsKo = {
   // When the calendar model is not the recipient and model at the top of the consent.
   'disclosureGroup.calendarTargetLine':
     '일정 제목과 시간만 {recipient}({model})에 보내요 (진료 일정 분류용)',
-  'disclosureGroup.continuingLine':
-    '계속 적용돼요. 모델 설정에서 철회할 수 있어요.',
-  'disclosureGroup.callFeeLine':
-    'API 사용료가 따로 발생할 수 있어요. 기능별 모델의 통합 동의에서 지울 수 있어요.',
 } as const;

@@ -27,16 +27,16 @@ const covered = async (database: Database) =>
     )
   ).rows.map(row => Number(row.n));
 
-const blockedSession = (path: string) =>
+const blockedSession = (path: string, second = 1500) =>
   longSession(path, 9, n =>
-    n === 1 ? '.'.repeat(1400) : n === 2 ? '.'.repeat(1500) : 'ok',
+    n === 1 ? '.'.repeat(1400) : n === 2 ? '.'.repeat(second) : 'ok',
   );
 
 test('a partial summary that cannot take the next turn stays put with no further calls after reopening', async () => {
   await withPromptCheckpointFile(async path => {
-    const first = await blockedSession(path);
+    const first = await blockedSession(path, 5000);
     try {
-      const model = onDeviceModel(undefined, () => '.'.repeat(900));
+      const model = onDeviceModel(6100, () => '.'.repeat(900));
       await conversation(model, first).send();
       expect(model.generate).toHaveBeenCalledTimes(1);
       expect(await covered(first.fixture.database)).toEqual([1]);
@@ -46,7 +46,7 @@ test('a partial summary that cannot take the next turn stays put with no further
 
     const reopened = openSqliteTestDatabase(path);
     try {
-      const model = onDeviceModel();
+      const model = onDeviceModel(6100);
       const live = conversation(model, {
         storage: createConversationArtifactStorage(reopened.database),
         session: { id: 'synthetic-session', version: 0 },
@@ -56,12 +56,22 @@ test('a partial summary that cannot take the next turn stays put with no further
         expect(await covered(reopened.database)).toEqual([1]);
       }
       expect(model.generate).not.toHaveBeenCalled();
+      const retained = await createConversationArtifactStorage(
+        reopened.database,
+      ).readEligiblePromptSession(
+        'synthetic-session',
+        0,
+        new AbortController().signal,
+      );
+      expect(retained?.find(turn => turn.id === 'turn-2')?.answer).toBe(
+        '.'.repeat(5000),
+      );
       for (const seen of live.seen) {
-        // Turn 2 is never cut: it is sent verbatim with every later turn, and
-        // turn 1, covered only by the summary that cannot travel, is reported.
+        // That unfit whole turn and the unusable prefix are reported, never
+        // truncated or misrepresented by a fabricated summary.
         expect(seen.summary).toBeUndefined();
         expect(seen.omitted).toBe(true);
-        expect(seen.turns).toEqual(range(2, 9));
+        expect(seen.turns).toEqual(range(3, 9));
       }
     } finally {
       reopened.close();
@@ -73,7 +83,7 @@ test('a short summary of the oldest turn travels with every later turn verbatim'
   await withPromptCheckpointFile(async path => {
     const first = await blockedSession(path);
     try {
-      const model = onDeviceModel(undefined, () => '.'.repeat(30));
+      const model = onDeviceModel(6100, () => '.'.repeat(30));
       const live = conversation(model, first);
       await live.send();
       await live.send();
@@ -95,7 +105,11 @@ test('a complete summary too long to travel with the latest four turns is never 
   await withPromptCheckpointFile(async path => {
     const first = await longSession(path, 22);
     try {
-      const model = onDeviceModel(undefined, () => '가'.repeat(1700));
+      const probe = onDeviceModel();
+      await conversation(probe, first).send();
+      expect(probe.generate).not.toHaveBeenCalled();
+      const floor = await probe.measure(probe.measuredRequests[1]!);
+      const model = onDeviceModel(floor + 1280 + 700, () => '가'.repeat(1700));
       const live = conversation(model, first);
       await live.send();
       await live.send();

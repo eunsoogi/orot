@@ -1,3 +1,7 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../../agent/execution/testSupport/consentSheet';
 import { analysisPhotoPermissions } from '../../../agent/execution/analysisPhotoScope';
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -18,12 +22,15 @@ import { resolveSettingsConsentOwner } from '../../../agent/execution/settingsCo
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { providerSelectionStore } from '../keychainSelectionStore';
-import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
-test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
-  'only a reviewed Settings action can grant image access: %s',
+test.each([
+  'Settings',
+  'joint Calendar',
+  'model choice inside a feature',
+] as const)(
+  'only the reviewed consent sheet of a save can grant image access: %s',
   async route => {
-    const feature = route === 'non-Settings picker';
+    const feature = route === 'model choice inside a feature';
     const joint = route === 'joint Calendar';
     let receive: ((event: ChatGPTPlanNativeEvent) => void) | undefined;
     const startPhotoResponse = jest.fn(async (requestId: string) => {
@@ -81,7 +88,7 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
         selection,
         recipient,
         remote: true,
-        search: { web: false, medical: !feature },
+        search: { web: false, medical: true },
         store: providerSelectionStore,
         signal,
         isCurrent: () => true,
@@ -97,25 +104,9 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
           expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
         );
         await press('provider-selection-confirm');
-        if (feature) {
-          await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
-          expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
-          expect(
-            (await reloaded.read('conversation', 'model'))?.permissions,
-          ).not.toContainEqual(directPhotoPermission);
-          expect(
-            await reloaded.read('conversation', 'medical-search'),
-          ).toBeNull();
-          for (const permission of analysisPhotoPermissions)
-            expect(
-              (await reloaded.read('conversation', 'model'))?.permissions,
-            ).not.toContainEqual(permission);
-          await expect(authorize(current, signal)).resolves.toBeNull();
-          expect(startPhotoResponse).not.toHaveBeenCalled();
-          return;
-        }
-        const details = await view.findByTestId('inference-disclosure-scope');
-        await openDisclosureRows();
+        await view.findByTestId('inference-disclosure-recipient');
+        await openDisclosureFullText();
+        const details = view.getByTestId('inference-disclosure-full-text');
         expect(details).toHaveTextContent(
           /선택한 사진 최대 세 장과 입력한 질문만[\s\S]+다른 대화나 건강 기록을 자동으로 첨부하지 않습니다/,
         );
@@ -135,9 +126,7 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
         expect(await reloaded.read('conversation', 'model')).toEqual(before);
         await expect(authorize(current, signal)).resolves.toBeNull();
         await press('provider-selection-confirm');
-        await fireEvent.press(
-          await view.findByTestId('inference-disclosure-allow'),
-        );
+        await agreeOnDisclosureSheet();
         await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
         expect(
           (await reloaded.read('conversation', 'model'))?.permissions,
@@ -152,7 +141,7 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
         expect(Boolean(await reloaded.read('calendar'))).toBe(joint);
         if (!joint) {
           const approved = await reloaded.read('conversation', 'model');
-          await view.rerender(selectionView());
+          await view.rerender(selectionView(feature));
           await press('provider-option-0');
           await waitFor(() =>
             expect(

@@ -58,6 +58,8 @@ export const backupRestoreKo = {
     '이름이 겹친 파일 {count}개는 덮어쓰지 않고 따로 옮겨 뒀어요.',
   'restore.success.skippedNote':
     '이 버전의 오롯에서 열 수 없는 파일 {count}개는 건너뛰었어요. 앱을 업데이트한 뒤 다시 복원하면 가져올 수 있어요.',
+  'restore.success.consentNote':
+    '외부 전송 동의와 메뉴 자동 분석은 복원하지 않았어요. 사용하려면 설정에서 다시 선택해 주세요.',
   'restore.success.start': '시작하기',
   'restore.failed.title': '복원하지 못했어요',
   'restore.failed.body':

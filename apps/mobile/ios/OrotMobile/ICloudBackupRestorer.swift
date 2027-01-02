@@ -177,12 +177,12 @@ actor ICloudBackupRestorer {
 
         init(fileManager: FileManager = .default) throws {
             let backup = try ICloudBackupRunner.Paths(fileManager: fileManager)
-            guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            guard let support = LocalDataFolders.root(.support, fileManager: fileManager)
             else { throw ICloudBackupFailure.failed }
             sets = backup.sets
             database = backup.database
-            restores = support.appendingPathComponent("ICloudBackup/Restore", isDirectory: true)
-            preserved = support.appendingPathComponent("PreservedBeforeRestore", isDirectory: true)
+            restores = LocalDataFolders.Folder.backupRestore.location(under: support)
+            preserved = LocalDataFolders.Folder.preservedBeforeRestore.location(under: support)
         }
     }
 }

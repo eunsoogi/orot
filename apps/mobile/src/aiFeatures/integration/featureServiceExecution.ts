@@ -1,3 +1,4 @@
+import type { ScopedHealthRun } from '../../healthEvidence/healthContext/scopedHealthRun';
 import { bindScopedAppReadsWithResults } from './scopedAppReads';
 import type { DeclaredResultTool } from '../../conversationTools/declaredToolResults';
 import { appDataReads } from '../../conversationTools/appDataReads';
@@ -37,10 +38,16 @@ export function toolsFor(
   localResultLimit?: number,
   healthOverview = false,
   feature: 'disease' | 'rag' = 'disease',
+  scopedRun?: ScopedHealthRun,
 ) {
   // Every feature that offers these lookups gets the private index from here.
   const rag = privateEvidenceRagForTurn(data.rag, registry);
-  const healthContext = bindHealthContextTool(data, registry, feature);
+  const healthContext = bindHealthContextTool(
+    data,
+    registry,
+    feature,
+    scopedRun,
+  );
   return [
     ...(healthContext ? [healthContext] : []),
     createLocalEvidenceSearchTool({
@@ -74,6 +81,7 @@ export function toolsFor(
           // Ordinary raw search never sends reviewed-memory items. Keep the
           // cross-store identifier scan, but materialize only its own sources.
           feature === 'rag' && request.input.view !== 'health_overview',
+          scopedRun,
         );
         // Overview selection is SQL-ordered by topic and does not use embedding ranking.
         if (request.input.view === 'health_overview')
@@ -94,6 +102,7 @@ export function toolsFor(
           data,
           registry,
           request.signal,
+          scopedRun,
         );
         return next;
       },
@@ -101,7 +110,7 @@ export function toolsFor(
     // Conversation only, and last so existing tool positions stay stable:
     // imported documents are reachable without guessing their words.
     ...(feature === 'rag'
-      ? [createConversationDocumentTool(data, registry)]
+      ? [createConversationDocumentTool(data, registry, scopedRun)]
       : []),
   ] as const;
 }

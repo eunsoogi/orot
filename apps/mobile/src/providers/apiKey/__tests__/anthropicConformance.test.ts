@@ -71,6 +71,7 @@ describe('Claude structured outputs follow the documented schema subset', () => 
       expect(documentedViolations(schema).length).toBeGreaterThan(0);
       const body = jsonBody(
         wire.generateRequest(key, 'claude-synthetic', {
+          maxOutputTokens: 23456,
           messages: [{ role: 'user', content: 'Q' }],
           responseFormat: { name, schema },
         }),
@@ -102,6 +103,11 @@ describe('Claude structured outputs follow the documented schema subset', () => 
     const provider = createApiKeyLanguageModelProvider({
       descriptor: apiKeyProviders[0]!,
       modelId: 'claude-synthetic',
+      catalogModel: {
+        id: 'claude-synthetic',
+        displayName: 'Claude Synthetic',
+        reportOutputMaximum: 23456,
+      },
       modelDisplayName: 'Claude Synthetic',
       requestKey: async () => key,
       transport: http.transport,
@@ -120,6 +126,7 @@ describe('Claude structured outputs follow the documented schema subset', () => 
   it('turns oneOf into anyOf, which the page lists as the supported form', () => {
     const body = jsonBody(
       wire.generateRequest(key, 'claude-synthetic', {
+        maxOutputTokens: 23456,
         messages: [{ role: 'user', content: 'Q' }],
         responseFormat: { name: 'q', schema: visitQuestionResultSchema },
       }),
@@ -152,7 +159,10 @@ describe('Claude forced tool use follows define-tools', () => {
 
   it('never sends `any` or `tool` and marks tools strict', () => {
     const body = jsonBody(
-      wire.generateRequest(key, 'claude-synthetic', required),
+      wire.generateRequest(key, 'claude-synthetic', {
+        ...required,
+        maxOutputTokens: 23456,
+      }),
     ) as {
       tool_choice: unknown;
       tools: { strict?: boolean; input_schema: unknown }[];
@@ -198,6 +208,11 @@ describe('Claude forced tool use follows define-tools', () => {
     const provider = createApiKeyLanguageModelProvider({
       descriptor: apiKeyProviders[0]!,
       modelId: 'claude-synthetic',
+      catalogModel: {
+        id: 'claude-synthetic',
+        displayName: 'Claude Synthetic',
+        reportOutputMaximum: 23456,
+      },
       modelDisplayName: 'Claude Synthetic',
       requestKey: async () => key,
       transport: http.transport,

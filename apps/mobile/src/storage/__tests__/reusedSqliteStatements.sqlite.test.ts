@@ -1,5 +1,4 @@
 import { reuseStatements } from '../../../test-support/reusedSqliteStatements';
-import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 
 type Row = Record<string, unknown>;
 type Statement = {
@@ -41,12 +40,37 @@ const schema = `
 const calls: readonly (readonly [sql: string, ...values: unknown[]])[] = [
   ['SELECT * FROM entry ORDER BY id'],
   ['SELECT entry.* FROM entry ORDER BY id'],
+  ['SELECT "entry" . * FROM entry ORDER BY id'],
+  ['SELECT DISTINCT * FROM entry ORDER BY id'],
+  ['\uFEFFSELECT * FROM entry ORDER BY id'],
+  ['SELECT \uFEFFALL * FROM entry ORDER BY id'],
+  ['SELECT CAST(1 AS a\uFEFF$p(/*)--*/1)) AS tag, * FROM entry ORDER BY id'],
+  ['WITH a\uFEFF$p(")--") AS (SELECT 1) SELECT * FROM entry ORDER BY id'],
+  ['SELECT a\uFEFF$p * 2 AS twice FROM (SELECT id AS a\uFEFF$p FROM entry)'],
+  ['SELECT id FROM (\uFEFFSELECT * FROM entry) ORDER BY id'],
+  ["SELECT '*', id * 2 AS twice, /* id */ * FROM entry ORDER BY id"],
+  ["SELECT '*', (id) * 2 AS twice /* all, * */ FROM entry ORDER BY id"],
   ['SELECT id, label FROM entry ORDER BY id'],
   ['WITH kept AS (SELECT * FROM entry) SELECT * FROM kept ORDER BY id'],
   ['SELECT count(*) AS total FROM entry'],
+  ['SELECT ? * 2 AS twice', 7],
+  ['SELECT ?1 * 2 AS twice', { '?1': 7 }],
+  ['SELECT :select * 2 AS twice', { ':select': 7 }],
+  ['SELECT $p(--) AS tag, * FROM entry ORDER BY id', { '$p(--)': 'ok' }],
+  ["SELECT coalesce(@p(/*), 'ok') AS tag, * FROM entry ORDER BY id"],
+  [
+    'SELECT $ns::p(a--b) AS tag, * FROM entry ORDER BY id',
+    { '$ns::p(a--b)': 'ok' },
+  ],
   ['SELECT label FROM history ORDER BY rowid'],
   ["INSERT INTO entry(label) VALUES ('returned') RETURNING *"],
   ["DELETE FROM entry WHERE label = 'returned'"],
+  ["INSERT INTO entry(label) VALUES ('twice') RETURNING id * 2 AS twice, *"],
+  ["DELETE FROM entry WHERE label = 'twice'"],
+  ['UPDATE entry SET label=?RETURNING *', 'first'],
+  ['UPDATE entry SET label=?1RETURNING *', { '?1': 'first' }],
+  ['UPDATE entry SET label=:p(/*)RETURNING *', { ':p(/*)': 'first' }],
+  ['UPDATE entry SET label=label \uFEFFRETURNING *'],
   ['INSERT INTO entry(label) VALUES (?)', 'added'],
   ['INSERT INTO entry(label) VALUES (?)'], // Not bound: stored as NULL.
   ["UPDATE entry SET label = label || '!' WHERE label = ?", 'added'],
@@ -159,54 +183,3 @@ test.each(Object.entries(changes))(
     expect(results(change, own => reuseStatements(own, 2))).toEqual(fresh);
   },
 );
-
-test('only the last texts keep their statement, one connection apart from another', () => {
-  const connection = new DatabaseSync(':memory:');
-  const peer = new DatabaseSync(':memory:');
-  const prepare = reuseStatements(connection, 2);
-  const first = prepare('SELECT 1 AS one');
-  const second = prepare('SELECT 2 AS two');
-  expect(prepare('SELECT 1 AS one')).toBe(first);
-  prepare('SELECT 3 AS three'); // Pushes out the text used longest ago.
-  expect(prepare('SELECT 1 AS one')).toBe(first);
-  expect(prepare('SELECT 2 AS two')).not.toBe(second);
-  expect(reuseStatements(peer, 2)('SELECT 1 AS one')).not.toBe(first);
-  connection.close();
-  peer.close();
-});
-
-test('a test that watches or replaces prepare sees every call', () => {
-  const connection = new DatabaseSync(':memory:');
-  const prepare = reuseStatements(connection);
-  const kept = prepare('SELECT 1 AS one');
-  const watch = jest.spyOn(DatabaseSync.prototype, 'prepare');
-  prepare('SELECT 1 AS one');
-  prepare('SELECT 1 AS one');
-  expect(watch).toHaveBeenCalledTimes(2);
-  watch.mockImplementation(() => {
-    throw new Error('Synthetic read failure');
-  });
-  expect(() => prepare('SELECT 1 AS one')).toThrow('Synthetic read failure');
-  watch.mockRestore();
-  expect(prepare('SELECT 1 AS one')).toBe(kept);
-  connection.close();
-});
-
-test('the file queue shows a new column in the first read after the change', async () => {
-  const queue = openOpSqliteFileQueue();
-  try {
-    const { database } = queue;
-    const read = async (sql: string) => (await database.execute(sql)).rows;
-    await database.execute('CREATE TABLE entry(id INTEGER PRIMARY KEY)');
-    await database.execute('INSERT INTO entry DEFAULT VALUES');
-    expect(await read('SELECT * FROM entry')).toEqual([{ id: 1 }]);
-    await database.execute(
-      "ALTER TABLE entry ADD COLUMN note TEXT DEFAULT 'none'",
-    );
-    expect(await read('SELECT * FROM entry')).toEqual([
-      { id: 1, note: 'none' },
-    ]);
-  } finally {
-    await queue.close();
-  }
-});

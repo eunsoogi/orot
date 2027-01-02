@@ -1,3 +1,5 @@
+import { ExternalReadOutcomeUnknownError } from './externalReadFailure';
+import { settleWorkflowOperation } from './workflowOperationJournal';
 import type {
   EvidenceBatch,
   EvidenceSearchOutcome,
@@ -10,7 +12,7 @@ import { referencesFromBatch, validateEvidenceBatch } from './evidence';
 import { observeUntilAbort } from './operationObservation';
 import type { RuntimeContext } from './runtimeContext';
 
-/** An external read whose dispatch intent is durable cannot be abandoned without a completed result. */
+/** An external read whose dispatch is durable must complete or close its exact claim; it never replays. */
 export function journalsEvidenceSearch<TResult>(
   context: RuntimeContext<TResult>,
   tool: EvidenceSearchTool,
@@ -65,6 +67,16 @@ export async function journaledEvidenceSearch<TResult>(
     }
     return batch;
   }
+  if (saved.status === 'closed_unknown') {
+    const gap = settledFailure?.(new ExternalReadOutcomeUnknownError());
+    if (
+      !gap ||
+      request.signal.aborted ||
+      validateEvidenceBatch(gap, request.allowedScope, context.options.execution.budget)
+    )
+      throw new Error('Closed external dispatch cannot be resumed.');
+    return gap;
+  }
   if (saved.status !== 'ready')
     throw new Error('External dispatch outcome cannot be safely replayed.');
   const approval = context.pause.approvalSignal(request.signal);
@@ -101,9 +113,11 @@ export async function journaledEvidenceSearch<TResult>(
     }
     const claim = await journal.begin({ ...identity, revision: saved.revision });
     if (claim.status !== 'claimed') throw new Error('External dispatch ownership was invalidated.');
+    let unknown: ExternalReadOutcomeUnknownError | undefined;
     const result = await observed.value.dispatch().catch((error: unknown) => {
       const gap = request.signal.aborted ? undefined : settledFailure?.(error);
       if (!gap) throw error;
+      if (error instanceof ExternalReadOutcomeUnknownError) unknown = error;
       return gap;
     });
     if (!('status' in result)) {
@@ -112,11 +126,19 @@ export async function journaledEvidenceSearch<TResult>(
         (request.executionLimits !== 'unbounded' &&
           utf8ByteLength(raw) > request.maxPayloadBytes) ||
         result.readMetadata !== undefined ||
-        validateEvidenceBatch(result, request.allowedScope, context.options.execution.budget) ||
-        !(await journal.complete({ ...identity, claim: claim.claim, result: raw }))
+        validateEvidenceBatch(result, request.allowedScope, context.options.execution.budget)
       ) {
         throw new Error('External evidence could not be saved safely.');
       }
+      const completion = { ...identity, claim: claim.claim };
+      const current = unknown?.current;
+      const settled = unknown
+        ? current &&
+          current() &&
+          (await journal.closeUnknownExternal?.(completion, current)) &&
+          current()
+        : (await settleWorkflowOperation(journal, { ...completion, result: raw })) !== 'denied';
+      if (!settled) throw new Error('External evidence could not be saved safely.');
     }
     return result;
   } finally {

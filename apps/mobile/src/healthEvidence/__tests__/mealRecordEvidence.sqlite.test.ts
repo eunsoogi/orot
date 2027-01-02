@@ -14,7 +14,7 @@ import {
   createdAt,
 } from '../../../../../packages/storage/__tests__/mealStorageSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { inferenceConsentCopy } from '../../agent/execution/inferenceConsentCopy';
+import { writeMealRecordSharing } from '../../agent/execution/mealRecordSharing';
 import { saveModelSettingsConsent } from '../../agent/execution/saveModelSettingsConsent';
 import { createSettingsConsentAuthorization } from '../../agent/execution/settingsConsentAuthorization';
 import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../agent/execution/settingsConsentCatalog';
@@ -43,7 +43,7 @@ const scope = {
 };
 
 test.each(['local', 'remote'])(
-  '%s preparation keeps photo data and display-only meal details out of a synthetic model request',
+  '%s preparation follows the meal record switch and keeps photo data and display-only meal details out of a synthetic model request',
   async route => {
     const f = openSavedWebSettingsFixture();
     const { database, close } = openSqliteTestDatabase(':memory:');
@@ -112,8 +112,8 @@ test.each(['local', 'remote'])(
       expect(notice).toBe(
         '사진 4장(첨부 날짜 2026-12-04, 2026-12-05)을 반영하지 못했어요. 전송한 사진 파일을 찾을 수 없음',
       );
-      const save = (meals: boolean) =>
-        saveModelSettingsConsent({
+      const save = async (meals: boolean) => {
+        await saveModelSettingsConsent({
           slot: 'conversation',
           selection: f.selection,
           recipient: f.recipient,
@@ -121,8 +121,9 @@ test.each(['local', 'remote'])(
           store: providerSelectionStore,
           signal,
           isCurrent: () => true,
-          reviewedMealRecords: meals ? true : undefined,
         });
+        await writeMealRecordSharing(meals);
+      };
       let live = true;
       const local = requireSelectedAi({
         status: 'ready',
@@ -164,7 +165,7 @@ test.each(['local', 'remote'])(
         expect(statement.mock.calls[0]![0]).not.toContain('payload_json');
         expect(result?.modelFacts).toEqual([]);
         expect(result?.sources).toEqual([]);
-        expect(result?.exclusion).toMatch(/2건.*전송 동의.*설정/);
+        expect(result?.exclusion).toMatch(/2건은 식단 기록 공유가 꺼져 있어/);
         expect(
           (await denied!(database, { ...period, toExclusive: attached }))
             ?.exclusion,
@@ -196,6 +197,8 @@ test.each(['local', 'remote'])(
         },
       ]);
       expect(result?.exclusion).toMatch(/1건.*2026.*저녁.*인터넷 연결 안 됨/);
+      // Read on the device, or sent: neither line about records that were left out.
+      expect(result?.exclusion).not.toMatch(/반영하지 않았어요/);
       expect(result?.consentScope?.dataCategories).toEqual([
         'health_records',
         'meal_records',
@@ -203,9 +206,6 @@ test.each(['local', 'remote'])(
       const outbound = request(
         JSON.stringify(result!.modelFacts),
         result!.consentScope,
-      );
-      expect(inferenceConsentCopy(outbound).information).toMatch(
-        /식단 기록.*식사 시각, 끼니, 메뉴 이름.*사진은 제외/,
       );
       expect(await consent.authorize(outbound)).toBe('authorized');
       expect(result?.isCurrent?.()).toBe(true);

@@ -32,7 +32,6 @@ extension HealthImportUITests {
         let failedFixture = UITestConditions.element(app, failure)
         // The fixture renders a terminal state when startup cannot mount the app.
         if failedFixture.exists {
-            capture(app, "health-import-fixture-failure")
             XCTFail("Health import startup: \(failedFixture.label)")
             return
         }
@@ -91,19 +90,13 @@ extension HealthImportUITests {
         return plot
     }
 
-    /// The accessibility summary can exist before the SVG plot paints. Check its actual labeled scale.
+    /// A unit test of the chart owns its 90 and 150 BPM scale labels. They are hidden from accessibility here.
     @MainActor
-    func assertRenderedWorkoutChartScale(_ chart: XCUIElement, in app: XCUIApplication) throws {
+    func assertWorkoutChartVisible(_ chart: XCUIElement, in app: XCUIApplication) {
         let sample = RenderedTextUITestConditions.sample(chart, in: app)
+        XCTAssertFalse(sample.frame.isEmpty)
+        XCTAssertFalse(sample.appFrame.isEmpty)
         XCTAssertTrue(sample.appFrame.contains(sample.frame), chart.debugDescription)
-        let screenshot = XCTAttachment(screenshot: sample.screenshot)
-        screenshot.name = "records-workout-heart-rate-rendered-scale"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
-        let visible = try RenderedTextUITestConditions.recognizedText(in: sample).joined(separator: " ")
-        for bpm in ["90", "150"] {
-            XCTAssertNotNil(visible.range(of: #"\b"# + bpm + #"\s*BPM\b"#, options: .regularExpression), visible)
-        }
     }
 
     /// Uses the system screen reader and the stock adjustable chart's real gesture.
@@ -133,7 +126,7 @@ extension HealthImportUITests {
             let previous = chart.label
             chart.swipeDown()
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in chart.label != previous }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, chart.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [changed], on: [chart]), .completed, chart.debugDescription)
         }
         XCTAssertTrue(chart.label.contains(range), chart.label)
         XCTAssertFalse(chart.label.contains("측정되지 않음"), chart.label)
@@ -192,14 +185,6 @@ extension HealthImportUITests {
             receipt(unavailable.domain == "com.apple.xctest.voiceoverservice" && unavailable.code == 3 ? "no_speech" : "service_error")
         }
     }
-
-    @MainActor
-    func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
 }
 
 /// Keep content-free fixture diagnostics separate from the chart assertions.
@@ -225,7 +210,7 @@ enum HealthImportSelectionUITestConditions {
         XCTAssertTrue(choice.waitForAppearance(), app.debugDescription)
         FormUITestConditions.reveal(choice, in: app, scrollID: "settings-permissions-and-sync-scroll")
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in choice.isEnabled }, object: nil)
-        guard UITestConditions.wait(for: [ready]) == .completed else {
+        guard UITestConditions.wait(for: [ready], on: [choice]) == .completed else {
             XCTFail("Selection never became available: \(feature)")
             return
         }
@@ -236,6 +221,6 @@ enum HealthImportSelectionUITestConditions {
             predicate: NSPredicate { _, _ in choice.isEnabled && UITestConditions.checkboxIsChecked(choice) == enabled },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [saved]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [saved], on: [choice]), .completed, app.debugDescription)
     }
 }

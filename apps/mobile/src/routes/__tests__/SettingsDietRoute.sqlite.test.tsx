@@ -6,7 +6,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
+import { t } from '../../i18n';
 import { AppRouteContent } from '../AppRouteContent';
 import {
   appContentLayoutOwner,
@@ -71,7 +72,7 @@ const toggle = 'settings-diet-menu-auto-toggle';
 const title = 'settings-diet-title';
 
 test.each(['compact', 'measured Duo'] as const)(
-  'the diet page owns the registration preference and leads to the model settings for its consent on %s',
+  'the diet page owns the registration preference and puts consent guidance in the existing info on %s',
   async layout => {
     const fixture = await lookupFixture();
     const controller = createNavigationController<AppNavigationRoute>('root');
@@ -98,6 +99,9 @@ test.each(['compact', 'measured Duo'] as const)(
                 {...settings}
                 activeTab="settings"
                 actions={actions}
+                openProviderSettings={() =>
+                  controller.push('settings-provider')
+                }
               />
             )}
           </NavigationRouteAdapter>
@@ -145,26 +149,49 @@ test.each(['compact', 'measured Duo'] as const)(
       await fireEvent.press(mealRecords);
       expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
       expect(screen.getByTestId(toggle)).toHaveProp('value', true);
+      expect(screen.queryByTestId('settings-diet-menu-auto-status')).toBeNull();
       expect(
-        screen.getByTestId('settings-diet-menu-auto-status'),
-      ).toHaveTextContent(
-        '모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
-      );
+        screen.queryByRole('button', { name: '모델 설정 열기' }),
+      ).toBeNull();
+      expect(
+        screen.getByTestId('settings-diet-record-sharing-info'),
+      ).toBeVisible();
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      try {
+        await fireEvent.press(
+          screen.getByTestId('settings-diet-menu-auto-info'),
+        );
+        expect(alert).toHaveBeenCalledWith(
+          t('settings.dietMenuAuto.title'),
+          [
+            t('settings.dietMenuAuto.info'),
+            t('settings.dietMenuAuto.onWithoutConsent'),
+          ].join('\n\n'),
+        );
+      } finally {
+        alert.mockRestore();
+      }
+      expect(controller.getSnapshot().currentRoute.name).toBe('settings-diet');
+      expect(await fixture.setting.read()).toEqual({ state: 'unset' });
+      await back();
       await fireEvent.press(
-        await screen.findByRole('button', { name: '모델 설정 열기' }),
+        await screen.findByTestId('settings-open-provider'),
       );
       await waitFor(() =>
         expect(controller.getSnapshot().currentRoute.name).toBe(
           'settings-provider',
         ),
       );
-      expect(await fixture.setting.read()).toEqual({ state: 'unset' });
       await back();
-      await screen.findByTestId(title);
-      await back();
-      await fireEvent.press(await screen.findByTestId(privacy));
+      const row = await screen.findByTestId(privacy);
+      expect(row).toHaveProp('accessibilityLabel', '개인정보 처리방침');
+      await fireEvent.press(row);
+      await screen.findByTestId('unified-consent-management');
+      expect(controller.getSnapshot().currentRoute.name).toBe(
+        'settings-privacy-policy',
+      );
       expect(
-        await screen.findByTestId('settings-privacy-policy-summary'),
+        screen.getByTestId('settings-privacy-policy-document'),
       ).toBeVisible();
       expect(
         screen.getByTestId('settings-privacy-external-transfer'),

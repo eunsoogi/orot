@@ -1,3 +1,4 @@
+import { rememberDailyReadOrigin } from './dailyReportReadScopeProof';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
@@ -21,6 +22,7 @@ export async function dailyReportGraphDocumentFacts(input: {
 }) {
   const { snapshot, day, groups, facts, data, signal } = input;
   const { admitted } = collectDailyReadOffers(snapshot, groups, day);
+  rememberDailyReadOrigin(admitted, snapshot);
   const spans = [...admitted.values()].flatMap(read =>
     read.span ? [read.span] : [],
   );

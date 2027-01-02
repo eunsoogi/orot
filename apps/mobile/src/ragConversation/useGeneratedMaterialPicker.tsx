@@ -5,7 +5,6 @@ import type {
   ComposerDocument,
   GeneratedMaterialCatalog as Catalog,
 } from './composerDocuments';
-import { confirmSelectedSource } from './confirmSelectedSource';
 import { GeneratedMaterialPickerBody } from './GeneratedMaterialPickerBody';
 import { generatedMaterialTitle } from './savedAttachmentLabel';
 import { t } from '../i18n';
@@ -129,7 +128,7 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
     document: ComposerDocument<'material'>,
     onSend: ConversationScreenProps['onSend'],
   ) => {
-    const { choice, summary } = document;
+    const { choice } = document;
     const { holdRevision, read, identity } = choice;
     return held.send(document, onSend, {
       ready: () => recheck(document),
@@ -140,10 +139,6 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
           holdRevision,
           read,
           identity,
-          confirm: confirmSelectedSource.bind(
-            null,
-            generatedMaterialTitle(choice.preview.kind) + ' ' + summary,
-          ),
         },
       }),
     });

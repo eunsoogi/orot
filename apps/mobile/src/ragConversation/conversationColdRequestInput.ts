@@ -15,10 +15,11 @@ export type ConversationColdRequestInput = {
   >;
   find(id: number): ConversationSession;
   update(id: number, change: Partial<ConversationSession>): void;
+  activeSelection?: (id: number) => number | undefined;
+  retryFailedHistory?: (id: number) => Promise<void>;
   conversationScope(id: number): string;
   cancel(id: number, settled?: boolean): void;
   cold?: ConversationSessionOptions['coldResume'];
-  confirmPhotoResume?: import('./conversationObserver').RagConversationObserver['confirmPhotoResume'];
   retention?: ConversationSessionOptions['retention'];
   controllers: Map<number, AbortController>;
   pendingTurns: Map<number, PendingTurn>;

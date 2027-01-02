@@ -213,9 +213,14 @@ export const port = (path: Path) =>
     readGrant: grants.read,
   });
 /** How many requests one operation put on the network. */
-export async function requestsFor(path: Path) {
+export async function requestsFor(
+  path: Path,
+  observe?: (consent: ReturnType<typeof port>) => void,
+) {
   network.mockClear();
-  await path.send(port(path), path.target).catch(() => undefined);
+  const consent = port(path);
+  observe?.(consent);
+  await path.send(consent, path.target).catch(() => undefined);
   return network.mock.calls.length;
 }
 export const storedGrants = () =>
@@ -223,8 +228,8 @@ export const storedGrants = () =>
     names.map(name => grants.read(paths[name]!.slot, paths[name]!.domain)),
   );
 
-export function openTransferPaths() {
-  selection = storedOverseasSelection();
+export function openTransferPaths(filename?: string) {
+  selection = storedOverseasSelection(filename);
   grants = createSettingsConsentStorage(selection.database);
   globalThis.fetch = network as unknown as typeof fetch;
   return selection;

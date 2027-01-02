@@ -76,7 +76,7 @@ test('hidden/deleted source removes memory and rejects a late retry', async () =
   try {
     await f.artifact.append(turn);
     await processStatementMemoryJobs(f.database, f.memory);
-    await f.artifact.hideSession(turn.sessionId);
+    await f.artifact.removeOwnedSession(turn.sessionId);
     expect(await listSavedMemories(f.storage)).toEqual([]);
     await expect(
       f.memory.remember(conversationStatementMemory(turn)!),

@@ -15,6 +15,7 @@ import {
 } from '../testSupport/savedFileScreenFixture';
 import { fileTurnText } from '../testSupport/selectedFileTurnFixture';
 import { fileTurnModels } from '../testSupport/selectedFileTurnModels';
+import { pairRows } from '../../../../test-support/pairRows';
 
 jest.mock('../../../ragConversation/ConversationSavedRecaps', () => ({
   ConversationSavedRecaps: () => null,
@@ -47,42 +48,35 @@ const events: Record<string, (app: MountedFileConversation) => Promise<void>> =
     'a memory or another local record is deleted': () => deleted(),
     'deleting this conversation fails': async app => {
       jest
-        .spyOn(app.options.retention!, 'hide')
+        .spyOn(app.options.retention!, 'remove')
         .mockRejectedValueOnce(new Error('Synthetic deletion failure.'));
       await act(async () => app.store.remove(app.session().id));
       expect(app.session().deletionError).not.toBe('');
     },
-    'this conversation is deleted and Undo is used': async app => {
-      await act(async () => app.store.remove(app.session().id));
-      expect(app.store.getSnapshot().deleted).not.toBeNull();
-      expect(screen.queryByText(new RegExp(fileClaim))).toBeNull();
-      await act(async () => app.store.undoRemove());
-    },
   };
 
-test.each(
-  Object.keys(events).flatMap(event =>
-    fileTurnModels.map(model => [event, model] as const),
-  ),
-)('the file source still opens on its text after %s: %s', (event, model) =>
-  withMigratedDatabase(async ({ database }) => {
-    const app = await mountFileConversation(model, database);
-    try {
-      await expect(app.openSource()).resolves.toEqual([fileTurnText]);
-      const { id } = app.session();
-      await events[event]!(app);
-      await app.settle();
-      expect(app.session().id).toBe(id);
-      await expect(app.openSource()).resolves.toEqual([fileTurnText]);
-    } finally {
-      await app.close();
-    }
-  }),
+test.each(pairRows(Object.keys(events), fileTurnModels))(
+  'the file source still opens on its text after %s: %s',
+  (event, model) =>
+    withMigratedDatabase(async ({ database }) => {
+      const app = await mountFileConversation(model, database);
+      try {
+        await expect(app.openSource()).resolves.toEqual([fileTurnText]);
+        const { id } = app.session();
+        await events[event]!(app);
+        await app.settle();
+        expect(app.session().id).toBe(id);
+        await expect(app.openSource()).resolves.toEqual([fileTurnText]);
+      } finally {
+        await app.close();
+      }
+    }),
 );
 
 test.each(
-  (['one failed write', 'writes that fail until the retry'] as const).flatMap(
-    failure => fileTurnModels.map(model => [failure, model] as const),
+  pairRows(
+    ['one failed write', 'writes that fail until the retry'] as const,
+    fileTurnModels,
   ),
 )(
   'an unsaved answer keeps its file source when deleting the conversation fails too and the answer is then saved: %s, %s',
@@ -102,7 +96,7 @@ test.each(
         database,
         ({ storage, options }) => {
           fail(jest.spyOn(storage, 'append'));
-          fail(jest.spyOn(options.retention!, 'hide'));
+          fail(jest.spyOn(options.retention!, 'remove'));
         },
       );
       try {

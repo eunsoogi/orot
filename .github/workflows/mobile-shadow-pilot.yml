@@ -3,6 +3,9 @@ name: Mobile shadow selection pilot
 on:
   workflow_call:
     inputs:
+      mobile_mode:
+        required: true
+        type: string
       shards_succeeded:
         required: true
         type: boolean
@@ -29,12 +32,12 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
 
       - name: Download mobile shard artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         continue-on-error: true
         with:
           pattern: ci-unit-component-mobile-*-${{ github.run_id }}-${{ github.run_attempt }}
@@ -60,7 +63,7 @@ jobs:
 
       - name: Upload main mobile test map artifact
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.shards_succeeded }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ci-mobile-test-map-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/mobile-test-map/
@@ -83,13 +86,17 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          MOBILE_MODE: ${{ inputs.mobile_mode }}
         run: |
           shard_args=()
-          for file in artifacts/mobile-shards/*/jest-sanitized.json; do
-            if [[ -f "$file" ]]; then
-              shard_args+=(--shard-result "$file")
-            fi
-          done
+          # Five selected lanes are not an authoritative full execution.
+          if node scripts/ci/run-mobile-selection.mjs full-evidence artifacts/mobile-shards; then
+            for file in artifacts/mobile-shards/*/jest-sanitized.json; do
+              if [[ -f "$file" ]]; then
+                shard_args+=(--shard-result "$file")
+              fi
+            done
+          fi
           node scripts/ci/run-mobile-shadow-pilot.mjs compare \
             --map .cache/mobile-test-map/map.json \
             --base "$PR_BASE_SHA" \
@@ -100,23 +107,6 @@ jobs:
             --output artifacts/mobile-shadow-pilot/comparison.json \
             "${shard_args[@]}"
 
-      # Reuse is compared separately, so it cannot alter or stop the selection comparison above.
-      - name: Record passes and compare same-PR reuse against authoritative results
-        if: ${{ github.event_name == 'pull_request' }}
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/ci/run-mobile-selection.mjs observe artifacts/mobile-shards artifacts/mobile-pass-evidence artifacts/mobile-shadow-pilot/reuse-comparison.json
-
-      - name: Upload recorded passes
-        if: ${{ github.event_name == 'pull_request' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: ci-mobile-pass-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/mobile-pass-evidence/
-          if-no-files-found: ignore
-          retention-days: 2
-
       - name: Compare the complete main run with its predicted tests
         if: ${{ github.event_name != 'pull_request' }}
         env:
@@ -125,7 +115,7 @@ jobs:
 
       - name: Publish missed failures for later runs
         if: ${{ github.event_name != 'pull_request' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ci-mobile-selection-health
           path: artifacts/mobile-selection-health/
@@ -135,7 +125,7 @@ jobs:
 
       - name: Upload PR shadow comparison report
         if: ${{ always() && github.event_name == 'pull_request' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ci-mobile-shadow-pilot-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/mobile-shadow-pilot/

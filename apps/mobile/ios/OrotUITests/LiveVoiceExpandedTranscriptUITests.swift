@@ -83,7 +83,6 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         let shortHeight = shortNeighbor.element.frame.height
         XCTAssertGreaterThan(shortHeight, 0)
         XCTAssertGreaterThan(newest.element.frame.height, shortHeight)
-        captureTranscript(app, name: "expanded-transcript-latest-wrapped-row")
         XCTAssertFalse(isReadable(oldest), "The transcript must overflow before the drag")
         captureGeometry(1)
         // Only the transcript should move when the reader returns to its oldest row.
@@ -97,7 +96,6 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         if oldest.count == 1 {
             XCTAssertGreaterThan(oldest.element.frame.height, shortHeight)
         }
-        captureTranscript(app, name: "expanded-transcript-oldest-wrapped-row")
         XCTAssertFalse(isReadable(newest), "Transcript did not scroll away from the latest row")
         XCTAssertEqual(listening.count, 1)
         XCTAssertEqual(transcript.frame, fixedTranscript)
@@ -119,18 +117,10 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
                 native = value
                 return true
             }, object: nil)
-            _ = UITestConditions.wait(for: [fresh])
+            _ = UITestConditions.wait(for: [fresh], on: [receipt])
         }
         let attachment = XCTAttachment(string: ax + "\n" + native)
         attachment.name = "expanded-transcript-geometry-\(observation)"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    /// Keep pixels for reviewing truncation that the accessibility label and frame cannot expose.
-    private func captureTranscript(_ app: XCUIApplication, name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
     }

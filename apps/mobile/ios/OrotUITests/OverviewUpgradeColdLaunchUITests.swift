@@ -41,7 +41,6 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
                                                           requireHittable: false, keyboardMayBeVisible: false))
             let date = live.staticTexts["\(report.date)에 저장한 보고서"].firstMatch
             XCTAssertTrue(date.waitForAppearance(), "Expected saved date in \(report.kind): \(report.date)")
-            RecordingFixtureUITestConditions.capture(app, "saved-analysis-\(report.kind)-launcher", testCase: self)
 
             let launcher = app.buttons["overview-open-analysis-\(report.kind)"]
             _ = try XCTUnwrap(FormUITestConditions.reveal(launcher, in: app, scroll: scroll,
@@ -54,17 +53,14 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
             let body = detail.staticTexts[report.text].firstMatch
             _ = try XCTUnwrap(FormUITestConditions.reveal(body, in: app, scroll: detailScroll,
                                                           requireHittable: false, keyboardMayBeVisible: false))
-            RecordingFixtureUITestConditions.capture(app, "saved-analysis-\(report.kind)-body", testCase: self)
             let source = detail.buttons[report.citation].firstMatch
             _ = try XCTUnwrap(FormUITestConditions.reveal(source, in: app, scroll: detailScroll,
                                                           requireHittable: true, keyboardMayBeVisible: false))
-            RecordingFixtureUITestConditions.capture(app, "saved-analysis-\(report.kind)-citation", testCase: self)
             source.tap()
             let destination = UITestConditions.element(app, "ai-feature-source-detail")
             let content = UITestConditions.element(app, "ai-feature-source-content")
             XCTAssertTrue(destination.waitForAppearance())
             XCTAssertTrue(content.waitForAppearance(), "Citation must resolve to actual retained evidence")
-            RecordingFixtureUITestConditions.capture(app, "saved-analysis-\(report.kind)-source", testCase: self)
             let closeSheet = app.buttons["conversation-personal-source-close"]
             if closeSheet.exists {
                 XCTAssertTrue(closeSheet.isHittable)
@@ -102,7 +98,7 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
         let dashboardReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             optionalSync.isHittable || overview.isHittable
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [dashboardReady]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [dashboardReady], on: [optionalSync, overview]), .completed)
         // Optional sync can appear on the seeded installation. Leave it off
         // through the user-facing Later control; never approve permissions.
         if optionalSync.isHittable {
@@ -117,7 +113,6 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
         XCTAssertTrue(UITestConditions.exists(detail), app.debugDescription)
         try revealDailyControl(subtitle, in: detail, app: app)
         try revealDailyControl(savedBody, in: detail, app: app)
-        captureDaily("saved-daily-overview-detail", app: app)
 
         let expand = UITestConditions.element(app, "overview-daily-report-source-detail-sources")
         try revealDailyControl(expand, in: detail, app: app)
@@ -133,7 +128,6 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
         try revealDailyControl(weight, in: source, app: app)
         XCTAssertFalse(UITestConditions.element(app, "ai-feature-source-missing").exists)
         XCTAssertFalse(UITestConditions.element(app, "ai-feature-source-changed").exists)
-        captureDaily("saved-daily-overview-authorized-source", app: app)
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         XCTAssertTrue(source.waitForNonExistence(timeout: 10), app.debugDescription)
@@ -144,7 +138,6 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
         try revealDailyControl(subtitle, in: detail, app: app)
         try revealDailyControl(savedBody, in: detail, app: app)
         try revealDailyControl(expand, in: detail, app: app)
-        captureDaily("saved-daily-overview-reopened-detail", app: app)
     }
 
     private func revealDailyControl(_ control: XCUIElement, in scroll: XCUIElement, app: XCUIApplication) throws {
@@ -152,13 +145,6 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
         _ = try XCTUnwrap(FormUITestConditions.reveal(control, in: app, scroll: scroll, keyboardMayBeVisible: false),
                           "The saved Daily element must be reachable: \(control)")
         XCTAssertTrue(control.isHittable, control.debugDescription)
-    }
-
-    private func captureDaily(_ name: String, app: XCUIApplication) {
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = name
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
     }
 
     private func checkOptIn(expectedSeed: String) throws {

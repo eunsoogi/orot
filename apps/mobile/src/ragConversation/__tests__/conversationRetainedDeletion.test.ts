@@ -57,22 +57,18 @@ test('removal aborts a held retry and prevents it from restoring a deleted outpu
     const retry = store.retrySave(1);
     await entered;
     await store.remove(1);
-    await store.undoRemove();
     release();
     await retry;
     expect(await storage.read('id-2')).toBeNull();
-    expect(
-      store.getSnapshot().sessions.find(item => item.id === 1)?.retryingSave,
-    ).toBe(false);
-    expect(
-      store.getSnapshot().sessions.find(item => item.id === 1)?.messages,
-    ).toEqual([]);
+    expect(store.getSnapshot().sessions.some(item => item.id === 1)).toBe(
+      false,
+    );
   } finally {
     f.close();
   }
 });
 
-test('removal revokes a held save so undo cannot receive its late UI completion', async () => {
+test('removal revokes a held save so its late UI completion cannot revive the conversation', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -128,71 +124,12 @@ test('removal revokes a held save so undo cannot receive its late UI completion'
     await committed;
     await store.remove(1);
     expect(await storage.read('id-2')).toBeNull();
-    await store.undoRemove();
     release();
     await running;
-    expect(
-      store
-        .getSnapshot()
-        .sessions.find(item => item.id === 1)
-        ?.messages.map(item => item.content),
-    ).toEqual(['question', 'answer']);
-  } finally {
-    f.close();
-  }
-});
-
-test('a failed undo read stays retryable without reviving the cached answer', async () => {
-  const f = await healthContextFixture();
-  try {
-    const storage = createConversationArtifactStorage(f.database);
-    let sequence = 0;
-    let reads = 0;
-    const retention = createConversationSessionRetention({
-      openStorage: async () => storage,
-      createId: () => `id-${++sequence}`,
-      now: () => '2026-10-05T00:00:00.000Z',
-    });
-    const store = createConversationSessions({
-      retention,
-      restoreSession: async () => {
-        if (++reads === 1) throw new Error('temporarily unavailable');
-        const turn = await storage.read('id-2');
-        return turn
-          ? [{ question: turn.question, answer: turn.answer, citations: [] }]
-          : [];
-      },
-    });
-    store.setDraft(1, 'question');
-    await store.send(1, async (_question, _history, signal, observer) => {
-      await observer!.onRetentionCandidate!(
-        {
-          question: 'question',
-          answer: 'answer',
-          providerId: 'provider',
-          modelId: 'model',
-          sources: f.saved.sources,
-          citations: [f.saved.sources[0]!.reference],
-        },
-        signal!,
-      );
-      return { status: 'answer', answer: 'answer', citations: [] };
-    });
-    await store.remove(1);
-    await store.undoRemove();
-    expect(
-      store.getSnapshot().sessions.find(item => item.id === 1)?.messages,
-    ).toEqual([]);
-    expect(
-      store.getSnapshot().sessions.find(item => item.id === 1)?.restoreFailed,
-    ).toBe(true);
-    await store.retryRestore(1);
-    expect(
-      store
-        .getSnapshot()
-        .sessions.find(item => item.id === 1)
-        ?.messages.map(item => item.content),
-    ).toEqual(['question', 'answer']);
+    expect(store.getSnapshot().sessions.some(item => item.id === 1)).toBe(
+      false,
+    );
+    expect(await storage.read('id-2')).toBeNull();
   } finally {
     f.close();
   }

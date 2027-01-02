@@ -160,9 +160,9 @@ enum ICloudBackupStatusFile {
     static let maxBytes = 16 * 1024
 
     static func url() throws -> URL {
-        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        guard let url = LocalDataFolders.KeptFile.backupStatus.location()
         else { throw ICloudBackupFailure.failed }
-        return support.appendingPathComponent("ICloudBackup/status.json")
+        return url
     }
 
     static func read() -> String? {

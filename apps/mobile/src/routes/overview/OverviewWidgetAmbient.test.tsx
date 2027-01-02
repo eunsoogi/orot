@@ -1,10 +1,5 @@
 import '../../../test-support/mocks/unfocusedNavigator';
-import {
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import {
   NavigationContentFrameContext,
@@ -58,26 +53,12 @@ test.each([
     await fireEvent(grid, 'layout', {
       nativeEvent: { layout: { x: 0, y: 0, width: 342, height: 600 } },
     });
-    const widgetSection = screen.getByTestId(
-      'overview-health-overview-section',
-    );
-    expect(
-      within(widgetSection).queryByTestId('overview-widget-ambient', {
-        includeHiddenElements: true,
-      }),
-    ).toBeNull();
+    expect(screen.getByTestId('overview-health-overview-section')).toBeTruthy();
     expect(
       StyleSheet.flatten(
         screen.getByTestId('overview-metric-sleep').props.style,
       ).width,
     ).toBe(342);
-    expect(
-      within(
-        screen.getByTestId('overview-recent-changes-section'),
-      ).queryByTestId('overview-widget-ambient', {
-        includeHiddenElements: true,
-      }),
-    ).toBeNull();
     await fireEvent.press(screen.getByTestId('overview-metrics-edit'));
     expect(edit).toHaveBeenCalledTimes(1);
   },

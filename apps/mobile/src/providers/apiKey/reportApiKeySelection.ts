@@ -9,21 +9,10 @@ import type {
   ProviderSelection,
   ProviderSelectionOption,
 } from '../selection/types';
-import { loadAnthropicReportModel } from './anthropicReportModel';
+import { selectedModelMetadataAdapter } from './selectedModelMetadataAdapter';
 import { isSafeModelId } from './wireJson';
 
-const reportModelMetadataAdapters = new Map<
-  string,
-  typeof loadAnthropicReportModel
->([['anthropic-api', loadAnthropicReportModel]]);
-
-/** Feature routes ask for the registered read port without learning the
- * vendor identity. A metadata read is not membership or consent. */
-export function supportsReportModelLookup(providerId: string | undefined) {
-  return (
-    providerId !== undefined && reportModelMetadataAdapters.has(providerId)
-  );
-}
+export { supportsReportModelLookup } from './selectedModelMetadataAdapter';
 
 type ReportSelectionDependencies = Pick<
   ApiKeySelectionDependencies,
@@ -47,7 +36,7 @@ export async function loadReportApiKeyOption(
     }
   | { readonly errorCode: ProviderErrorCode }
 > {
-  const loadModel = reportModelMetadataAdapters.get(descriptor.id);
+  const loadModel = selectedModelMetadataAdapter(descriptor.id);
   if (
     !loadModel ||
     selection.providerId !== descriptor.id ||

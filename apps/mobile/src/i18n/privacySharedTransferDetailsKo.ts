@@ -8,7 +8,7 @@ export const privacyNoticeSharedLeadKo = {
   localOnlyLead:
     '기기 내 모델로만 분석할 때는 개인정보를 외부로 전송하지 않습니다. 외부 검색이나 클라우드 백업 등 별도로 켠 기능은 아래 설명에 따라 정보를 전송할 수 있습니다.',
   unifiedConsentLead:
-    '개인정보 처리방침 확인과 국외 이전 동의는 통합 동의에서 각각 선택합니다. 이 문서를 읽는 것만으로는 동의가 저장되지 않습니다.',
+    '국외 이전 동의는 모델 설정을 저장할 때 외부 전송 동의 화면에서 선택합니다. 이 문서를 읽는 것만으로는 동의가 저장되지 않습니다.',
   featureTransferHeading: '기능에 따라 달라지는 전송 내용',
 } as const;
 
@@ -40,7 +40,7 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'public-search-paths',
     title: '검색',
     summary:
-      '의학 문헌 검색은 별도 동의 시 기기 내 모델을 사용해도 EMBL-EBI의 Europe PMC로 검색어를 보낼 수 있습니다. 공개 웹 검색은 ChatGPT 또는 {searchApis}의 웹 검색 기능을 통해 처리합니다. 두 검색의 수신처는 다를 수 있습니다.',
+      '의학 문헌 검색은 동의한 경우 기기 내 모델을 사용해도 EMBL-EBI의 Europe PMC로 검색어를 보낼 수 있습니다. 공개 웹 검색은 ChatGPT 또는 {searchApis}의 웹 검색 기능을 통해 처리합니다. 두 검색의 수신처는 다를 수 있습니다.',
   },
   {
     id: 'voice-calls',
@@ -52,7 +52,7 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'consent-receipts',
     title: '동의 내역',
     summary:
-      '동의 확인용 해시값과 계속 허용한 서비스·모델·수신자·계정 연결 구분값·목적·자료 종류·출처 유형을 저장합니다. 통합 동의에서 고른 처리방침 확인과 국외 이전 선택도 문서 버전과 함께 저장합니다. 동의 내역에는 전송 원문과 기록 ID를 저장하지 않습니다. 동의 내역을 지우면 식사 등록 시 메뉴 사진 자동 분석도 꺼집니다.',
+      '동의 확인용 해시값과 계속 허용한 서비스, 모델, 수신자, 계정 연결 구분값, 목적, 자료 종류, 출처 유형을 저장합니다. 국외 이전 동의 여부도 문서 버전과 함께 저장합니다. 동의 내역에는 전송 원문과 기록 ID를 저장하지 않습니다. 외부 AI 전송 동의를 철회하면 식사 등록 시 메뉴 사진 자동 분석도 꺼집니다.',
   },
   {
     id: 'conversation-and-menu-photos',
@@ -64,7 +64,7 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'organization-connection',
     title: '연결 관리',
     summary:
-      '{organizationApis} 조직 키를 연결할 때 워크스페이스 목록을 확인하고, 권한에 따라 사용량과 비용 집계를 조회할 수 있습니다.',
+      '{organizationApis} 조직 키를 연결할 때 모델 호출에 필요한 워크스페이스 목록을 확인합니다.',
   },
   {
     id: 'local-model-download',
@@ -76,6 +76,6 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'icloud-backup',
     title: '백업',
     summary:
-      'iCloud 백업을 지원하는 버전에서 이 기능을 켜면 백업에는 기기에서 암호화한 기록과 녹음, 의료 문서, 식단 사진이 포함됩니다. 대화 글과 답변은 백업에 포함되지만 대화에 직접 첨부해 전송한 사진 사본은 오롯 iCloud 백업과 iOS 기기 백업에서 제외됩니다. 기기에서 삭제한 기록과 사진은 백업에 남을 수 있습니다. 오롯은 새 백업을 만들 때 기기마다 최근 백업 3개와 지난 7일의 날짜별, 지난 4주의 주별 마지막 백업을 남기고 나머지를 정리합니다. 새 백업이 없으면 이전 백업이 4주보다 오래 남을 수 있습니다. 즉시 제거하려면 백업 목록에서 해당 자료가 포함된 백업을 삭제하세요. 이 기준은 Apple의 자체 보관기간을 의미하지 않습니다.',
+      'iCloud 백업을 지원하는 버전에서 이 기능을 켜면 백업에는 기기에서 암호화한 기록과 녹음, 의료 문서, 식단 사진이 포함됩니다. 대화 글과 답변은 백업에 포함되지만 대화에 직접 첨부해 전송한 사진 사본은 오롯 iCloud 백업과 iOS 기기 백업에서 제외됩니다. 기기에서 삭제한 기록과 사진은 백업에 남을 수 있습니다. 오롯은 새 백업이 완료되면 설치별 최근 백업 3개, 오늘을 포함한 최근 7일의 날짜별 마지막 백업, 이번 주를 포함한 최근 4주의 주별 마지막 백업을 남기고 나머지는 보관 기준에 따라 정리를 시도합니다. 새 백업이 완료되지 않거나 최근 백업 3개에 포함된 경우 이전 백업이 4주보다 오래 남을 수 있습니다. 오롯에서는 개별 백업을 삭제할 수 없습니다. 이 기준은 Apple의 자체 보관기간을 의미하지 않습니다.',
   },
 ];

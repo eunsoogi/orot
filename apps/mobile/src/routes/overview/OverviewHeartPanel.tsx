@@ -1,5 +1,4 @@
 import { OverviewWidgetReorderHeader } from './OverviewWidgetReorderGrip';
-import type { HealthMetricReadState } from '../../healthkit/healthMetricReadOwner';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
@@ -26,6 +25,7 @@ import {
   type HeartReading,
   type OrdinaryHeartReading,
   type HeartPanelState,
+  type WorkoutReadState,
 } from './overviewHeartReading';
 import { appSpacing } from '../../layout/appSpacing';
 import { useOverviewLoadingDisplay } from './useOverviewLoadingDisplay';
@@ -63,10 +63,7 @@ export function OverviewHeartPanel({
   readonly workout?: WorkoutPeriodResult;
   readonly workoutTransient?: boolean;
   readonly workoutPending?: boolean;
-  readonly workoutRead?: HealthMetricReadState<
-    Extract<WorkoutPeriodResult, { status: 'available' }>,
-    () => boolean
-  >;
+  readonly workoutRead?: WorkoutReadState;
   readonly sectionError?: boolean;
 }) {
   const focused = useIsFocused();

@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 // View-only boundary; actual grant persistence and revocation use dedicated SQLite service tests.
 import '../../../../test-support/mocks/modelSettingsSave';
 import {
@@ -67,10 +68,13 @@ test('marks a pending model immediately and keeps confirmation in the same scrol
   ).toBeTruthy();
   expect(save).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
-  expect(save).toHaveBeenCalledWith({
-    providerId: remote.provider.id,
-    modelId: remote.modelId,
-  });
+  await agreeOnDisclosureSheet();
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith({
+      providerId: remote.provider.id,
+      modelId: remote.modelId,
+    }),
+  );
   await rendered.unmount();
   await render(
     <ProviderSelectionScreen
@@ -225,7 +229,6 @@ it('keeps the selected radio inside the conversation viewport without a summary 
   const viewport = screen.getByTestId('model-tab-content-viewport');
   const panel = screen.getByTestId('provider-choices-content');
   expect(viewport).toContainElement(panel);
-  expect(screen.queryByTestId('provider-selection-current-card')).toBeNull();
   await fireEvent.press(screen.getByTestId('provider-option-0'));
   expect(
     screen.getByTestId('provider-option-0').props.accessibilityState.selected,
@@ -236,10 +239,8 @@ it('keeps the selected radio inside the conversation viewport without a summary 
     screen.getByTestId('provider-option-0').props.accessibilityState.selected,
   ).toBe(false);
   await fireEvent.press(screen.getByTestId('model-tab-calendar'));
-  expect(screen.queryByTestId('provider-selection-current-card')).toBeNull();
   await fireEvent.press(screen.getByTestId('model-tab-language'));
   expect(viewport).toContainElement(
     screen.getByTestId('provider-choices-content'),
   );
-  expect(screen.queryByTestId('provider-selection-current-card')).toBeNull();
 });

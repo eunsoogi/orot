@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../../agent/execution/testSupport/consentSheet';
 // View-only boundary; actual grant persistence and revocation use dedicated SQLite service tests.
 import '../../../../test-support/mocks/safeArea';
 import '../../../../test-support/mocks/modelSettingsSave';
@@ -166,40 +167,10 @@ it('allows explicit replacement of an unavailable saved model without automatic 
   await fireEvent.press(screen.getByTestId('provider-option-0'));
   await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
   expect(storage.save).not.toHaveBeenCalled();
-  await fireEvent.press(
-    await screen.findByTestId('inference-disclosure-allow'),
-  );
+  await agreeOnDisclosureSheet();
   expect(storage.save).toHaveBeenCalledTimes(1);
   expect(committed).toHaveBeenCalledTimes(1);
   expect(storage.clear).not.toHaveBeenCalled();
-});
-
-it('does not present a separate search review on any model tab', async () => {
-  const searchPublicWeb = jest.fn();
-  const option = {
-    ...apple,
-    provider: { ...apple.provider, id: saved.providerId, searchPublicWeb },
-    modelId: saved.modelId,
-    privacyBoundary: 'selected-context-remote' as const,
-  };
-  await render(
-    <ProviderSelectionScreen
-      presentation="settings-provider"
-      options={[option]}
-      requirements={requirements}
-      selectionStore={store()}
-    />,
-  );
-  const entry = 'settings-provider-review-web-search';
-  expect(screen.queryByTestId(entry)).toBeNull();
-  for (const tab of ['calendar', 'voice']) {
-    await fireEvent.press(screen.getByTestId('model-tab-' + tab));
-    expect(screen.queryByTestId(entry)).toBeNull();
-    expect(screen.queryByTestId('settings-consent-web')).toBeNull();
-  }
-  await fireEvent.press(screen.getByTestId('model-tab-language'));
-  expect(screen.queryByTestId(entry)).toBeNull();
-  expect(searchPublicWeb).not.toHaveBeenCalled();
 });
 
 it('uses the stationary shared glass to animate the measured model tabs', async () => {

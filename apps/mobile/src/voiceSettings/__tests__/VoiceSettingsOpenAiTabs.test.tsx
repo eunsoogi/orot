@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import '../testSupport/mockVoiceSettingsStore';
@@ -82,21 +83,13 @@ test('shared dock never persists half a pair across decline; a complete fresh pa
   await fireEvent.press(screen.getByTestId('voice-tool-model-gpt-6-sol'));
   expect(save()).toBeEnabled();
   expect(screen.queryByTestId('voice-settings-save')).toBeNull();
-  expect(screen.queryByTestId('live-responses-enable')).toBeNull();
-  expect(screen.queryByTestId('live-responses-disable')).toBeNull();
   expect(screen.queryByText('gpt-unrelated')).toBeNull();
   expect(screen.getByTestId('live-voice-language')).toBeVisible();
   expect(screen.getByTestId('live-voice-voice')).toBeVisible();
   await fireEvent.press(save());
   expect(
     await screen.findByTestId('inference-disclosure-recipient'),
-  ).toHaveTextContent(/OpenAI Live/);
-  await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
-  await waitFor(() =>
-    expect(
-      screen.getByTestId('inference-disclosure-recipient'),
-    ).toHaveTextContent(/OpenAI Responses/),
-  );
+  ).toHaveTextContent('OpenAI Responses (Live), OpenAI Live API');
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('inference-disclosure-cancel'));
   expect(voiceSettingsStore.save).not.toHaveBeenCalled();
@@ -104,15 +97,7 @@ test('shared dock never persists half a pair across decline; a complete fresh pa
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
   await waitFor(() => expect(save()).toBeEnabled());
   await fireEvent.press(save());
-  await fireEvent.press(
-    await screen.findByTestId('inference-disclosure-allow'),
-  );
-  await waitFor(() =>
-    expect(
-      screen.getByTestId('inference-disclosure-recipient'),
-    ).toHaveTextContent(/OpenAI Responses/),
-  );
-  await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
+  await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledTimes(1),
   );
@@ -157,13 +142,7 @@ it('marks each draft and saved state using the model rows, not a separate card',
   await fireEvent.press(api);
   await fireEvent.press(view.getByTestId('voice-tool-model-gpt-6-luna'));
   await fireEvent.press(view.getByTestId('voice-settings-save'));
-  await fireEvent.press(await view.findByTestId('inference-disclosure-allow'));
-  await waitFor(() =>
-    expect(
-      view.getByTestId('inference-disclosure-recipient'),
-    ).toHaveTextContent(/OpenAI Responses/),
-  );
-  await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+  await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(view.getAllByTestId(/^voice-model-group-/)[0]?.props.testID).toBe(
       'voice-model-group-openai-api',
@@ -188,19 +167,10 @@ test('an exact commit receipt that expires before Save continuation does not mar
     await fireEvent.press(
       screen.getByTestId('voice-settings-shared-dock-save'),
     );
-    await fireEvent.press(
-      await screen.findByTestId('inference-disclosure-allow'),
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('inference-disclosure-recipient'),
-      ).toHaveTextContent(/OpenAI Responses/),
-    );
-    await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
+    await agreeOnDisclosureSheet();
     expect(
       await screen.findByText(t('modelSettings.voiceSaveFailed')),
     ).toBeVisible();
-    expect(screen.queryByText(/음성 모델 설정이 완료되지 않았어요/)).toBeNull();
     expect(screen.queryByTestId('voice-current-model')).toBeNull();
     expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledTimes(1);
     expect(voiceSettingsStore.save).not.toHaveBeenCalled();

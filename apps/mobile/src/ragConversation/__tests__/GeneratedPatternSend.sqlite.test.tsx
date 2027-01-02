@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import {
   setup,
   date,
@@ -55,6 +56,7 @@ test.each([
   async mode => {
     const f = await setup(':memory:');
     const db = guardedNativeDatabase(f.db);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const boundary = protectGeneratedPatternSelection(db);
     mockNativeProtection.mockImplementation(boundary.current);
     let sequence = 0;
@@ -140,7 +142,6 @@ test.each([
       await selectPatternFromComposer(mode === 'ready' ? date : undefined);
       await screen.findByRole('button', { name: /^선택한 생성 자료 제거,/ });
       expect(lookup).not.toHaveBeenCalled();
-      expect(screen.queryByText(/^보내기를 누르면/)).toBeNull();
       expect(fake.authorize).not.toHaveBeenCalled();
       if (mode === 'revision')
         await f.db.execute(
@@ -161,7 +162,7 @@ test.each([
       const pressSend = () =>
         act(() => fireEvent.press(screen.getByTestId('rag-conversation-send')));
       await pressSend();
-      // A new recipient does not end the choice: its Send asks for that recipient.
+      // A new recipient does not end the choice: its Send goes to that recipient.
       const sendable = ['ready', 'no-meaningful-difference', 'recipient'];
       if (!sendable.includes(mode)) {
         await waitFor(() =>
@@ -169,7 +170,6 @@ test.each([
         );
         expect(send).not.toHaveBeenCalled();
         expect(lookup).not.toHaveBeenCalled();
-        expect(boundary.confirm).not.toHaveBeenCalled();
         expect(await f.storage.read('pattern-send-2')).toBeNull();
         if (mode === 'notified-deletion') {
           await removeGeneratedMaterialAttachment();
@@ -192,10 +192,10 @@ test.each([
       });
       if (outcome?.status !== 'answer' || !outcome.committedRecordingCitations)
         throw Error('Missing saved source target');
-      expect(boundary.confirm).toHaveBeenCalledWith(
-        expect.any(String),
+      // Choosing the source was the decision; the stored consent names the recipient.
+      expect(alert).not.toHaveBeenCalled();
+      expect(fake.authorize).toHaveBeenCalledWith(
         expect.objectContaining({ recipient }),
-        expect.anything(),
       );
       const [first, second] = lookup.mock.calls.map(([request]) =>
         JSON.stringify(request.messages),
@@ -241,6 +241,7 @@ test.each([
       await view?.unmount();
       store.dispose();
       boundary.restore();
+      alert.mockRestore();
       f.close();
     }
   },

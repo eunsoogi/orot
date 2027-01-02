@@ -4,8 +4,8 @@ import XCTest
 /// The old conversation-list UI must stay absent; all reads use production owners.
 @MainActor
 enum GeneratedRecordsRoutesUITestConditions {
-    static func inspect(_ app: XCUIApplication, suffix: String, testCase: XCTestCase) throws {
-        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+    static func inspect(_ app: XCUIApplication) throws {
+        try NavigationUITestConditions.openTab(app, "records", markers: NavigationUITestConditions.recordsMarkers)
         let browser = UITestConditions.element(app, "generated-report-browser")
         XCTAssertFalse(UITestConditions.element(app, "records-recent-view-all").exists)
         XCTAssertFalse(browser.exists)
@@ -36,8 +36,7 @@ enum GeneratedRecordsRoutesUITestConditions {
                 try RoutesVisibleContentUITestConditions.prose(prose, expected: text, in: app)
             }
             assertReadOnly(app)
-            _ = try NavigationUITestConditions.navigationAction(app, "navigation-back")
-            RecordingFixtureUITestConditions.capture(app, "records-\(key.replacingOccurrences(of: ":", with: "-"))-\(suffix)", testCase: testCase)
+            _ = try NavigationUITestConditions.backPresentation(app)
             // The detail is its own native route without an in-list Back; return through the route Back.
             XCTAssertFalse(app.buttons["generated-report-back"].exists, app.debugDescription)
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
@@ -45,9 +44,8 @@ enum GeneratedRecordsRoutesUITestConditions {
             XCTAssertFalse(UITestConditions.element(app, "generated-report-detail").exists)
             XCTAssertTrue(UITestConditions.exists(row))
         }
-        RecordingFixtureUITestConditions.capture(app, "records-report-list-\(suffix)", testCase: testCase)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["records-title"])
+        NavigationUITestConditions.route(app, markers: NavigationUITestConditions.recordsMarkers)
         XCTAssertTrue(UITestConditions.exists(open))
         XCTAssertFalse(browser.exists)
         let records = try NavigationUITestConditions.navigationAction(app, "navigation-tab-records").control
@@ -129,14 +127,14 @@ enum GeneratedRecordsRoutesUITestConditions {
             XCTAssertTrue(UITestConditions.exists(confirmation), app.debugDescription)
             confirmation.buttons[choice].tap()
             let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !confirmation.exists }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [closed]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [closed], on: [confirmation]), .completed)
             if choice == "취소" {
                 XCTAssertTrue(detail.exists, app.debugDescription)
             }
         }
         NavigationUITestConditions.route(app, markers: ["generated-report-browser"])
         let removed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !detail.exists && !row.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [removed]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [removed], on: [detail, row]), .completed, app.debugDescription)
         XCTAssertFalse(app.alerts["자료를 삭제하지 못했어요."].exists)
     }
 

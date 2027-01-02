@@ -7,11 +7,20 @@ import {
 } from './overviewDefaultClockWitness';
 import { projectOverviewDisplaySteps } from './overviewDisplaySteps';
 import {
+  readStoredWorkoutAnswer,
+  type OverviewWorkoutAnswer,
+} from './overviewWorkoutAnswer';
+import {
+  readStoredFirstDisplay,
+  type StoredFirstDisplay,
+} from './storedFirstDisplay';
+import {
   createRecordRepository,
   type SqlDatabase,
   type SqlExecutor,
   type SyncCheckpoint,
 } from '@orot/storage';
+import { observeColdOverviewGroup as group } from '../../appEntry/coldOverviewGroups';
 import { projectOverviewMetricSnapshot } from './metricLoader';
 import { readOverviewMetricSnapshot } from './metricReadCancellation';
 import {
@@ -33,6 +42,10 @@ export type SelectedOverviewSnapshot = {
   stepsScope?: string;
   pointCommits?: OverviewPointCommitReceipt | undefined;
   settledSteps?: 'partial-empty' | 'unavailable';
+  /** The stored answer of the workout heart rate row; `stale` is to delete. */
+  workoutAnswer?: OverviewWorkoutAnswer | 'stale';
+  /** The first display of the parts beside the charts. */
+  beside?: StoredFirstDisplay;
   chart: Awaited<ReturnType<typeof projectOverviewMetricSnapshot>>;
 };
 
@@ -68,6 +81,31 @@ async function snapshotOverviewPreferences(tx: SqlExecutor) {
   };
 }
 
+/** Everything the first frame draws from storage, in one guarded snapshot:
+ * the selected charts, the stored answer of the workout heart rate row and what
+ * the parts beside the charts show. */
+export async function readStoredOverview(
+  tx: SqlExecutor,
+  now: Date,
+  settleSteps = false,
+): Promise<SelectedOverviewSnapshot> {
+  const snapshot = await readSelectedOverviewProjection(tx, now, settleSteps);
+  const workoutAnswer = await group('workoutAnswer', () =>
+    readStoredWorkoutAnswer(tx, now),
+  );
+  return {
+    ...snapshot,
+    ...(workoutAnswer ? { workoutAnswer } : {}),
+    ...(settleSteps
+      ? {
+          beside: await group('besideCharts', () =>
+            readStoredFirstDisplay(tx, now),
+          ),
+        }
+      : {}),
+  };
+}
+
 /** Selection and chart values must describe the same guarded snapshot. */
 export async function readSelectedOverviewProjection(
   tx: SqlExecutor,
@@ -88,7 +126,9 @@ export async function readSelectedOverviewProjection(
     undefined,
     'overview-display',
   );
-  const clock = await captureDefaultOverviewClock(tx, now, selection);
+  const clock = await group('clocks', () =>
+    captureDefaultOverviewClock(tx, now, selection),
+  );
   const snapshot = {
     selection,
     ...(clock ? { clock } : {}),
@@ -111,7 +151,9 @@ export async function readSelectedOverviewProjection(
   const metrics = { ...settledChart.metrics };
   delete metrics.steps;
   try {
-    const steps = await projectOverviewDisplaySteps(tx, deferredSteps);
+    const steps = await group('steps', () =>
+      projectOverviewDisplaySteps(tx, deferredSteps),
+    );
     if (steps && steps !== 'partial-empty') metrics.steps = steps;
     return {
       ...snapshot,
@@ -189,7 +231,7 @@ export async function loadSelectedOverviewSnapshot(
   return readOverviewMetricSnapshot(
     database,
     signal,
-    tx => readSelectedOverviewProjection(tx, now),
+    tx => readStoredOverview(tx, now),
     true,
   );
 }

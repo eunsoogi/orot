@@ -1,39 +1,19 @@
+import {
+  agreeOnDisclosureSheet,
+  openDisclosureFullText,
+} from '../../../agent/execution/testSupport/consentSheet';
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
+import { literatureToolFixture } from '../testSupport/literatureToolFixture';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { createEuropePmcEvidenceSearchTool } from '@orot/agent-runtime';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
-import { createSettingsConsentAuthorization } from '../../../agent/execution/settingsConsentAuthorization';
-import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../../agent/execution/settingsConsentCatalog';
-import { publicMedicalQueryConsent } from '../../../agent/execution/publicMedicalQueryConsent';
-import { resolveSettingsConsentOwner } from '../../../agent/execution/settingsConsentOwner';
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { providerSelectionStore } from '../keychainSelectionStore';
-import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 test('one explicit model settings approval grants literature search for its separate recipient', async () => {
   const fixture = openSavedWebSettingsFixture();
   const { sql, selection, recipient, reloaded, selectionView, commit } =
     fixture;
-  const search = jest.fn(async () => ({ status: 'empty' as const }));
-  const consent = createSettingsConsentAuthorization({
-    catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
-    resolveOwner: resolveSettingsConsentOwner,
-    readGrant: reloaded.read,
-  });
-  const tool = createEuropePmcEvidenceSearchTool({
-    consent: publicMedicalQueryConsent(consent),
-    service: { search },
-  });
-  const signal = new AbortController().signal;
-  const request = {
-    operationRunId: 'synthetic-literature',
-    operationKey: 'paper-search',
-    input: { query: 'sleep randomized review' },
-    allowedScope: { sourceKinds: ['external_medical' as const] },
-    maxPayloadBytes: 2048,
-    resultLimit: 2,
-    signal,
-  };
+  const { search, tool, request, signal } = literatureToolFixture(fixture);
   try {
     await saveModelSettingsConsent({
       slot: 'calendar',
@@ -64,18 +44,21 @@ test('one explicit model settings approval grants literature search for its sepa
     try {
       const press = (id: string) => fireEvent.press(view.getByTestId(id));
       await press('provider-option-0');
-      expect(view.queryByTestId('settings-consent-medical')).toBeNull();
       await waitFor(() =>
         expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
       );
       await press('provider-selection-confirm');
-      await view.findByTestId('inference-disclosure-scope');
-      await openDisclosureRows();
+      await view.findByTestId('inference-disclosure-recipient');
+      await openDisclosureFullText();
       expect(view.getByTestId('inference-disclosure-scope')).toHaveTextContent(
-        /건강 기록[\s\S]+공개 웹검색[\s\S]+Europe PMC[\s\S]+의학 문헌[\s\S]+캘린더 일정 제목과 시간/,
+        /건강 기록[\s\S]+공개 웹검색[\s\S]+Europe PMC[\s\S]+의학 문헌/,
       );
+      // The calendar model has a valid consent, so it is not asked again.
+      expect(
+        view.getByTestId('inference-disclosure-scope'),
+      ).not.toHaveTextContent(/캘린더 일정 제목과 시간/);
       expect(await reloaded.read('conversation', 'medical-search')).toBeNull();
-      expect(view.queryByTestId('inference-disclosure-save-local')).toBeNull();
+      expect(view.queryByText('동의 없이 저장')).toBeNull();
       await press('inference-disclosure-cancel');
       expect(await reloaded.read('conversation', 'public-web')).toEqual(oldWeb);
       expect(await reloaded.read('calendar')).toEqual(oldCalendar);
@@ -84,9 +67,7 @@ test('one explicit model settings approval grants literature search for its sepa
       });
       expect(search).not.toHaveBeenCalled();
       await press('provider-selection-confirm');
-      await fireEvent.press(
-        await view.findByTestId('inference-disclosure-allow'),
-      );
+      await agreeOnDisclosureSheet();
       await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
       const medical = await reloaded.read('conversation', 'medical-search');
       const web = await reloaded.read('conversation', 'public-web');

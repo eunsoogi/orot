@@ -36,8 +36,8 @@ let mockReceipts: Awaited<ReturnType<typeof lookupFixture>>['receipts'];
 jest.mock('../../../storage/inferenceConsentStorage', () => ({
   inferenceConsentReceipts: {
     has: (digest: string) => mockReceipts.has(digest),
-    save: (digest: string, current: () => boolean) =>
-      mockReceipts.save(digest, current),
+    save: (digest: string, current: () => boolean, more?: readonly string[]) =>
+      mockReceipts.save(digest, current, more),
   },
 }));
 /** The Responses photo model as the app mounts it: a synthetic saved key, a stored

@@ -46,6 +46,7 @@ function buildOption(
       ? {
           data: [
             syntheticAnthropicModel('claude-synthetic-vision-search', {
+              max_tokens: 23_456,
               capabilities: {
                 image_input: { supported: true },
                 server_tools: { web_search: { supported: true } },
@@ -61,7 +62,7 @@ function buildOption(
             },
           ],
         };
-  const catalog = descriptor.wire.parseModels(raw)!;
+  const catalog = descriptor.wire.parseModels(raw, id === 'anthropic-api')!;
   const model = catalog.models[0]!;
   const transport = syntheticApiHttp({
     status: replyStatus,
@@ -113,6 +114,7 @@ test('discloses photo, Claude search, and Gemini joint calendar caution and enfo
   expect(claudeDisclosure.information).toContain('공개 웹검색');
   expect(claudeDisclosure.information).toContain('Google Cloud API');
   expect(claudeDisclosure.vendorNotices).toEqual([
+    t('apiKeyProvider.selectionPaidRegion'),
     t('apiKeyProvider.selectionFreeTier'),
   ]);
   const geminiDisclosure = disclosureFor(
@@ -125,6 +127,7 @@ test('discloses photo, Claude search, and Gemini joint calendar caution and enfo
   expect(gemini.provider.searchPublicWeb).toBeUndefined();
   expect(geminiDisclosure.information).not.toContain('공개 웹검색');
   expect(geminiDisclosure.vendorNotices).toEqual([
+    t('apiKeyProvider.selectionPaidRegion'),
     t('apiKeyProvider.selectionFreeTier'),
   ]);
   const permissions = settingsPermissionsForFeature(

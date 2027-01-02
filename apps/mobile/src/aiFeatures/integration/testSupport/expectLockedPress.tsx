@@ -10,18 +10,34 @@ import type { LockedPhone } from './lockedPhone';
 
 const tree = () => JSON.stringify(screen.toJSON());
 const opened = () => screen.queryByTestId('ai-feature-source-content');
+const terminal = () =>
+  opened() ??
+  screen.queryByText(t('aiFeatures.source.unavailable')) ??
+  screen.queryByTestId('ai-feature-source-missing') ??
+  screen.queryByTestId('ai-feature-source-changed');
 
-/** Mounts what a press opens and waits until it shows a result. */
+/** Supplies the real detail header receipt, not the enclosing route layout. */
+export async function revealSourceDetailHeader() {
+  const header =
+    screen.queryByTestId('ai-feature-source-content-start') ??
+    screen.queryByTestId('ai-feature-source-heading');
+  if (!header) return false;
+  await fireEvent(header, 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width: 280, height: 18 } },
+  });
+  return true;
+}
+
+/** Mounts the source and supplies the same layout receipt as the native
+ * heading or sheet. These host fixtures exercise the real SQLite read, not
+ * the production fallback timer (covered by EvidenceSourceDetailPresentation).
+ * Awaiting the event also lets the renderer commit the reader's result before
+ * asserting it, without racing a separate wall-clock poll. */
 async function press(source: ReactElement) {
   const view = await render(source);
-  await waitFor(() =>
-    expect(
-      opened() ??
-        screen.queryByText(t('aiFeatures.source.unavailable')) ??
-        screen.queryByTestId('ai-feature-source-missing') ??
-        screen.queryByTestId('ai-feature-source-changed'),
-    ).toBeTruthy(),
-  );
+  // A parent may already have settled without opening the detail at all.
+  if (!terminal()) await revealSourceDetailHeader();
+  expect(terminal()).toBeTruthy();
   return view;
 }
 

@@ -1,3 +1,4 @@
+import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
 import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
 import { callModel } from '../src/multiAgent/modelCall';
 import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
@@ -18,7 +19,7 @@ function fixture() {
     timedOut: () => false,
     currentEvidence: { items: [], coverage: [], conflicts: [] },
     options: {
-      provider: {},
+      provider: new InMemoryFakeLanguageModelProvider({ id: 'provider' }),
       execution: { remoteProcessing: false },
       consent: { authorize: async () => 'authorized' },
       revalidateEvidence: async () => true,
@@ -32,16 +33,21 @@ beforeEach(() => jest.mocked(callModel).mockClear());
 test('stream preparation completes with the actual input before the provider starts', async () => {
   const f = fixture();
   let finish!: () => void;
+  let entered!: () => void;
+  const preparationStarted = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
   const barrier = jest.fn(
     () =>
       new Promise<void>((resolve) => {
         finish = resolve;
+        entered();
       }),
   );
   const context = { ...f.context, beforeTaskStream: barrier };
   const pending = callModelWithEvidenceFreshness(context, f.request, () => {});
-  await Promise.resolve();
-  await Promise.resolve();
+  // Observe the actual preparation boundary rather than a fixed number of microtasks.
+  await preparationStarted;
   expect(barrier).toHaveBeenCalledWith(
     expect.objectContaining({ request: f.request, evidence: f.context.currentEvidence }),
     f.controller.signal,

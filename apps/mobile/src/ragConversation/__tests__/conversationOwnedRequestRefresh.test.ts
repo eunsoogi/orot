@@ -102,7 +102,7 @@ test('aggregate-only deletion keeps the completed answer and hiding the conversa
     expect(await handle.readCurrentCompletion()).toBe(
       'Synthetic source-backed answer',
     );
-    await storage.hideSession(
+    await storage.removeOwnedSession(
       result.identity.sessionId,
       result.identity.sessionVersion,
     );

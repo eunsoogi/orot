@@ -1,3 +1,5 @@
+import type { ScopedHealthMembers } from './scopedHealthMembers';
+import { scopedPhysicalColumns } from './scopedHealthMembers';
 import {
   healthContextCalendarParameter,
   healthContextCalendarSql,
@@ -19,27 +21,19 @@ export async function readHealthSymptomContext(
   executor: SqlExecutor,
   days: readonly HealthContextDay[],
   dataAvailableThrough?: string,
+  scoped?: ScopedHealthMembers,
 ): Promise<HealthContextReport['symptoms']> {
-  const occurred =
-    "coalesce(json_extract(r.payload_json, '$.startedAt'), r.effective_at)";
-  const at = localQueryTimestampKeyExpression(occurred);
-  const ingestion = localQueryTimestampKeyExpression('r.ingested_at');
-  const ingestionFilter = dataAvailableThrough ? `AND ${ingestion} <= ?` : '';
-  if (!days.length) throw new RangeError('Invalid health context days.');
+  const { occurred, at, latestParameters, latestSelection } =
+    symptomContextSelection(days, dataAvailableThrough);
   const parameters: SqlValue[] = [
     healthContextCalendarParameter(days),
-    localQueryTimestampKey(days[0]!.fromInclusive),
-    localQueryTimestampKey(days.at(-1)!.toExclusive),
+    ...latestParameters,
   ];
-  if (dataAvailableThrough)
-    parameters.push(localQueryTimestampKey(dataAvailableThrough));
   const count = await executor.execute(
     `SELECT * FROM (
     WITH days(date, from_key, to_key) AS (${healthContextCalendarSql}),
     occurrences AS MATERIALIZED (
-      SELECT ${at} AS at_key FROM symptom_entries r
-      WHERE ${at} >= ? AND ${at} < ?
-        AND ${currentEvidenceCondition('symptom_entry')} ${ingestionFilter}
+      SELECT ${at} AS at_key ${latestSelection}
     ), calendar_events AS (
       SELECT at_key, 1 AS entry, NULL AS calendar_date, NULL AS calendar_to FROM occurrences
       UNION ALL SELECT from_key, 0, date, to_key FROM days
@@ -63,19 +57,18 @@ export async function readHealthSymptomContext(
     typeof row.recorded_days !== 'number'
   )
     throw new Error('Health context returned invalid symptom coverage.');
-  const latestParameters: SqlValue[] = [
-    localQueryTimestampKey(days[0]!.fromInclusive),
-    localQueryTimestampKey(days.at(-1)!.toExclusive),
-  ];
-  if (dataAvailableThrough)
-    latestParameters.push(localQueryTimestampKey(dataAvailableThrough));
   const latest = await executor.execute(
     `SELECT ${occurred} AS occurred,
       json_extract(r.payload_json, '$.description') AS description,
       json_extract(r.payload_json, '$.severity') AS severity
-    FROM symptom_entries r WHERE ${at} >= ? AND ${at} < ?
-      AND ${currentEvidenceCondition('symptom_entry')} ${ingestionFilter}
-      ORDER BY ${at} DESC, r.id`,
+      ${latestSelection} ORDER BY ${at} DESC, r.id`,
+    latestParameters,
+  );
+  await scoped?.read(
+    executor,
+    'symptoms',
+    'symptom_entry',
+    `SELECT ${scopedPhysicalColumns} ${latestSelection} ORDER BY r.id`,
     latestParameters,
   );
   return {
@@ -100,4 +93,26 @@ export async function readHealthSymptomContext(
       };
     }),
   };
+}
+
+/** Exact stock occurrence membership, also used by the live mutation witness. */
+export function symptomContextSelection(
+  days: readonly HealthContextDay[],
+  dataAvailableThrough?: string,
+) {
+  const occurred =
+    "coalesce(json_extract(r.payload_json, '$.startedAt'), r.effective_at)";
+  const at = localQueryTimestampKeyExpression(occurred);
+  const ingestion = localQueryTimestampKeyExpression('r.ingested_at');
+  const ingestionFilter = dataAvailableThrough ? `AND ${ingestion} <= ?` : '';
+  if (!days.length) throw new RangeError('Invalid health context days.');
+  const latestParameters: SqlValue[] = [
+    localQueryTimestampKey(days[0]!.fromInclusive),
+    localQueryTimestampKey(days.at(-1)!.toExclusive),
+  ];
+  if (dataAvailableThrough)
+    latestParameters.push(localQueryTimestampKey(dataAvailableThrough));
+  const latestSelection = `FROM symptom_entries r WHERE ${at} >= ? AND ${at} < ?
+      AND ${currentEvidenceCondition('symptom_entry')} ${ingestionFilter}`;
+  return { occurred, at, latestParameters, latestSelection };
 }

@@ -129,7 +129,7 @@ export const savedMemorySourceChanges: readonly SourceChange[] = [
     cited: cites(note.kind, 'NEW.supersedes_id'),
   },
   { name: 'deleted_meal', event: 'DELETE', ...meal },
-  // A deleted meal keeps its row for a while, so that it can be undone.
+  // Legacy marked meals must close memory even before final startup cleanup.
   {
     name: 'edited_meal',
     event: 'UPDATE',

@@ -34,7 +34,7 @@ export const overviewWidgetStatesKo = {
   'overview.widget.possibility.linkedMaterialDeleted':
     '연결된 자료가 삭제되어 이 결과를 더 이상 표시하지 않아요.',
   'overview.widget.possibility.conversationHidden':
-    '이 분석이 나온 대화가 숨겨져 결과를 표시하지 않아요.',
+    '이 분석이 나온 대화가 삭제되어 결과를 표시하지 않아요.',
   'overview.widget.possibility.create': `${generatedMaterialTitles.possibilities} 만들기`,
   'overview.widget.archiveUnconfirmed':
     '저장한 분석이 있는지 아직 확인하지 못했어요.',
@@ -43,8 +43,6 @@ export const overviewWidgetStatesKo = {
   // Verified disabled causes use the same words on every widget.
   'overview.widget.blocked.model':
     '사용할 모델을 확인하지 못해 지금은 만들 수 없어요.',
-  'overview.widget.blocked.restoring':
-    '대화를 불러오고 있어요. 끝나면 만들 수 있어요.',
   'overview.widget.blocked.restore':
     '대화를 불러오지 못해 지금은 만들 수 없어요.',
   'overview.widget.blocked.connection':

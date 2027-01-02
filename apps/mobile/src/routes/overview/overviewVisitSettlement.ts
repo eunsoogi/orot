@@ -11,6 +11,7 @@ import { latestOverviewVisitMessage } from './overviewVisitDisplayReceipt';
 export type OverviewVisitSettlementOwner = {
   readonly current: () => boolean;
   readonly admission: OverviewVisitQuestionAdmission;
+  readonly holdScopedRetention: (release: () => Promise<void>) => boolean;
   readonly settle: () => Promise<boolean>;
   readonly close: () => void;
 };
@@ -109,14 +110,26 @@ export function useOverviewVisitSettlement(
     let status: ReturnType<OverviewVisitQuestionAdmission['status']> =
       'pending';
     const admission = { status: () => status };
+    let releaseScope: (() => Promise<void>) | undefined;
+    const releaseScopedRetention = () => {
+      const release = releaseScope;
+      releaseScope = undefined;
+      release?.();
+    };
     const retireAdmission = () => {
       if (status === 'pending') status = 'retired';
+      releaseScopedRetention();
     };
     if (signal.aborted) retireAdmission();
     else signal.addEventListener('abort', retireAdmission, { once: true });
     return {
       current,
       admission,
+      holdScopedRetention(release) {
+        if (releaseScope || status !== 'pending' || !current()) return false;
+        releaseScope = release;
+        return true;
+      },
       close() {
         if (active.current === scope) active.current = undefined;
         input.presentation.removeEventListener('abort', retire);

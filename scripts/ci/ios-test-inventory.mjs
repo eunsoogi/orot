@@ -6,7 +6,6 @@ import {
 } from './ios-test-config.mjs';
 import { iosFixtureGroups, selectIosFixtureGroup } from './ios-test-fixture-groups.mjs';
 import { duoTests } from './duo-test-inventory.mjs';
-import { fixtureIsolationTests } from './fixture-isolation-test-phases.mjs';
 import { recordingPersistenceTests } from './recording-persistence-test-phases.mjs';
 import { statePersistenceTests } from './state-persistence-test-phases.mjs';
 import { encounterReviewPersistenceTests } from './encounter-review-test-inventory.mjs';
@@ -129,6 +128,7 @@ export const fixtureTests = [
   'OrotUITests/ConversationA2UIAccessibilityUITests/testVoiceOverReadsCompletedReplyInOrder',
   'OrotUITests/ConversationComposerDockUITests/testFailureKeepsComposerReachable',
   'OrotUITests/ConversationComposerDockUITests/testCompactContinuousConversationRetainsEarlierTurns',
+  'OrotUITests/ConversationComposerDockUITests/testNoticeStaysReadableOverScrolledMessages',
   'OrotUITests/RecordsReadingUITests/testCompactSavedMemoryAndSummaryRemainReadableAtLargeText',
   'OrotUITests/RecordsReadingUITests/testHistoricalMemoryReopensSameOriginalAfterForegroundReturn',
   // Keep the visit-entry review, long question, large text and native keyboard boundary in the fixture suite.
@@ -180,7 +180,6 @@ export function iosTestInventory(profile, suite = 'all') {
       'authentication',
       'preparation',
       'journey',
-      'isolation',
       'recording-persistence',
       'state-persistence',
       'shared-persistence',
@@ -190,7 +189,6 @@ export function iosTestInventory(profile, suite = 'all') {
     (suite === 'preparation' && profile !== 'speech') ||
     (suite === 'journey' && profile !== 'speech') ||
     (suite === 'authentication' && profile !== 'core') ||
-    (suite === 'isolation' && profile !== 'core') ||
     (suite === 'recording-persistence' && profile !== 'core') ||
     (suite === 'state-persistence' && profile !== 'core') ||
     (suite === 'shared-persistence' && profile !== 'core') ||
@@ -201,7 +199,6 @@ export function iosTestInventory(profile, suite = 'all') {
   if (profile === 'duo') return duoTests.slice();
   if (suite === 'journey') return speechJourneyTests.slice();
   if (suite === 'authentication') return interactiveAuthenticationTests.slice();
-  if (suite === 'isolation') return fixtureIsolationTests.slice();
   if (suite === 'recording-persistence') return recordingPersistenceTests.slice();
   if (suite === 'state-persistence') return statePersistenceTests.slice();
   if (suite === 'shared-persistence')
@@ -236,7 +233,6 @@ export function iosTestInventory(profile, suite = 'all') {
   return inventory.filter(
     (identifier) =>
       identifier.startsWith(target + '/') &&
-      !fixtureIsolationTests.includes(identifier) &&
       !recordingPersistenceTests.includes(identifier) &&
       !statePersistenceTests.includes(identifier) &&
       !encounterReviewPersistenceTests.includes(identifier) &&

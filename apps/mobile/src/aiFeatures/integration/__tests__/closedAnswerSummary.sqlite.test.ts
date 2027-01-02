@@ -7,11 +7,13 @@ import {
 } from '../../../storage/testSupport/closedAnswers';
 import { turnsIn } from '../testSupport/closedAnswerRoutes';
 import {
+  closedSummaryAppleRoom,
   isSummaryRequest,
   laterTurns,
   longConversation,
   modelsWithSummary as withSummary,
 } from '../testSupport/longClosedConversation';
+import { pairRows } from '../../../../test-support/pairRows';
 
 test.each(withSummary)(
   '%s: the stored summary holds no original question or answer',
@@ -19,6 +21,13 @@ test.each(withSummary)(
     const f = await longConversation('research missing', model);
     try {
       await f.send();
+      if (model === 'apple') {
+        const [full, floor] = await f.measuredWires();
+        expect(full!.tools).toBeGreaterThan(0);
+        expect(full!.tokens).toBeGreaterThan(closedSummaryAppleRoom);
+        expect(floor!.tools).toBe(full!.tools);
+        expect(floor!.tokens).toBeLessThan(closedSummaryAppleRoom);
+      }
       const { rows } = await f.db.execute(
         'SELECT * FROM conversation_prompt_checkpoints',
       );
@@ -48,20 +57,37 @@ test.each(withSummary)(
   },
 );
 
+test('apple: fitting history stays verbatim without starting a summary', async () => {
+  const f = await longConversation(
+    'research missing',
+    'apple',
+    undefined,
+    undefined,
+    0,
+  );
+  try {
+    const sent = await f.send();
+    const [full] = await f.measuredWires();
+    expect(full!.tools).toBeGreaterThan(0);
+    expect(full!.tokens).toBeLessThanOrEqual(closedSummaryAppleRoom);
+    expect(sent.some(isSummaryRequest)).toBe(false);
+    expect(turnsIn(sent.join(), places)).toEqual(places);
+    expect(await f.stored()).toEqual([]);
+  } finally {
+    f.end();
+  }
+});
+
 test.each(
-  withSummary.flatMap(model =>
-    (
-      [
-        'earlier answer invalid',
-        'summary tombstone',
-        'research missing',
-        'built on an answer of a hidden conversation',
-        'cited record edited',
-        'cited summary deleted',
-        'cited summary deleted, no receipt',
-      ] as const
-    ).map(reason => [model, reason] as const),
-  ),
+  pairRows(withSummary, [
+    'earlier answer invalid',
+    'summary tombstone',
+    'research missing',
+    'built on an answer of a deleted conversation',
+    'cited record edited',
+    'cited summary deleted',
+    'cited summary deleted, no receipt',
+  ] as const),
 )('%s: a stored summary of a turn that is now closed: %s', async (...args) => {
   const f = await longConversation(args[1], args[0]);
   try {

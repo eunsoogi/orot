@@ -1,3 +1,8 @@
+import {
+  agreeOnDisclosureSheet,
+  openedDisclosure,
+  textOnScreen,
+} from '../../agent/execution/testSupport/consentSheet';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
@@ -23,12 +28,17 @@ import {
   createInferenceConsentStorage,
   inferenceConsentReceipts,
 } from '../../storage/inferenceConsentStorage';
+import {
+  createMealRecordSharingStore,
+  mealRecordSharingStore,
+} from '../../storage/mealRecordSharingStorage';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../../storage/settingsConsentStorage';
 import {
   createUnifiedConsentChoicesStore,
   unifiedConsentChoicesStore,
 } from '../../storage/unifiedConsentChoices';
+import { withdrawalMarks } from '../../storage/withdrawalMarks';
 import { classifyDay, dayModel } from '../classifyDayPhotos';
 import { dietClassificationModelStore } from '../dietClassificationModel';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
@@ -43,12 +53,15 @@ import {
   mealPhotoVendorDouble,
   mealPhotoVendors,
 } from './mealPhotoVendorDouble';
-import { openDisclosureRows } from '../../agent/execution/testSupport/openDisclosureRows';
 
 jest.mock(
   'react-native-keychain',
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
+);
+// The marks of an unfinished withdrawal are in the same synthetic Keychain.
+jest.mock('../../storage/withdrawalMarks', () =>
+  jest.requireActual('../../storage/withdrawalMarks'),
 );
 jest.mock('../../storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(),
@@ -65,10 +78,11 @@ function delegate<T extends object>(target: T, real: T) {
   ) as jest.SpyInstance[];
 }
 
-/** The production stores, consents and model settings over one in-memory database and
- * Keychain. The vendors' HTTP is a double that records every photo it receives. */
-export async function mealPhotoSettingsFixture() {
-  const meals = await lookupFixture();
+/** The production stores, consents and model settings over one Keychain and one
+ * database, in memory unless a file is named. The vendors' HTTP is a double that records
+ * every photo it receives. */
+export async function mealPhotoSettingsFixture(filename?: string) {
+  const meals = await lookupFixture(filename);
   // The app opens its encrypted database for each of these stores.
   const grants = createSettingsConsentStorage(meals.database);
   jest.mocked(settingsConsentRepository).mockResolvedValue(grants);
@@ -82,10 +96,14 @@ export async function mealPhotoSettingsFixture() {
       unifiedConsentChoicesStore,
       createUnifiedConsentChoicesStore(meals.database),
     ),
+    ...delegate(
+      mealRecordSharingStore,
+      createMealRecordSharingStore(meals.database),
+    ),
   ];
   const removeFingerprint = installConsentFingerprint();
   const vendor = mealPhotoVendorDouble();
-  const { requests, connect } = vendor;
+  const { requests, receivers, connect } = vendor;
 
   const ports = createDietMenuAnalysisPorts({
     resolveSelected: () => captureMealMenuModel().resolveSelected(),
@@ -127,12 +145,6 @@ export async function mealPhotoSettingsFixture() {
     return [...results];
   }
 
-  /** The disclosed information with every row opened. */
-  const sheet = async () => {
-    await screen.findByTestId('inference-disclosure-scope', undefined, wait);
-    await openDisclosureRows();
-    return screen.getByTestId('inference-disclosure-scope');
-  };
   const confirmButton = () => screen.getByTestId('provider-selection-confirm');
   /** The menu or day sorting model section of the model settings. */
   const openPanel = (kind: 'menu' | 'diet', option: ProviderSelectionOption) =>
@@ -180,35 +192,28 @@ export async function mealPhotoSettingsFixture() {
     ports,
     /** Photos of every request that reached the vendor. */
     requests,
+    receivers,
     connect,
     findMenu,
     sortDay,
-    openPanel,
     choosePanel,
     chooseConversation,
     press: (node: Parameters<typeof fireEvent.press>[0]) =>
       fireEvent.press(node),
     confirm: () => fireEvent.press(confirmButton()),
-    sheet,
-    /** All text on screen once the consent is open, without line breaks. */
+    sheet: openedDisclosure,
+    /** All text on screen once the consent is open. */
     async shownText() {
-      const texts: string[] = [];
-      const walk = (node: unknown) => {
-        if (typeof node === 'string') texts.push(node);
-        else if (Array.isArray(node)) node.forEach(walk);
-        else if (node && typeof node === 'object' && 'children' in node)
-          walk(node.children);
-      };
-      await sheet();
-      walk(screen.toJSON());
-      return texts.join(' ').replace(/\s+/g, ' ');
+      await openedDisclosure();
+      return textOnScreen();
     },
-    allow: () =>
-      fireEvent.press(screen.getByTestId('inference-disclosure-allow')),
+    allow: agreeOnDisclosureSheet,
     cancel: () =>
       fireEvent.press(screen.getByTestId('inference-disclosure-cancel')),
     async reset() {
-      requests.length = 0;
+      requests.length = receivers.length = 0;
+      await withdrawalMarks.clear('transfers');
+      await withdrawalMarks.clear('overseas');
       for (const store of [
         providerSelectionStore,
         mealMenuClassificationModelStore,
@@ -220,6 +225,7 @@ export async function mealPhotoSettingsFixture() {
         await apiKeyCredentialStore(apiKeyProviderDescriptor(id)!).removeKey();
       // The first read of each table also creates it.
       await mealMenuAutoAnalysisStore.read();
+      await mealRecordSharingStore.read();
       await localMealMenuRecognitionConsent().recorded({
         providerId: 'synthetic',
         modelId: 'synthetic',
@@ -228,6 +234,7 @@ export async function mealPhotoSettingsFixture() {
       for (const table of [
         'inference_consent_receipts',
         'meal_menu_auto_analysis',
+        'meal_record_sharing',
       ])
         await meals.database.transaction(async tx => {
           await tx.execute(`DELETE FROM ${table}`);

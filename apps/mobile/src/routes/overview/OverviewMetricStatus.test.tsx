@@ -89,25 +89,6 @@ test('a chart with one recorded day still renders the chart', async () => {
   expect(screen.queryByText(windowEmpty)).toBeNull();
 });
 
-test('four settled empty heart readings keep labeled dash-BPM placeholders', async () => {
-  await render(
-    <OverviewHeartPanel
-      width={320}
-      metrics={{}}
-      state="ready"
-      workout={{ status: 'emptyVisible' }}
-    />,
-  );
-
-  const panel = within(screen.getByTestId('overview-heart-panel'));
-  expect(panel.getByTestId('overview-heart-empty-readings')).toBeTruthy();
-  expect(panel.getAllByText('– BPM')).toHaveLength(4);
-  expect(panel.getAllByLabelText(/기록이 없어요\./u)).toHaveLength(4);
-  expect(panel.queryByText('120 BPM')).toBeNull();
-  expect(panel.queryByText('최근 심박수 기록이 없어요.')).toBeNull();
-  expect(panel.queryByTestId('overview-heart-subrows')).toBeNull();
-});
-
 test('one heart value keeps all four rows', async () => {
   const resting: OverviewMetricProjection = {
     ...olderOnly('steps', 'count/min', 58),

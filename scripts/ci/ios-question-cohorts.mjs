@@ -30,6 +30,7 @@ export const questionCohorts = {
       'KeyboardSafeAreaUITests/testKoreanPrimaryActionRemainsReachableWithLargeTextAndKeyboardOpen',
       'ConversationComposerDockUITests/testFailureKeepsComposerReachable',
       'ConversationComposerDockUITests/testCompactContinuousConversationRetainsEarlierTurns',
+      'ConversationComposerDockUITests/testNoticeStaysReadableOverScrolledMessages',
       'ConversationA2UIAccessibilityUITests/testCompletedReplyAccessibilityLayoutScalesWithDynamicType',
       'ConversationA2UIAccessibilityUITests/testVoiceOverReadsCompletedReplyInOrder',
       'ConversationVisitPreparationUITests/testLongPreparedQuestionKeepsAccessibleOrderWithLargeTextAndKeyboard',

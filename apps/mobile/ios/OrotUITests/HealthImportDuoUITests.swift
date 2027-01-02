@@ -24,6 +24,7 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
             app.terminate()
         }
 
+        try RoutesAppearanceUITestConditions.prepare(app)
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tap(app, "records-open-health-library")
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
@@ -32,10 +33,8 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(node(app, "privacy-health-information").exists, app.debugDescription)
         XCTAssertTrue(node(app, "settings-permissions-and-sync-title").exists, app.debugDescription)
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self, captureOriginal: { appearance = $0 })
-        capture(app, "health-data-library-light")
         _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
         XCTAssertTrue(node(app, "privacy-health-information").exists, app.debugDescription)
-        capture(app, "health-data-library-dark")
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
@@ -88,7 +87,6 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
         _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
         XCTAssertEqual(feature.value as? String, selectedValue, app.debugDescription)
         XCTAssertTrue(permission.exists, app.debugDescription)
-        capture(app, "health-data-settings-dark")
 
         let portraitWidth = layout.frame.width
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -129,7 +127,6 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
         XCTAssertFalse(sourcePanel.descendants(matching: .any).matching(identifier: "unified-import-feature-status-heartRate").firstMatch.exists, app.debugDescription)
         assertPanelsDoNotOverlap(app)
         assertSupportingContentStaysInMeasuredRegions(app)
-        capture(app, "health-import-before-geometry-change")
 
         let scroll = node(app, "unified-import-scroll")
         let portraitWidth = scroll.frame.width
@@ -138,7 +135,6 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
         assertSelectedRunIsRetained(app)
         assertPanelsDoNotOverlap(app)
         assertSupportingContentStaysInMeasuredRegions(app)
-        capture(app, "health-import-landscape-pending")
 
         let landscapeWidth = scroll.frame.width
         XCUIDevice.shared.orientation = .portrait
@@ -173,7 +169,6 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
         XCTAssertLessThanOrEqual(abs(source.frame.minX - activity.frame.minX), 1, app.debugDescription)
         XCTAssertGreaterThanOrEqual(activity.frame.minY, source.frame.maxY, app.debugDescription)
         assertSupportingContentStaysInMeasuredRegions(app)
-        capture(app, "health-import-large-text-pending")
 
         tap(app, "unified-import-cancel")
         UITestConditions.value(node(app, "unified-import-status"), equals: "cancelled")
@@ -224,7 +219,7 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
             },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [element]), .completed)
     }
 
     @MainActor
@@ -238,13 +233,5 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
     @MainActor
     private func node(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         UITestConditions.element(app, identifier)
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

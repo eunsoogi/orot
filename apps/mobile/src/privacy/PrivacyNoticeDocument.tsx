@@ -1,5 +1,11 @@
-import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useState, type RefObject } from 'react';
+import {
+  Linking,
+  Pressable,
+  StyleSheet,
+  View,
+  type HostInstance,
+} from 'react-native';
 import { t } from '../i18n';
 import type {
   PrivacyNoticeDocumentContent,
@@ -9,11 +15,20 @@ import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
-import { AppText as Text } from '../layout/AppText';
-import { settingsListColors } from '../routes/settingsListColors';
+import { DocumentText as Text } from '../layout/DocumentText';
+import { settingsTextSurface } from '../routes/settingsListColors';
 
 interface PrivacyNoticeDocumentProps {
   readonly document: PrivacyNoticeDocumentContent;
+  /** Off where the screen itself already has the title of the document. */
+  readonly titled?: boolean;
+  /** The title, for a page that scrolls to it. */
+  readonly headingRef?: RefObject<HostInstance | null>;
+  /** The heading of one section, for a page that scrolls to it. */
+  readonly sectionHeading?: {
+    readonly id: string;
+    readonly ref: RefObject<HostInstance | null>;
+  };
   readonly testID?: string;
 }
 
@@ -24,6 +39,9 @@ interface PrivacyNoticeDocumentProps {
  */
 export function PrivacyNoticeDocument({
   document,
+  titled = true,
+  headingRef,
+  sectionHeading,
   testID,
 }: PrivacyNoticeDocumentProps) {
   const [failedLinkId, setFailedLinkId] = useState<string | null>(null);
@@ -36,9 +54,16 @@ export function PrivacyNoticeDocument({
   return (
     <View style={styles.container} testID={testID}>
       <Text style={styles.body}>{document.draftStatus}</Text>
-      <Text accessibilityRole="header" style={styles.documentTitle}>
-        {document.title}
-      </Text>
+      {titled ? (
+        <Text
+          accessibilityRole="header"
+          ref={headingRef}
+          style={styles.documentTitle}
+          testID={testID ? `${testID}-title` : undefined}
+        >
+          {document.title}
+        </Text>
+      ) : null}
       <Text style={styles.leadHighlight}>{document.localOnlyLead}</Text>
       <Text style={styles.body}>{document.unifiedConsentLead}</Text>
       {document.sections.map(section => (
@@ -47,7 +72,14 @@ export function PrivacyNoticeDocument({
           style={styles.section}
           testID={`${document.id}-section-${section.id}`}
         >
-          <Text accessibilityRole="header" style={styles.sectionHeading}>
+          <Text
+            accessibilityRole="header"
+            ref={
+              section.id === sectionHeading?.id ? sectionHeading.ref : undefined
+            }
+            style={styles.sectionHeading}
+            testID={`${document.id}-section-${section.id}-title`}
+          >
             {section.heading}
           </Text>
           {section.paragraphs?.map((paragraph, index) => (
@@ -128,11 +160,8 @@ function NoticeLinkButton({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: settingsListColors.row,
-    borderRadius: appRadii.card,
+    ...settingsTextSurface,
     gap: appSpacing.md,
-    paddingHorizontal: appSpacing.lg,
-    paddingVertical: appSpacing.md,
   },
   documentTitle: {
     color: appColors.text,

@@ -26,6 +26,7 @@ import {
 import {
   prepareVectorRevisions,
   readVectorRevisions,
+  retireLegacyE5Vectors,
   saveVectorRevision,
   vectorDocumentFingerprint,
 } from './ragVectorStoreRevision';
@@ -134,7 +135,7 @@ export class SqlCipherVectorStore extends VectorStore {
     );
     await this.prepare();
     await this.database.transaction(async transaction => {
-      const storage = this.transactionStorage(transaction);
+      const storage = await this.transactionStorage(transaction);
       const eligible = await eligibleVectorChunks(chunks, storage);
       if (eligible.length !== chunks.length)
         throw new Error('Removed evidence cannot be indexed again.');
@@ -155,6 +156,7 @@ export class SqlCipherVectorStore extends VectorStore {
           fingerprints[index],
         );
       }
+      if (chunks.length) await retireLegacyE5Vectors(transaction, this.model);
     });
     return chunks.map(chunk => chunk.id);
   }
@@ -231,14 +233,8 @@ export class SqlCipherVectorStore extends VectorStore {
     await prepareVectorRevisions(this.database);
   }
 
-  private transactionStorage(
-    transaction: SqlTransaction,
-  ): SqlCipherRagEmbeddingStorage {
-    // Join one owning transaction for vector/revision writes and deletion/freshness reads.
-    // The facade does not commit or open a nested transaction on the native connection.
-    return new SqlCipherRagEmbeddingStorage({
-      execute: (sql, values) => transaction.execute(sql, values),
-      transaction: operation => operation(transaction),
-    });
+  private transactionStorage(transaction: SqlTransaction) {
+    // Reuse the exact caller-owned schema proof, without new DDL or a nested commit.
+    return SqlCipherRagEmbeddingStorage.forCallerTransaction(transaction);
   }
 }

@@ -3,6 +3,7 @@ import { withLiveConsentSignal } from '../../agent/execution/withLiveConsentSign
 import { t } from '../../i18n';
 import {
   ExternalReadFailedError,
+  ExternalReadOutcomeUnknownError,
   isExecutionConsentCurrent,
 } from '@orot/agent-runtime';
 import { publicSearchToolDefinitions } from './publicSearchToolDefinitions';
@@ -25,8 +26,7 @@ import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import { jsonByteLength, stableJson } from './evidenceUtils';
 import {
   PUBLIC_WEB_SOURCE_ID,
-  distinctPublicWebSources,
-  publicWebSources,
+  admittedPublicWebSources,
 } from '../../externalMedicalEvidence/publicWebSources';
 import { stoppablePublicWebRequest } from './stoppablePublicWebRequest';
 import { publicWebCoverage } from './publicWebCoverage';
@@ -50,6 +50,7 @@ export function createPublicWebEvidence(input: {
   readonly restoredReferences?: ProtectedExternalReferences;
   /** Optional conversation research may proceed with an explicit retrieval gap. */
   readonly recoverUnavailable?: boolean;
+  readonly onPublicWebResult?: (failureCode?: string) => void;
   readonly beforeDispatch?: (
     query: string,
     signal: AbortSignal,
@@ -122,6 +123,8 @@ export function createPublicWebEvidence(input: {
         query,
         request.signal,
       );
+      const current = () =>
+        !request.signal.aborted && isExecutionConsentCurrent(consent, outbound);
       const approved = await consent.authorize(outbound);
       if (approved !== 'authorized' || request.signal.aborted || !scoped())
         return { status: 'consent_required' };
@@ -146,18 +149,19 @@ export function createPublicWebEvidence(input: {
             );
           if (request.signal.aborted)
             throw new Error('Public web search was cancelled.');
-          if (!isExecutionConsentCurrent(consent, outbound))
-            throw new Error('Public search permission changed.');
+          if (!current()) throw new Error('Public search permission changed.');
           // Reserve before external dispatch so an exhausted restored counter cannot repeat an identity.
           const sequence = references.nextSequence();
-          // Never recover cancellation, unexpected adapter errors, or provenance/storage failures.
           const result = await withLiveConsentSignal(
             consent,
             outbound,
-            signal => stoppablePublicWebRequest(search, query, signal),
+            signal => stoppablePublicWebRequest(search, query, signal, current),
           );
           if (request.signal.aborted)
             throw new Error('Public web search was cancelled.');
+          // Keep exact public consent current through the subsequent journal closure.
+          if (result instanceof ExternalReadOutcomeUnknownError) throw result;
+          input.onPublicWebResult?.(result.ok ? undefined : result.error.code);
           if (!result.ok) reportPublicSearchProviderFailure(result.error.code);
           if (
             !result.ok &&
@@ -188,6 +192,16 @@ export function createPublicWebEvidence(input: {
             response.callCount < 1
           )
             throw new Error('The public web response was invalid.');
+          const sources = admittedPublicWebSources(response.citations);
+          // The provider settled, but no page can supply an openable source. This known
+          // failure uses the existing optional-read boundary, never unknown-dispatch recovery.
+          if (!sources.length) {
+            if (input.recoverUnavailable)
+              return publicWebUnavailableEvidence('unavailable');
+            throw new ExternalReadFailedError(
+              'Public web source links were invalid.',
+            );
+          }
           const at = (input.now ?? (() => new Date().toISOString()))();
           const item = {
             sourceKind: 'external_medical' as const,
@@ -203,16 +217,14 @@ export function createPublicWebEvidence(input: {
               title: t('externalMedicalEvidence.publicSearchSourceTitle'),
               retrievedAt: at,
               revisionBasis: 'retrieval_snapshot',
-              sources: distinctPublicWebSources(response.citations),
+              sources,
             },
             content: `Provenance: model-generated explanation from a bounded public web search, not original source passages or personal findings.\n${response.text}`,
           };
-          if (!publicWebSources(item))
-            throw new Error('Public web source links were invalid.');
           const batch: EvidenceBatch = {
             items: [item],
             conflicts: [],
-            coverage: [coverageFor(response.citations)],
+            coverage: [coverageFor(sources)],
           };
           if (
             request.executionLimits !== 'unbounded' &&

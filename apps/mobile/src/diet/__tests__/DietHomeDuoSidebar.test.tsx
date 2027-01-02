@@ -7,12 +7,10 @@ import { act, render, screen, waitFor } from '@testing-library/react-native';
 import type { NavigationRootLayout } from '../../navigation/navigationRootLayout';
 import { useNavigationActionPlacement } from '../../navigation/useNavigationActionPlacement';
 import { DietHomeRoute } from '../DietHomeRoute';
-import { DIET_UNDO_MS, startMealUndo } from '../dietUndo';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   duo,
   DuoHost,
-  pressRail,
   railActions,
   railIds,
   renderDietPageActions,
@@ -20,17 +18,22 @@ import {
 } from '../testSupport/dietDuoSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 
-/** #3246: Duo 식단 목록 keeps "+" and undo on the measured side rail. */
+/** Duo 식단 목록 keeps "+" on the measured side rail. */
 jest.mock('../../navigation/useNavigationActionPlacement', () => ({
   useNavigationActionPlacement: jest.fn(() => 'contextual'),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 
-async function deleteAndOfferUndo(mealId: string) {
+async function deleteStoredMeal(mealId: string) {
   await act(async () => {
     await fixture.repository.deleteMeal(mealId, new Date().toISOString());
-    startMealUndo(fixture.session, fixture.repository, mealId);
+    fixture.session.changed({
+      deletionNotice: {
+        date: fixture.session.getState().date,
+        selectionEnded: false,
+      },
+    });
   });
 }
 
@@ -78,12 +81,10 @@ describe('식단 목록', () => {
     },
   );
 
-  test('the six-second undo leads the rail, takes focus without an announcement, then "+" returns to slot 0', async () => {
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask'] });
+  test('a permanent deletion keeps the rail actions and focuses the home title', async () => {
     const announce = jest
-      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
       .mockImplementation(() => {});
-    announce.mockClear();
     const focus = jest
       .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
       .mockImplementation(() => {});
@@ -94,64 +95,32 @@ describe('식단 목록', () => {
       </DuoHost>,
     );
     await screen.findByTestId('diet-meals');
-    await deleteAndOfferUndo(mealId);
-    await screen.findByTestId('diet-undo-bar');
-    expect(railIds()).toEqual([
-      'diet-undo-delete',
-      'diet-add',
-      'diet-export-select',
-    ]);
-    expect(announce).not.toHaveBeenCalled();
-    expect(focus.mock.lastCall?.[0]).toMatchObject({
-      props: expect.objectContaining({ testID: 'diet-undo' }),
-    });
-    await act(async () => {
-      jest.advanceTimersByTime(DIET_UNDO_MS - 1);
-    });
-    expect(railIds()[0]).toBe('diet-undo-delete');
-    expect(fixture.native.commitPhotoDeletion).not.toHaveBeenCalled();
-    await act(async () => {
-      jest.advanceTimersByTime(1);
-    });
-    await waitFor(() =>
-      expect(railIds()).toEqual(['diet-add', 'diet-export-select']),
+    const photoIds = (await fixture.repository.readMeal(mealId))!.photos.map(
+      photo => photo.id,
     );
-    expect(fixture.native.commitPhotoDeletion).toHaveBeenCalledTimes(1);
-    expect(fixture.hidden.size).toBe(0);
+    expect(photoIds).toHaveLength(1);
+    await deleteStoredMeal(mealId);
+    await screen.findByTestId('diet-empty');
+    expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
     expect(await fixture.repository.readMeal(mealId)).toBeNull();
+    expect(fixture.native.discardPhotos).toHaveBeenCalledWith(photoIds);
+    expect(fixture.files.size).toBe(0);
+    expect(fixture.hidden.size).toBe(0);
+    await waitFor(() =>
+      expect(announce).toHaveBeenCalledWith('식사를 지웠어요.', {
+        queue: true,
+      }),
+    );
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(focus.mock.lastCall?.[0]).toMatchObject({
+      props: expect.objectContaining({ testID: 'diet-title' }),
+    });
     announce.mockRestore();
     focus.mockRestore();
   });
 
-  test('rail undo restores the deleted meal and its staged photo', async () => {
-    const mealId = await saveDuoMeal(fixture);
-    await render(
-      <DuoHost fixture={fixture} layout={duo}>
-        <DietHomeRoute actions={fixture.actions} />
-      </DuoHost>,
-    );
-    await screen.findByTestId('diet-meals');
-    const stored = await fixture.repository.readMeal(mealId);
-    const photoIds = stored?.photos.map(photo => photo.id) ?? [];
-    expect(photoIds).toHaveLength(1);
-    await deleteAndOfferUndo(mealId);
-    expect(await fixture.repository.readMeal(mealId)).toBeNull();
-    expect([...fixture.hidden]).toEqual(photoIds);
-    expect(fixture.files.size).toBe(0);
-
-    await pressRail('diet-undo-delete');
-    await waitFor(() =>
-      expect(railIds()).toEqual(['diet-add', 'diet-export-select']),
-    );
-    expect(await fixture.repository.readMeal(mealId)).toEqual(stored);
-    expect(fixture.native.restorePhotoDeletion).toHaveBeenCalledTimes(1);
-    expect(fixture.native.restorePhotoDeletion).toHaveBeenCalledWith(photoIds);
-    expect(fixture.hidden.size).toBe(0);
-    expect([...fixture.files]).toEqual(photoIds);
-  });
-
-  test('a short rail keeps undo first for the common overflow without a duplicate header', async () => {
-    const mealId = await saveDuoMeal(fixture);
+  test('a short rail registers Add and Export for common overflow without a duplicate header', async () => {
+    await saveDuoMeal(fixture);
     // Below the 214pt root tabs, 540pt leaves one 60pt slot (two need 572pt).
     await render(
       <DuoHost fixture={fixture} layout={{ ...duo, windowHeight: 540 }}>
@@ -160,15 +129,6 @@ describe('식단 목록', () => {
     );
     await screen.findByTestId('diet-meals');
     expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
-    await act(async () =>
-      startMealUndo(fixture.session, fixture.repository, mealId),
-    );
-    await screen.findByTestId('diet-undo-bar');
-    expect(railIds()).toEqual([
-      'diet-undo-delete',
-      'diet-add',
-      'diet-export-select',
-    ]);
     expect(screen.queryByTestId('diet-add')).toBeNull();
   });
 
@@ -194,7 +154,7 @@ describe('식단 목록', () => {
     '%s leaves every button to the shared top line',
     async (_name, placement, layout) => {
       jest.mocked(useNavigationActionPlacement).mockReturnValue(placement);
-      const mealId = await saveDuoMeal(fixture);
+      await saveDuoMeal(fixture);
       await render(
         <DuoHost fixture={fixture} layout={layout as NavigationRootLayout}>
           <DietHomeRoute actions={fixture.actions} />
@@ -203,15 +163,6 @@ describe('식단 목록', () => {
       await screen.findByTestId('diet-meals');
       expect(screen.queryByTestId('diet-add')).toBeNull();
       expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
-      await act(async () =>
-        startMealUndo(fixture.session, fixture.repository, mealId),
-      );
-      await screen.findByTestId('diet-undo-bar');
-      expect(railIds()).toEqual([
-        'diet-undo-delete',
-        'diet-add',
-        'diet-export-select',
-      ]);
     },
   );
 });

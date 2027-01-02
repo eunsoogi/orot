@@ -23,9 +23,13 @@ export interface DailyReportCitationPresentation {
 type Claim = DailyReportOutput['observations'][number];
 
 /** Recover only canonical locally generated observations. Matching raw members
- * alone cannot identify a statistic because a narrative can cite the same rows. */
+ * alone cannot identify a statistic because a narrative can cite the same rows.
+ * The words are compared in the zone of the report, not of the device. */
 export async function dailyReportCitationPresentation(
-  report: Pick<DailyReportOutput, 'observations' | 'supportedContext'>,
+  report: Pick<
+    DailyReportOutput,
+    'identity' | 'observations' | 'supportedContext'
+  >,
   sources: readonly EvidenceReference[],
   registry: LocalEvidenceReferenceRegistry,
   signal: AbortSignal,
@@ -78,7 +82,7 @@ export async function dailyReportCitationPresentation(
       !summary ||
       (!summary.content.statistics && !summary.content.sleep) ||
       ![sensorSummaryText, earlierSensorSummaryText].some(
-        text => text(summary.content) === claim.text,
+        text => text(summary.content, report.identity.timeZone) === claim.text,
       ) ||
       summary.memberIds.length !== members.length ||
       summary.memberIds.some((id, index) => indexes.get(id) !== members[index])

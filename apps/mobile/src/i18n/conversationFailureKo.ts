@@ -29,7 +29,7 @@ export const conversationFailureKo = {
   'ragConversation.failureConsentRequired':
     '이 요청에 필요한 처리 동의를 확인한 뒤 다시 시도해 주세요.',
   'ragConversation.failureOverseasTransferUnselected':
-    '국외 이전 동의를 선택하지 않아 보내지 않았어요. 설정의 기능별 모델에 있는 통합 동의에서 선택한 뒤 다시 시도해 주세요.',
+    '국외 이전 동의가 없어 보내지 않았어요. 모델 설정에서 모델을 저장할 때 동의한 뒤 다시 시도해 주세요.',
   'ragConversation.failureCancelled':
     '답변 생성을 중지했어요. 초안을 다시 보내면 이어서 시도할 수 있어요.',
   'ragConversation.failureRetrieval':

@@ -44,30 +44,28 @@ extension HealthImportUITests {
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             self.hasSyntheticSteps(plot) && witness.label == recovered && !retry.exists
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [visible]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [visible], on: [witness, retry]), .completed, app.debugDescription)
         _ = try XCTUnwrap(FormUITestConditions.reveal(plot, in: app, scrollID: "health-records-scroll",
                                                       requireHittable: false, keyboardMayBeVisible: false))
         let displayed = plot.label
         XCTAssertTrue(hasSyntheticSteps(plot))
         XCTAssertEqual(witness.label, recovered)
-        capture(app, "records-steps-before-app-switch")
 
         XCUIDevice.shared.press(.home)
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [background], on: [app]), .completed)
         app.activate()
         let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningForeground
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [foreground], on: [app]), .completed)
         // Read the first returned display before any app navigation or scrolling.
         XCTAssertTrue(plot.exists, app.debugDescription)
         XCTAssertEqual(plot.label, displayed)
         XCTAssertEqual(witness.label, recovered, "Return must neither replay nor refresh the settled chart")
         XCTAssertFalse(retry.exists)
-        capture(app, "records-steps-after-app-switch")
     }
 
     @MainActor

@@ -1,3 +1,4 @@
+import { patternScopedSelection } from '../../healthEvidence/healthContext/scopedPatternMembership';
 import type { SqlDatabase } from '@orot/storage';
 import { sleepPressureOperands } from '../../healthEvidence/healthContext/healthPatternSleepPressureCohorts';
 import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
@@ -6,7 +7,7 @@ import {
   pressureSelectors,
 } from '../../healthEvidence/healthContext/healthPatternPairedPressure';
 import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
-import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
+import { readPatternScopedQuantity } from '../../healthEvidence/healthContext/readPatternScopedQuantity';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -53,7 +54,7 @@ export function createSelectedPatternSleepPressureReader(
       database,
       owner,
       input,
-      async (tx, current) => {
+      async (tx, current, signal) => {
         const days = healthContextDays(scope.window);
         const episodes = await readHealthPatternSleepEpisodes(
           tx,
@@ -66,10 +67,10 @@ export function createSelectedPatternSleepPressureReader(
           day => !day.partial && waking.has(day.date),
         );
         if (!admitted.length) return;
-        const { series, truncated } = await readHealthQuantityContext(
+        const { series, truncated } = await readPatternScopedQuantity(
           tx,
           admitted,
-          input.signal,
+          signal,
           'pattern-point-measurements',
           undefined,
           false,
@@ -104,11 +105,12 @@ export function createSelectedPatternSleepPressureReader(
           scope,
           operands.sleep,
           new Set(points.map(point => point.date)),
-          input.signal,
+          signal,
         );
         if (!sleep || !current()) return;
         return { sleep, pressure, points };
       },
+      patternScopedSelection(plan.id, scope.window, ['quantity', 'sleep']),
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, pressure, points } = snapshot.value;

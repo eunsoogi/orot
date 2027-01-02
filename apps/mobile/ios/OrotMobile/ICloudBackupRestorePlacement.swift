@@ -23,6 +23,8 @@ struct ICloudBackupRestorePlacement {
     /// Runs right before the database rename. Host tests use it to lose the
     /// race against a database that appears meanwhile.
     var willPlaceDatabase: () throws -> Void = {}
+    /// Runs before every single move. Host tests use it to stop at each one.
+    var willMove: () throws -> Void = {}
     private var fileManager: FileManager {
         .default
     }
@@ -113,6 +115,7 @@ struct ICloudBackupRestorePlacement {
     }
 
     private func move(_ from: URL, to: URL, moves: inout [Move]) throws {
+        try willMove()
         try fileManager.moveItem(at: from, to: to)
         moves.append(Move(from: from, to: to))
     }
@@ -135,7 +138,7 @@ struct ICloudBackupRestorePlacement {
 
     /// Removes `url` and its folders when they hold no files; `rmdir` never
     /// removes a folder that still has something in it.
-    private static func removeEmptyFolders(_ url: URL) {
+    static func removeEmptyFolders(_ url: URL) {
         for name in (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? [] {
             removeEmptyFolders(url.appendingPathComponent(name))
         }
@@ -168,5 +171,53 @@ struct ICloudBackupRestorePlacement {
             hasher.update(data: chunk)
         }
         return Data(hasher.finalize())
+    }
+}
+
+/// Starting fresh without the key. Nothing is deleted: the database that cannot be opened is
+/// kept in `preserved`, laid out as a restore does, so an empty one can be created.
+extension ICloudBackupRestorePlacement {
+    /// Ends the name of a preserved folder until everything is in it. Its rename is the one
+    /// step that finishes the move; until then, the next start puts everything back.
+    static let unfinishedSuffix = ".moving"
+    /// An empty database names none of the files in these folders. The app removes such photos
+    /// and documents, and recordings would stay unseen and be copied into every new backup.
+    /// So all four are kept together with the database.
+    static let recordFolders = [
+        LocalDataFolders.Folder.mealPhotos, .medicalDocuments, .conversationSentPhotos, .recordings,
+    ].map(\.name)
+
+    /// Returns false, with nothing moved, when `keyIsMissing` says that the key is there.
+    func setDatabaseAside(keyIsMissing: () throws -> Bool) throws -> Bool {
+        let unfinished = URL(fileURLWithPath: preserved.path + Self.unfinishedSuffix, isDirectory: true)
+        guard Self.freeSlot(preserved) == preserved else { throw ICloudBackupFailure.failed }
+        guard try keyIsMissing() else { return false }
+        var moves: [Move] = []
+        do {
+            for (kept, original) in Self.keptFiles(in: unfinished, database: database)
+                where fileManager.fileExists(atPath: original.path)
+            {
+                try Self.createProtectedDirectory(unfinished)
+                try fileManager.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try move(original, to: kept, moves: &moves)
+            }
+            if !moves.isEmpty {
+                try willMove()
+                try fileManager.moveItem(at: unfinished, to: preserved)
+            }
+        } catch {
+            guard undo(moves) else { throw ICloudBackupRestoreError.stoppedPartway }
+            Self.removeEmptyFolders(unfinished)
+            throw error
+        }
+        return true
+    }
+
+    /// Where each file or folder is kept, and where it belongs.
+    static func keptFiles(in slot: URL, database: URL) -> [(kept: URL, original: URL)] {
+        let support = slot.deletingLastPathComponent().deletingLastPathComponent()
+        return ([""] + sidecarSuffixes).map { suffix in
+            (slot.appendingPathComponent("database/\(database.lastPathComponent)\(suffix)"), URL(fileURLWithPath: database.path + suffix))
+        } + recordFolders.map { (slot.appendingPathComponent($0), support.appendingPathComponent($0)) }
     }
 }

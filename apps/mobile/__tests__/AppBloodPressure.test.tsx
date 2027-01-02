@@ -38,9 +38,6 @@ async function renderApp(props: ComponentProps<typeof App> = {}) {
 async function openHealthRecords() {
   await fireEvent.press(screen.getByTestId('navigation-tab-records'));
   expect(screen.getByTestId('records-open-health-library')).toBeTruthy();
-  expect(screen.queryByTestId('records-health-import')).toBeNull();
-  expect(screen.queryByTestId('records-open-common-observations')).toBeNull();
-  expect(screen.queryByTestId('records-open-blood-pressure')).toBeNull();
   await fireEvent.press(screen.getByTestId('records-open-health-library'));
 }
 

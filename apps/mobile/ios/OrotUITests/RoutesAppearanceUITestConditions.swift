@@ -11,7 +11,7 @@ enum RoutesAppearanceUITestConditions {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             conversation.exists || onboarding.exists
         }, object: nil)
-        guard UITestConditions.wait(for: [ready]) == .completed else {
+        guard UITestConditions.wait(for: [ready], on: [conversation, onboarding]) == .completed else {
             XCTFail("Routes appearance preparation was interrupted")
             throw PreparationFailure.interrupted
         }
@@ -46,20 +46,20 @@ enum FirstRunOnboardingUITestConditions {
     @discardableResult
     static func passWelcome(_ app: XCUIApplication, untilAnyOf markers: [XCUIElement]) -> Bool {
         let start = UITestConditions.element(app, "onboarding-welcome-start")
-        guard FixtureSetupUITestConditions.wait(in: app, until: { start.exists || markers.contains { $0.exists } }) else { return false }
+        guard FixtureSetupUITestConditions.wait(in: app, on: [start] + markers, until: { start.exists || markers.contains { $0.exists } }) else { return false }
         if !markers.contains(where: \.exists), start.exists {
             tapAfterScrolling(start, in: app, scrollID: "onboarding-welcome-scroll")
         }
         let marker = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             markers.contains { $0.exists }
         }, object: nil)
-        return UITestConditions.wait(for: [marker]) == .completed
+        return UITestConditions.wait(for: [marker], on: markers) == .completed
     }
 
     /// After the assistant step, taps Later if Record Sync appears before `marker`.
     static func skipRecordSync(_ app: XCUIApplication, before marker: XCUIElement) {
         let later = UITestConditions.element(app, "onboarding-sync-later")
-        guard FixtureSetupUITestConditions.wait(in: app, until: { later.exists || marker.exists }), later.exists else { return }
+        guard FixtureSetupUITestConditions.wait(in: app, on: [later, marker], until: { later.exists || marker.exists }), later.exists else { return }
         tapAfterScrolling(later, in: app, scrollID: "onboarding-sync-scroll")
     }
 

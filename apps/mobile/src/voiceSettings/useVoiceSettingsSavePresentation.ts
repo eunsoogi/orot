@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { t } from '../i18n';
 import { useFeatureModelCommit } from '../providers/selection/FeatureModelCommitSurface';
 import type { FeatureSectionState } from '../providers/selection/FeatureSectionState';
+import { useVoiceSaveConsent } from './useVoiceSaveConsent';
 import { useVoiceSettingsRouteSave } from './useVoiceSettingsRouteSave';
 import type { useVoiceSelection } from './useVoiceSelection';
 import type { useOpenAiVoicePairSave } from './useOpenAiVoicePairSave';
@@ -36,15 +37,19 @@ export function useVoiceSettingsSavePresentation({
   apiDraft: boolean;
   saving: boolean;
   selection: Pick<ReturnType<typeof useVoiceSelection>, 'save'>;
-  pairedSave: Pick<ReturnType<typeof useOpenAiVoicePairSave>, 'save' | 'busy'>;
-  preferenceSave?: () => Promise<void>;
+  pairedSave: Pick<
+    ReturnType<typeof useOpenAiVoicePairSave>,
+    'save' | 'busy' | 'disclosureSheet'
+  >;
+  preferenceSave?: () => Promise<boolean>;
 }) {
   const saveLabel = t('modelSettings.confirmVoice');
+  const consent = useVoiceSaveConsent(active);
   const requestSave = (): void => {
     if (saveDisabled) return;
-    if (preferenceSave) preferenceSave();
+    if (preferenceSave) consent.save(true, preferenceSave);
     else if (apiDraft) pairedSave.save();
-    else selection.save();
+    else consent.save(false, () => selection.save());
   };
   const featureCommit = useFeatureModelCommit(
     featureSection && active
@@ -74,5 +79,11 @@ export function useVoiceSettingsSavePresentation({
     busy: saving,
     onPress: requestSave,
   });
-  return { saveLabel, requestSave, inline: !featureCommit && !hasDock };
+  return {
+    saveLabel,
+    requestSave,
+    inline: !featureCommit && !hasDock,
+    disclosureSheet: pairedSave.disclosureSheet ?? consent.disclosureSheet,
+    consentError: consent.error,
+  };
 }

@@ -10,6 +10,7 @@ import {
   type ReadOnlyPeriodValidation,
 } from './readOnlyPeriodValidation';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
+import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
 
 type Original = { readonly id: string; readonly revision: string };
 
@@ -66,11 +67,15 @@ export function createSavedDiseasePossibilityReferences(
   };
   return {
     async bookmarkDiseasePossibilities(
-      original: Original & { readonly current: () => boolean },
+      original: Original & {
+        readonly current: () => boolean;
+        readonly onNewCommit?: () => void;
+      },
     ) {
       if (!original.current()) return false;
       await ensure();
       let saved = false;
+      let inserted = false;
       try {
         await database.transaction(async tx => {
           const prepared = await withWritePeriodCalculations(
@@ -82,10 +87,13 @@ export function createSavedDiseasePossibilityReferences(
                 !original.current()
               )
                 return false;
-              await tx.execute(
-                'INSERT INTO saved_disease_possibility_refs VALUES (?,?,?) ON CONFLICT(summary_id) DO NOTHING',
-                [original.id, original.revision, new Date().toISOString()],
-              );
+              inserted =
+                (
+                  await tx.execute(
+                    'INSERT INTO saved_disease_possibility_refs VALUES (?,?,?) ON CONFLICT(summary_id) DO NOTHING',
+                    [original.id, original.revision, new Date().toISOString()],
+                  )
+                ).rowsAffected === 1;
               const pinned = await tx.execute(
                 'SELECT revision FROM saved_disease_possibility_refs WHERE summary_id = ?',
                 [original.id],
@@ -114,6 +122,23 @@ export function createSavedDiseasePossibilityReferences(
         if (error instanceof RetainedSourceInvalidError) return false;
         throw error;
       }
+      // The unchanged idempotent writer still returns true for an existing
+      // link; only a newly inserted, settled row is a new save announcement.
+      if (saved && inserted) {
+        try {
+          original.onNewCommit?.();
+        } catch {
+          // A presentation observer cannot reverse the settled write or stop
+          // other owners from receiving its committed receipt.
+        }
+        notifyCommittedAgentMemoryVisibility(database, {
+          stored: {
+            kind: 'disease_possibilities',
+            id: original.id,
+            revision: original.revision,
+          },
+        });
+      }
       return saved;
     },
     async listSavedDiseasePossibilityReferences() {
@@ -135,10 +160,20 @@ export function createSavedDiseasePossibilityReferences(
           : [],
       );
     },
-    async readSavedDiseasePossibilitiesPin(id: string, current: () => boolean) {
+    async readSavedDiseasePossibilitiesPin(
+      id: string,
+      current: () => boolean,
+      currentOriginal = false,
+    ) {
       if (!current() || !(await exists()) || !current()) return null;
+      // Only the current Records action applies the persisted closing marks;
+      // historical Memory display still opens the saved body without review.
+      const open = currentOriginal
+        ? ` AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries invalid WHERE invalid.id = r.id)
+           AND NOT EXISTS (SELECT 1 FROM summary_period_policy policy WHERE policy.summary_id = r.id AND policy.status = 'quarantined')`
+        : '';
       const { rows } = await database.execute(
-        `SELECT pin.revision ${catalog} WHERE pin.summary_id = ?`,
+        `SELECT pin.revision ${catalog} WHERE pin.summary_id = ?${open}`,
         [id],
       );
       const revision = rows[0]?.revision;

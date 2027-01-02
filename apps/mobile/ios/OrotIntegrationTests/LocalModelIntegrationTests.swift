@@ -8,8 +8,14 @@ final class LocalModelIntegrationTests: OrotFailFastTestCase {
         try await LocalE5PreparationRegression.verify()
         let stopObserving = beginCanonicalStartupObservation()
         defer { stopObserving() }
+        let legacyCache = try legacyEmbeddingCache()
+        // A synthetic marker represents the previous app's reproducible model cache.
+        XCTAssertFalse(FileManager.default.fileExists(atPath: legacyCache.path))
+        try FileManager.default.createDirectory(at: legacyCache, withIntermediateDirectories: true)
+        try Data("synthetic-legacy-model-cache".utf8).write(to: legacyCache.appendingPathComponent("marker"))
         let result = try await run("local-e5", parameters: ["mode": "fresh"])
         try e5(result, mode: "fresh")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: legacyCache.path))
         XCTAssertGreaterThan(try number(result, "progressEvents"), 0)
         XCTAssertEqual(result["cancellation"] as? String, "cancelled")
         let response = try number(result, "cancellationResponseMilliseconds")
@@ -21,6 +27,13 @@ final class LocalModelIntegrationTests: OrotFailFastTestCase {
     func testE5IndexAndKoreanRetrievalSurviveProcessRestart() async throws {
         let result = try await run("local-e5", parameters: ["mode": "restart"])
         try e5(result, mode: "restart")
+        XCTAssertFalse(try FileManager.default.fileExists(atPath: legacyEmbeddingCache().path))
+    }
+
+    private func legacyEmbeddingCache() throws -> URL {
+        let root = try XCTUnwrap(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first)
+        return root.appendingPathComponent("orot-local-embeddings", isDirectory: true)
+            .appendingPathComponent("614241f622f53c4eeff9890bdc4f31cfecc418b3", isDirectory: true)
     }
 
     func testFreshHybridSearchPreservesFiltersLocatorsAndTemporaryTableCleanup() async throws {

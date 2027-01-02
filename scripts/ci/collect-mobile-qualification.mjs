@@ -5,11 +5,11 @@
  * Usage: node scripts/ci/collect-mobile-qualification.mjs --since <ISO time> [--output <file>]
  */
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { createEvidenceReader } from './mobile-selection-evidence.mjs';
 import { MOBILE_SHARD_COUNT } from './mobile-selection-plan.mjs';
 import { currentVersions, evaluateQualification } from './mobile-selection-qualification.mjs';
 
@@ -22,30 +22,6 @@ async function api(path, filter) {
   const args = ['api', '--paginate', path, '--jq', `${filter} | tojson`];
   const { stdout } = await execute('gh', args, { maxBuffer: 64 * 1024 * 1024 });
   return stdout.split('\n').filter(Boolean).map(JSON.parse);
-}
-
-async function comparisons(runId) {
-  const directory = mkdtempSync(join(tmpdir(), 'mobile-qualification-'));
-  try {
-    const pattern = ['-p', 'ci-mobile-shadow-pilot-*', '-D', directory];
-    await execute('gh', ['run', 'download', `${runId}`, '-R', REPOSITORY, ...pattern]).catch(
-      () => {},
-    );
-    const read = (file) =>
-      readdirSync(directory).flatMap((name) => {
-        try {
-          return [JSON.parse(readFileSync(join(directory, name, file), 'utf8'))];
-        } catch {
-          return [];
-        }
-      });
-    return {
-      selection: read('comparison.json').filter((value) => value.comparisonStatus === 'completed'),
-      reuse: read('reuse-comparison.json').filter((value) => value.complete === true),
-    };
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
 }
 
 /**
@@ -75,41 +51,33 @@ async function readRuns(runs) {
     for (let next = pending.shift(); next; next = pending.shift()) {
       const main = next.event === 'push' && next.branch === 'main';
       if (!main && (next.event !== 'pull_request' || next.fork !== false)) continue;
-      const found = main ? null : await comparisons(next.id);
-      results.push({ ...next, main, seconds: await mobileSeconds(next.id), ...found });
+      results.push({ ...next, main, seconds: await mobileSeconds(next.id) });
     }
   };
   await Promise.all(Array.from({ length: PARALLEL_READS }, read));
   return results.sort((a, b) => a.id - b.id);
 }
 
-/** Count each run once, using only attempts that recorded the current versions. */
-export function countComparisons(runs, versions) {
-  const selection = [];
-  const reuse = [];
-  const excluded = {};
+/** Keep measured full-run cost separate from the authoritative paired comparison evidence. */
+export function countCollectionSeconds(runs) {
   const collectionSeconds = { main: [], pullRequest: [] };
-  const skip = (reason) => (excluded[reason] = (excluded[reason] ?? 0) + 1);
-  // A miss in any attempt counts against the run.
-  const missed = (attempts, field) => new Set(attempts.flatMap((attempt) => attempt[field])).size;
-  for (const { id, head, main, seconds, ...found } of runs) {
+  for (const { main, seconds } of runs) {
     if (seconds) collectionSeconds[main ? 'main' : 'pullRequest'].push(seconds);
-    if (main) continue;
-    // Comparisons made before versions were recorded belong to an unknown selector.
-    const current = found.selection.filter(
-      ({ selectorVersion }) => selectorVersion === versions.selection,
-    );
-    if (current.length) selection.push([id, head, missed(current, 'falseNegatives')]);
-    else skip(found.selection.length ? 'another-selector' : 'incomplete');
-    const reused = found.reuse.filter(({ reuseVersion }) => reuseVersion === versions.reuse);
-    const proposed = Math.max(0, ...reused.map((attempt) => attempt.proposedCount));
-    if (proposed > 0) reuse.push([id, head, missed(reused, 'missed'), proposed]);
   }
+  return collectionSeconds;
+}
+
+/** Only exhausted, provenance-checked full comparisons can establish a new reviewed frontier. */
+export async function collectReviewedSelection(evidence, anchor) {
+  const collected = await evidence.readPrMisses({ anchor, includeReviewed: true });
   return {
-    collectionSeconds,
-    selection: { source: versions.selection, comparisons: selection },
-    reuse: { source: versions.reuse, comparisons: reuse },
-    excluded,
+    complete: collected.complete,
+    selection: {
+      source: anchor.selectorVersion,
+      comparisons: collected.comparisons
+        .filter(({ selectorVersion }) => selectorVersion === anchor.selectorVersion)
+        .map(({ runId, headSha, missedTests }) => [runId, headSha, missedTests.length]),
+    },
   };
 }
 
@@ -118,21 +86,46 @@ async function main(argv) {
   const since = option('--since');
   if (!since) throw new Error('Usage: --since <ISO time> [--output <file>]');
   const versions = currentVersions();
+  // Capture the observation frontier before enumeration. Attempts completing later must still be
+  // checked by the live evidence reader, even if their original run is inside this window.
+  const startedAt = new Date(since).toISOString();
+  const reviewedThrough = new Date().toISOString();
   const listed = await api(
     `${API}/workflows/unit-test.yml/runs?per_page=100&status=completed&created=>=${since}`,
     '.workflow_runs[] | {id, event, branch: .head_branch, head: .head_sha, fork: .head_repository.fork}',
   );
   const runs = await readRuns(listed);
-  const { excluded, ...measured } = countComparisons(runs, versions);
+  // Cost measurements and the complete PR comparison frontier have separate evidence owners.
+  const report = `https://github.com/${REPOSITORY}/issues/1#issuecomment-1`;
+  const anchor = { selectorVersion: versions.selection, report, startedAt, reviewedThrough };
+  const evidence = createEvidenceReader({
+    repository: REPOSITORY,
+    token: process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN,
+    now: Date.parse(reviewedThrough),
+    readJson: async (path) => {
+      const { stdout } = await execute('gh', ['api', path], { maxBuffer: 64 * 1024 * 1024 });
+      return JSON.parse(stdout);
+    },
+  });
+  const reviewed = await collectReviewedSelection(evidence, anchor);
+  const placeholder = 'replace with the link to the reviewed report comment';
   const record = {
     schemaVersion: 1,
-    report: 'replace with the link to the reviewed report comment',
-    ...measured,
+    report: placeholder,
+    // Missing proof may be inspected, but cannot be made a qualification merely by linking a
+    // report. A later exhaustive collection must establish its own real reviewed frontier.
+    prEvidenceAnchor: reviewed.complete ? { ...anchor, report: placeholder } : null,
+    collectionSeconds: countCollectionSeconds(runs),
+    selection: reviewed.selection,
     corrections: [],
   };
   // Judge the measurements alone; the placeholder link still keeps the written record inactive.
-  const linked = { ...record, report: `https://github.com/${REPOSITORY}/issues/1#issuecomment-1` };
-  const { reason, reuseReason } = evaluateQualification(JSON.stringify(linked), versions);
+  const linked = {
+    ...record,
+    report,
+    prEvidenceAnchor: record.prEvidenceAnchor && { ...record.prEvidenceAnchor, report },
+  };
+  const { reason } = evaluateQualification(JSON.stringify(linked), versions);
   const { comparisons: selection } = record.selection;
   const misses = selection.filter(([, , missed]) => missed);
   console.log(
@@ -140,10 +133,8 @@ async function main(argv) {
       {
         comparisons: selection.length,
         misses,
-        excluded,
+        completePrEvidence: reviewed.complete,
         reason,
-        reuse: record.reuse.comparisons.length,
-        reuseReason,
       },
       null,
       2,

@@ -188,7 +188,6 @@ type Service = Pick<
   AiFeatureServices,
   | 'dailyReport'
   | 'dailyReportSources'
-  | 'dailyReportScopeUpgrade'
   | 'overviewDailyEligibility'
   | 'sendRagMessage'
 >;

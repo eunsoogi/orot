@@ -1,4 +1,8 @@
 import {
+  recordDailyReadMembership,
+  type DailySnapshotMembership,
+} from './dailyReportSourceMembership';
+import {
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
   parseRecord,
@@ -35,18 +39,24 @@ export const dailyReportPrimarySourceKinds = [
 export const dailyReportObservationFamily =
   "(json_extract(r.payload_json, '$.observationKind') = 'measurement' OR json_extract(r.payload_json, '$.concept') IN ('sleep', 'HKCategoryTypeIdentifierSleepAnalysis'))";
 
-/** Same current-day admissions for saved preparation and the read-only Overview check. */
+/** Same current-day admissions for saved preparation and the read-only Overview check.
+ * `any` stops at one admitted record, so a day full of records costs no more
+ * than one. If it opened one and admitted none, `eligibility` reads them all. */
 export async function readDailyReportPrimarySources(
   tx: SqlExecutor,
   calendar: DailyReportCalendarWindow,
   scope: EvidenceCandidateScope,
   signal?: AbortSignal,
-  purpose: 'report' | 'eligibility' = 'report',
+  purpose: 'report' | 'eligibility' | 'any' = 'report',
+  membership?: DailySnapshotMembership,
 ) {
   const revisions: SnapshotRevisionInput[] = [];
   const values: LocalHealthEvidenceRecord[] = [];
   const coverage: DailyReportSourceCoverage[] = [];
+  const any = purpose === 'any';
+  let opened = 0;
   for (const kind of dailyReportPrimarySourceKinds) {
+    if (any && values.length) break;
     if (signal?.aborted) throw new Error('Daily report snapshot cancelled.');
     const selected = candidateScopeCondition(kind, scope);
     const start = localQueryTimestampKeyExpression(
@@ -75,27 +85,34 @@ export async function readDailyReportPrimarySources(
         ? `${start} DESC, r.id`
         : dailyReportCandidateOrder(kind, start);
     const from = cohort?.from ?? `${STORAGE_TABLES[kind].table} r`;
+    const predicate = `${family} AND ${ingestion} <= ? AND ${start} < ? AND (${start} >= ? OR (${end} > ?) ${kind === 'symptom_entry' ? "OR (json_extract(r.payload_json, '$.status') = 'active' AND json_extract(r.payload_json, '$.resolvedAt') IS NULL)" : ''})`;
+    const parameters = [
+      localQueryTimestampKey(calendar.generationCutoff),
+      localQueryTimestampKey(
+        kind === 'appointment'
+          ? calendar.interval.toExclusive
+          : calendar.effectiveCutoff,
+      ),
+      localQueryTimestampKey(calendar.interval.fromInclusive),
+      localQueryTimestampKey(calendar.interval.fromInclusive),
+    ];
+    if (calendar.dataWindow)
+      recordDailyReadMembership(membership, kind, scope, predicate, parameters);
     const rows = calendar.dataWindow
       ? (
-          await readSelectedEvidenceRows(
+          await (any ? readOneRow : readSelectedEvidenceRows)(
             tx,
-            `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${from} WHERE ${selected.sql} ${family} AND ${ingestion} <= ? AND ${start} < ? AND (${start} >= ? OR (${end} > ?) ${kind === 'symptom_entry' ? "OR (json_extract(r.payload_json, '$.status') = 'active' AND json_extract(r.payload_json, '$.resolvedAt') IS NULL)" : ''}) ORDER BY ${order}`,
+            `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${from} WHERE ${selected.sql} ${predicate} ${any ? '' : `ORDER BY ${order}`}`,
             [
               ...(cohort?.parameters ?? []),
               ...selected.parameters,
-              localQueryTimestampKey(calendar.generationCutoff),
-              localQueryTimestampKey(
-                kind === 'appointment'
-                  ? calendar.interval.toExclusive
-                  : calendar.effectiveCutoff,
-              ),
-              localQueryTimestampKey(calendar.interval.fromInclusive),
-              localQueryTimestampKey(calendar.interval.fromInclusive),
+              ...parameters,
             ],
             signal,
           )
         ).rows
       : [];
+    opened += rows.length;
     let partial = false;
     for (const row of rows) {
       if (
@@ -149,5 +166,8 @@ export async function readDailyReportPrimarySources(
       ],
     });
   }
-  return { values, revisions, coverage };
+  return { values, revisions, coverage, opened };
 }
+
+const readOneRow: typeof readSelectedEvidenceRows = (tx, sql, parameters) =>
+  tx.execute(`${sql} LIMIT 1`, [...parameters]);

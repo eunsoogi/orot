@@ -59,7 +59,7 @@ test('without a consent the find button names the recipient and opens the model 
   const notice = await screen.findByTestId('diet-menu-consent-missing');
   expect(
     within(notice).getByText(
-      'Synthetic recipient로 식단 사진을 보내는 데 아직 동의하지 않았어요. 모델 설정에서 동의하면 메뉴를 찾을 수 있어요.',
+      'Synthetic recipient로 식단 사진을 보내는 데 아직 동의하지 않았어요. 모델 설정에서 메뉴 분류 모델을 선택해 저장하면 동의할 수 있어요.',
     ),
   ).toBeVisible();
   // Leaving the app or a lock keeps the reason where it was.

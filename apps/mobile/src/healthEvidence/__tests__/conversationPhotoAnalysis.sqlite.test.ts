@@ -15,11 +15,9 @@ test.each(['daily_report', 'visit_questions', 'possibilities'] as const)(
     const f = await openPhotoAnalysis();
     try {
       await f.approve();
-      // The integrated Settings image choice saves image use, never meal text.
       const saved = await f.settings.reloaded.read('conversation', 'model');
       const categories = saved?.permissions.flatMap(row => row.dataCategories);
       expect(categories).toContain('sent_conversation_image');
-      expect(categories).not.toContain('meal_records');
       await f.add('1', [secondJPEG, firstJPEG]);
       await f.add('2', [firstJPEG], 1, period.toExclusive);
       await f.add('3', [firstJPEG]);
@@ -209,7 +207,7 @@ test('saved outputs, retired summaries and pattern comparisons never open the ar
     expect(open).not.toHaveBeenCalled();
     expect(f.read).not.toHaveBeenCalled();
     expect(f.publish).not.toHaveBeenCalled();
-    await f.store.hideSession('owned', 0);
+    await f.store.removeOwnedSession('owned', 0);
     expect(await f.run()).toBe(true);
     expect(f.publish).toHaveBeenCalledWith('나머지 자료', { sources: [] });
     expect(f.photo.startPhotoResponse).not.toHaveBeenCalled();

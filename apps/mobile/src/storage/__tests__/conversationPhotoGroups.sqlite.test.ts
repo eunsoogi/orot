@@ -91,7 +91,10 @@ test('legacy receipts are filtered before the first valid time is chosen for eac
     const generation = await store.currentGeneration();
     await store.createSession('owned', generation);
     await store.createSession('hidden', generation);
-    await store.hideSession('hidden', 0);
+    // Legacy hidden custody is deliberately seeded to check filtering before upgrade.
+    await database.execute(
+      "UPDATE conversation_artifact_sessions SET hidden=1, version=1 WHERE id='hidden'",
+    );
     const primary = '12345678-1234-4234-8234-123456789abc';
     const other = '12345678-1234-4234-8234-123456789def';
     const invalidOnly = '12345678-1234-4234-8234-123456789fff';

@@ -48,43 +48,11 @@ export const apiKeyProvidersKo = {
   'apiKeyCard.keyPage': '키 발급 페이지',
   'apiKeyCard.keyPageHint': '앱 밖에서 {provider} 페이지를 열어요',
   'apiKeyCard.linkFailed': '페이지를 열지 못했어요. 다시 눌러 주세요.',
-  'apiKeyCard.recipient':
-    '모델을 고르면 그 기능에 필요한 내용이 {recipient}로 전송돼요. 보내기 전에 동의를 받아요.',
-  // Key guides: one topic per entry and at most two sentences, because each entry is
-  // one help line. Usage links belong to the usage card and are not repeated here.
-  // Issuance guides describe the existing one-key connection, not a reporting grant.
-  'apiKeyCard.openAIKeyIssuance':
-    '키 발급 페이지에서 사용할 프로젝트의 일반 API 키를 발급해 주세요. Admin API 키는 AI에 사용할 수 없어요.',
-  'apiKeyCard.openAIKeyUsage':
-    '일반 키로는 앱에서 조직 전체 사용량과 크레딧을 조회할 수 없어요.',
-  'apiKeyCard.billingProjectKeyIssuance':
-    '키 발급 페이지에서 사용할 결제 프로젝트에 연결된 모델 호출용 API 키를 발급해 주세요.',
-  'apiKeyCard.billingProjectKeyUsage':
-    '이 키만으로는 앱에서 프로젝트 전체 사용량과 크레딧을 조회할 수 없어요.',
-  'apiKeyCard.unsupported': '{features}에는 아직 쓸 수 없어요.',
-  // Never require a new key, broader privileges, or an admin credential when an
-  // existing inference key already works.
-  'apiKeyCard.existingKeyGuide':
-    '이미 모델이 동작하는 API 키는 그대로 쓸 수 있어요. 새 키나 관리자 키, 추가 권한은 필요하지 않아요.',
-  // "Linked account" and "Scope" are the vendor's own setting names. Keep that spelling;
-  // the provider registry links the official page.
-  'apiKeyCard.linkedAccountGuide':
-    'Linked account는 키를 연결할 대상을 정하는 콘솔 설정이에요. 본인, 서비스 계정, 연결 안 함 중 무엇을 고르는지에 따라 키 종류가 달라져요.',
-  'apiKeyCard.keyScopeGuide':
-    'Scope는 키를 쓸 범위를 워크스페이스 하나나 조직 전체로 정하는 콘솔 설정이에요. 조직 범위를 고를 수 없거나 워크스페이스 전용 키만 발급될 수도 있어요.',
-  'apiKeyCard.reportedCostGuide':
-    '앱 안의 실제 API 비용은 조회 권한이 있는 조직 범위 키에서만 기본 워크스페이스 기준으로 표시돼요. 이 비용은 크레딧 잔액과는 별개예요.',
-  'apiKeyCard.paidRegion':
+  'apiKeyProvider.selectionPaidRegion':
     '유럽경제지역, 스위스, 영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
-  // Keep both free-tier keys side by side: the confirmation copy holds every fact of
-  // the card copy, so one must never change without the other.
-  'apiKeyCard.freeTier':
-    '무료 등급 키로 보낸 내용은 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. 건강 기록에는 결제 계정이 연결된 키를 써 주세요.',
   'apiKeyProvider.selectionFreeTier':
     '무료 등급 키를 쓰면 이 모델로 보내는 내용을 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. Google 약관은 무료 등급에 민감한 정보를 보내지 말라고 해요. 결제 계정이 연결된 키인지 먼저 확인해 주세요.',
   // The one line of the caution above where the consent folds its full text.
   'apiKeyProvider.selectionFreeTierLine':
     '무료 등급 키로 보낸 내용은 Google이 읽고 쓸 수 있어요.',
-  'apiKeyCard.billing':
-    '{product} 구독과 별개로 {billingEntity}에서 API 사용료가 청구될 수 있어요.',
 } as const;

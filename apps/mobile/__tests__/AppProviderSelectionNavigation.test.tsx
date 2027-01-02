@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../src/agent/execution/testSupport/consentSheet';
 import { reportOrdinaryPhoneGeometry } from '../test-support/reportOrdinaryPhoneGeometry';
 import {
   chooseSystemOption,
@@ -127,7 +128,7 @@ test('retains a committed selection without a model subtitle on Settings', async
       await screen.findByTestId('inference-disclosure-recipient'),
     ).toHaveTextContent('Europe PMC');
     expect(await store.load()).toBeNull();
-    await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
+    await agreeOnDisclosureSheet();
     await screen.findByTestId('settings-title');
     expect(screen.queryByText(apple.provider.displayName)).toBeNull();
     expect(await store.load()).toEqual({

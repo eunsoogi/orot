@@ -32,10 +32,8 @@ enum LiteratureConsentUITestConditions {
         guard recipientText == "Europe PMC" else { return }
         let allow = node("inference-disclosure-allow")
         guard allow.waitForAppearance() else { XCTFail("The consent must offer its approval"); return }
-        ExternalConsentUITestConditions.selectOverseasTransfer(app)
-        // The consent scrolls only while it does not fit on one page.
-        guard !ExternalConsentUITestConditions.scrolls(app) ||
-            FormUITestConditions.reveal(allow, in: app, scrollID: "inference-disclosure-content") != nil else { return }
+        ExternalConsentUITestConditions.tickItems(app)
+        guard FormUITestConditions.reveal(allow, in: app, scrollID: "inference-disclosure-content") != nil else { return }
         let canApprove = allow.isHittable && allow.isEnabled
         XCTAssertTrue(canApprove)
         guard canApprove else { return }
@@ -43,7 +41,7 @@ enum LiteratureConsentUITestConditions {
         let dismissal = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             MainActor.assumeIsolated { !sheet.exists }
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [dismissal]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [dismissal], on: [sheet]), .completed)
         XCTAssertTrue(UITestConditions.exists(node("summary-visual-picker")))
         node("summary-visual-literature").tap()
         XCTAssertTrue(UITestConditions.exists(node("external-medical-evidence-screen")))

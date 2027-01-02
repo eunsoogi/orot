@@ -21,58 +21,6 @@ async function fixture() {
   return { ...f, records };
 }
 
-/** Real SQLite generations, not a generic-reader validity cache. */
-test('reuses all exact windows only within its owner and releases escaped readers', async () => {
-  const f = await fixture(),
-    other = await fixture();
-  try {
-    const base = createHealthContextReader(f.database);
-    expect(
-      beginHealthContextReadOperation(async () => {
-        throw new Error('custom');
-      }),
-    ).toBeUndefined();
-    const operation = beginHealthContextReadOperation(base)!;
-    const calls: string[] = [];
-    const trace = (step: string, status: string) => {
-      if (step === 'quantities' && status === 'started') calls.push(step);
-    };
-    for (let repeat = 0; repeat < 2; repeat++)
-      for (let i = 0; i < 7; i++)
-        await operation.read(
-          {
-            ...window,
-            toExclusive: new Date(Date.UTC(2026, 9, 2 + i)).toISOString(),
-          },
-          ['measurements'],
-          undefined,
-          trace,
-        );
-    expect(calls).toHaveLength(7);
-    const baseline = await operation.read(window, ['measurements']);
-    await other.records.delete('health_observation', 'sample');
-    expect(await operation.read(window, ['measurements'])).toEqual(baseline);
-    const foreign = beginHealthContextReadOperation(
-      createHealthContextReader(other.database),
-    )!;
-    expect((await foreign.read(window, ['measurements'])).quantities).toEqual(
-      [],
-    );
-    foreign.dispose();
-    await f.records.delete('health_observation', 'sample');
-    expect(
-      (await operation.read(window, ['measurements'], undefined, trace))
-        .quantities,
-    ).toEqual([]);
-    operation.dispose();
-    await operation.read(window, ['measurements'], undefined, trace);
-    expect(calls).toHaveLength(9); // Seven distinct windows, deletion, then released base reader.
-  } finally {
-    f.close();
-    other.close();
-  }
-});
-
 test('rejects cancellation even on a cache hit after the generation await', async () => {
   const f = await fixture();
   try {

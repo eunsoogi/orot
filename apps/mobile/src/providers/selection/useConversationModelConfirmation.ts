@@ -10,7 +10,6 @@ import {
 } from '../chatGPTConsentIdentity';
 import { useModelSettingsReview } from '../../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../../agent/execution/useModelConsentSave';
-import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import type { ProviderSelectionScreenProps } from './ProviderSelectionScreenProps';
 import type { useProviderSelectionNavigationState } from './providerSelectionNavigationState';
 import type {
@@ -19,7 +18,8 @@ import type {
   ProviderSelectionResolution,
 } from './types';
 
-/** Owns the current model draft through the shared consent sheet and settings writer. */
+/** Owns the current model draft through the shared consent sheet and settings writer.
+ * Every place that saves a Conversation model asks on that one sheet. */
 export function useConversationModelConfirmation({
   presentation,
   navigationRouteKey,
@@ -29,8 +29,6 @@ export function useConversationModelConfirmation({
   pendingResolution,
   currentPendingOption,
   confirmationOption,
-  searchChoices,
-  mealGeneration,
   saving,
   setSaving,
   setSaveError,
@@ -48,8 +46,6 @@ export function useConversationModelConfirmation({
   pendingResolution: ProviderSelectionResolution | null;
   currentPendingOption: ProviderSelectionOption | undefined;
   confirmationOption: ProviderSelectionOption | null;
-  searchChoices: SettingsSearchChoices;
-  mealGeneration?: string;
   saving: boolean;
   setSaving: (value: boolean) => void;
   setSaveError: (value: boolean) => void;
@@ -60,10 +56,9 @@ export function useConversationModelConfirmation({
   >;
 }) {
   const saveConsent = useModelConsentSave('conversation', selectionStore);
-  const unifiedReview = presentation === 'settings-provider';
   const consent = useModelSettingsReview(
     'conversation',
-    unifiedReview,
+    true,
     selectionStore,
     JSON.stringify([
       presentation,
@@ -72,11 +67,9 @@ export function useConversationModelConfirmation({
       pendingResolution?.ok,
       confirmationOption?.privacyBoundary,
       Boolean(confirmationOption?.provider.searchPublicWeb),
-      searchChoices,
-      mealGeneration,
     ]),
     selectionStore,
-    unifiedReview, // Only the canonical Settings disclosure may approve a photo.
+    true, // Only this disclosure may approve a photo.
   );
   async function confirmSelection() {
     if (
@@ -104,17 +97,13 @@ export function useConversationModelConfirmation({
       const search = {
         // Europe PMC permission is separate from on-device inference and is
         // included only through an applicable explicit settings review.
-        medical: unifiedReview || searchChoices.medical,
-        web:
-          unifiedReview &&
-          remote &&
-          Boolean(currentPendingOption.provider.searchPublicWeb),
+        medical: true,
+        web: remote && Boolean(currentPendingOption.provider.searchPublicWeb),
       };
       const candidate = currentPendingOption;
       // Optional literature is not the admission for this one on-device model.
       // Capture the exact stock selection owner before the sheet awaits a tap.
       const localWitness =
-        unifiedReview &&
         selectionStore === providerSelectionStore &&
         candidate.provider === appleFoundationModelsProvider &&
         candidate.privacyBoundary === 'on-device' &&
@@ -150,11 +139,15 @@ export function useConversationModelConfirmation({
       const saved = await consent.review(
         currentPendingOption,
         search,
-        (isCurrent, reviewed) =>
-          saveConsent(currentPendingOption, search, isCurrent, reviewed),
+        (isCurrent, reviewed, withoutConsent) =>
+          saveConsent(
+            currentPendingOption,
+            withoutConsent ? undefined : search,
+            isCurrent,
+            reviewed,
+          ),
         {
-          mealGeneration: unifiedReview && remote ? mealGeneration : undefined,
-          reviewSelectedFile: unifiedReview,
+          reviewSelectedFile: true,
           saveLocal,
         },
       );
@@ -215,7 +208,6 @@ export function useConversationModelConfirmation({
   }
 
   return {
-    unifiedReview,
     confirmSelection: () => {
       confirmSelection();
     },

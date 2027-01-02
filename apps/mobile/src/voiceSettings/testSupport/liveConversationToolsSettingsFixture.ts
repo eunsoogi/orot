@@ -74,6 +74,12 @@ export function createLiveConversationToolsSettingsFixture() {
     isCurrent: () => revision === 1,
     subscribe: () => () => {},
   });
+  jest.mocked(voiceSettingsStore.load).mockImplementation(async () => {
+    const saved = await readSettingsVoicePairSelection(db.database);
+    return saved
+      ? { mode: 'openai-api', model: saved.speechModel, hasApiKey: true }
+      : { mode: 'local', model: 'apple-system-speech', hasApiKey: true };
+  });
   jest
     .mocked(voiceSettingsStore.loadCommittedVoicePair)
     .mockImplementation(async () => {

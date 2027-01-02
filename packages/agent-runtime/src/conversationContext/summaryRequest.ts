@@ -3,7 +3,7 @@ import type {
   LanguageModelRequest,
   TelemetrySink,
 } from '@orot/model-runtime';
-import { ANALYSIS_CONTEXT_TOKENS, fitsAnalysisContext } from '../multiAgent/analysisContextBudget';
+import { fitsRoutedAnalysisContext } from '../multiAgent/analysisContextBudget';
 import { callModel } from '../multiAgent/modelCall';
 import { fitsNativeContext, nativeTokenMeter } from '../multiAgent/nativeContextTokens';
 import type { ExecutionConsentPort, MultiAgentExecutionIdentity } from '../multiAgent/contracts';
@@ -79,7 +79,7 @@ export function conversationSummaryFits(
   bound: ConversationSummaryBound,
 ) {
   const { contextWindowTokens: window } = bound;
-  return fitsAnalysisContext(conversationSummaryRequest(input, bound), window, window);
+  return fitsRoutedAnalysisContext(conversationSummaryRequest(input, bound), false, window, window);
 }
 
 /** The same check with the selected model's own token count, as the native
@@ -96,11 +96,7 @@ export async function nativeConversationSummaryFits(
   const request = conversationSummaryRequest(input, bound);
   try {
     const tokens = await meter.requestTokens(request);
-    return fitsNativeContext(
-      tokens,
-      request,
-      Math.min(ANALYSIS_CONTEXT_TOKENS, bound.contextWindowTokens),
-    );
+    return fitsNativeContext(tokens, request, bound.contextWindowTokens);
   } catch {
     return undefined;
   }

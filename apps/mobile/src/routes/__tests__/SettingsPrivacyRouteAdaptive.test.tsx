@@ -10,8 +10,13 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import { resetInferenceConsentReceipts } from '../../storage/inferenceConsentStorage';
 import type { AppNavigationRoute } from '../appNavigationRoute';
-import { SettingsPrivacyRoute } from '../SettingsPrivacyRoute';
+import { SettingsPermissionList } from '../SettingsPermissionList';
+import { SettingsPrivacyPolicyRoute } from '../SettingsPrivacyPolicyRoute';
 
+jest.mock('../../storage/storedTransferConsent', () => ({
+  transferConsentStored: async () => false,
+  subscribeTransferConsents: () => () => {},
+}));
 jest.mock('../../storage/inferenceConsentStorage', () => ({
   resetInferenceConsentReceipts: jest.fn(),
 }));
@@ -78,7 +83,7 @@ afterEach(() => {
   Dimensions.set({ window: originalWindow, screen: originalScreen });
 });
 
-test('uses native privacy regions, stays read-only, and preserves both notices through reflow', async () => {
+test('uses native privacy regions, stays one column, and preserves both notices through reflow', async () => {
   const controller = createNavigationController<AppNavigationRoute>('root');
   const reset = jest.mocked(resetInferenceConsentReceipts);
   measuredBounds.set('settings-privacy-columns-host', { x: 24, width: 1500 });
@@ -90,7 +95,7 @@ test('uses native privacy regions, stays read-only, and preserves both notices t
     >
       {actions =>
         actions.route.name === 'settings-privacy-policy' ? (
-          <SettingsPrivacyRoute policy />
+          <SettingsPrivacyPolicyRoute />
         ) : (
           <Text testID="home-route">Home</Text>
         )
@@ -113,7 +118,6 @@ test('uses native privacy regions, stays read-only, and preserves both notices t
     ),
   ).toBeNull();
   for (const id of [
-    'settings-privacy-policy-summary',
     'settings-privacy-policy-document',
     'settings-privacy-external-transfer',
   ]) {
@@ -125,7 +129,7 @@ test('uses native privacy regions, stays read-only, and preserves both notices t
   }
   expect(columnsAxis()).toBe('column');
   expect(screen.queryByTestId('inference-consent-clear')).toBeNull();
-  expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(2);
   expect(screen.queryAllByRole('switch')).toHaveLength(0);
   expect(screen.queryByTestId('privacy-open-system-settings')).toBeNull();
 
@@ -166,7 +170,7 @@ test('privacy explanations do not change iOS permissions or stored consent', asy
   const alert = jest.spyOn(Alert, 'alert');
   const reset = jest.mocked(resetInferenceConsentReceipts);
   reset.mockClear();
-  await render(<SettingsPrivacyRoute />);
+  await render(<SettingsPermissionList />);
   expect(screen.queryAllByRole('switch')).toHaveLength(0);
   expect(screen.queryByText(t('settings.permission.microphone'))).toBeNull();
   await fireEvent.press(

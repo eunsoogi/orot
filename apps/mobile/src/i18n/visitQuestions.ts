@@ -161,7 +161,7 @@ export const visitQuestionsKo = {
   'visitQuestions.removeSaved.memories':
     '기억 {count}개에도 같은 문장이 있어요. 기억에서 삭제할 수 있어요.',
   'visitQuestions.removeSaved.calls':
-    '음성 통화 자막 {count}개에도 같은 문장이 있어요. 통화 자막은 아직 따로 삭제할 수 없어요.',
+    '음성 통화 자막 {count}개에도 같은 문장이 있어요. 대화에서 그 통화를 삭제하면 자막도 삭제돼요.',
   'visitQuestions.removeSaved.together': '질문과 답변 {count}개 삭제',
   'visitQuestions.removeSaved.skipped':
     '질문은 삭제했어요. 안내한 뒤 바뀌거나 새로 생긴 답변 {count}개는 삭제하지 않았어요.',

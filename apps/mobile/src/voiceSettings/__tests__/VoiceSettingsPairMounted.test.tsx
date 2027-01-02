@@ -1,3 +1,4 @@
+import { agreeOnDisclosureSheet } from '../../agent/execution/testSupport/consentSheet';
 import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
@@ -98,7 +99,6 @@ test('cold reopen does not present an interrupted pair as current or auto-activa
   await waitFor(() =>
     expect(view.getByTestId('voice-model-refresh')).toBeEnabled(),
   );
-  expect(view.queryByText(/음성 모델 설정이 완료되지 않았어요/)).toBeNull();
   expect(view.queryByTestId('voice-current-model')).toBeNull();
   expect(view.queryByTestId('openai-voice-pair-form')).toBeNull();
   expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
@@ -142,7 +142,6 @@ test('cold paired settings evaluate the live receipt at mounted state publicatio
     await waitFor(() =>
       expect(view.getByTestId('voice-model-refresh')).toBeEnabled(),
     );
-    expect(view.queryByText(/음성 모델 설정이 완료되지 않았어요/)).toBeNull();
     expect(view.queryByTestId('voice-current-model')).toBeNull();
   } finally {
     Reflect.deleteProperty(voiceSettingsStore, 'loadVoicePairPresentation');
@@ -195,10 +194,7 @@ test('starting a new paired save removes the earlier success before showing a de
   await fireEvent.press(view.getByTestId('voice-tool-model-gpt-6-sol'));
   const save = await view.findByTestId('voice-settings-save');
   await fireEvent.press(save);
-  for (let step = 0; step < 2; step += 1)
-    await fireEvent.press(
-      await view.findByTestId('inference-disclosure-allow'),
-    );
+  await agreeOnDisclosureSheet();
   await waitFor(() =>
     expect(alert).toHaveBeenCalledWith(
       t('modelSettings.liveVoiceModelTab'),

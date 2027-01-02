@@ -110,7 +110,7 @@ describe('Anthropic Messages wire format', () => {
     });
   });
 
-  it('requests JSON schema output through output_config.format and a default max_tokens', () => {
+  it('requests JSON schema output through output_config.format and the explicit max_tokens', () => {
     const schema = {
       type: 'object',
       properties: { answer: { type: 'string' } },
@@ -118,12 +118,13 @@ describe('Anthropic Messages wire format', () => {
     const body = jsonBody(
       wire.generateRequest(key, 'claude-synthetic', {
         messages: [{ role: 'user', content: 'Q' }],
+        maxOutputTokens: 23456,
         responseFormat: { name: 'answer', schema },
       }),
     );
     expect(body).toEqual({
       model: 'claude-synthetic',
-      max_tokens: 4096,
+      max_tokens: 23456,
       messages: [{ role: 'user', content: [{ type: 'text', text: 'Q' }] }],
       output_config: {
         format: {

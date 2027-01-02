@@ -23,7 +23,7 @@ struct LiveInterruptedRounds {
         var ticket: LiveNativeResultDispatchAuthority.Ticket?
     }
 
-    static let heldLimit = 512, owedLimit = 64
+    static let heldLimit = 512, owedLimit = LiveFaultAnswer.maximumIDs
     /// The same limit as an exact result's own ticket.
     static let receiptDeadline = DispatchTimeInterval.seconds(10)
 
@@ -31,6 +31,8 @@ struct LiveInterruptedRounds {
     var retiredBySpeech: LiveNativeToolRegistry.ReceiptScope?
     /// Questions that no longer run tools, including those opened while muted.
     var setAside = Set<String>()
+    /// Completed faults and failed terminals neither run late calls nor answer them.
+    var quietlyEnded = Set<String>()
     var owed: [Owed] = []
     /// Owed answers in the socket queue, which a mute takes back while they are unsent.
     var queued: [(owed: Owed, batch: LiveNativeResultBatch)] = []
@@ -71,6 +73,9 @@ extension LiveResponsesToolBridge {
 
     /// New speech revokes work that can still be revoked. It never authorizes any.
     func interruptBySpeech(current: @escaping () -> Bool, send: @escaping Send) {
+        if abandonDeclaredResultWait() {
+            return
+        }
         guard !isWriting else { return }
         guard settlesInterruptions, !interruptions.round.launched else {
             guard let delegation, cancelLaunched() else { retire(); return }
@@ -91,11 +96,14 @@ extension LiveResponsesToolBridge {
     /// Answer every call of a response that may not run, then let the model go on. After speech it
     /// may do so once: an "mm-hm" must not lose the question, and repeated speech must not loop.
     func answerNotRun(current: @escaping () -> Bool, send: @escaping Send) {
+        if pending.count > 1 {
+            answerFault(.multipleCalls, current: current); return
+        }
         if interruptions.round.withdrawn {
             guard interruptions.continued != delegation?.id else { setRoundAside(); return }
             interruptions.continued = delegation?.id
         }
-        let answer = pending.count > 1 ? LiveResponsesAdmission.notRun : LiveInterruptedOutcome.notRun.answer
+        let answer = LiveInterruptedOutcome.notRun.answer
         runBatch(pending.map { ($0, answer) }, current: current, send: send)
     }
 
@@ -147,6 +155,9 @@ extension LiveResponsesToolBridge {
     func suspendForMute() -> Bool {
         guard !isSuspendedForMute else { return true }
         guard !retired, admission.serialV3 != nil, admission.backendAllowed() else { return false }
+        _ = abandonDeclaredResultWait()
+        abandonHeldDeclaredResults()
+        restoreDeclaredToolsIfNeeded()
         withdrawUnsentAnswers()
         if isWriting {
             interruptions.endsAtReceipt = true
@@ -172,7 +183,7 @@ extension LiveResponsesToolBridge {
             if id != delegation?.id {
                 interruptions.setAside.insert(id)
             }
-        } else {
+        } else if let id = envelope["delegation_id"] as? String, !declaredResults.abandoned.contains(id) {
             answerLateCall(envelope)
         }
     }
@@ -189,10 +200,11 @@ extension LiveResponsesToolBridge {
         interruptions.setAside.contains(delegationID) || admission.serialV3?.stale(delegationID) == true
     }
 
-    /// The service waits for an output for every finished call, so a late one is still answered.
+    /// Interrupted calls can owe outputs; a quietly ended faulty question never does.
     func answerLateCall(_ envelope: [String: Any]) {
         guard settlesInterruptions, let owner, envelope["type"] as? String == "response.event",
               let delegationID = envelope["delegation_id"] as? String, RealtimeVoiceToolLease.validID(delegationID),
+              !interruptions.quietlyEnded.contains(delegationID),
               let event = envelope["event"] as? [String: Any], event["type"] as? String == "response.output_item.done",
               let item = event["item"] as? [String: Any], item["type"] as? String == "function_call",
               let functionID = item["call_id"] as? String, RealtimeVoiceToolLease.validID(functionID),

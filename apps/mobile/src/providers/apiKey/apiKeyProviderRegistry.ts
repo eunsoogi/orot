@@ -41,7 +41,6 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     displayName: 'Anthropic API',
     recipient: 'Anthropic Claude API',
     keychainService: 'com.orot.mobile.api-key.anthropic.v1',
-    subscriptionProduct: 'Claude',
     billingEntity: 'Anthropic',
     documentationUrl: 'https://platform.claude.com/docs/en/api/overview',
     // https://platform.claude.com/docs/en/get-api-key links this page directly.
@@ -59,14 +58,6 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       anthropicCapabilities,
       anthropicMessagesWire,
     ),
-    // The guide names the "Linked account" and "Scope" settings as this page spells them:
-    // https://platform.claude.com/docs/en/manage-claude/api-keys
-    connectionNotices: [
-      'apiKeyCard.existingKeyGuide',
-      'apiKeyCard.linkedAccountGuide',
-      'apiKeyCard.keyScopeGuide',
-      'apiKeyCard.reportedCostGuide',
-    ],
     selectionNotices: [],
     wire: anthropicMessagesWire,
   },
@@ -75,7 +66,6 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     displayName: 'Google Cloud API',
     recipient: 'Google Gemini API',
     keychainService: 'com.orot.mobile.api-key.gemini.v1',
-    subscriptionProduct: 'Gemini',
     billingEntity: 'Google',
     documentationUrl: 'https://ai.google.dev/gemini-api/docs/api-key',
     // The "Create or view a Gemini API Key" button on https://aistudio.google.com/docs/api-key.
@@ -95,13 +85,10 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     // Gemini API Additional Terms (https://aistudio.google.com/docs/terms): only Paid
     // Services may serve EEA, Swiss or UK users, and Unpaid Services content may be
     // human-reviewed, so health records need a billing-linked key.
-    connectionNotices: [
-      'apiKeyCard.billingProjectKeyIssuance',
-      'apiKeyCard.billingProjectKeyUsage',
-      'apiKeyCard.paidRegion',
-      'apiKeyCard.freeTier',
+    selectionNotices: [
+      'apiKeyProvider.selectionPaidRegion',
+      'apiKeyProvider.selectionFreeTier',
     ],
-    selectionNotices: ['apiKeyProvider.selectionFreeTier'],
     wire: geminiGenerateContentWire,
   },
 ];

@@ -106,7 +106,7 @@ extension AppointmentConsentUITests {
     private func waitForSettledClassificationRow(in list: XCUIElement, row: XCUIElement) -> (viewport: CGRect, row: CGRect)? {
         var previous: (viewport: CGRect, row: CGRect)?
         var settled: (viewport: CGRect, row: CGRect)?
-        let frames = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+        let predicate = NSPredicate { _, _ in
             guard list.exists, row.exists else {
                 previous = nil
                 return false
@@ -121,7 +121,10 @@ extension AppointmentConsentUITests {
             else { return false }
             settled = sample
             return true
-        }, object: nil)
+        }
+        // Observe immediately; XCTest can defer its first predicate poll until the wait is underway.
+        _ = predicate.evaluate(with: nil)
+        let frames = XCTNSPredicateExpectation(predicate: predicate, object: nil)
         return XCTWaiter().wait(for: [frames], timeout: 2) == .completed ? settled : nil
     }
 
@@ -219,7 +222,7 @@ extension AppointmentConsentUITests {
                 && abs(currentCircle.width - returned.width) <= 2
                 && abs(currentCircle.height - returned.height) <= 2
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [center]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [center], on: [node(app, "medical-appointment-progress"), slot, laneNode]), .completed)
         XCTAssertFalse(node(app, "classification-result-list").exists)
         XCTAssertFalse(button.exists)
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "classification-circle-slot").count, 1)

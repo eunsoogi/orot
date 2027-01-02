@@ -1,3 +1,4 @@
+import { openDisclosureFullText } from '../../../agent/execution/testSupport/consentSheet';
 import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
@@ -20,7 +21,6 @@ import type {
   ProviderSelectionOption,
   ProviderSelectionStore,
 } from '../types';
-import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 // These in-memory services exercise presentation without live accounts or persistence.
 const requirements = { inputTypes: ['text'] as const, toolCalling: true };
@@ -126,7 +126,6 @@ describe('Settings provider presentation', () => {
     expect(screen.queryByTestId('provider-option-0-capabilities')).toBeNull();
     expect(screen.queryByText('기기 안에서 처리')).toBeNull();
     await fireEvent.press(screen.getByTestId('provider-option-0'));
-    expect(screen.queryByTestId('provider-selection-current-card')).toBeNull();
     expect(
       screen.getByTestId('provider-option-0').props.accessibilityState.selected,
     ).toBe(true);
@@ -154,8 +153,8 @@ describe('Settings provider presentation', () => {
     );
     expect(
       sheet.getByTestId('inference-disclosure-recipient'),
-    ).toHaveTextContent('OpenAI API');
-    await openDisclosureRows();
+    ).toHaveTextContent('OpenAI API, Europe PMC');
+    await openDisclosureFullText();
     const scope = sheet.getByTestId('inference-disclosure-scope');
     expect(scope).toHaveTextContent(/대화와 보고서 생성에 필요한 질문/);
     expect(scope).toHaveTextContent(/Europe PMC[\s\S]+의학 문헌 검색어/);
