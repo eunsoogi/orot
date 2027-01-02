@@ -138,19 +138,12 @@ function lineMapFilePath(mapDir, relPath) {
   return path.join(mapDir, 'linemaps', `${digest}.json`);
 }
 
-/** Persist the compiled->original line table once per transformed source file. */
-function writeLineMapForFile(mapDir, filename, compiledCode, sourceMap) {
-  const relPath = toRepoRelativePath(filename);
-  if (!isTrackedSourcePath(relPath)) return;
-  const target = lineMapFilePath(mapDir, relPath);
-  if (fs.existsSync(target)) return;
-  const dir = path.dirname(target);
-  fs.mkdirSync(dir, { recursive: true });
-  const table = buildCompiledToOriginalLineMap(sourceMap, compiledCode);
-  // Write atomically via temp suffix so parallel Jest workers never observe partial JSON.
+/** Atomically persist JSON via a per-worker temp file so parallel workers never observe partial writes. */
+function writeJsonAtomic(target, value) {
+  fs.mkdirSync(path.dirname(target), { recursive: true });
   const tmp = `${target}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
   try {
-    fs.writeFileSync(tmp, JSON.stringify(table), 'utf8');
+    fs.writeFileSync(tmp, JSON.stringify(value), 'utf8');
     fs.renameSync(tmp, target);
   } catch {
     try {
@@ -159,6 +152,15 @@ function writeLineMapForFile(mapDir, filename, compiledCode, sourceMap) {
       // Ignore cleanup race when another worker wrote the same file first.
     }
   }
+}
+
+/** Persist the compiled->original line table once per transformed source file. */
+function writeLineMapForFile(mapDir, filename, compiledCode, sourceMap, cachePath) {
+  const relPath = toRepoRelativePath(filename);
+  if (!isTrackedSourcePath(relPath)) return;
+  const target = cachePath ?? lineMapFilePath(mapDir, relPath);
+  if (!cachePath && fs.existsSync(target)) return;
+  writeJsonAtomic(target, buildCompiledToOriginalLineMap(sourceMap, compiledCode));
 }
 
 /**
@@ -192,10 +194,16 @@ function isKoCatalogFile(filename) {
   return toRepoRelativePath(filename) === 'apps/mobile/src/i18n/ko.ts';
 }
 
-function computeSupportVersion() {
+function computeSupportVersion(repoRoot = REPO_ROOT) {
+  // Read companion cache helper as bytes rather than requiring it so CI jobs without
+  // installed node_modules produce the same fingerprint without a circular dependency.
+  const supportPath = path.join(repoRoot, 'scripts/jest/test-map-support.cjs');
+  const cacheHelperPath = path.join(repoRoot, 'scripts/jest/test-map-cache.cjs');
   return crypto
     .createHash('sha256')
-    .update(fs.readFileSync(__filename, 'utf8'))
+    .update(fs.readFileSync(supportPath, 'utf8'))
+    .update('\0')
+    .update(fs.readFileSync(cacheHelperPath, 'utf8'))
     .digest('hex')
     .slice(0, 16);
 }
@@ -210,7 +218,7 @@ function computeTransformerVersion(repoRoot = REPO_ROOT) {
     .createHash('sha256')
     .update(fs.readFileSync(transformerPath, 'utf8'))
     .update('\0')
-    .update(computeSupportVersion())
+    .update(computeSupportVersion(repoRoot))
     .digest('hex')
     .slice(0, 16);
 }
@@ -229,5 +237,6 @@ module.exports = {
   isTrackedSourcePath,
   lineMapFilePath,
   toRepoRelativePath,
+  writeJsonAtomic,
   writeLineMapForFile,
 };
