@@ -75,11 +75,12 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
     }
 
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-        picker.dismiss(animated: true)
         guard picker === presented else { return }
         let providers = results.map(\.itemProvider)
-        guard !providers.isEmpty else { return finish(nil) }
-        finish(providers.map(Self.loader))
+        picker.dismiss(animated: true) { [weak self] in
+            guard picker === self?.presented else { return }
+            self?.finish(providers.isEmpty ? nil : providers.map(Self.loader))
+        }
     }
 
     func imagePickerController(
@@ -91,7 +92,7 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
         let image = info[.originalImage] as? UIImage
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let data = image?.jpegData(compressionQuality: 0.92)
-            DispatchQueue.main.async { self?.finish(data.map { data in [{ $0(data) }] } ?? []) }
+            DispatchQueue.main.async { self?.finish(data.map { data in [{ $0(data); return nil }] } ?? []) }
         }
     }
 
@@ -132,14 +133,14 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
         completion(originals)
     }
 
-    /// Reads a provider's original bytes when asked. An item that cannot be read loads nothing,
-    /// which the importer reports as unsupported instead of dropping it silently.
+    /// A missing image representation is a known unsupported input (empty bytes).
+    /// An advertised original that cannot be read returns nil, not a format verdict.
     private static func loader(_ provider: NSItemProvider) -> MealPhotoOriginalLoader {
         { loaded in
             guard let type = provider.registeredTypeIdentifiers.first(where: {
                 UTType($0)?.conforms(to: .image) == true
-            }) else { return loaded(nil) }
-            provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in loaded(data) }
+            }) else { loaded(Data()); return nil }
+            return provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in loaded(data) }
         }
     }
 }

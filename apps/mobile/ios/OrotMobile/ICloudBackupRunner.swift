@@ -139,13 +139,12 @@ actor ICloudBackupRunner {
         let database: URL
 
         init(fileManager: FileManager = .default) throws {
-            guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+            guard let support = LocalDataFolders.root(.support, fileManager: fileManager),
                   let library = fileManager.urls(for: .libraryDirectory, in: .userDomainMask).first
             else { throw ICloudBackupFailure.failed }
-            let root = support.appendingPathComponent("ICloudBackup", isDirectory: true)
             sets = ICloudBackupFileSets.registered(applicationSupport: support)
-            staging = ICloudBackupStaging(directory: root.appendingPathComponent("Staging", isDirectory: true))
-            ledger = root.appendingPathComponent("ledger.json")
+            staging = ICloudBackupStaging(directory: LocalDataFolders.Folder.backupStaging.location(under: support))
+            ledger = LocalDataFolders.KeptFile.backupLedger.location(under: support)
             database = library.appendingPathComponent(Self.databaseName)
         }
 

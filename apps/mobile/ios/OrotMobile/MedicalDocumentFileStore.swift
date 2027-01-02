@@ -22,7 +22,7 @@ struct MedicalDocumentFileStore {
         files = StagedProtectedFiles(
             storage: ProtectedFileDirectory(
                 fileManager: fileManager,
-                name: "MedicalDocuments",
+                folder: .medicalDocuments,
                 excludedFromBackup: true,
                 logLabel: "medical-document-protection",
                 rootOverride: rootDirectory,

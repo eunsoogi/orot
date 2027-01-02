@@ -25,7 +25,6 @@ test('settings cards list remaining unsupported features, issuance guides and Ge
     t('apiKeyCard.existingKeyGuide'),
     t('apiKeyCard.linkedAccountGuide'),
     t('apiKeyCard.keyScopeGuide'),
-    t('apiKeyCard.reportedCostGuide'),
   ]);
   await claude.unmount();
   const gemini = await renderCard('gemini-api');
@@ -36,7 +35,6 @@ test('settings cards list remaining unsupported features, issuance guides and Ge
     gemini.getAllByTestId('gemini-api-notice').map(n => n.props.children),
   ).toEqual([
     t('apiKeyCard.billingProjectKeyIssuance'),
-    t('apiKeyCard.billingProjectKeyUsage'),
     t('apiKeyCard.paidRegion'),
     t('apiKeyCard.freeTier'),
   ]);

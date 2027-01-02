@@ -59,7 +59,7 @@ final class ColdOverviewTrace {
     private var saved: ColdOverviewStart?
 
     init(
-        applicationSupport: URL? = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+        applicationSupport: URL? = LocalDataFolders.root(.support),
         nextFrame: @escaping (@escaping () -> Void) -> AnyObject? = { ColdOverviewFrame($0) },
     ) {
         self.applicationSupport = applicationSupport

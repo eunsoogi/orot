@@ -46,10 +46,9 @@ enum SpeechTranscriptionAudioStore {
         }
 
         let fileManager = FileManager.default
-        guard let cacheURL = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+        guard let directory = LocalDataFolders.Folder.speechTranscription.location(fileManager: fileManager) else {
             throw SpeechTranscriptionFailure("AUDIO_STORAGE_UNAVAILABLE", "The app cache directory is unavailable.")
         }
-        let directory = cacheURL.appendingPathComponent("SpeechTranscription", isDirectory: true)
         try fileManager.createDirectory(
             at: directory,
             withIntermediateDirectories: true,

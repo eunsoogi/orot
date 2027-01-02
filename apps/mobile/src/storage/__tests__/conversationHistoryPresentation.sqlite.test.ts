@@ -147,13 +147,15 @@ test('typed deletion and purges, rolled-back deletion, final deletion still gove
     await f.db.execute('INSERT INTO source_deletion_tombstones VALUES (?)', [
       f.inside.id,
     ]);
-    // A typed deletion keeps committed answers as saved and withdraws only
-    // the evidence that cited the record (#3158).
+    // A deletion keeps committed answers and original links as saved,
+    // but withdraws the count for the record that they cited.
     const withdrawn = await f.display(['blocked', 'edge']);
     expect(withdrawn.map(row => row?.id)).toEqual(['blocked', 'edge']);
     for (const row of withdrawn) {
       expect(row).toMatchObject({ savedCitationSourceCount: 0 });
-      expect(row).not.toHaveProperty('savedCitations');
+      expect(row).toMatchObject({
+        savedCitations: [{ kind: 'personal_record', ordinal: 0 }],
+      });
     }
     await f.storage.removeOwnedSession('selected', 0);
     await expect(f.display(['plain'])).rejects.toThrow('unavailable');

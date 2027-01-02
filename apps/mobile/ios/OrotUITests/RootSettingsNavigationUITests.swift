@@ -31,6 +31,7 @@ extension RootNavigationUITests {
             XCUIDevice.shared.orientation = initialOrientation.isPortrait || initialOrientation.isLandscape ? initialOrientation : .portrait
         }
 
+        try RoutesAppearanceUITestConditions.prepare(app)
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         let initialWindow = try NavigationGeometryUITestConditions.snapshot(app).window
@@ -165,7 +166,7 @@ extension RootNavigationUITests {
         _ = try verifyAdaptivePanels(app, prefix: "settings-accounts-panels", navigationID: "navigation-back")
         tap(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-external-provider-list"])
-        try verifyAnthropicUsageLayout(app)
+        try verifyAnthropicAccountLayout(app)
         try backToSettings(app)
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings").control.isSelected)
         verifyAnthropicLargeTextGuidance(app)

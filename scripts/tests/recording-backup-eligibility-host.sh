@@ -9,6 +9,9 @@ trap 'chmod -R u+w "$orot_test_root"; rm -rf "$orot_test_root"' EXIT
 # scratch home moves Application Support away from app and user data.
 swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingFileStore.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/LocalDataFiles.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/LocalDataQuarantine.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ProtectedFileDirectory.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingBackupEligibility.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingCaptureFiles.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ICloudBackupFileSets.swift" \
@@ -23,6 +26,9 @@ swiftc -parse-as-library \
   "$orot_test_root/RecordingBackupEligibilityStuck.swift")
 swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingFileStore.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/LocalDataFiles.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/LocalDataQuarantine.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ProtectedFileDirectory.swift" \
   "$orot_test_root/RecordingBackupEligibilityStuck.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingCaptureFiles.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ICloudBackupFileSets.swift" \

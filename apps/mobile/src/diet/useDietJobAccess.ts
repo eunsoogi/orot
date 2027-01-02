@@ -7,6 +7,7 @@ import {
 } from '../routes/RetainedRootTabPresentation';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import type { DietRouteActions } from './dietRouteActions';
+import { waitForAlbumSignal } from './albumImportOperation';
 
 /** A phase-free check that the press still owns its screen, date and repository. */
 type Owned = () => boolean;
@@ -116,7 +117,10 @@ export function useDietJobAccess(
       if (allowed()) {
         // Only a definite "no" waits. An unknown answer lets the step itself
         // report the failure, so the person gets a retry and not an endless wait.
-        const available = await witness.current?.readAvailability();
+        const available = await waitForAlbumSignal(
+          Promise.resolve(witness.current?.readAvailability()),
+          signal,
+        );
         if (available === false) interruptions.current++;
         else if (changes.current === seen && !signal.aborted) return true;
       }
@@ -157,6 +161,8 @@ export function useDietJobAccess(
         if (!admitted || interruptions.current === before) return finish();
       }
     },
+    /** Checks only the existing visit ownership, independent of the app phase. */
+    isOwned: (owned: Owned = always) => !disposed.current && !visitEnded(owned),
     /** Resolves true when the screen can act again, false when the visit ended. */
     ready: (signal: AbortSignal, owned: Owned = always) =>
       admit(signal, canAct, owned),
