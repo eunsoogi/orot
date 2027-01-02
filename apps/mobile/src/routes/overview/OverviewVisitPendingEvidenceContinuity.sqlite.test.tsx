@@ -17,7 +17,7 @@ import { expectVisitAfterRestart } from './testSupport/overviewVisitRestart';
 describe.each(visitModelKinds)('%s', model => {
   describe.each([true, false])('saved question: %s', savedQuestion => {
     test.each(['before retention', 'after retention'] as const)(
-      'keeps the question when evidence changes %s through an intervening inactive phase',
+      'rejects changed evidence %s through an intervening inactive phase',
       async boundary => {
         const app = captureOverviewAppState();
         let before: unknown;
@@ -60,19 +60,28 @@ describe.each(visitModelKinds)('%s', model => {
             async afterCreate(scene) {
               const { f, storage } = scene;
               expect(changed).toBe(true);
-              expect(await storage.listCompletionIdentities()).toHaveLength(1);
+              // Only the late mutation happens after the accepted turn was retained.
+              expect(await storage.listCompletionIdentities()).toHaveLength(
+                boundary === 'after retention' ? 1 : 0,
+              );
               expect(await f.records.list('visit_question')).toEqual(before);
-              await visitCard.generated(generated);
-              if (model === 'on-device') {
+              expect(screen.queryByText(generated)).toBeNull();
+              await visitCard.failedGeneration(
+                savedQuestion,
+                boundary === 'after retention' ? undefined : 'staleEvidence',
+              );
+              if (model === 'on-device' && boundary === 'after retention') {
                 await expectVisitAfterRestart(scene, {
                   home: savedQuestion ? [f.question.questionText] : [],
-                  conversation: [generated],
+                  conversation: [],
                   homeAbsent: [generated],
                 });
               }
             },
           });
-          expect(result.outcome.status).toBe('answer');
+          expect(result.outcome.status).toBe(
+            boundary === 'after retention' ? 'answer' : 'failure',
+          );
         } finally {
           app.restore();
         }

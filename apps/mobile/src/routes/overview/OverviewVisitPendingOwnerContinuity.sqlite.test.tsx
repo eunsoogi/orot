@@ -19,16 +19,13 @@ const originalQuestion = '이 기록을 진료에서 어떻게 확인하면 좋�
 const nextQuestion = '새로운 합성 진료 질문을 어떻게 설명할까요?';
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
-function nextPreparation(
-  f: Fixture,
-  beforeReturn?: () => void | Promise<void>,
-) {
+function nextPreparation(f: Fixture, beforeReturn?: () => void) {
   const prepare = f.prepare.getMockImplementation()!;
   f.prepare.mockImplementationOnce(async (...args) => {
     const answer = await prepare(...args);
     if (answer.status !== 'answer' || !answer.visitQuestions)
       throw new Error('Expected the real retained fixture answer.');
-    await beforeReturn?.();
+    beforeReturn?.();
     return {
       ...answer,
       visitQuestions: {
@@ -45,18 +42,22 @@ function nextPreparation(
   });
 }
 
-test('an answer that arrives while locked is kept and stays shown through unlock', async () => {
+test('a retained new answer cannot read or show while locked, and the same owner checks once on unlock', async () => {
   const app = captureOverviewAppState();
   const f = await fixture();
   const view = await render(<Mounted {...f.props} />);
   try {
-    const answered = jest.fn(() => f.protect(false));
-    nextPreparation(f, answered);
+    nextPreparation(f, () => f.protect(false));
     await act(async () => {
       await fireEvent.press(screen.getByTestId(create));
-      await waitFor(() => expect(answered).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(f.confirmPresentationProtection).toHaveBeenCalled(),
+      );
     });
-    const shown = await screen.findByText(nextQuestion);
+    expect(f.sourceValid).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(nextQuestion, { includeHiddenElements: true }),
+    ).toBeNull();
     expect(
       (
         await f.database.execute(
@@ -72,18 +73,57 @@ test('an answer that arrives while locked is kept and stays shown through unlock
       app.move('active');
       f.phase('active');
     });
-    expect(screen.getByText(nextQuestion)).toBe(shown);
+    expect(f.sourceValid).not.toHaveBeenCalled();
+    expect(screen.queryByText(nextQuestion)).toBeNull();
     await act(async () => f.protect(true));
-    expect(screen.getByText(nextQuestion)).toBe(shown);
+    expect(await screen.findByText(nextQuestion)).toBeVisible();
+    expect(f.sourceValid).toHaveBeenCalledTimes(1);
     expect(f.prepare).toHaveBeenCalledTimes(1);
+    const shown = screen.getByText(nextQuestion);
     await act(async () => {
       f.protect(false);
       f.protect(true);
     });
     expect(screen.getByText(nextQuestion)).toBe(shown);
+    expect(f.sourceValid).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();
     app.restore();
+    f.close();
+  }
+});
+
+test('locking an admitted final read cancels only that read, ignores its stale result and resumes once', async () => {
+  const f = await fixture();
+  let release!: (value: boolean) => void;
+  const held = new Promise<boolean>(resolve => {
+    release = resolve;
+  });
+  f.sourceValid.mockReturnValueOnce(held);
+  const view = await render(<Mounted {...f.props} />);
+  try {
+    nextPreparation(f);
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId(create));
+      await waitFor(() => expect(f.sourceValid).toHaveBeenCalledTimes(1));
+    });
+    const attempt = f.sourceValid.mock.calls[0]![1];
+    expect(attempt.aborted).toBe(false);
+    await act(async () => f.protect(false));
+    expect(attempt.aborted).toBe(true);
+    await act(async () => release(true));
+    expect(
+      screen.queryByText(nextQuestion, { includeHiddenElements: true }),
+    ).toBeNull();
+    expect(f.sourceValid).toHaveBeenCalledTimes(1);
+    await act(async () => f.protect(true));
+    expect(await screen.findByText(nextQuestion)).toBeVisible();
+    expect(f.sourceValid).toHaveBeenCalledTimes(2);
+    expect(f.sourceValid.mock.calls[1]![1]).not.toBe(attempt);
+    expect(f.prepare).toHaveBeenCalledTimes(1);
+  } finally {
+    release(true);
+    await view.unmount();
     f.close();
   }
 });
@@ -95,8 +135,9 @@ test.each([
   'session ABA',
   'local clear',
 ] as const)(
-  'retiring a pending generation by %s never publishes its turn over a settled card',
+  'a pending generation after %s is shown only while its visit and data are still there',
   async exit => {
+    const kept = exit !== 'visit ABA' && exit !== 'local clear';
     const f = await fixture();
     let selected = true;
     const listeners = new Set<() => void>();
@@ -112,26 +153,29 @@ test.each([
       <Mounted {...f.props} ownership={ownership} appointment={appointment} />
     );
     let view = await render(tree());
-    let release!: () => void;
+    let release!: (value: boolean) => void;
     try {
       await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
       await act(async () => {
         await fireEvent.press(screen.getByTestId(create));
-        await waitFor(() => expect(f.prepare).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(f.sourceValid).toHaveBeenCalledTimes(1));
       });
       // The initial read must really complete and paint outside the enclosing
       // act; React cannot commit that paint while its callback is still held.
       expect(await screen.findByTestId('inline-visit-select-0')).toBeVisible();
       await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
       const previous = screen.getByText(originalQuestion);
-      const answering = new Promise<void>(resolve => {
+      const firstChecks = f.sourceValid.mock.calls.length;
+      nextPreparation(f);
+      const reading = new Promise<boolean>(resolve => {
         release = resolve;
       });
-      const answered = jest.fn(() => answering);
-      nextPreparation(f, answered);
+      f.sourceValid.mockReturnValueOnce(reading);
       await act(async () => {
         await fireEvent.press(screen.getByTestId(create));
-        await waitFor(() => expect(answered).toHaveBeenCalledTimes(1));
+        await waitFor(() =>
+          expect(f.sourceValid).toHaveBeenCalledTimes(firstChecks + 1),
+        );
       });
       expect(screen.queryByText(nextQuestion)).toBeNull();
       expect(screen.getByText(originalQuestion)).toBe(previous);
@@ -161,12 +205,15 @@ test.each([
           f.store.invalidateAll();
         });
       }
-      await act(async () => release());
+      expect(f.sourceValid.mock.calls.at(-1)?.[1].aborted).toBe(!kept);
+      await act(async () => release(true));
       await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
-      expect(screen.queryByText(nextQuestion)).toBeNull();
-      if (exit === 'local clear')
+      if (kept) expect(await screen.findByText(nextQuestion)).toBeVisible();
+      else expect(screen.queryByText(nextQuestion)).toBeNull();
+      if (kept || exit === 'local clear')
         expect(screen.queryByText(originalQuestion)).toBeNull();
       else expect(screen.getByText(originalQuestion)).toBeVisible();
+      expect(f.sourceValid).toHaveBeenCalledTimes(firstChecks + 1);
       expect(f.prepare).toHaveBeenCalledTimes(2);
       // Its exact retained Conversation answer was not rewritten or deleted by Home.
       const session = f.store
@@ -179,7 +226,7 @@ test.each([
             .questionText,
         ).toBe(nextQuestion);
     } finally {
-      release?.();
+      release?.(true);
       await view.unmount();
       f.close();
     }

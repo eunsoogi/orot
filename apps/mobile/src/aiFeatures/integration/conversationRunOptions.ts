@@ -12,30 +12,37 @@ import type { Stage } from '../../providers/diagnosticTypes';
 import { conversationModelDiagnostics } from '../../providers/conversationModelDiagnostics';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { RagConversationMessage } from '../../ragConversation/task';
-import type {
-  ExecutionConsentPort,
-  MultiAgentBudget,
-} from '@orot/agent-runtime';
-import { isKnownModelCheckpointScope } from './conversationModelCheckpointScope';
+import type { LanguageModelProvider } from '@orot/model-runtime';
+import type { MultiAgentBudget } from '@orot/agent-runtime';
+import {
+  isKnownModelCheckpointScope,
+  type ModelCheckpointScope,
+} from './conversationModelCheckpointScope';
 export { modelCheckpointScope } from './conversationModelCheckpointScope';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { DefaultPublicSearchResult } from './defaultPublicSearch';
 import { budgetAfterPublicSearch } from './defaultPublicSearch';
+import { guardHistory } from './conversationHistoryProviderGuard';
 import { conversationStreamObservers } from './conversationStreamObservers';
 import type * as Rag from '../../ragConversation/service';
 import * as dialogue from './freshConversationDialogue';
 import type { createConversationRetentionBridge } from './conversationRetentionBridge';
 import { emptyConversationSnapshot } from './conversationEntryTargets';
-/** Preserve the actual preflight budget for this invocation. */
+/** Preserve source fences and the actual preflight budget for this invocation. */
 export function conversationRunWorkflow<
-  T extends { execution: { budget: MultiAgentBudget } },
+  T extends {
+    provider: LanguageModelProvider;
+    execution: { budget: MultiAgentBudget };
+  },
 >(
   execution: T,
+  current: () => Promise<boolean>,
+  hasHistory: boolean,
   search: { eager: DefaultPublicSearchResult; chargeEagerSearch: boolean },
 ) {
   return {
-    ...execution,
+    ...guardHistory(execution, current, hasHistory),
     execution: {
       ...execution.execution,
       budget: budgetAfterPublicSearch(
@@ -51,12 +58,13 @@ export function conversationRunInvocation(
   retained: boolean,
   registry: LocalEvidenceReferenceRegistry,
   selection: { providerId: string; modelId: string },
-  scope:
-    | AbortSignal
-    | { signal: AbortSignal; settingsConsent?: ExecutionConsentPort },
+  scope: AbortSignal | ModelCheckpointScope,
 ) {
-  const { signal, settingsConsent } =
-    'signal' in scope ? scope : { signal: scope, settingsConsent: undefined };
+  const {
+    signal,
+    settingsConsent,
+    showsOpening = Boolean(settingsConsent),
+  }: ModelCheckpointScope = 'signal' in scope ? scope : { signal: scope };
   const onApprovalWait = observer?.onApprovalWait;
   const checkpointOnly = isKnownModelCheckpointScope(
     settingsConsent,
@@ -76,7 +84,7 @@ export function conversationRunInvocation(
     onToolEvent: observer?.onToolEvent,
     backgroundStatusForLease: observer?.backgroundStatusForLease,
     onReviewedInitialToolOpening:
-      settingsConsent && !observer?.photoInput
+      showsOpening && !observer?.photoInput
         ? observer?.onReviewedOpening
         : undefined,
     ...conversationStreamObservers(observer, retained, registry, selection),
@@ -146,6 +154,8 @@ export function conversationRunRequest(input: {
         ownsCanonicalMedicationSensorPromptEvidence(input.registry, item),
       resolveLocalEvidenceIdentity: reference =>
         input.registry.resolve(reference),
+      readHistoricalArtifact: (reference, signal) =>
+        input.registry.readSource(reference, signal),
       workflow: dialogue.withSessionContext(input.workflow, input.history),
       contextWindowTokens: input.analysisSelection?.option?.contextWindowTokens,
     },

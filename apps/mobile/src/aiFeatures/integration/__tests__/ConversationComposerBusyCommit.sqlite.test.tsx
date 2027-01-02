@@ -45,7 +45,7 @@ const earlier = {
 
 test.each([
   'release',
-  'native-wrapper',
+  'unconfirmed',
   'persistent',
   'revision',
   'stop',
@@ -55,7 +55,7 @@ test.each([
     const fixture = answerCommitContentionFixture({
       name: scenario,
       releaseAfter: scenario === 'persistent' ? 2 : 1,
-      hostException: scenario === 'native-wrapper',
+      unconfirmed: scenario === 'unconfirmed',
     });
     const { database } = fixture;
     const reduceMotion = jest
@@ -218,12 +218,14 @@ test.each([
           retry: Boolean(screen.queryByText('답변 저장 다시 시도')),
         }).toEqual({
           durable:
-            scenario === 'stop' || scenario === 'persistent'
-              ? null
-              : expect.stringContaining(answer),
-          red: scenario === 'persistent',
-          retry: scenario === 'persistent',
+            scenario === 'release' ? expect.stringContaining(answer) : null,
+          red: scenario === 'persistent' || scenario === 'unconfirmed',
+          retry: scenario === 'persistent' || scenario === 'unconfirmed',
         });
+        if (scenario === 'revision')
+          expect(
+            screen.getByText('원본을 확인할 수 없어 답변을 저장하지 못했어요.'),
+          ).toBeTruthy();
         expect(generate).toHaveBeenCalledTimes(dispatches);
         expect(external).not.toHaveBeenCalled();
       } finally {

@@ -1,27 +1,18 @@
 import { useRef, useState } from 'react';
-import type { RagConversationOutcome } from '../../ragConversation/outcome';
+import { withScopedConversationPresentation } from '../../ragConversation/scopedConversationRetention';
 import type { Appointment } from '@orot/domain';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
+import { getRagConversationFailureCopy } from '../../ragConversation/copy';
+import {
+  captureOverviewVisitFailure,
+  visitOutcomeCopy,
+} from './overviewVisitFailure';
 import { startOverviewVisitQuestions } from './startOverviewVisitQuestions';
+import { useRetainedVisitFailure } from './useRetainedVisitFailure';
 import type { OverviewVisitSettlementOwner } from './overviewVisitSettlement';
 
 type Owner = OverviewVisitQuestionsOwner;
-export type OverviewVisitFailure = 'answer_unverified' | 'records_unread';
-
-/** A refused answer reads the same whether an adapter or the shared runtime
- * refused it. Other failures keep the card's general message. */
-function visitFailure(
-  result: RagConversationOutcome,
-): OverviewVisitFailure | undefined {
-  if (result.status !== 'failure') return undefined;
-  if (result.kind === 'retrieval_failed') return 'records_unread';
-  return result.kind === 'validation_failed' ||
-    result.kind === 'provider_response_malformed'
-    ? 'answer_unverified'
-    : undefined;
-}
-
 /** Parent refreshes can republish an equal appointment without changing the lease. */
 export function useStableVisitAppointment<
   T extends Appointment | null | undefined,
@@ -36,7 +27,7 @@ export function useStableVisitAppointment<
   return owner;
 }
 
-/** A retained display never extends the lifetime of an action started before blur. */
+/** Starts the preparation. Leaving the screen or the app does not end it. */
 export function useOverviewVisitAction({
   appointment,
   prepare,
@@ -44,7 +35,7 @@ export function useOverviewVisitAction({
   store,
   allowed,
   current,
-  signal,
+  owned,
   loadAppointment,
   invalidate,
   failed,
@@ -53,11 +44,13 @@ export function useOverviewVisitAction({
 }: Pick<Owner, 'appointment' | 'prepare' | 'store'> & {
   session: { readonly id: number } | undefined;
   allowed: boolean;
+  /** A press needs the screen in front. */
   current: (appointment: Appointment) => boolean;
-  signal: AbortSignal | undefined;
+  /** What was started needs only its appointment, on any screen. */
+  owned: (appointment: Appointment) => boolean;
   loadAppointment: (appointment: Appointment) => Promise<boolean>;
   invalidate: () => void;
-  failed: () => void;
+  failed: (forAppointment?: Appointment) => void;
   clearFailure: () => void;
   captureSettlement: (
     appointment: Appointment,
@@ -71,14 +64,29 @@ export function useOverviewVisitAction({
     appointment: Appointment;
     scope: TerminalScope;
   }>();
-  const [failure, setFailure] = useState<OverviewVisitFailure>();
+  const { failure, setFailure } = useRetainedVisitFailure(
+    store,
+    appointment,
+    session?.id,
+  );
+  const clear = () => {
+    clearFailure();
+    setFailure(undefined);
+  };
+  const fail = (
+    cause?: string,
+    owner = session && captureOverviewVisitFailure(store, session.id),
+    forAppointment = appointment ?? undefined,
+  ) => {
+    setFailure(owner ? owner.tell(cause) : cause, forAppointment);
+    failed(forAppointment);
+  };
   const start = async () => {
     if (
       !allowed ||
       !appointment ||
       !prepare ||
       !session ||
-      !signal ||
       starting.current ||
       !current(appointment)
     )
@@ -90,19 +98,23 @@ export function useOverviewVisitAction({
     setTerminalResult(undefined);
     setFailure(undefined);
     let settlement: OverviewVisitSettlementOwner | undefined;
-    const acceptedCurrent = () => settlement?.current() ?? current(appointment);
+    let cause: string | undefined = getRagConversationFailureCopy(
+      'visit_no_appointment',
+    );
+    let answered = false;
+    const outcome = captureOverviewVisitFailure(store, session.id);
+    const acceptedCurrent = () => settlement?.current() ?? owned(appointment);
     try {
-      if (!current(appointment)) return;
       if (!(await loadAppointment(appointment))) {
-        if (current(appointment)) invalidate();
+        if (owned(appointment)) invalidate();
         return;
       }
-      if (!current(appointment)) return;
+      cause = undefined;
+      if (!owned(appointment)) return;
       const snapshot = store.getSnapshot();
       if (snapshot.activeId !== session.id) return;
       const observed: {
         scope?: TerminalScope;
-        failure?: OverviewVisitFailure;
       } = {};
       await startOverviewVisitQuestions({
         store,
@@ -110,8 +122,13 @@ export function useOverviewVisitAction({
         sessionId: session.id,
         prepare: async (...args) => {
           settlement ??= captureSettlement(appointment, session.id);
-          const result = await prepare(...args);
-          observed.failure = visitFailure(result);
+          const result = await withScopedConversationPresentation(
+            args[2],
+            settlement.holdScopedRetention,
+            () => prepare(...args),
+          );
+          cause = visitOutcomeCopy(result);
+          answered = result.status === 'answer';
           observed.scope =
             result.status === 'no_evidence'
               ? (result.visitEmptyScope ?? 'generic')
@@ -129,24 +146,28 @@ export function useOverviewVisitAction({
               }
             : result;
         },
-        current: () => current(appointment),
+        current: () => owned(appointment),
       });
+      outcome.ended();
       if (
         store.getSnapshot().sessions.find(item => item.id === session.id)?.error
       ) {
-        if (acceptedCurrent()) {
-          setFailure(observed.failure);
-          failed();
-        }
+        if (acceptedCurrent()) fail(cause, outcome, appointment);
       } else if (observed.scope) {
         if (acceptedCurrent())
           setTerminalResult({ appointment, scope: observed.scope });
       } else {
-        const verified = settlement?.settle();
-        if (!verified && acceptedCurrent()) failed();
+        const verified = await settlement?.settle();
+        if (!verified && acceptedCurrent()) {
+          // The recheck of an answer names no cause; only the card tells it.
+          if (answered) failed(appointment);
+          else fail(cause, outcome, appointment);
+        }
       }
     } catch {
-      if (acceptedCurrent()) failed();
+      if (!acceptedCurrent()) return;
+      if (answered) failed(appointment);
+      else fail(cause, outcome, appointment);
     } finally {
       settlement?.close();
       starting.current = false;
@@ -160,6 +181,8 @@ export function useOverviewVisitAction({
   return {
     pending,
     start,
+    fail,
+    clear,
     failure,
     noEvidence: scope === 'no_supported_topic' ? undefined : scope,
     noSupportedTopic: scope === 'no_supported_topic',

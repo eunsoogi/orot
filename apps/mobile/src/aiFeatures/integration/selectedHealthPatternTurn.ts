@@ -1,5 +1,4 @@
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
-import { AppState } from 'react-native';
 import {
   canSelectConversationChoice,
   overviewChoiceOptions,
@@ -53,18 +52,39 @@ export function selectedHealthPatternTurn(input: Input): ConversationSender {
     const outcome = await input.service.launch(input.question, {
       signal,
       isCurrent: current,
-      async publish(result, publishSignal) {
-        const answer = input.present(result);
-        const saved = await input.service.retain(result, {
-          signal: publishSignal,
-          isCurrent: () => current() && !publishSignal.aborted,
-          answer,
-          requestText: question,
-          onRetentionCandidate,
-        });
-        if (saved !== 'saved') return 'unavailable';
-        savedAnswer = answer;
-        return 'published';
+      beforeModelRequest: observer.beforeModelRequest,
+      async publish(result, authority) {
+        const linked = createLinkedAbortController(authority.signal);
+        const publishSignal = linked.controller.signal;
+        const live = () =>
+          current() && !publishSignal.aborted && authority.isCurrent();
+        // The existing atomic retained-turn write now receives the terminal
+        // graph grant through the same cancellation signal as its owner.
+        const unsubscribe = authority.subscribe(() =>
+          linked.controller.abort(),
+        );
+        try {
+          if (!live()) return 'consent_required';
+          const answer = input.present(result);
+          const saved = await input.service.retain(result, {
+            signal: publishSignal,
+            isCurrent: live,
+            answer,
+            requestText: question,
+            onRetentionCandidate,
+          });
+          if (saved !== 'saved')
+            return !live()
+              ? 'consent_required'
+              : saved === 'changed'
+                ? 'stale_evidence'
+                : 'unavailable';
+          savedAnswer = answer;
+          return 'published';
+        } finally {
+          unsubscribe();
+          linked.dispose();
+        }
       },
     });
     if (!current()) return cancelled;
@@ -111,14 +131,11 @@ export function sendSelectedHealthPatternChoice(
 ) {
   const initial = store.getSnapshot();
   const session = initial.sessions.find(row => row.id === sessionId);
-  const isCurrent = () =>
-    !routeSignal.aborted &&
-    input.isCurrent() &&
-    AppState.currentState === 'active' &&
-    store.ownsActiveSession(sessionId);
+  // The tap needs its open conversation. The sent request no longer does.
+  const isCurrent = () => !routeSignal.aborted && input.isCurrent();
   if (
     !session ||
-    initial.activeId !== sessionId ||
+    !store.ownsActiveSession(sessionId) ||
     !isCurrent() ||
     !canSelectConversationChoice(store, session, overviewChoiceOptions)
   )
