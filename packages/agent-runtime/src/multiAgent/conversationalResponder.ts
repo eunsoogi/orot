@@ -8,6 +8,7 @@ import { isEvidenceIndependentResult } from './evidenceIndependentResult';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { callLookupAnswer, isLookupAnswer } from './lookupAnswer';
 import { withNativeTools } from './nativeTools';
+import { isInitialAnswerFirst } from './scopedToolOffers';
 import { fitOverflowingNativeReads } from './fitOverflowingNativeReads';
 import { reportProgress, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
@@ -81,12 +82,19 @@ export async function callConversationalResponder<TResult>(
         },
       })
     : onTaskText;
-  const outcome = await callModelWithEvidenceFreshness(
-    context,
-    lookup ?? compact ?? offered,
-    lookup ? undefined : observer,
-    lookup ? undefined : replay,
-  );
+  let outcome: Awaited<ReturnType<typeof callModelWithEvidenceFreshness<TResult>>>;
+  context.initialAnswerFirstOffer =
+    !lookup && !compact && isInitialAnswerFirst(context, state) ? true : undefined;
+  try {
+    outcome = await callModelWithEvidenceFreshness(
+      context,
+      lookup ?? compact ?? offered,
+      lookup ? undefined : observer,
+      lookup ? undefined : replay,
+    );
+  } finally {
+    context.initialAnswerFirstOffer = undefined;
+  }
   if (context.midTurnSteeringBudget?.used) state = { ...state, modelCalls: state.modelCalls + 1 };
   // Mandatory lookup retries are separate calls, not additional live-steering reservations.
   context.midTurnSteeringBudget = undefined;

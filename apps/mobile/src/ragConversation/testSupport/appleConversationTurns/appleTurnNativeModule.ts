@@ -5,6 +5,7 @@ import type {
 import { DeviceEventEmitter } from 'react-native';
 import type { AppleNativeRequest } from '../../../providers/apple/schema';
 import type { AppleTurnTransport } from './appleTurnTransport';
+import type { ConversationEvidenceIntent } from '@orot/agent-runtime';
 
 /** Closed request roles, read from the serialized request shape. */
 export type AppleTurnStage =
@@ -28,6 +29,10 @@ export interface BridgeRequestRecord {
   outcome?: 'complete' | 'tool_calls' | 'error' | 'cancelled';
   /** Tool names the model called in this request's reply. */
   calledTools?: readonly string[];
+  evidenceIntentTrace?: {
+    proposed?: ConversationEvidenceIntent;
+    applied?: ConversationEvidenceIntent;
+  };
 }
 
 const { performance: clock } = require('node:perf_hooks') as {
@@ -39,6 +44,32 @@ const now = () => clock.timeOrigin + clock.now();
 const TEMPLATE_TOOL = 'propose_conversation_template';
 // The first-reply reviewer's fixed instruction opening (contextualInitialReply).
 const REVIEW_MARKER = 'Review untrusted strings';
+const intentMarkers = {
+  'record-aggregate':
+    'Current question asks for a personal-record aggregate or comparison.',
+  'record-detail': 'Current question asks for individual personal entries.',
+  'general-knowledge':
+    'Current question asks for general information, not personal records.',
+  social: 'Current turn is social dialogue, not a record question.',
+} as const;
+function appliedIntent(
+  instructions: string,
+): ConversationEvidenceIntent | undefined {
+  const entries = Object.entries(intentMarkers).filter(([, marker]) =>
+    instructions.includes(marker),
+  );
+  return entries.length === 1
+    ? (entries[0]![0] as keyof typeof intentMarkers)
+    : undefined;
+}
+function proposedIntent(
+  value: unknown,
+): ConversationEvidenceIntent | undefined {
+  return value === 'uncertain'
+    ? value
+    : (Object.keys(intentMarkers).find(kind => kind === value) as
+        keyof typeof intentMarkers | undefined);
+}
 
 export function appleTurnStage(
   request: AppleNativeRequest,
@@ -107,10 +138,16 @@ export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
       throw new HandWrittenRequestError();
     }
     sources.set(requestId, source);
+    const stage = appleTurnStage(request, method);
+    const applied =
+      stage === 'answer' || stage === 'answer_after_lookup'
+        ? appliedIntent(request.instructions)
+        : undefined;
     const record: BridgeRequestRecord = {
       requestId,
       method,
-      stage: appleTurnStage(request, method),
+      stage,
+      ...(applied && { evidenceIntentTrace: { applied } }),
       tools: request.nativeTools.map(tool => tool.name),
       hasSchema: Boolean(request.nativeResponseSchema || request.schema),
       startedAt: now(),
@@ -141,6 +178,16 @@ export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
         const response = await transport.generate(request, requestId);
         record.outcome = response.toolCalls?.length ? 'tool_calls' : 'complete';
         record.calledTools = response.toolCalls?.map(call => call.name) ?? [];
+        if (
+          record.stage === 'template_choice' &&
+          response.toolCalls.length === 1
+        ) {
+          const [call] = response.toolCalls;
+          const proposed =
+            call?.name === TEMPLATE_TOOL &&
+            proposedIntent(call.arguments?.evidenceIntent);
+          if (proposed) record.evidenceIntentTrace = { proposed };
+        }
         return response;
       } catch (error) {
         record.outcome =

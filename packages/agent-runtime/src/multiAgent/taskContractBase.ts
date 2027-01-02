@@ -19,7 +19,9 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   /** The selected native transport owns an automatic callback even when its
    * initial material is metadata only. Final factual results still need
    * current admitted evidence; this controls tool-choice, not acceptance. */
-  readonly initialNativeToolMode?: 'auto';
+  readonly initialNativeToolMode?: 'auto' | 'answer-first';
+  /** App-owned catalog read identities whose unbound declared results also defer initially. */
+  readonly initialReadOnlyDeclaredToolIds?: readonly string[];
   /** Keep the ordinary first/within-budget native path; a checked revised request can stage when its full wire does not fit. */
   readonly stageNativeRevisionOnBudgetOverflow?: true;
   /** Let an overflowing local 4K first required read use the same staged plan. */

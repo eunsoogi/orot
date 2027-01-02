@@ -17,22 +17,29 @@ export function freshScopedConversationTask(
   const bound = options.resolveLocalEvidenceIdentity
     ? bindScopedConversationTask(scoped, options.resolveLocalEvidenceIdentity)
     : scoped;
-  return (options.entryIntent ?? 'conversation') === 'conversation' &&
+  const ordinary =
+    (options.entryIntent ?? 'conversation') === 'conversation' &&
     !options.selectedSource &&
     !options.photoEvidence?.length &&
-    !options.workflow.photoInput
+    !options.workflow.photoInput;
+  const freshAuthoredOrdinary =
+    ordinary &&
+    options.authoredCurrentRequest === true &&
+    !options.selectedFileEvidence?.length &&
+    !options.targetVisitEvidence &&
+    !options.dailyReportEvidence?.length &&
+    !options.typedPossibilityReport &&
+    !options.explicitPossibilityChoice &&
+    !options.fixedOverviewPossibility &&
+    !options.suppressA2UIPresentation;
+  return ordinary
     ? withOrdinaryEvidenceIntent(
         bound,
         options.ordinaryEvidenceIntent,
-        options.entryIntent === undefined &&
-          options.authoredCurrentRequest === true &&
-          !options.selectedFileEvidence?.length &&
-          !options.targetVisitEvidence &&
-          !options.dailyReportEvidence?.length &&
-          !options.typedPossibilityReport &&
-          !options.explicitPossibilityChoice &&
-          !options.fixedOverviewPossibility &&
-          !options.suppressA2UIPresentation
+        freshAuthoredOrdinary && options.entryIntent === undefined
+          ? true
+          : undefined,
+        freshAuthoredOrdinary && options.ordinaryEvidenceIntent === 'social'
           ? true
           : undefined,
       )

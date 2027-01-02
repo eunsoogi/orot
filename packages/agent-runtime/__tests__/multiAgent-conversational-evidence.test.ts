@@ -151,15 +151,22 @@ test('does not let a conversational tag bypass citation binding or task validati
   expect((await runMultiAgentWorkflow(invalid.options)).status).not.toBe('result');
 });
 
-test('keeps explicit source-kind requirements even for an opted-in conversation', async () => {
-  const fixture = setup([conversation]);
-  const result = await runMultiAgentWorkflow({
-    ...fixture.options,
-    task: { ...fixture.options.task, requiredToolEvidenceKinds: ['external_medical'] },
-  });
-  expect(result.status).toBe('invalid_output');
-  expect(fixture.requests[0]?.toolChoice).toBe('required');
-});
+test.each([undefined, 'answer-first'] as const)(
+  'keeps explicit source-kind requirements even for an opted-in conversation (%s)',
+  async (initialNativeToolMode) => {
+    const fixture = setup([conversation]);
+    const result = await runMultiAgentWorkflow({
+      ...fixture.options,
+      task: {
+        ...fixture.options.task,
+        initialNativeToolMode,
+        requiredToolEvidenceKinds: ['external_medical'],
+      },
+    });
+    expect(result.status).toBe('invalid_output');
+    expect(fixture.requests[0]?.toolChoice).toBe('required');
+  },
+);
 
 test('cannot use the opt-in when the task predicate throws', async () => {
   const fixture = setup([conversation]);
@@ -195,4 +202,44 @@ test('never dispatches without consent and never exceeds the original model budg
   expect(result.status).not.toBe('result');
   expect(bounded.requests.length).toBeLessThanOrEqual(2);
   expect(bounded.search).not.toHaveBeenCalled();
+});
+
+test('answer-first keeps a social answer direct and never reads optional evidence', async () => {
+  const f = setup([conversation]);
+  const result = await runMultiAgentWorkflow({
+    ...f.options,
+    task: { ...f.options.task, initialNativeToolMode: 'answer-first' },
+  });
+  expect(result.status).toBe('result');
+  expect(f.requests[0]?.tools ?? []).toEqual([]);
+  expect(f.requests).toHaveLength(1);
+  expect(f.search).not.toHaveBeenCalled();
+});
+
+test.each([{ ...grounded, citations: [] }, searchCall])(
+  'answer-first retains the existing factual or permitted read-needed retry',
+  async (first) => {
+    const f = setup([first, searchCall, grounded]);
+    const result = await runMultiAgentWorkflow({
+      ...f.options,
+      task: { ...f.options.task, initialNativeToolMode: 'answer-first' },
+    });
+    expect(result.status).toBe('result');
+    expect(f.requests[0]?.tools ?? []).toEqual([]);
+    expect(f.requests[1]?.toolChoice).toBe('required');
+    expect(f.requests[1]?.tools?.map((t) => t.name)).toContain('europe-pmc-publication-search');
+    expect(f.search).toHaveBeenCalledTimes(1);
+    expect(result.checkpoint.modelCalls).toBe(3);
+  },
+);
+
+test('answer-first does not reinterpret a forged undeclared tool as an evidence need', async () => {
+  const f = setup([{ toolCalls: [{ id: 'forged', name: 'not-offered', arguments: {} }] }]);
+  const result = await runMultiAgentWorkflow({
+    ...f.options,
+    task: { ...f.options.task, initialNativeToolMode: 'answer-first' },
+  });
+  expect(result.status).not.toBe('result');
+  expect(f.requests).toHaveLength(1);
+  expect(f.search).not.toHaveBeenCalled();
 });

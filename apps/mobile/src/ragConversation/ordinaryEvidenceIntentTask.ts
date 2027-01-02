@@ -6,6 +6,11 @@ import type { GroundedRagAnswer } from './task';
 import { conversationEvidenceIntentVersion } from './scopedConversationVersion';
 import { restoreScopedConversationTask } from './scopedConversationTask';
 import { compactConversationFrameGuidance } from './conversationA2UIFrameDescription';
+import { conversationToolDeclarations } from '../conversationTools/conversationToolDeclarations';
+
+const ordinaryReadIds = Object.values(conversationToolDeclarations)
+  .filter(({ kind }) => kind === 'read')
+  .map(({ id }) => id);
 
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const guidance = {
@@ -25,14 +30,19 @@ export function withOrdinaryEvidenceIntent(
   task: Task,
   kind?: ConversationEvidenceIntent,
   compactPresentation?: true,
+  answerFirst?: true,
 ): Task {
   if (!kind || kind === 'uncertain') return task;
-  const taskVersion = `${task.taskVersion}:evidence-${kind}${compactPresentation ? ':compact-presentation' : ''}`;
+  const taskVersion = `${task.taskVersion}:evidence-${kind}${compactPresentation ? ':compact-presentation' : ''}${answerFirst ? ':answer-first' : ''}`;
   if (!conversationEvidenceIntentVersion(taskVersion)) return task;
   return {
     ...task,
     taskVersion,
     systemPrompt: `${task.systemPrompt} ${guidance[kind]}`,
+    ...(answerFirst && {
+      initialNativeToolMode: 'answer-first' as const,
+      initialReadOnlyDeclaredToolIds: ordinaryReadIds,
+    }),
     ...(compactPresentation && {
       resultSchema: compactConversationFrameGuidance(task.resultSchema),
       createResultSchema: (input, jsonPrompt) =>
@@ -50,6 +60,11 @@ export function restoreEvidenceScopedConversationTask(version: string) {
   const base = restoreScopedConversationTask(hint.base);
   return (
     base &&
-    withOrdinaryEvidenceIntent(base, hint.kind, hint.compactPresentation)
+    withOrdinaryEvidenceIntent(
+      base,
+      hint.kind,
+      hint.compactPresentation,
+      hint.answerFirst,
+    )
   );
 }

@@ -57,10 +57,13 @@ export function scopedConversationVersion(version: string) {
  * one fresh request-specific instruction; no older identity gains a hint. */
 export function conversationEvidenceIntentVersion(version: string) {
   const match =
-    /^(81:[^:]+:[01]{6}(?::no-page)?(?::typed-operation)?):evidence-(record-aggregate|record-detail|general-knowledge|social)(:compact-presentation)?$/u.exec(
+    /^(81:[^:]+:[01]{6}(?::no-page)?(?::typed-operation)?):evidence-(record-aggregate|record-detail|general-knowledge|social)(:compact-presentation)?(:answer-first)?$/u.exec(
       version,
     );
-  return match && match[0] === version && scopedConversationVersion(match[1]!)
+  return match &&
+    match[0] === version &&
+    scopedConversationVersion(match[1]!) &&
+    (!match[4] || match[2] === 'social')
     ? {
         base: match[1]!,
         kind: match[2]! as Exclude<
@@ -68,6 +71,7 @@ export function conversationEvidenceIntentVersion(version: string) {
           'uncertain'
         >,
         ...(match[3] ? { compactPresentation: true as const } : {}),
+        ...(match[4] ? { answerFirst: true as const } : {}),
       }
     : undefined;
 }

@@ -1,10 +1,13 @@
 import type { AppleTurnOutcome } from './appleTurnRun';
 import type { AppleTurnCountCheck } from './appleTurnCountCheck';
-import type {
-  AppleTurnStage,
-  BridgeRequestRecord,
-} from './appleTurnNativeModule';
-import type { HostGeneration, MeasuredGeneration } from './appleTurnTransport';
+import type { BridgeRequestRecord } from './appleTurnNativeModule';
+import type { HostGeneration } from './appleTurnTransport';
+import {
+  measureBridgeRequest,
+  ms,
+  type MeasuredRequest,
+} from './appleTurnMeasuredRequest';
+export type { MeasuredRequest } from './appleTurnMeasuredRequest';
 import { median } from './appleTurnMedian';
 
 export interface MachineLoad {
@@ -14,19 +17,6 @@ export interface MachineLoad {
     readonly command: string;
     readonly cpu: number;
   }[];
-}
-
-export interface MeasuredRequest {
-  readonly stage: AppleTurnStage;
-  readonly method: 'generate' | 'stream';
-  readonly tools: readonly string[];
-  readonly hasSchema: boolean;
-  readonly outcome?: string;
-  readonly calledTools?: readonly string[];
-  /** Bridge call time: from the app's native call to its reply or last packet. */
-  readonly bridgeMs?: number;
-  /** One per SDK generation the request started (a tool request's drain included). */
-  readonly generations: readonly MeasuredGeneration[];
 }
 
 export interface MeasuredTurn {
@@ -53,9 +43,6 @@ export interface MeasuredTurn {
   readonly diagnostics: readonly string[];
 }
 
-const ms = (from?: number, to?: number) =>
-  from === undefined || to === undefined ? undefined : Math.round(to - from);
-
 export function measureTurn(input: {
   nativeCounting?: AppleTurnCountCheck;
   scenario: string;
@@ -68,29 +55,9 @@ export function measureTurn(input: {
   diagnostics: readonly string[];
 }): MeasuredTurn {
   const { outcome, bridge, generations } = input;
-  const requests = bridge.map(record => ({
-    stage: record.stage,
-    method: record.method,
-    tools: record.tools,
-    hasSchema: record.hasSchema,
-    outcome: record.outcome,
-    calledTools: record.calledTools,
-    bridgeMs: ms(record.startedAt, record.endedAt),
-    generations: generations
-      .filter(generation => generation.bridgeRequestId === record.requestId)
-      .map(generation => ({
-        index: generation.index,
-        sessionId: generation.sessionId,
-        route: generation.route,
-        nativeTokens: generation.nativeTokens,
-        usage: generation.usage,
-        firstTokenMs: ms(generation.startedAt, generation.firstTokenAt),
-        totalMs: ms(generation.startedAt, generation.endedAt),
-        failure: generation.failure,
-        failureCategory: generation.failureCategory,
-        longestGapMs: generation.longestGapMs,
-      })),
-  }));
+  const requests = bridge.map(record =>
+    measureBridgeRequest(record, generations),
+  );
   const sum = (pick: (usage: NonNullable<HostGeneration['usage']>) => number) =>
     generations.reduce(
       (total, generation) =>
