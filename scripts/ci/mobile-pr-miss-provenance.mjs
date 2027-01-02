@@ -58,18 +58,30 @@ export function checkedPrAttempt(attempt, run, number) {
   return attempt;
 }
 
-/** The Actions run's pull_requests entries can reflect the PR's *current* head/base.
- * Bind the stable PR number and repositories here, and the archived SHA pair to the
- * exact tested merge commit below. Never borrow the later PR's SHA. */
-function matchingPull(run, report) {
-  const pull = (run.pull_requests ?? []).find(({ number }) => number === report.prNumber);
+const sameRepoPull = (pull, run) =>
+  Number.isSafeInteger(pull?.number) &&
+  pull.number > 0 &&
+  Number.isSafeInteger(run?.repository?.id) &&
+  pull.head?.repo?.id === run.repository.id &&
+  pull.base?.repo?.id === run.repository.id;
+
+/** GitHub clears pull_requests on closed/merged runs, and populated entries can carry
+ * mutable current SHAs. Bind PR number and repositories here (falling back to the
+ * pull endpoint only when pull_requests is empty), while checkedPrMerge binds the
+ * immutable SHA pair. */
+async function matchingPull(run, report, readPull) {
   if (
-    !pull ||
-    pull.head?.repo?.id !== run.repository.id ||
-    pull.base?.repo?.id !== run.repository.id ||
+    !Number.isSafeInteger(report.prNumber) ||
+    report.prNumber <= 0 ||
     !SHA.test(report.baseSha) ||
     report.headSha !== run.head_sha
   )
+    invalid('pull identity');
+  const inlinePulls = run.pull_requests ?? [];
+  const pull = inlinePulls.length
+    ? inlinePulls.find(({ number }) => number === report.prNumber)
+    : await readPull(report.prNumber);
+  if (!pull || pull.number !== report.prNumber || !sameRepoPull(pull, run))
     invalid('pull identity');
   return pull;
 }
@@ -114,8 +126,18 @@ function checkedPlan(plan, shadow, report) {
 
 const shadowJob = (job) => /\/ Mobile shadow selection pilot$/.test(job.name);
 const mobileJob = (job) => /^mobile_shard_[1-5] \/ /.test(job.name);
+const succeededShadow = (job) => shadowJob(job) && job.conclusion === 'success';
+const settledMobile = (job) => mobileJob(job) && ['success', 'failure'].includes(job.conclusion);
 export function createPrAttemptReader({ repository, readJson, download }) {
-  const { get, jobsFor, fullPlan } = createPrAttemptArtifacts({ repository, readJson, download });
+  const artifacts = createPrAttemptArtifacts({ repository, readJson, download });
+  const { get, jobsFor, originAttempt, executedJobs, fullPlan } = artifacts;
+  const pulls = new Map();
+  const readPull = async (prNumber) => {
+    if (pulls.has(prNumber)) return pulls.get(prNumber);
+    const pull = await readJson(`repos/${repository}/pulls/${prNumber}`);
+    if (pull?.number === prNumber) pulls.set(prNumber, pull);
+    return pull;
+  };
 
   return async function readAttempt(run, attempt) {
     const number = attempt.run_attempt;
@@ -124,25 +146,21 @@ export function createPrAttemptReader({ repository, readJson, download }) {
     if (!report) {
       if (attempt.status !== 'completed') return null;
       const jobs = await jobsFor(run, number);
-      if (
-        jobs.some((job) => shadowJob(job) && job.conclusion === 'success') ||
-        jobs.filter((job) => mobileJob(job) && ['success', 'failure'].includes(job.conclusion))
-          .length === MOBILE_SHARD_COUNT
-      ) {
+      const ranShadow = await executedJobs(run, number, jobs, succeededShadow);
+      const mobile = await executedJobs(run, number, jobs, settledMobile);
+      if (ranShadow.length || mobile.length === MOBILE_SHARD_COUNT) {
         // An actual selected plan cannot qualify even if all five lanes ran.
         const plan = await fullPlan(run, number, jobs);
         if (plan.mode !== 'selected') invalid('authoritative comparison missing');
         archivedPrPlanTests(plan);
         await checkedPrMerge(readJson, repository, plan.revision, run.head_sha);
-        if (
-          !(run.pull_requests ?? []).some(
-            (pull) =>
-              Number.isSafeInteger(pull.number) &&
-              pull.head?.repo?.id === run.repository.id &&
-              pull.base?.repo?.id === run.repository.id,
-          )
-        )
-          invalid('selected-only pull identity');
+        const inlinePulls = run.pull_requests ?? [];
+        let hasPull = inlinePulls.some((pull) => sameRepoPull(pull, run));
+        if (!hasPull && !inlinePulls.length) {
+          const associated = await readJson(`repos/${repository}/commits/${run.head_sha}/pulls`);
+          hasPull = Array.isArray(associated) && associated.some((pull) => sameRepoPull(pull, run));
+        }
+        if (!hasPull) invalid('selected-only pull identity');
       }
       return { misses: [], comparison: null };
     }
@@ -156,22 +174,27 @@ export function createPrAttemptReader({ repository, readJson, download }) {
     if (!incomplete && (report.comparisonStatus !== 'completed' || report.qualifying !== true))
       invalid('qualification status');
     const jobs = await jobsFor(run, number);
-    if (
-      !jobs.some(
-        (job) => shadowJob(job) && job.conclusion === 'success' && job.run_attempt === number,
-      )
-    )
-      return attempt.status === 'completed' ? invalid('comparison job') : null;
+    const ranShadow = await executedJobs(run, number, jobs, succeededShadow);
+    if (!ranShadow.length) return attempt.status === 'completed' ? invalid('comparison job') : null;
     const shadow = await get(run, name, 'selection-plan.json');
     const plan = await fullPlan(run, number, jobs);
     // Incomplete reports intentionally omit these fields; the archived shadow plan
     // and tested revision must positively establish them instead.
     const identity = incomplete ? { ...shadow, prNumber: report.prNumber } : report;
     if (!SELECTOR.test(identity.selectorVersion)) invalid('selector version');
-    const pull = matchingPull(run, identity);
+    const pull = await matchingPull(run, identity, readPull);
     const tests = checkedPlan(plan, shadow, identity);
     await checkedPrMerge(readJson, repository, plan.revision, run.head_sha, identity.baseSha);
-    const shards = await readShards(run, number, jobs, incomplete, plan.mode, get, tests);
+    const shards = await readShards(
+      run,
+      number,
+      jobs,
+      incomplete,
+      plan.mode,
+      get,
+      tests,
+      originAttempt,
+    );
     const complete = fullCoverageComplete(plan.mode, tests, shards);
     if (!incomplete && !complete) invalid('authoritative coverage');
     const actual = compareShadowWithAuthoritative({

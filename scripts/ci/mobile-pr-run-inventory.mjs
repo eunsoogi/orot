@@ -136,11 +136,16 @@ export async function listPrEvidenceRuns(readJson, repository, anchor, now) {
           !Number.isFinite(timestamp(row.created_at)) ||
           timestamp(row.created_at) < from * SECOND ||
           timestamp(row.created_at) >= (to + 1) * SECOND ||
-          (index > 0 && rows[index - 1].id <= row.id),
+          (index > 0 && timestamp(rows[index - 1].created_at) < timestamp(row.created_at)),
       )
     )
       throw new Error('reordered or foreign PR evidence interval');
-    return rows;
+    // GitHub orders runs by 1-second created_at DESC, so same-second IDs can invert;
+    // sort deterministically after validating bounds, timestamps, and unique IDs.
+    return rows.sort(
+      (left, right) =>
+        timestamp(right.created_at) - timestamp(left.created_at) || right.id - left.id,
+    );
   };
   const rows = await walk(start, end);
   if (new Set(rows.map(({ id }) => id)).size !== rows.length)
