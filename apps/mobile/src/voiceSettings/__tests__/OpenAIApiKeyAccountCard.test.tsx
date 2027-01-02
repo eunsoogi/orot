@@ -171,10 +171,7 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
   expect(view.queryByTestId(`${id}-unsupported`)).toBeNull();
   expect(
     view.getAllByTestId(`${id}-notice`).map(line => line.props.children),
-  ).toEqual([
-    t('apiKeyCard.openAIKeyIssuance'),
-    t('apiKeyCard.openAIKeyUsage'),
-  ]);
+  ).toEqual([t('apiKeyCard.openAIKeyIssuance')]);
   expect(view.getAllByPlaceholderText(t('apiKeyCard.placeholder'))).toEqual([
     view.getByTestId(`${id}-key`),
   ]);
@@ -185,10 +182,10 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
   open.mockRestore();
 });
 
-it('retains the connected usage panel through a refused replacement', async () => {
+it('retains the connected account through a refused replacement', async () => {
   const view = await render(<OpenAIApiKeyAccountCard hideHeading />);
   await waitFor(() => expect(view.getByTestId(`${id}-edit`)).toBeEnabled());
-  const section = view.getByTestId('provider-usage-section');
+  const connection = view.getByTestId(`${id}-account-connection`);
   let reject!: () => void;
   jest.mocked(voiceSettingsStore.setAccountKey).mockImplementationOnce(
     () =>
@@ -199,9 +196,11 @@ it('retains the connected usage panel through a refused replacement', async () =
   await fireEvent.press(view.getByTestId(`${id}-edit`));
   await fireEvent.changeText(view.getByTestId(`${id}-key`), 'synthetic-new');
   await fireEvent.press(view.getByTestId(`${id}-connect`));
-  expect(view.getByTestId('provider-usage-section')).toBe(section);
+  expect(view.getByTestId(`${id}-account-connection`)).toBe(connection);
+  expect(view.queryByTestId('provider-usage-section')).toBeNull();
   expect(view.getByTestId(`${id}-connect`)).toBeDisabled();
   reject();
   await waitFor(() => expect(view.getByTestId(`${id}-error`)).toBeVisible());
-  expect(view.getByTestId('provider-usage-section')).toBe(section);
+  expect(view.getByTestId(`${id}-account-connection`)).toBe(connection);
+  expect(view.queryByTestId('provider-usage-section')).toBeNull();
 });

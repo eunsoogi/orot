@@ -64,7 +64,7 @@ export const privacyFeatureTransferItemsKo: readonly PrivacyNoticeItem[] = [
     id: 'organization-connection',
     title: '연결 관리',
     summary:
-      '{organizationApis} 조직 키를 연결할 때 워크스페이스 목록을 확인하고, 권한에 따라 사용량과 비용 집계를 조회할 수 있습니다.',
+      '{organizationApis} 조직 키를 연결할 때 모델 호출에 필요한 워크스페이스 목록을 확인합니다.',
   },
   {
     id: 'local-model-download',

@@ -78,7 +78,7 @@ test('invalid route, redirect and sanitized network error cannot disclose respon
   );
 });
 
-test('dedicated Admin reporting and workspace-list metadata use only allowlisted GET routes and org header', async () => {
+test('organization workspace metadata uses only allowlisted GET routes and org header', async () => {
   const admin = {
     ...request,
     url: 'https://api.anthropic.com/v1/organizations/workspaces?include_default=true',
@@ -110,34 +110,36 @@ test('dedicated Admin reporting and workspace-list metadata use only allowlisted
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
-test('monthly spend transport allows only an exact workspace GET on the official host', async () => {
+test.each([
+  'analytics/usage?workspace_ids%5B%5D=wrkspc_default',
+  'analytics/cost?workspace_ids%5B%5D=wrkspc_default',
+  'spend_limits?scope_type%5B%5D=workspace&workspace_id=wrkspc_default',
+])(
+  'removed organization reporting route is refused before transport: %s',
+  async path => {
+    const url = 'https://api.anthropic.com/v1/organizations/' + path;
+    const fetcher = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(mockResponse({ url }));
+    await expect(
+      fetchAnthropicOrganizationTransport({ ...request, url }),
+    ).rejects.toThrow('invalid-request');
+    expect(fetcher).not.toHaveBeenCalled();
+  },
+);
+
+test('workspace metadata rejects mutations, nonmetadata and foreign routes before sending', async () => {
   const url =
-    'https://api.anthropic.com/v1/organizations/spend_limits?scope_type%5B%5D=workspace&workspace_id=wrkspc_default';
+    'https://api.anthropic.com/v1/organizations/workspaces?include_default=true';
   const allowed = { ...request, url };
-  const fetcher = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
-    mockResponse({
-      url,
-      headers: {
-        get: (name: string) =>
-          name === 'anthropic-organization-id' ? 'synthetic-org' : null,
-      } as Headers,
-    }),
-  );
-  expect(await fetchAnthropicOrganizationTransport(allowed)).toMatchObject({
-    status: 200,
-    accountIdentity: { organizationId: 'synthetic-org' },
-  });
-  expect(fetcher).toHaveBeenCalledTimes(1);
+  const fetcher = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(mockResponse({ url }));
   for (const invalid of [
     { ...allowed, method: 'POST' as const },
-    { ...allowed, url: url.replace('scope_type%5B%5D=workspace&', '') },
-    {
-      ...allowed,
-      url: url.replace('workspace_id=wrkspc_default', 'workspace_id=all'),
-    },
-    { ...allowed, url: url + '&workspace_id=wrkspc_other' },
-    { ...allowed, url: url + '&scope_type%5B%5D=organization' },
-    { ...allowed, url: url + '&organization_id=foreign' },
+    { ...allowed, body: '{}' },
+    { ...allowed, url: url + '#other' },
+    { ...allowed, url: url.replace('/workspaces?', '/api_keys?') },
     {
       ...allowed,
       url: url.replace(
@@ -149,5 +151,5 @@ test('monthly spend transport allows only an exact workspace GET on the official
     await expect(fetchAnthropicOrganizationTransport(invalid)).rejects.toThrow(
       'invalid-request',
     );
-  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(fetcher).not.toHaveBeenCalled();
 });
