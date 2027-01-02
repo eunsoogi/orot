@@ -20,6 +20,7 @@ import { appLeft, photoReplySave } from './photoReplySave';
 import type { DirectPhotoComposerState } from './useDirectPhotoDraftLifecycle';
 import { sendReviewedDirectPhotoGroup } from './sendReviewedDirectPhotoGroup';
 import { directPhotoFailureCopy } from './directPhotoFailureCopy';
+import { cancelPhotoOnLostOwner } from './unsentComposer';
 /** The settings/transport contract is unchanged. A positively admitted short
  * lease may own exactly one pending outgoing row independent of tab mounting. */
 export async function performDirectPhotoSend(input: {
@@ -93,10 +94,11 @@ export async function performDirectPhotoSend(input: {
   // Keep unleased preview while running so return redraws progress without lease authority.
   const stopObservingUnleased =
     publish && owner.observeUnleased(controller, sessionId, frame);
-  const stop = () => {
-    if (!retain.current() || (!transfer && !action.answered() && !ownsPrompt()))
-      controller.abort();
-  };
+  const stop = cancelPhotoOnLostOwner(
+    input,
+    retain.current,
+    () => !transfer && !action.answered() && !ownsPrompt(),
+  );
   const unsubscribeOwner = store.subscribe(stop);
   signal.addEventListener('abort', retain.cancel, { once: true });
   try {

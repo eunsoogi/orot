@@ -12,7 +12,7 @@ import {
 import { pressSend, type, typed } from '../testSupport/unsentMessageScreen';
 import { visitAnotherScreen } from '../testSupport/visitAnotherScreen';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').emptyWritableKeychainMock(),
 );
 

@@ -13,7 +13,7 @@ import {
   type DirectPhotoSendAction,
 } from './directPhotoSendAction';
 import { useDirectPhotoPublisher } from './DirectPhotoPresentationScope';
-import { returnStoppedPhoto } from './unsentComposer';
+import { photoDraftWithdrawal, returnStoppedPhoto } from './unsentComposer';
 import type {
   ConversationSession,
   ConversationSessions,
@@ -58,7 +58,12 @@ export function useConversationDirectPhoto(
       publish?.(null);
       if (!controller || leased) return false;
       active.current = null;
-      if (send && why === 'scene') send.withdraw();
+      if (
+        send &&
+        (why === 'scene' ||
+          (why === 'retired' && photoDraftWithdrawal(store, sessionId)))
+      )
+        send.withdraw();
       else controller.abort();
       return false;
     },

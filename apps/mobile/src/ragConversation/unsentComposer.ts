@@ -1,8 +1,6 @@
 import { t } from '../i18n';
-import {
-  conversationSessionErrorState,
-  showsComposerNotice,
-} from './conversationSessionErrorState';
+import { conversationSessionErrorState } from './conversationSessionErrorState';
+import type { DirectPhotoSendAction } from './directPhotoSendAction';
 import type {
   ConversationSession,
   ConversationSessionOptions,
@@ -27,9 +25,9 @@ export const joined = (waiting: string, carried: string) =>
 
 /** The app shows one conversation with one composer. When another conversation
  * becomes current, unsent text and preflight notices with unsent input (text,
- * photos, or held documents) move there. A completed or interrupted photo
- * failure stays with its original conversation unless returned photos are
- * moving with the composer.
+ * photos, or held documents) move there. Once a photo was accepted, its
+ * terminal error belongs to the originating conversation, even if genuinely
+ * unsent input follows the shared composer.
  * Nothing is sent. The text of a deleted conversation does not move. */
 export function carryUnsentText(
   options: Pick<ConversationSessionOptions, 'continuousSession'>,
@@ -42,12 +40,11 @@ export function carryUnsentText(
   const from = next.sessions.find(item => item.id === previous.activeId);
   const to = next.sessions.find(item => item.id === next.activeId);
   if (!from || !to || from === to || from.quarantined) return next;
-  const hasPhotos = Boolean(held?.photos);
-  const hasInput = Boolean(from.draft || hasPhotos || held?.documents);
+  const hasInput = Boolean(from.draft || held?.photos || held?.documents);
   const carriedNotice =
     Boolean(from.error) &&
-    ((from.errorSurface === 'composerPreflight' && hasInput) ||
-      (hasPhotos && showsComposerNotice(from.errorSurface)));
+    from.errorSurface === 'composerPreflight' &&
+    hasInput;
   const notice = carriedNotice
     ? { error: from.error, errorSurface: 'composerPreflight' as const }
     : from.preparingSend
@@ -62,8 +59,50 @@ export function carryUnsentText(
       ...(carriedNotice ? { error: '' } : {}),
     }),
     to.id,
-    { ...editDraft(to, joined(to.draft, from.draft)), ...notice },
+    { ...editDraft(to, joined(to.draft, from.draft), true), ...notice },
   );
+}
+
+/** Classify an existing cancellation as selection/authority withdrawal, not
+ * a failure of the accepted transport. An unresolved selection check can end
+ * the unleased prompt itself; a settled change must leave the original owner.
+ * No route-only switch or removed/quarantined origin proves withdrawal. */
+export function photoDraftWithdrawal(
+  store: Pick<ConversationSessions, 'getSnapshot' | 'selectionUnchanged'>,
+  sessionId: number,
+  promptLost = false,
+) {
+  const { activeId, sessions } = store.getSnapshot();
+  const origin = sessions.find(item => item.id === sessionId);
+  return Boolean(
+    origin &&
+    !origin.quarantined &&
+    (store.selectionUnchanged?.() === false ||
+      (origin.modelSelectionPending && (promptLost || activeId !== sessionId))),
+  );
+}
+
+/** The existing Send-loss predicate is unchanged; only explicit selection
+ * withdrawal returns its local draft instead of ending a terminal request. */
+export function cancelPhotoOnLostOwner(
+  {
+    store,
+    sessionId,
+    action,
+  }: {
+    store: Pick<ConversationSessions, 'getSnapshot' | 'selectionUnchanged'>;
+    sessionId: number;
+    action: Pick<DirectPhotoSendAction, 'controller' | 'withdraw'>;
+  },
+  retained: () => boolean,
+  promptLost: () => boolean,
+) {
+  return () => {
+    const lost = promptLost();
+    if (retained() && !lost) return;
+    if (photoDraftWithdrawal(store, sessionId, lost)) action.withdraw();
+    else action.controller.abort();
+  };
 }
 
 /** A photo message returns to the composer with its text when a new check of the
@@ -97,12 +136,17 @@ export function returnStoppedPhoto(
   // Storage rejection after a model reply does not re-attach sent photos.
   if (keepsPhotos) store.directPhotoDrafts.restore(activeId, images);
   const started = from.directPhotoActivityId === outgoing.id;
-  // After the transfer began, "not sent" would not be true.
+  // Withdrawals have no explicit terminal reason: the unsent input and its
+  // interruption warning return to the shared composer after owner, model,
+  // account or consent changes. Stop/failure has its own reason and belongs
+  // to the accepted request. Already answered photos no longer return.
+  const withdrawnDraft = returns && notice === undefined && keepsPhotos;
+  const terminal = started && !withdrawnDraft;
   store.refuseSend(
-    activeId,
+    terminal ? sessionId : activeId,
     notice ??
       (started ? t('ragConversation.photo.imageInterrupted') : undefined),
-    from === to && started ? 'acceptedPhotoFailure' : 'composerPreflight',
+    terminal ? 'acceptedPhotoFailure' : 'composerPreflight',
   );
   return true;
 }

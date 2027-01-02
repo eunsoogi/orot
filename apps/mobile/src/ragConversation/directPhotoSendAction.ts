@@ -50,10 +50,18 @@ export function createDirectPhotoSendAction(input: {
     },
     answer() {
       stage = 'answered';
+      // Storage can still refuse the reply, but the photo itself has already
+      // been sent. An abort during its write must not restore that photo.
+      keepsPhotos = false;
     },
     /** The selection, account or consent changed: the message returns. */
     withdraw() {
       returns = true;
+      // Explicit authority loss before a durable save returns the person's
+      // original local input for manual retry, even if a reply had arrived.
+      // A prior terminal failure or cancellation cannot renew that authority.
+      if (!controller.signal.aborted && notice === undefined && !returned)
+        keepsPhotos = true;
       controller.abort();
     },
     /** The app was left, the device locked or the background time ended. An
@@ -69,7 +77,7 @@ export function createDirectPhotoSendAction(input: {
     fail(reason?: string, keepPhotos = true) {
       returns = true;
       notice = reason ?? t('ragConversation.photo.imageInterrupted');
-      keepsPhotos = keepPhotos;
+      keepsPhotos = keepPhotos && stage !== 'answered';
       return giveBack();
     },
     /** Runs the one write of the answer. When the Send ended meanwhile and

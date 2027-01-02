@@ -12,7 +12,7 @@ import { syntheticFileRead } from '../testSupport/approveSyntheticFile';
 import { composerDocumentScreen } from '../testSupport/composerDocumentScreen';
 import { input, pressSend, type } from '../testSupport/unsentMessageScreen';
 
-jest.mock('react-native-keychain', () =>
+jest.mock('../../storage/deviceKeychain', () =>
   require('../../../test-support/keychainMock').emptyWritableKeychainMock(),
 );
 
