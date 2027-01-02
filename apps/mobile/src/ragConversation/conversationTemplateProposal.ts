@@ -182,7 +182,9 @@ export async function proposeConversationTemplate(input: {
     const result = await Promise.race([propose(), retired]);
     return {
       intent: current() ? result?.intent : undefined,
-      evidenceIntent: current() ? result?.evidenceIntent : undefined,
+      ...(current() && result?.evidenceIntent
+        ? { evidenceIntent: result.evidenceIntent }
+        : {}),
       ...(prelude.combinedOpening &&
         prelude.spent && {
           combinedOpening: true,

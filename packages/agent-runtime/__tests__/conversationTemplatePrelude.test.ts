@@ -42,6 +42,12 @@ test('always asks for an opening sentence, ahead of the choice', async () => {
   expect(Object.keys(schema.properties)).toEqual(['opening', 'openingLayout', 'intent', 'urgency']);
   // A small model leaves out a field that it may leave out.
   expect(schema.required).toEqual(['opening', 'openingLayout', 'intent', 'urgency']);
+  expect(schema.properties.opening).toMatchObject({
+    description: expect.stringContaining('only when the user asks for investigation'),
+  });
+  expect(schema.properties.opening).toMatchObject({
+    description: expect.stringContaining('for thanks or greetings, reply naturally'),
+  });
 });
 
 test.each([

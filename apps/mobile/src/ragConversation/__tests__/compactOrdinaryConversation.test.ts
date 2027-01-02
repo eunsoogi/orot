@@ -1,4 +1,7 @@
-import type { TaskResponderInput } from '@orot/agent-runtime';
+import {
+  nativeToolParameterSchema,
+  type TaskResponderInput,
+} from '@orot/agent-runtime';
 import {
   compactOrdinaryConversationTask,
   conversationTaskForRequest,
@@ -9,6 +12,8 @@ import { freshConversationTask } from '../freshConversationTask';
 import type { RagConversationRunOptions } from '../service';
 import { ragConversationTask } from '../task';
 import { isObject } from '../taskHistory';
+import { freshScopedConversationTask } from '../scopedConversationSelection';
+import { serializeAppleRequest } from '../../providers/apple/serializeRequest';
 
 const evidence = { items: [], coverage: [], conflicts: [] };
 const input: TaskResponderInput = {
@@ -144,4 +149,80 @@ test('keeps dialogue that a route budget already admitted whole and unflagged', 
   expect(projected.priorDialogueOmitted).toBe(false);
   // The local marker never crosses the model boundary.
   expect(body.content).not.toContain('priorDialogueBudgeted');
+});
+
+test('normalizes only fresh untagged owner-bound ordinary presentation, including replay', () => {
+  const options = {
+    authoredCurrentRequest: true,
+    ordinaryEvidenceIntent: 'record-aggregate',
+    workflow: {
+      provider: { capabilities: {} },
+      execution: { allowedScope: { sourceKinds: [] } },
+      tools: [],
+    },
+  } as unknown as RagConversationRunOptions;
+  const previous = freshScopedConversationTask(
+    { ...options, entryIntent: 'conversation' },
+    evidence,
+  );
+  const task = freshScopedConversationTask(options, evidence);
+  expect(task.taskVersion).toBe(previous.taskVersion + ':compact-presentation');
+  expect(task.systemPrompt).toBe(previous.systemPrompt);
+  expect(task.validateResult).toBe(previous.validateResult);
+  expect(task.createMessages(input)).toEqual(previous.createMessages(input));
+  expect(withoutFrameGuidance(task).shape).toEqual(
+    withoutFrameGuidance(previous).shape,
+  );
+  const wire = (t: typeof task) =>
+    serializeAppleRequest({
+      messages: [
+        { role: 'system', content: t.systemPrompt },
+        ...t.createMessages(input),
+      ],
+      responseFormat: {
+        name: 'task_response',
+        schema: nativeToolParameterSchema(t.createResultSchema!(input)),
+      },
+    });
+  const originalSchema = JSON.stringify(wire(previous).nativeResponseSchema);
+  const compactSchema = JSON.stringify(wire(task).nativeResponseSchema);
+  expect(compactSchema.length).toBeLessThan(originalSchema.length);
+  console.log(
+    JSON.stringify({
+      schemaCharsBefore: originalSchema.length,
+      schemaCharsAfter: compactSchema.length,
+    }),
+  );
+  const restored = restoreConversationTask(task)!;
+  expect(wire(restored)).toEqual(wire(task));
+  expect(wire(restoreConversationTask(previous)!)).toEqual(wire(previous));
+  // Fresh retained turns have their pause/continue owner before the first call.
+  // This is not a restored task: protected replays use their saved version.
+  expect(
+    freshScopedConversationTask(
+      { ...options, continuation: {} } as RagConversationRunOptions,
+      evidence,
+    ).taskVersion,
+  ).toBe(task.taskVersion);
+  // These are not new compact-presentation identities.
+  for (const excluded of [
+    { authoredCurrentRequest: false },
+    { ordinaryEvidenceIntent: 'uncertain' as const },
+    { ordinaryEvidenceIntent: undefined },
+    { suppressA2UIPresentation: true },
+    { selectedSource: true },
+    { selectedFileEvidence: [{}] },
+    { targetVisitEvidence: {} },
+    { dailyReportEvidence: [{}] },
+    { photoEvidence: [{}] },
+    { workflow: { ...options.workflow, photoInput: {} } },
+    { fixedOverviewPossibility: true },
+    { entryIntent: 'possibilities' as const },
+  ])
+    expect(
+      freshScopedConversationTask(
+        { ...options, ...excluded } as RagConversationRunOptions,
+        evidence,
+      ).taskVersion,
+    ).not.toContain(':compact-presentation');
 });

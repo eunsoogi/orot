@@ -57,7 +57,7 @@ export function scopedConversationVersion(version: string) {
  * one fresh request-specific instruction; no older identity gains a hint. */
 export function conversationEvidenceIntentVersion(version: string) {
   const match =
-    /^(81:[^:]+:[01]{6}(?::no-page)?(?::typed-operation)?):evidence-(record-aggregate|record-detail|general-knowledge|social)$/u.exec(
+    /^(81:[^:]+:[01]{6}(?::no-page)?(?::typed-operation)?):evidence-(record-aggregate|record-detail|general-knowledge|social)(:compact-presentation)?$/u.exec(
       version,
     );
   return match && match[0] === version && scopedConversationVersion(match[1]!)
@@ -67,6 +67,7 @@ export function conversationEvidenceIntentVersion(version: string) {
           import('@orot/agent-runtime').ConversationEvidenceIntent,
           'uncertain'
         >,
+        ...(match[3] ? { compactPresentation: true as const } : {}),
       }
     : undefined;
 }

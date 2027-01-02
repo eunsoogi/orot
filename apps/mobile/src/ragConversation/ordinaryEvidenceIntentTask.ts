@@ -5,6 +5,7 @@ import type {
 import type { GroundedRagAnswer } from './task';
 import { conversationEvidenceIntentVersion } from './scopedConversationVersion';
 import { restoreScopedConversationTask } from './scopedConversationTask';
+import { compactConversationFrameGuidance } from './conversationA2UIFrameDescription';
 
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const guidance = {
@@ -23,14 +24,22 @@ const guidance = {
 export function withOrdinaryEvidenceIntent(
   task: Task,
   kind?: ConversationEvidenceIntent,
+  compactPresentation?: true,
 ): Task {
   if (!kind || kind === 'uncertain') return task;
-  const taskVersion = `${task.taskVersion}:evidence-${kind}`;
+  const taskVersion = `${task.taskVersion}:evidence-${kind}${compactPresentation ? ':compact-presentation' : ''}`;
   if (!conversationEvidenceIntentVersion(taskVersion)) return task;
   return {
     ...task,
     taskVersion,
     systemPrompt: `${task.systemPrompt} ${guidance[kind]}`,
+    ...(compactPresentation && {
+      resultSchema: compactConversationFrameGuidance(task.resultSchema),
+      createResultSchema: (input, jsonPrompt) =>
+        compactConversationFrameGuidance(
+          task.createResultSchema?.(input, jsonPrompt) ?? task.resultSchema,
+        ),
+    }),
   };
 }
 
@@ -39,5 +48,8 @@ export function restoreEvidenceScopedConversationTask(version: string) {
   const hint = conversationEvidenceIntentVersion(version);
   if (!hint) return restoreScopedConversationTask(version);
   const base = restoreScopedConversationTask(hint.base);
-  return base && withOrdinaryEvidenceIntent(base, hint.kind);
+  return (
+    base &&
+    withOrdinaryEvidenceIntent(base, hint.kind, hint.compactPresentation)
+  );
 }

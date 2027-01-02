@@ -44,7 +44,7 @@ const openingFields = {
   opening: {
     type: 'string',
     description:
-      'One short polite Korean sentence that names the topic and offers to look into it together, such as "산책 이야기를 함께 살펴볼게요." for a walk.',
+      'One short polite Korean acknowledgment or non-factual support that fits the message. Offer to look into the topic only when the user asks for investigation; for thanks or greetings, reply naturally.',
   },
   openingLayout: {
     type: 'string',

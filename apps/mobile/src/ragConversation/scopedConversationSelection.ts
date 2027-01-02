@@ -21,6 +21,20 @@ export function freshScopedConversationTask(
     !options.selectedSource &&
     !options.photoEvidence?.length &&
     !options.workflow.photoInput
-    ? withOrdinaryEvidenceIntent(bound, options.ordinaryEvidenceIntent)
+    ? withOrdinaryEvidenceIntent(
+        bound,
+        options.ordinaryEvidenceIntent,
+        options.entryIntent === undefined &&
+          options.authoredCurrentRequest === true &&
+          !options.selectedFileEvidence?.length &&
+          !options.targetVisitEvidence &&
+          !options.dailyReportEvidence?.length &&
+          !options.typedPossibilityReport &&
+          !options.explicitPossibilityChoice &&
+          !options.fixedOverviewPossibility &&
+          !options.suppressA2UIPresentation
+          ? true
+          : undefined,
+      )
     : bound;
 }
