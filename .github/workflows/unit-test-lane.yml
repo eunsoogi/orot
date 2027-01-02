@@ -85,7 +85,7 @@ jobs:
         if: ${{ startsWith(inputs.lane, 'mobile-') }}
         env:
           LANE: ${{ inputs.lane }}
-          INPUTS: ${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '.nvmrc', 'vendor/patches/**', 'apps/mobile/package.json', 'apps/mobile/jest.config.js', 'apps/mobile/babel.config.js', 'scripts/jest/fast-transformer.cjs', 'scripts/jest/test-map-support.cjs') }}
+          INPUTS: ${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '.nvmrc', 'vendor/patches/**', 'apps/mobile/package.json', 'apps/mobile/jest.config.js', 'apps/mobile/babel.config.js', 'scripts/jest/fast-transformer.cjs', 'scripts/jest/jest-babel-owner.cjs', 'scripts/jest/test-map-support.cjs', 'scripts/jest/test-map-cache.cjs') }}
         run: |
           printf 'OROT_JEST_CACHE_DIR=%s/orot-jest\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'key=jest-transform-v1-%s-%s-node-%s-%s-%s-\n' "$RUNNER_OS" "$RUNNER_ARCH" "$(node -p process.versions.node)" "$INPUTS" "$LANE" >> "$GITHUB_OUTPUT"
@@ -104,7 +104,7 @@ jobs:
         if: ${{ startsWith(inputs.lane, 'mobile-') && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         env:
           LANE: ${{ inputs.lane }}
-          INPUTS: ${{ hashFiles('package.json', 'apps/*/package.json', 'packages/*/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc', '.nvmrc', 'vendor/patches/**', 'apps/mobile/jest.config.js', 'apps/mobile/babel.config.js', 'scripts/jest/fast-transformer.cjs', 'scripts/jest/test-map-*.cjs') }}
+          INPUTS: ${{ hashFiles('package.json', 'apps/*/package.json', 'packages/*/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc', '.nvmrc', 'vendor/patches/**', 'apps/mobile/jest.config.js', 'apps/mobile/babel.config.js', 'scripts/jest/fast-transformer.cjs', 'scripts/jest/jest-babel-owner.cjs', 'scripts/jest/test-map-*.cjs') }}
         run: |
           printf 'key=jest-main-map-v1-%s-%s-node-%s-pnpm-%s-%s-%s\n' "$RUNNER_OS" "$RUNNER_ARCH" "$(node -p process.versions.node)" "$(pnpm --version)" "$INPUTS" "$LANE" >> "$GITHUB_OUTPUT"
 
