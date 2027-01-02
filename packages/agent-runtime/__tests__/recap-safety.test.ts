@@ -1,6 +1,6 @@
 import { providerFailure, providerSuccess } from '@orot/model-runtime';
 import { extractTranscriptRecap } from '../src/recap/extract';
-import { extractionFixture, foundOutput, recapInput } from './recap-fixtures';
+import { extractionFixture, foundOutput, recapInput, wireOutput } from './recap-fixtures';
 
 describe('Recap validation and cancellation boundaries', () => {
   it('preserves a plain text model refusal and rejects malformed JSON without retry', async () => {
@@ -127,5 +127,84 @@ describe('Recap validation and cancellation boundaries', () => {
     expect(await extractTranscriptRecap({ ...options, signal: controller.signal })).toEqual({
       status: 'cancelled',
     });
+  });
+
+  it.each(['authorized', 'renewal_required'] as const)(
+    'retiring a question during %s never dispatches its old text',
+    async (decision) => {
+      const input = recapInput();
+      input.questions.push({
+        ...input.questions[0],
+        id: 'retired',
+        questionText: '삭제할 합성 질문',
+      });
+      const retained = { ...input, questions: input.questions.slice(0, 1) };
+      let current = input;
+      const { options, generate, consent } = extractionFixture(input, foundOutput(retained));
+      options.readCurrentInput = async () => current;
+      consent.authorize.mockImplementationOnce(async () => {
+        current = retained;
+        return decision as 'authorized';
+      });
+      const result = await extractTranscriptRecap(options);
+      if (decision === 'renewal_required') {
+        expect(result).toEqual({ status: 'consent_required' });
+        expect(generate).not.toHaveBeenCalled();
+        return;
+      }
+      expect(result).toMatchObject({
+        status: 'result',
+        value: { preparedQuestions: [expect.objectContaining({ id: 'question-1' })] },
+      });
+      expect(generate).toHaveBeenCalledTimes(1);
+      expect(consent.authorize).toHaveBeenCalledTimes(2);
+      expect(JSON.stringify(generate.mock.calls[0])).not.toContain('삭제할 합성 질문');
+    },
+  );
+
+  it('keeps already validated answers across chunks while retiring a changed question', async () => {
+    const input = recapInput(recapInput().segments[0].text + '합성'.repeat(3100));
+    input.questions.push({ ...input.questions[0], id: 'retired', questionText: '이전 질문' });
+    const retained = { ...input, questions: input.questions.slice(0, 1) };
+    let current = input;
+    const first = foundOutput(input);
+    first.questions[1] = wireOutput(input).questions[1];
+    const { options, generate } = extractionFixture(input, wireOutput(retained, 'not_found', 1));
+    options.readCurrentInput = async () => current;
+    generate.mockImplementationOnce(async () => {
+      current = {
+        ...input,
+        questions: [
+          input.questions[0],
+          {
+            ...input.questions[1],
+            revision: 'edited',
+            questionText: '새 질문',
+          },
+        ],
+      };
+      return providerSuccess({
+        text: JSON.stringify(first),
+        toolCalls: [],
+        finishReason: 'complete',
+        structuredOutput: first as never,
+      });
+    });
+    const result = await extractTranscriptRecap(options);
+    expect(result).toMatchObject({
+      status: 'result',
+      value: {
+        preparedQuestions: [expect.objectContaining({ id: 'question-1' })],
+        questions: [
+          {
+            questionId: 'question-1',
+            answers: [expect.objectContaining({ quotation: '네, 지금 용량을 유지하세요.' })],
+          },
+        ],
+      },
+    });
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(generate.mock.calls[1])).not.toContain('이전 질문');
+    expect(JSON.stringify(generate.mock.calls[1])).not.toContain('새 질문');
   });
 });

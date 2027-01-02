@@ -11,6 +11,9 @@ export interface ManualVisitQuestionRecordInput {
 export interface AutomaticVisitQuestionRecordOptions {
   /** Read current durable binding and question revisions with this executor, never a cached pre-inference snapshot. */
   loadCurrentInput(sql: SqlExecutor): Promise<RecapInput>;
+  /** The automatic recap owner closes its actual projected result in the same
+   * transaction as official writes; the legacy direct writer stays strict. */
+  finishRecap?(sql: SqlExecutor, result: RecapResult | null): Promise<void>;
 }
 
 export interface VisitQuestionRecordRepository {
@@ -35,4 +38,18 @@ export function officialVisitRecordId(
   recordingId?: string,
 ): string {
   return `visit-question-record:${JSON.stringify([appointmentId, questionId, recordingId ?? null])}`;
+}
+
+export function analysisKey(
+  source: NonNullable<VisitQuestionRecord['automaticSource']>,
+  questionRevision: string,
+): string {
+  return JSON.stringify([
+    source.recordingSourceId,
+    source.binding,
+    questionRevision,
+    source.sources
+      .map((item) => [item.transcriptId, item.revision])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+  ]);
 }

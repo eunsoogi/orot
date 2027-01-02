@@ -10,13 +10,14 @@ import { subscribeTranscriptCorrection } from '../storage/transcriptCorrectionVi
 export async function openObservedEncounterPageDatabase(
   sourceId: string,
   lease: { signal: AbortSignal; dispose: () => void },
+  correction: () => void = lease.dispose,
 ) {
   const database = await openLocalAgentMemoryDatabase();
   if (!lease.signal.aborted) {
     const stopCorrection = subscribeTranscriptCorrection(
       database,
       sourceId,
-      lease.dispose,
+      correction,
     );
     const stopClear = subscribeLocalDataClear(lease.dispose);
     const stopDelete = subscribeLocalSourceDeletion((_origin, ids) => {
