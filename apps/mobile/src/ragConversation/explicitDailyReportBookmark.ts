@@ -3,7 +3,7 @@ import {
   latestConversationPossibilityArtifact,
 } from './semanticReportBookmarkSender';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
-import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
+import { conversationExecutionNative } from './conversationExecutionNative';
 import { tellReportBookmark } from './tellReportBookmark';
 import { explicitReportBookmarkCommand } from './explicitReportBookmarkCommand';
 import { Alert, AppState } from 'react-native';
@@ -120,15 +120,15 @@ export function handleExplicitDailyReportBookmark(
         saved,
       );
     // A requested save may finish behind the app, but never on a locked device.
-    const protection = createNativeProtectedDataWitness();
+    const protection = conversationExecutionNative();
     let lost = false;
-    const stop = protection?.subscribeToLoss(() => {
-      lost = true;
+    const stop = protection?.subscribe?.(event => {
+      if (event.kind === 'protectedData' && !event.available) lost = true;
     });
     const mayWrite = () => !lost && capture.mayWrite();
     const confirmProtected = async () =>
       mayWrite() &&
-      (await protection?.confirmAvailable()) === true &&
+      (await protection?.protectedDataAvailable()) === true &&
       mayWrite();
     if (!lease || !current()) {
       stop?.();

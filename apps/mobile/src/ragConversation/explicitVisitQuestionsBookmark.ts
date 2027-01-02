@@ -112,7 +112,6 @@ export function handleExplicitVisitQuestionsBookmark(
     // screen meanwhile, but a live one must not turn into other questions.
     if (
       !now ||
-      !capture.current() ||
       (target.kind === 'live' &&
         currentConversationMessages(now).some(
           row =>
@@ -123,14 +122,15 @@ export function handleExplicitVisitQuestionsBookmark(
     )
       retired = true;
     // A replaced artifact cannot revive even if the same content reappears.
-    return !retired;
+    return !retired && capture.current();
   };
   const unsubscribe = store.subscribe(current);
   const writeCurrent = () => current() && capture.mayWrite();
+  const canReportFailure = () => !retired && capture.stored();
   (async () => {
     try {
       if (!current()) {
-        if (capture.stored()) await told(false).catch(() => undefined);
+        if (canReportFailure()) await told(false).catch(() => undefined);
         return;
       }
       let saved: boolean;
@@ -142,6 +142,10 @@ export function handleExplicitVisitQuestionsBookmark(
         );
       } else {
         const storage = await openSavedGeneratedReportReferences();
+        if (!current()) {
+          if (canReportFailure()) await told(false).catch(() => undefined);
+          return;
+        }
         saved = await storage.bookmarkVisitQuestions({
           artifactId: target.artifactId,
           displayed: target.displayed,
@@ -150,12 +154,12 @@ export function handleExplicitVisitQuestionsBookmark(
         });
       }
       // A committed link gets its line whatever has changed since.
-      if (!capture.stored()) return;
+      if (saved ? !capture.stored() : !canReportFailure()) return;
       if (saved) capture.clearCommand();
       // The save is settled, so a line that fails to write never denies it.
       await told(saved).catch(() => undefined);
     } catch {
-      if (capture.stored()) await told(false).catch(() => undefined);
+      if (canReportFailure()) await told(false).catch(() => undefined);
     } finally {
       unsubscribe();
       capture.close();
