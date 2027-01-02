@@ -7,11 +7,7 @@ The iOS dependency and build fingerprints include this directory.
 See [the historical warning dispositions](warning-dispositions.md) for the raw
 four-profile baseline, every classified group, and the current evidence limits.
 
-The one registered patch below remains a diagnostic blocker for the official-package-only SwiftPM migration. It is not an acceptable final dependency configuration. Historical results below are from the former React Native 0.87.1 graph and do not establish warning-free native acceptance of 0.89.1.
-
-| Package                          | Version | Repair                                                                                                     |
-| -------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
-| `p-queue`                        | 6.6.2   | Access interval timers through `globalThis` so Hermes recognizes the globals in LangSmith's bundled queue. |
+No dependency patches are registered in the SwiftPM migration graph. The last `p-queue@6.6.2` patch was removed with the owner-approved, source-attributed Hermes timer-warning disposition. Both LangChain Core and LangSmith retain the official unmodified queue at the same locked version. Historical results below are from the former React Native 0.87.1 graph and do not establish native acceptance of 0.89.1.
 
 The former React Native, Codegen, Metro, Metro-runtime, Jest Worker, DevTools, UTF-8 fallback, Screens, SVG, React Navigation native/elements, and SafeArea patches are no longer registered in the migration graph. Their historical source and verification evidence remains in repository history and the warning dispositions. The absence of these patches is not evidence that all former warning or native navigation controls pass under the new versions.
 

@@ -95,10 +95,6 @@
     }
   },
   "excludedPaths": {
-    "vendor/patches/p-queue@6.6.2.patch": {
-      "reason": "Version-pinned third-party diff; formatters must not rewrite patch context.",
-      "validation": "Frozen pnpm installation, p-queue Hermes timer regression and clean Release app compilation."
-    },
     "apps/mobile/ios/OrotMobile/SQLCipher-LICENSE.txt": {
       "reason": "Official binary package license terms copied unchanged for required distribution attribution.",
       "validation": "The official SQLCipher.swift package license and app Resources registration."

@@ -105,9 +105,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  p-queue@6.6.2: 4103539d89883652925f16f1ef9d51cb26dcbeb5f91260b7c74306825cf797ab
-
 importers:
 
   .:
@@ -5717,7 +5714,7 @@ snapshots:
       js-tiktoken: 1.0.21
       langsmith: 0.16.2(ws@7.5.13)
       mustache: 4.2.0
-      p-queue: 6.6.2(patch_hash=4103539d89883652925f16f1ef9d51cb26dcbeb5f91260b7c74306825cf797ab)
+      p-queue: 6.6.2
       zod: 4.6.7
     transitivePeerDependencies:
       - '@modelcontextprotocol/sdk'
@@ -8089,7 +8086,7 @@ snapshots:
 
   langsmith@0.16.2(ws@7.5.13):
     dependencies:
-      p-queue: 6.6.2(patch_hash=4103539d89883652925f16f1ef9d51cb26dcbeb5f91260b7c74306825cf797ab)
+      p-queue: 6.6.2
     optionalDependencies:
       ws: 7.5.13
 
@@ -8522,7 +8519,7 @@ snapshots:
     dependencies:
       p-limit: 3.1.0
 
-  p-queue@6.6.2(patch_hash=4103539d89883652925f16f1ef9d51cb26dcbeb5f91260b7c74306825cf797ab):
+  p-queue@6.6.2:
     dependencies:
       eventemitter3: 4.0.7
       p-timeout: 3.2.0

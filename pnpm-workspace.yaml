@@ -7,6 +7,3 @@ nodeLinker: isolated
 allowBuilds:
   '@parcel/watcher@2.6.0': false
   dtrace-provider: false
-
-patchedDependencies:
-  p-queue@6.6.2: vendor/patches/p-queue@6.6.2.patch

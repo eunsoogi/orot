@@ -14,7 +14,8 @@ const documentedAppIntentsNotice =
  * Count complete-line markers after joining chunks so split diagnostics match
  * their unsplit form.
  */
-export function createWarningMarkerScanner() {
+export function createWarningMarkerScanner({ deferWarning = () => false } = {}) {
+  const deferred = [];
   const pending = { stdout: '', stderr: '' };
   let occurrences = 0;
   let acceptedOccurrences = 0;
@@ -33,6 +34,7 @@ export function createWarningMarkerScanner() {
     while (warningMarker.exec(normalizedLine)) lineOccurrences += 1;
     occurrences += lineOccurrences;
     blockingOccurrences += lineOccurrences;
+    if (lineOccurrences === 1 && deferWarning(normalizedLine)) deferred.push(normalizedLine);
   }
 
   return {
@@ -46,6 +48,14 @@ export function createWarningMarkerScanner() {
       if (!(channel in pending)) throw new Error('Unknown warning output stream');
       if (pending[channel]) countLine(pending[channel]);
       pending[channel] = '';
+    },
+    classifyDeferred(acceptWarning) {
+      for (const line of deferred.splice(0)) {
+        if (acceptWarning(line)) {
+          blockingOccurrences -= 1;
+          acceptedOccurrences += 1;
+        }
+      }
     },
     get occurrences() {
       return occurrences;
