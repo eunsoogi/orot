@@ -10,6 +10,8 @@ import {
   latestOverviewDisplayMessage,
 } from '../../ragConversation/overviewLiveConversationTurn';
 import { restoredConversationInterruptionCopy } from '../../ragConversation/restoredConversationInterruptionCopy';
+import { isVisitDraftNotStored } from '../../ragConversation/conversationVisitQuestions';
+import { isExplicitlyStoppedVisitMessage } from './overviewVisitFailureCopy';
 
 /** Render only the current owned outcome, never an older or restored reply. */
 export function overviewProfileReply(
@@ -28,17 +30,31 @@ export function overviewProfileReply(
     | 'restoreFailed'
     | 'restoring'
     | 'dismissedOverviewPlainFinalId'
+    | 'overviewVisitFailure'
   >,
   canPaint: boolean,
   analysis?: OverviewReportKind,
   inlineErrorOwner?: 'possibilities',
 ) {
   if (!canPaint) return undefined;
+  const latest = latestOverviewDisplayMessage(session);
+  if (!session.busy && session.overviewVisitFailure) {
+    return !session.overviewVisitFailure.bubbleDismissed
+      ? { type: 'error' as const, text: session.overviewVisitFailure.text }
+      : undefined;
+  }
   if (session.error.trim()) {
     // When the mounted Possibility surface owns inline error presentation,
     // suppress only the errors that it shows; every other failure
     // still surfaces in the floating reply bubble so they are never silently dropped.
     if (inlineErrorOwner === 'possibilities' && possibilityErrorKind(session))
+      return undefined;
+    if (
+      session.errorIntent === 'visit-questions' &&
+      (session.errorKind === 'save' || session.errorKind === 'activity') &&
+      latest?.visitQuestions &&
+      isVisitDraftNotStored(latest.visitQuestions)
+    )
       return undefined;
     // Draft-bound errors already have their own alert in the composer.
     return !session.errorSurface
@@ -46,7 +62,7 @@ export function overviewProfileReply(
       : undefined;
   }
   if (!session.busy) {
-    const latest = latestOverviewDisplayMessage(session);
+    if (isExplicitlyStoppedVisitMessage(latest)) return undefined;
     if (
       latest?.role === 'assistant' &&
       latest.incomplete &&

@@ -37,3 +37,50 @@ export function checkedUpcomingCalendarAppointment(
     return { kind: 'unavailable' } as const;
   return { kind: 'available', appointment } as const;
 }
+
+export function isAvailableUpcomingAppointment(
+  value: unknown,
+  now: string,
+  expectedId: string,
+): boolean {
+  return (
+    checkedUpcomingCalendarAppointment(value, now, expectedId).kind ===
+    'available'
+  );
+}
+
+/** Rechecks target appointment freshness for generation (same eligible ID) or save (exact revision). */
+export async function checkRevalidatedVisitAppointment(input: {
+  readonly appointmentId: string;
+  readonly revision: string;
+  readonly atSave?: boolean;
+  readonly currentTime: () => string;
+  readonly getAppointment: (id: string) => Promise<unknown>;
+  readonly queryNext: (now: string) => Promise<{
+    readonly status: string;
+    readonly appointment: unknown;
+  }>;
+  readonly fingerprint: (value: Appointment) => string;
+}): Promise<boolean> {
+  const now = input.currentTime();
+  if (!Number.isFinite(Date.parse(now))) return false;
+  if (!input.atSave) {
+    return isAvailableUpcomingAppointment(
+      await input.getAppointment(input.appointmentId),
+      input.currentTime(),
+      input.appointmentId,
+    );
+  }
+  const result = await input.queryNext(now);
+  if (result.status !== 'available' || result.appointment === null)
+    return false;
+  const checked = checkedUpcomingCalendarAppointment(
+    result.appointment,
+    input.currentTime(),
+    input.appointmentId,
+  );
+  return (
+    checked.kind === 'available' &&
+    input.fingerprint(checked.appointment) === input.revision
+  );
+}

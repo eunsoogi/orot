@@ -35,10 +35,16 @@ export function matchesGeneratedVisitDisplay(
   );
 }
 
+/** Display key used by At a Glance editors, including unstored live drafts. */
+export function overviewVisitMessageReceipt(message: DisplayMessage): string {
+  return message.retainedTurnId ?? `unstored:${message.id}`;
+}
+
 export function latestOverviewVisitMessage(
   messages: readonly DisplayMessage[] | undefined,
   appointment: Appointment | null | undefined,
   admitted: (message: DisplayMessage) => boolean = () => true,
+  options?: { readonly allowUnstored?: boolean },
 ) {
   if (!appointment) return undefined;
   return messages
@@ -50,7 +56,7 @@ export function latestOverviewVisitMessage(
         item.visitQuestions &&
         // Calendar sync can write the same visit again under the shown questions.
         sameVisitAppointment(item.visitQuestions.appointment, appointment) &&
-        item.retainedTurnId &&
+        (Boolean(item.retainedTurnId) || options?.allowUnstored === true) &&
         !item.savedHistoryDisplayOnly &&
         !item.visitQuestionsUnavailable &&
         !item.incomplete &&

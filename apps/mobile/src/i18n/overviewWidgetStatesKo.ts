@@ -16,6 +16,20 @@ export const overviewWidgetStatesKo = {
     '만든 질문을 기록과 맞춰 확인하지 못해 표시하지 않았어요. 다시 시도해 주세요.',
   'overview.widget.visit.recordsUnread':
     '건강 기록을 읽지 못해 진료 질문을 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
+  'overview.widget.visit.failureUnknown':
+    '진료 질문을 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
+  'overview.widget.visit.failureRefused':
+    '선택한 AI 서비스가 이 요청에 답하지 않았어요. 다시 시도하거나 AI 모델을 바꿔 보세요.',
+  'overview.widget.visit.failureRequiredToolMissing':
+    '진료 질문에 필요한 자료를 확인하지 못했어요. 다시 시도해 주세요.',
+  'overview.widget.visit.failureOutputLength':
+    'AI 답변이 길이 한도에 도달해 진료 질문을 완성하지 못했어요. 다시 시도해 주세요.',
+  'overview.widget.visit.interruptedProtectedData':
+    '보호된 데이터에 접근할 수 없어 멈췄어요. 기기 잠금을 해제한 뒤 다시 시도해 주세요.',
+  'overview.widget.visit.interruptedOther':
+    '진료 질문 만들기가 중단됐어요. 앱을 연 상태에서 다시 시도해 주세요.',
+  'overview.widget.visit.draftNotStored':
+    '이 초안을 기기에 저장하지 못했어요. 앱을 닫으면 사라질 수 있어요.',
   'overview.widget.visit.loading': '저장한 진료 질문을 확인하고 있어요.',
   'overview.widget.visit.error': '저장한 진료 질문을 불러오지 못했어요.',
   'overview.widget.visit.create': `${generatedMaterialTitles.visit_questions} 만들기`,

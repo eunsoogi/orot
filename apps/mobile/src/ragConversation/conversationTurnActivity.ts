@@ -1,3 +1,4 @@
+import { flushUnresolvedVisitToolActivity } from './conversationVisitQuestions';
 import { conversationToolMetadataPublisher } from './conversationToolMetadataPublisher';
 import { conversationOpeningDelivery } from './conversationOpeningDelivery';
 import { createConversationDeliveryObserver } from './conversationDeliveryObserver';
@@ -74,6 +75,12 @@ export function createConversationTurnActivity(input: {
     toolMessageId,
     metadata,
   );
+  const notifyActivity = (step: () => void) => {
+    if (!input.activity) return;
+    const before = input.activity.getSnapshot();
+    step();
+    if (before !== input.activity.getSnapshot()) input.activityChanged?.();
+  };
   const observe = (event: ConversationToolEvent) => {
     const next = mergeConversationToolEvents(events, event);
     // Replayed or reordered events must not repeat source capture or overwrite the terminal record.
@@ -94,11 +101,8 @@ export function createConversationTurnActivity(input: {
     }
     // This presentation projection does not affect the durable tool-event queue.
     const pending = publishToolMetadata();
-    if (input.current() && pending?.id === input.responseId && input.activity) {
-      const before = input.activity.getSnapshot();
-      input.activity.tool(event);
-      if (before !== input.activity.getSnapshot()) input.activityChanged?.();
-    }
+    if (input.current() && pending?.id === input.responseId)
+      notifyActivity(() => input.activity!.tool(event));
   };
   const onProviderReceipt = (receipt: 'accepted' | 'response_started') => {
     if (!input.current()) return;
@@ -131,11 +135,13 @@ export function createConversationTurnActivity(input: {
       try {
         await writing;
         if (failedCalls.size && input.current()) {
-          const warning = unresolvedToolActivityWarning(
-            input.find(input.id),
-            input.request,
+          const s = input.find(input.id);
+          const patch = flushUnresolvedVisitToolActivity(
+            s,
+            input.responseId,
+            unresolvedToolActivityWarning(s, input.request),
           );
-          if (warning) input.update(input.id, warning);
+          if (patch) input.update(input.id, patch);
         }
       } finally {
         await releaseScopedActivity?.();
@@ -201,49 +207,28 @@ export function createConversationTurnActivity(input: {
           });
           return;
         }
-        if (
-          input.current() &&
-          pending?.id === input.responseId &&
-          event.type === 'started' &&
-          input.activity
-        ) {
-          const before = input.activity.getSnapshot();
-          input.activity.waiting();
-          if (before !== input.activity.getSnapshot())
-            input.activityChanged?.();
-        }
-        // A stream start alone is not output; report writing only after text arrives.
-        if (
-          input.current() &&
-          pending?.id === input.responseId &&
-          event.type !== 'started' &&
-          event.text.length > 0 &&
-          input.activity
-        ) {
-          const before = input.activity.getSnapshot();
-          input.activity.stream();
-          if (before !== input.activity.getSnapshot())
-            input.activityChanged?.();
-        }
-        if (
-          input.current() &&
-          pending?.id === input.responseId &&
-          !pending.withholdHealthBody
-        )
-          input.update(
-            input.id,
-            {
-              pendingMessage: {
-                id: input.responseId,
-                content: applyWorkflowStreamEvent(pending.content, event),
-                initialResponse: pending.initialResponse,
-                previousOutputs: pending.previousOutputs,
-                activity: pending.activity,
-                ...metadata(),
+        if (input.current() && pending?.id === input.responseId) {
+          if (event.type === 'started')
+            notifyActivity(() => input.activity!.waiting());
+          else if (event.text.length > 0)
+            // A stream start alone is not output; report writing only after text arrives.
+            notifyActivity(() => input.activity!.stream());
+          if (!pending.withholdHealthBody)
+            input.update(
+              input.id,
+              {
+                pendingMessage: {
+                  id: input.responseId,
+                  content: applyWorkflowStreamEvent(pending.content, event),
+                  initialResponse: pending.initialResponse,
+                  previousOutputs: pending.previousOutputs,
+                  activity: pending.activity,
+                  ...metadata(),
+                },
               },
-            },
-            event.type === 'text_delta',
-          );
+              event.type === 'text_delta',
+            );
+        }
       },
     },
   };

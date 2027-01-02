@@ -22,6 +22,7 @@ type OptionalRetention =
   | 'beginSession'
   | 'saveTaskCard'
   | 'discardUnpublished'
+  | 'discardRemovedVisitArtifact'
   | 'readExplicitPriorVoiceContext'
   | import('./conversationRetentionReadActions').EarlierRead
   | 'readCommittedCompletion'
@@ -153,7 +154,7 @@ export type PendingTurn = {
   /** True once generation produced an answer and ownership transferred to retention. */
   answered?: boolean;
   /** Request surface intent used to isolate errors across overview surfaces. */
-  readonly requestIntent?: 'possibilities' | 'conversation';
+  readonly requestIntent?: 'possibilities' | 'visit-questions' | 'conversation';
   readonly liveFinalResponseId?: number;
   readonly coldResponseId?: number;
   coldStopping?: boolean;
@@ -205,6 +206,8 @@ export interface ConversationSession {
   readonly generationFailureKind?: import('./outcome').RagConversationFailureKind;
   /** The request intent that owns the error; without one no report surface claims it. */
   readonly errorIntent?: PendingTurn['requestIntent'];
+  /** Retained terminal failure owned by one At a Glance Visit Questions card. */
+  readonly overviewVisitFailure?: import('./conversationVisitQuestions').OverviewVisitFailureState;
   readonly unsavedCount?: number;
   readonly unsavedOverviewPossibilityTurnId?: string;
   readonly retryingSave?: boolean;

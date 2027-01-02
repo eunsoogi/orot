@@ -8,9 +8,12 @@ import {
   type ReturnedInput,
 } from './conversationReturnedInput';
 import {
+  activityNotifier,
   createConversationActivity,
   type ConversationActivityTracker,
 } from './conversationActivity';
+import { createConversationTurnActivity } from './conversationTurnActivity';
+import type { createConversationTurnRetention } from './conversationTurnRetention';
 import { bindRequestCancel } from './conversationRequestIdentity';
 import type { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import { confirmedQuickChoiceId } from './conversationQuickChoicePreview';
@@ -28,6 +31,7 @@ import type {
 type SpokenQuestion = { readonly spokenQuestion: string };
 export type TurnPrompt = string | SpokenQuestion;
 
+export { isOverviewVisitSender } from './reportConversationSender';
 /** Starts a composer turn or an explicit turn without exposing its prompt as a draft. */
 export function prepareConversationRequest(
   session: ConversationSession,
@@ -35,6 +39,10 @@ export function prepareConversationRequest(
   prompt?: TurnPrompt,
   hasPhoto = false,
   localFileDraft?: LocalFileDraftSnapshot,
+  options?: {
+    readonly directOverviewVisit?: boolean;
+    readonly unsavedErrorIntent?: PendingTurn['requestIntent'];
+  },
 ) {
   const explicitQuestion =
     typeof prompt === 'object' ? prompt.spokenQuestion : prompt;
@@ -62,11 +70,12 @@ export function prepareConversationRequest(
   );
   const userMessageId = confirmedChoice ?? nextId();
   const responseId = nextId();
-  const requestIntent =
-    explicitQuestion !== undefined &&
-    !localFileDraft &&
-    (question === t('conversationIntent.possibilities') ||
-      session.entryIntent === 'possibilities')
+  const requestIntent = options?.directOverviewVisit
+    ? ('visit-questions' as const)
+    : explicitQuestion !== undefined &&
+        !localFileDraft &&
+        (question === t('conversationIntent.possibilities') ||
+          session.entryIntent === 'possibilities')
       ? ('possibilities' as const)
       : ('conversation' as const);
   const request: PendingTurn = {
@@ -86,6 +95,9 @@ export function prepareConversationRequest(
   };
   const change: Partial<ConversationSession> = {
     preparingQuickChoice: undefined,
+    ...(requestIntent === 'visit-questions'
+      ? { overviewVisitFailure: undefined }
+      : {}),
     ...(restorePromptToComposer ? { draft: '' } : {}),
     // A file question names the conversation only once it is saved.
     title: conversationQuestionTitle(
@@ -125,9 +137,11 @@ export function prepareConversationRequest(
     busy: true,
     ...(session.unsavedCount
       ? requestError(copy.unsavedAnswersRemain(), 'save', {
-          requestIntent: session.unsavedOverviewPossibilityTurnId
-            ? 'possibilities'
-            : 'conversation',
+          requestIntent:
+            options?.unsavedErrorIntent ??
+            (session.unsavedOverviewPossibilityTurnId
+              ? 'possibilities'
+              : 'conversation'),
         })
       : { error: '' }),
     // Loading is status, not a fabricated assistant reply. Only reviewed provider text
@@ -192,4 +206,35 @@ export function beginConversationRequestOwner(
   );
   update(id, { ...change, requestActivity: snapshot.getSnapshot() });
   return { controller, snapshot, memory, current };
+}
+
+/** Creates the per-request activity tracker wired to the session notifier. */
+export function startConversationRequestActivity(
+  owner: {
+    find: (id: number) => ConversationSession;
+    update: (id: number, change: Partial<ConversationSession>) => void;
+  },
+  input: {
+    id: number;
+    request: PendingTurn;
+    responseId: number;
+    current: () => boolean;
+    retained?: ReturnType<typeof createConversationTurnRetention>;
+    snapshot: ConversationActivityTracker;
+  },
+) {
+  const { snapshot, ...rest } = input;
+  return createConversationTurnActivity({
+    ...rest,
+    userMessageId: input.request.userMessageId,
+    find: owner.find,
+    update: owner.update,
+    activity: snapshot,
+    activityChanged: activityNotifier(
+      input.current,
+      owner.update,
+      input.id,
+      snapshot,
+    ),
+  });
 }

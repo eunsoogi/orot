@@ -1,27 +1,16 @@
 import { useRef, useState } from 'react';
+import { checkedUpcomingCalendarAppointment } from '../../agent/visitQuestions/appointmentFreshness';
+import { t } from '../../i18n';
 import { withScopedConversationPresentation } from '../../ragConversation/scopedConversationRetention';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import type { Appointment } from '@orot/domain';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
+import { resolveOverviewVisitFailureText } from './overviewVisitFailureCopy';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 import { startOverviewVisitQuestions } from './startOverviewVisitQuestions';
 import type { OverviewVisitSettlementOwner } from './overviewVisitSettlement';
 
 type Owner = OverviewVisitQuestionsOwner;
-export type OverviewVisitFailure = 'answer_unverified' | 'records_unread';
-
-/** A refused answer reads the same whether an adapter or the shared runtime
- * refused it. Other failures keep the card's general message. */
-function visitFailure(
-  result: RagConversationOutcome,
-): OverviewVisitFailure | undefined {
-  if (result.status !== 'failure') return undefined;
-  if (result.kind === 'retrieval_failed') return 'records_unread';
-  return result.kind === 'validation_failed' ||
-    result.kind === 'provider_response_malformed'
-    ? 'answer_unverified'
-    : undefined;
-}
 
 /** Parent refreshes can republish an equal appointment without changing the lease. */
 export function useStableVisitAppointment<
@@ -47,6 +36,7 @@ export function useOverviewVisitAction({
   current,
   signal,
   loadAppointment,
+  loadAppointmentById,
   invalidate,
   failed,
   clearFailure,
@@ -57,6 +47,7 @@ export function useOverviewVisitAction({
   current: (appointment: Appointment) => boolean;
   signal: AbortSignal | undefined;
   loadAppointment: (appointment: Appointment) => Promise<boolean>;
+  loadAppointmentById?: (id: string) => Promise<Appointment | null>;
   invalidate: () => void;
   failed: () => void;
   clearFailure: () => void;
@@ -69,10 +60,23 @@ export function useOverviewVisitAction({
   const [pending, setPending] = useState(false);
   type TerminalScope = 'generic' | 'recent_local_health' | 'no_supported_topic';
   const [terminalResult, setTerminalResult] = useState<{
-    appointment: Appointment;
+    appointmentId: string;
     scope: TerminalScope;
   }>();
-  const [failure, setFailure] = useState<OverviewVisitFailure>();
+  const [failure, setFailure] = useState<{
+    sessionId: number;
+    appointmentId: string;
+    text: string;
+  }>();
+  const publishFailure = (
+    sessionId: number,
+    appointmentId: string,
+    text: string,
+  ) => {
+    setFailure({ sessionId, appointmentId, text });
+    store.setOverviewVisitFailure(sessionId, { appointmentId, text });
+    failed();
+  };
   const start = async () => {
     if (
       !allowed ||
@@ -84,12 +88,12 @@ export function useOverviewVisitAction({
       !current(appointment)
     )
       return;
-    // An explicit start reads the real store; no app-side protection witness.
     starting.current = true;
     setPending(true);
     clearFailure();
     setTerminalResult(undefined);
     setFailure(undefined);
+    store.setOverviewVisitFailure(session.id, undefined);
     let settlement: OverviewVisitSettlementOwner | undefined;
     const acceptedCurrent = () => settlement?.current() ?? current(appointment);
     try {
@@ -99,11 +103,10 @@ export function useOverviewVisitAction({
         return;
       }
       if (!current(appointment)) return;
-      const snapshot = store.getSnapshot();
-      if (snapshot.activeId !== session.id) return;
+      if (store.getSnapshot().activeId !== session.id) return;
       const observed: {
         scope?: TerminalScope;
-        failure?: OverviewVisitFailure;
+        outcome?: RagConversationOutcome;
       } = {};
       await startOverviewVisitQuestions({
         store,
@@ -116,7 +119,7 @@ export function useOverviewVisitAction({
             settlement.holdScopedRetention,
             () => prepare(...args),
           );
-          observed.failure = visitFailure(result);
+          observed.outcome = result;
           observed.scope =
             result.status === 'no_evidence'
               ? (result.visitEmptyScope ?? 'generic')
@@ -136,22 +139,62 @@ export function useOverviewVisitAction({
         },
         current: () => current(appointment),
       });
-      if (
-        store.getSnapshot().sessions.find(item => item.id === session.id)?.error
-      ) {
-        if (acceptedCurrent()) {
-          setFailure(observed.failure);
-          failed();
+      const liveSession = store
+        .getSnapshot()
+        .sessions.find(item => item.id === session.id);
+      const hasDraftForPress = Boolean(
+        settlement &&
+        liveSession?.messages.some(
+          item =>
+            item.visitQuestions?.overviewAdmission === settlement!.admission,
+        ),
+      );
+      if (hasDraftForPress && settlement) {
+        const settled = await settlement.settle(loadAppointmentById);
+        if (settled === 'verified') {
+          store.setOverviewVisitFailure(session.id, undefined);
+        } else if (settled === 'rejected' && acceptedCurrent()) {
+          publishFailure(
+            session.id,
+            appointment.id,
+            t('overview.widget.visit.answerUnverified'),
+          );
         }
       } else if (observed.scope) {
         if (acceptedCurrent())
-          setTerminalResult({ appointment, scope: observed.scope });
-      } else {
-        const verified = await settlement?.settle();
-        if (!verified && acceptedCurrent()) failed();
+          setTerminalResult({
+            appointmentId: appointment.id,
+            scope: observed.scope,
+          });
+      } else if (acceptedCurrent()) {
+        if (loadAppointmentById) {
+          const fresh = await loadAppointmentById(appointment.id);
+          if (
+            checkedUpcomingCalendarAppointment(
+              fresh,
+              new Date(Date.now()).toISOString(),
+              appointment.id,
+            ).kind !== 'available'
+          ) {
+            await store.discardRemovedVisitTurn(session.id, -1, appointment.id);
+            return;
+          }
+        }
+        const resolved = resolveOverviewVisitFailureText({
+          outcome: observed.outcome,
+          session: liveSession,
+        });
+        if (!resolved.stopped) {
+          publishFailure(session.id, appointment.id, resolved.text);
+        }
       }
     } catch {
-      if (acceptedCurrent()) failed();
+      if (acceptedCurrent())
+        publishFailure(
+          session.id,
+          appointment.id,
+          t('overview.widget.visit.failureUnknown'),
+        );
     } finally {
       settlement?.close();
       starting.current = false;
@@ -159,13 +202,18 @@ export function useOverviewVisitAction({
     }
   };
   const scope =
-    terminalResult?.appointment === appointment
+    terminalResult?.appointmentId === appointment?.id
       ? terminalResult?.scope
       : undefined;
   return {
     pending,
     start,
-    failure,
+    failure:
+      failure &&
+      failure.sessionId === session?.id &&
+      failure.appointmentId === appointment?.id
+        ? failure.text
+        : undefined,
     noEvidence: scope === 'no_supported_topic' ? undefined : scope,
     noSupportedTopic: scope === 'no_supported_topic',
   };

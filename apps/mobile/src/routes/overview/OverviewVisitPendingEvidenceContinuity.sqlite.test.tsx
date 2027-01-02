@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
 import { act, screen } from '@testing-library/react-native';
+import { t } from '../../i18n';
 import {
   addNight,
   generated,
@@ -66,7 +67,28 @@ describe.each(visitModelKinds)('%s', model => {
               );
               expect(await f.records.list('visit_question')).toEqual(before);
               expect(screen.queryByText(generated)).toBeNull();
-              await visitCard.failedGeneration(savedQuestion);
+              if (boundary === 'before retention') {
+                expect(
+                  await visitCard
+                    .card()
+                    .findByText(t('ragConversation.failureStaleEvidence')),
+                ).toBeVisible();
+                const saved = visitCard
+                  .card()
+                  .queryByTestId('overview-saved-visit-questions');
+                if (savedQuestion) expect(saved).toBeVisible();
+                else expect(saved).toBeNull();
+                expect(
+                  visitCard
+                    .card()
+                    .getByRole('button', { name: '진료 질문 만들기' }),
+                ).toBeEnabled();
+              } else {
+                await visitCard.failedGeneration(
+                  savedQuestion,
+                  'answerUnverified',
+                );
+              }
               if (model === 'on-device' && boundary === 'after retention') {
                 await expectVisitAfterRestart(scene, {
                   home: savedQuestion ? [f.question.questionText] : [],

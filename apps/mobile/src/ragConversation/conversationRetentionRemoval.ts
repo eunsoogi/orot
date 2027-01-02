@@ -15,6 +15,20 @@ export function createConversationRetentionRemoval(
   slots: Map<number, ConversationRetentionSlot>,
 ) {
   return {
+    async discardRemovedVisitArtifact(
+      id: number,
+      artifactId: string,
+      appointmentId: string,
+    ) {
+      const slot = slots.get(id);
+      if (!slot || slot.hidden) return false;
+      const storage = await input.openStorage();
+      return storage.discardRemovedVisitArtifact(
+        slot.id,
+        artifactId,
+        appointmentId,
+      );
+    },
     async remove(
       id: number,
       owned?: {

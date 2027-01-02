@@ -109,7 +109,7 @@ describe.each(visitModelKinds)('%s', model => {
           if (savedQuestion) await expectSavedEvidenceChanged(f);
         },
         async afterCreate({ f }) {
-          await visitCard.failedGeneration(savedQuestion);
+          await visitCard.failedGeneration(savedQuestion, 'answerUnverified');
           expect(screen.queryByText(generated)).toBeNull();
           expect(await f.records.list('visit_question')).toEqual(before);
         },

@@ -43,6 +43,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   saveMessage,
   restorationNotice,
   restorationWarning,
+  draftNotStoredNotice,
   answerText,
 }: {
   readonly state: InlineVisitReview<T>;
@@ -58,6 +59,8 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   readonly saveMessage?: string | null;
   readonly restorationNotice?: string;
   readonly restorationWarning?: boolean;
+  /** Shown when a live draft could not be persisted locally; editing and save stay enabled. */
+  readonly draftNotStoredNotice?: string;
   /** Answer text shown directly above the card. A photo or meal notice that it
    * already holds is not drawn a second time. */
   readonly answerText?: string;
@@ -176,6 +179,19 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           }}
         >
           {restorationNotice}
+        </AppText>
+      ) : null}
+      {draftNotStoredNotice ? (
+        <AppText
+          testID="inline-visit-draft-not-stored"
+          accessibilityRole="text"
+          style={{
+            color: theme.colors.danger,
+            fontSize: theme.tokens.typography.sizes.caption,
+            lineHeight: theme.tokens.typography.sizes.caption * 1.5,
+          }}
+        >
+          {draftNotStoredNotice}
         </AppText>
       ) : null}
       {messages.map((line, index) => (

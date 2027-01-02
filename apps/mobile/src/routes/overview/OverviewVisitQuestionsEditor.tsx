@@ -5,6 +5,7 @@ import {
   VisitReviewOutdatedError,
 } from '../../agent/visitQuestions/saveRefusal';
 import { ConversationVisitQuestionCard } from '../../aiFeatures/integration/ConversationVisitQuestionCard';
+import { overviewVisitMessageReceipt } from './overviewVisitDisplayReceipt';
 
 type Props = ComponentProps<typeof ConversationVisitQuestionCard>;
 
@@ -21,7 +22,7 @@ export function OverviewVisitQuestionsEditor({
   const card = (
     <ConversationVisitQuestionCard
       {...props}
-      key={props.message.retainedTurnId}
+      key={overviewVisitMessageReceipt(props.message)}
       presentation="overview-widget"
       canInteract={current}
       operations={{

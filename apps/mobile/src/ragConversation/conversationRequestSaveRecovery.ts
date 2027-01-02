@@ -1,3 +1,4 @@
+import { discardSaveRecoveryTurn } from './conversationSaveRecoveryDiscard';
 import { observeConversationFinalization as finalize } from './conversationFinalizationDiagnostics';
 import type { createConversationTurnRetention } from './conversationTurnRetention';
 import type { ConversationSession } from './conversationSessionTypes';
@@ -56,6 +57,19 @@ export function createConversationRequestSaveRecovery(
     /** An answer that is not stored yet, but that a retry can still store. */
     awaitsSave: (id: number, turnId: string) =>
       Boolean(pending.get(id)?.some(turn => turn.toolMessageId === turnId)),
+    nextErrorIntent(id: number): PendingTurn['requestIntent'] | undefined {
+      const first = pending.get(id)?.[0];
+      return first ? requests.get(first)?.requestIntent : undefined;
+    },
+    discardTurn: (id: number, toolMessageId: string) =>
+      discardSaveRecoveryTurn({
+        id,
+        toolMessageId,
+        pending,
+        observed,
+        find,
+        update,
+      }),
     discardOpenings(id: number) {
       // Includes deferred/failed saves after the visible request has already settled.
       for (const turn of observed.get(id) ?? []) turn.discardOpening();
@@ -141,6 +155,14 @@ export function createConversationRequestSaveRecovery(
                     ? {
                         ...message,
                         retainedTurnId: turn.toolMessageId,
+                        ...(message.visitQuestions?.answerNotStored
+                          ? {
+                              visitQuestions: {
+                                ...message.visitQuestions,
+                                answerNotStored: undefined,
+                              },
+                            }
+                          : {}),
                         ...stamp,
                       }
                     : message,

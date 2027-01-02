@@ -36,6 +36,7 @@ export async function prepareConversationVisitTarget(input: {
     expected: Appointment,
     signal: AbortSignal,
   ) => Promise<boolean>;
+  readonly allowEligibleEdit?: boolean;
 }) {
   const { data, registry, appointmentId, signal } = input;
   const now = input.now ?? Date.now;
@@ -79,7 +80,8 @@ export async function prepareConversationVisitTarget(input: {
     if (!current) return { status: 'missing' };
     if (
       !eligible(current, now()) ||
-      localEvidenceFingerprint(current) !== expected
+      (!input.allowEligibleEdit &&
+        localEvidenceFingerprint(current) !== expected)
     )
       return { status: 'changed' };
     const rows: LocalHealthEvidenceRecord[] = [

@@ -101,16 +101,13 @@ export function unreadSourceNames(
   ];
 }
 
-/** Shows an app-owned notice beside an accepted answer whenever a source was
- * unreadable, so the gap stays visible even if the model never mentions it. */
-export function withUnreadSourceNotice<T extends RagConversationOutcome>(
-  outcome: T,
+/** App-owned unread-source notice lines for one coverage snapshot. */
+export function unreadSourceNotices(
   coverage: readonly EvidenceCoverage[],
-): T | Answer {
-  if (outcome.status !== 'answer') return outcome;
+): readonly string[] {
   const names = unreadSourceNames(coverage);
   const excluded = t('ragConversation.unreadSource.memoryPartlyExcluded');
-  const notices = [
+  return [
     ...(names.length
       ? [
           t('ragConversation.unreadSource.notice', {
@@ -122,6 +119,16 @@ export function withUnreadSourceNotice<T extends RagConversationOutcome>(
       ? [excluded]
       : []),
   ];
+}
+
+/** Shows an app-owned notice beside an accepted answer whenever a source was
+ * unreadable, so the gap stays visible even if the model never mentions it. */
+export function withUnreadSourceNotice<T extends RagConversationOutcome>(
+  outcome: T,
+  coverage: readonly EvidenceCoverage[],
+): T | Answer {
+  if (outcome.status !== 'answer') return outcome;
+  const notices = unreadSourceNotices(coverage);
   return notices.reduce<T | Answer>(
     (answer, notice) => appendConversationAppNotice(answer as Answer, notice),
     outcome,

@@ -101,7 +101,7 @@ test('blocks a second first-generation tap, then exposes the same action after a
     narrowVisit({ onCreate, status: 'error', generationFailed: true }),
   );
   expect(screen.getByRole('alert')).toHaveTextContent(
-    '결과를 준비하지 못했어요.',
+    '진료 질문을 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
   );
   expect(
     screen.queryByTestId(progressId, { includeHiddenElements: true }),

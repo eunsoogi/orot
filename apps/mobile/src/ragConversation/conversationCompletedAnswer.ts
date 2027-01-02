@@ -1,3 +1,4 @@
+import { visitQuestionsForAnswer } from './conversationVisitQuestions';
 import { possibilityReplyField } from './conversationReportPresentation';
 import { currentFileConversationAnswer } from './currentFileConversationTurn';
 import type { SavedFileTurn } from './conversationFileTurnRetention';
@@ -236,7 +237,10 @@ export function conversationCompletedAnswer(input: {
                 ? { healthPatternResult: true as const }
                 : {}),
               healthSources: outcome.healthSources,
-              visitQuestions: outcome.visitQuestions,
+              visitQuestions: visitQuestionsForAnswer(
+                outcome.visitQuestions,
+                input.retentionUnavailable,
+              ),
             }
           : { healthSources: [] }),
       },

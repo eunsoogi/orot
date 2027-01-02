@@ -6,13 +6,19 @@ import type { ConversationSessions } from '../../ragConversation/conversationSes
 import { reportConversationNavigation } from '../../ragConversation/reportConversationNavigation';
 import { createLinkedAbortController } from '../../aiFeatures/integration/linkedAbortController';
 import { pendingPresentationRead } from '../../storage/pendingPresentationRead';
+import { checkedUpcomingCalendarAppointment } from '../../agent/visitQuestions/appointmentFreshness';
 import { latestOverviewVisitMessage } from './overviewVisitDisplayReceipt';
+
+export type OverviewVisitSettlementOutcome =
+  'verified' | 'rejected' | 'retired' | 'visit_removed';
 
 export type OverviewVisitSettlementOwner = {
   readonly current: () => boolean;
   readonly admission: OverviewVisitQuestionAdmission;
   readonly holdScopedRetention: (release: () => Promise<void>) => boolean;
-  readonly settle: () => Promise<boolean>;
+  readonly settle: (
+    loadAppointmentById?: (id: string) => Promise<Appointment | null>,
+  ) => Promise<OverviewVisitSettlementOutcome>;
   readonly close: () => void;
 };
 
@@ -80,12 +86,8 @@ export function useOverviewVisitSettlement(
   >(undefined);
   useLayoutEffect(() => {
     const captured = active.current;
-    if (
-      captured &&
-      (captured.store !== store || captured.appointment !== appointment)
-    )
-      captured.controller.abort();
-  }, [appointment, store]);
+    if (captured && captured.store !== store) captured.controller.abort();
+  }, [store]);
 
   function capture(input: {
     sessionId: number;
@@ -105,7 +107,6 @@ export function useOverviewVisitSettlement(
       !signal.aborted &&
       navigation.current() &&
       store.getSnapshot().activeId === input.sessionId &&
-      live.current.appointment === input.appointment &&
       live.current.store === store;
     let status: ReturnType<OverviewVisitQuestionAdmission['status']> =
       'pending';
@@ -137,26 +138,54 @@ export function useOverviewVisitSettlement(
         dispose();
         retire();
       },
-      async settle() {
+      async settle(loadAppointmentById) {
         const session = store
           .getSnapshot()
           .sessions.find(row => row.id === input.sessionId);
         // The exact in-memory turn carries its own Home display receipt, even
-        // if the original widget has been unmounted. Never withdraw another turn.
+        // if the original widget has been unmounted or storage failed.
         const message = latestOverviewVisitMessage(
           session?.messages,
           input.appointment,
           item => item.visitQuestions?.overviewAdmission === admission,
+          { allowUnstored: true },
         );
-        if (!message) return false;
+        if (!message) return current() ? 'rejected' : 'retired';
+        let freshAppointment: Appointment | null = null;
+        if (loadAppointmentById) {
+          freshAppointment = await loadAppointmentById(input.appointment.id);
+          if (
+            checkedUpcomingCalendarAppointment(
+              freshAppointment,
+              new Date(Date.now()).toISOString(),
+              input.appointment.id,
+            ).kind !== 'available'
+          ) {
+            await store.discardRemovedVisitTurn(
+              input.sessionId,
+              message.id,
+              input.appointment.id,
+              message.retainedTurnId,
+              message.toolMessageId,
+            );
+            status = 'retired';
+            return 'visit_removed';
+          }
+        }
         const valid =
           current() && (await checkCitations(message, { signal, current }));
         if (valid && current()) {
+          if (freshAppointment)
+            store.updateVisitAppointment(
+              input.sessionId,
+              message.id,
+              freshAppointment,
+            );
           status = 'verified';
-          return true;
+          return 'verified';
         }
         status = current() ? 'rejected' : 'retired';
-        return false;
+        return status;
       },
     };
   }

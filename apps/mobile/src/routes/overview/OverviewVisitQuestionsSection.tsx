@@ -8,7 +8,6 @@ import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { useOverviewArtifactReceipt } from './overviewArtifactReceipt';
 import { overviewArtifactStyles } from './overviewArtifactStyles';
-import type { OverviewVisitFailure } from './useOverviewVisitAction';
 import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 
 const testID = 'overview-artifact-visit-questions';
@@ -35,20 +34,20 @@ export function OverviewVisitQuestionsSection({
   readonly actionBusy: boolean;
   readonly generationFailed?: boolean;
   /** Why the last creation failed, when the card can name it. */
-  readonly generationFailure?: OverviewVisitFailure;
+  readonly generationFailure?: string;
   readonly generationNoEvidence?: 'generic' | 'recent_local_health';
   readonly generationNoSupportedTopic?: boolean;
   readonly onCreate: () => void;
   readonly onRetry?: () => void;
 }) {
   useOverviewArtifactReceipt('visit-questions', content ? 'settled' : status);
-  const statusMessage =
+  const statusText =
     !actionBusy && generationFailed
-      ? generationFailure === 'answer_unverified'
-        ? 'overview.widget.visit.answerUnverified'
-        : generationFailure === 'records_unread'
-          ? 'overview.widget.visit.recordsUnread'
-          : 'overview.artifact.error'
+      ? generationFailure || t('overview.widget.visit.failureUnknown')
+      : undefined;
+  const statusMessage =
+    statusText !== undefined
+      ? undefined
       : !actionBusy && generationNoSupportedTopic
         ? 'overview.widget.visit.noSupportedTopic'
         : !actionBusy && generationNoEvidence
@@ -75,12 +74,18 @@ export function OverviewVisitQuestionsSection({
       />
       {content ? (
         <View style={overviewArtifactStyles.body} testID={`${testID}-body`}>
-          {status === 'error' || statusMessage ? (
+          {status === 'error' || statusText || statusMessage ? (
             <AppText
               accessibilityRole="alert"
               style={overviewArtifactStyles.caption}
             >
-              {t(statusMessage ?? 'overview.artifact.error')}
+              {statusText ??
+                t(
+                  statusMessage ??
+                    (generationFailed
+                      ? 'overview.widget.visit.failureUnknown'
+                      : 'overview.artifact.error'),
+                )}
             </AppText>
           ) : null}
           {content}
@@ -90,6 +95,7 @@ export function OverviewVisitQuestionsSection({
           intent="visit-questions"
           status={status}
           message={statusMessage}
+          messageText={statusText}
           testID={testID}
           generationBusy={actionBusy}
           onRetry={onRetry}

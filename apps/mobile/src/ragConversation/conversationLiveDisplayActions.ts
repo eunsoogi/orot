@@ -33,8 +33,23 @@ export function conversationLiveDisplayActions(
   const dismissError = (id: number) => {
     if (!ownsActiveSession(id)) return;
     const session = find(id);
-    if (session.busy || !session.error.trim()) return;
-    update(id, { error: '' });
+    if (
+      session.busy ||
+      (!session.error.trim() && !session.overviewVisitFailure)
+    )
+      return;
+    update(id, {
+      ...(session.error.trim() ? { error: '' } : {}),
+      ...(session.overviewVisitFailure &&
+      !session.overviewVisitFailure.bubbleDismissed
+        ? {
+            overviewVisitFailure: {
+              ...session.overviewVisitFailure,
+              bubbleDismissed: true,
+            },
+          }
+        : {}),
+    });
   };
   const setDraft = (id: number, draft: string) => {
     if (!draft) clearReturnedInput?.(id);
@@ -49,5 +64,9 @@ export function conversationLiveDisplayActions(
       update(id, { entryPrompt }),
     setError: (id: number, error: string) =>
       update(id, error ? sessionError(error) : { error }),
+    setOverviewVisitFailure: (
+      id: number,
+      overviewVisitFailure: ConversationSession['overviewVisitFailure'],
+    ) => update(id, { overviewVisitFailure }),
   };
 }

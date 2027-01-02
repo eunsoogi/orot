@@ -7,6 +7,7 @@ import {
   sameVisitAppointment,
   type ExpectedVisit,
 } from './overviewVisitAdmission';
+import { overviewVisitMessageReceipt } from './overviewVisitDisplayReceipt';
 import { OverviewVisitQuestionsEditor } from './OverviewVisitQuestionsEditor';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
@@ -87,9 +88,6 @@ export function useOverviewVisitQuestionsArtifact(
   );
   const { actionVersion } = access;
   const appointmentId = appointment?.id;
-  useEffect(() => setFailed(false), [appointmentId]);
-  // Display follows whether the route still exists, not which owner object
-  // admitted it: replacing or re-rendering the owner is not a data change.
   const routeOwner = useRef(ownership);
   routeOwner.current = ownership;
   const routeExists = useCallback(
@@ -100,6 +98,8 @@ export function useOverviewVisitQuestionsArtifact(
   );
   const { session, message, receipt, latest } =
     useOverviewGeneratedVisitSelection(store, appointment, routeExists);
+  const activeSessionId = session?.id;
+  useEffect(() => setFailed(false), [appointmentId, activeSessionId]);
   const settlement = useOverviewVisitSettlement(appointment, store);
   const eligible = !!appointment && !isIneligibleOverviewVisit(appointment);
   const loadAppointment = (...expected: ExpectedVisit) =>
@@ -128,6 +128,8 @@ export function useOverviewVisitQuestionsArtifact(
       current: canAct,
       signal: controller.signal,
       loadAppointment,
+      loadAppointmentById: id =>
+        operations.loadAppointment(new Date(Date.now()).toISOString(), id),
       invalidate,
       failed: () => setFailed(true),
       clearFailure: () => setFailed(false),
@@ -176,7 +178,9 @@ export function useOverviewVisitQuestionsArtifact(
         current={() =>
           canAct(appointment, sameVisitAppointment) &&
           latest.current.activeId === session.id &&
-          latest.current.message?.retainedTurnId === receipt
+          (latest.current.message
+            ? overviewVisitMessageReceipt(latest.current.message)
+            : undefined) === receipt
         }
         revalidate={() => loadAppointment(appointment, sameVisitAppointment)}
         services={services}
@@ -187,11 +191,17 @@ export function useOverviewVisitQuestionsArtifact(
         onSavingChange={setSaving}
       />
     ) : undefined;
+  const retainedFailure =
+    !failed && session?.overviewVisitFailure?.appointmentId === appointment?.id
+      ? session?.overviewVisitFailure?.text
+      : undefined;
+  const effectiveFailed = failed || Boolean(retainedFailure);
+  const effectiveFailure = failure ?? retainedFailure;
   const read = !appointment
     ? 'empty'
     : !eligible
       ? 'ineligible'
-      : failed
+      : effectiveFailed
         ? 'error'
         : savedPending
           ? 'loading'
@@ -211,8 +221,8 @@ export function useOverviewVisitQuestionsArtifact(
           : overviewWidgetBlocked(store, session, access.canActForCurrentRender)
       }
       actionBusy={pending || held}
-      generationFailed={failed}
-      generationFailure={failure}
+      generationFailed={effectiveFailed}
+      generationFailure={effectiveFailure}
       generationNoEvidence={noEvidence}
       generationNoSupportedTopic={noSupportedTopic}
       onCreate={() => {
@@ -220,6 +230,7 @@ export function useOverviewVisitQuestionsArtifact(
         if (canCreate) start();
         else {
           setFailed(false);
+          if (session) store.setOverviewVisitFailure(session.id, undefined);
           hold();
         }
       }}
