@@ -17,6 +17,7 @@ jest.mock('@orot/agent-runtime', () => ({
   ),
 }));
 jest.mock('../conversationWorkflowResumeStages', () => ({
+  ...jest.requireActual('../conversationWorkflowResumeStages'),
   conversationResumeCheckpoint: () => ({
     checkpointer: {
       getTuple: async () => ({
@@ -133,6 +134,7 @@ test.each([
     expect(continueClaimedConversationWorkflow).toHaveBeenCalledTimes(1);
     const continued = jest.mocked(continueClaimedConversationWorkflow).mock
       .calls[0]![0];
+    expect(continued.workflowOptions).toBe(durable);
     expect(continued.workflowOptions.journalVerifiedModelDecisions).toBe(
       expected,
     );

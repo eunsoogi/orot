@@ -3,6 +3,7 @@ import {
   matchesConversationResumeInput,
   conversationResumeEvidence,
   conversationResumeJournal,
+  conversationResumeConsentRetirement,
   conversationResumeClaimValidation,
   resumeCheckResult,
 } from './conversationWorkflowResumeStages';
@@ -102,6 +103,12 @@ export async function runCommittedActionConversationWorkflow<T>(input: {
       // keep unverified API-key reply prose out of durable journal and tool history.
       journalVerifiedModelDecisions:
         journalVerifiedConversationDecisions(options),
+      ...conversationResumeConsentRetirement(
+        database,
+        d,
+        options,
+        claim.attempt,
+      ),
       beforeLocalAction: coldConversationActionCapture({
         database,
         descriptor: d,
@@ -125,6 +132,7 @@ export async function runCommittedActionConversationWorkflow<T>(input: {
     input.onClaim?.();
     if (operationJournal.steering)
       input.onSteeringReady?.(operationJournal.steering);
+    // Recovery authorization is bound to the verified options object.
     return await continueClaimedConversationWorkflow({
       database,
       descriptor: d,

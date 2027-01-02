@@ -12,6 +12,23 @@ import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import type { ConversationColdResumeDescriptor } from '../storage/conversationColdResumeDescriptor';
 import { continuationInput } from '../storage/conversationWorkflowContinuationIdentity';
 import { createConversationOperationJournal } from '../storage/conversationOperationJournal';
+import { retireDeletedConsent } from '../aiFeatures/integration/refuseDeletedReads';
+import { createConversationWorkflowResumeStorage } from '../storage/conversationWorkflowResumeStorage';
+
+export function conversationResumeConsentRetirement<T>(
+  database: SqlDatabase,
+  { manifest }: ConversationColdResumeDescriptor,
+  options: MultiAgentWorkflowOptions<T>,
+  attempt: number,
+) {
+  return retireDeletedConsent(options, () =>
+    createConversationWorkflowResumeStorage(
+      database,
+      async () => {},
+      async () => false,
+    ).refuseDeletedConsent(manifest, attempt),
+  );
+}
 
 export function conversationResumeCheckpoint(
   database: SqlDatabase,
