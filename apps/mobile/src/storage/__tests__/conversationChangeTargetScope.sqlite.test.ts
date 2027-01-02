@@ -21,6 +21,7 @@ test.each([
   '천식 말고, 당뇨 기억 지워 줘.',
   '천식은 빼고 당뇨 기억 지워 줘.',
   '천식은 그대로 두고, 당뇨 기억 지워 줘.',
+  '천식은 남겨 두고 당뇨 기억 지워 줘.',
 ])(
   'an excluded name stays stored in either proposal order: %s',
   async request => {
@@ -46,7 +47,13 @@ test.each(['당뇨약을 먹어요.', '당뇨 약을 먹어요.'])(
     const question = '당뇨 약 기억 지워 줘.';
     const wrong = await f.say(question, [forget(diabetes)]);
     expect(wrong.lines).toMatchObject([{ state: 'failed' }]);
+    const shortWrong = await f.say(question, [forget('당뇨')]);
+    expect(shortWrong.lines).toMatchObject([{ state: 'failed' }]);
     expect(await f.memories()).toEqual([diabetes, medication].sort());
+    const spacedRight = await f.say(question, [forget('당뇨 약')]);
+    expect(spacedRight.lines).toMatchObject([{ state: 'done' }]);
+    expect(await f.memories()).toEqual([diabetes]);
+    await f.say(medication, [save(medication, medication)]);
     const right = await f.say(question, [forget(medication)]);
     expect(right.lines).toMatchObject([{ state: 'done' }]);
     expect(await f.memories()).toEqual([diabetes]);
@@ -111,6 +118,29 @@ test('an appointment name cannot borrow a time from another cancellation', async
       ]),
     ),
   ).toEqual({ [seoul]: 'scheduled', [busan]: 'cancelled' });
+});
+
+test.each([
+  '서울내과 오후 3시 예약 취소해 줘. 부산내과 오전 10시 예약 취소해 줘.',
+  '부산내과 오전 10시 예약 취소해 줘. 서울내과 오후 3시 예약 취소해 줘.',
+  '부산내과 오전 10시 예약 취소해 줘.',
+])('single seoul appointment stays scheduled for %s', async question => {
+  const seoul = await addAppointment(
+    f.database,
+    '서울내과',
+    localTime(3, 10).at,
+  );
+  const { lines } = await f.say(question, [forget('서울내과', 'record')]);
+  expect(lines).toMatchObject([{ state: 'failed' }]);
+  const row = (
+    await f.database.execute(
+      'SELECT payload_json FROM appointments WHERE id = ?',
+      [seoul],
+    )
+  ).rows[0]?.payload_json;
+  expect(AppointmentSchema.parse(JSON.parse(String(row))).status).toBe(
+    'scheduled',
+  );
 });
 
 test('an explicit record deletion cannot delete an identically worded memory', async () => {

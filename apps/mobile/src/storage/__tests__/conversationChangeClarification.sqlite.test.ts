@@ -120,3 +120,83 @@ test('a clarification leaves the same medicine of a relative intact', async () =
     f.close();
   }
 });
+
+test.each([
+  '어떤 약을 안 드시게 됐나요?',
+  '어떤 약을 끊으셨나요?',
+  '어떤 약을 말씀하시는 건가요? 약 이름을 알려 주세요.',
+])('natural clarification question holds premature edits: %s', async asks => {
+  const f = await conversationChangeFixture();
+  try {
+    const aspirin = '아스피린을 먹어요.';
+    for (const own of [before, aspirin])
+      await f.say(own, [save(own, own)], { sessionId: 'another' });
+    const held = await f.say(statement, [change(before, resolved, statement)], {
+      answer: asks,
+    });
+    expect(held.lines).toEqual([]);
+    expect(await f.memories()).toEqual([aspirin, before].sort());
+    const next = await f.say('아스피린이요.', []);
+    expect(next.lines).toMatchObject([{ action: 'change', state: 'done' }]);
+    expect(await f.memories()).toEqual(
+      ['이제 아스피린은 안 먹어요.', before].sort(),
+    );
+  } finally {
+    f.close();
+  }
+});
+
+test('a clarified medication saves as memory even if the model offers a record', async () => {
+  const f = await conversationChangeFixture();
+  try {
+    await f.say(statement, [], { answer: question });
+    const { lines } = await f.say('혈압약이요.', [
+      save(resolved, '혈압약이요', 'record'),
+    ]);
+    expect(lines).toMatchObject([
+      { item: 'memory', action: 'save', state: 'done' },
+    ]);
+    expect(await f.memories()).toEqual([resolved]);
+    expect(
+      (await f.history.list()).filter(
+        entry => !entry.id.startsWith('conversation-local-memory:'),
+      ),
+    ).toHaveLength(0);
+  } finally {
+    f.close();
+  }
+});
+
+test.each([
+  '가족분은 어떤 약을 드시나요?',
+  '어떤 약국을 이용하시나요?',
+  '여행할 도시 이름을 알려 주세요.',
+])('unrelated question does not join a bare noun reply: %s', async reply => {
+  const f = await conversationChangeFixture();
+  try {
+    await f.say(before, [save(before, before)], { sessionId: 'another' });
+    await f.say(statement, [], { answer: reply });
+    const { lines } = await f.say('혈압약이요.', []);
+    expect(lines).toEqual([]);
+    expect(await f.memories()).toEqual([before]);
+  } finally {
+    f.close();
+  }
+});
+
+test('non-family title requires explicit request while family history saves', async () => {
+  const f = await conversationChangeFixture();
+  try {
+    const boss = '팀장님이 당뇨가 있으세요.';
+    const quiet = await f.say(boss, [save(boss, boss)]);
+    expect(quiet.lines).toEqual([]);
+    expect(await f.memories()).toEqual([]);
+    const asked = await f.say(`${boss} 기억해 줘.`, [save(boss, boss)]);
+    expect(asked.lines).toMatchObject([{ action: 'save', state: 'done' }]);
+    const brother = '제 남동생이 당뇨가 있어요.';
+    await f.say(brother, [save(brother, brother)]);
+    expect(await f.memories()).toEqual([brother, boss].sort());
+  } finally {
+    f.close();
+  }
+});

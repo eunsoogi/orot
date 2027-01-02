@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
+import { maxConversationChanges } from '../memory/conversationChangeLimit';
 import type { ProposedConversationChange } from '../memory/conversationChangeText';
 import type { ConversationChangeSource } from './conversationChangeSources';
 import {
@@ -24,7 +25,8 @@ export function conversationChangeBatch(
   );
   const applied = new Set<string>();
   const attempted = new Set<string>();
-  let wrote = false;
+  let completed = 0;
+  let limitNoted = false;
   let original: ReadonlyMap<Item['item'], readonly Item[]> | undefined;
   return {
     repeated(proposal: ProposedConversationChange) {
@@ -53,11 +55,22 @@ export function conversationChangeBatch(
       return JSON.stringify(match) === JSON.stringify(item);
     },
     applied: (item: Item) => applied.has(identity(item)),
-    committed(item?: Item) {
-      wrote = true;
+    limitReached: () => completed >= maxConversationChanges,
+    reserveDone(item?: Item) {
+      completed += 1;
       if (item) applied.add(identity(item));
+      if (completed === maxConversationChanges && !limitNoted) {
+        limitNoted = true;
+        return true;
+      }
+      return false;
     },
-    didWrite: () => wrote,
+    revertDone(item: Item | undefined, notified: boolean) {
+      completed = Math.max(0, completed - 1);
+      if (item) applied.delete(identity(item));
+      if (notified) limitNoted = false;
+    },
+    didWrite: () => completed > 0,
   };
 }
 

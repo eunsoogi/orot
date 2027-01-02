@@ -1,4 +1,5 @@
 import { toLocalAppointmentDateTime } from '../appointments/dateTime';
+import { sameRequestedName } from '../memory/calledByAnotherName';
 import { saysDate, saysTime, splitTime } from '../memory/saidTime';
 import {
   asksToFix,
@@ -8,6 +9,10 @@ import {
   requestClauses,
   requestsIn,
 } from '../memory/conversationChangeRequest';
+import {
+  matchTargets,
+  type ConversationChangeTarget,
+} from '../memory/conversationChangeText';
 import { isKindName, namesIn } from '../memory/statementNames';
 import { sameWord, wordCase, wordsOf } from '../memory/statementWords';
 import type { ConversationChangeItem } from './conversationChangeItems';
@@ -84,6 +89,21 @@ export function requestedAction(question: string) {
   const correcting = asksToFix(question);
   const removing = hasRemovalRequest(question);
   return correcting === removing ? undefined : correcting ? 'change' : 'forget';
+}
+
+/** A proposal that uniquely names another item cannot redirect to this one. */
+export function conflictsWithProposal(
+  all: readonly ConversationChangeItem[],
+  proposed: ConversationChangeItem,
+  target: ConversationChangeTarget | undefined,
+) {
+  const [named, another] = matchTargets(all, target);
+  if (named && !another && named.id !== proposed.id) return true;
+  if (!target?.words || target.evidence) return false;
+  const [exact, other] = all.filter(item =>
+    sameRequestedName(target.words, item),
+  );
+  return Boolean(exact && !other && exact.id !== proposed.id);
 }
 
 /** Resolve name, kind, time and exclusions against the same explicit clause. */

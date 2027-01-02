@@ -1,8 +1,10 @@
 import type { SqlExecutor } from '@orot/storage';
 import { t } from '../i18n';
 import { sameRequestedName } from '../memory/calledByAnotherName';
-import { namesPart } from '../memory/correctedStatement';
+import { namesPart, resolvedText } from '../memory/correctedStatement';
 import { asksToRemember } from '../manualHistory/asksToRemember';
+import { sentencesOf } from '../memory/statementMeaning';
+import { peopleIn } from '../memory/statementPeople';
 import {
   clarificationName,
   fillStatementReference,
@@ -11,14 +13,20 @@ import {
 } from '../memory/statementReference';
 import { wordsOf } from '../memory/statementWords';
 import { admitConversationChange } from './conversationChangeAdmission';
-import { listConversationChangeItems } from './conversationChangeItems';
+import {
+  listConversationChangeItems,
+  type ConversationChangeItem,
+} from './conversationChangeItems';
 import type { ConversationChangeSource } from './conversationChangeSources';
+import { isShown } from './conversationChangeTarget';
 
-const medicine = /(?:그|이)\s+약|먹|복용/u;
-const asksWhichMedicine =
-  /^(?:(?:어떤|어느|무슨)\s+약(?:인지|을|이)?(?:\s+(?:말씀하시|가리키시)는\s+건가요|\s*(?:알려|말씀해)\s*주(?:시겠어요|실래요|세요)|인가요|\s*말씀인가요)|(?:복용을\s+중단한\s+)?(?:약명|약\s+이름)(?:이|은|을)?\s*(?:뭔가요|무엇인가요|알려\s*주세요))[?.!。？]?$/u;
-const asksWhichItem =
-  /^(?:(?:어떤|어느|무슨)\s+(?:것|거|기억|항목)(?:을|인지)?\s*(?:말씀하시는\s+건가요|알려\s*주(?:시겠어요|세요))|which\s+(?:one|item)\s+do you mean)[?.!。？]?$/iu;
+const medicine = /(?:그|이)\s+약|먹|복용|끊|중단/u;
+const questionOrAsk =
+  /[?？]|(?:나요|가요|까요|세요|시겠어요|실래요|주세요|줘요|tell me|let me know)\s*[.!。]*$/iu;
+const asksMedicine =
+  /(?:(?:어떤|어느|무슨)\s+약(?:을|이|은|인지|인가|도|만|\s|$)|(?:약명|약\s*이름)(?:이|은|을)?\s*(?:뭔가요|무엇인가요|인가요|알려|말씀)|\bwhich\s+(?:medicine|medication|drug|pill)\b)/iu;
+const asksItem =
+  /(?:(?:어떤|어느|무슨)\s+(?:것|거|기억|항목)(?:을|이|은|인지|인가)?\s*(?:말씀하시|가리키시|알려|말씀해|인가)|which\s+(?:one|item)\s+do you mean)/iu;
 
 /** Only a question about the reference itself can join two user messages. */
 function asksAboutReference(said: string, answer: unknown) {
@@ -31,8 +39,36 @@ function asksAboutReference(said: string, answer: unknown) {
   ];
   const body = answer.trim().split(/\n\s*\n/u);
   while (body.length > 1 && notices.includes(body.at(-1)!.trim())) body.pop();
-  return (medicine.test(said) ? asksWhichMedicine : asksWhichItem).test(
-    body.join('\n\n').trim(),
+  const cleaned = body.join('\n\n').trim();
+  if (!cleaned || peopleIn(cleaned).size > 0) return false;
+  const parts = sentencesOf(cleaned)
+    .map(part => part.trim())
+    .filter(Boolean);
+  const target = medicine.test(said) ? asksMedicine : asksItem;
+  const matchesTarget = (part: string) =>
+    questionOrAsk.test(part) && target.test(part);
+  return (
+    parts.some(matchesTarget) &&
+    parts.every(part => !questionOrAsk.test(part) || matchesTarget(part))
+  );
+}
+
+/** A pointed statement like "이제 그 약은 안 먹어요" cannot pick one item when
+ * this conversation showed several items with the same predicate. */
+export function ambiguousPointedTarget(
+  question: string,
+  shown: ReadonlySet<string>,
+  items: readonly ConversationChangeItem[],
+) {
+  const pointed = pointingStatement(question);
+  if (!pointed) return false;
+  return (
+    items.filter(
+      item =>
+        isShown(shown, item) &&
+        Boolean(resolvedText(pointed, item.text)) &&
+        sameStatementPredicate(pointed, item.text),
+    ).length > 1
   );
 }
 
@@ -53,13 +89,16 @@ async function priorStatement(
   source: ConversationChangeSource,
 ) {
   if (source.call) {
-    const { lines, prior } = source.call;
+    const { lines, prior, batch } = source.call;
     const said = lines.at(-2);
     return said && lines.at(-1)?.trim() === source.question.trim()
       ? {
           said,
           open:
-            !!prior && !prior.wrote() && asksAboutReference(said, prior.answer),
+            !!prior &&
+            !prior.wrote() &&
+            !batch?.didWrite() &&
+            asksAboutReference(said, prior.answer),
         }
       : undefined;
   }

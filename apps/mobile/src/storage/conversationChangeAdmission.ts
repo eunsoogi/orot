@@ -4,13 +4,13 @@ import { asksToRemember } from '../manualHistory/asksToRemember';
 import {
   asksToCorrect,
   asksToFix,
+  explicitlyAsksToEdit,
   isAbout,
   onlyAsks,
   removalInMessage,
   type NamedHow,
 } from '../memory/conversationChangeRequest';
 import {
-  matchTargets,
   textToKeep,
   type ProposedConversationChange,
 } from '../memory/conversationChangeText';
@@ -20,6 +20,7 @@ import {
   removedHere,
   type ConversationChangeBatch,
 } from './conversationChangeBatch';
+import { ambiguousPointedTarget } from './conversationChangeClarification';
 import {
   listConversationChangeItems,
   type ConversationChangeItem,
@@ -32,6 +33,7 @@ import {
 } from './conversationChangeSources';
 import { findChangeTarget, isShown } from './conversationChangeTarget';
 import {
+  conflictsWithProposal,
   requestedAction,
   requestedChangeScope,
   scopedChangeItems,
@@ -39,23 +41,18 @@ import {
 
 type Admitted =
   | { readonly status: 'nothing' }
-  | {
-      readonly status: 'refused';
-      /** Several items fit, and nothing in the conversation tells which one. */
-      readonly unclear?: boolean;
-    }
+  | { readonly status: 'refused'; readonly unclear?: boolean }
   | {
       readonly status: 'admitted';
+      readonly item: ConversationChangeItem['item'];
       readonly action: 'save' | 'change' | 'forget';
       readonly target?: ConversationChangeItem;
       readonly text: string;
       readonly said?: string;
-      /** The message only pointed at the item, so it can mean just this one. */
       readonly pointed?: boolean;
       readonly origin: { sessionId: string; requestId: string };
     };
 
-/** Whether the person wrote this item, so that they can correct it. */
 const hasOwnText = ({ kind }: ConversationChangeItem) =>
   kind !== 'bookmark' && kind !== 'review';
 
@@ -89,19 +86,25 @@ export async function admitConversationChange(
     change.action === 'save'
       ? current
       : scopedChangeItems(source.question, original ?? current);
-  const settled = async (how: NamedHow, item: ConversationChangeItem) =>
-    how === 'named' ||
-    Boolean(source.call && change.target?.evidence) ||
-    isShown(await shownInConversation(tx, source), item);
+  const settled = async (how: NamedHow, item: ConversationChangeItem) => {
+    if (how === 'named' || Boolean(source.call && change.target?.evidence))
+      return true;
+    const shown = await shownInConversation(tx, source);
+    return (
+      isShown(shown, item) &&
+      (how !== 'pointed' ||
+        !ambiguousPointedTarget(source.question, shown, items))
+    );
+  };
   const { item: proposed, inItsWords } =
     change.action === 'save'
       ? { item: undefined, inItsWords: (text: string) => text }
       : await findChangeTarget(tx, source, change, items);
   if (proposed && proposed !== 'several') {
-    const [named, another] = action
-      ? matchTargets(original ?? current, change.target)
-      : [];
-    if (named && !another && named.id !== proposed.id)
+    if (
+      (action || explicitlyAsksToEdit(source.question)) &&
+      conflictsWithProposal(original ?? current, proposed, change.target)
+    )
       return { status: 'refused', unclear: true };
     if (batch?.applied(proposed)) return { status: 'nothing' };
     if (original && !batch?.stillCurrent(proposed, current))
@@ -125,13 +128,12 @@ export async function admitConversationChange(
     items[originalIndex] = found;
   if (change.action === 'forget') {
     const asked = removalInMessage(request, found, items);
-    // Only the model, or a text that it read, wants this removal.
     if (asked === 'none') return { status: 'nothing' };
-    // Nothing fits, or the person named something else.
     if (!found || asked === 'other' || !(await settled(asked, found)))
       return { status: 'refused', unclear: true };
     return {
       status: 'admitted',
+      item: change.item,
       action: 'forget',
       target: found,
       text: '',
@@ -141,18 +143,13 @@ export async function admitConversationChange(
   }
   if (several) return { status: 'refused', unclear: true };
   const fixes = change.action === 'change' && asksToFix(source.question);
-  // A request to change something is not a fact of its own.
   if (fixes && !found) return { status: 'refused', unclear: true };
-  // The request itself names something that this item is not.
   if (fixes && found && isAbout(request, found, items) === 'other')
     return { status: 'refused', unclear: true };
-  // An answer that the person kept, or a list that they reviewed, has no text of
-  // theirs to correct. What they say about it otherwise is a fact of its own.
   if (found && !hasOwnText(found)) {
     if (fixes) return { status: 'refused' };
     found = undefined;
   }
-  // A changed fact that nothing holds yet is a new one.
   if (!found && !automaticAllowed) return { status: 'nothing' };
   const from = change.from?.trim() ?? '';
   for (const place of await findChangeOrigins(tx, source, from)) {
@@ -164,8 +161,6 @@ export async function admitConversationChange(
             from: inItsWords(place.from),
           }
         : place;
-    // Words that are not about the item leave it alone and are a fact of their
-    // own. Earlier words change something only when this message asks for it.
     const said =
       place.requestId === source.requestId ? request : origin.question;
     const about = found && isAbout(said, found, items);
@@ -186,15 +181,13 @@ export async function admitConversationChange(
     if (target && !(await settled(how, target)))
       return { status: 'refused', unclear: true };
     if (target?.kind === 'appointment' || target?.kind === 'meal') {
-      // Its new time and words are checked against this message when they are
-      // written.
       if (onlyAsks(said)) return { status: 'nothing' };
-      const { text = '' } = change;
       return {
         status: 'admitted',
+        item: change.item,
         action: 'change',
         target,
-        text,
+        text: change.text ?? '',
         said,
         origin,
       };
@@ -223,9 +216,15 @@ export async function admitConversationChange(
       )
     )
       return target
-        ? { status: 'admitted', action: 'forget', target, text: '', origin }
+        ? {
+            status: 'admitted',
+            item: change.item,
+            action: 'forget',
+            target,
+            text: '',
+            origin,
+          }
         : { status: 'nothing' };
-    // A newer reply preference or routine takes the place of the older one.
     const subject = noteSubject(text);
     const older =
       target ??
@@ -240,6 +239,7 @@ export async function admitConversationChange(
         : undefined);
     return {
       status: 'admitted',
+      item: change.item,
       action: older ? 'change' : 'save',
       target: older,
       text,

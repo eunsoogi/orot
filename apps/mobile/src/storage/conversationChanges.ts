@@ -41,9 +41,17 @@ import { readsConversationMemorySwitch } from './conversationMemorySwitch';
 export type ConversationChangeResult =
   'done' | 'failed' | 'nothing' | 'unwritten';
 
-/** Carries out what the model proposed in a finished answer or on a call. It
- * sends nothing and never fails the answer: a change that cannot be stored
- * leaves a line that says so. */
+type ChangeLine = {
+  readonly source: ConversationChangeSource;
+  position: number;
+  readonly change: ProposedConversationChange;
+  readonly asked: boolean;
+  readonly pointed: boolean;
+  readonly fact?: string;
+  readonly batch: ConversationChangeBatch;
+};
+
+/** Carries out what the model proposed in a finished answer or on a call. */
 export async function applyConversationChanges(
   database: SqlDatabase,
   source: ConversationChangeSource,
@@ -57,7 +65,6 @@ export async function applyConversationChanges(
   const changes = candidates.slice(0, maxConversationChanges);
   if (!changes.length) return [];
   const first = await nextPosition(database, source.requestId);
-  // One answer is stored once; calls add each tool result in turn.
   if (first && !source.call) return [];
   const verified = verifiedStatementFacts(source.question, candidates, asked);
   const results: ConversationChangeResult[] = [];
@@ -67,7 +74,11 @@ export async function applyConversationChanges(
   const batch =
     source.call?.batch ?? conversationChangeBatch(source.question, changes);
   for (const [index, change] of changes.entries()) {
-    const line = {
+    if (batch.limitReached()) {
+      results.push('nothing');
+      continue;
+    }
+    const line: ChangeLine = {
       source,
       position: first + index,
       change,
@@ -76,27 +87,33 @@ export async function applyConversationChanges(
       fact: verified.get(change),
       batch,
     };
+    let done: Awaited<ReturnType<typeof carryOut>> | undefined;
+    let notified = false;
     try {
-      let done: Awaited<ReturnType<typeof carryOut>> | undefined;
       await database.transaction(async tx => {
+        if (source.call)
+          line.position = await nextPosition(tx, source.requestId);
         done = await carryOut(tx, line);
-        if (
-          done.result === 'done' &&
-          index + 1 === maxConversationChanges &&
-          results.every(result => result === 'done')
-        )
-          await writeChangeLimitLine(tx, source, line.position + 1);
+        if (done.result === 'done') {
+          notified = batch.reserveDone(done.removed);
+          if (notified)
+            await writeChangeLimitLine(tx, source, line.position + 1);
+        }
       });
       results.push(done!.result);
-      if (done!.result === 'done') batch.committed(done!.removed);
-      if (done!.removed) removed.push(done!.removed.id);
-      if (done!.removed) kinds.add(done!.removed.kind);
+      if (done!.removed) {
+        removed.push(done!.removed.id);
+        kinds.add(done!.removed.kind);
+      }
       pointed ||= done!.pointed === true;
     } catch {
-      // The transaction left the stored items as they were. Say so in the row.
+      if (done?.result === 'done') batch.revertDone(done.removed, notified);
       const noted = database.transaction(async tx => {
         await requireStoredSource(tx, source);
-        await writeChangeLine(tx, source, line.position, change);
+        const pos = source.call
+          ? await nextPosition(tx, source.requestId)
+          : line.position;
+        await writeChangeLine(tx, source, pos, change);
       });
       results.push(
         await noted.then(
@@ -116,30 +133,16 @@ export async function applyConversationChanges(
 
 async function carryOut(
   tx: SqlTransaction,
-  {
-    source,
-    position,
-    change,
-    asked,
-    pointed,
-    fact,
-    batch,
-  }: {
-    readonly source: ConversationChangeSource;
-    readonly position: number;
-    readonly change: ProposedConversationChange;
-    readonly asked: boolean;
-    readonly pointed: boolean;
-    readonly fact?: string;
-    readonly batch: ConversationChangeBatch;
-  },
+  line: ChangeLine,
 ): Promise<{
   result: ConversationChangeResult;
   removed?: ConversationChangeItem;
   pointed?: boolean;
 }> {
+  const { source, position, change, asked, pointed, fact, batch } = line;
   await requireStoredSource(tx, source);
-  if (batch.repeated(change)) return { result: 'nothing' };
+  if (batch.limitReached() || batch.repeated(change))
+    return { result: 'nothing' };
   const fixed =
     change.action === 'save' ? undefined : await fixedItem(tx, source, change);
   if (fixed) {
@@ -171,22 +174,17 @@ async function carryOut(
     return { result: 'failed' };
   }
   const { action, target, text, origin } = admitted;
-  const item = target?.item ?? change.item;
+  const item = target?.item ?? admitted.item ?? change.item;
   const at = new Date().toISOString();
   const write = (result: Parameters<typeof writeChangeLine>[4]) =>
     writeChangeLine(tx, source, position, { item, action }, result);
-  if (!target)
+  if (!target) {
+    const entry = { item, text, source: origin, at, automatic: !asked };
     await write({
-      id: await insertConversationItem(tx, {
-        item,
-        text,
-        source: origin,
-        at,
-        automatic: !asked,
-      }),
+      id: await insertConversationItem(tx, entry),
       kind: 'manual_history',
     });
-  else if (action === 'change') {
+  } else if (action === 'change') {
     const earlier = await linesOf(tx, target.id);
     const asks = { text, said: admitted.said ?? '' };
     const next = await changeConversationItem(tx, target, asks, origin, at);

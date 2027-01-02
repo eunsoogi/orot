@@ -6,6 +6,7 @@ import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { savedWords } from '../../aiFeatures/integration/testSupport/rememberingModel';
 import type { ProposedChangeFields } from '../../conversationTools/changeDeclaration';
 import { earlierConversationNote } from '../../storage/testSupport/earlierConversationNote';
+import { apiKeyModels } from '../testSupport/apiKeyModelSend';
 import { tellInApp } from '../testSupport/tellInApp';
 
 const before = '저는 혈압약을 먹어요.';
@@ -135,4 +136,55 @@ test.each([
       await f.close();
     }
   },
+);
+
+const allProviders = [APPLE_PROVIDER_ID, ...apiKeyModels] as const;
+
+test.each(allProviders)(
+  '%s holds premature edit across two medicines until user names one',
+  async provider => {
+    const aspirin = '아스피린을 먹어요.';
+    let reply = '알겠어요.';
+    let changes: readonly ProposedChangeFields[] = [];
+    const f = await tellInApp(provider, {
+      model: { changes: () => changes, reply: () => reply },
+    });
+    try {
+      changes = [savedWords(before)];
+      await f.tell(before);
+      changes = [savedWords(aspirin)];
+      await f.tell(aspirin);
+      reply = '어떤 약을 안 드시게 됐나요?';
+      changes = [
+        {
+          item: 'memory',
+          action: 'change',
+          target: before,
+          from: said,
+          text: '이제 혈압약은 안 먹어요.',
+        },
+      ];
+      await f.tell(said);
+      expect((await f.savedNotes()).sort()).toEqual([aspirin, before].sort());
+      reply = '알겠어요.';
+      changes = [];
+      await f.tell('아스피린이요.');
+      expect((await f.savedNotes()).sort()).toEqual(
+        [before, '이제 아스피린은 안 먹어요.'].sort(),
+      );
+      const boss = '팀장님이 당뇨가 있으세요.';
+      changes = [savedWords(boss)];
+      await f.tell(boss);
+      expect((await f.savedNotes()).sort()).toEqual(
+        [before, '이제 아스피린은 안 먹어요.'].sort(),
+      );
+      await f.tell(`${boss} 기억해 줘.`);
+      expect((await f.savedNotes()).sort()).toEqual(
+        [before, boss, '이제 아스피린은 안 먹어요.'].sort(),
+      );
+    } finally {
+      await f.close();
+    }
+  },
+  30000,
 );

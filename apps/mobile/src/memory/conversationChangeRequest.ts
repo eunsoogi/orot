@@ -23,8 +23,8 @@ const range = /전부|모두|모든|싹|(?:^|\s)다\s|\b(?:all|every|everything)
 // "그거", "이 기억" or "it": the item is known from the conversation. "이 문서"
 // points at something that is neither a memory nor a record.
 // A reply can acknowledge the item's name without naming another item.
-const withoutAcknowledgement = (text: string) =>
-  text.replace(/^\s*(?:(?:응|어|예|네|그래|그럼|맞아)[,，\s]+)+/u, '');
+const ack = /^\s*(?:(?:응|어|예|네|그래|그럼|맞아)[,，\s]+)+/u;
+const withoutAcknowledgement = (text: string) => text.replace(ack, '');
 const pointer =
   /(?:^|\s)(?:(?:그|이)\s+|(?:그|이|저)(?:거|것|건|걸|게)(?:은|는|이|가|을|를|도|만|로)?\s+)(?!문서|글|사진|파일|링크|기사|페이지|자료|녹음|답변|대화)|방금|아까|마지막|\b(?:that|this|it|those|these|last)\b(?!\s+(?:document|text|photo|file|link|article|page|answer))/iu;
 /** "그거 지워 줘" can only mean what the conversation has shown. */
@@ -37,7 +37,7 @@ const quoted = /["“”「『][^"“”」』]*["”」』]/gu;
 
 /** The sentences of a message, each also without what it only quotes. */
 function sentences(message: string) {
-  // Hidden quotes keep their length, so both texts are cut at the same places.
+  // Hidden quotes keep length so both texts split identically.
   const own = message.replace(quoted, text => ' '.repeat(text.length));
   let start = 0;
   return own.split(/(?<=[.!?。？\n])(?!\d)/u).map(part => {
@@ -57,26 +57,28 @@ function reference(own: string, whole: string) {
   if (contrast !== said || !fix.test(own.trim())) return contrast;
   const words = said.trim().split(/\s+/u);
   const end = words.findIndex(word => /[을를은는]$|에는?$/u.test(word));
-  return (
+  const picked =
     end < 0
       ? words.filter(word => !/(?:로|라고|다고)$/u.test(word))
-      : words.slice(0, end + 1)
-  ).join(' ');
+      : words.slice(0, end + 1);
+  return picked.join(' ');
 }
 
 /** An explicit contrast names the old fact before the replacement. */
 export const correctionReference = (said: string) =>
-  said.split(/\s+(?:아니라|말고)\s+/u, 1)[0] ?? said;
+  said.split(/\s+(?:아니라|말고)(?=[\s,，、]|$)[\s,，、]*/u, 1)[0] ?? said;
 
 export function removalReference(said: string) {
-  const marker =
-    /\s+(?:말고|빼고|그대로\s+두고)(?=[\s,，、]|$)[\s,，、]*/u.exec(said);
-  return marker
-    ? {
-        excluded: said.slice(0, marker.index),
-        wanted: said.slice(marker.index + marker[0].length),
-      }
-    : { wanted: said };
+  const re = /\s+(?:말고|빼고|제외하고|남기고|(?:그대로|남겨)\s*두고|놔두고)/u;
+  const marker = new RegExp(
+    `${re.source}(?=[\\s,，、]|$)[\\s,，、]*`,
+    'u',
+  ).exec(said);
+  if (!marker) return { wanted: said };
+  return {
+    excluded: said.slice(0, marker.index),
+    wanted: said.slice(marker.index + marker[0].length),
+  };
 }
 
 /** Whether a sentence names this item: `unique` when it fits no other as well,
@@ -226,25 +228,22 @@ export function removalInMessage<Item extends NamedItem>(
         calledByAnotherName(excluded, [item])
       ),
   );
-  if (
-    eligible.some(({ wanted }) => range.test(wanted) && !namesSomething(wanted))
-  )
-    return 'named';
-  const found = item
-    ? eligible.map(({ own, wanted, excluded }) =>
+  const all = ({ wanted }: { wanted: string }) =>
+    range.test(wanted) && !namesSomething(wanted);
+  if (eligible.some(all)) return 'named';
+  const found = !item
+    ? []
+    : eligible.map(({ own, wanted, excluded }) =>
         excluded || namesSomething(wanted) || namedBy(wanted, item, true)
           ? names(wanted, item, items, asksToRemove(own))
-          : // "잊어줘" alone is about what the rest of the message says.
-            names(message, item, items, true),
-      )
-    : [];
+          : names(message, item, items, true),
+      );
   if (found.includes('unique')) return 'named';
   if (found.includes('shared')) return 'shared';
-  return eligible.some(
-    ({ wanted }) =>
-      !namesSomething(wanted) &&
-      (pointer.test(wanted) || !namesSomething(message)),
-  )
+  const unspecified = (wanted: string) =>
+    !namesSomething(wanted) &&
+    (pointer.test(wanted) || !namesSomething(message));
+  return eligible.some(({ wanted }) => unspecified(wanted))
     ? 'pointed'
     : 'other';
 }
