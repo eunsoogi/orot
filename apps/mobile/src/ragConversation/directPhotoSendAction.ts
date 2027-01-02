@@ -10,6 +10,7 @@ export function createDirectPhotoSendAction(input: {
     returns: boolean,
     notice?: string,
     restoreDraft?: boolean,
+    keepsPhotos?: boolean,
   ) => boolean;
   /** Says that the transfer was stopped when its message could not return. */
   readonly showInterruption: () => void;
@@ -18,11 +19,12 @@ export function createDirectPhotoSendAction(input: {
   let stage: 'preparing' | 'sent' | 'answered' = 'preparing';
   let returns = false;
   let notice: string | undefined;
+  let keepsPhotos = true;
   let saving = false;
   let returned = false;
   let restoreDraft = () => true;
   const giveBack = () => {
-    returned ||= input.giveBack(returns, notice, restoreDraft());
+    returned ||= input.giveBack(returns, notice, restoreDraft(), keepsPhotos);
     return returned;
   };
   controller.signal.addEventListener(
@@ -64,9 +66,10 @@ export function createDirectPhotoSendAction(input: {
       if (!returned) input.showInterruption();
     },
     /** The request failed where the composer could not show it. */
-    fail(reason?: string) {
+    fail(reason?: string, keepPhotos = true) {
       returns = true;
       notice = reason ?? t('ragConversation.photo.imageInterrupted');
+      keepsPhotos = keepPhotos;
       return giveBack();
     },
     /** Runs the one write of the answer. When the Send ended meanwhile and

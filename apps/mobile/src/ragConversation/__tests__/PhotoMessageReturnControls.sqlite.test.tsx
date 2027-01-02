@@ -6,6 +6,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import {
   photoMessageDeparture,
   photoModels,
+  replyNotSaved,
   unavailable,
 } from '../testSupport/photoMessageDeparture';
 import { pressSend, type, typed } from '../testSupport/unsentMessageScreen';
@@ -149,6 +150,81 @@ describe.each(photoModels)('%s', model => {
         expect(sent.shown()).toMatchObject({ sending: 0, answers: 1 });
         expect(sent.requests()).toBe(1);
         expect(await sent.savedRows()).toHaveLength(1);
+      } finally {
+        sent.close();
+      }
+    },
+  );
+
+  test.each([
+    ['edited', '직접 수정한 질문'],
+    ['cleared', ''],
+  ] as const)(
+    'an in-place SQLite write rejection keeps the notice across restore until %s',
+    async (_kind, nextDraft) => {
+      const sent = await photoMessageDeparture({
+        model,
+        count: 1,
+        stage: 'saving',
+        permission: true,
+      });
+      try {
+        await sent.proceed('write-failure');
+        expect(sent.shown()).toMatchObject({
+          text: typed,
+          photos: [],
+          notices: [replyNotSaved],
+          answers: 0,
+          sending: 0,
+        });
+        expect(sent.requests()).toBe(1);
+        expect(await sent.savedRows()).toEqual([]);
+        expect(screen.getAllByText(replyNotSaved)).toHaveLength(1);
+        await type(nextDraft);
+        expect(sent.shown()).toMatchObject({ text: nextDraft, notices: [] });
+        expect(screen.queryByText(replyNotSaved)).toBeNull();
+      } finally {
+        sent.close();
+      }
+    },
+  );
+
+  test.each([
+    ['history-before', true],
+    ['history-after', true],
+    ['background', true],
+    ['background', false],
+  ] as const)(
+    'SQLite write rejection during %s (background time %s) keeps the notice without re-attaching photos',
+    async (route, permission) => {
+      const sent = await photoMessageDeparture({
+        model,
+        count: 1,
+        stage: 'saving',
+        permission,
+      });
+      try {
+        if (route === 'history-before') {
+          await visitAnotherScreen(sent, 'closed', () =>
+            sent.proceed('write-failure'),
+          );
+        } else if (route === 'history-after') {
+          await visitAnotherScreen(sent, 'closed');
+          await sent.proceed('write-failure');
+        } else {
+          await sent.leave();
+          await sent.proceed('write-failure');
+          await sent.comeBack();
+        }
+        expect(sent.shown()).toMatchObject({
+          text: typed,
+          photos: [],
+          notices: [replyNotSaved],
+          answers: 0,
+          sending: 0,
+        });
+        expect(sent.requests()).toBe(1);
+        expect(await sent.savedRows()).toEqual([]);
       } finally {
         sent.close();
       }

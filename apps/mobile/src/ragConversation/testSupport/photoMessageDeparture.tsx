@@ -32,6 +32,7 @@ export type PhotoSendStage =
 
 export const interrupted = t('ragConversation.photo.imageInterrupted');
 export const unavailable = t('ragConversation.photo.imageUnavailable');
+export const replyNotSaved = t('ragConversation.photo.imageReplyNotSaved');
 
 const settle = () =>
   act(async () => {
@@ -59,14 +60,15 @@ export async function photoMessageDeparture({
   const native = conversationExecutionNative()!;
   const listeners = new Set<(event: ConversationExecutionEvent) => void>();
   const leases = new Set<string>();
-  let readable = true;
-  let locked = false;
-  let requests = 0;
-  let opening = false;
-  let preflightChecks = 0;
+  let readable = true,
+    locked = false,
+    requests = 0,
+    opening = false,
+    preflightChecks = 0,
+    writesWhileLocked = 0,
+    held = false,
+    rejectWrite = false;
   const wire: NonNullable<Parameters<typeof photoTransport>[1]> = {};
-  let writesWhileLocked = 0;
-  let held = false;
   let release = () => {};
   /** Holds only the first Send, and only at the stage under test. */
   const holdAt = async (at: PhotoSendStage) => {
@@ -104,6 +106,7 @@ export async function photoMessageDeparture({
     writeDirectPhotoReply: async (...args) => {
       await holdAt('saving');
       if (locked) writesWhileLocked++;
+      if (rejectWrite) throw new Error('Synthetic storage rejection');
       await storage.writeDirectPhotoReply(...args);
       await holdAt('saved but not shown');
     },
@@ -184,7 +187,7 @@ export async function photoMessageDeparture({
     questions: caption ? screen.queryAllByText(caption).length : 0,
     text: input().props.value as string,
     photos: f.store.directPhotoDrafts.read(f.activeId()) ?? [],
-    notices: [interrupted, notSent, unavailable].filter(notice =>
+    notices: [interrupted, notSent, unavailable, replyNotSaved].filter(notice =>
       screen.queryByText(notice),
     ),
   });
@@ -231,8 +234,9 @@ export async function photoMessageDeparture({
       await phase('active');
     },
     /** What the first Send waited for happens. */
-    async proceed(result: 'answer' | 'failure' = 'answer') {
+    async proceed(result: 'answer' | 'failure' | 'write-failure' = 'answer') {
       if (result === 'failure') wire.failure = { kind: 'interrupted' };
+      rejectWrite = result === 'write-failure';
       await act(async () => release());
       await settle();
       delete wire.failure;

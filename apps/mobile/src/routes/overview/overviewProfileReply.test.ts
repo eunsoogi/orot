@@ -1,6 +1,10 @@
 import { overviewProfileReply } from './overviewProfileReply';
 import { conversationLiveDisplayActions } from '../../ragConversation/conversationLiveDisplayActions';
 import {
+  conversationSessionErrorState,
+  showsComposerNotice,
+} from '../../ragConversation/conversationSessionErrorState';
+import {
   getRagConversationCopy,
   getRagConversationFailureCopy,
 } from '../../ragConversation/copy';
@@ -69,29 +73,43 @@ test('shows the existing error once rather than retaining the old opening', () =
   });
 });
 
-test('dismissing an accepted photo failure hides the bubble and keeps the composer error', () => {
-  let session = {
+test('dismissing or typing handles an accepted photo failure and clears preflight warnings', () => {
+  const { editDraft, update } = conversationSessionErrorState;
+  const apply = (s: ConversationSession, c: Partial<ConversationSession>) =>
+    update({ activeId: 1, sessions: [s] }, 1, c).sessions[0]!;
+  const msg = 'Photo send failed';
+  let s = {
     ...live,
+    id: 1,
     busy: false,
     pendingMessage: null,
-    error: 'Photo send failed',
+    draft: 'Initial',
+    error: msg,
     errorSurface: 'acceptedPhotoFailure',
   } as unknown as ConversationSession;
   const { dismissError } = conversationLiveDisplayActions(
     () => 1,
-    () => session,
-    (_id, change) => {
-      session = { ...session, ...change };
+    () => s,
+    (_id, c) => {
+      s = apply(s, c);
     },
   );
-  expect(overviewProfileReply(session, true)).toEqual({
-    type: 'error',
-    text: 'Photo send failed',
-  });
+  expect(overviewProfileReply(s, true)).toEqual({ type: 'error', text: msg });
   dismissError(1);
-  expect(session.error).toBe('Photo send failed');
-  expect(session.errorSurface).toBe('composerPreflight');
-  expect(overviewProfileReply(session, true)).toBeUndefined();
+  expect([s.error, s.errorSurface]).toEqual([msg, 'composerPreflight']);
+  expect(overviewProfileReply(s, true)).toBeUndefined();
+  expect(apply(s, editDraft(s, 'Edited')).error).toBe('');
+  s = apply(s, { error: msg, errorSurface: 'acceptedPhotoFailure' });
+  s = apply(s, editDraft(s, 'Next draft'));
+  expect([s.errorSurface, showsComposerNotice(s.errorSurface)]).toEqual([
+    'acceptedPhotoBubble',
+    false,
+  ]);
+  expect(overviewProfileReply(s, true)).toEqual({ type: 'error', text: msg });
+  s = apply(s, editDraft(s, 'Another draft'));
+  expect(s.errorSurface).toBe('acceptedPhotoBubble');
+  dismissError(1);
+  expect([s.error, s.errorSurface]).toEqual(['', undefined]);
 });
 
 test('shows only a live exact interruption and never stopped, restored, or completed prose', () => {

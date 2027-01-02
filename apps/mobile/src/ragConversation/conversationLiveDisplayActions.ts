@@ -53,11 +53,16 @@ export function conversationLiveDisplayActions(
     if (!draft) clearReturnedInput?.(id);
     update(id, conversationSessionErrorState.editDraft(find(id), draft));
   };
+  // Restore an untouched prompt without dismissing the send failure notice.
+  const restoreDraft = (id: number, draft: string) => {
+    update(id, conversationSessionErrorState.editDraft(find(id), draft, true));
+  };
   return {
     ownsActiveSession,
     dismissOverviewPlainFinal,
     dismissError,
     setDraft,
+    restoreDraft,
     setEntryPrompt: (id: number, entryPrompt?: string) =>
       update(id, { entryPrompt }),
     setError: (id: number, error: string) =>

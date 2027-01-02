@@ -1,5 +1,8 @@
 import { t } from '../i18n';
-import { conversationSessionErrorState } from './conversationSessionErrorState';
+import {
+  conversationSessionErrorState,
+  showsComposerNotice,
+} from './conversationSessionErrorState';
 import type {
   ConversationSession,
   ConversationSessionOptions,
@@ -35,7 +38,8 @@ export function carryUnsentText(
   const from = next.sessions.find(item => item.id === previous.activeId);
   const to = next.sessions.find(item => item.id === next.activeId);
   if (!from || !to || from === to || from.quarantined) return next;
-  const notice = from.errorSurface
+  const carriedNotice = showsComposerNotice(from.errorSurface);
+  const notice = carriedNotice
     ? { error: from.error, errorSurface: 'composerPreflight' as const }
     : from.preparingSend
       ? messageNotSent()
@@ -46,7 +50,7 @@ export function carryUnsentText(
   return update(
     update(next, from.id, {
       ...editDraft(from, ''),
-      ...(from.errorSurface ? { error: '' } : {}),
+      ...(carriedNotice ? { error: '' } : {}),
     }),
     to.id,
     { ...editDraft(to, joined(to.draft, from.draft)), ...notice },
@@ -66,6 +70,7 @@ export function returnStoppedPhoto(
   returns: boolean,
   notice?: string,
   restoreDraft = true,
+  keepsPhotos = true,
 ) {
   const { activeId, sessions } = store.getSnapshot();
   const from = sessions.find(item => item.id === sessionId);
@@ -79,8 +84,9 @@ export function returnStoppedPhoto(
   // Keep edited or intentionally cleared text in the same conversation;
   // another conversation still receives carried unsent text.
   if (from !== to || restoreDraft)
-    store.setDraft(activeId, joined(to.draft, outgoing.content));
-  store.directPhotoDrafts.restore(activeId, images);
+    store.restoreDraft(activeId, joined(to.draft, outgoing.content));
+  // Storage rejection after a model reply does not re-attach sent photos.
+  if (keepsPhotos) store.directPhotoDrafts.restore(activeId, images);
   const started = from.directPhotoActivityId === outgoing.id;
   // After the transfer began, "not sent" would not be true.
   store.refuseSend(

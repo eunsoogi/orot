@@ -41,7 +41,8 @@ export function captureDirectPhotoPrompt(
       return true;
     },
     restore() {
-      if (untouched()) store.setDraft(sessionId, prompt);
+      // Programmatic prompt return must not dismiss a terminal failure notice.
+      if (untouched()) store.restoreDraft(sessionId, prompt);
       clearedRevision = undefined;
     },
   };

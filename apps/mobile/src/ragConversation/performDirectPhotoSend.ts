@@ -62,16 +62,13 @@ export async function performDirectPhotoSend(input: {
   const failed = (message?: string, keepsPhotos = true) => {
     const paused = appLeft() || store.directPhotoDrafts.paused();
     const handed = action.handedOver();
-    if (
-      (paused || (keepsPhotos && (handed || !visible()))) &&
-      action.fail(message)
-    )
+    if ((paused || handed || !visible()) && action.fail(message, keepsPhotos))
       return;
     setState({
       ...(keepsPhotos && { images }),
       ...(message && (!handed || !store.continuous) && { message }),
     });
-    if (handed && message)
+    if (store.continuous && handed && message)
       store.refuseSend(sessionId, message, 'acceptedPhotoFailure');
   };
   const present: PublishDirectPhoto = event => {

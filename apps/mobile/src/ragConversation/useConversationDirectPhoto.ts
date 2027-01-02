@@ -139,7 +139,7 @@ export function useConversationDirectPhoto(
     if (!current()) return store.refuseSend(sessionId);
     const action = createDirectPhotoSendAction({
       owns: controller => active.current === controller && current(true),
-      giveBack(returns, notice, restoreDraft) {
+      giveBack(returns, notice, restoreDraft, keepsPhotos) {
         if (
           !returnStoppedPhoto(
             store,
@@ -148,6 +148,7 @@ export function useConversationDirectPhoto(
             returns,
             notice,
             restoreDraft,
+            keepsPhotos,
           )
         )
           return false;

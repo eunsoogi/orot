@@ -22,6 +22,7 @@ import { earlierConversationFixture } from '../testSupport/earlierConversationFi
 import { mockDirectPhotoAppState } from '../testSupport/mockDirectPhotoAppState';
 import {
   attachPhoto,
+  input,
   pressSend,
   type,
 } from '../testSupport/unsentMessageScreen';
@@ -44,27 +45,41 @@ jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
 const unavailable = t('ragConversation.photo.imageUnavailable');
 const interrupted = t('ragConversation.photo.imageInterrupted');
 const priorAnswer = 'Synthetic current answer';
-
+const caption = 'Synthetic photo caption';
 const settle = () =>
   act(async () => {
     for (let turn = 0; turn < 30; turn++)
       await new Promise<void>(resolve => setImmediate(resolve));
   });
-
-async function overviewPhotoScene(options?: { readonly granted?: boolean }) {
+const readTexts = (id: string, role?: 'alert') => {
+  const el = screen.queryByTestId(id);
+  const w = el && within(el);
+  return (
+    w ? (role ? w.queryAllByRole(role) : w.queryAllByText(/./u)) : []
+  ).map(n => n.props.children);
+};
+const bubbleTexts = () => readTexts('overview-assistant-reply-bubble');
+const composerWarnings = () =>
+  readTexts('rag-conversation-composer-warning', 'alert');
+const expectAlerts = (b: string[], c = b) =>
+  expect([composerWarnings(), bubbleTexts()]).toEqual([c, b]);
+type SceneOpts = { granted?: boolean; failWrite?: boolean };
+const denyWrite = () => ({
+  writeDirectPhotoReply: () => Promise.reject(new Error('Synthetic')),
+});
+const m = jest.mocked;
+async function overviewPhotoScene(options?: SceneOpts) {
   const phone = mockDirectPhotoAppState(true);
   const native = conversationExecutionNative()!;
   const listeners = new Set<(event: ConversationExecutionEvent) => void>();
   const leases = new Set<string>();
-  jest.mocked(conversationExecutionNative).mockReturnValue({
+  m(conversationExecutionNative).mockReturnValue({
     ...native,
-    async begin(id) {
+    begin: async id => {
       leases.add(id);
       return true;
     },
-    async isActive(id) {
-      return leases.has(id);
-    },
+    isActive: async id => leases.has(id),
     subscribe(listener) {
       listeners.add(listener);
       const stop = native.subscribe(listener);
@@ -75,44 +90,69 @@ async function overviewPhotoScene(options?: { readonly granted?: boolean }) {
     },
   });
   const wire: NonNullable<Parameters<typeof setupPhotoSend>[0]> = {};
-  const f = await earlierConversationFixture();
-  jest.mocked(useConversationSessions).mockReturnValue(f.store);
-  jest.mocked(ports.hasPicker).mockReturnValue(true);
+  const override = options?.failWrite ? denyWrite : undefined;
+  const f = await earlierConversationFixture(undefined, override);
+  m(useConversationSessions).mockReturnValue(f.store);
   const photo = setupPhotoSend(wire);
-  jest.mocked(ports.pick).mockResolvedValue(photo.input.jpegBase64);
+  m(ports.hasPicker).mockReturnValue(true);
+  m(ports.pick).mockResolvedValue(photo.input.jpegBase64);
   const live = { current: () => true, subscribe: () => () => {} };
-  jest
-    .mocked(ports.authorization)
-    .mockResolvedValue({ selected: photo.input.selected, ...live });
-  jest
-    .mocked(ports.grant)
-    .mockResolvedValue(options?.granted === false ? null : live);
-  const respond = photo.startPhotoResponse.getMockImplementation()!;
-  let release!: () => void;
-  const hold = new Promise<void>(resolve => {
-    release = resolve;
+  const auth = { selected: photo.input.selected, ...live };
+  m(ports.authorization).mockResolvedValue(auth);
+  m(ports.grant).mockResolvedValue(options?.granted === false ? null : live);
+  const start = photo.startPhotoResponse;
+  const respond = start.getMockImplementation()!;
+  let release = () => {};
+  const hold = new Promise<void>(r => {
+    release = r;
   });
-  photo.startPhotoResponse.mockImplementation(async (...args) => {
+  start.mockImplementation(async (...args) => {
     await hold;
     return respond(...args);
   });
   const ui = await render(f.renderScreen(<Text>Overview fixture</Text>));
+  const phase = async (next: 'active' | 'inactive') => {
+    await act(async () => phone.phase(next));
+    await settle();
+  };
   return {
     f,
-    phone,
-    start: photo.startPhotoResponse,
-    expire() {
+    phase,
+    photos: () => f.store.directPhotoDrafts.read(f.activeId()),
+    async keep(reason: string, draft: string) {
+      expectAlerts([reason]);
+      expect(screen.queryByText(priorAnswer)).toBeNull();
+      await type(draft);
+      await settle();
+      expectAlerts([reason], []);
+      await phase('inactive');
+      await phase('active');
+      expectAlerts([reason], []);
+      await fireEvent.press(screen.getByRole('button', { name: reason }));
+      await settle();
+      expect(bubbleTexts()).toEqual([]);
+      expect(screen.queryByText(priorAnswer)).toBeNull();
+    },
+    async send(text?: string, held = true) {
+      await attachPhoto();
+      if (text) await type(text);
+      await pressSend();
+      if (held) await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+      else await settle();
+    },
+    async expire() {
       const ids = [...leases];
       leases.clear();
-      return act(async () => {
-        for (const requestId of ids)
-          for (const listener of [...listeners])
-            listener({ kind: 'expired', requestId });
-      });
+      await act(async () =>
+        ids.forEach(requestId =>
+          listeners.forEach(l => l({ kind: 'expired', requestId })),
+        ),
+      );
     },
-    fail() {
+    async fail() {
       wire.failure = { kind: 'interrupted' };
       release();
+      await settle();
     },
     release,
     async close() {
@@ -124,22 +164,16 @@ async function overviewPhotoScene(options?: { readonly granted?: boolean }) {
   };
 }
 
-function bubbleTexts() {
-  const bubble = screen.queryByTestId('overview-assistant-reply-bubble');
-  return bubble
-    ? within(bubble)
-        .queryAllByText(/./u)
-        .map(node => node.props.children)
-    : [];
-}
-
-function composerWarnings() {
-  const warning = screen.queryByTestId('rag-conversation-composer-warning');
-  return warning
-    ? within(warning)
-        .queryAllByRole('alert')
-        .map(node => node.props.children)
-    : [];
+async function withScene(
+  run: (scene: Awaited<ReturnType<typeof overviewPhotoScene>>) => Promise<void>,
+  options?: SceneOpts,
+) {
+  const scene = await overviewPhotoScene(options);
+  try {
+    await run(scene);
+  } finally {
+    await scene.close();
+  }
 }
 
 test.each([
@@ -148,89 +182,68 @@ test.each([
   ['expiry', 'inactive'],
 ] as const)(
   'routes an accepted Overview photo %s during %s to the avatar bubble without resurfacing the earlier answer',
-  async (outcome, away) => {
-    const scene = await overviewPhotoScene();
-    try {
+  (outcome, away) =>
+    withScene(async scene => {
       expect(bubbleTexts()).toContain(priorAnswer);
-      await attachPhoto();
-      await type('Synthetic photo caption');
-      await pressSend();
-      await waitFor(() => expect(scene.start).toHaveBeenCalledTimes(1));
+      await scene.send(caption);
       if (away === 'off-route') scene.f.setForeground(false);
-      await act(async () => scene.phone.phase('inactive'));
+      await scene.phase('inactive');
       if (outcome === 'expiry') await scene.expire();
-      else {
-        scene.fail();
-        await settle();
-      }
+      else await scene.fail();
       if (away === 'off-route') scene.f.setForeground(true);
-      await act(async () => scene.phone.phase('active'));
-      await settle();
+      await scene.phase('active');
       const reason = outcome === 'expiry' ? interrupted : unavailable;
-      expect(composerWarnings()).toEqual([reason]);
-      expect(bubbleTexts()).toEqual([reason]);
       expect(screen.queryAllByText('닫기')).toHaveLength(0);
-      await fireEvent.press(screen.getByRole('button', { name: reason }));
-      await settle();
-      expect(bubbleTexts()).toEqual([]);
-      expect(screen.queryByText(priorAnswer)).toBeNull();
-    } finally {
-      await scene.close();
-    }
-  },
+      await scene.keep(reason, '다른 초안');
+    }),
 );
 
-test('clears an accepted photo failure bubble when the next request starts', async () => {
-  const scene = await overviewPhotoScene();
-  try {
-    await attachPhoto();
-    await type('First photo caption');
-    await pressSend();
-    await waitFor(() => expect(scene.start).toHaveBeenCalledTimes(1));
-    await act(async () => scene.phone.phase('inactive'));
-    scene.fail();
-    await settle();
-    await act(async () => scene.phone.phase('active'));
-    await settle();
+test('clears an accepted photo failure bubble when the next request starts', () =>
+  withScene(async scene => {
+    await scene.send('First photo caption');
+    await scene.phase('inactive');
+    await scene.fail();
+    await scene.phase('active');
     expect(bubbleTexts()).toEqual([unavailable]);
     await type('Next question');
-    await act(async () => {
-      await scene.f.store.send(scene.f.activeId(), async () => ({
-        status: 'answer',
-        answer: 'Next reply',
-        citations: [],
-      }));
-    });
+    const r = {
+      status: 'answer' as const,
+      answer: 'Next reply',
+      citations: [],
+    };
+    await act(() => scene.f.store.send(scene.f.activeId(), async () => r));
     await settle();
     expect(bubbleTexts()).not.toContain(unavailable);
-  } finally {
-    await scene.close();
-  }
-});
+  }));
 
 test('keeps preflight refusal in the composer and emits no failure bubble on Stop', async () => {
-  const refused = await overviewPhotoScene({ granted: false });
-  try {
-    await attachPhoto();
-    await pressSend();
-    await settle();
-    const consent = t('ragConversation.photo.imageSettingsRequired');
-    expect(composerWarnings()).toEqual([consent]);
-    expect(bubbleTexts()).not.toContain(consent);
-  } finally {
-    await refused.close();
-  }
-
-  const stopped = await overviewPhotoScene();
-  try {
-    await attachPhoto();
-    await pressSend();
-    await waitFor(() => expect(stopped.start).toHaveBeenCalledTimes(1));
+  await withScene(
+    async refused => {
+      await refused.send(undefined, false);
+      const consent = t('ragConversation.photo.imageSettingsRequired');
+      expect(composerWarnings()).toEqual([consent]);
+      expect(bubbleTexts()).not.toContain(consent);
+    },
+    { granted: false },
+  );
+  await withScene(async stopped => {
+    await stopped.send();
     await fireEvent.press(screen.getByTestId('rag-conversation-cancel'));
     await settle();
-    expect(bubbleTexts()).toEqual([]);
-    expect(composerWarnings()).toEqual([]);
-  } finally {
-    await stopped.close();
-  }
+    expectAlerts([]);
+  });
 });
+
+test('keeps write-failure notice across caption restore until the user edits', () =>
+  withScene(
+    async scene => {
+      await scene.send(caption);
+      scene.release();
+      await settle();
+      const reason = t('ragConversation.photo.imageReplyNotSaved');
+      expect(input().props.value).toBe(caption);
+      expect(scene.photos()).toBeUndefined();
+      await scene.keep(reason, '직접 고친 질문');
+    },
+    { failWrite: true },
+  ));
