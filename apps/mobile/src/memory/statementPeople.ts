@@ -31,7 +31,7 @@ const family: readonly string[] = [
   '가족|family',
 ];
 const others =
-  '친구|남자친구|여자친구|남친|여친|동료|이웃|지인|애인|룸메이트|후배|선배|상사|부하|부하직원|직원|팀장|부장|과장|차장|대리|주임|사원|실장|본부장|대표|사장|이사|상무|전무|회장|점장|매니저|교수|강사|코치|트레이너|동창|동기|고객|손님|거래처|사람|분|걔|얘|그분|저분|이분|friend|colleague|neighbor|coworker|boss|manager|supervisor|director|professor|classmate|teammate|roommate|client|customer|acquaintance';
+  '친구|남자친구|여자친구|남친|여친|동료|이웃|지인|애인|룸메이트|후배|선배|상사|부하직원|직원|팀장|부장|본부장|매니저|교수|강사|코치|트레이너|동창|고객|손님|사람|분|걔|얘|그분|저분|이분|friend|colleague|neighbor|coworker|boss|manager|supervisor|director|professor|classmate|teammate|roommate|client|customer|acquaintance';
 const groups = [...family, others].map(
   (names, index) =>
     [

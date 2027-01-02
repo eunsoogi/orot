@@ -188,14 +188,19 @@ test('non-family title requires explicit request while family history saves', as
   const f = await conversationChangeFixture();
   try {
     const boss = '팀장님이 당뇨가 있으세요.';
+    const director = '이사님이 당뇨가 있으세요.';
     const quiet = await f.say(boss, [save(boss, boss)]);
+    const quietDir = await f.say(director, [save(director, director)]);
     expect(quiet.lines).toEqual([]);
+    expect(quietDir.lines).toEqual([]);
     expect(await f.memories()).toEqual([]);
     const asked = await f.say(`${boss} 기억해 줘.`, [save(boss, boss)]);
     expect(asked.lines).toMatchObject([{ action: 'save', state: 'done' }]);
+    const stress = '운동 부하 검사를 받았어요.';
     const brother = '제 남동생이 당뇨가 있어요.';
+    await f.say(stress, [save(stress, stress)]);
     await f.say(brother, [save(brother, brother)]);
-    expect(await f.memories()).toEqual([brother, boss].sort());
+    expect(await f.memories()).toEqual([stress, brother, boss].sort());
   } finally {
     f.close();
   }
