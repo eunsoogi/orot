@@ -32,6 +32,9 @@ outputs:
   mobile_lanes:
     description: Selected mobile lanes.
     value: ${{ steps.mobile.outputs.mobile_lanes }}
+  main_map_cache_save:
+    description: Whether repository storage can accommodate a main map cache.
+    value: ${{ steps.cache_budget.outputs.save }}
 runs:
   using: composite
   steps:
@@ -67,3 +70,16 @@ runs:
         path: artifacts/mobile-plan/
         if-no-files-found: error
         retention-days: 30
+    - name: Check room for the main test-map cache
+      id: cache_budget
+      shell: bash
+      if: ${{ steps.select.outputs.unit_tests == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # Leave 1.4 GB for the projected iOS Compile PR caches after #5109.
+        # Check the uncompressed upper bound for all five new caches together.
+        used=$(timeout 10s gh api "repos/$GITHUB_REPOSITORY/actions/cache/usage" --jq .active_caches_size_in_bytes) || exit 0
+        if [[ "$used" =~ ^[0-9]+$ ]] && (( used + 5 * 160 * 1024 * 1024 <= 8600000000 )); then
+          echo 'save=true' >> "$GITHUB_OUTPUT"
+        fi
