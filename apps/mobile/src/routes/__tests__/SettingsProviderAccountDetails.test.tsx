@@ -17,28 +17,16 @@ import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderR
 import { openAIApiKeyAccountAdapter } from '../../voiceSettings/openAIApiKeyAccount';
 
 const providerDestinations = [
-  [
-    'openai-api',
-    'https://platform.openai.com/usage',
-    'https://platform.openai.com/settings/organization/billing/credit-grants',
-  ],
-  [
-    'anthropic-api',
-    'https://platform.claude.com/spending/api-usage',
-    'https://platform.claude.com/spending/billing',
-  ],
-  [
-    'gemini-api',
-    'https://aistudio.google.com/usage',
-    'https://console.cloud.google.com/billing/credits',
-  ],
+  ['openai-api', 'https://platform.openai.com/api-keys'],
+  ['anthropic-api', 'https://platform.claude.com/keys/api-keys'],
+  ['gemini-api', 'https://aistudio.google.com/apikey'],
 ] as const;
 
 afterEach(() => jest.restoreAllMocks());
 
 test.each(providerDestinations)(
-  'connected %s detail shows unavailable spend and monthly cap in place and preserves existing usage and credit routes',
-  async (id, usage, credits) => {
+  'connected %s detail retains its account and key page without reporting',
+  async (id, keyPage) => {
     const descriptor = apiKeyProviderDescriptor(id);
     const adapter =
       id === 'openai-api'
@@ -55,30 +43,14 @@ test.each(providerDestinations)(
     expect(
       await screen.findByTestId('settings-api-account-screen'),
     ).toBeVisible();
-    expect(await screen.findByTestId('provider-usage-billing')).toBeVisible();
-    expect(screen.getByText('앱에서 사용량을 확인할 수 없어요.')).toBeVisible();
+    expect(await screen.findByTestId(`${id}-edit`)).toBeVisible();
+    expect(screen.getByTestId(`${id}-remove`)).toBeVisible();
+    expect(screen.queryByTestId('provider-usage-section')).toBeNull();
+    expect(screen.queryByTestId('provider-reported-usage-refresh')).toBeNull();
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(open).not.toHaveBeenCalled();
-
-    await fireEvent.press(screen.getByTestId('provider-usage-official'));
-    await fireEvent.press(
-      screen.getByTestId('provider-usage-official-credits'),
-    );
-    const expected: string[][] = [[usage], [credits]];
-    if (id === 'gemini-api') {
-      await fireEvent.press(
-        screen.getByTestId('provider-usage-provider-billing'),
-      );
-      expected.push(['https://aistudio.google.com/billing']);
-    }
-    expect(
-      screen.queryByRole('link', { name: '월간 지출 한도 확인' }),
-    ).toBeNull();
-    expect(screen.getByText('월간 지출 한도')).toBeVisible();
-    expect(
-      screen.getByText('현재 연결로 월간 지출 한도를 조회할 수 없어요.'),
-    ).toBeVisible();
-    expect(open.mock.calls).toEqual(expected);
+    await fireEvent.press(screen.getByTestId(`${id}-key-page`));
+    expect(open.mock.calls).toEqual([[keyPage]]);
     expect(localStatus).toHaveBeenCalledTimes(1);
   },
 );
@@ -107,13 +79,13 @@ test('the provider list and a disconnected detail retain their existing connecti
   expect(localStatus).toHaveBeenCalledTimes(1);
 });
 
-test('the actual ChatGPT account route keeps both unknown windows and retires the section when the connection changes', async () => {
+test('the actual ChatGPT account route retains authentication and never displays reporting across connection changes', async () => {
   const open = jest
     .spyOn(Linking, 'openURL')
     .mockClear()
     .mockResolvedValue(undefined);
   const actions: NavigationRouteActions<AppNavigationRoute> = {
-    route: { key: 'test-account-usage', name: 'settings-account-chatgpt' },
+    route: { key: 'test-account-details', name: 'settings-account-chatgpt' },
     onBack: jest.fn(async () => true),
     onHome: jest.fn(async () => true),
     push: jest.fn(() => null),
@@ -154,19 +126,12 @@ test('the actual ChatGPT account route keeps both unknown windows and retires th
     />
   );
   const view = await render(route(services));
-  expect(await screen.findByTestId('provider-usage-fiveHour')).toBeVisible();
-  expect(screen.getByTestId('provider-usage-weekly')).toBeVisible();
-  expect(screen.getByTestId('chatgpt-account-sign-out')).toBeVisible();
+  expect(await screen.findByTestId('chatgpt-account-sign-out')).toBeVisible();
+  expect(screen.queryByTestId('provider-usage-section')).toBeNull();
   expect(screen.queryByRole('progressbar')).toBeNull();
   expect(screen.queryByText(account.issuedClientID)).toBeNull();
   expect(services.listModels).not.toHaveBeenCalled();
   expect(open).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByTestId('provider-usage-official'));
-  expect(open.mock.calls).toEqual([['https://chatgpt.com/settings/usage']]);
-  expect(screen.queryByTestId('provider-usage-official-credits')).toBeNull();
-  expect(
-    screen.queryByRole('link', { name: '월간 지출 한도 확인' }),
-  ).toBeNull();
 
   await view.rerender(route(signedOutServices));
   expect(await screen.findByTestId('chatgpt-account-action')).toBeVisible();

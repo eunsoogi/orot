@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppText as Text } from '../../layout/AppText';
@@ -24,12 +24,10 @@ export function ApiKeyAccountCard({
   provider,
   account,
   hideHeading = false,
-  connectedDetails,
 }: {
   readonly provider: ApiKeyCardProvider;
   readonly account: ApiKeyAccountState;
   readonly hideHeading?: boolean;
-  readonly connectedDetails?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const testID = `${provider.id}-account`;
@@ -114,8 +112,6 @@ export function ApiKeyAccountCard({
           </View>
         ) : null}
       </View>
-      {/* A pending key action is not a change of the stored account. */}
-      {account.connected && !account.readFailed ? connectedDetails : null}
       <ApiKeyCardNotes provider={provider} testID={provider.id} />
     </View>
   );
