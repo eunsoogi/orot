@@ -88,6 +88,65 @@ describe('At a Glance visit unstored drafts and unread earlier results', () => {
     },
   );
 
+  test('shows unstored draft and allows saving when on-device emits a tool call and tool/source storage fails', async () => {
+    const faults = [
+      [
+        'tool activity',
+        { failStorage: /^appendToolEvent$/, healthCoverageGap: true },
+      ],
+      [
+        'source capture',
+        {
+          capture: () => {
+            throw new Error('synthetic capture failure');
+          },
+          healthCoverageGap: true,
+        },
+      ],
+    ] as const;
+    for (const [label, faultPatch] of faults) {
+      const scene = await openOverviewVisitScene({
+        model: 'on-device',
+        saved: false,
+        initialFault: { ...faultPatch },
+      });
+      try {
+        const first = await scene.press([read, questions()]);
+        expect(`${label}:calls=${first.calls}`).toBe(
+          `${label}:calls=${first.calls >= 2 ? first.calls : 2}`,
+        );
+        expect(first.storageFaultHit).toBe(true);
+        expect(first.hasDraft).toBe(true);
+        expect(first.all.some(line => line.includes(unstoredDraftNotice))).toBe(
+          true,
+        );
+        expect(first.bubble?.type).not.toBe('error');
+        await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
+        const saveBtn = screen.getByTestId('inline-visit-save');
+        expect(saveBtn).toBeEnabled();
+        await fireEvent.press(saveBtn);
+        await waitFor(async () =>
+          expect(
+            (await scene.f.records.list('visit_question')).length,
+          ).toBeGreaterThan(0),
+        );
+        const countAfterSave = (await scene.f.records.list('visit_question'))
+          .length;
+        scene.resetFault();
+        const second = await scene.press([read, questions()]);
+        expect(second.hasDraft).toBe(true);
+        expect(
+          second.all.some(line => line.includes(unstoredDraftNotice)),
+        ).toBe(false);
+        expect((await scene.f.records.list('visit_question')).length).toBe(
+          countAfterSave,
+        );
+      } finally {
+        await scene.close();
+      }
+    }
+  });
+
   test('still rejects invalid citations even when answer storage fails', async () => {
     const scene = await openOverviewVisitScene({
       model: 'anthropic-api',

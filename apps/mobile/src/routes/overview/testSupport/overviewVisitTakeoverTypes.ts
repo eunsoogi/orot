@@ -22,6 +22,7 @@ export type VisitSceneFault = {
   afterAnswer?: () => unknown;
   appointment?: (readCount: number) => unknown;
   health?: () => unknown;
+  healthCoverageGap?: boolean;
   artifacts?: () => unknown;
   consent?: boolean;
   begin?: boolean | 'throw';

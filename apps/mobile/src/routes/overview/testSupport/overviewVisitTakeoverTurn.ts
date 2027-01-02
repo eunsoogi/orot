@@ -32,7 +32,17 @@ export function buildVisitTakeoverTurn(input: {
     ...tool,
     async search(...args: Parameters<typeof tool.search>) {
       if (fault.health) fault.health();
-      return tool.search(...args);
+      const batch = await tool.search(...args);
+      if (!fault.healthCoverageGap || 'status' in batch) return batch;
+      // Coverage gaps force mixed mode so on-device executes a tool call instead of the initial seed shortcut.
+      return {
+        ...batch,
+        coverage: batch.coverage.map(row => ({
+          ...row,
+          gaps: [...row.gaps, 'quantity_sensor_series_limit_reached'],
+          truncated: true,
+        })),
+      };
     },
   });
   jest
