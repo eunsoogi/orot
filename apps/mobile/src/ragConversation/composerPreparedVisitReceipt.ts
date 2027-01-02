@@ -1,5 +1,8 @@
 import type { PreparedVisitReceipt } from '../aiFeatures/integration/prepareOwnedVisitQuestionFact';
-import { bindLocalEncounterProtection } from '../encounterReview/localEncounterProtection';
+import {
+  bindLocalEncounterProtection,
+  bindSentRequestProtection,
+} from '../encounterReview/localEncounterProtection';
 import { conversationExecutionNative } from './conversationExecutionNative';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import {
@@ -87,8 +90,10 @@ export function createComposerPreparedVisitReceipt(input: {
     select,
     openProtection() {
       if (!input.current()) return;
-      return bindLocalEncounterProtection(conversationExecutionNative())
-        ?.protectedDataAvailable;
+      return bindLocalEncounterProtection(
+        conversationExecutionNative(),
+        bindSentRequestProtection,
+      )?.protectedDataAvailable;
     },
   };
 }

@@ -96,7 +96,6 @@ export function captureVisitGoalContinuation(
   id: number,
   session: ConversationSession | undefined,
   prepare: ConversationScreenProps['prepareVisitQuestions'],
-  isEntryCurrent?: () => boolean,
 ): ConversationSender | undefined {
   const selected = conversationEntryForSession(store, id);
   const attempt = pendingVisits.get(store)?.get(id);
@@ -122,8 +121,6 @@ export function captureVisitGoalContinuation(
       .find(message => message.role === 'assistant');
     if (
       signal?.aborted ||
-      isEntryCurrent?.() === false ||
-      snapshot.activeId !== id ||
       pendingVisits.get(store)?.get(id) !== attempt ||
       conversationEntryForSession(store, id) !== selected ||
       latest !== reply

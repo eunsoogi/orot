@@ -135,6 +135,98 @@ test.each([false, true])(
   },
 );
 
+test.each([
+  ['', false],
+  ['', true],
+  ['Returned caption', false],
+] as const)(
+  'a finished photo failure stays with its own conversation (caption %j, dismissed %s)',
+  async (caption, dismissed) => {
+    f = await unsentMessageScreen();
+    const reason = t('ragConversation.photo.imageReplyNotSaved');
+    const earlierDraft = 'Already written in the earlier conversation';
+    await act(() => {
+      f.store.setDraft(f.earlier, earlierDraft);
+      f.store.restoreDraft(f.current, caption);
+      f.store.refuseSend(f.current, reason, 'acceptedPhotoFailure');
+      if (dismissed) f.store.dismissError(f.current);
+    });
+    expect(screen.getByText(reason)).toBeTruthy();
+
+    await act(async () => {
+      await f.store.select(f.earlier);
+    });
+    expect(f.activeId()).toBe(f.earlier);
+    expect(f.session()).toMatchObject({
+      draft: caption ? earlierDraft + '\n' + caption : earlierDraft,
+      error: '',
+    });
+    expect(screen.queryByText(reason)).toBeNull();
+    expect(f.session(f.current)).toMatchObject({
+      error: reason,
+      errorSurface: dismissed ? 'acceptedPhotoNotice' : 'acceptedPhotoFailure',
+    });
+  },
+);
+
+test('removing a returned photo keeps the notice locally without moving it to another draft', async () => {
+  f = await unsentMessageScreen();
+  const reason = t('ragConversation.photo.imageInterrupted');
+  const earlierDraft = 'Already written in the earlier conversation';
+  await attachPhoto();
+  await act(() => {
+    f.store.setDraft(f.earlier, earlierDraft);
+    f.store.refuseSend(f.current, reason, 'acceptedPhotoFailure');
+    f.store.directPhotoDrafts.clear(f.current);
+  });
+  expect(screen.getByText(reason)).toBeTruthy();
+
+  await act(async () => {
+    await f.store.select(f.earlier);
+  });
+  expect(f.activeId()).toBe(f.earlier);
+  expect(f.session()).toMatchObject({ draft: earlierDraft, error: '' });
+  expect(screen.queryByText(reason)).toBeNull();
+  expect(f.session(f.current)).toMatchObject({
+    error: reason,
+    errorSurface: 'acceptedPhotoFailure',
+  });
+});
+
+test.each([false, true])(
+  'empty preflight notice moves across conversations only with a held document (%s)',
+  async hasDocument => {
+    f = await unsentMessageScreen();
+    const earlierDraft = 'Already written in the earlier conversation';
+    await act(() => {
+      f.store.setDraft(f.earlier, earlierDraft);
+      if (hasDocument)
+        f.store.directPhotoDrafts.documents.add({
+          kind: 'file',
+          draftKey: 'synthetic-key',
+          receipt: { id: 'doc-1', mediaType: 'text/plain', byteCount: 4 },
+        });
+      f.store.refuseSend(f.current, notSent, 'composerPreflight');
+    });
+    expect(screen.getByText(notSent)).toBeTruthy();
+
+    await act(async () => {
+      await f.store.select(f.earlier);
+    });
+    expect(f.activeId()).toBe(f.earlier);
+    expect(f.session()).toMatchObject({
+      draft: earlierDraft,
+      error: hasDocument ? notSent : '',
+    });
+    expect(Boolean(screen.queryByText(notSent))).toBe(hasDocument);
+    if (!hasDocument)
+      expect(f.session(f.current)).toMatchObject({
+        error: notSent,
+        errorSurface: 'composerPreflight',
+      });
+  },
+);
+
 test('a report that moves to another conversation shows no notice there', async () => {
   f = await unsentMessageScreen(undefined, (_storage, synthetic) => ({
     continuousReportSession: synthetic,

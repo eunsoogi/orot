@@ -26,9 +26,10 @@ export function useReferencePickerLifecycle({
   /** Whether this composer still owns what its picker shows. */
   readonly current: (options: { purpose: 'display' }) => boolean;
   readonly close: () => void;
-  /** Ends the Sends of this composer; what they held stays in it. */
+  /** Ends the Sends of this composer because all data was cleared. */
   readonly stop: () => void;
-  /** App switch or lock: stop new work without removing displayed content. */
+  /** App switch or lock: pause the picker without removing displayed content.
+   * A running Send goes on. */
   readonly suspend: () => void;
   /** A source is gone, so the open picker may show a removed row. */
   readonly deleted: (ids?: ReadonlySet<string>) => void;
@@ -36,7 +37,7 @@ export function useReferencePickerLifecycle({
   const root = useRootConversationVisibilitySubscription();
   useLayoutEffect(() => {
     if (!enabled) return;
-    const leave = () => {
+    const cleared = () => {
       close();
       stop();
     };
@@ -46,18 +47,18 @@ export function useReferencePickerLifecycle({
     };
     const stops = [
       store.subscribe(changed),
-      store.directPhotoDrafts.interrupt(leave, suspend),
+      store.directPhotoDrafts.interrupt(close, suspend),
       store.directPhotoDrafts.subscribe(changed),
       store.photoDrafts.subscribe(changed),
-      subscribeLocalDataClear(leave),
+      subscribeLocalDataClear(cleared),
       subscribeLocalSourceDeletion((_origin, ids) => deleted(ids)),
       root?.(visible => {
-        if (!visible) leave();
+        if (!visible) close();
       }),
     ];
     return () => {
       stops.forEach(unsubscribe => unsubscribe?.());
-      leave();
+      close();
     };
   }, [store, enabled, picker, current, close, stop, suspend, deleted, root]);
 }

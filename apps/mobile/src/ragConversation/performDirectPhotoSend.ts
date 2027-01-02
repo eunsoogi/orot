@@ -12,6 +12,7 @@ import type { conversationDirectPhotoPorts } from './conversationDirectPhotoPort
 import type { ConversationSessions } from './conversationSessionTypes';
 import { conversationExecutionNative } from './conversationExecutionNative';
 import type { openAcceptedPhotoExecution } from './openAcceptedPhotoExecution';
+import { personReturned } from './personReturned';
 import { preparePhotoTransfer } from './preparePhotoTransfer';
 import { appReturned } from './conversationAppReturn';
 import type { DirectPhotoSendAction } from './directPhotoSendAction';
@@ -19,6 +20,7 @@ import { appLeft, photoReplySave } from './photoReplySave';
 import type { DirectPhotoComposerState } from './useDirectPhotoDraftLifecycle';
 import { sendReviewedDirectPhotoGroup } from './sendReviewedDirectPhotoGroup';
 import { directPhotoFailureCopy } from './directPhotoFailureCopy';
+import { cancelPhotoOnLostOwner } from './unsentComposer';
 /** The settings/transport contract is unchanged. A positively admitted short
  * lease may own exactly one pending outgoing row independent of tab mounting. */
 export async function performDirectPhotoSend(input: {
@@ -33,36 +35,45 @@ export async function performDirectPhotoSend(input: {
   setState: (state: DirectPhotoComposerState) => void;
   retired: (controller: AbortController) => void;
 }) {
-  const { action, images, publish, sessionId, ports, store } = input;
-  const { current, visible, setState, retired } = input;
+  const { action, images, publish, sessionId, ports, store, ...view } = input;
+  const { current, visible, setState, retired } = view;
   const { controller, owns, withdraw } = action;
   const { signal } = controller;
   const submission = captureDirectPhotoPrompt(store, sessionId);
+  action.preserveDraft(submission.untouched);
   const { prompt } = submission;
   const unavailable = t('ragConversation.photo.imageUnavailable');
-  const refuse = (message: string) => setState({ images, message });
+  const refuse = () => {
+    setState({ images, ...(!store.continuous && { message: unavailable }) });
+    if (store.continuous) store.refuseSend(sessionId, unavailable);
+    retired(controller);
+  };
   const retain = store.retainDirectPhoto(sessionId);
-  if (!retain) {
-    refuse(unavailable);
-    return retired(controller);
-  }
+  if (!retain) return refuse();
   const ownsPrompt = () => owns() && submission.current();
   let committed = false,
     enteredNative = false;
   const owner = acceptedPhotoPresentation(store.directPhotoDrafts);
   const adapter = conversationExecutionNative();
   const halt = () => (retain.current() ? action.stop() : controller.abort());
-  let transfer: ReturnType<typeof owner.accept>;
-  let lease: Awaited<ReturnType<typeof openAcceptedPhotoExecution>>;
-  let stopWaiting: (() => void) | undefined;
-  /** The composer cannot take a failure while the app is away or locked, so the
-   * whole message returns with the text of that failure. */
+  let transfer: ReturnType<typeof owner.accept>,
+    lease: Awaited<ReturnType<typeof openAcceptedPhotoExecution>>,
+    stopWaiting: (() => void) | undefined,
+    frame: DirectPhotoPresentation | undefined;
+  /** The draft owner can return a failed send after the composer unmounts. */
   const failed = (message?: string, keepsPhotos = true) => {
-    if ((appLeft() || store.directPhotoDrafts.paused()) && action.fail(message))
+    const paused = appLeft() || store.directPhotoDrafts.paused();
+    const handed = action.handedOver();
+    if ((paused || handed || !visible()) && action.fail(message, keepsPhotos))
       return;
-    setState({ ...(keepsPhotos && { images }), ...(message && { message }) });
+    setState({
+      ...(keepsPhotos && { images }),
+      ...(message && !store.continuous && { message }),
+    });
+    const surface = handed ? 'acceptedPhotoFailure' : 'composerPreflight';
+    if (store.continuous && message)
+      store.refuseSend(sessionId, message, surface);
   };
-  let frame: DirectPhotoPresentation | undefined;
   const present: PublishDirectPhoto = event => {
     if (event && 'sessionId' in event && event.pending) frame = event;
     if (
@@ -72,10 +83,7 @@ export async function performDirectPhotoSend(input: {
       publish?.(event);
   };
   setState(publish ? { sending: true } : { images, sending: true });
-  if (!ownsPrompt() || !submission.accept(retain.start)) {
-    refuse(unavailable);
-    return retired(controller);
-  }
+  if (!ownsPrompt() || !submission.accept(retain.start)) return refuse();
   const presentation = beginDirectPhotoPresentation(
     publish ? present : undefined,
     signal,
@@ -83,13 +91,14 @@ export async function performDirectPhotoSend(input: {
     retain.id,
     images,
   );
-  // A locally accepted Send can be interrupted before a UIKit lease exists.
-  // Record only its identity; the registry cannot admit or restart transport.
-  const stopObservingUnleased = publish && owner.observeUnleased(controller);
-  const stop = () => {
-    if (!retain.current() || (!transfer && !action.answered() && !ownsPrompt()))
-      controller.abort();
-  };
+  // Keep unleased preview while running so return redraws progress without lease authority.
+  const stopObservingUnleased =
+    publish && owner.observeUnleased(controller, sessionId, frame);
+  const stop = cancelPhotoOnLostOwner(
+    input,
+    retain.current,
+    () => !transfer && !action.answered() && !ownsPrompt(),
+  );
   const unsubscribeOwner = store.subscribe(stop);
   signal.addEventListener('abort', retain.cancel, { once: true });
   try {
@@ -97,14 +106,12 @@ export async function performDirectPhotoSend(input: {
     if (!ownsPrompt()) return halt();
     const delivery =
       authorization && conversationPhotoDelivery(authorization.selected);
-    if (!authorization || delivery?.status !== 'supported') {
-      refuse(
+    if (!authorization || delivery?.status !== 'supported')
+      return failed(
         delivery?.status === 'unavailable'
           ? unavailable
           : t('ragConversation.photo.imageUnsupported'),
       );
-      return;
-    }
     const grant = await ports.grant(
       authorization.selected,
       signal,
@@ -112,14 +119,11 @@ export async function performDirectPhotoSend(input: {
     );
     if (!authorization.current() || !delivery.current()) return withdraw();
     if (!ownsPrompt()) return halt();
-    if (!grant || !grant.current()) {
-      refuse(t('ragConversation.photo.imageSettingsRequired'));
-      return;
-    }
+    if (!grant || !grant.current())
+      return failed(t('ragConversation.photo.imageSettingsRequired'));
     const authorized = () =>
       authorization.current() && grant.current() && delivery.current();
     const requestOwner = () => retain.current() && authorized();
-    // No notification has to come first: the reason is read where it ends.
     const end = () => (authorized() ? halt() : withdraw());
     const admitted = () =>
       !signal.aborted &&
@@ -128,10 +132,11 @@ export async function performDirectPhotoSend(input: {
         (transfer
           ? transfer.current() && lease?.current() === true
           : ownsPrompt()));
-    // The app switcher does not end a Send. It starts its transfer in front.
+    // Leaving the app does not end a Send. It starts its transfer in front.
     const untilFront = async () => {
-      if (AppState.currentState === 'inactive' && adapter?.bridgeAvailable)
+      if (appLeft() && adapter?.bridgeAvailable)
         await appReturned(adapter, signal);
+      await personReturned(store.directPhotoDrafts, signal);
     };
     const result = await sendReviewedDirectPhotoGroup({
       mediaTools: store.mediaTools,

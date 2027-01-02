@@ -1,5 +1,4 @@
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
-import { AppState } from 'react-native';
 import {
   canSelectConversationChoice,
   overviewChoiceOptions,
@@ -53,6 +52,7 @@ export function selectedHealthPatternTurn(input: Input): ConversationSender {
     const outcome = await input.service.launch(input.question, {
       signal,
       isCurrent: current,
+      beforeModelRequest: observer.beforeModelRequest,
       async publish(result, authority) {
         const linked = createLinkedAbortController(authority.signal);
         const publishSignal = linked.controller.signal;
@@ -131,14 +131,11 @@ export function sendSelectedHealthPatternChoice(
 ) {
   const initial = store.getSnapshot();
   const session = initial.sessions.find(row => row.id === sessionId);
-  const isCurrent = () =>
-    !routeSignal.aborted &&
-    input.isCurrent() &&
-    AppState.currentState === 'active' &&
-    store.ownsActiveSession(sessionId);
+  // The tap needs its open conversation. The sent request no longer does.
+  const isCurrent = () => !routeSignal.aborted && input.isCurrent();
   if (
     !session ||
-    initial.activeId !== sessionId ||
+    !store.ownsActiveSession(sessionId) ||
     !isCurrent() ||
     !canSelectConversationChoice(store, session, overviewChoiceOptions)
   )

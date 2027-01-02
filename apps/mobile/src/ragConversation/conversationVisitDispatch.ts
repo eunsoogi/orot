@@ -123,7 +123,7 @@ export function sendConversationMessage(
   id: number,
   onSend: ConversationScreenProps['onSend'],
   prepare?: ConversationScreenProps['prepareVisitQuestions'],
-  isEntryCurrent?: (() => boolean) & { routeOwnsDraft?: () => boolean },
+  isEntryCurrent?: () => boolean,
 ) {
   const session = store.getSnapshot().sessions.find(item => item.id === id);
   const priorVisit = prepare ? currentVisitCard(session) : undefined;
@@ -143,13 +143,7 @@ export function sendConversationMessage(
     releaseFailedReportEntry(store, id);
   const selectedAtSend = conversationEntryForSession(store, id);
   const sendEntry = entryIntentSender(store, id, onSend, 'composer');
-  const visitGoal = captureVisitGoalContinuation(
-    store,
-    id,
-    session,
-    prepare,
-    isEntryCurrent,
-  );
+  const visitGoal = captureVisitGoalContinuation(store, id, session, prepare);
   if (
     session &&
     (!selectedAtSend || selectedAtSend.intent === 'conversation') &&
@@ -160,7 +154,6 @@ export function sendConversationMessage(
     // The day and entry owner belong to the send, never to the model output or a delayed response.
     const today = todayIdentity();
     const sameEntry = () =>
-      store.getSnapshot().activeId === id &&
       conversationEntryForSession(store, id) === selectedAtSend &&
       (!priorVisit ||
         currentVisitCard(
@@ -181,12 +174,9 @@ export function sendConversationMessage(
                   },
                 }
               : {}),
-            current: () =>
-              !signal?.aborted && (isEntryCurrent?.() ?? true) && sameEntry(),
-            retainedRouteCurrent: () =>
-              !signal?.aborted &&
-              isEntryCurrent?.routeOwnsDraft?.() === true &&
-              sameEntry(),
+            // A sent question belongs to its conversation, not to the screen,
+            // the app phase or the conversation that is open meanwhile.
+            current: () => !signal?.aborted && sameEntry(),
           },
         }),
       ),

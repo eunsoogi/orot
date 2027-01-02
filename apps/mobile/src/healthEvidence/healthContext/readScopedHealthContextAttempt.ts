@@ -54,8 +54,8 @@ export async function readStockAttempt(
   const native = run ? null : createNativeProtectedDataWitness();
   const available = async () =>
     protection
-      ? protection.isForeground() && (await protection.available())
-      : !!native && native.isForeground() && (await native.confirmAvailable());
+      ? await protection.available()
+      : !!native && (await native.confirmAvailable());
   if (!current() || !(await available())) return fallback();
   const privateController = new AbortController();
   const cancelPrivate = () => privateController.abort();

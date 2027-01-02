@@ -7,6 +7,7 @@ import {
 } from '../../../appointmentReminders/AppointmentReminderContext';
 import { theme } from '../../../nextVisitQuestions/testSupport/fixtures';
 import type { ConversationSessions } from '../../../ragConversation/conversationSessions';
+import { VisitReplySurface } from './overviewVisitReplySurface';
 import { useOverviewSavedVisitPreview } from '../useOverviewSavedVisitPreview';
 import {
   useOverviewVisitQuestionsArtifact,
@@ -21,9 +22,10 @@ export function visitReplyCard(
     readonly loadSaved: NonNullable<
       Parameters<typeof useOverviewSavedVisitPreview>[0]['loadSaved']
     >;
+    readonly withBubble?: boolean;
   },
 ) {
-  const { loadSaved, ...actions } = input;
+  const { loadSaved, withBubble, ...actions } = input;
   const owner = { appointment: f.prepared.appointment, active: true };
   const reminders = createAppointmentReminderRuntime(async () =>
     createAppointmentRepository(f.records, f.database),
@@ -40,7 +42,13 @@ export function visitReplyCard(
   return (store: ConversationSessions) =>
     render(
       <AppointmentReminderProvider runtime={reminders}>
-        <Card store={store} />
+        {withBubble ? (
+          <VisitReplySurface store={store}>
+            <Card store={store} />
+          </VisitReplySurface>
+        ) : (
+          <Card store={store} />
+        )}
       </AppointmentReminderProvider>,
     );
 }

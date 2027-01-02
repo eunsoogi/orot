@@ -30,3 +30,13 @@ export function admitModelRequest(
     }),
   };
 }
+
+export const admitSelectedModel = <
+  Selected extends { readonly provider: LanguageModelProvider },
+>(
+  selected: Selected,
+  admit: RagConversationObserver['beforeModelRequest'],
+): Selected => ({
+  ...selected,
+  provider: admitModelRequest(selected.provider, admit),
+});

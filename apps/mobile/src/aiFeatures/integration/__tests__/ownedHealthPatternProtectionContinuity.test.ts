@@ -82,7 +82,7 @@ test('the stock owner distinguishes native protection loss from an ordinary AppS
   }
 });
 
-test('a retired screen action aborts only its selected recommendation sender', async () => {
+test('a lost permission or protection aborts only its selected recommendation sender', async () => {
   const original = AppState.currentState;
   AppState.currentState = 'active';
   const store = createConversationSessions();

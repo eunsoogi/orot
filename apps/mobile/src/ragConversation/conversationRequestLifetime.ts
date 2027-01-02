@@ -5,7 +5,6 @@ import {
   observeContinuedConversationActivity,
   revokeContinuedConversationWork,
 } from './conversationContinuedWork';
-import { bindContinuedTextOwner } from './continuedTextOwner';
 import { registerConversationPause } from './conversationDeferredPause';
 import { keepConversationDecisionOpen } from './conversationOpenDecision';
 import { beginApprovedConversationSave } from './conversationApprovedSaveLease';
@@ -126,12 +125,6 @@ export function createConversationRequestLifetime(input: {
     executionObserver(controller: AbortController) {
       return {
         ...statusObserver(() => owners.get(controller)),
-        continuedText: bindContinuedTextOwner(
-          controller,
-          owners,
-          entries,
-          input.execution,
-        ),
         onApprovalWait: (waiting: boolean, kind?: 'checkpoint-only') => {
           if (kind === 'checkpoint-only') return;
           const entry = owners.get(controller);

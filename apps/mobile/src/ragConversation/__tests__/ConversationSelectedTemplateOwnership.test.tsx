@@ -206,7 +206,6 @@ test.each([
       });
       const retired =
         mode === 'changed-selection' ||
-        mode === 'quick-return' ||
         mode === 'protected-data-lost' ||
         mode === 'request-interrupted';
       if (!retired) await screen.findByText(answer.answer);
@@ -224,7 +223,9 @@ test.each([
         generate.mock.calls[0]![0].messages.filter(x => x.role !== 'system'),
       ).toEqual([{ role: 'user', content: prompt }]);
       expect(authorize).not.toHaveBeenCalled();
-      expect(visit).toHaveBeenCalledTimes(Number(mode === 'visit-questions'));
+      expect(visit).toHaveBeenCalledTimes(
+        Number(mode === 'visit-questions' || mode === 'quick-return'),
+      );
       expect(rag).toHaveBeenCalledTimes(
         Number(
           mode === 'ordinary' || mode === 'malformed' || mode === 'no-proposal',

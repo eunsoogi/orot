@@ -123,7 +123,7 @@ test.each(['source', 'account'] as const)(
   },
 );
 
-test('a batched background round-trip retires the pending action without clearing the earlier answer', async () => {
+test('a batched background round-trip keeps the pending comparison and shows its result', async () => {
   const os = appStateHarness();
   const f = setup();
   let settle: ((outcome: HealthPatternScreenOutcome) => void) | undefined;
@@ -146,9 +146,8 @@ test('a batched background round-trip retires the pending action without clearin
       os.set('active');
       settle?.({ ...output, statement: '늦은 합성 결과' });
     });
-    expect(f.launch.mock.calls[1]?.[2].signal.aborted).toBe(true);
-    expect(screen.queryByText('늦은 합성 결과')).toBeNull();
-    expect(screen.getByText(output.statement)).toBeVisible();
+    expect(f.launch.mock.calls[1]?.[2].signal.aborted).toBe(false);
+    expect(screen.getByText('늦은 합성 결과')).toBeVisible();
     expect(f.read).toHaveBeenCalledTimes(1);
   } finally {
     os.restore();

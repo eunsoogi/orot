@@ -6,7 +6,12 @@ import { t } from '../i18n';
 export function createDirectPhotoSendAction(input: {
   readonly owns: (controller: AbortController) => boolean;
   /** Puts the message back. False when there is no composer to return it to. */
-  readonly giveBack: (returns: boolean, notice?: string) => boolean;
+  readonly giveBack: (
+    returns: boolean,
+    notice?: string,
+    restoreDraft?: boolean,
+    keepsPhotos?: boolean,
+  ) => boolean;
   /** Says that the transfer was stopped when its message could not return. */
   readonly showInterruption: () => void;
 }) {
@@ -14,10 +19,12 @@ export function createDirectPhotoSendAction(input: {
   let stage: 'preparing' | 'sent' | 'answered' = 'preparing';
   let returns = false;
   let notice: string | undefined;
+  let keepsPhotos = true;
   let saving = false;
   let returned = false;
+  let restoreDraft = () => true;
   const giveBack = () => {
-    returned ||= input.giveBack(returns, notice);
+    returned ||= input.giveBack(returns, notice, restoreDraft(), keepsPhotos);
     return returned;
   };
   controller.signal.addEventListener(
@@ -31,6 +38,10 @@ export function createDirectPhotoSendAction(input: {
   return {
     controller,
     owns: () => !controller.signal.aborted && input.owns(controller),
+    /** Only an untouched cleared draft in the same conversation may return. */
+    preserveDraft(untouched: () => boolean) {
+      restoreDraft = untouched;
+    },
     /** The request was handed to the transport and may have left the phone. */
     handedOver: () => stage !== 'preparing',
     answered: () => stage === 'answered',
@@ -39,10 +50,18 @@ export function createDirectPhotoSendAction(input: {
     },
     answer() {
       stage = 'answered';
+      // Storage can still refuse the reply, but the photo itself has already
+      // been sent. An abort during its write must not restore that photo.
+      keepsPhotos = false;
     },
     /** The selection, account or consent changed: the message returns. */
     withdraw() {
       returns = true;
+      // Explicit authority loss before a durable save returns the person's
+      // original local input for manual retry, even if a reply had arrived.
+      // A prior terminal failure or cancellation cannot renew that authority.
+      if (!controller.signal.aborted && notice === undefined && !returned)
+        keepsPhotos = true;
       controller.abort();
     },
     /** The app was left, the device locked or the background time ended. An
@@ -55,9 +74,10 @@ export function createDirectPhotoSendAction(input: {
       if (!returned) input.showInterruption();
     },
     /** The request failed where the composer could not show it. */
-    fail(reason?: string) {
+    fail(reason?: string, keepPhotos = true) {
       returns = true;
       notice = reason ?? t('ragConversation.photo.imageInterrupted');
+      keepsPhotos = keepPhotos && stage !== 'answered';
       return giveBack();
     },
     /** Runs the one write of the answer. When the Send ended meanwhile and

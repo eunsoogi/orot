@@ -24,6 +24,7 @@ export const photoModels = ['chatgpt', 'anthropic-api', 'gemini-api'] as const;
 export type PhotoSendStage =
   | 'consent check'
   | 'permission request'
+  | 'final protection'
   | 'transfer'
   | 'answer check'
   | 'saving'
@@ -31,6 +32,7 @@ export type PhotoSendStage =
 
 export const interrupted = t('ragConversation.photo.imageInterrupted');
 export const unavailable = t('ragConversation.photo.imageUnavailable');
+export const replyNotSaved = t('ragConversation.photo.imageReplyNotSaved');
 
 const settle = () =>
   act(async () => {
@@ -45,23 +47,28 @@ export async function photoMessageDeparture({
   count,
   stage,
   permission = true,
+  caption = typed,
 }: {
   readonly model: (typeof photoModels)[number];
   readonly count: number;
   readonly stage: PhotoSendStage;
   /** Whether iOS gives the transfer background time. */
   readonly permission?: boolean;
+  readonly caption?: string;
 }) {
   const phone = mockDirectPhotoAppState();
   const native = conversationExecutionNative()!;
   const listeners = new Set<(event: ConversationExecutionEvent) => void>();
   const leases = new Set<string>();
-  let readable = true;
-  let locked = false;
-  let requests = 0;
+  let readable = true,
+    locked = false,
+    requests = 0,
+    opening = false,
+    preflightChecks = 0,
+    writesWhileLocked = 0,
+    held = false,
+    rejectWrite = false;
   const wire: NonNullable<Parameters<typeof photoTransport>[1]> = {};
-  let writesWhileLocked = 0;
-  let held = false;
   let release = () => {};
   /** Holds only the first Send, and only at the stage under test. */
   const holdAt = async (at: PhotoSendStage) => {
@@ -72,10 +79,13 @@ export async function photoMessageDeparture({
   jest.mocked(conversationExecutionNative).mockReturnValue({
     ...native,
     protectedDataAvailable: async () => {
+      if (opening && !requests && ++preflightChecks === (permission ? 2 : 1))
+        await holdAt('final protection');
       if (requests) await holdAt('answer check');
       return readable;
     },
     async begin(id) {
+      opening = true;
       if (permission) leases.add(id);
       await holdAt('permission request');
       return permission;
@@ -96,6 +106,7 @@ export async function photoMessageDeparture({
     writeDirectPhotoReply: async (...args) => {
       await holdAt('saving');
       if (locked) writesWhileLocked++;
+      if (rejectWrite) throw new Error('Synthetic storage rejection');
       await storage.writeDirectPhotoReply(...args);
       await holdAt('saved but not shown');
     },
@@ -159,7 +170,7 @@ export async function photoMessageDeparture({
   await act(async () =>
     f.store.directPhotoDrafts.replace(f.activeId(), images),
   );
-  await type();
+  if (caption) await type(caption);
   await pressSend();
   await waitFor(() => expect(held).toBe(true));
   await settle();
@@ -173,10 +184,10 @@ export async function photoMessageDeparture({
   const shown = () => ({
     sending: screen.queryAllByText(/전송 중/u).length,
     answers: screen.queryAllByText(photoReply).length,
-    questions: screen.queryAllByText(typed).length,
+    questions: caption ? screen.queryAllByText(caption).length : 0,
     text: input().props.value as string,
     photos: f.store.directPhotoDrafts.read(f.activeId()) ?? [],
-    notices: [interrupted, notSent, unavailable].filter(notice =>
+    notices: [interrupted, notSent, unavailable, replyNotSaved].filter(notice =>
       screen.queryByText(notice),
     ),
   });
@@ -186,6 +197,8 @@ export async function photoMessageDeparture({
     settle,
     phase,
     shown,
+    sentPhotos: () =>
+      screen.queryAllByTestId('conversation-sent-photo-image').length,
     savedRows,
     requests: () => requests,
     writesWhileLocked: () => writesWhileLocked,
@@ -221,8 +234,9 @@ export async function photoMessageDeparture({
       await phase('active');
     },
     /** What the first Send waited for happens. */
-    async proceed(result: 'answer' | 'failure' = 'answer') {
+    async proceed(result: 'answer' | 'failure' | 'write-failure' = 'answer') {
       if (result === 'failure') wire.failure = { kind: 'interrupted' };
+      rejectWrite = result === 'write-failure';
       await act(async () => release());
       await settle();
       delete wire.failure;

@@ -1,3 +1,4 @@
+import type { DisplayMessage } from './conversationDisplayMessage';
 import type { ConversationSession } from './conversationSessionTypes';
 
 /** Live text and photo lanes share the store's local message ordinal. Keep a
@@ -8,6 +9,23 @@ export function latestOverviewDisplayMessage(
   const text = session.messages.at(-1);
   const photo = session.currentDisplayMessages?.at(-1);
   return photo && (!text || photo.id > text.id) ? photo : text;
+}
+
+/** An answer that ended early in this visit; the person's own Stop needs no notice. */
+export function showsOverviewInterruption(
+  message: DisplayMessage | undefined,
+): message is DisplayMessage & {
+  interruptionReason: NonNullable<DisplayMessage['interruptionReason']>;
+} {
+  return (
+    message?.role === 'assistant' &&
+    message.incomplete === true &&
+    message.interruptionReason !== undefined &&
+    message.interruptionReason !== 'user-stopped' &&
+    !message.restoredHistory &&
+    !message.savedHistoryDisplayOnly &&
+    !message.historyUnavailable
+  );
 }
 
 export function canPaintOverviewDirectPhoto(

@@ -178,6 +178,8 @@ test.each([
     const other: Record<string, string> = {
       control: 'answer',
       photoOnly: 'missing_settings_consent',
+      // Leaving goes on; the model that was chosen meanwhile ends it.
+      unmount: 'route_changed',
     };
     const silent = other[mode] ?? 'cancelled';
     expect(status).toBe(

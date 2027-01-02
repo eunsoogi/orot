@@ -19,6 +19,7 @@ import {
 import type { ConversationFileRead } from './conversationFileReadValidation';
 import type { RagConversationFailureKind } from './outcome';
 import type { ConversationScreenProps } from './ConversationScreenProps';
+import { personReturned } from './personReturned';
 import type {
   ConversationSender,
   ConversationSessions,
@@ -79,8 +80,14 @@ export async function runConversationFileTurn(input: {
             ? 'missing_settings_consent'
             : 'route_changed',
   });
-  const canRead = bindLocalProtectedDataGeneration();
-  if (!canRead) return { status: 'unavailable' };
+  const confirmProtection = bindLocalProtectedDataGeneration();
+  if (!confirmProtection) return { status: 'unavailable' };
+  // iOS proves the protection only in front. While the app is away the turn
+  // waits for the person; a lock in between still ends it.
+  const canRead = async (live: () => boolean) => {
+    await personReturned(store.directPhotoDrafts, signal);
+    return confirmProtection(live);
+  };
   const session = () =>
     store.getSnapshot().sessions.find(item => item.id === id);
   const draft = input.draft.text;

@@ -70,7 +70,6 @@ export class ScopedHealthRun {
       return;
     return {
       signal: loss.signal,
-      isForeground: native.isForeground,
       async available() {
         return (
           !loss.signal.aborted &&

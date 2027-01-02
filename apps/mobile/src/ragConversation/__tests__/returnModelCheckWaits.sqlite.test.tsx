@@ -24,8 +24,13 @@ async function healthRemovedWhileAway(
   const held = new Promise<void>(resolve => {
     finishRead = resolve;
   });
+  let left = false;
   const f = await leaveWhileRemembering(providerId, {
-    answering: app => app.leave(),
+    // Only the first message is left; the next one is sent and answered in front.
+    answering: app => {
+      if (!left) app.leave();
+      left = true;
+    },
     heldAnswer: true,
     options: ({ storage }) => {
       const display = conversationSavedHistoryDisplayOption(

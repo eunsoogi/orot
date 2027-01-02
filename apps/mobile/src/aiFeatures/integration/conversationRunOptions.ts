@@ -13,11 +13,11 @@ import { conversationModelDiagnostics } from '../../providers/conversationModelD
 import type { ConversationEntryContext } from './conversationIntent';
 import type { RagConversationMessage } from '../../ragConversation/task';
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import type {
-  ExecutionConsentPort,
-  MultiAgentBudget,
-} from '@orot/agent-runtime';
-import { isKnownModelCheckpointScope } from './conversationModelCheckpointScope';
+import type { MultiAgentBudget } from '@orot/agent-runtime';
+import {
+  isKnownModelCheckpointScope,
+  type ModelCheckpointScope,
+} from './conversationModelCheckpointScope';
 export { modelCheckpointScope } from './conversationModelCheckpointScope';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -58,12 +58,13 @@ export function conversationRunInvocation(
   retained: boolean,
   registry: LocalEvidenceReferenceRegistry,
   selection: { providerId: string; modelId: string },
-  scope:
-    | AbortSignal
-    | { signal: AbortSignal; settingsConsent?: ExecutionConsentPort },
+  scope: AbortSignal | ModelCheckpointScope,
 ) {
-  const { signal, settingsConsent } =
-    'signal' in scope ? scope : { signal: scope, settingsConsent: undefined };
+  const {
+    signal,
+    settingsConsent,
+    showsOpening = Boolean(settingsConsent),
+  }: ModelCheckpointScope = 'signal' in scope ? scope : { signal: scope };
   const onApprovalWait = observer?.onApprovalWait;
   const checkpointOnly = isKnownModelCheckpointScope(
     settingsConsent,
@@ -83,7 +84,7 @@ export function conversationRunInvocation(
     onToolEvent: observer?.onToolEvent,
     backgroundStatusForLease: observer?.backgroundStatusForLease,
     onReviewedInitialToolOpening:
-      settingsConsent && !observer?.photoInput
+      showsOpening && !observer?.photoInput
         ? observer?.onReviewedOpening
         : undefined,
     ...conversationStreamObservers(observer, retained, registry, selection),
