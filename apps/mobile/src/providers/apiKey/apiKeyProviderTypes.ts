@@ -189,9 +189,6 @@ export interface ApiKeyProviderDescriptor {
   readonly recipient: string;
   /** Device-only Keychain service that holds this vendor's key and consent epoch. */
   readonly keychainService: string;
-  /** Vendor product named in the billing notice, for example "Claude". Copy takes it
-   * from here so one vendor's plan never appears on another vendor's screen. */
-  readonly subscriptionProduct: string;
   /** Organization that bills API usage to the key owner, for example "Anthropic". */
   readonly billingEntity: string;
   /** Official documentation page about API keys. */
@@ -207,11 +204,7 @@ export interface ApiKeyProviderDescriptor {
   >;
   readonly capabilities: LanguageModelCapabilities;
   readonly unsupportedFeatures: readonly ApiKeyUnsupportedFeature[];
-  /** Vendor terms the user must see before connecting, as catalog keys. */
-  readonly connectionNotices: readonly TranslationKey[];
-  /** Vendor terms shown as a caution box on the model selection confirmation, where
-   * consent is collected. Kept apart from connectionNotices: key-creation conditions
-   * such as the paid-region line are not part of the transfer consent. */
+  /** Vendor terms shown where the existing model and transfer consent is collected. */
   readonly selectionNotices: readonly TranslationKey[];
   readonly wire: ApiKeyWireFormat;
 }
