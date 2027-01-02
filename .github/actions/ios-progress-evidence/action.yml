@@ -27,7 +27,7 @@ runs:
     - name: Upload the minute 5 checkpoint
       if: steps.minute-5.outputs.written == 'true'
       continue-on-error: true
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: ios-progress-${{ github.job }}-minute-5-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ inputs.directory }}/progress/minute-5
@@ -44,7 +44,7 @@ runs:
     - name: Upload the app preparation checkpoint
       if: steps.app-preparation.outputs.written == 'true'
       continue-on-error: true
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: ios-progress-${{ github.job }}-app-preparation-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ inputs.directory }}/progress/app-preparation
@@ -60,7 +60,7 @@ runs:
     - name: Upload the minute 10 checkpoint
       if: steps.minute-10.outputs.written == 'true'
       continue-on-error: true
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: ios-progress-${{ github.job }}-minute-10-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ inputs.directory }}/progress/minute-10
@@ -77,7 +77,7 @@ runs:
     - name: Upload the app preparation checkpoint of a late start
       if: steps.app-preparation-late.outputs.written == 'true'
       continue-on-error: true
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: ios-progress-${{ github.job }}-app-preparation-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ inputs.directory }}/progress/app-preparation
@@ -93,7 +93,7 @@ runs:
     - name: Upload the minute 15 checkpoint
       if: steps.minute-15.outputs.written == 'true'
       continue-on-error: true
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: ios-progress-${{ github.job }}-minute-15-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ inputs.directory }}/progress/minute-15
@@ -109,7 +109,7 @@ runs:
     - name: Upload the minute 19 checkpoint
       if: steps.minute-19.outputs.written == 'true'
       continue-on-error: true
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: ios-progress-${{ github.job }}-minute-19-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ inputs.directory }}/progress/minute-19

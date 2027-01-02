@@ -19,7 +19,7 @@ runs:
         name: ${{ inputs.manifest_artifact }}
         path: artifacts/ios-focus-results/product-artifact
     - if: inputs.cohorts != '[]'
-      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
         pattern: ios-cohort-report-*-${{ github.run_id }}-*
         path: artifacts/ios-focus-results/cohorts
