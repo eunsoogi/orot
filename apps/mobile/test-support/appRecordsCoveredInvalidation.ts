@@ -3,6 +3,7 @@ import { act, screen } from '@testing-library/react-native';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
 import { agentMemoryDatabaseFacade } from '../src/storage/agentMemoryDatabaseFacade';
+import { exclusiveDatabaseSection } from '../src/storage/exclusiveDatabaseSection';
 import { notifyRecentSourceSaved } from '../src/storage/recentSourceEvents';
 import { SqlCipherAgentMemoryStorage } from '../src/storage/agentMemoryStorage';
 import type { openOpSqliteFileQueue } from './opSqliteFileQueueFixture';
@@ -30,11 +31,17 @@ export async function expectCoveredRecordsInvalidation({
   const hidden = { includeHiddenElements: true };
   const writer = openSqliteTestDatabase(queue.filename);
   const editedTitle = 'Synthetic revised foreground document';
+  // Background revokes future screen reads, but earlier admitted native SQL may
+  // still be settling. The independent external writer starts after that work.
+  const section = exclusiveDatabaseSection(database);
+  const settleCoveredOwner = () => section!(async () => undefined);
   try {
+    expect(section).toBeDefined();
     await phase('background');
     expect(screen.getByText(mediaTitle, hidden)).toBeOnTheScreen();
     expectNoReads();
     await act(async () => {
+      await settleCoveredOwner();
       await createRecordRepository(writer.database).put('source_record', {
         ...source,
         title: editedTitle,
@@ -62,6 +69,7 @@ export async function expectCoveredRecordsInvalidation({
     await phase('background');
     await act(async () => {
       // A second physical writer bypasses the app's source-deletion event.
+      await settleCoveredOwner();
       expect(
         await createRecordRepository(writer.database).sourceRecords.delete(
           source.id,

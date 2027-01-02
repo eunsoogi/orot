@@ -26,9 +26,11 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
   const events: { event: string; at: number }[] = [];
   const mark = (event: string) => events.push({ event, at: performance.now() });
   let afterControl: ((query: string) => void) | undefined;
-  let afterSubmit: ((query: string) => void) | undefined;
+  let afterSubmit: ((query: string, bindings?: SqlValue[]) => void) | undefined;
   let beforeWorker: ((query: string) => Promise<void>) | undefined;
-  let worker: ((query: string, elapsedMs: number) => void) | undefined;
+  let worker:
+    | ((query: string, elapsedMs: number, ownedControl: boolean) => void)
+    | undefined;
   let tail = Promise.resolve();
   function executeSync(query: string, bindings: SqlValue[] = []): SqlResult {
     if (thread) return thread.executeSync(query, bindings);
@@ -46,7 +48,7 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
       afterControl?.(query);
       return result;
     },
-    execute(query: string, bindings?: SqlValue[]) {
+    execute(query: string, bindings?: SqlValue[], ownedControl = false) {
       const control = /^(BEGIN|COMMIT|ROLLBACK)/.test(query);
       const aggregate = query.includes('WITH days(date, from_key, to_key)');
       if (aggregate) mark('aggregate_submitted');
@@ -55,7 +57,7 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
         if (control) mark(query);
         const value = await thread!.execute(query, bindings);
         if (control) afterControl?.(query);
-        worker?.(query, performance.now() - started);
+        worker?.(query, performance.now() - started, ownedControl);
         return value;
       };
       const executeOnTurn = () =>
@@ -69,7 +71,7 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
                   if (control) mark(query);
                   const value = executeSync(query, bindings);
                   if (control) afterControl?.(query);
-                  worker?.(query, performance.now() - started);
+                  worker?.(query, performance.now() - started, ownedControl);
                   if (aggregate) mark('aggregate_worker_end');
                   resolve(value);
                 } catch (error) {
@@ -78,7 +80,7 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
               });
             });
       const result = tail.then(() =>
-        beforeWorker
+        beforeWorker && !ownedControl
           ? beforeWorker(query).then(executeOnTurn)
           : executeOnTurn(),
       );
@@ -86,7 +88,9 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
         () => undefined,
         () => undefined,
       );
-      afterSubmit?.(query);
+      // Native-owned controls retain physical timing and settlement observations.
+      // App-issued statements (including manual controls) retain the old domain hook.
+      if (!ownedControl) afterSubmit?.(query, bindings);
       return result;
     },
     flushPendingReactiveQueries: async () => undefined,
@@ -95,7 +99,10 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
   const database = officialDatabaseFacade({
     execute: native.execute,
     executeSync: native.executeSync,
-    beginOwnedTransaction: () => beginNodeFixtureOwnedTransaction(native),
+    beginOwnedTransaction: () =>
+      beginNodeFixtureOwnedTransaction(native, query =>
+        native.execute(query, undefined, true),
+      ),
     selectOwnedTransactions() {},
     async closeOwnedPhysical() {
       await tail;
@@ -115,13 +122,19 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
     delayWorker(callback?: (query: string) => Promise<void>) {
       beforeWorker = callback;
     },
-    observeWorker(callback?: (query: string, elapsedMs: number) => void) {
+    observeWorker(
+      callback?: (
+        query: string,
+        elapsedMs: number,
+        ownedControl: boolean,
+      ) => void,
+    ) {
       worker = callback;
     },
     observeControl(callback?: (query: string) => void) {
       afterControl = callback;
     },
-    observeSubmit(callback?: (query: string) => void) {
+    observeSubmit(callback?: (query: string, bindings?: SqlValue[]) => void) {
       afterSubmit = callback;
     },
     async close() {

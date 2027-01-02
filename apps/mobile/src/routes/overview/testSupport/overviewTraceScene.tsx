@@ -103,12 +103,11 @@ export function failingDatabase(
   base: SqlDatabase,
   pattern: RegExp,
   failing: () => boolean,
-  message = 'disk I/O error',
 ) {
   const reject = (sql: string) =>
     failing() && pattern.test(sql)
       ? Promise.reject(
-          new Error(`SQLite error code: 1, description: ${message}`),
+          new Error('SQLite error code: 10, description: disk I/O error'),
         )
       : undefined;
   const owner = observeSharedDatabase({

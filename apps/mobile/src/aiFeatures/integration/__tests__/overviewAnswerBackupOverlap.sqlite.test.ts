@@ -4,7 +4,13 @@ import '../../../../test-support/mocks/viewAnswerDatabase';
 import { open } from '../../../storage/officialDatabaseClient';
 import { createICloudBackupController } from '../../../backup/iCloudBackupController';
 import { runICloudBackup } from '../../../backup/iCloudBackupRun';
-import { gate } from '../../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
+import {
+  gate,
+  readonlyOpen,
+} from '../../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
 import { screenReadsSuspended } from '../../../storage/committedScreenRead';
 import { exclusiveDatabaseSection } from '../../../storage/exclusiveDatabaseSection';
@@ -20,7 +26,6 @@ afterEach(() => jest.restoreAllMocks());
 
 const daily = recordViews.find(({ view }) => view === 'overview_steps')!;
 const settle = () => new Promise<void>(resolve => setImmediate(resolve));
-const alias = 'orot_icloud_backup_snapshot';
 
 async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
   const conversation = await viewConversation('on-device');
@@ -33,7 +38,7 @@ async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
   const exportEntered = gate();
   const releaseExport = gate();
   let [keyCalls, checkCalls, insideOpens] = [0, 0, 0];
-  let [inExport, attached] = [false, false];
+  let [inExport, snapshotClosed] = [false, false];
   const realOpen = jest.mocked(open).getMockImplementation()!;
   jest.mocked(open).mockImplementation(options => {
     if (inExport) insideOpens++;
@@ -67,64 +72,55 @@ async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
       return witness.confirmAvailable();
     },
   });
-  const snapshot = {
-    execute: async (sql: string) => ({
-      rows: sql.includes('quick_check')
-        ? [{ quick_check: 'ok' }]
-        : sql.includes('user_version')
-          ? [{ user_version: 1 }]
-          : [],
-    }),
+  const directory = mkdtempSync(join(tmpdir(), 'orot-overlap-backup-'));
+  const target = { directory, name: 'snapshot.sqlite', key: 'a'.repeat(64) };
+  const filename = join(directory, target.name);
+  const openSnapshot = () => {
+    const snapshot = readonlyOpen(filename, () => {
+      snapshotClosed = true;
+    });
+    return { ...snapshot, closeAsync: async () => snapshot.close() };
   };
   const runBackup = (options: Parameters<typeof runICloudBackup>[0]) =>
     runICloudBackup(options, {
       native: {
         prepareBackup: async () => ({
           status: 'ready',
-          name: 'synthetic',
-          directory: '/synthetic',
-          key: 'a'.repeat(64),
+          ...target,
           token: 'synthetic',
         }),
         discardBackup: async () => {},
-        runBackup: async () => ({
-          status: 'committed',
-          uploadedFiles: 0,
-          reusedFiles: 0,
-          skippedFiles: 0,
-          maxFileBytes: 0,
-          cleanup: 'done',
-        }),
+        runBackup: async () => {
+          expect(snapshotClosed).toBe(true);
+          return {
+            status: 'committed',
+            uploadedFiles: 0,
+            reusedFiles: 0,
+            skippedFiles: 0,
+            maxFileBytes: 0,
+            cleanup: 'done',
+          };
+        },
       } as never,
       database: async () => async work =>
         section(async db =>
           work({
-            async execute(sql) {
-              if (sql.startsWith('ATTACH')) {
-                await db.execute(`ATTACH DATABASE ':memory:' AS ${alias}`);
-                attached = true;
-                return { rows: [] };
-              }
-              if (sql.includes('sqlcipher_export')) {
-                await db.execute(`CREATE TABLE ${alias}.ok AS SELECT 1 AS v`);
-                inExport = true;
+            execute: db.execute,
+            async copyEncryptedTo(copyTarget) {
+              expect(copyTarget).toMatchObject(target);
+              // Real system-SQLite copy; the native encrypted copy is tested separately.
+              inExport = true;
+              try {
+                await db.execute('VACUUM INTO ?', [filename]);
                 exportEntered.release();
                 await releaseExport.reached;
+              } finally {
                 inExport = false;
-                return { rows: [] };
               }
-              if (sql.startsWith('DETACH')) {
-                await db.execute(sql);
-                attached = false;
-                return { rows: [] };
-              }
-              return sql === 'PRAGMA main.user_version'
-                ? { rows: [{ user_version: 1 }] }
-                : db.execute(sql);
             },
           }),
         ),
-      openSnapshot: () => snapshot as never,
+      openSnapshot,
     });
   return {
     conversation,
@@ -137,13 +133,17 @@ async function setupOverlap(pauseAt: 'key-lookup' | 'recheck-confirm') {
     releaseExport,
     runBackup,
     insideOpens: () => insideOpens,
-    attached: () => attached,
+    copyActive: () => inExport,
     async close(tasks: readonly (Promise<unknown> | undefined)[]) {
       releasePause.release();
       releaseExport.release();
       await Promise.allSettled(tasks);
       app.store.dispose();
-      await conversation.close();
+      try {
+        await conversation.close();
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
     },
   };
 }
@@ -189,7 +189,7 @@ test.each(['leave', 'foreground'] as const)(
       trigger =
         triggerKind === 'leave' ? controller.leave() : controller.foreground();
       await h.exportEntered.reached;
-      expect(h.attached()).toBe(true);
+      expect(h.copyActive()).toBe(true);
       expect(screenReadsSuspended()).toBe(true);
       expect(h.glance).toEqual({ opened: 1, closed: 1, reads: 1 });
       expect(JSON.stringify(h.app.shown())).toBe(shownBefore);
@@ -206,7 +206,7 @@ test.each(['leave', 'foreground'] as const)(
         trigger,
       ]);
       await settle();
-      expect(h.attached()).toBe(false);
+      expect(h.copyActive()).toBe(false);
       expect(outcome.status).toBe('committed');
       expect(result.read).toBe(true);
       expect(h.insideOpens()).toBe(0);
