@@ -89,7 +89,13 @@ export async function seedOverviewHistoryHydration(
       },
     },
   });
+  // The presentation hold is bound to this exact successfully saved revision.
+  return { identity, runId: saved.runId, revision: saved.revision };
 }
+
+export type HistoryHydrationTarget = Awaited<
+  ReturnType<typeof seedOverviewHistoryHydration>
+>;
 
 /** Fix the persisted input size before mounting the stock Overview route. */
 async function seedHistoryTurns(
