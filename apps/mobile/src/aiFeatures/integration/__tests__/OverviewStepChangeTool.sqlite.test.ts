@@ -14,6 +14,7 @@ import { saveOverviewMetricSelection } from '../../../routes/overview/metricSele
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
+import { materialValues } from '../materialValues';
 
 test('the live ordinary registry reads and restores one exact Steps comparison after exact native admission', async () => {
   const now = new Date(2035, 0, 21, 16);
@@ -112,7 +113,7 @@ test('the live ordinary registry reads and restores one exact Steps comparison a
       await saveOverviewMetricSelection(records, ['steps', 'sleep']);
       const result = await live.search(request);
       if ('status' in result) throw Error('Expected bounded fact.');
-      expect(result.items.map(item => item.content)).toEqual([
+      expect(result.items.map(item => materialValues(item.content))).toEqual([
         'overview_step_change: ' +
           JSON.stringify({
             metric: 'steps',

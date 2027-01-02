@@ -2,6 +2,7 @@ import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSumm
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { fingerprintConsentSnapshot } from '../../agent/execution/consentFingerprint';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { addReadableMaterial } from './materialValues';
 import {
   answerFigureReaders,
   type OpenAnswerRecords,
@@ -54,7 +55,7 @@ export async function prepareWorkoutHeartRateEvidence(
     reviewState: 'unknown',
   };
   return (registry: LocalEvidenceReferenceRegistry) =>
-    registry.add({
+    addReadableMaterial(registry, {
       reference,
       content: kind + ': ' + JSON.stringify(proof.fact),
       ...answerFigureReaders(proof.dependencies, proof.revalidate, open),

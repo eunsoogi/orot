@@ -7,6 +7,7 @@ import {
 } from './openAnswerSource';
 import type { EvidenceSourceDocument } from './evidenceSourceDocument';
 import { fingerprint, stableJson } from './evidenceUtils';
+import { addReadableMaterial, readableMaterialText } from './materialValues';
 
 type Receipt = { readonly revision: string };
 type Observations = Extract<
@@ -90,8 +91,9 @@ export function createOverviewMetricEvidence<
   }
   const validSource = (source: SavedRecordSummarySource) =>
     validReference(source.reference) && spec.validRecords(source);
-  const content = (prepared: P) =>
+  const typedContent = (prepared: P) =>
     spec.label(prepared.retained) + ': ' + JSON.stringify(prepared.fact);
+  const content = (prepared: P) => readableMaterialText(typedContent(prepared));
 
   function register(
     registry: LocalEvidenceReferenceRegistry,
@@ -101,7 +103,7 @@ export function createOverviewMetricEvidence<
   ) {
     const { retained } = prepared;
     const id = spec.prefix(retained) + retained.revision;
-    return registry.add({
+    return addReadableMaterial(registry, {
       reference: original ?? {
         sourceKind: 'personal_record',
         sourceId: id,
@@ -113,7 +115,7 @@ export function createOverviewMetricEvidence<
         effectiveTime: null,
         reviewState: 'unknown',
       },
-      content: content(prepared),
+      content: typedContent(prepared),
       ...answerFigureReaders(prepared.observations, prepared.revalidate, open),
     });
   }

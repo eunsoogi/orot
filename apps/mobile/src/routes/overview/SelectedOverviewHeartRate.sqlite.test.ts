@@ -13,6 +13,7 @@ import { ensureHealthContextGeneration } from '../../healthEvidence/healthContex
 import { saveOverviewMetricSelection } from './metricSelection';
 import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 import { readSelectedOverviewHeartRate } from './selectedOverviewHeartRate';
+import { materialValues } from '../../aiFeatures/integration/materialValues';
 
 const scenarios = ['current', 'changed', 'lock', 'period'] as const;
 const metrics = [
@@ -170,12 +171,11 @@ test.each(
       });
       expect(genericRead).not.toHaveBeenCalled();
       if (scenario === 'current' || scenario === 'changed') {
-        expect(answer).toMatchObject({
-          items: [
-            { content: 'overview_heart_rate: ' + JSON.stringify(result.fact) },
-          ],
-        });
         if (!('items' in answer)) throw new Error('Expected evidence batch.');
+        expect(answer.items.map(item => materialValues(item.content))).toEqual([
+          'overview_heart_rate: ' + JSON.stringify(result.fact),
+        ]);
+        expect(answer.items[0]!.content).toContain('회/분');
         expect(hasHeartRateAnswerSource(answer.items, registry)).toBe(true);
         // A later change to the displayed rows retires the evidence.
         if (scenario === 'changed') await put('a1', 10, 71, 'a');

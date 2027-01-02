@@ -2,6 +2,7 @@ import { installConsentFingerprint } from '../../../test-support/consentFingerpr
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
+import { materialValues } from '../../aiFeatures/integration/materialValues';
 import { registerOverviewStepEvidence } from '../../aiFeatures/integration/overviewStepEvidence';
 import { restoreConversationArtifact } from '../../aiFeatures/integration/restoreConversationArtifact';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
@@ -88,7 +89,7 @@ test('the authoritative steps series agrees with the selected widget without poo
         now: () => now.getTime(),
       });
     const original = await prepare();
-    expect(original?.content).toBe(
+    expect(original?.typedContent).toBe(
       'overview_step_fact: ' +
         JSON.stringify({
           metric: 'steps',
@@ -96,6 +97,15 @@ test('the authoritative steps series agrees with the selected widget without poo
           date: evidence?.metric.latest.date,
           count: evidence?.metric.latest.value,
           partial: true,
+        }),
+    );
+    expect(original?.content).toBe(
+      'overview_step_fact: ' +
+        JSON.stringify({
+          statistic: 'selected_sensor_recorded_daily_sum',
+          date: evidence?.metric.latest.date,
+          partial: true,
+          steps: `${evidence?.metric.latest.value} 걸음`,
         }),
     );
     expect(original?.content).not.toContain('synthetic-tracker');
@@ -125,6 +135,7 @@ test('the authoritative steps series agrees with the selected widget without poo
     if (!original) throw new Error('Missing valid Steps result.');
     const registry = new LocalEvidenceReferenceRegistry();
     const item = registerOverviewStepEvidence(registry, original);
+    expect(materialValues(item.content)).toBe(original.typedContent);
     const captured = await captureConversationSources([item], registry, signal);
     const storage = createConversationArtifactStorage(database);
     await storage.createSession(

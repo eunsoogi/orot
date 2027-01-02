@@ -4,6 +4,7 @@ import { createConversationArtifactDiscovery } from '../conversationArtifactDisc
 import { createConversationArtifactTool } from '../conversationArtifactTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
+import { formatDateTime } from '../../../i18n';
 
 test('searches prior conversations with scoped cursors, bounded payloads and deletion-aware citations', async () => {
   await withMigratedDatabase(async connection => {
@@ -53,6 +54,9 @@ test('searches prior conversations with scoped cursors, bounded payloads and del
     if ('status' in first) throw new Error('Unexpected consent result');
     expect(first.items).toHaveLength(1);
     expect(first.items[0]?.content).toContain('Historical AI-generated');
+    expect(JSON.parse(first.items[0]!.content).at).toBe(
+      formatDateTime(new Date('2026-10-05T00:00:00.000Z')),
+    );
     expect(JSON.parse(first.items[0]!.content)).not.toHaveProperty(
       'completion',
     );

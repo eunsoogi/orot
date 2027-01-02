@@ -13,6 +13,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
+import { materialValues } from '../materialValues';
 
 test('ordinary Sleep Recent Changes follows the display interval union and retains every approved overlapping source row', async () => {
   const now = new Date(2035, 0, 21, 16);
@@ -131,7 +132,7 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
     });
     const result = await search();
     expect(result.items).toHaveLength(1);
-    const content = result.items[0]!.content;
+    const content = materialValues(result.items[0]!.content);
     expect(JSON.parse(content.slice(content.indexOf(': ') + 2))).toEqual({
       metric: 'sleep',
       statistic: 'compatible_sleep_sources_recorded_day_mean',
@@ -202,6 +203,10 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
     await saveOverviewMetricSelection(records, ['sleep', 'steps']);
     expect((await display()).chart.metrics.sleep?.comparison?.recent).toBe(240);
     await expect(guarded(replacement.items)).resolves.toBe(false);
-    await expect(search()).resolves.toMatchObject({ items: [{ content }] });
+    const reselected = await search();
+    expect(reselected).toMatchObject({
+      items: [{ content: result.items[0]!.content }],
+    });
+    expect(materialValues(reselected.items[0]!.content)).toBe(content);
   });
 });

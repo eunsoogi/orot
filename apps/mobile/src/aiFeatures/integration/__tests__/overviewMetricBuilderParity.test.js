@@ -2,6 +2,8 @@ import { mockNativeModulePerTest } from '../../../../test-support/installNativeM
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { fingerprint } from '../evidenceUtils';
+import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { materialValues } from '../materialValues';
 import {
   asOf,
   cap,
@@ -90,20 +92,23 @@ test.each(Object.keys(modules))(
       (await res(receipt, { ...input, now: () => asOf.getTime() })).retained,
       receipt,
     );
-    let registered;
-    const registry = {
-      add(entry) {
-        registered = entry;
-        return { reference: entry.reference, content: entry.content };
-      },
-    };
+    const registry = new LocalEvidenceReferenceRegistry();
+    const admission = jest.spyOn(registry, 'add');
     const card = register(registry, initial);
+    const registered = admission.mock.calls[0][0];
+    const original = registry.resolve(card);
+    assert.deepStrictEqual(original, registered.reference);
+    const typed = materialValues(card.content);
+    assert.deepStrictEqual(
+      JSON.parse(typed.slice(typed.indexOf(': ') + 2)),
+      initial.fact,
+    );
     const deps = initial.observations.map(r => ({
       kind: r.kind,
       id: r.record.id,
       revision: fingerprint(r.record),
     }));
-    const saved = { reference: card.reference, records: deps };
+    const saved = { reference: original, records: deps };
     assert(valid(saved));
     assert(
       !valid({
@@ -127,14 +132,14 @@ test.each(Object.keys(modules))(
     const result = await registered.readSource(c.signal);
     assert.equal(result.status, 'available');
     assert.deepStrictEqual(
-      (
+      registry.resolve(
         await restore(
           { ...saved, records: [...deps].reverse() },
           registry,
           async () => initial,
           c.signal,
-        )
-      ).reference,
+        ),
+      ),
       saved.reference,
     );
     assert.equal(

@@ -22,6 +22,8 @@ import {
 } from './savedReports';
 import {
   carriedSummaryFits,
+  readableCarriedReport,
+  readableCarriedTurn,
   type CarriedReportEntry,
   type CarriedSummaryMaterial,
   type CarriedTurnEntry,
@@ -196,7 +198,10 @@ export async function carriedSummaryMaterial(
     if (reserved.has(item.id)) continue;
     const loaded = await item.load();
     if (!loaded || loaded === 'later') continue;
-    const entry = 'turn' in loaded ? loaded.turn : loaded.entry;
+    const entry =
+      'turn' in loaded
+        ? readableCarriedTurn(loaded.turn)
+        : readableCarriedReport(loaded.entry);
     conversationTokens += estimatedTextTokens(JSON.stringify(entry));
     if (conversationTokens > sizes.conversationTokens) break;
     if ('turn' in loaded) {

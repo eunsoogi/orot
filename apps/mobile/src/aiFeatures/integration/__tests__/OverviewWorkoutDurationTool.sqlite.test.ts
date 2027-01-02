@@ -15,6 +15,7 @@ import { saveOverviewMetricSelection } from '../../../routes/overview/metricSele
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
+import { materialValues } from '../materialValues';
 
 test('the live ordinary registry reads and restores one exact Workouts duration after exact native admission', async () => {
   const now = new Date(2035, 0, 21, 16);
@@ -138,7 +139,7 @@ test('the live ordinary registry reads and restores one exact Workouts duration 
         await saveOverviewMetricSelection(records, ['workouts', 'steps']);
         const result = await live.search(request);
         if ('status' in result) throw Error('Expected bounded fact.');
-        expect(result.items.map(item => item.content)).toEqual([
+        expect(result.items.map(item => materialValues(item.content))).toEqual([
           'overview_workout_duration: ' +
             JSON.stringify({
               metric: 'workout_duration',

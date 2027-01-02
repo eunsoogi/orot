@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { formatDateTime } from '../../i18n';
 import { selectedTextProvider } from '../../providers/testSupport/selectedTextProvider';
 import { noteCarriedReport } from '../../storage/carriedSummaryStore';
 import {
@@ -74,7 +75,9 @@ describe.each(routeNames)('%s', route => {
       expect(f.requests).toHaveLength(2);
       // The report went through the saved day; only the person's words remain.
       expect(f.input().turns).toEqual([
-        { at: later(5), question: '오늘 하루를 요약해 주세요' },
+        {
+          q: [formatDateTime(new Date(later(5))), '오늘 하루를 요약해 주세요'],
+        },
       ]);
     }));
 
@@ -93,7 +96,9 @@ describe.each(routeNames)('%s', route => {
       expect(
         f
           .input()
-          .reports.map((report: { kind: string }) => report.kind)
+          .reports.map((report: { kind: string | [string, string] }) =>
+            Array.isArray(report.kind) ? report.kind[0] : report.kind,
+          )
           .sort(),
       ).toEqual(['daily_summary', 'disease_possibility']);
       expect(await f.summary()).toEqual(['새 요약 문장입니다.']);

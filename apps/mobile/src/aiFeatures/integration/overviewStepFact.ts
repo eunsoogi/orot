@@ -1,5 +1,6 @@
 import { fingerprintConsentSnapshot } from '../../agent/execution/consentFingerprint';
 import { fingerprint, stableJson } from './evidenceUtils';
+import { readableMaterialText } from './materialValues';
 import { decodeRetainedOverviewStepFact } from './retainedOverviewStepFact';
 import type { readSelectedOverviewStepEvidence } from '../../routes/overview/selectedOverviewStepEvidence';
 
@@ -115,9 +116,10 @@ export async function prepareOverviewStepFact(
     revision: initial.revision,
   });
   if (!retained) return;
-  const content = 'overview_step_fact: ' + JSON.stringify(initial.fact);
+  const typedContent = 'overview_step_fact: ' + JSON.stringify(initial.fact);
   return Object.freeze({
-    content,
+    content: readableMaterialText(typedContent),
+    typedContent,
     retained,
     // Private original rows, never included in provider content.
     observations: initial.observations,

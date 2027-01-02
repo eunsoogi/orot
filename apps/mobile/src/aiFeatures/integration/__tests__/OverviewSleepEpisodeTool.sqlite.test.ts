@@ -15,6 +15,7 @@ import { saveOverviewMetricSelection } from '../../../routes/overview/metricSele
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
+import { materialValues } from '../materialValues';
 
 test('the live ordinary registry reads and restores one exact Sleep episode after exact native admission', async () => {
   const now = new Date(2035, 0, 21, 16);
@@ -124,9 +125,9 @@ test('the live ordinary registry reads and restores one exact Sleep episode afte
       const defaultResult = await live.search(request);
       if ('status' in defaultResult)
         throw Error('Expected bounded default fact.');
-      expect(defaultResult.items.map(item => item.content)).toEqual([
-        expectedContent,
-      ]);
+      expect(
+        defaultResult.items.map(item => materialValues(item.content)),
+      ).toEqual([expectedContent]);
       await saveOverviewMetricSelection(records, ['steps', 'bodyMass']);
       const empty = await live.search(request);
       if ('status' in empty) throw Error('Expected bounded empty result.');
@@ -137,7 +138,9 @@ test('the live ordinary registry reads and restores one exact Sleep episode afte
       await saveOverviewMetricSelection(records, ['sleep', 'steps']);
       const result = await live.search(request);
       if ('status' in result) throw Error('Expected bounded fact.');
-      expect(result.items.map(item => item.content)).toEqual([expectedContent]);
+      expect(result.items.map(item => materialValues(item.content))).toEqual([
+        expectedContent,
+      ]);
       expect(JSON.stringify(result)).not.toContain('isolated-sensor');
       expect(JSON.stringify(result)).not.toContain('private-sleep-episode');
       expect(await registry.revalidateEvidence(result.items, signal)).toBe(

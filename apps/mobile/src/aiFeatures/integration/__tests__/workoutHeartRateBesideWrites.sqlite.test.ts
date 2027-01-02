@@ -29,7 +29,11 @@ const start = async (kind: FileTurnModel) => {
     saved: async () => (await app.storage.listCompletionIdentities()).length,
     /** What the model received from the view. */
     received: (requests: readonly string[]) =>
-      requests.join().match(/meanBpm\\*":(\d+)/)?.[1],
+      requests
+        .join()
+        .match(
+          /overview_workout_heart_rate: \{[^}]*?\\*"mean\\*":\\*"(\d+) 회\/분\\*"/,
+        )?.[1],
   };
 };
 type Conversation = Awaited<ReturnType<typeof start>>['conversation'];

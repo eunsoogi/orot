@@ -8,6 +8,7 @@ import { withMigratedDatabase } from '../../../../test-support/withMigratedDatab
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { localData } from '../testSupport/featureServiceFixtures';
+import { materialValues } from '../materialValues';
 
 test('the live ordinary registry reads one Steps fact after exact native admission', async () => {
   const now = new Date('2035-01-13T12:00:00.000Z');
@@ -77,7 +78,7 @@ test('the live ordinary registry reads one Steps fact after exact native admissi
       expect(read).not.toHaveBeenCalled();
       const result = await live.search(request);
       if ('status' in result) throw Error('Expected bounded fact.');
-      expect(result.items.map(item => item.content)).toEqual([
+      expect(result.items.map(item => materialValues(item.content))).toEqual([
         'overview_step_fact: {"metric":"steps","statistic":"selected_sensor_recorded_daily_sum","date":"2035-01-13","count":4321,"partial":true}',
       ]);
       expect(JSON.stringify(result)).not.toContain('isolated-sensor');

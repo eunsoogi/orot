@@ -19,6 +19,7 @@ import { installFingerprint } from '../../../storage/testSupport/vectorStore';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureLocalData } from '../localData';
 import { createProtectedOverviewWorkoutHeartRateSource } from '../protectedOverviewWorkoutHeartRateSource';
+import { materialValues } from '../materialValues';
 
 const period = {
   fromInclusive: '2035-01-02T10:00:15.000Z',
@@ -160,7 +161,7 @@ test('the same partial period agrees with Overview across a correction, deletion
       const batch = await lane.search();
       expect(batch.items).toHaveLength(1);
       const item = batch.items[0]!;
-      expect(item.content).toBe(
+      expect(materialValues(item.content)).toBe(
         'overview_workout_heart_rate: ' +
           JSON.stringify({
             category: 'workout_heart_rate',

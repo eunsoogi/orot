@@ -20,6 +20,7 @@ import { hasHeartRateAnswerSource } from '../heartRateAnswerReuse';
 import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
 import type { AiFeatureLocalData } from '../localData';
 import type { JsonObject } from '@orot/model-runtime';
+import { materialValues } from '../materialValues';
 
 test.each([
   'current',
@@ -137,7 +138,7 @@ test.each([
         ...requested,
         meanBpm: narrow ? 100 : 120,
       };
-      expect(result.items[0]?.content).toBe(
+      expect(materialValues(result.items[0]!.content)).toBe(
         'overview_workout_heart_rate: ' + JSON.stringify(expectedFact),
       );
       expect(JSON.stringify(result)).not.toContain(one.toLowerCase());

@@ -1,6 +1,7 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ArtifactMetadata } from '../../healthEvidence/artifactDiscovery';
 import { retainedResearchMetadata } from './retainedResearchSearch';
+import { readableMoment } from './readableHealthMaterial';
 
 /** Preserve complete text for interactive work; label prior output as generated, never fresh facts. */
 export function conversationArtifactExcerpt(
@@ -12,7 +13,7 @@ export function conversationArtifactExcerpt(
 ) {
   return JSON.stringify({
     kind: 'conversation_turn',
-    createdAt: metadata.createdAt,
+    at: readableMoment(metadata.createdAt),
     provider: metadata.providerId,
     model: metadata.modelId,
     sourceStatus,
@@ -38,7 +39,7 @@ export function compactConversationArtifactExcerpt(
 ) {
   return JSON.stringify({
     kind: 'conversation_turn',
-    createdAt: metadata.createdAt,
+    at: readableMoment(metadata.createdAt),
     sourceStatus,
     warning:
       'Historical AI-generated answer; open its citation for the saved result.',

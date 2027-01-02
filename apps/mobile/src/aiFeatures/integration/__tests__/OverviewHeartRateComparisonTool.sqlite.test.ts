@@ -14,6 +14,7 @@ import { createProtectedOverviewStepSource } from '../protectedOverviewStepSourc
 import { createResearchInputTracker } from '../researchInputTracker';
 import { overviewHeartRateComparisonFixture } from '../testSupport/overviewHeartRateComparisonFixture';
 import { hasHeartRateAnswerSource } from '../heartRateAnswerReuse';
+import { materialValues } from '../materialValues';
 jest.mock('../../../ragConversation/conversationExecutionNative', () =>
   require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(),
 );
@@ -131,7 +132,7 @@ test.each([
 
       if (!('items' in result)) throw new Error('Expected a bounded result.');
       expect(result.items).toHaveLength(1);
-      const content = result.items[0]!.content;
+      const content = materialValues(result.items[0]!.content);
       expect(JSON.parse(content.slice(content.indexOf(': ') + 2))).toEqual({
         metric: 'heart_rate',
         statistic: 'selected_sensor_recorded_day_mean',
