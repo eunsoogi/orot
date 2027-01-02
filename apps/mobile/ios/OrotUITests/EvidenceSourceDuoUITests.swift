@@ -16,7 +16,7 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
             "-OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE", "synthetic",
             "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
             "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-OROT_TEST_DUO_RAIL_MOUNT_OBSERVATION", "YES",
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge",
+            "-UIPreferredContentSizeCategoryName", UITestConditions.standardContentSize,
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
