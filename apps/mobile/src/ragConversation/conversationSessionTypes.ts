@@ -153,6 +153,10 @@ export type PendingTurn = {
   committed: boolean;
   /** True once generation produced an answer and ownership transferred to retention. */
   answered?: boolean;
+  /** Retained durable request ID once turn retention starts. */
+  toolMessageId?: string;
+  /** True when answer-memory save failed before the turn was interrupted. */
+  failedAnswerMemorySave?: true;
   /** Request surface intent used to isolate errors across overview surfaces. */
   readonly requestIntent?: 'possibilities' | 'conversation';
   readonly liveFinalResponseId?: number;

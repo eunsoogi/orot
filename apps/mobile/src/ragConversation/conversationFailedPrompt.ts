@@ -162,6 +162,15 @@ export function retainPartial(
   });
 }
 
+/** Preserve a different draft the user typed while a request was in flight. */
+export const restoredDraft = (
+  session: Pick<ConversationSession, 'draft'>,
+  question: string,
+) =>
+  session.draft.trim().length > 0 && session.draft.trim() !== question
+    ? session.draft
+    : question;
+
 /** Keep a failed prompt visible and restore it to the composer only when it came from there. */
 export function restoreFailedPrompt(
   find: (id: number) => ConversationSession,
@@ -175,12 +184,10 @@ export function restoreFailedPrompt(
   owner?: Pick<ConversationSession, 'errorKind' | 'errorIntent'>,
 ) {
   const session = find(id);
-  const hasDifferentDraft =
-    session.draft.trim().length > 0 && session.draft.trim() !== question;
   update(id, {
     pendingMessage: null,
     ...(restorePromptToComposer
-      ? { draft: hasDifferentDraft ? session.draft : question }
+      ? { draft: restoredDraft(session, question) }
       : {}),
     messages: session.messages.map(message =>
       message.id === userMessageId

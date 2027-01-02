@@ -176,9 +176,17 @@ export function restartConversationMessage(
       attempt.responseId,
     );
   }
+  const failedAnswerSave = Boolean(response?.unsavedAnswerMemory);
+  if (failedAnswerSave && session?.draft.trim() === question.trim())
+    store.setDraft(id, '');
   return store.sendPrompt(
     id,
     question,
-    entryIntentSender(store, id, send, 'shortcut'),
+    entryIntentSender(
+      store,
+      id,
+      send,
+      failedAnswerSave ? 'composer' : 'shortcut',
+    ),
   );
 }

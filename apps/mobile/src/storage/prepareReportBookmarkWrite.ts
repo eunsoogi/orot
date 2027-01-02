@@ -16,7 +16,5 @@ export async function prepareReportBookmarkWrite(
   await ensure();
   if (!(await admitted())) return;
   return (write: Parameters<SqlDatabase['transaction']>[0]) =>
-    confirmProtected
-      ? transactionWithAdmission(database, admitted, write)
-      : database.transaction(write);
+    transactionWithAdmission(database, admitted, write, current);
 }

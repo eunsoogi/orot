@@ -10,6 +10,7 @@ import {
   plainEnding,
   sameWord,
   wordCase,
+  wordGroupsOf,
   wordsOf,
 } from './statementWords';
 
@@ -22,23 +23,24 @@ const holds = (one: string, other: string) => {
 
 /** The names of a request, each with the words that stand together for it. */
 function namesOfRequest(sentence: string) {
-  const words = wordsOf(sentence);
-  const naming = new Set(namesIn(words).filter(word => !isKindName(word)));
   const found: string[][] = [];
-  let open = false;
-  for (const word of words) {
-    if (open && bare(word) === '약') {
-      found.at(-1)!.push(word);
-      open = false;
-      continue;
+  for (const words of wordGroupsOf(sentence)) {
+    const naming = new Set(namesIn(words).filter(word => !isKindName(word)));
+    let open = false;
+    for (const word of words) {
+      if (open && bare(word) === '약') {
+        found.at(-1)!.push(word);
+        open = false;
+        continue;
+      }
+      if (!naming.has(word)) {
+        open = false;
+        continue;
+      }
+      if (open) found.at(-1)!.push(word);
+      else found.push([word]);
+      open = wordCase(word).case === undefined;
     }
-    if (!naming.has(word)) {
-      open = false;
-      continue;
-    }
-    if (open) found.at(-1)!.push(word);
-    else found.push([word]);
-    open = wordCase(word).case === undefined;
   }
   return found;
 }

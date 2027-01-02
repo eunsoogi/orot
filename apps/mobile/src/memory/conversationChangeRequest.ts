@@ -1,12 +1,17 @@
-import { calledByAnotherName, sameRequestedName } from './calledByAnotherName';
+import { sameRequestedName } from './calledByAnotherName';
+import {
+  excludesItem,
+  keepClause,
+  removalReference,
+  splitRequestClauses,
+} from './conversationChangeClauses';
 import { namedBy, namesSomething, type NamedItem } from './statementNames';
+export { removalReference } from './conversationChangeClauses';
 
 const remove =
-  /잊어|잊자|지워|지우|삭제|없애|제거|빼\s*(?:줘|주|버|자)|취소|\b(?:forget|delete|remove|erase|drop|cancel)\b/iu;
+  /잊어|잊자|잊고|지워|지우|삭제|없애|제거|빼\s*(?:줘|주|버|자)|취소|\b(?:forget|delete|remove|erase|drop|cancel)\b/iu;
 const ended =
   /(?:^|\s)(?:안|못)\s|않|없|끊|그만|중단|더\s*이상|나았|완치|끝났|아니[야에라]|\b(?:not|no longer|never|anymore|stopped|quit|cured|recovered)\b|n['’]t\b/iu;
-const keep =
-  /(?:잊|지우|삭제하|없애|제거하|빼|취소하)지\s*(?:는|도|를)?\s*(?:마|말|않)|\b(?:do\s+not|don['’]?t|never)\s+(?:forget|delete|remove|erase|drop|cancel)\b/iu;
 const question = /[?？]|(?:까요?|나요|는지|은지)\s*[.!。]*\s*$/u;
 const polite =
   /줄래|주실래|주시겠|줄\s*수|\b(?:can|could|would|will)\s+you\b/iu;
@@ -18,7 +23,7 @@ const correct =
   /고쳐|고치|수정|정정|바꿔|바꾸|바로잡|업데이트|기억해|\b(?:correct|fix|update|change|remember)\b/iu;
 // A request to change something that is stored, unlike a new fact.
 const fix =
-  /(?:고쳐|바꿔|바로잡아|옮겨|미뤄|당겨|늦춰)\s*(?:줘|주|줄|줬|달라|놔|둬|[.!]|$)|(?:수정|정정|변경|업데이트|연기)\s*(?:좀\s*)?해\s*(?:줘|주|줄|달라|[.!]|$)|(?:^|please\s+|you\s+)(?:correct|fix|update|change|move|reschedule)\b/iu;
+  /(?:고쳐|바꿔|바로잡아|옮겨|미뤄|당겨|늦춰)\s*(?:줘|주|줄|줬|달라|놔|둬|주고|[.!]|$)|(?:수정|정정|변경|업데이트|연기)\s*(?:좀\s*)?해\s*(?:줘|주|줄|달라|주고|[.!]|$)|(?:고치|바꾸|바로잡|옮기|미루|당기|늦추|(?:수정|정정|변경|업데이트|연기)\s*하)고[,，;]?\s*$|(?:^|please\s+|you\s+)(?:correct|fix|update|change|move|reschedule)\b/iu;
 const range = /전부|모두|모든|싹|(?:^|\s)다\s|\b(?:all|every|everything)\b/iu;
 // "그거", "이 기억" or "it": the item is known from the conversation. "이 문서"
 // points at something that is neither a memory nor a record.
@@ -35,15 +40,18 @@ export const pointsBack = (message: string) =>
     !namesSomething(withoutAcknowledgement(message)));
 const quoted = /["“”「『][^"“”」』]*["”」』]/gu;
 
-/** The sentences of a message, each also without what it only quotes. */
+/** The sentences and linked request clauses of a message, each also without quotes. */
 function sentences(message: string) {
-  // Hidden quotes keep length so both texts split identically.
   const own = message.replace(quoted, text => ' '.repeat(text.length));
   let start = 0;
-  return own.split(/(?<=[.!?。？\n])(?!\d)/u).map(part => {
+  return own.split(/(?<=[.!?。？\n])(?!\d)/u).flatMap(part => {
     const whole = message.slice(start, start + part.length);
     start += part.length;
-    return { whole, own: part };
+    return splitRequestClauses(
+      part,
+      whole,
+      clause => fix.test(clause.trim()) || asksToRemove(clause),
+    );
   });
 }
 
@@ -67,19 +75,6 @@ function reference(own: string, whole: string) {
 /** An explicit contrast names the old fact before the replacement. */
 export const correctionReference = (said: string) =>
   said.split(/\s+(?:아니라|말고)(?=[\s,，、]|$)[\s,，、]*/u, 1)[0] ?? said;
-
-export function removalReference(said: string) {
-  const re = /\s+(?:말고|빼고|제외하고|남기고|(?:그대로|남겨)\s*두고|놔두고)/u;
-  const marker = new RegExp(
-    `${re.source}(?=[\\s,，、]|$)[\\s,，、]*`,
-    'u',
-  ).exec(said);
-  if (!marker) return { wanted: said };
-  return {
-    excluded: said.slice(0, marker.index),
-    wanted: said.slice(marker.index + marker[0].length),
-  };
-}
 
 /** Whether a sentence names this item: `unique` when it fits no other as well,
  * `shared` when only the conversation can tell which one is meant, `other` when
@@ -141,38 +136,36 @@ export const asksToCorrect = (message: string) =>
 export const asksToFix = (message: string) =>
   sentences(message).some(({ own }) => fix.test(own.trim()));
 
-const asksToRemove = (own: string) =>
-  !keep.test(own) &&
-  remove.test(own) &&
-  (!question.test(own) || polite.test(own));
-
-export const asksForSomethingStored = (sentence: string) =>
-  asksToFix(sentence) ||
-  /(?:지워|삭제해|없애|잊어)\s*(?:줘|주|버려|[.!。]*$)/u.test(sentence);
-
-/** Whether the person asks for a change or a removal of something stored. */
-export const asksToEdit = (message: string) =>
-  asksToFix(message) || sentences(message).some(({ own }) => asksToRemove(own));
-
-/** A past-tense account of a removal can settle a fact, but is not a request. */
-export const explicitlyAsksToEdit = (message: string) =>
-  asksToFix(message) || hasRemovalRequest(message);
-
-export const hasRemovalRequest = (message: string) =>
-  sentences(message).some(
+const asksToRemove = (own: string) => {
+  const { excluded, wanted } = removalReference(own);
+  const target = excluded ? wanted : own;
+  return (
+    !keepClause.test(target) &&
+    remove.test(target) &&
+    (!question.test(target) || polite.test(target))
+  );
+};
+export const asksForSomethingStored = (s: string) =>
+  asksToFix(s) ||
+  /(?:지워|삭제해|없애|잊어)\s*(?:줘|주|버려|[.!。]*$)/u.test(s);
+export const asksToEdit = (m: string) =>
+  asksToFix(m) || sentences(m).some(({ own }) => asksToRemove(own));
+export const explicitlyAsksToEdit = (m: string) =>
+  asksToFix(m) || hasRemovalRequest(m);
+export const hasRemovalRequest = (m: string) =>
+  sentences(m).some(
     ({ own }) =>
       asksToRemove(own) &&
       !/(?:했|됐|되었|졌|앴)(?:어(?:요)?|다|습니다)[.!。]*\s*$/u.test(own),
   );
-
-export const requestClauses = (message: string) =>
-  sentences(message).flatMap(({ own, whole }) =>
+export const requestClauses = (m: string) =>
+  sentences(m).flatMap(({ own, whole }) =>
     asksToFix(own) || asksToRemove(own)
       ? [{ text: whole, target: reference(own, whole) }]
       : [],
   );
-export const requestsIn = (message: string) =>
-  requestClauses(message).map(({ target }) => target);
+export const requestsIn = (m: string) =>
+  requestClauses(m).map(({ target }) => target);
 
 export type FixedKind = 'recording' | 'document' | 'health';
 const fixedKinds: Readonly<Record<FixedKind, string>> = {
@@ -208,11 +201,15 @@ export function removalInMessage<Item extends NamedItem>(
   items: readonly Item[],
 ): 'none' | 'other' | NamedHow {
   message = withoutAcknowledgement(message);
-  const asking = sentences(message)
+  const parts = sentences(message);
+  const kept = parts
+    .filter(({ own }) => !asksToRemove(own) && keepClause.test(own))
+    .map(({ whole }) => whole);
+  const asking = parts
     .filter(
       ({ own }) =>
         asksToRemove(own) ||
-        (!keep.test(own) && ended.test(own) && !question.test(own)),
+        (!keepClause.test(own) && ended.test(own) && !question.test(own)),
     )
     .map(({ own, whole }) => ({
       own,
@@ -221,11 +218,10 @@ export function removalInMessage<Item extends NamedItem>(
   if (!asking.length) return 'none';
   const eligible = asking.filter(
     ({ excluded }) =>
-      !excluded ||
       !item ||
       !(
-        namedBy(excluded, item, true) instanceof Set ||
-        calledByAnotherName(excluded, [item])
+        (excluded && excludesItem(excluded, item, items)) ||
+        kept.some(clause => excludesItem(clause, item, items))
       ),
   );
   const all = ({ wanted }: { wanted: string }) =>

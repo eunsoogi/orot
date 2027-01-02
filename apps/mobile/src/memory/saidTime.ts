@@ -20,6 +20,30 @@ const amounts = (message: string, unit: string) =>
   [...message.matchAll(new RegExp(`${count}\\s*${unit}`, 'giu'))]
     .map(match => value(match[1]!))
     .filter(Boolean);
+const clockAmounts = (message: string, unit: string) =>
+  [...message.matchAll(new RegExp(`${count}\\s*${unit}`, 'giu'))]
+    .map(match => value(match[1]!))
+    .filter(n => n >= 0 && Number.isFinite(n));
+const colonPattern =
+  /(?:(오전|새벽|아침)|(오후|저녁))?\s*(?<!\d)(\d{1,2}):(\d{2})(?!\d)(?:\s*(am|pm)\b)?/giu;
+function colonTimes(message: string) {
+  const times: number[] = [];
+  for (const match of message.matchAll(colonPattern)) {
+    const [, amWord, pmWord, rawHour, rawMinute, meridiem] = match;
+    const h = Number(rawHour);
+    const m = Number(rawMinute);
+    if (h > 23 || m > 59) continue;
+    const suffix = meridiem?.toLowerCase();
+    const isAm = suffix === 'am' || (!suffix && Boolean(amWord));
+    const isPm = suffix === 'pm' || (!suffix && Boolean(pmWord));
+    if (isPm) {
+      if (h !== 0) times.push((h < 12 ? h + 12 : h) * 60 + m);
+    } else if (isAm) {
+      if (h <= 12) times.push((h === 12 ? 0 : h) * 60 + m);
+    } else times.push(h * 60 + m);
+  }
+  return times;
+}
 
 const relativeDays: readonly (readonly [RegExp, number])[] = [
   [/오늘|\btoday\b|\btonight\b/iu, 0],
@@ -142,24 +166,26 @@ export function saysTime(
   if (steps.includes(Math.abs(at - minuteOf(previous)))) return true;
   if (/정오|\bnoon\b/iu.test(message) && at === 12 * 60) return true;
   if (/자정|\bmidnight\b/iu.test(message) && at === 0) return true;
+  if (colonTimes(message).includes(at)) return true;
+  // Exclude matched HH:MM spans so 24-hour times never leak into 12-hour parsing.
+  const nonColon = message.replace(colonPattern, ' ');
   const hour = Math.floor(at / 60);
   const hours = [
-    ...amounts(message, '시(?!간)'),
-    ...amounts(message, '(?::\\d{2}|am\\b|pm\\b)'),
-  ];
+    ...clockAmounts(nonColon, '시(?!간)'),
+    ...clockAmounts(nonColon, '(?:am\\b|pm\\b)'),
+  ].filter(h => h <= 23);
   if (
-    !hours.some(said => said % 12 === hour % 12 && (said < 13 || said === hour))
+    !hours.some(said =>
+      said === 0 || said >= 13 ? said === hour : said % 12 === hour % 12,
+    )
   )
     return false;
-  const morning = /오전|새벽|아침|\d\s*am\b/iu.test(message);
-  const later = /오후|저녁|\d\s*pm\b/iu.test(message);
+  const morning = /오전|새벽|아침|\d\s*am\b/iu.test(nonColon);
+  const later = /오후|저녁|\d\s*pm\b/iu.test(nonColon);
   if (morning !== later && (later ? hour < 12 : hour >= 12)) return false;
   const minutes = [
-    ...amounts(message, '분'),
-    ...[...message.matchAll(/\d{1,2}:(\d{2})/gu)].map(match =>
-      Number(match[1]),
-    ),
-    ...(/시\s*반/u.test(message) ? [30] : []),
+    ...clockAmounts(nonColon, '분').filter(m => m <= 59),
+    ...(/시\s*반/u.test(nonColon) ? [30] : []),
   ];
   return minutes.length ? minutes.includes(at % 60) : at % 60 === 0;
 }

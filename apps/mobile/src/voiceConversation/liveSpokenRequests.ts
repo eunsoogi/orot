@@ -21,12 +21,13 @@ export function liveSpokenRequests() {
   let callId: string | undefined;
   let lines: readonly SpokenLine[] = [];
   let assistant: string | undefined;
-  let batch: ChangeBatch | undefined;
+  const batches = new Map<string, ChangeBatch>();
   let prior: { answer: string; wrote: () => boolean } | undefined;
   const clear = () => {
     callId = undefined;
     lines = [];
-    assistant = batch = prior = undefined;
+    assistant = prior = undefined;
+    batches.clear();
   };
   return {
     observe({ callId: call, itemId: id, role, text }: RealtimeTranscript) {
@@ -41,17 +42,23 @@ export function liveSpokenRequests() {
       const latest = lines.at(-1);
       if (latest?.id === id && latest.text === text) return;
       if (latest?.id !== id) {
-        const previous = batch;
+        const previous = latest ? batches.get(latest.id) : undefined;
         prior =
           assistant && latest
             ? { answer: assistant, wrote: () => previous?.didWrite() === true }
             : undefined;
         assistant = undefined;
       }
-      batch = undefined;
+      // Keep the same batch when one utterance ID receives caption refinements
+      // so punctuation or whitespace updates cannot reset the per-utterance limit.
       lines = [...lines.filter(line => line.id !== id), { id, text }].slice(
         -lineLimit,
       );
+      if (batches.size > lineLimit) {
+        const kept = new Set(lines.map(line => line.id));
+        for (const key of batches.keys())
+          if (!kept.has(key)) batches.delete(key);
+      }
     },
     clear,
     /** Bind the newest line as the exact request behind one tool call. */
@@ -67,15 +74,19 @@ export function liveSpokenRequests() {
         signal,
         activeRequest: () => (lines === spoken ? owner : undefined),
       });
-      return (
-        utterance && {
-          owner,
-          utterance,
-          lines: spoken.map(line => line.text),
-          prior,
-          batch: (batch ??= conversationChangeBatch(latest.text)),
-        }
-      );
+      if (!utterance) return;
+      let batch = batches.get(latest.id);
+      if (!batch) {
+        batch = conversationChangeBatch(latest.text);
+        batches.set(latest.id, batch);
+      }
+      return {
+        owner,
+        utterance,
+        lines: spoken.map(line => line.text),
+        prior,
+        batch,
+      };
     },
   };
 }

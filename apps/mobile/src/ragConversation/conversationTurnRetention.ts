@@ -122,6 +122,14 @@ export function createConversationTurnRetention(
     recordToolEvent: (
       event: import('@orot/agent-runtime').ConversationToolEvent,
     ) => recordConversationToolEvent(input, event),
+    /** Write the failed save line when an interrupted turn cannot append its reply. */
+    recordFailedMemorySave(question: string) {
+      return input.onAnswerStored?.(
+        { requestId: input.turnId, sessionId: input.sessionId, question },
+        [],
+        null,
+      );
+    },
     async save(candidate: Candidate, signal: AbortSignal) {
       if (pending || preparation)
         throw new Error('A previous save is still awaiting retry.');

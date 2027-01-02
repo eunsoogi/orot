@@ -47,6 +47,8 @@ export interface DisplayMessage extends RagConversationMessage {
   };
   /** Local source-unavailable notice; never model context or a recoverable draft. */
   readonly historyUnavailable?: true;
+  /** Stored or interrupted failed answer-save notice; never a bookmark target. */
+  readonly unsavedAnswerMemory?: true;
   readonly delivery?: import('./conversationMessageDelivery').ConversationMessageDelivery;
   readonly deliveryPending?: boolean;
   readonly localFilePrompt?: true;

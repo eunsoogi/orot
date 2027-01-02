@@ -61,6 +61,7 @@ export function retainedHistoryTurns(
     message =>
       !message.incomplete &&
       !message.historyUnavailable &&
+      !message.unsavedAnswerMemory &&
       !message.localClarification &&
       !message.localFilePrompt &&
       !(
@@ -73,6 +74,7 @@ export function retainedHistoryTurns(
     const answer = eligible[index + 1];
     return message.role === 'user' &&
       answer?.role === 'assistant' &&
+      !answer.unsavedAnswerMemory &&
       answer.retainedTurnId
       ? [{ question: message.content, id: answer.retainedTurnId }]
       : [];

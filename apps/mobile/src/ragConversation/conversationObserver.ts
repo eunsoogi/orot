@@ -183,6 +183,8 @@ export type RagConversationObserver = Pick<
   readonly onRetentionFailure?: (
     retryPreparation?: PrepareConversationRetention,
   ) => void;
+  /** Called when an answer-memory save failed before its turn ended interrupted. */
+  readonly onAnswerMemorySaveFailed?: () => void;
   /** Private preview preparation is separate from validated answer retention. */
   readonly onPreviewBoundary?: () => Promise<number>;
   readonly onPreviewPrepared?: (

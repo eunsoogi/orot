@@ -173,7 +173,10 @@ export function createConversationRetentionBridge(
                 changes: storedChangeTargets(outcome.changes, input.registry),
               }),
             ...(outcome.keptMemory && { keptMemory: outcome.keptMemory }),
-            ...(outcome.unsavedAnswerMemory && { keptMemory: null }),
+            ...(outcome.unsavedAnswerMemory && {
+              keptMemory: null,
+              unsavedAnswerMemory: true as const,
+            }),
             providerId: input.providerId,
             modelId: input.modelId,
             ...(entry?.intent === 'possibilities' && {

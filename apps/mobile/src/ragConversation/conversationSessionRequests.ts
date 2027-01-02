@@ -121,6 +121,7 @@ export function createConversationSessionRequests(
           retention && !currentFile
             ? await beginTurn(retention, id, controller.signal, onSend)
             : undefined;
+        if (retained) request.toolMessageId = retained.toolMessageId;
         returnedInput?.attach(retained);
         if (current() && (retained || hasPhoto))
           photoInput = await startRetainedRequest({

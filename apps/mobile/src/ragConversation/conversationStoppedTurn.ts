@@ -101,16 +101,19 @@ export function showStoppedConversationTurn(input: {
   if (input.status === 'interrupted') {
     const session = input.find(input.id);
     const last = session.messages.at(-1);
+    const patch = {
+      ...(input.turn?.toolMessageId &&
+        !last?.toolMessageId && { toolMessageId: input.turn.toolMessageId }),
+      ...(input.turn?.failedAnswerMemorySave && {
+        unsavedAnswerMemory: true as const,
+      }),
+      interruptionReason:
+        input.interruptionReason ?? ('provider-failed' as const),
+    };
     if (last?.role === 'assistant' && last.incomplete)
       input.update(input.id, {
-        messages: session.messages.map(message =>
-          message === last
-            ? {
-                ...message,
-                interruptionReason:
-                  input.interruptionReason ?? 'provider-failed',
-              }
-            : message,
+        messages: session.messages.map(m =>
+          m === last ? { ...m, ...patch } : m,
         ),
       });
   }
@@ -125,9 +128,8 @@ export function showStoppedConversationTurn(input: {
       // The retained assistant activity already presents the interruption once.
       input.status === 'interrupted' ? '' : undefined,
       true,
-      // Only the person's own Stop hands the question back. After any other end
-      // it stays in the conversation, which says why and can go on from there.
-      input.status === 'interrupted'
+      // Only Stop returns the question; other endings keep it in the thread.
+      input.status === 'interrupted' && !input.turn.failedAnswerMemorySave
         ? false
         : input.turn.restorePromptToComposer,
     );
@@ -151,14 +153,12 @@ export function createConversationStopHandler(input: {
   update: (id: number, change: Partial<ConversationSession>) => void;
   retainPartial: (id: number, activity: string, retainEmpty?: boolean) => void;
 }) {
-  // Stop timing uses a separate bounded sequence per controller, not private request identifiers.
-  // Unknown phase is intentional: a tap is not evidence of the OS lifecycle state.
+  // Bounded per-controller stop sequence; tap time is not an OS lifecycle state.
   const stopDiagnostics = new WeakMap<
     AbortController,
     ReturnType<typeof createExecutionDiagnostics>
   >();
-  // Synchronous callbacks cannot redirect this Stop to a replacement in the same session.
-  // Retain same-owner settlement, then release the guard before the next user event.
+  // Keep synchronous callbacks from redirecting Stop to a replacement owner.
   const stopping = new Map<
     number,
     { controller: AbortController; settled: boolean }

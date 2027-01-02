@@ -100,6 +100,7 @@ const visualSessionRetention: NonNullable<
         return false;
       },
       async recordToolEvent() {},
+      recordFailedMemorySave: () => undefined,
       async save() {},
       defer() {},
       canRetry: () => false,

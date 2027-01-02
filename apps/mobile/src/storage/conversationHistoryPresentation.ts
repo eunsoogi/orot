@@ -19,6 +19,7 @@ import { selectArchivedCitation } from './selectArchivedCitation';
 import { createProtectedPromptHistory } from './protectedPromptHistory';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { withSavedCitations } from './savedCitationProjection';
+import { markInterruptedAnswerSaveFailures } from './conversationInterruptedSaveMarks';
 import { withdrawArchivedEvidence } from './conversationWithdrawnEvidence';
 import { suppressExplicitlyRemovedHistory } from './conversationHistoryDisplayAncestorFence';
 type Row = archiveRow.ConversationHistoryPresentation;
@@ -170,6 +171,7 @@ export function createConversationProjectionReaders(
     true,
     async (tx, sessionId, version, rows, schema) => {
       await withdrawArchivedEvidence(tx, rows);
+      await markInterruptedAnswerSaveFailures(tx, rows);
       const complete = [...rows].filter(
         ([, row]) => row.status === 'complete' && !row.historyUnavailable,
       );

@@ -96,6 +96,13 @@ export const wordsOf = (text: string): readonly string[] =>
       word.replace(/^[^\p{L}\p{N}+\-−±~<>≤≥]+|[^\p{L}\p{N}%℃°+]+$/gu, ''),
     )
     .filter(Boolean);
+/** Word groups split on list separators (keeping thousands commas in numbers). */
+export const wordGroupsOf = (text: string): readonly (readonly string[])[] =>
+  text
+    .normalize('NFC')
+    .split(/(?<!\d)[,，、;]|[,，、;](?!\d)/u)
+    .map(wordsOf)
+    .filter(group => group.length > 0);
 export const compact = (text: string) =>
   text.normalize('NFC').replace(/\s+/gu, '').toLowerCase();
 

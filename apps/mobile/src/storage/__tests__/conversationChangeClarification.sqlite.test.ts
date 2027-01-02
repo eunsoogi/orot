@@ -125,6 +125,8 @@ test.each([
   '어떤 약을 안 드시게 됐나요?',
   '어떤 약을 끊으셨나요?',
   '어떤 약을 말씀하시는 건가요? 약 이름을 알려 주세요.',
+  '중단하신 약의 이름이 뭔가요?',
+  '복용을 중단하신 약은 무엇인가요?',
 ])('natural clarification question holds premature edits: %s', async asks => {
   const f = await conversationChangeFixture();
   try {
@@ -145,6 +147,30 @@ test.each([
     f.close();
   }
 });
+
+test.each(['중단하신 약의 이름이 뭔가요?', '복용을 중단하신 약은 무엇인가요?'])(
+  'single medicine holds premature edit during %s',
+  async asks => {
+    const f = await conversationChangeFixture();
+    try {
+      await f.say(before, [save(before, before)]);
+      const held = await f.say(
+        statement,
+        [change(before, resolved, statement)],
+        { answer: asks },
+      );
+      expect(held.lines).toEqual([]);
+      expect(await f.memories()).toEqual([before]);
+      const next = await f.say('아스피린이요.', []);
+      expect(next.lines).toMatchObject([{ action: 'save', state: 'done' }]);
+      expect(await f.memories()).toEqual(
+        ['이제 아스피린은 안 먹어요.', before].sort(),
+      );
+    } finally {
+      f.close();
+    }
+  },
+);
 
 test('a clarified medication saves as memory even if the model offers a record', async () => {
   const f = await conversationChangeFixture();
@@ -170,6 +196,7 @@ test('a clarified medication saves as memory even if the model offers a record',
 test.each([
   '가족분은 어떤 약을 드시나요?',
   '어떤 약국을 이용하시나요?',
+  '그 약은 언제부터 드셨나요?',
   '여행할 도시 이름을 알려 주세요.',
 ])('unrelated question does not join a bare noun reply: %s', async reply => {
   const f = await conversationChangeFixture();
@@ -187,20 +214,32 @@ test.each([
 test('non-family title requires explicit request while family history saves', async () => {
   const f = await conversationChangeFixture();
   try {
-    const boss = '팀장님이 당뇨가 있으세요.';
-    const director = '이사님이 당뇨가 있으세요.';
-    const quiet = await f.say(boss, [save(boss, boss)]);
-    const quietDir = await f.say(director, [save(director, director)]);
-    expect(quiet.lines).toEqual([]);
-    expect(quietDir.lines).toEqual([]);
+    const others = [
+      '팀장님이 당뇨가 있으세요.',
+      '이사님이 당뇨가 있으세요.',
+      '과장이 천식이 있어요.',
+      '우리 부서 김 과장이 천식이 있어요.',
+      '우리 회사 김 이사는 당뇨가 있어요.',
+      '우리 회사 사장이 당뇨가 있어요.',
+      '우리 회사 대표가 당뇨가 있어요.',
+      '우리 회사 대표가 천식이 있어요.',
+      '직장 동료가 천식이 있어요.',
+    ];
+    for (const line of others)
+      expect((await f.say(line, [save(line, line)])).lines).toEqual([]);
     expect(await f.memories()).toEqual([]);
-    const asked = await f.say(`${boss} 기억해 줘.`, [save(boss, boss)]);
-    expect(asked.lines).toMatchObject([{ action: 'save', state: 'done' }]);
-    const stress = '운동 부하 검사를 받았어요.';
-    const brother = '제 남동생이 당뇨가 있어요.';
-    await f.say(stress, [save(stress, stress)]);
-    await f.say(brother, [save(brother, brother)]);
-    expect(await f.memories()).toEqual([stress, brother, boss].sort());
+    for (const line of others)
+      expect(
+        (await f.say(`${line} 기억해 줘.`, [save(line, line)])).lines,
+      ).toMatchObject([{ action: 'save', state: 'done' }]);
+    const own = [
+      '운동 부하 검사를 받았어요.',
+      '이사 후 부산에 살아요.',
+      '이사 계획 취소됐어',
+      '제 남동생이 당뇨가 있어요.',
+    ];
+    for (const line of own) await f.say(line, [save(line, line)]);
+    expect(await f.memories()).toEqual([...own, ...others].sort());
   } finally {
     f.close();
   }

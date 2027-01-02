@@ -110,13 +110,28 @@ export const synchronousSqlHooks = new Set([
   'commitHook',
   'rollbackHook',
 ]);
+export const synchronousTrackedSqlMethods = new Set([
+  'executeSync',
+  'executeRawSync',
+  'reactiveExecute',
+  'setReservedBytes',
+  'interrupt',
+  'attach',
+  'detach',
+  'loadExtension',
+  'sync',
+  'close',
+  'delete',
+]);
 
 type TransactionBody = Parameters<SqlDatabase['transaction']>[0];
 
-const guardedTransactions = new WeakMap<
-  TransactionBody,
-  () => Promise<boolean>
->();
+type GuardedTransaction = {
+  readonly admission: () => Promise<boolean>;
+  readonly stillCurrent?: () => boolean;
+};
+
+const guardedTransactions = new WeakMap<TransactionBody, GuardedTransaction>();
 
 export function transactionAdmission(body: TransactionBody) {
   return guardedTransactions.get(body);
@@ -127,10 +142,19 @@ export function transactionWithAdmission(
   database: SqlDatabase,
   admission: () => Promise<boolean>,
   body: TransactionBody,
+  stillCurrent?: () => boolean,
 ) {
   const operation: TransactionBody = async tx => {
-    if (await admission()) await body(tx);
+    if (
+      stillCurrent?.() === false ||
+      !(await admission()) ||
+      stillCurrent?.() === false
+    ) {
+      tx.rollback();
+      return;
+    }
+    await body(tx);
   };
-  guardedTransactions.set(operation, admission);
+  guardedTransactions.set(operation, { admission, stillCurrent });
   return database.transaction(operation);
 }

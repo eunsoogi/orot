@@ -24,9 +24,9 @@ const medicine = /(?:그|이)\s+약|먹|복용|끊|중단/u;
 const questionOrAsk =
   /[?？]|(?:나요|가요|까요|세요|시겠어요|실래요|주세요|줘요|tell me|let me know)\s*[.!。]*$/iu;
 const asksMedicine =
-  /(?:(?:어떤|어느|무슨)\s+약(?:을|이|은|인지|인가|도|만|\s|$)|(?:약명|약\s*이름)(?:이|은|을)?\s*(?:뭔가요|무엇인가요|인가요|알려|말씀)|\bwhich\s+(?:medicine|medication|drug|pill)\b)/iu;
+  /(?:(?:어떤|어느|무슨)\s+약(?:을|이|은|인지|인가|도|만|\s|$)|약(?:의\s*이름|\s*이름|명)(?:이|은|을)?\s*(?:뭔가요|무엇인가요|뭐예요|뭔지|무엇인지|인가요|알려|말씀)|약(?:이|은|을)?\s+(?:뭔가요|무엇인가요|뭐예요|뭔지|무엇인지|어느\s*(?:것|거)|어떤\s*(?:것|거))|\b(?:which\s+(?:medicine|medication|drug|pill)|what(?:'s|\s+is)?\s+(?:the\s+)?(?:name\s+of\s+(?:the\s+)?)?(?:medicine|medication|drug|pill))\b)/iu;
 const asksItem =
-  /(?:(?:어떤|어느|무슨)\s+(?:것|거|기억|항목)(?:을|이|은|인지|인가)?\s*(?:말씀하시|가리키시|알려|말씀해|인가)|which\s+(?:one|item)\s+do you mean)/iu;
+  /(?:(?:어떤|어느|무슨)\s+(?:것|거|기억|항목)(?:을|이|은|인지|인가)?\s*(?:말씀하시|가리키시|알려|말씀해|인가)|(?:것|거|기억|항목)(?:이|은)?\s+(?:뭔가요|무엇인가요|뭐예요|뭔지|무엇인지)|which\s+(?:one|item)\s+do you mean)/iu;
 
 /** Only a question about the reference itself can join two user messages. */
 function asksAboutReference(said: string, answer: unknown) {

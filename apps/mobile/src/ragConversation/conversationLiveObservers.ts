@@ -176,6 +176,9 @@ export function liveConversationObservers(
       if (current()) owner.update(id, { artifactContinuation: value });
     },
     ...activity.observer,
+    onAnswerMemorySaveFailed() {
+      request.failedAnswerMemorySave = true;
+    },
     ...(preview ? conversationPreviewObserver(preview, activity) : {}),
   };
 }

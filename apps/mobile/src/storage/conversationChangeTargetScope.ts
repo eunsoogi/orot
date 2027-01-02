@@ -52,9 +52,10 @@ function fitsNamedMedication(request: string, stored: string) {
 }
 
 function fitsRequest(request: string, item: ConversationChangeItem) {
-  const kind = /(?:^|\s)(기억|기록)(?:을|를|은|는|만|도)?(?=\s|$)/u.exec(
-    request,
-  )?.[1];
+  const kind =
+    /(?:^|\s)(기억|기록)(?:을|를|은|는|만|도)?(?=\s|[,，;.]|$)/u.exec(
+      request,
+    )?.[1];
   if (kind && item.item !== (kind === '기억' ? 'memory' : 'record'))
     return false;
   if (!fitsNamedMedication(request, item.text)) return false;

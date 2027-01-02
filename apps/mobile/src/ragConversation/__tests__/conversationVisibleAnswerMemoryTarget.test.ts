@@ -81,6 +81,13 @@ test.each([
     label: 'retained ID no longer associated with its preceding question',
     latest: [{ ...unresolved, retainedTurnId: 'other-id' }],
   },
+  {
+    label: 'different interrupted topic without unsavedAnswerMemory',
+    latest: [
+      secondary,
+      { ...unresolved, incomplete: true, interruptionReason: 'protected-data' },
+    ],
+  },
 ] as { label: string; latest: readonly DisplayMessage[]; target?: string }[])(
   'does not fall back to an older durable answer after $label',
   ({ latest, target }) => {
@@ -88,5 +95,146 @@ test.each([
     expect(selected.eligible).toBeFalsy();
     if (target) expect(selected.target?.id).toBe(target);
     else expect(selected.target).toBeNull();
+  },
+);
+
+const failedSaveRequest: DisplayMessage = {
+  id: 5,
+  role: 'user',
+  content: 'Then remember that.',
+  failed: true,
+};
+const failedSaveNotice: DisplayMessage = {
+  id: 6,
+  role: 'assistant',
+  content: 'Not saved notice',
+  retainedTurnId: 'failed-save-turn',
+  unsavedAnswerMemory: true,
+};
+const interruptedSaveBubble: DisplayMessage = {
+  id: 6,
+  role: 'assistant',
+  content: '',
+  incomplete: true,
+  interruptionReason: 'protected-data',
+  unsavedAnswerMemory: true,
+};
+
+test.each([
+  {
+    label: 'completed failure notice with user row',
+    tail: [failedSaveRequest, failedSaveNotice],
+  },
+  {
+    label: 'completed failure notice without user row',
+    tail: [failedSaveNotice],
+  },
+  {
+    label: 'interrupted save bubble with user row',
+    tail: [failedSaveRequest, interruptedSaveBubble],
+  },
+  {
+    label: 'interrupted save bubble without user row',
+    tail: [interruptedSaveBubble],
+  },
+])('preserves the original answer across trailing $label', ({ tail }) => {
+  const selected = select([question, original, ...tail, request]);
+  expect(selected.target?.id).toBe(original.retainedTurnId);
+  expect(selected.eligible).toBe(true);
+});
+
+test('selects only a real new answer that follows an unsaved save notice', () => {
+  const newer: DisplayMessage = {
+    id: 8,
+    role: 'assistant',
+    content: 'New completed answer',
+    retainedTurnId: 'newer-answer',
+  };
+  const session = {
+    messages: [
+      question,
+      original,
+      failedSaveRequest,
+      failedSaveNotice,
+      secondary,
+      newer,
+      request,
+    ],
+  } as unknown as ConversationSession;
+  const retainedHistory = retainedHistoryTurns(
+    session.messages,
+    request.content,
+  );
+  const archivedAnswerMemoryTarget = archivedConversationAnswerTarget({
+    session,
+    find: () => session,
+    lease: () => undefined,
+    current: () => true,
+    currentUserId: request.id,
+    priorRetainedAnswerId: retainedHistory.at(-1)?.id,
+  });
+  const selected = answerMemorySelection({
+    observer: { archivedAnswerMemoryTarget, retainedHistory },
+    admittedAnswerIds: new Set([
+      original.retainedTurnId!,
+      newer.retainedTurnId!,
+    ]),
+  });
+  expect(selected.target?.id).toBe(newer.retainedTurnId);
+  expect(selected.eligible).toBe(true);
+});
+
+test.each(['answer', 'interrupted'] as const)(
+  'skips archived trailing unsavedAnswerMemory %s rows when resolving target',
+  kind => {
+    const savedHistoryDisplay = [
+      {
+        questionId: -1,
+        answerId: -2,
+        row: {
+          kind: 'answer' as const,
+          id: 'archived-original',
+          createdAt: '2026-11-25T00:00:00.000Z',
+          question: 'Original?',
+          answer: 'Original body',
+        },
+      },
+      {
+        questionId: -3,
+        answerId: -4,
+        row:
+          kind === 'answer'
+            ? {
+                kind: 'answer' as const,
+                id: 'archived-failed',
+                createdAt: '2026-11-25T00:00:01.000Z',
+                question: 'Save it',
+                answer: 'Not saved',
+                unsavedAnswerMemory: true as const,
+              }
+            : {
+                kind: 'interrupted' as const,
+                id: 'archived-failed',
+                createdAt: '2026-11-25T00:00:01.000Z',
+                question: 'Save it',
+                interruptionReason: 'protected-data' as const,
+                unsavedAnswerMemory: true as const,
+              },
+      },
+    ];
+    const session = {
+      messages: [request],
+      savedHistoryDisplay,
+    } as unknown as ConversationSession;
+    const target = archivedConversationAnswerTarget({
+      session,
+      find: () => session,
+      lease: () => ({ id: 's1', version: 0 }),
+      current: () => true,
+      currentUserId: request.id,
+    });
+    expect(target?.id).toBe('archived-original');
+    expect(target?.matches('Original body')).toBe(true);
+    expect(target?.current()).toBe(true);
   },
 );

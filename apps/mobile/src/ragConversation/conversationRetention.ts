@@ -37,6 +37,8 @@ export interface ConversationRetentionCandidate {
   /** The list identity of an answer or a report that this request kept, or null
    * when it could not be kept. It is not stored with the answer either. */
   readonly keptMemory?: string | null;
+  /** True when the app stored a failed save notice instead of keeping an answer. */
+  readonly unsavedAnswerMemory?: true;
   readonly providerId: string;
   readonly modelId: string;
   /** Preserve the selected exploration mode without persisting route identifiers. */
