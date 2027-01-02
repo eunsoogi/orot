@@ -142,7 +142,9 @@ async function chooseReport(
         saved,
       ]),
       choices: alert.mock.calls[0]?.[2]?.map(({ text }) => text),
-      saved: bookmarkDailyReport.mock.calls.map(([call]) => call.artifactId),
+      attempted: bookmarkDailyReport.mock.calls.map(
+        ([call]) => call.artifactId,
+      ),
       draft: input().props.value as string,
       requests: onSend.mock.calls.length + selection.generate.mock.calls.length,
     };
@@ -169,7 +171,7 @@ const chosen = {
   titles: [picker],
   told: [[`answer-${dates[1]}`, true]],
   choices: [...dates, t('savedMemory.close')],
-  saved: [`answer-${dates[1]}`],
+  attempted: [`answer-${dates[1]}`],
   draft: '',
   requests: 0,
 };
@@ -181,14 +183,21 @@ describe.each(everyModel)('%s model', (_, providerId) => {
     ).toEqual(chosen);
   });
 
-  test.each(['while choosing', 'while saving'] as const)(
-    'leaving, locking and returning %s keeps the chosen save',
-    async moment => {
-      expect(
-        await chooseReport(providerId, moment, leaveLockAndReturn),
-      ).toEqual(chosen);
-    },
-  );
+  test('leaving, locking and returning before choosing keeps the picker', async () => {
+    expect(
+      await chooseReport(providerId, 'while choosing', leaveLockAndReturn),
+    ).toEqual(chosen);
+  });
+
+  test('locking after choosing but before the write refuses it even after unlock', async () => {
+    expect(
+      await chooseReport(providerId, 'while saving', leaveLockAndReturn),
+    ).toEqual({
+      ...chosen,
+      told: [[`answer-${dates[1]}`, false]],
+      draft: command,
+    });
+  });
 
   test('a chosen Daily Summary is not written on a locked device', async () => {
     expect(
@@ -196,7 +205,7 @@ describe.each(everyModel)('%s model', (_, providerId) => {
     ).toEqual({
       ...chosen,
       told: [[`answer-${dates[1]}`, false]],
-      saved: [],
+      attempted: [],
       draft: command,
     });
   });

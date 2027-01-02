@@ -36,7 +36,7 @@ const interruptions: Record<string, (call: Call) => Promise<unknown>> = {
 };
 
 async function askToSave(call: Call, challenge = 'first') {
-  await call.say(request);
+  await call.say(request, `utterance-${challenge}`);
   await call.change({ from: statement }, challenge);
 }
 
