@@ -67,6 +67,30 @@ function orderTools<T extends { readonly id: string }>(
   );
 }
 
+/** A fresh direct answer defers optional reads, not the available catalog or
+ * their later required-evidence retry. Existing actions remain eligible. */
+export function isInitialAnswerFirst<TResult>(
+  context: RuntimeContext<TResult>,
+  state: WorkflowState,
+  requireEvidence = false,
+): boolean {
+  return (
+    context.options.task.initialNativeToolMode === 'answer-first' &&
+    context.options.provider.capabilities.toolCalling &&
+    !!context.options.task.isEvidenceIndependentResult &&
+    !context.options.initialSearch &&
+    !requireEvidence &&
+    !missingNativeEvidenceKind(context) &&
+    state.toolCalls === 0 &&
+    !state.evidenceReferences.length &&
+    !context.currentEvidence.items.length &&
+    !context.currentEvidence.coverage.length &&
+    !context.currentEvidence.conflicts.length &&
+    !context.nativeToolMessages?.length &&
+    !context.pendingNativeToolCallId
+  );
+}
+
 /** Tool definitions describe capabilities only. No record is read until a model requests it. */
 export function withNativeTools<TResult>(
   context: RuntimeContext<TResult>,
@@ -88,11 +112,23 @@ export function withNativeTools<TResult>(
     request,
     requiredKind,
   );
-  const usable = [...reads.filter((tool) => canReserveToolModelCall(tool, state)), ...mutations];
+  const answerFirst = isInitialAnswerFirst(context, state, requireEvidence);
+  const offeredReads = answerFirst ? [] : reads;
+  const offeredDeclaredResults = answerFirst
+    ? context.options.task.initialBoundActionsOnly
+      ? []
+      : declaredResults.filter(
+          ({ id }) => !context.options.task.initialReadOnlyDeclaredToolIds?.includes(id),
+        )
+    : declaredResults;
+  const usable = [
+    ...offeredReads.filter((tool) => canReserveToolModelCall(tool, state)),
+    ...mutations,
+  ];
   // A mandatory lookup never lists a tool that cannot return evidence.
   const offeredTools = requireEvidence
     ? orderTools(usable, toolOrder)
-    : orderTools([...usable, ...declaredResults], toolOrder);
+    : orderTools([...usable, ...offeredDeclaredResults], toolOrder);
   const required =
     usable.length > 0 &&
     (requiredKind ||
@@ -116,7 +152,7 @@ export function withNativeTools<TResult>(
     : !context.finalizeForConversationSize &&
         request.conversationPrefix &&
         provider.capabilities.toolChoiceNone
-      ? orderTools([...reads, ...mutations, ...declaredResults], toolOrder)
+      ? orderTools([...offeredReads, ...mutations, ...offeredDeclaredResults], toolOrder)
       : [];
   return {
     ...request,
@@ -125,9 +161,10 @@ export function withNativeTools<TResult>(
       context.nativeToolMessages,
       available,
       requiredKind,
-      new Set([...reads, ...mutations, ...declaredResults].map((tool) => tool.id)),
+      new Set([...offeredReads, ...mutations, ...offeredDeclaredResults].map((tool) => tool.id)),
       context.finalizeAfterUnchangedRead,
       context.finalizeForConversationSize,
+      answerFirst,
     ),
     ...(tools.length
       ? {

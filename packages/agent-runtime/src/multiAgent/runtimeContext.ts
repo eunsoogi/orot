@@ -81,6 +81,8 @@ export interface RuntimeContext<TResult> {
   /** This turn selected its final answer without tool declarations. */
   finalizeForConversationSize?: true;
   activeConversationTask?: import('./conversationHistorySizing').ActiveConversationTask;
+  /** Only while the first answer-first responder request is active. */
+  initialAnswerFirstOffer?: true;
   selectedConversationContext?: import('@orot/model-runtime').JsonValue;
   /** Allows at most one recovery turn when an unoffered optional tool is requested with valid evidence. */
   unofferedToolRecovered?: true;

@@ -165,27 +165,31 @@ export async function prepareTextOffer(request: TextOfferInput) {
     );
     const actions = 'actions' in prepared ? (prepared.actions ?? []) : [];
     const declared = prepared.declaredResultTools ?? [];
-    const task = bindCurrentConversationTask({
-      workflow: prepared,
-      question,
-      entryIntent: request.entryIntent ?? 'conversation',
-      authoredCurrentRequest: observer.inputOrigin === 'composer',
-      photoEvidence,
-      previousMessages: [],
-      rag: { search: noIO },
-      loadCurrentEvidence: noIO,
-    });
+    const initialEvidence = {
+      items: photoEvidence ?? [],
+      coverage: [],
+      conflicts: [],
+    };
+    const task = bindCurrentConversationTask(
+      {
+        workflow: prepared,
+        question,
+        entryIntent: request.entryIntent ?? 'conversation',
+        authoredCurrentRequest: observer.inputOrigin === 'composer',
+        photoEvidence,
+        previousMessages: [],
+        rag: { search: noIO },
+        loadCurrentEvidence: noIO,
+      },
+      initialEvidence,
+    );
     const options = {
       ...prepared,
       ...guidedReadOptions(task, prepared),
       task,
       request: question,
       context: { previousConversation: [] },
-      initialEvidence: {
-        items: photoEvidence ?? [],
-        coverage: [],
-        conflicts: [],
-      },
+      initialEvidence,
     };
     // Use the production serializer before any tool runs. A provider without
     // native calls receives no native declarations, even with a guided catalog.

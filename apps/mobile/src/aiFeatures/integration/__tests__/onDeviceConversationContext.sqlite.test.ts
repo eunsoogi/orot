@@ -57,7 +57,8 @@ test('a long session is summarized in checked bounded requests before answering,
       const inputs = summaryInputs(model);
       expect(inputs[0]!.previousSummary).toBeUndefined();
       const order = inputs.flatMap(input => input.turns.map(t => t.question));
-      expect(order).toEqual(range(1, 16));
+      // Scoped instructions leave room for one additional verbatim turn.
+      expect(order).toEqual(range(1, 15));
       for (const later of inputs.slice(1))
         expect(later.previousSummary).toBe(summaryText);
       for (const request of model.requests) {
@@ -67,7 +68,7 @@ test('a long session is summarized in checked bounded requests before answering,
         ).toBeLessThanOrEqual(window);
       }
       // The actual whole request exceeded the window; the admitted latest
-      // four with the summary have answer room. The app never emits an
+      // five with the summary have answer room. The app never emits an
       // interim partial history with a misleading notice.
       expect(await model.measure(model.measuredRequests[0]!)).toBeGreaterThan(
         window - 1280,
@@ -77,8 +78,9 @@ test('a long session is summarized in checked bounded requests before answering,
       );
       expect(live.authorize).not.toHaveBeenCalled();
       expect(live.seen).toEqual([
-        { turns: range(17, 20), summary: summaryText, omitted: false },
+        { turns: range(16, 20), summary: summaryText, omitted: false },
       ]);
+      expect([...order, ...live.seen[0]!.turns]).toEqual(range(1, 20));
       expect(await checkpointCount(first.fixture.database)).toBe(1);
     } finally {
       first.fixture.close();

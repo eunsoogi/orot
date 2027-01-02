@@ -227,18 +227,18 @@ export interface EvidenceSearchTool {
   isAvailable?(): boolean;
   /** Host-only classification for a saved permission check that cannot ask a person. */
   readonly approvalWait?: 'checkpoint-only';
-  /** Trusted external adapters may perform exactly one delegated provider request.
-   * Reserve that slot in the parent workflow before dispatch; never hide another model budget. */
+  /** Reserve one delegated provider request for a trusted external adapter in the parent budget before dispatch. */
   readonly additionalModelCalls?: 1;
   readonly description: string;
   readonly inputSchema: JsonObject;
+  /** Validate only already-parsed canonical dispatch input; never expose this schema to a provider. */
+  readonly normalizedInputSchema?: JsonObject;
   /** Preserve an authored integer minimum only on a compatible native tool adapter. */
   readonly nativeToolIntegerMinimum?: true;
-  /** Optional native generation shape. The domain schema still validates canonical inputs at dispatch. */
+  /** Optional native generation shape. The original or normalized domain schema validates canonical dispatch. */
   readonly nativeToolInputSchema?: JsonObject;
-  /** Opt in a read-only schema to one model correction. The gate compares only
-   * validated domain input with the rejected scope, without exposing it to a model.
-   * `guidance` may restate that scope only in app-owned values, never rejected text. */
+  /** A read-only schema may get one correction, gated by validated domain input matching the rejected scope.
+   * `guidance` exposes only app-owned scope values to the model, never rejected text. */
   nativeArgumentCorrection?(
     rejected: unknown,
   ): (((parsed: JsonObject) => boolean) & { readonly guidance?: string }) | undefined;

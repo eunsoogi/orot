@@ -1,3 +1,4 @@
+import { restoreEvidenceScopedConversationTask as restoreScopedConversationTask } from './ordinaryEvidenceIntentTask';
 import { restoreUnderSavingGuidance } from './savingGuidanceTask';
 import { restoreGuidedLookup, restorePrefixedLookup } from './guidedLookupTask';
 import {
@@ -56,10 +57,15 @@ export function restoreConversationTask(
   exactInput?: string,
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
+  // Restore the exact outer saving-guidance identity before decoding a scoped
+  // profile. The suffix does not change its evidence or lookup contract.
+  const noted = restoreUnderSavingGuidance(identity.taskVersion, taskVersion =>
+    restoreConversationTask({ ...identity, taskVersion }, exactInput),
+  );
+  if (noted) return noted;
+  if (/^(79|80|81):/u.test(identity.taskVersion))
+    return restoreScopedConversationTask(identity.taskVersion);
   const guided =
-    restoreUnderSavingGuidance(identity.taskVersion, taskVersion =>
-      restoreConversationTask({ ...identity, taskVersion }, exactInput),
-    ) ??
     restorePrefixedLookup(identity.taskVersion) ??
     restoreGuidedLookup(identity.taskVersion);
   if (guided) return guided;

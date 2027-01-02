@@ -21,6 +21,8 @@ export interface RagConversationRunOptions {
     status: import('./unreadSourceNotice').WebSearchStatus,
   ) => void;
   readonly question: string;
+  /** Current-turn semantic guidance, not a permission or an admitted source. */
+  readonly ordinaryEvidenceIntent?: import('@orot/agent-runtime').ConversationEvidenceIntent;
   readonly entryIntent?: ConversationIntent;
   /** App-owned non-ordinary routes can deny optional structured presentation. */
   readonly suppressA2UIPresentation?: true;

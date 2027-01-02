@@ -100,6 +100,9 @@ test.each(fileTurnModels)(
         expect(body).toContain(claim);
         expect(body).not.toContain(syntheticFiles.txt.receipt.name);
         expect(body).not.toContain('"type":"document"');
+        expect(body).not.toContain(
+          'For facts from the source attached to this turn',
+        );
         for (const secret of secrets('txt')) expect(body).not.toContain(secret);
       },
     );

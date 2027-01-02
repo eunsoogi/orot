@@ -127,6 +127,11 @@ export type RagConversationObserver = Pick<
   readonly healthPatternComposerTurn?: import('./healthPatternComposerTurn').HealthPatternComposerTurn;
   readonly templateProposalOwner?: import('./conversationTemplateOwner').ConversationTemplateOwner;
   readonly preparedTemplateOpening?: import('./conversationTemplateOwner').PreparedTemplateOpening;
+  /** A live, owner-checked router hint for this exact authored text; not consent. */
+  readonly ordinaryEvidenceIntent?: {
+    readonly request: string;
+    readonly kind: import('@orot/agent-runtime').ConversationEvidenceIntent;
+  };
   /** A model-only routing stage already used this send's optional opening budget. */
   readonly suppressContextualOpening?: true;
   /** Local-only storage permission; available only to the live request owner. */

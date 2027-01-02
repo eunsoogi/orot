@@ -68,3 +68,66 @@ test('live-only release fences committed action resumes but leaves read-only saf
   expect(resumeState({ ...state, committedAction: false }, options)).toBeDefined();
   expect(resumeState({ ...state, committedAction: true }, options)).toBeUndefined();
 });
+
+test('answer-first preserves an authorized local action while deferring optional reads', async () => {
+  const f = localActionFixture();
+  const result = await runMultiAgentWorkflow({
+    ...f.options,
+    declaredResultTools: [
+      {
+        id: 'unbound-reader',
+        description: 'Read',
+        inputSchema: { type: 'object' },
+        result: { status: 'nothing_to_act_on', reason: 'no_record' },
+      },
+      {
+        id: 'unbound-save',
+        description: 'Save',
+        inputSchema: { type: 'object' },
+        result: { status: 'nothing_to_act_on', reason: 'no_report' },
+      },
+    ],
+    task: {
+      ...f.options.task,
+      initialNativeToolMode: 'answer-first',
+      initialReadOnlyDeclaredToolIds: ['unbound-reader'],
+      isEvidenceIndependentResult: () => false,
+    },
+  });
+  expect(result.status).toBe('result');
+  expect(f.requests[0]?.tools?.map((t) => t.name)).toEqual([f.action.id, 'unbound-save']);
+  expect(f.authorize).toHaveBeenCalledTimes(1);
+  expect(f.execute).toHaveBeenCalledTimes(1);
+});
+
+test('bound-actions first offer retains actual authorization but no unbound no-op', async () => {
+  const f = localActionFixture();
+  const result = await runMultiAgentWorkflow({
+    ...f.options,
+    declaredResultTools: [
+      {
+        id: 'unbound-reader',
+        description: 'Read',
+        inputSchema: { type: 'object' },
+        result: { status: 'nothing_to_act_on', reason: 'no_record' },
+      },
+      {
+        id: 'unbound-save',
+        description: 'Save',
+        inputSchema: { type: 'object' },
+        result: { status: 'nothing_to_act_on', reason: 'no_report' },
+      },
+    ],
+    task: {
+      ...f.options.task,
+      initialNativeToolMode: 'answer-first',
+      initialReadOnlyDeclaredToolIds: ['unbound-reader'],
+      initialBoundActionsOnly: true,
+      isEvidenceIndependentResult: () => false,
+    },
+  });
+  expect(result.status).toBe('result');
+  expect(f.requests[0]?.tools?.map((t) => t.name)).toEqual([f.action.id]);
+  expect(f.authorize).toHaveBeenCalledTimes(1);
+  expect(f.execute).toHaveBeenCalledTimes(1);
+});

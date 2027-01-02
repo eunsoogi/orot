@@ -29,6 +29,17 @@ test.each(cases)(
           status: 'answer',
         });
         expect(turn.requests).toHaveLength(1);
+        // The selected source uses the common scoped task, rather than a
+        // separate prompt that sends the same user guidance twice.
+        const request = turn.requests[0]!;
+        expect(request).toContain(
+          'For facts from the source attached to this turn',
+        );
+        expect(request).not.toContain('answerRequirements');
+        expect(request).not.toContain('temporalRequirements');
+        expect(request).not.toContain(
+          'For grounded or prior_output answers, cite exact current evidence IDs',
+        );
         const source = localFileCitationFor(turn.lastRow()!);
         expect(await source?.open(live(), () => true)).toEqual(
           syntheticFiles[file].sections,
@@ -62,7 +73,11 @@ test.each(cases)(
     }),
 );
 
-test.each([{ citations: ['foreign-evidence'] }, { citations: ['e1', 'e1'] }])(
+test.each([
+  { citations: ['foreign-evidence'] },
+  { citations: ['e1', 'foreign-evidence'] },
+  { citations: ['e1', 'e1'] },
+])(
   'a model-supplied invalid current citation (%j) is not replaced by the selected source',
   ({ citations }) =>
     withRecordings(async data => {

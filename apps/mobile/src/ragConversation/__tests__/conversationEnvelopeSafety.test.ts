@@ -24,6 +24,10 @@ test('rejects citations on an independent conversation without correction', asyn
   });
   await expectNoCommittedAnswer(outcome);
   expect(f.generate).toHaveBeenCalledTimes(1);
+  const request = f.generate.mock.calls[0]?.[0];
+  expect(JSON.stringify(request?.messages)).toContain(
+    'Reply naturally with empty citations',
+  );
 });
 
 async function expectNoCommittedAnswer(

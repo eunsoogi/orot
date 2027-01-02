@@ -1,4 +1,5 @@
 import { formatAppleTurnReport } from './appleTurnReportFormat';
+import type { BenchPlanSeal } from './appleTurnAnswerPlan';
 import { median } from './appleTurnMedian';
 import {
   summarize,
@@ -79,6 +80,7 @@ export function writeAppleTurnReport(
   scenarios: readonly AppleTurnScenario[],
   rounds: number,
   directory: string | undefined,
+  plan?: BenchPlanSeal,
 ) {
   const loads = turns.flatMap(turn => [
     turn.loadBefore.loadAverage[0],
@@ -142,6 +144,16 @@ export function writeAppleTurnReport(
   );
   fs.writeFileSync(
     join(directory, 'apple-conversation-turns.json'),
-    JSON.stringify({ host, context, summaries, turns }, null, 1),
+    JSON.stringify(
+      {
+        host,
+        context,
+        summaries,
+        turns,
+        ...(plan ? { plan, sourceRevision: host.Commit } : {}),
+      },
+      null,
+      1,
+    ),
   );
 }

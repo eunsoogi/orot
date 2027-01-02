@@ -1,7 +1,7 @@
 import { settleWorkflowOperation } from './workflowOperationJournal';
 import { currentConversationRequest } from './conversationHistorySizing';
 import { conversationWirePlan } from './conversationWireSizing';
-import { bindLiveScoutGrant, prepareModelToolOffers } from './modelToolOffers';
+import { bindLiveScoutGrant, answerFirstOutcome, prepareModelToolOffers } from './modelToolOffers';
 import { liveModelSteering } from './liveModelSteering';
 import { providerReportOutput, usesProviderReportOutput } from './providerReportOutput';
 import { nativeReportRequest } from './nativeReportContext';
@@ -63,6 +63,7 @@ export async function journaledModelCall<TResult>(
   let request = nativeReportRequest(options.provider, options.execution, outputRequest.request);
   const size = conversationWirePlan(context);
   const checked = async (outcome: ModelCallOutcome, live = true): Promise<ModelCallOutcome> => {
+    outcome = answerFirstOutcome(context, request, outcome);
     if (outcome.status !== 'response') return outcome;
     if (context.finalizeForConversationSize && outcome.response.toolCalls.length)
       return { status: 'unavailable', errorCode: 'invalid_request' };

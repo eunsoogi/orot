@@ -167,39 +167,43 @@ export function createRagConversationService(
             hasHealthWindow:
               typeof data.resolveHealthContextWindow === 'function',
           });
-          const outcome = await main(
-            run.conversationRunRequest({
-              continuation: searchPlan.continuation,
-              onInitialSearchStatus: searchPlan.onInitialSearchStatus,
-              question: request,
-              photoEvidence,
-              entryContext: entry,
-              inputOrigin: observer?.inputOrigin,
-              authoredCurrentRequest: spokenPossibilityFollowup(
-                entry,
-                observer,
+          const requestOptions = run.conversationRunRequest({
+            continuation: searchPlan.continuation,
+            onInitialSearchStatus: searchPlan.onInitialSearchStatus,
+            question: request,
+            photoEvidence,
+            entryContext: entry,
+            inputOrigin: observer?.inputOrigin,
+            authoredCurrentRequest: spokenPossibilityFollowup(entry, observer),
+            analysisSelection: selected,
+            targetVisitEvidence: target.evidence,
+            dailyReportEvidence: report?.items,
+            history,
+            currentHistory,
+            historySizing,
+            retention,
+            rag: data.rag,
+            search: searchPlan.eager,
+            registry,
+            workflow: {
+              ...run.conversationRunWorkflow(
+                activeOpening.bindFinal?.(mutation.execution) ??
+                  mutation.execution,
+                historyIsCurrent,
+                guardHistory,
+                searchPlan,
               ),
-              analysisSelection: selected,
-              targetVisitEvidence: target.evidence,
-              dailyReportEvidence: report?.items,
-              history,
-              currentHistory,
-              historySizing,
-              retention,
-              rag: data.rag,
-              search: searchPlan.eager,
-              registry,
-              workflow: {
-                ...run.conversationRunWorkflow(
-                  activeOpening.bindFinal?.(mutation.execution) ??
-                    mutation.execution,
-                  historyIsCurrent,
-                  guardHistory,
-                  searchPlan,
-                ),
-                initialSearch: searchPlan.initialSearch,
-              },
-            }),
+              initialSearch: searchPlan.initialSearch,
+            },
+          });
+          const outcome = await main(
+            {
+              ...requestOptions,
+              ordinaryEvidenceIntent:
+                observer?.ordinaryEvidenceIntent?.request === request
+                  ? observer.ordinaryEvidenceIntent.kind
+                  : undefined,
+            },
             run.conversationRunInvocation(
               activeOpening.observeFinal?.(observer) ?? observer,
               Boolean(report || photo) || historyHasDurableContext(history),

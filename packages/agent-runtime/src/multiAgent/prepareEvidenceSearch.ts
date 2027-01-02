@@ -77,7 +77,8 @@ export async function invokePreparedEvidenceSearch<TResult>(
     description: tool.description,
     sourceKind: tool.sourceKind,
     execution: tool.execution,
-    inputSchema: tool.inputSchema,
+    // Revalidate the canonical shape already parsed by this exact owner on selection or restore.
+    inputSchema: tool.normalizedInputSchema ?? tool.inputSchema,
     additionalModelCalls: tool.additionalModelCalls,
     // Preserve the domain receiver even when a service implements methods on its prototype.
     parseInput: (value) => tool.parseInput(value),

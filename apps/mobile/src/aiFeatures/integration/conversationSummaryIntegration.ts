@@ -190,6 +190,19 @@ export function createConversationSummaryIntegration(input: {
         if (spentOpening && withPreparedOpening === observer)
           observer = { ...observer, suppressContextualOpening: true };
         else observer = withPreparedOpening;
+        if (
+          !target &&
+          !backgroundOrdinary &&
+          proposed?.intent === 'ordinary' &&
+          proposed.evidenceIntent
+        )
+          observer = {
+            ...observer,
+            ordinaryEvidenceIntent: {
+              request: question.trim(),
+              kind: proposed.evidenceIntent,
+            },
+          };
         if (target?.intent === 'visit-questions' && admission.prepareVisit)
           return admission.prepareVisit(
             question,

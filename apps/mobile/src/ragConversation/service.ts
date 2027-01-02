@@ -87,7 +87,10 @@ export async function runRagConversationTurn(
             ? routedStagedNativeVersion
             : undefined
         : undefined;
-    const conversationTask = bindCurrentConversationTask(options);
+    const conversationTask = bindCurrentConversationTask(
+      options,
+      initialEvidence,
+    );
     const recovery =
       stagedVersion === routedStagedNarrowVersion
         ? options.documentRangeRecovery

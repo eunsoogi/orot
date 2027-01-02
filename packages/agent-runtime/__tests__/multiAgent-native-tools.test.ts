@@ -9,54 +9,84 @@ import {
   workflowOptions,
 } from './multiAgent-external-evidence-fixtures';
 
-test('can refine an empty search with a second model-selected tool call', async () => {
-  const search = jest
-    .fn()
-    .mockResolvedValueOnce({ status: 'available', publications: [] })
-    .mockResolvedValueOnce({ status: 'available', publications: [publication] });
-  const tool = createEuropePmcEvidenceSearchTool({
-    service: { search },
-    consent: { authorize: async () => 'authorized' },
-  });
-  const base = makeProvider([]).provider;
-  const requests: LanguageModelRequest[] = [];
-  const provider = {
-    ...base,
-    capabilities: { ...base.capabilities, toolCalling: true },
-    generate: async (request: LanguageModelRequest) => {
-      requests.push(request);
-      return requests.length <= 2
-        ? providerSuccess({
-            text: '',
-            toolCalls: [
-              {
-                id: `call-${requests.length}`,
-                name: tool.id,
-                arguments: { query: `query ${requests.length}` },
-              },
-            ],
-            finishReason: 'tool_calls' as const,
-          })
-        : providerSuccess({
-            text: scriptedOutputs()[2]!,
+test.each([false, true])(
+  'can refine an empty search with a second model-selected tool call (answer-first=%s)',
+  async (answerFirst) => {
+    const search = jest
+      .fn()
+      .mockResolvedValueOnce({ status: 'available', publications: [] })
+      .mockResolvedValueOnce({ status: 'available', publications: [publication] });
+    const tool = createEuropePmcEvidenceSearchTool({
+      service: { search },
+      consent: { authorize: async () => 'authorized' },
+    });
+    const base = makeProvider([]).provider;
+    const requests: LanguageModelRequest[] = [];
+    const provider = {
+      ...base,
+      capabilities: { ...base.capabilities, toolCalling: true },
+      generate: async (request: LanguageModelRequest) => {
+        requests.push(request);
+        const step = requests.length - (answerFirst ? 1 : 0);
+        if (step === 0)
+          return providerSuccess({
+            text: JSON.stringify({
+              type: 'result',
+              value: { summary: 'Need evidence.' },
+              citations: [],
+            }),
             toolCalls: [],
             finishReason: 'complete' as const,
           });
-    },
-  };
-  const options = workflowOptions(provider, tool);
-  const result = await runMultiAgentWorkflow({
-    ...options,
-    execution: { ...options.execution, budget: { ...options.execution.budget, maxToolCalls: 2 } },
-  });
-  expect(result.status).toBe('result');
-  expect(search).toHaveBeenCalledTimes(2);
-  expect(requests).toHaveLength(3);
-  expect(requests[0]?.toolChoice).toBe('required');
-  expect(requests[1]?.toolChoice).toBeUndefined();
-  expect(requests[1]?.tools?.map((value) => value.name)).toContain(tool.id);
-  expect(requests[2]?.messages.filter((value) => value.role === 'tool')).toHaveLength(2);
-});
+        return step <= 2
+          ? providerSuccess({
+              text: '',
+              toolCalls: [
+                {
+                  id: `call-${requests.length}`,
+                  name: tool.id,
+                  arguments: { query: `query ${requests.length}` },
+                },
+              ],
+              finishReason: 'tool_calls' as const,
+            })
+          : providerSuccess({
+              text: scriptedOutputs()[2]!,
+              toolCalls: [],
+              finishReason: 'complete' as const,
+            });
+      },
+    };
+    const options = workflowOptions(provider, tool);
+    const result = await runMultiAgentWorkflow({
+      ...options,
+      task: {
+        ...options.task,
+        ...(answerFirst && {
+          initialNativeToolMode: 'answer-first' as const,
+          isEvidenceIndependentResult: () => false,
+        }),
+      },
+      execution: {
+        ...options.execution,
+        budget: {
+          ...options.execution.budget,
+          maxToolCalls: 2,
+          maxModelCalls: answerFirst ? 4 : 3,
+        },
+      },
+    });
+    expect(result.status).toBe('result');
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(requests).toHaveLength(answerFirst ? 4 : 3);
+    if (answerFirst) expect(requests[0]?.tools ?? []).toEqual([]);
+    const start = answerFirst ? 1 : 0;
+    expect(requests[start]?.toolChoice).toBe('required');
+    expect(requests[start + 1]?.toolChoice).toBeUndefined();
+    expect(requests[start + 1]?.tools?.map((value) => value.name)).toContain(tool.id);
+    expect(requests[start + 2]?.messages.filter((value) => value.role === 'tool')).toHaveLength(2);
+  },
+);
 
 test('executes the model tool call and returns its matching tool result before answering', async () => {
   const requests: LanguageModelRequest[] = [];
