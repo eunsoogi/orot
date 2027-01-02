@@ -1,10 +1,6 @@
 import { calledByAnotherName, sameRequestedName } from './calledByAnotherName';
 import { namedBy, namesSomething, type NamedItem } from './statementNames';
 
-// A document, a web page or an earlier answer can hold text that tells a model
-// to remove something. So the model only names an item: these checks look in the
-// person's own message for the request and for the item it is about.
-
 const remove =
   /잊어|잊자|지워|지우|삭제|없애|제거|빼\s*(?:줘|주|버|자)|취소|\b(?:forget|delete|remove|erase|drop|cancel)\b/iu;
 const ended =
@@ -73,7 +69,8 @@ export const correctionReference = (said: string) =>
   said.split(/\s+(?:아니라|말고)\s+/u, 1)[0] ?? said;
 
 export function removalReference(said: string) {
-  const marker = /\s+말고\s+/u.exec(said);
+  const marker =
+    /\s+(?:말고|빼고|그대로\s+두고)(?=[\s,，、]|$)[\s,，、]*/u.exec(said);
   return marker
     ? {
         excluded: said.slice(0, marker.index),
@@ -147,7 +144,6 @@ const asksToRemove = (own: string) =>
   remove.test(own) &&
   (!question.test(own) || polite.test(own));
 
-/** "그 기억 지워 줘" and "… 고쳐 줘" say nothing about the person. */
 export const asksForSomethingStored = (sentence: string) =>
   asksToFix(sentence) ||
   /(?:지워|삭제해|없애|잊어)\s*(?:줘|주|버려|[.!。]*$)/u.test(sentence);
@@ -167,10 +163,14 @@ export const hasRemovalRequest = (message: string) =>
       !/(?:했|됐|되었|졌|앴)(?:어(?:요)?|다|습니다)[.!。]*\s*$/u.test(own),
   );
 
-export const requestsIn = (message: string) =>
+export const requestClauses = (message: string) =>
   sentences(message).flatMap(({ own, whole }) =>
-    asksToFix(own) || asksToRemove(own) ? [reference(own, whole)] : [],
+    asksToFix(own) || asksToRemove(own)
+      ? [{ text: whole, target: reference(own, whole) }]
+      : [],
   );
+export const requestsIn = (message: string) =>
+  requestClauses(message).map(({ target }) => target);
 
 export type FixedKind = 'recording' | 'document' | 'health';
 const fixedKinds: Readonly<Record<FixedKind, string>> = {

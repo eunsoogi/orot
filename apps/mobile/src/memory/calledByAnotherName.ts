@@ -27,6 +27,11 @@ function namesOfRequest(sentence: string) {
   const found: string[][] = [];
   let open = false;
   for (const word of words) {
+    if (open && bare(word) === '약') {
+      found.at(-1)!.push(word);
+      open = false;
+      continue;
+    }
     if (!naming.has(word)) {
       open = false;
       continue;

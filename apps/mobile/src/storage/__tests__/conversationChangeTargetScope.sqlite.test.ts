@@ -14,6 +14,105 @@ beforeEach(async () => {
 });
 afterEach(() => f.close());
 
+const diabetes = '당뇨가 있어요.';
+const asthma = '천식이 있어요.';
+
+test.each([
+  '천식 말고, 당뇨 기억 지워 줘.',
+  '천식은 빼고 당뇨 기억 지워 줘.',
+  '천식은 그대로 두고, 당뇨 기억 지워 줘.',
+])(
+  'an excluded name stays stored in either proposal order: %s',
+  async request => {
+    for (const reverse of [false, true]) {
+      for (const text of [diabetes, asthma])
+        await f.say(text, [save(text, text)]);
+      const offers = [forget(diabetes), forget(asthma)];
+      const { lines } = await f.say(
+        request,
+        reverse ? offers.reverse() : offers,
+      );
+      expect(lines.filter(line => line.state === 'done')).toHaveLength(1);
+      expect(await f.memories()).toEqual([asthma]);
+    }
+  },
+);
+
+test.each(['당뇨약을 먹어요.', '당뇨 약을 먹어요.'])(
+  'a spaced medication name selects only the medication (%s)',
+  async medication => {
+    for (const text of [diabetes, medication])
+      await f.say(text, [save(text, text)]);
+    const question = '당뇨 약 기억 지워 줘.';
+    const wrong = await f.say(question, [forget(diabetes)]);
+    expect(wrong.lines).toMatchObject([{ state: 'failed' }]);
+    expect(await f.memories()).toEqual([diabetes, medication].sort());
+    const right = await f.say(question, [forget(medication)]);
+    expect(right.lines).toMatchObject([{ state: 'done' }]);
+    expect(await f.memories()).toEqual([diabetes]);
+  },
+);
+
+test.each([false, true])(
+  'each sentence authorizes its own name and kind (reversed: %s)',
+  async reverse => {
+    await f.say(diabetes, [save(diabetes, diabetes)]);
+    await earlierConversationNote(f.database, {
+      kind: 'record',
+      sessionId: 'earlier',
+      requestId: 'record',
+      text: asthma,
+    });
+    const offers = [forget(diabetes), forget(asthma, 'record')];
+    if (reverse) offers.reverse();
+    const swapped = await f.say(
+      '당뇨 기록 지워 줘. 천식 기억 지워 줘.',
+      offers,
+    );
+    expect(swapped.lines.map(line => line.state)).toEqual(['failed', 'failed']);
+    expect((await f.history.list()).map(entry => entry.details).sort()).toEqual(
+      [diabetes, asthma].sort(),
+    );
+    const aligned = await f.say(
+      '당뇨 기억 지워 줘. 천식 기록 지워 줘.',
+      offers,
+    );
+    expect(aligned.lines.map(line => line.state)).toEqual(['done', 'done']);
+    expect(await f.history.list()).toHaveLength(0);
+  },
+);
+
+test('an appointment name cannot borrow a time from another cancellation', async () => {
+  const seoul = await addAppointment(
+    f.database,
+    '서울내과',
+    localTime(3, 10).at,
+  );
+  const busan = await addAppointment(
+    f.database,
+    '부산내과',
+    localTime(3, 10).at,
+  );
+  const offers = [forget('서울내과', 'record'), forget('부산내과', 'record')];
+  const { lines } = await f.say(
+    '서울내과 오후 3시 예약 취소해 줘. 부산내과 오전 10시 예약 취소해 줘.',
+    offers,
+  );
+  expect(lines.map(line => line.state)).toEqual(['failed', 'done']);
+  const { rows } = await f.database.execute(
+    'SELECT id, payload_json FROM appointments WHERE id IN (?, ?)',
+    [seoul, busan],
+  );
+  expect(
+    Object.fromEntries(
+      rows.map(row => [
+        row.id,
+        AppointmentSchema.parse(JSON.parse(String(row.payload_json))).status,
+      ]),
+    ),
+  ).toEqual({ [seoul]: 'scheduled', [busan]: 'cancelled' });
+});
+
 test('an explicit record deletion cannot delete an identically worded memory', async () => {
   const fact = '당뇨가 있어요.';
   await f.say(fact, [save(fact, fact)]);

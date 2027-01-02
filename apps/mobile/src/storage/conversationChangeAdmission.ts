@@ -10,6 +10,7 @@ import {
   type NamedHow,
 } from '../memory/conversationChangeRequest';
 import {
+  matchTargets,
   textToKeep,
   type ProposedConversationChange,
 } from '../memory/conversationChangeText';
@@ -32,6 +33,7 @@ import {
 import { findChangeTarget, isShown } from './conversationChangeTarget';
 import {
   requestedAction,
+  requestedChangeScope,
   scopedChangeItems,
 } from './conversationChangeTargetScope';
 
@@ -47,7 +49,6 @@ type Admitted =
       readonly action: 'save' | 'change' | 'forget';
       readonly target?: ConversationChangeItem;
       readonly text: string;
-      /** The message that asks for the new text. */
       readonly said?: string;
       /** The message only pointed at the item, so it can mean just this one. */
       readonly pointed?: boolean;
@@ -58,11 +59,9 @@ type Admitted =
 const hasOwnText = ({ kind }: ConversationChangeItem) =>
   kind !== 'bookmark' && kind !== 'review';
 
-/** A request that only says to change something means the item it points at. */
 const toItem = (how: ReturnType<typeof isAbout>): NamedHow =>
   how && how !== 'other' ? how : 'pointed';
 
-/** Decides about one proposal with what is stored now. */
 export async function admitConversationChange(
   tx: SqlExecutor,
   source: ConversationChangeSource,
@@ -86,7 +85,7 @@ export async function admitConversationChange(
     change.item,
     source.question,
   );
-  const items =
+  let items =
     change.action === 'save'
       ? current
       : scopedChangeItems(source.question, original ?? current);
@@ -99,11 +98,22 @@ export async function admitConversationChange(
       ? { item: undefined, inItsWords: (text: string) => text }
       : await findChangeTarget(tx, source, change, items);
   if (proposed && proposed !== 'several') {
+    const [named, another] = action
+      ? matchTargets(original ?? current, change.target)
+      : [];
+    if (named && !another && named.id !== proposed.id)
+      return { status: 'refused', unclear: true };
     if (batch?.applied(proposed)) return { status: 'nothing' };
     if (original && !batch?.stillCurrent(proposed, current))
       return { status: 'refused', unclear: true };
   }
-  const request = inItsWords(source.question);
+  let request = inItsWords(source.question);
+  if (proposed && proposed !== 'several' && change.action !== 'save') {
+    const scope = requestedChangeScope(request, change.action, proposed, items);
+    if (!scope) return { status: 'refused', unclear: true };
+    request = scope.question;
+    items = scope.items;
+  }
   const narrowed =
     proposed === 'several'
       ? 'ambiguous'
@@ -156,7 +166,9 @@ export async function admitConversationChange(
         : place;
     // Words that are not about the item leave it alone and are a fact of their
     // own. Earlier words change something only when this message asks for it.
-    const about = found && isAbout(origin.question, found, items);
+    const said =
+      place.requestId === source.requestId ? request : origin.question;
+    const about = found && isAbout(said, found, items);
     const how =
       about && about !== 'other'
         ? about
@@ -176,9 +188,8 @@ export async function admitConversationChange(
     if (target?.kind === 'appointment' || target?.kind === 'meal') {
       // Its new time and words are checked against this message when they are
       // written.
-      if (onlyAsks(origin.question)) return { status: 'nothing' };
+      if (onlyAsks(said)) return { status: 'nothing' };
       const { text = '' } = change;
-      const said = origin.question;
       return {
         status: 'admitted',
         action: 'change',
@@ -191,7 +202,7 @@ export async function admitConversationChange(
     if (!target && !automaticAllowed) continue;
     const text = textToKeep(
       { ...change, from: origin.from },
-      origin.question,
+      fixes ? said : origin.question,
       target?.text,
       asksToRemember(source.question),
       origin.requestId === source.requestId ? verifiedFact : undefined,
