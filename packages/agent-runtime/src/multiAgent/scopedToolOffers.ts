@@ -115,9 +115,11 @@ export function withNativeTools<TResult>(
   const answerFirst = isInitialAnswerFirst(context, state, requireEvidence);
   const offeredReads = answerFirst ? [] : reads;
   const offeredDeclaredResults = answerFirst
-    ? declaredResults.filter(
-        ({ id }) => !context.options.task.initialReadOnlyDeclaredToolIds?.includes(id),
-      )
+    ? context.options.task.initialBoundActionsOnly
+      ? []
+      : declaredResults.filter(
+          ({ id }) => !context.options.task.initialReadOnlyDeclaredToolIds?.includes(id),
+        )
     : declaredResults;
   const usable = [
     ...offeredReads.filter((tool) => canReserveToolModelCall(tool, state)),

@@ -42,6 +42,9 @@ export function freshScopedConversationTask(
         freshAuthoredOrdinary && options.ordinaryEvidenceIntent === 'social'
           ? true
           : undefined,
+        freshAuthoredOrdinary && options.ordinaryEvidenceIntent === 'social'
+          ? true
+          : undefined,
       )
     : bound;
 }

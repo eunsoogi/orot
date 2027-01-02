@@ -70,7 +70,9 @@ test('a current social prelude uses a direct first response and keeps only close
           reads.includes(id as (typeof reads)[number]),
         ),
       ).toEqual([]);
-      expect(calls[2]!.tools).toContain('save-ordinary-conversation-memory');
+      expect(calls[2]!.tools).not.toContain(
+        'save-ordinary-conversation-memory',
+      );
       expect(calls[2]!.calledTools).toEqual([]);
       await transport.drain();
     });
@@ -92,20 +94,34 @@ test('only fresh authored ordinary social uses answer-first, and prior identitie
   } as unknown as RagConversationRunOptions;
   const evidence = { items: [], coverage: [], conflicts: [] };
   const social = freshScopedConversationTask(options, evidence);
-  expect(social.taskVersion).toMatch(/:evidence-social:answer-first$/u);
+  expect(social.taskVersion).toMatch(
+    /:evidence-social:answer-first:bound-actions$/u,
+  );
   expect(restoreConversationTask(social)?.initialNativeToolMode).toBe(
     'answer-first',
   );
+  expect(restoreConversationTask(social)?.initialBoundActionsOnly).toBe(true);
+  const prior = restoreConversationTask({
+    ...social,
+    taskVersion: social.taskVersion.replace(/:bound-actions$/u, ''),
+  })!;
+  expect(prior.initialNativeToolMode).toBe('answer-first');
+  expect(prior.initialBoundActionsOnly).toBeUndefined();
   const legacy = restoreConversationTask({
     ...social,
-    taskVersion: social.taskVersion.replace(/:answer-first$/u, ''),
+    taskVersion: social.taskVersion.replace(
+      /:answer-first:bound-actions$/u,
+      '',
+    ),
   })!;
   expect(legacy.initialNativeToolMode).toBeUndefined();
   const compact = freshScopedConversationTask(
     { ...options, entryIntent: undefined },
     evidence,
   );
-  expect(compact.taskVersion).toMatch(/:compact-presentation:answer-first$/u);
+  expect(compact.taskVersion).toMatch(
+    /:compact-presentation:answer-first:bound-actions$/u,
+  );
   for (const override of [
     { authoredCurrentRequest: false },
     { ordinaryEvidenceIntent: 'record-aggregate' as const },

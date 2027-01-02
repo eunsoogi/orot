@@ -22,6 +22,8 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   readonly initialNativeToolMode?: 'auto' | 'answer-first';
   /** App-owned catalog read identities whose unbound declared results also defer initially. */
   readonly initialReadOnlyDeclaredToolIds?: readonly string[];
+  /** A fresh direct answer only offers executable actions, never unbound declared no-ops. */
+  readonly initialBoundActionsOnly?: true;
   /** Keep the ordinary first/within-budget native path; a checked revised request can stage when its full wire does not fit. */
   readonly stageNativeRevisionOnBudgetOverflow?: true;
   /** Let an overflowing local 4K first required read use the same staged plan. */

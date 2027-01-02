@@ -31,9 +31,10 @@ export function withOrdinaryEvidenceIntent(
   kind?: ConversationEvidenceIntent,
   compactPresentation?: true,
   answerFirst?: true,
+  boundActions?: true,
 ): Task {
   if (!kind || kind === 'uncertain') return task;
-  const taskVersion = `${task.taskVersion}:evidence-${kind}${compactPresentation ? ':compact-presentation' : ''}${answerFirst ? ':answer-first' : ''}`;
+  const taskVersion = `${task.taskVersion}:evidence-${kind}${compactPresentation ? ':compact-presentation' : ''}${answerFirst ? ':answer-first' : ''}${boundActions ? ':bound-actions' : ''}`;
   if (!conversationEvidenceIntentVersion(taskVersion)) return task;
   return {
     ...task,
@@ -42,6 +43,7 @@ export function withOrdinaryEvidenceIntent(
     ...(answerFirst && {
       initialNativeToolMode: 'answer-first' as const,
       initialReadOnlyDeclaredToolIds: ordinaryReadIds,
+      ...(boundActions && { initialBoundActionsOnly: true as const }),
     }),
     ...(compactPresentation && {
       resultSchema: compactConversationFrameGuidance(task.resultSchema),
@@ -65,6 +67,7 @@ export function restoreEvidenceScopedConversationTask(version: string) {
       hint.kind,
       hint.compactPresentation,
       hint.answerFirst,
+      hint.boundActions,
     )
   );
 }
