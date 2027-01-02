@@ -15,7 +15,6 @@ export const apiKeyNoticeNames = {
   freeTierApis: names(vendor =>
     vendor.selectionNotices.includes('apiKeyProvider.selectionFreeTier'),
   ),
-  organizationApis: names(vendor =>
-    vendor.connectionNotices.includes('apiKeyCard.reportedCostGuide'),
-  ),
+  // Organization-scoped workspace discovery is an inference connection path.
+  organizationApis: names(vendor => vendor.id === 'anthropic-api'),
 } as const;
