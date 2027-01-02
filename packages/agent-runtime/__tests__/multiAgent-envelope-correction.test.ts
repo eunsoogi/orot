@@ -189,3 +189,57 @@ test('a citation-binding correction still stops after a second invalid response'
   expect(result.status).toBe('invalid_output');
   expect(generate).toHaveBeenCalledTimes(2);
 });
+
+const independentResult = (citations: string[]) =>
+  providerSuccess({
+    text: JSON.stringify({ type: 'result', value: 'independent', citations }),
+    toolCalls: [],
+    finishReason: 'complete',
+  });
+const independentMismatch = independentResult(['sample']);
+test.each([
+  { enabled: true, corrected: valid(), status: 'result', calls: 2, budget: 3 },
+  { enabled: false, corrected: valid(), status: 'invalid_output', calls: 1, budget: 3 },
+  { enabled: true, corrected: independentMismatch, status: 'invalid_output', calls: 2, budget: 3 },
+  { enabled: true, corrected: valid(), status: 'budget_exceeded', calls: 1, budget: 1 },
+  {
+    enabled: true,
+    corrected: providerSuccess({
+      text: JSON.stringify({ type: 'result', value: 'valid', citations: ['unknown'] }),
+      toolCalls: [],
+      finishReason: 'complete',
+    }),
+    status: 'invalid_output',
+    calls: 2,
+    budget: 3,
+  },
+])(
+  'independent citation correction stays opt-in and bounded: $status, $calls calls',
+  async (fixture) => {
+    const generate = jest
+      .fn()
+      .mockResolvedValueOnce(independentMismatch)
+      .mockResolvedValueOnce(fixture.corrected);
+    const input = options(generate);
+    const result = await runMultiAgentWorkflow({
+      ...input,
+      execution: {
+        ...input.execution,
+        budget: { ...input.execution.budget, maxModelCalls: fixture.budget },
+      },
+      task: {
+        ...input.task,
+        isEvidenceIndependentResult: (value) => value === 'independent',
+        ...(fixture.enabled && { correctsIndependentResultCitations: true as const }),
+        correctionInstructionForInvalidResult: (reason) =>
+          reason === 'An evidence-independent response must not claim source citations.'
+            ? 'Use current evidence for a grounded answer, or empty citations for independent dialogue.'
+            : undefined,
+      },
+    });
+    expect(result.status).toBe(fixture.status);
+    expect(generate).toHaveBeenCalledTimes(fixture.calls);
+    if (fixture.calls === 2)
+      expect(generate.mock.calls[1][0].messages.at(-1).content).toContain('current evidence');
+  },
+);

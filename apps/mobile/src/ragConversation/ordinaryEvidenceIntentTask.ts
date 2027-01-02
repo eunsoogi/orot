@@ -32,9 +32,10 @@ export function withOrdinaryEvidenceIntent(
   compactPresentation?: true,
   answerFirst?: true,
   boundActions?: true,
+  citationCorrection?: true,
 ): Task {
   if (!kind || kind === 'uncertain') return task;
-  const taskVersion = `${task.taskVersion}:evidence-${kind}${compactPresentation ? ':compact-presentation' : ''}${answerFirst ? ':answer-first' : ''}${boundActions ? ':bound-actions' : ''}`;
+  const taskVersion = `${task.taskVersion}:evidence-${kind}${compactPresentation ? ':compact-presentation' : ''}${answerFirst ? ':answer-first' : ''}${boundActions ? ':bound-actions' : ''}${citationCorrection ? ':citation-correction' : ''}`;
   if (!conversationEvidenceIntentVersion(taskVersion)) return task;
   return {
     ...task,
@@ -44,6 +45,17 @@ export function withOrdinaryEvidenceIntent(
       initialNativeToolMode: 'answer-first' as const,
       initialReadOnlyDeclaredToolIds: ordinaryReadIds,
       ...(boundActions && { initialBoundActionsOnly: true as const }),
+    }),
+    ...(citationCorrection && {
+      correctsIndependentResultCitations: true as const,
+      correctionInstructionForInvalidResult(reason: string) {
+        if (
+          reason !==
+          'An evidence-independent response must not claim source citations.'
+        )
+          return task.correctionInstructionForInvalidResult?.(reason);
+        return 'Return the complete result again. For the requested record facts use answerKind=grounded with exact current evidence IDs actually used. A genuine independent clarification or social response has no factual record claims and empty citations. Do not invent facts or references.';
+      },
     }),
     ...(compactPresentation && {
       resultSchema: compactConversationFrameGuidance(task.resultSchema),
@@ -68,6 +80,7 @@ export function restoreEvidenceScopedConversationTask(version: string) {
       hint.compactPresentation,
       hint.answerFirst,
       hint.boundActions,
+      hint.citationCorrection,
     )
   );
 }

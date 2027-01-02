@@ -117,11 +117,16 @@ export async function consumeResponderResponse<TResult>(
     input,
   );
   if (independent && decoded.citations.length) {
-    stop(
-      context,
-      'An evidence-independent response must not claim source citations.',
-      'invalid_output',
-    );
+    const independentCitationReason =
+      'An evidence-independent response must not claim source citations.';
+    if (
+      context.options.task.correctsIndependentResultCitations &&
+      input.evidence.items.length > 0 &&
+      admitsCorrection(independentCitationReason) &&
+      scheduleInvalidResultCorrection(context, independentCitationReason, decoded.citations.length)
+    )
+      return completeState();
+    stop(context, independentCitationReason, 'invalid_output');
     return completeState();
   }
   const partial =

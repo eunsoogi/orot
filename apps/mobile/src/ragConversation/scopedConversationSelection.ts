@@ -32,6 +32,10 @@ export function freshScopedConversationTask(
     !options.explicitPossibilityChoice &&
     !options.fixedOverviewPossibility &&
     !options.suppressA2UIPresentation;
+  const directFirst =
+    freshAuthoredOrdinary &&
+    (options.ordinaryEvidenceIntent === 'social' ||
+      options.ordinaryEvidenceIntent === 'general-knowledge');
   return ordinary
     ? withOrdinaryEvidenceIntent(
         bound,
@@ -39,10 +43,11 @@ export function freshScopedConversationTask(
         freshAuthoredOrdinary && options.entryIntent === undefined
           ? true
           : undefined,
-        freshAuthoredOrdinary && options.ordinaryEvidenceIntent === 'social'
-          ? true
-          : undefined,
-        freshAuthoredOrdinary && options.ordinaryEvidenceIntent === 'social'
+        directFirst ? true : undefined,
+        directFirst ? true : undefined,
+        freshAuthoredOrdinary &&
+          (options.ordinaryEvidenceIntent === 'record-aggregate' ||
+            options.ordinaryEvidenceIntent === 'record-detail')
           ? true
           : undefined,
       )

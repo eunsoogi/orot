@@ -5,6 +5,7 @@ import { conversationToolDeclarations } from '../../conversationTools/conversati
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { createAppleTurnNativeModule } from '../testSupport/appleConversationTurns/appleTurnNativeModule';
 import { APPLE_TURN_SCENARIOS } from '../testSupport/appleConversationTurns/appleTurnScenarios';
+import { appleAnswerKindScenarios } from '../testSupport/appleConversationTurns/appleTurnAnswerPlan';
 import { scriptedTransport } from '../testSupport/appleConversationTurns/appleTurnScriptedTransport';
 
 jest.mock('../../providers/apple/serializeRequest', () => {
@@ -16,7 +17,8 @@ jest.mock('../../providers/apple/serializeRequest', () => {
 });
 jest.setTimeout(120_000);
 
-test('a current social prelude uses a direct first response and keeps only closed diagnostic intent tokens', async () => {
+test('current social and general-knowledge preludes use direct first responses on the same native bridge', async () => {
+  let evidenceIntent: 'social' | 'general-knowledge' = 'social';
   const { transport } = scriptedTransport();
   const generate = transport.generate.bind(transport);
   transport.generate = async (request, id) => {
@@ -28,7 +30,7 @@ test('a current social prelude uses a direct first response and keeps only close
           toolCalls: [
             {
               ...call,
-              arguments: { ...call.arguments, evidenceIntent: 'social' },
+              arguments: { ...call.arguments, evidenceIntent },
             },
           ],
         }
@@ -45,43 +47,55 @@ test('a current social prelude uses a direct first response and keeps only close
     const { withSyntheticHealthDatabase } =
       require('../../healthEvidence/healthContext/testSupport/healthToolLatency/healthToolLatency') as typeof import('../../healthEvidence/healthContext/testSupport/healthToolLatency/healthToolLatency');
     await withSyntheticHealthDatabase(30, async db => {
-      expect(
-        (
-          await runAppleTurn(
-            await appleTurnServices(db),
-            APPLE_TURN_SCENARIOS[0]!,
-            1,
-          )
-        ).status,
-      ).toBe('answer');
-      const calls = native.take();
-      expect(calls.map(c => c.stage)).toEqual([
-        'template_choice',
-        'first_reply_review',
-        'answer',
-      ]);
-      expect(calls[0]!.evidenceIntentTrace).toEqual({ proposed: 'social' });
-      expect(calls[2]!.evidenceIntentTrace).toEqual({ applied: 'social' });
-      const reads = Object.values(conversationToolDeclarations)
-        .filter(({ kind }) => kind === 'read')
-        .map(({ id }) => id);
-      expect(
-        calls[2]!.tools.filter(id =>
-          reads.includes(id as (typeof reads)[number]),
-        ),
-      ).toEqual([]);
-      expect(calls[2]!.tools).not.toContain(
-        'save-ordinary-conversation-memory',
-      );
-      expect(calls[2]!.calledTools).toEqual([]);
-      await transport.drain();
+      const services = await appleTurnServices(db);
+      for (const [index, kind] of (
+        ['social', 'general-knowledge'] as const
+      ).entries()) {
+        evidenceIntent = kind;
+        expect(
+          (
+            await runAppleTurn(
+              services,
+              kind === 'social'
+                ? APPLE_TURN_SCENARIOS[0]!
+                : appleAnswerKindScenarios[19]!,
+              index + 1,
+            )
+          ).status,
+        ).toBe('answer');
+        const calls = native.take();
+        expect(calls.map(c => c.stage)).toEqual([
+          'template_choice',
+          'first_reply_review',
+          'answer',
+        ]);
+        expect(calls[0]!.evidenceIntentTrace).toEqual({
+          proposed: evidenceIntent,
+        });
+        expect(calls[2]!.evidenceIntentTrace).toEqual({
+          applied: evidenceIntent,
+        });
+        const reads = Object.values(conversationToolDeclarations)
+          .filter(({ kind: toolKind }) => toolKind === 'read')
+          .map(({ id }) => id);
+        expect(
+          calls[2]!.tools.filter(id =>
+            reads.includes(id as (typeof reads)[number]),
+          ),
+        ).toEqual([]);
+        expect(calls[2]!.tools).not.toContain(
+          'save-ordinary-conversation-memory',
+        );
+        expect(calls[2]!.calledTools).toEqual([]);
+        await transport.drain();
+      }
     });
   } finally {
     restore();
   }
 });
 
-test('only fresh authored ordinary social uses answer-first, and prior identities replay unchanged', () => {
+test('only fresh authored ordinary social or general knowledge uses answer-first, and prior identities replay unchanged', () => {
   const options = {
     entryIntent: 'conversation',
     authoredCurrentRequest: true,
@@ -125,7 +139,7 @@ test('only fresh authored ordinary social uses answer-first, and prior identitie
   for (const override of [
     { authoredCurrentRequest: false },
     { ordinaryEvidenceIntent: 'record-aggregate' as const },
-    { ordinaryEvidenceIntent: 'general-knowledge' as const },
+    { ordinaryEvidenceIntent: 'record-detail' as const },
     { ordinaryEvidenceIntent: 'uncertain' as const },
     { selectedSource: true as const },
     { suppressA2UIPresentation: true as const },
@@ -135,4 +149,72 @@ test('only fresh authored ordinary social uses answer-first, and prior identitie
       freshScopedConversationTask({ ...options, ...override }, evidence)
         .initialNativeToolMode,
     ).not.toBe('answer-first');
+});
+
+test('fresh record intent opts into citation correction without changing old identities or social replies', () => {
+  const options = {
+    entryIntent: 'conversation',
+    authoredCurrentRequest: true,
+    ordinaryEvidenceIntent: 'record-aggregate',
+    workflow: {
+      provider: { capabilities: {} },
+      execution: { allowedScope: { sourceKinds: [] } },
+      tools: [],
+    },
+  } as unknown as RagConversationRunOptions;
+  const evidence = { items: [], coverage: [], conflicts: [] };
+  for (const kind of ['record-aggregate', 'record-detail'] as const) {
+    const current = freshScopedConversationTask(
+      { ...options, ordinaryEvidenceIntent: kind },
+      evidence,
+    );
+    expect(current.taskVersion).toMatch(/:citation-correction$/u);
+    expect(
+      restoreConversationTask(current)?.correctsIndependentResultCitations,
+    ).toBe(true);
+    const old = restoreConversationTask({
+      ...current,
+      taskVersion: current.taskVersion.replace(/:citation-correction$/u, ''),
+    })!;
+    expect(old.correctsIndependentResultCitations).toBeUndefined();
+    expect(
+      old.correctionInstructionForInvalidResult?.(
+        'An evidence-independent response must not claim source citations.',
+      ),
+    ).toBeUndefined();
+    expect(
+      current.correctionInstructionForInvalidResult?.(
+        'An evidence-independent response must not claim source citations.',
+      ),
+    ).toContain('grounded');
+  }
+  const general = freshScopedConversationTask(
+    { ...options, ordinaryEvidenceIntent: 'general-knowledge' },
+    evidence,
+  );
+  expect(general.taskVersion).toMatch(
+    /:evidence-general-knowledge:answer-first:bound-actions$/u,
+  );
+  expect(restoreConversationTask(general)?.initialBoundActionsOnly).toBe(true);
+  expect(general.correctsIndependentResultCitations).toBeUndefined();
+  const oldGeneral = restoreConversationTask({
+    ...general,
+    taskVersion: general.taskVersion.replace(
+      /:answer-first:bound-actions$/u,
+      '',
+    ),
+  })!;
+  expect(oldGeneral.initialNativeToolMode).toBeUndefined();
+  expect(
+    restoreConversationTask({
+      ...general,
+      taskVersion: general.taskVersion.replace(/:bound-actions$/u, ''),
+    }),
+  ).toBeUndefined();
+  expect(
+    freshScopedConversationTask(
+      { ...options, authoredCurrentRequest: false },
+      evidence,
+    ).correctsIndependentResultCitations,
+  ).toBeUndefined();
 });
