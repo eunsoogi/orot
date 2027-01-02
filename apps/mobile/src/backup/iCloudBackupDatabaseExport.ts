@@ -10,7 +10,10 @@ export interface ICloudBackupSnapshotTarget {
 
 const SNAPSHOT_KEY = /^[0-9a-f]{64}$/;
 
-async function readUserVersion(database: SqlExecutor, schema = 'main'): Promise<number> {
+async function readUserVersion(
+  database: SqlExecutor,
+  schema = 'main',
+): Promise<number> {
   const result = await database.execute(`PRAGMA ${schema}.user_version`);
   const version = result.rows[0]?.user_version;
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0)
@@ -26,10 +29,11 @@ export async function exportDatabaseSnapshot(
   exclusive: ExclusiveDatabaseSection,
   target: ICloudBackupSnapshotTarget,
 ): Promise<number> {
-  if (!SNAPSHOT_KEY.test(target.key)) throw new Error('The snapshot key is invalid.');
+  if (!SNAPSHOT_KEY.test(target.key))
+    throw new Error('The snapshot key is invalid.');
   if (!target.directory.startsWith('/') || target.name.includes('/'))
     throw new Error('The snapshot location is invalid.');
-  return exclusive(async (database) => {
+  return exclusive(async database => {
     const version = await readUserVersion(database);
     if (typeof database.copyEncryptedTo !== 'function')
       throw new Error('Native encrypted database copy is unavailable.');
@@ -49,14 +53,16 @@ export async function verifyDatabaseSnapshot(
 ): Promise<void> {
   try {
     const cipher = await snapshot.execute('PRAGMA cipher_integrity_check');
-    if (cipher.rows.length > 0) throw new Error('The snapshot failed the cipher integrity check.');
+    if (cipher.rows.length > 0)
+      throw new Error('The snapshot failed the cipher integrity check.');
     const quick = await snapshot.execute('PRAGMA quick_check');
     if (quick.rows.length !== 1 || quick.rows[0]?.quick_check !== 'ok')
       throw new Error('The snapshot failed the integrity check.');
     if ((await readUserVersion(snapshot)) !== expectedVersion)
       throw new Error('The snapshot schema version differs.');
   } finally {
-    if (!snapshot.closeAsync) throw new Error('Native database closure is unavailable.');
+    if (!snapshot.closeAsync)
+      throw new Error('Native database closure is unavailable.');
     await snapshot.closeAsync();
   }
 }

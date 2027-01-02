@@ -65,7 +65,7 @@ export function createConversationArtifactAppend(
         await createSymptomSummaryStorage(database).prepareRetentionGuards();
       assertConversationNotCancelled(signal);
       diagnostic?.advance('admission');
-      await transaction(async (tx) => {
+      await transaction(async tx => {
         diagnostic?.advance('authority');
         let callbackOutcome: 'completed' | 'failed' = 'completed';
         try {
@@ -83,7 +83,8 @@ export function createConversationArtifactAppend(
             );
             if (
               !sessions.rows.length ||
-              sessions.rows[0]?.generation !== (await readConversationGeneration(tx)) ||
+              sessions.rows[0]?.generation !==
+                (await readConversationGeneration(tx)) ||
               sessions.rows[0]?.version !== expectedSessionVersion
             )
               throw new Error('Conversation session was removed.');
@@ -91,7 +92,7 @@ export function createConversationArtifactAppend(
           const assertLineage = () =>
             withWritePeriodCalculations(
               tx,
-              (validate) =>
+              validate =>
                 withWriteTypedFingerprints(tx, () =>
                   assertConversationArtifactCurrent(
                     tx,
@@ -111,7 +112,8 @@ export function createConversationArtifactAppend(
             if (mediaCurrent && (!mediaCurrent() || signal?.aborted))
               throw new Error('Media turn retired.');
           };
-          const lateProof = !!scopedWriter || canProveFinalTypedEvidence(tx, decoded);
+          const lateProof =
+            !!scopedWriter || canProveFinalTypedEvidence(tx, decoded);
           const seal = createConversationArtifactFinalSeal({
             tx,
             decoded,
@@ -148,7 +150,12 @@ export function createConversationArtifactAppend(
                 decoded.historicalDialogueParents,
               );
             assertConversationNotCancelled(signal);
-            await commitConversationRequest(tx, decoded, expectedSessionVersion, 'existing');
+            await commitConversationRequest(
+              tx,
+              decoded,
+              expectedSessionVersion,
+              'existing',
+            );
             if (mediaCurrent && !lateProof) {
               checkMedia();
               tx.commit();
@@ -164,7 +171,8 @@ export function createConversationArtifactAppend(
             return;
           }
           await insertConversationArtifactRow(tx, decoded, serialized);
-          if (decoded.treatmentContext) await appendTreatmentTaskCard(tx, decoded);
+          if (decoded.treatmentContext)
+            await appendTreatmentTaskCard(tx, decoded);
           await appendConversationSourceRows(tx, decoded, serialized);
           // An earlier invalidation rolls back this write; a later one cascades the indexed edge.
           if (decoded.historicalDialogueParents?.length)
@@ -182,7 +190,10 @@ export function createConversationArtifactAppend(
             checkMedia();
             tx.commit();
           } else if (decoded.possibilityPhotoSources) {
-            await assertPossibilityPhotoAttestationCurrent(tx, decoded.possibilityPhotoSources);
+            await assertPossibilityPhotoAttestationCurrent(
+              tx,
+              decoded.possibilityPhotoSources,
+            );
             assertConversationNotCancelled(signal);
           }
         } catch (error) {
@@ -197,9 +208,22 @@ export function createConversationArtifactAppend(
       diagnostic?.finish('completed');
     } catch (error) {
       diagnostic?.finish('failed');
-      if (canRetry && reachedCommit && signal && !signal.aborted && isCommitBusy(error)) {
+      if (
+        canRetry &&
+        reachedCommit &&
+        signal &&
+        !signal.aborted &&
+        isCommitBusy(error)
+      ) {
         // Reprove the exact same request and all its sources after a rolled-back commit.
-        await attempt(serialize, signal, expectedSessionVersion, false, undefined, scoped);
+        await attempt(
+          serialize,
+          signal,
+          expectedSessionVersion,
+          false,
+          undefined,
+          scoped,
+        );
         return;
       }
       throw error;

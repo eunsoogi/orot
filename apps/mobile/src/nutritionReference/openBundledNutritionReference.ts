@@ -12,7 +12,7 @@ let opening: Promise<ManualNutritionReferenceSearch> | undefined;
 
 /** Opens the public resource in place without creating or copying a database. */
 export function openBundledNutritionReference(): Promise<ManualNutritionReferenceSearch> {
-  opening ??= connect().catch((error) => {
+  opening ??= connect().catch(error => {
     opening = undefined;
     throw error;
   });
@@ -23,7 +23,8 @@ async function connect(): Promise<ManualNutritionReferenceSearch> {
   const location = optionalNativeModule<NutritionReferenceLocation>(
     'NutritionReferenceLocationModule',
   );
-  if (!location) throw new Error('The nutrition reference location is unavailable.');
+  if (!location)
+    throw new Error('The nutrition reference location is unavailable.');
 
   const database = open({
     name: 'nutrition-reference.sqlite',

@@ -1,3 +1,4 @@
+import { recordingDeletionConnection } from '../testSupport/recordingDeletionConnection';
 import { verifyRecordingPartialDeletion } from '../testSupport/verifyRecordingPartialDeletion';
 import {
   holdMetadataResult,
@@ -8,10 +9,8 @@ import {
   openAppCanonicalDatabase,
   type DB,
 } from '../../storage/officialDatabaseClient';
-import type { NativeSettledTransaction } from '../../storage/nativeTransactionSettlement';
 import { createAgentMemory } from '@orot/agent-memory';
 import { providerSuccess } from '@orot/model-runtime';
-import { createDatabase } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { embedder } from '../../../../../packages/agent-memory/__tests__/testFixtures';
 import {
   openLocalAgentMemoryDatabase,
@@ -54,36 +53,14 @@ jest.mock('../../rag/localE5NativeBackend', () => ({
 jest.mock('../../transcription/index', () => ({
   appleOnDeviceSpeechTranscriptionProvider: { transcribeRecording: jest.fn() },
 }));
-const sqlite = createDatabase();
-const transactionWithSettlement: NativeSettledTransaction = async (
-  work,
-  observe,
-) => {
-  try {
-    await sqlite.transaction(work);
-    observe('committed');
-  } catch (error) {
-    observe('unconfirmed');
-    throw error;
-  }
-};
-let closed = false;
-const close = async () => {
-  if (!closed) await sqlite.closeAsync!();
-  closed = true;
-};
-const publish = jest.fn(() => !closed);
-const database = Object.assign(sqlite, {
-  selectOwnedTransactions: jest.fn(),
-  transactionWithSettlement,
-  closeOwnedPhysical: close,
-});
+const { database, close, publish, isCurrent, releaseAfterClose } =
+  recordingDeletionConnection();
 beforeAll(() => {
   jest.mocked(openAppCanonicalDatabase).mockResolvedValue({
     connection: database as unknown as DB,
-    isCurrent: () => !closed,
+    isCurrent,
     publish,
-    releaseAfterClose: () => closed,
+    releaseAfterClose,
   });
 });
 afterAll(close);

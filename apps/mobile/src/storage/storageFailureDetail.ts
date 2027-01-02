@@ -38,7 +38,8 @@ function messageOf(error: unknown): string | undefined {
 export function sqliteFailureLabel(error: unknown): string | undefined {
   const message = messageOf(error);
   if (!message) return undefined;
-  for (const [pattern, label] of sqliteResults) if (pattern.test(message)) return label;
+  for (const [pattern, label] of sqliteResults)
+    if (pattern.test(message)) return label;
   const numeric =
     /SQLite error code: (\d{1,6})\b|Native database transaction control failed \((\d{1,6})\)/.exec(
       message,

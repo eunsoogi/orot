@@ -5,7 +5,6 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { appearanceStore } from '../../assistantAppearance/appearanceStore';
 import { AppText } from '../../layout/AppText';

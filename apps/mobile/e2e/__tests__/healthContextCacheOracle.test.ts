@@ -11,7 +11,7 @@ import { runHealthContextTestOperation } from '../healthContextTestOperation';
 /** Execute the shipping native-test operation with real SQLite; encryption itself is not exercised here. */
 test.each(['normal', 'no-reuse', 'mutable-cache', 'ignored-deletion'] as const)(
   'native cache oracle detects %s without requiring object identity',
-  async (mode) => {
+  async mode => {
     const f = openSqliteTestDatabase(':memory:');
     const closed = jest.fn(() => f.close());
     (open as jest.Mock).mockReturnValue({
@@ -25,14 +25,15 @@ test.each(['normal', 'no-reuse', 'mutable-cache', 'ignored-deletion'] as const)(
     const actualFactory = readerModule.createHealthContextReader;
     const factory = jest
       .spyOn(readerModule, 'createHealthContextReader')
-      .mockImplementation((database) => {
+      .mockImplementation(database => {
         const actual = actualFactory(database);
         let calls = 0;
         let first: Awaited<ReturnType<typeof actual>>;
         return async (...args) => {
           calls++;
           if (mode === 'no-reuse') return actualFactory(database)(...args);
-          if (mode === 'mutable-cache' && (calls === 2 || calls === 3)) return first;
+          if (mode === 'mutable-cache' && (calls === 2 || calls === 3))
+            return first;
           if (mode === 'ignored-deletion' && calls === 5) return first;
           const result = await actual(...args);
           if (calls === 1) first = result;
@@ -47,7 +48,9 @@ test.each(['normal', 'no-reuse', 'mutable-cache', 'ignored-deletion'] as const)(
     } finally {
       factory.mockRestore();
     }
-    expect(result.cacheReused).toBe(mode === 'normal' || mode === 'ignored-deletion');
+    expect(result.cacheReused).toBe(
+      mode === 'normal' || mode === 'ignored-deletion',
+    );
     expect(result.deletionInvalidated).toBe(mode !== 'ignored-deletion');
     expect(result.pressureSamples).toBe(6);
     expect(result.exactBoundarySums).toEqual([2, 4]);

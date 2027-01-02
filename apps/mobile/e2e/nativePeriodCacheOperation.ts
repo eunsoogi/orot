@@ -1,9 +1,20 @@
-import { databaseLibraryPath, isSQLCipher, open } from '../src/storage/officialDatabaseClient';
-import { createRecordRepository, runMigrations, type SqlValue } from '@orot/storage';
+import {
+  databaseLibraryPath,
+  isSQLCipher,
+  open,
+} from '../src/storage/officialDatabaseClient';
+import {
+  createRecordRepository,
+  runMigrations,
+  type SqlValue,
+} from '@orot/storage';
 import { createConversationArtifactStorage } from '../src/storage/conversationArtifactStorage';
 import { assertPeriodNotRemoved } from '../src/storage/conversationPeriodRemoval';
 import type { SavedPeriodSummarySource } from '../src/diseaseHypotheses/savedSummaries';
-import { contextWindow, seedHealthContextNativeRecords } from './healthContextNativeFixtures';
+import {
+  contextWindow,
+  seedHealthContextNativeRecords,
+} from './healthContextNativeFixtures';
 
 function requireResult(condition: boolean, message: string) {
   if (!condition) throw new Error(`Native period cache: ${message}`);
@@ -15,23 +26,31 @@ function requireResult(condition: boolean, message: string) {
 export async function runNativePeriodCacheOperation(identifier: unknown) {
   if (
     typeof identifier !== 'string' ||
-    !/^test-period-cache-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(identifier)
+    !/^test-period-cache-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(
+      identifier,
+    )
   )
     throw new Error('Native cache verification requires an isolated UUID');
-  if (!isSQLCipher()) throw new Error('Native cache verification requires SQLCipher');
+  if (!isSQLCipher())
+    throw new Error('Native cache verification requires SQLCipher');
   const random = new Uint8Array(32);
   globalThis.crypto.getRandomValues(random);
   const settings = {
     name: `${identifier}.db`,
     location: databaseLibraryPath(),
-    encryptionKey: Array.from(random, (byte) => byte.toString(16).padStart(2, '0')).join(''),
+    encryptionKey: Array.from(random, byte =>
+      byte.toString(16).padStart(2, '0'),
+    ).join(''),
   };
   let database = open(settings);
   let closed = false;
   let failed = false;
   try {
     requireResult(
-      Boolean((await database.execute('PRAGMA cipher_version')).rows[0]?.cipher_version),
+      Boolean(
+        (await database.execute('PRAGMA cipher_version')).rows[0]
+          ?.cipher_version,
+      ),
       'cipher unavailable',
     );
     await runMigrations(database);
@@ -73,18 +92,28 @@ export async function runNativePeriodCacheOperation(identifier: unknown) {
     const read = async () => {
       let count = 0;
       for (const query of queries)
-        count += (await database.execute(query.sql, query.bindings)).rows.length;
+        count += (await database.execute(query.sql, query.bindings)).rows
+          .length;
       return count;
     };
-    requireResult((await read()) === 0 && (await read()) === 0, 'initial warm reads');
-    await database.execute("INSERT INTO agent_memory_removed_sources(source_id) VALUES ('bp-1-0')");
+    requireResult(
+      (await read()) === 0 && (await read()) === 0,
+      'initial warm reads',
+    );
+    await database.execute(
+      "INSERT INTO agent_memory_removed_sources(source_id) VALUES ('bp-1-0')",
+    );
     requireResult((await read()) > 0, 'marker must invalidate warmed result');
     await database.execute('BEGIN');
-    await database.execute("DELETE FROM agent_memory_removed_sources WHERE source_id = 'bp-1-0'");
+    await database.execute(
+      "DELETE FROM agent_memory_removed_sources WHERE source_id = 'bp-1-0'",
+    );
     requireResult((await read()) === 0, 'transaction deletion');
     await database.execute('ROLLBACK');
     requireResult((await read()) > 0, 'rollback restoration');
-    await database.execute('ALTER TABLE health_observations ADD COLUMN native_cache_fixture TEXT');
+    await database.execute(
+      'ALTER TABLE health_observations ADD COLUMN native_cache_fixture TEXT',
+    );
     requireResult((await read()) > 0, 'schema reprepare');
     await database.execute(
       'ALTER TABLE agent_memory_removed_sources RENAME TO fixture_removed_sources',
@@ -93,7 +122,10 @@ export async function runNativePeriodCacheOperation(identifier: unknown) {
     try {
       await read();
     } catch (error) {
-      schemaError = /no such table: (main\.)?agent_memory_removed_sources/i.test(String(error));
+      schemaError =
+        /no such table: (main\.)?agent_memory_removed_sources/i.test(
+          String(error),
+        );
     }
     requireResult(schemaError, 'schema failure must reject');
     await database.execute(
@@ -107,21 +139,30 @@ export async function runNativePeriodCacheOperation(identifier: unknown) {
         // Attach rejection handlers before the exact physical owner close/delete call.
         return database.execute(query.sql, query.bindings).then(
           () => 'resolved',
-          (error) => (/interrupted/i.test(String(error)) ? 'interrupted' : 'unexpected-error'),
+          error =>
+            /interrupted/i.test(String(error))
+              ? 'interrupted'
+              : 'unexpected-error',
         );
       });
     const pendingClose = submit();
     await database.closeAsync();
     closed = true;
     const closeSettled = await Promise.all(pendingClose);
-    requireResult(!closeSettled.includes('unexpected-error'), 'unexpected close failure');
+    requireResult(
+      !closeSettled.includes('unexpected-error'),
+      'unexpected close failure',
+    );
     let closedRejected = false;
     try {
       await database.execute('SELECT 1');
     } catch (error) {
       closedRejected = /database is closed/i.test(String(error));
     }
-    requireResult(closedRejected && closeSettled.length === 8, 'closed owner contract');
+    requireResult(
+      closedRejected && closeSettled.length === 8,
+      'closed owner contract',
+    );
     database = open(settings);
     closed = false;
     requireResult((await read()) > 0, 'encrypted reopen');
@@ -129,7 +170,10 @@ export async function runNativePeriodCacheOperation(identifier: unknown) {
     await database.deleteSynthetic!();
     closed = true;
     const deleteSettled = await Promise.all(pendingDelete);
-    requireResult(!deleteSettled.includes('unexpected-error'), 'unexpected delete failure');
+    requireResult(
+      !deleteSettled.includes('unexpected-error'),
+      'unexpected delete failure',
+    );
     database = open(settings);
     closed = false;
     const tables = await database.execute(
@@ -147,13 +191,16 @@ export async function runNativePeriodCacheOperation(identifier: unknown) {
       rollbackObserved: true,
       schemaRecovery: true,
       closeSettled: closeSettled.length,
-      closeResolved: closeSettled.filter((value) => value === 'resolved').length,
-      closeInterrupted: closeSettled.filter((value) => value === 'interrupted').length,
+      closeResolved: closeSettled.filter(value => value === 'resolved').length,
+      closeInterrupted: closeSettled.filter(value => value === 'interrupted')
+        .length,
       closedRejected,
       reopened: true,
       deleteSettled: deleteSettled.length,
-      deleteResolved: deleteSettled.filter((value) => value === 'resolved').length,
-      deleteInterrupted: deleteSettled.filter((value) => value === 'interrupted').length,
+      deleteResolved: deleteSettled.filter(value => value === 'resolved')
+        .length,
+      deleteInterrupted: deleteSettled.filter(value => value === 'interrupted')
+        .length,
       ownedFileDeleted: true,
       // No production cache counter or native worker-start barrier exists here.
       cacheHitObserved: false,

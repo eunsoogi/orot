@@ -1,3 +1,4 @@
+import { beginNodeFixtureOwnedTransaction } from './nodeFixtureOwnedTransaction';
 import type { SqlResult, SqlValue } from '@orot/storage';
 import { officialDatabaseFacade } from '../src/storage/officialDatabaseFacade';
 import { opSqliteWorkerSource } from './opSqliteWorkerSource';
@@ -26,14 +27,19 @@ export function openOpSqliteWorker(file: string, readOnly: boolean) {
     number,
     { resolve(value: SqlResult): void; reject(error: Error): void }
   >();
-  const exited = new Promise<number>((resolve) => worker.once('exit', resolve));
+  const exited = new Promise<number>(resolve => worker.once('exit', resolve));
   worker.on('error', (error: Error) => {
     for (const item of pending.values()) item.reject(error);
     pending.clear();
   });
   worker.on(
     'message',
-    (message: { trace?: WorkerTrace; id: number; error?: string; result: SqlResult }) => {
+    (message: {
+      trace?: WorkerTrace;
+      id: number;
+      error?: string;
+      result: SqlResult;
+    }) => {
       if (message.trace) {
         events.push(message.trace);
         onTrace?.(message.trace);
@@ -57,13 +63,17 @@ export function openOpSqliteWorker(file: string, readOnly: boolean) {
     execute: request,
     executeSync(query: string) {
       if (!/^(BEGIN TRANSACTION;|COMMIT;|ROLLBACK;)$/.test(query))
-        throw new Error('Only transaction controls use synchronous ACK in this fixture.');
+        throw new Error(
+          'Only transaction controls use synchronous ACK in this fixture.',
+        );
       const ack = new SharedArrayBuffer(2052);
       const state = new Int32Array(ack, 0, 1);
       worker.postMessage({ id: ++nextId, query, ack });
       Atomics.wait(state, 0, 0);
       if (Atomics.load(state, 0) === 2)
-        throw new Error(String.fromCharCode(...new Uint8Array(ack, 4)).replace(/\0.*$/, ''));
+        throw new Error(
+          String.fromCharCode(...new Uint8Array(ack, 4)).replace(/\0.*$/, ''),
+        );
       return { rows: [] };
     },
     flushPendingReactiveQueries: async () => undefined,
@@ -80,21 +90,7 @@ export function openOpSqliteWorker(file: string, readOnly: boolean) {
   const database = officialDatabaseFacade({
     execute: native.execute,
     executeSync: native.executeSync,
-    async beginOwnedTransaction() {
-      await native.execute('BEGIN TRANSACTION;');
-      return {
-        execute: native.execute,
-        async finish(commit) {
-          await native.execute(commit ? 'COMMIT;' : 'ROLLBACK;');
-          return { outcome: commit ? 'committed' : 'rolled_back', controlCode: 0 };
-        },
-        finishSync(commit) {
-          native.executeSync(commit ? 'COMMIT;' : 'ROLLBACK;');
-          return { outcome: commit ? 'committed' : 'rolled_back', controlCode: 0 };
-        },
-        release() {},
-      };
-    },
+    beginOwnedTransaction: () => beginNodeFixtureOwnedTransaction(native),
     selectOwnedTransactions() {
       if (closed) throw new Error('Connection is closed.');
     },
@@ -102,7 +98,9 @@ export function openOpSqliteWorker(file: string, readOnly: boolean) {
       await close();
     },
     interrupt() {
-      throw new Error('This Node fixture has no native interruption transport.');
+      throw new Error(
+        'This Node fixture has no native interruption transport.',
+      );
     },
   });
   return {

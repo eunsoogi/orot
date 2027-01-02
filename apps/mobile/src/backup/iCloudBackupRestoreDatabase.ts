@@ -24,7 +24,10 @@ export interface ICloudBackupRestoreDatabaseDriver {
   openExisting(directory: string, name: string, key: string): SqlDatabase;
 }
 
-async function readUserVersion(database: SqlDatabase, schema: string): Promise<number> {
+async function readUserVersion(
+  database: SqlDatabase,
+  schema: string,
+): Promise<number> {
   const result = await database.execute(`PRAGMA ${schema}.user_version`);
   const version = result.rows[0]?.user_version;
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0)
@@ -43,26 +46,42 @@ export async function importDatabaseSnapshot(
   if (!HEX_KEY.test(target.snapshotKey) || !HEX_KEY.test(target.databaseKey))
     throw new Error('A restore key is invalid.');
   const directory = target.directory.replace(/\/+$/, '');
-  const snapshot = driver.openExisting(directory, target.snapshotName, target.snapshotKey);
+  const snapshot = driver.openExisting(
+    directory,
+    target.snapshotName,
+    target.snapshotKey,
+  );
   try {
     const version = await readUserVersion(snapshot, 'main');
-    if (version !== target.schemaVersion) throw new Error('The snapshot schema version differs.');
-    const copy = Reflect.get(snapshot, 'copyEncryptedTo') as CopyEncryptedTo | undefined;
+    if (version !== target.schemaVersion)
+      throw new Error('The snapshot schema version differs.');
+    const copy = Reflect.get(snapshot, 'copyEncryptedTo') as
+      CopyEncryptedTo | undefined;
     if (typeof copy !== 'function')
       throw new Error('Native encrypted database copy is unavailable.');
-    await copy.call(snapshot, { directory, name: target.restoredName, key: target.databaseKey });
+    await copy.call(snapshot, {
+      directory,
+      name: target.restoredName,
+      key: target.databaseKey,
+    });
   } finally {
-    if (!snapshot.closeAsync) throw new Error('Native database closure is unavailable.');
+    if (!snapshot.closeAsync)
+      throw new Error('Native database closure is unavailable.');
     await snapshot.closeAsync();
   }
-  const restored = driver.openRestored(directory, target.restoredName, target.databaseKey);
+  const restored = driver.openRestored(
+    directory,
+    target.restoredName,
+    target.databaseKey,
+  );
   let consentsRemoved = false;
   try {
-    await restored.transaction(async (tx) => {
+    await restored.transaction(async tx => {
       consentsRemoved = await removeTransferConsents(tx);
     });
   } finally {
-    if (!restored.closeAsync) throw new Error('Native database closure is unavailable.');
+    if (!restored.closeAsync)
+      throw new Error('Native database closure is unavailable.');
     await restored.closeAsync();
   }
   await verifyDatabaseSnapshot(

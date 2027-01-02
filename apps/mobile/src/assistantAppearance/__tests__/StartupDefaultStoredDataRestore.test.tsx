@@ -1,3 +1,9 @@
+import {
+  stagedRestoreConnections,
+  offer,
+  key,
+  prepared,
+} from '../testSupport/stagedRestoreConnections';
 import '../../../test-support/mocks/hiddenSymbols';
 import {
   act,
@@ -51,25 +57,6 @@ jest.mock(
   () => (props: { children: never }) => props.children,
 );
 
-const offer = {
-  snapshotID: 'synthetic-snapshot',
-  createdAt: 1,
-  deviceLabel: 'synthetic-device',
-  schemaVersion: CURRENT_SCHEMA_VERSION,
-  totalCipherSize: 2048,
-  keyID: 'synthetic-backup-key-id',
-  keyAvailable: true,
-};
-
-const key = 'ab'.repeat(32);
-const prepared = {
-  token: 'synthetic-restore-token',
-  directory: '/synthetic-restore-stage',
-  snapshotName: 'source.db',
-  restoredName: 'checked.db',
-  key: 'cd'.repeat(32),
-  schemaVersion: CURRENT_SCHEMA_VERSION,
-};
 const openSQLite = jest.requireMock(
   '../../storage/officialDatabaseClient',
 ).open;
@@ -123,33 +110,8 @@ test('default restore verifies the staged copy without opening it for writing or
   backup.conditions.mockResolvedValue({ network: 'wifi' });
   const fileState = jest.mocked(getDatabaseFileState);
   fileState.mockResolvedValueOnce('partial').mockResolvedValueOnce('present');
-  const snapshot = {
-    execute: jest.fn(async (sql: string) => ({
-      rows:
-        sql === 'PRAGMA main.user_version'
-          ? [{ user_version: CURRENT_SCHEMA_VERSION }]
-          : [],
-    })),
-    copyEncryptedTo: jest.fn(async () => undefined),
-    closeAsync: jest.fn(async () => undefined),
-  };
-  const transactionExecute = jest.fn(async () => ({ rows: [] }));
-  const restored = {
-    transaction: jest.fn(async (work: (tx: object) => Promise<void>) =>
-      work({ execute: transactionExecute }),
-    ),
-    closeAsync: jest.fn(async () => undefined),
-  };
-  const checked = {
-    execute: jest.fn(async () => ({ rows: [] as Record<string, unknown>[] })),
-    closeAsync: jest.fn(async () => undefined),
-  };
-  checked.execute
-    .mockResolvedValueOnce({ rows: [] })
-    .mockResolvedValueOnce({ rows: [{ quick_check: 'ok' }] })
-    .mockResolvedValueOnce({
-      rows: [{ user_version: CURRENT_SCHEMA_VERSION }],
-    });
+  const { snapshot, transactionExecute, restored, checked } =
+    stagedRestoreConnections();
   openSQLite
     .mockReturnValueOnce(snapshot)
     .mockReturnValueOnce(restored)

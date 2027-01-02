@@ -70,8 +70,8 @@ final class AppChartFoundationIntegrationTests: OrotFailFastTestCase {
         XCTAssertFalse(decoration.isUserInteractionEnabled)
     }
 
-    // Exercise the real native draw path in a synthetic off-window context.
-    // Never read pixels, capture an image, or attach a raster as evidence.
+    /// Exercise the real native draw path in a synthetic off-window context.
+    /// Never read pixels, capture an image, or attach a raster as evidence.
     @MainActor
     private func draw(_ view: UIView) throws {
         let context = try XCTUnwrap(CGContext(data: nil, width: Int(view.bounds.width), height: Int(view.bounds.height),

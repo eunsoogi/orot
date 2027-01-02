@@ -21,7 +21,8 @@ export function openProtectedOverviewReader(
   });
   const closePhysical = Reflect.get(reader, 'closeOwnedPhysical') as
     (() => Promise<void>) | undefined;
-  const missing = () => new Error('The database reader has no native close receipt.');
+  const missing = () =>
+    new Error('The database reader has no native close receipt.');
   let configuration: ReturnType<typeof reader.execute> | undefined;
   async function configure() {
     if (typeof closePhysical !== 'function') throw missing();

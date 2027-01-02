@@ -1,4 +1,7 @@
-import { restoreICloudBackup, type ICloudBackupRestoreStage } from '../iCloudBackupRestore';
+import {
+  restoreICloudBackup,
+  type ICloudBackupRestoreStage,
+} from '../iCloudBackupRestore';
 import {
   codeOf,
   deviceKey,
@@ -11,12 +14,25 @@ jest.mock('../../storage/officialDatabaseClient', () => ({ open: jest.fn() }));
 
 test('names the download, check and placing stages in order', async () => {
   const { dependencies, log } = setup();
-  const onStage = jest.fn((stage: ICloudBackupRestoreStage) => log.push(`stage:${stage}`));
+  const onStage = jest.fn((stage: ICloudBackupRestoreStage) =>
+    log.push(`stage:${stage}`),
+  );
   await expect(
-    restoreICloudBackup('snap-1', { allowsCellularAccess: false, onStage }, dependencies),
+    restoreICloudBackup(
+      'snap-1',
+      { allowsCellularAccess: false, onStage },
+      dependencies,
+    ),
   ).resolves.toEqual(installed);
-  const stages = log.filter((entry) => entry.startsWith('stage:') || entry === 'prepare');
-  expect(stages).toEqual(['stage:download', 'prepare', 'stage:verify', 'stage:finish']);
+  const stages = log.filter(
+    entry => entry.startsWith('stage:') || entry === 'prepare',
+  );
+  expect(stages).toEqual([
+    'stage:download',
+    'prepare',
+    'stage:verify',
+    'stage:finish',
+  ]);
   expect(log.slice(-2)).toEqual(['stage:finish', 'install']);
 });
 
@@ -106,7 +122,7 @@ test('a failure that was not a cancel keeps its own reason', async () => {
 test('cancel wins a pending database check, but retry still refuses an existing file', async () => {
   const { dependencies, native } = setup();
   let answer!: (state: 'present') => void;
-  const lookup = new Promise<'present'>((resolve) => {
+  const lookup = new Promise<'present'>(resolve => {
     answer = resolve;
   });
   jest.mocked(dependencies.databaseFileState).mockReturnValue(lookup);

@@ -10,7 +10,6 @@
 #include <string.h>
 #include <time.h>
 
-
 static double now_ms(void) {
     struct timespec value;
     clock_gettime(CLOCK_MONOTONIC, &value);
@@ -43,7 +42,8 @@ static int open_and_read(const char *path, const char *key, double *elapsed) {
     while (sqlite3_step(statement) == SQLITE_ROW)
         rows++;
     sqlite3_finalize(statement);
-    if (sqlite3_close(db) != SQLITE_OK) return fail("close", db);
+    if (sqlite3_close(db) != SQLITE_OK)
+        return fail("close", db);
     *elapsed = now_ms() - started;
     return rows == 20 ? 0 : fail("read", NULL);
 }
@@ -79,7 +79,8 @@ int main(int argc, char **argv) {
             " INSERT INTO rows(body) SELECT printf('synthetic row %d', i) FROM n;",
             NULL, NULL, NULL) != SQLITE_OK)
         return fail("seed", writer);
-    if (sqlite3_close(writer) != SQLITE_OK) return fail("close writer", writer);
+    if (sqlite3_close(writer) != SQLITE_OK)
+        return fail("close writer", writer);
 
     double first = 0;
     if (open_and_read(path, key, &first))

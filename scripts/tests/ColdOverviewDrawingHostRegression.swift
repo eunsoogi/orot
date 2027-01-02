@@ -9,7 +9,9 @@ final class SyntheticChartMark: UIView, OrotColdOverviewDrawingSource {
 
     func coldOverviewDrawingSnapshot() -> [String: [Any]] {
         var marks: [[String: Any]] = [["x1": chartValue, "fill": fill, "opacity": CGFloat(1)]]
-        if extraMark { marks.append(["x1": CGFloat(10), "fill": fill]) }
+        if extraMark {
+            marks.append(["x1": CGFloat(10), "fill": fill])
+        }
         return ["labels": [axisLabel], "marks": marks as [Any]]
     }
 }
@@ -81,6 +83,8 @@ enum ColdOverviewDrawingHost {
         expect(screen.record.start.widgets == [.sleep, .steps], "The widgets are not found")
         let (steps, text, mark) = (screen.steps, screen.text, screen.mark)
         expect(screen.kinds { text.text = "synthetic two" } == [.value], "Another text")
+        let firstValue = screen.record.start.changes.first { $0.kind == .value }
+        expect(firstValue == .init(widget: .steps, kind: .value, firstMs: 1100, lastMs: 1100), "The first text change time is wrong")
         expect(screen.kinds { text.textColor = .red } == [.look], "Another color")
         expect(screen.kinds { text.alpha = 0.5 } == [.look], "Another opacity")
         expect(screen.kinds { mark.chartValue = 9 } == [.look], "Another chart value")
@@ -101,7 +105,7 @@ enum ColdOverviewDrawingHost {
         expect(screen.kinds { steps.addSubview(button) } == [.partAppeared], "A part appears")
         expect(screen.kinds { button.isHidden = true } == [.partDisappeared], "A part goes")
         let value = screen.record.start.changes.first { $0.kind == .value }
-        expect(value == .init(widget: .steps, kind: .value, firstMs: 1100, lastMs: 1100), "The time of a change is wrong")
+        expect(value == .init(widget: .steps, kind: .value, firstMs: 1100, lastMs: 1600), "The first and latest value change times are wrong")
     }
 
     private static func nothingIsNamedWithoutAChange() {

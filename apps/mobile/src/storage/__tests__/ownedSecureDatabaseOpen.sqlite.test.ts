@@ -12,13 +12,15 @@ test.each([
 ] as const)(
   'a failed canonical open never overlaps its replacement: %s, %s',
   async (stage, mode) => {
-    const { storage, openNative } = freshSecureDatabaseOpenFixture(stage === 'post-open setup');
+    const { storage, openNative } = freshSecureDatabaseOpenFixture(
+      stage === 'post-open setup',
+    );
     let release!: () => void;
     let reached!: () => void;
-    const waiting = new Promise<void>((resolve) => {
+    const waiting = new Promise<void>(resolve => {
       reached = resolve;
     });
-    const held = new Promise<void>((resolve) => {
+    const held = new Promise<void>(resolve => {
       release = resolve;
     });
     let failInitialSQL = stage === 'initial SQL';
@@ -48,12 +50,16 @@ test.each([
         return (retirement ??= (async () => {
           reached();
           await held;
-          if (mode === 'refuses-to-close') throw new Error('Synthetic close failure.');
+          if (mode === 'refuses-to-close')
+            throw new Error('Synthetic close failure.');
           cleanup();
         })());
       });
       handles.push({ close, cleanup });
-      const transactionWithSettlement: NativeSettledTransaction = async (operation, observe) => {
+      const transactionWithSettlement: NativeSettledTransaction = async (
+        operation,
+        observe,
+      ) => {
         try {
           await sql.database.transaction(operation);
           observe('committed');
@@ -104,9 +110,13 @@ test.each([
         },
       ]);
       if (mode === 'refuses-to-close') {
-        await expect(storage.openLocalAgentMemoryDatabase()).rejects.toThrow(failureMessage);
+        await expect(storage.openLocalAgentMemoryDatabase()).rejects.toThrow(
+          failureMessage,
+        );
         expect(openNative).toHaveBeenCalledTimes(1);
-        expect(handles[0]?.close).toHaveBeenCalledTimes(stage === 'initial SQL' ? 2 : 1);
+        expect(handles[0]?.close).toHaveBeenCalledTimes(
+          stage === 'initial SQL' ? 2 : 1,
+        );
         return;
       }
       const [first, second] = await Promise.all([

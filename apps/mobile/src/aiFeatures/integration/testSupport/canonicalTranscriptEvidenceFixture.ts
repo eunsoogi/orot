@@ -3,19 +3,28 @@ import type { DB } from '../../../storage/officialDatabaseClient';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { NativeSettledTransaction } from '../../../storage/nativeTransactionSettlement';
 import { secureDatabaseOpenFixture } from '../../../storage/testSupport/secureDatabaseOpenFixture';
-import { seedTranscriptEvidence, type SyntheticSegment } from './transcriptSqliteTestSupport';
+import {
+  seedTranscriptEvidence,
+  type SyntheticSegment,
+} from './transcriptSqliteTestSupport';
 
 /** Run the real storage boot and report feature in the same module registry.
  * The native the official native SQLite owner and Keychain ports are synthetic; the adopted SQL
  * connection, encrypted-storage facade logic and record operations are real. */
 export async function withCanonicalTranscriptEvidence(
   segments: readonly SyntheticSegment[],
-  run: (opened: typeof import('../featureServices'), records: RecordRepository) => Promise<void>,
+  run: (
+    opened: typeof import('../featureServices'),
+    records: RecordRepository,
+  ) => Promise<void>,
 ) {
   await jest.isolateModulesAsync(async () => {
     const { storage, open, openNative } = secureDatabaseOpenFixture();
     const sqlite = openSqliteTestDatabase(':memory:');
-    const transactionWithSettlement: NativeSettledTransaction = async (operation, settled) => {
+    const transactionWithSettlement: NativeSettledTransaction = async (
+      operation,
+      settled,
+    ) => {
       await sqlite.database.transaction(operation);
       settled('committed');
     };
@@ -36,7 +45,10 @@ export async function withCanonicalTranscriptEvidence(
       const records = await storage.openLocalStorage();
       await seedTranscriptEvidence(records, segments);
       expect(storage.isCurrentLocalRecordRepository(records)).toBe(true);
-      await run(require('../featureServices') as typeof import('../featureServices'), records);
+      await run(
+        require('../featureServices') as typeof import('../featureServices'),
+        records,
+      );
       expect(open).not.toHaveBeenCalled();
       expect(openNative).toHaveBeenCalledTimes(1);
       expect(publish).toHaveBeenCalledTimes(1);

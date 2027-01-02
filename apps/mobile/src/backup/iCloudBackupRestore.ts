@@ -45,7 +45,8 @@ export function needsNewerRestoreSchema(schemaVersion: number): boolean {
 
 /** Refuses an offer before asking for a key or network consent. */
 export function assertSupportedRestoreSchema(schemaVersion: number) {
-  if (needsNewerRestoreSchema(schemaVersion)) throw new ICloudBackupRestoreError('newerSchema');
+  if (needsNewerRestoreSchema(schemaVersion))
+    throw new ICloudBackupRestoreError('newerSchema');
 }
 
 /**
@@ -68,7 +69,11 @@ export async function restoreICloudBackup(
 ): Promise<ICloudBackupRestoreResult> {
   try {
     return await duringLocalActivity('backup', async () =>
-      restore(snapshotID, options, dependencies ?? (await defaultDependencies())),
+      restore(
+        snapshotID,
+        options,
+        dependencies ?? (await defaultDependencies()),
+      ),
     );
   } catch (error) {
     throw error instanceof ICloudBackupRestoreError
@@ -91,7 +96,8 @@ async function restore(
   // Cancellation during lookup ends this attempt even if a database appeared.
   // A retry checks the file again before requesting a key or a download.
   stopIfCancelled();
-  if (state === 'present') throw new ICloudBackupRestoreError('databasePresent');
+  if (state === 'present')
+    throw new ICloudBackupRestoreError('databasePresent');
   const databaseKey = await dependencies.databaseKey(state);
   onStage?.('download');
   // A cancel tapped before the download starts must not download anything.
@@ -139,7 +145,9 @@ async function restore(
   // Both staged connections have physically closed. No screen reader stays
   // open on, or reopens, a file being placed. Stock SQLCipher derives keys
   // per connection and has no process-wide derived-key memo to purge.
-  const install = await suspendScreenReads(() => installRestore(native, prepared.token));
+  const install = await suspendScreenReads(() =>
+    installRestore(native, prepared.token),
+  );
   return { ...install, consentsRemoved };
 }
 
@@ -152,14 +160,18 @@ async function defaultDependencies(): Promise<ICloudBackupRestoreDependencies> {
     import('../storage/secureDatabase'),
   ]);
   const databaseFileState = () =>
-    files.getDatabaseFileState(secure.DATABASE_NAME, sqlite.databaseLibraryPath());
+    files.getDatabaseFileState(
+      secure.DATABASE_NAME,
+      sqlite.databaseLibraryPath(),
+    );
   return {
     native: availableRestoreNative(),
     databaseFileState,
     async databaseKey(state) {
       const stored = await keys.keyStore.getSecret();
       if (stored !== null) {
-        if (!/^[0-9a-f]{64}$/i.test(stored)) throw new Error('The database key is invalid.');
+        if (!/^[0-9a-f]{64}$/i.test(stored))
+          throw new Error('The database key is invalid.');
         return stored;
       }
       // Creates a key and the pending first-run marker only on a fresh

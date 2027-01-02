@@ -8,7 +8,8 @@ export function answerCommitContentionFixture(options: {
   releaseAfter: number;
   unconfirmed: boolean;
 }) {
-  const dbPath = 'file:/orot-answer-one-busy-commit-' + options.name + '?vfs=memdb';
+  const dbPath =
+    'file:/orot-answer-one-busy-commit-' + options.name + '?vfs=memdb';
   const fixture = openSqliteTestDatabase(dbPath);
   const { DatabaseSync } = require('node:sqlite') as {
     DatabaseSync: new (path: string) => {
@@ -24,9 +25,11 @@ export function answerCommitContentionFixture(options: {
   let successfulCallbacks = 0;
   const database = {
     ...fixture.database,
-    async transaction(work: Parameters<typeof fixture.database.transaction>[0]) {
+    async transaction(
+      work: Parameters<typeof fixture.database.transaction>[0],
+    ) {
       try {
-        await fixture.database.transaction(async (tx) => {
+        await fixture.database.transaction(async tx => {
           await work(tx);
           if (lockAtAppend) successfulCallbacks++;
         });

@@ -25,7 +25,10 @@ export interface ICloudBackupRunOptions {
   adoptAccount?: boolean;
 }
 
-export type ICloudBackupFailureCode = Exclude<ICloudBackupAvailability, 'available'>;
+export type ICloudBackupFailureCode = Exclude<
+  ICloudBackupAvailability,
+  'available'
+>;
 
 export type ICloudBackupRunResult =
   | { status: 'unchanged' }
@@ -53,7 +56,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 function failureCode(error: unknown): ICloudBackupFailureCode {
   const code = isRecord(error) ? error.code : undefined;
-  return code !== 'available' && (ICLOUD_BACKUP_AVAILABILITY as readonly unknown[]).includes(code)
+  return code !== 'available' &&
+    (ICLOUD_BACKUP_AVAILABILITY as readonly unknown[]).includes(code)
     ? (code as ICloudBackupFailureCode)
     : 'failed';
 }
@@ -80,7 +84,9 @@ function readCommitted(value: unknown): ICloudBackupRunResult {
     typeof value.reusedFiles === 'number' &&
     typeof value.skippedFiles === 'number' &&
     typeof value.maxFileBytes === 'number' &&
-    (value.cleanup === 'done' || value.cleanup === 'partial' || value.cleanup === 'failed')
+    (value.cleanup === 'done' ||
+      value.cleanup === 'partial' ||
+      value.cleanup === 'failed')
   )
     return {
       status: 'committed',
@@ -100,7 +106,8 @@ async function backUp(
   const native = dependencies.native;
   if (!native) return { status: 'failed', code: 'unavailableInBuild' };
   const prepared = await native.prepareBackup(options);
-  if (isRecord(prepared) && prepared.status === 'unchanged') return { status: 'unchanged' };
+  if (isRecord(prepared) && prepared.status === 'unchanged')
+    return { status: 'unchanged' };
   if (!isRecord(prepared) || prepared.status !== 'ready')
     return { status: 'failed', code: 'failed' };
   const target = readTarget(prepared);
@@ -110,13 +117,18 @@ async function backUp(
     schemaVersion = await suspendScreenReads(async () =>
       exportDatabaseSnapshot(await dependencies.database(), target),
     );
-    await verifyDatabaseSnapshot(dependencies.openSnapshot(target), schemaVersion);
+    await verifyDatabaseSnapshot(
+      dependencies.openSnapshot(target),
+      schemaVersion,
+    );
   } catch (error) {
     // The staged copy is removed; no upload starts from an unverified copy.
     await native.discardBackup(target.token).catch(() => undefined);
     throw error;
   }
-  return readCommitted(await native.runBackup(target.token, schemaVersion, options));
+  return readCommitted(
+    await native.runBackup(target.token, schemaVersion, options),
+  );
 }
 
 let inFlight: Promise<ICloudBackupRunResult> | null = null;
@@ -132,7 +144,9 @@ export function runICloudBackup(
   options: ICloudBackupRunOptions,
   dependencies: ICloudBackupRunDependencies = defaultDependencies(),
 ): Promise<ICloudBackupRunResult> {
-  inFlight ??= duringLocalActivity('backup', () => backUp(options, dependencies))
+  inFlight ??= duringLocalActivity('backup', () =>
+    backUp(options, dependencies),
+  )
     .catch((error: unknown): ICloudBackupRunResult => ({
       status: 'failed',
       code: failureCode(error),
@@ -150,15 +164,18 @@ function defaultDependencies(): ICloudBackupRunDependencies {
     // device database key, close or delete. Without its exclusive section the
     // export is refused rather than run beside other writers.
     database: async () => {
-      const [{ openLocalAgentMemoryDatabase }, { exclusiveDatabaseSection }] = await Promise.all([
-        import('../storage/secureDatabase'),
-        import('../storage/exclusiveDatabaseSection'),
-      ]);
-      const section = exclusiveDatabaseSection(await openLocalAgentMemoryDatabase());
+      const [{ openLocalAgentMemoryDatabase }, { exclusiveDatabaseSection }] =
+        await Promise.all([
+          import('../storage/secureDatabase'),
+          import('../storage/exclusiveDatabaseSection'),
+        ]);
+      const section = exclusiveDatabaseSection(
+        await openLocalAgentMemoryDatabase(),
+      );
       if (!section) throw new Error('The database cannot be used exclusively.');
       return section;
     },
-    openSnapshot: (target) =>
+    openSnapshot: target =>
       open({
         name: target.name,
         location: target.directory,

@@ -4,7 +4,10 @@ import { healthObservation } from '../../../../../packages/storage/__tests__/loc
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createSecureOverviewReader } from '../../storage/secureOverviewReader';
-import { readonlyOpen, seed } from './testSupport/overviewReadOnlySnapshotFixture';
+import {
+  readonlyOpen,
+  seed,
+} from './testSupport/overviewReadOnlySnapshotFixture';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { overviewComparisonSource } from './overviewComparisonSource';
@@ -32,7 +35,11 @@ test('the actual native-owner reader opens only the original admitted source and
     for (let day = 1; day <= 14; day++) {
       const id = 'body-source-' + day;
       const observation = {
-        ...healthObservation(id, 'body_mass', new Date(2035, 0, 15 - day, 7).toISOString()),
+        ...healthObservation(
+          id,
+          'body_mass',
+          new Date(2035, 0, 15 - day, 7).toISOString(),
+        ),
         ingestedAt: now.toISOString(),
         value: {
           kind: 'quantity' as const,
@@ -50,7 +57,9 @@ test('the actual native-owner reader opens only the original admitted source and
       await repo.put('health_observation', observation);
       originals.push(id);
     }
-    let owner: DB | null = guardedNativeDatabase(file.database) as unknown as DB;
+    let owner: DB | null = guardedNativeDatabase(
+      file.database,
+    ) as unknown as DB;
     let missedLock = false;
     let retired = false;
     jest.mocked(open).mockClear();
@@ -73,38 +82,59 @@ test('the actual native-owner reader opens only the original admitted source and
     );
     const published = jest.fn();
     const request = new AbortController();
-    await expect(read(now, request.signal, published)).resolves.toBe('published');
+    await expect(read(now, request.signal, published)).resolves.toBe(
+      'published',
+    );
     const metric = published.mock.calls[0]![0].chart.metrics.bodyMass;
     const source = overviewComparisonSource(metric);
-    expect(source?.members.map((member) => member.id).sort()).toEqual(originals.sort());
+    expect(source?.members.map(member => member.id).sort()).toEqual(
+      originals.sort(),
+    );
     expect(open).toHaveBeenCalledTimes(1);
     expect(confirm).not.toHaveBeenCalled();
-    const result = await read.readComparisonSource(source!, request.signal, () => true);
+    const result = await read.readComparisonSource(
+      source!,
+      request.signal,
+      () => true,
+    );
     expect(result.status).toBe('available');
-    if (result.status !== 'available' || result.document.sourceKind !== 'personal_record')
+    if (
+      result.status !== 'available' ||
+      result.document.sourceKind !== 'personal_record'
+    )
       throw Error('Expected the real local source');
-    expect(result.document.records.map((entry) => entry.record.id).sort()).toEqual(originals);
+    expect(
+      result.document.records.map(entry => entry.record.id).sort(),
+    ).toEqual(originals);
     expect(open).toHaveBeenCalledTimes(2);
     expect(confirm).toHaveBeenCalledTimes(2);
 
     missedLock = true;
-    await expect(read.readComparisonSource(source!, request.signal, () => true)).resolves.toEqual({
+    await expect(
+      read.readComparisonSource(source!, request.signal, () => true),
+    ).resolves.toEqual({
       status: 'unavailable',
     });
     expect(open).toHaveBeenCalledTimes(3);
     missedLock = false;
     epoch = null;
-    await expect(read.readComparisonSource(source!, request.signal, () => true)).resolves.toEqual({
+    await expect(
+      read.readComparisonSource(source!, request.signal, () => true),
+    ).resolves.toEqual({
       status: 'unavailable',
     });
     expect(open).toHaveBeenCalledTimes(3);
     epoch = generation(3);
     retired = true;
-    await expect(read.readComparisonSource(source!, request.signal, () => true)).resolves.toEqual({
+    await expect(
+      read.readComparisonSource(source!, request.signal, () => true),
+    ).resolves.toEqual({
       status: 'unavailable',
     });
     expect(open).toHaveBeenCalledTimes(4);
-    await expect(read.readComparisonSource(source!, request.signal, () => true)).resolves.toEqual({
+    await expect(
+      read.readComparisonSource(source!, request.signal, () => true),
+    ).resolves.toEqual({
       status: 'unavailable',
     });
     expect(open).toHaveBeenCalledTimes(4);

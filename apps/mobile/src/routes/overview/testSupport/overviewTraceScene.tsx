@@ -22,11 +22,17 @@ import { savedVisitOverviewScene } from './savedVisitOverviewScene';
 /** The shared database as the app opens it (diagnostics follow the sink
  * flag): a failed statement is tagged, and the startup records the version
  * it migrated. Every statement the card runs is recorded in order. */
-export function overviewTraceDatabase(base: SqlDatabase, pattern: RegExp, on: () => boolean) {
+export function overviewTraceDatabase(
+  base: SqlDatabase,
+  pattern: RegExp,
+  on: () => boolean,
+) {
   const statements: string[] = [];
   const reject = (sql: string) =>
     on() && pattern.test(sql)
-      ? Promise.reject(new Error('SQLite error code: 10, description: disk I/O error'))
+      ? Promise.reject(
+          new Error('SQLite error code: 10, description: disk I/O error'),
+        )
       : undefined;
   const run = (sql: string, work: () => ReturnType<SqlDatabase['execute']>) => {
     statements.push(sql);
@@ -34,12 +40,14 @@ export function overviewTraceDatabase(base: SqlDatabase, pattern: RegExp, on: ()
   };
   const failing = {
     ...base,
-    execute: (sql: string, args?: never) => run(sql, () => base.execute(sql, args)),
-    transaction: (operation) =>
-      base.transaction((tx) =>
+    execute: (sql: string, args?: never) =>
+      run(sql, () => base.execute(sql, args)),
+    transaction: operation =>
+      base.transaction(tx =>
         operation({
           ...tx,
-          execute: (sql: string, args?: never) => run(sql, () => tx.execute(sql, args)),
+          execute: (sql: string, args?: never) =>
+            run(sql, () => tx.execute(sql, args)),
         }),
       ),
   } as SqlDatabase;
@@ -53,8 +61,14 @@ export function overviewTraceDatabase(base: SqlDatabase, pattern: RegExp, on: ()
 type VisitFixture = Awaited<ReturnType<typeof visitHealthFixture>>;
 
 /** The stock At a Glance Visit card over this database. */
-export function renderOverviewVisitCard(f: VisitFixture, database: SqlDatabase) {
-  const records = attachReadableRecordList(createRecordRepository(database), database);
+export function renderOverviewVisitCard(
+  f: VisitFixture,
+  database: SqlDatabase,
+) {
+  const records = attachReadableRecordList(
+    createRecordRepository(database),
+    database,
+  );
   const runtime = createAppointmentReminderRuntime(async () =>
     createAppointmentRepository(f.records, f.database),
   );
@@ -76,7 +90,7 @@ export function renderOverviewVisitCard(f: VisitFixture, database: SqlDatabase) 
           appointment={{ ...f.prepared.appointment }}
           appointmentState="ready"
           loadSaved={loadSaved}
-          render={(visit) => <>{visit}</>}
+          render={visit => <>{visit}</>}
         />
       </>,
     ),
@@ -93,16 +107,20 @@ export function failingDatabase(
 ) {
   const reject = (sql: string) =>
     failing() && pattern.test(sql)
-      ? Promise.reject(new Error(`SQLite error code: 1, description: ${message}`))
+      ? Promise.reject(
+          new Error(`SQLite error code: 1, description: ${message}`),
+        )
       : undefined;
   const owner = observeSharedDatabase({
     ...base,
-    execute: (sql: string, args?: never) => reject(sql) ?? base.execute(sql, args),
-    transaction: (operation) =>
-      base.transaction((tx) =>
+    execute: (sql: string, args?: never) =>
+      reject(sql) ?? base.execute(sql, args),
+    transaction: operation =>
+      base.transaction(tx =>
         operation({
           ...tx,
-          execute: (sql: string, args?: never) => reject(sql) ?? tx.execute(sql, args),
+          execute: (sql: string, args?: never) =>
+            reject(sql) ?? tx.execute(sql, args),
         }),
       ),
   } as SqlDatabase);

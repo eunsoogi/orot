@@ -2,7 +2,9 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { protectedSqlRead } from './guardedMutationBoundary';
 import type { CopyEncryptedTo } from './officialDatabaseFacade';
 
-export type SectionSqlExecutor = SqlExecutor & { copyEncryptedTo?: CopyEncryptedTo };
+export type SectionSqlExecutor = SqlExecutor & {
+  copyEncryptedTo?: CopyEncryptedTo;
+};
 
 /**
  * Runs `work` alone on the connection: statements and transactions from the
@@ -42,7 +44,10 @@ export function sharedDatabaseReadSection(database: SqlDatabase) {
   return sharedReads.get(database);
 }
 
-export function aliasDatabaseSections(database: SqlDatabase, facade: SqlDatabase) {
+export function aliasDatabaseSections(
+  database: SqlDatabase,
+  facade: SqlDatabase,
+) {
   const section = sections.get(database);
   if (section) sections.set(facade, section);
   const sharedRead = sharedReads.get(database);
@@ -66,14 +71,19 @@ export function sectionExecutor(
   let open = true;
   return {
     execute: (query, parameters) => {
-      if (!open) return Promise.reject(new Error('The exclusive database section has ended.'));
+      if (!open)
+        return Promise.reject(
+          new Error('The exclusive database section has ended.'),
+        );
       return execute(query, parameters);
     },
     ...(copyEncryptedTo
       ? {
-          copyEncryptedTo: (target) => {
+          copyEncryptedTo: target => {
             if (!open)
-              return Promise.reject(new Error('The exclusive database section has ended.'));
+              return Promise.reject(
+                new Error('The exclusive database section has ended.'),
+              );
             return copyEncryptedTo(target);
           },
         }
@@ -93,7 +103,9 @@ export async function runDatabaseSection<T>(
   const executor = sectionExecutor(
     (sql, binds) =>
       readOnly && !protectedSqlRead(sql)
-        ? Promise.reject(new Error('A shared read section accepts only read statements.'))
+        ? Promise.reject(
+            new Error('A shared read section accepts only read statements.'),
+          )
         : execute(sql, binds),
     readOnly ? undefined : copyEncryptedTo,
   );

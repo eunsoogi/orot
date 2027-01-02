@@ -1,5 +1,8 @@
 import { measureLocalReadLag } from '../testSupport/localReadLagBench';
-import { localScreenReads, seedSyntheticMemory } from '../testSupport/localScreenReads';
+import {
+  localScreenReads,
+  seedSyntheticMemory,
+} from '../testSupport/localScreenReads';
 
 jest.mock('../officialDatabaseClient', () => ({}));
 
@@ -10,7 +13,7 @@ declare const console: { log(...values: unknown[]): void };
 // Conversation. Set OROT_DB_CONTENTION_REPORT=1 to print the measured numbers.
 test.each([false, true])(
   'screen reads complete with their data (concurrent tool calls: %s)',
-  async (tools) => {
+  async tools => {
     const result = await measureLocalReadLag({
       tools,
       reads: localScreenReads,
@@ -18,8 +21,10 @@ test.each([false, true])(
       holdReadMs: 4,
       seed: seedSyntheticMemory,
     });
-    if (process.env.OROT_DB_CONTENTION_REPORT) console.log(JSON.stringify(result));
-    for (const screen of Object.values(result.screens)) expect(screen.failures).toBe(0);
+    if (process.env.OROT_DB_CONTENTION_REPORT)
+      console.log(JSON.stringify(result));
+    for (const screen of Object.values(result.screens))
+      expect(screen.failures).toBe(0);
     if (tools) expect(result.toolCalls).toBeGreaterThan(1);
   },
 );

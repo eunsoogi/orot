@@ -17,38 +17,46 @@ class CanonicalRuntimeRegistry final {
         std::shared_ptr<CanonicalRuntimeHolder> previous;
         {
             std::lock_guard guard(lock_);
-            if (active_) retired_.push_back(previous = std::move(active_));
+            if (active_)
+                retired_.push_back(previous = std::move(active_));
             active_ = std::move(holder);
             token_ = token;
             waiting_ = {};
         }
-        if (previous) previous->retire();
+        if (previous)
+            previous->retire();
     }
 
     void retire(const Token &token) {
         std::shared_ptr<CanonicalRuntimeHolder> previous;
         {
             std::lock_guard guard(lock_);
-            if (token_ != token) return;
-            if (active_) retired_.push_back(previous = std::move(active_));
+            if (token_ != token)
+                return;
+            if (active_)
+                retired_.push_back(previous = std::move(active_));
             token_.reset();
             waiting_ = {};
         }
-        if (previous) previous->retire();
+        if (previous)
+            previous->retire();
     }
 
     bool admit(const Token &token) {
         std::vector<std::shared_ptr<CanonicalRuntimeHolder>> retry;
         {
             std::lock_guard guard(lock_);
-            if (token_ != token || !active_) return false;
+            if (token_ != token || !active_)
+                return false;
             prune();
-            if (retired_.empty()) return true;
+            if (retired_.empty())
+                return true;
             retry = retired_;
         }
         // Reattempt only the exact unfinished physical retirement; retrying
         // never grants the new runtime permission while close is outstanding.
-        for (const auto &owner : retry) owner->retryRetiredClose();
+        for (const auto &owner : retry)
+            owner->retryRetiredClose();
         return false;
     }
 
@@ -57,7 +65,8 @@ class CanonicalRuntimeRegistry final {
         bool ready = false;
         {
             std::lock_guard guard(lock_);
-            if (token_ != token || !active_ || waiting_) return false;
+            if (token_ != token || !active_ || waiting_)
+                return false;
             prune();
             ready = retired_.empty();
             if (!ready) {
@@ -65,8 +74,11 @@ class CanonicalRuntimeRegistry final {
                 retry = retired_;
             }
         }
-        if (ready) continuation();
-        else for (const auto &owner : retry) owner->retryRetiredClose();
+        if (ready)
+            continuation();
+        else
+            for (const auto &owner : retry)
+                owner->retryRetiredClose();
         return true;
     }
 
@@ -77,13 +89,18 @@ class CanonicalRuntimeRegistry final {
         {
             std::lock_guard guard(lock_);
             prune();
-            if (active_ && retired_.empty()) continuation = std::move(waiting_);
+            if (active_ && retired_.empty())
+                continuation = std::move(waiting_);
         }
-        if (continuation) continuation();
+        if (continuation)
+            continuation();
     }
 
   private:
-    void prune() { std::erase_if(retired_, [](const auto &owner) { return owner->retiredPhysicalStateConfirmed(); }); }
+    void prune() {
+        std::erase_if(retired_,
+                      [](const auto &owner) { return owner->retiredPhysicalStateConfirmed(); });
+    }
     std::mutex lock_;
     Token token_;
     std::function<void()> waiting_;

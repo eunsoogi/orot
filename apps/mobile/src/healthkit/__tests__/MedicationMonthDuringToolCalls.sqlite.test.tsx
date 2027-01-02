@@ -1,4 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import {
   openConversationToolLoadStore,
   runSyntheticToolCalls,
@@ -16,10 +21,13 @@ jest.mock('../../storage/officialDatabaseClient', () => ({}));
 // opens. The stored dose is shown every time; deleting it is still reflected.
 test.each([false, true])(
   'the monthly medication card during tool calls, tools=%s',
-  async (tools) => {
+  async tools => {
     const store = await openConversationToolLoadStore();
     const at = new Date(Date.now() - 60_000).toISOString();
-    await store.records.put('medication_definition', medicationDefinition('medication-1', at));
+    await store.records.put(
+      'medication_definition',
+      medicationDefinition('medication-1', at),
+    );
     await store.records.put('dose_event', {
       ...importedDoseEvent('dose-current', at, 'taken'),
       ingestedAt: at,
@@ -33,14 +41,18 @@ test.each([false, true])(
           onOpenDetail={() => {}}
           onOpenHealthImport={() => {}}
           loadObservations={async () => ({ records: [], nextCursor: null })}
-          loadMedicationData={(request) =>
+          loadMedicationData={request =>
             readProtectedMedicationMonth(request!, async () => store.database)
           }
         />,
       );
       try {
-        await fireEvent.press(screen.getByTestId('health-record-filter-medications'));
-        await waitFor(() => expect(screen.queryByTestId('health-records-loading')).toBeNull());
+        await fireEvent.press(
+          screen.getByTestId('health-record-filter-medications'),
+        );
+        await waitFor(() =>
+          expect(screen.queryByTestId('health-records-loading')).toBeNull(),
+        );
         shown.push(
           screen.queryByTestId('health-records-error')
             ? 'error'
@@ -54,7 +66,8 @@ test.each([false, true])(
     };
     try {
       if (traffic)
-        while (traffic.calls() < 1) await new Promise((resolve) => setTimeout(resolve, 1));
+        while (traffic.calls() < 1)
+          await new Promise(resolve => setTimeout(resolve, 1));
       for (let index = 0; index < 4; index++) await open();
       expect(shown).toEqual(Array(4).fill('taken'));
       await store.records.delete('dose_event', 'dose-current');
@@ -80,7 +93,8 @@ test('the month read returns the stored count through continuous tool calls', as
   );
   const traffic = runSyntheticToolCalls(store);
   try {
-    while (traffic.calls() < 1) await new Promise((resolve) => setTimeout(resolve, 1));
+    while (traffic.calls() < 1)
+      await new Promise(resolve => setTimeout(resolve, 1));
     const counts: unknown[] = [];
     for (let index = 0; index < 8; index++) {
       const month = await readProtectedMedicationMonth(
@@ -92,8 +106,10 @@ test('the month read returns the stored count through continuous tool calls', as
         async () => store.database,
       );
       const taken = month.monthlyTaken;
-      counts.push(taken?.status === 'unverified' ? 'unverified' : taken?.takenCount);
-      await new Promise((resolve) => setTimeout(resolve, 1 + (index % 3)));
+      counts.push(
+        taken?.status === 'unverified' ? 'unverified' : taken?.takenCount,
+      );
+      await new Promise(resolve => setTimeout(resolve, 1 + (index % 3)));
     }
     expect(counts).toEqual(Array(8).fill(1));
   } finally {

@@ -34,7 +34,8 @@ struct Row {
     const Value &at(const std::string &name) const {
         const auto existing = std::find_if(fields.begin(), fields.end(),
                                            [&](const auto &field) { return field.first == name; });
-        if (existing == fields.end()) throw std::out_of_range("SQLite column not found");
+        if (existing == fields.end())
+            throw std::out_of_range("SQLite column not found");
         return existing->second;
     }
 };
@@ -47,7 +48,8 @@ class SqliteError final : public std::runtime_error {
   public:
     explicit SqliteError(int code, const char *nativeMessage = nullptr)
         : std::runtime_error("SQLite error code: " + std::to_string(code) + ", description: " +
-                             (nativeMessage ? nativeMessage : sqlite3_errstr(code))), code_(code) {}
+                             (nativeMessage ? nativeMessage : sqlite3_errstr(code))),
+          code_(code) {}
     int code() const noexcept { return code_; }
 
   private:
@@ -55,7 +57,8 @@ class SqliteError final : public std::runtime_error {
 };
 
 inline void checkSqlite(int code, sqlite3 *db = nullptr) {
-    if (code != SQLITE_OK) throw SqliteError(code, db ? sqlite3_errmsg(db) : nullptr);
+    if (code != SQLITE_OK)
+        throw SqliteError(code, db ? sqlite3_errmsg(db) : nullptr);
 }
 
 inline int bindValue(sqlite3_stmt *stmt, int index, const Value &value) {
@@ -73,15 +76,13 @@ inline int bindValue(sqlite3_stmt *stmt, int index, const Value &value) {
                     item <= std::numeric_limits<int>::max() && std::trunc(item) == item)
                     return sqlite3_bind_int(stmt, index, static_cast<int>(item));
                 return sqlite3_bind_double(stmt, index, item);
-            }
-            else if constexpr (std::is_same_v<T, std::string>)
+            } else if constexpr (std::is_same_v<T, std::string>)
                 return sqlite3_bind_text64(stmt, index, item.data(), item.size(), SQLITE_TRANSIENT,
                                            SQLITE_UTF8);
             else
-                return item.empty()
-                           ? sqlite3_bind_zeroblob64(stmt, index, 0)
-                           : sqlite3_bind_blob64(stmt, index, item.data(), item.size(),
-                                                SQLITE_TRANSIENT);
+                return item.empty() ? sqlite3_bind_zeroblob64(stmt, index, 0)
+                                    : sqlite3_bind_blob64(stmt, index, item.data(), item.size(),
+                                                          SQLITE_TRANSIENT);
         },
         value);
 }
@@ -94,14 +95,17 @@ inline Value readColumn(sqlite3_stmt *stmt, int column) {
     case SQLITE_TEXT: {
         const auto *text = sqlite3_column_text(stmt, column);
         const int size = sqlite3_column_bytes(stmt, column);
-        if (!text) throw SqliteError(SQLITE_NOMEM);
+        if (!text)
+            throw SqliteError(SQLITE_NOMEM);
         return std::string(reinterpret_cast<const char *>(text), static_cast<std::size_t>(size));
     }
     case SQLITE_BLOB: {
         const auto *bytes = static_cast<const std::uint8_t *>(sqlite3_column_blob(stmt, column));
         const int size = sqlite3_column_bytes(stmt, column);
-        if (size == 0) return Blob{};
-        if (!bytes) throw SqliteError(SQLITE_NOMEM);
+        if (size == 0)
+            return Blob{};
+        if (!bytes)
+            throw SqliteError(SQLITE_NOMEM);
         return Blob(bytes, bytes + size);
     }
     case SQLITE_NULL:
@@ -125,20 +129,24 @@ inline QueryResult execute(sqlite3 *db, const std::string &sql,
         std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(raw, sqlite3_finalize);
         checkSqlite(prepare, db);
         tail = next;
-        if (!statement) continue;
+        if (!statement)
+            continue;
         for (std::size_t index = 0; index < parameters.size(); ++index)
-            checkSqlite(bindValue(statement.get(), static_cast<int>(index + 1), parameters[index]), db);
+            checkSqlite(bindValue(statement.get(), static_cast<int>(index + 1), parameters[index]),
+                        db);
         int step = SQLITE_OK;
         while ((step = sqlite3_step(statement.get())) == SQLITE_ROW) {
             Row row;
             for (int column = 0; column < sqlite3_column_count(statement.get()); ++column) {
                 const char *name = sqlite3_column_name(statement.get(), column);
-                if (!name) throw SqliteError(SQLITE_NOMEM);
+                if (!name)
+                    throw SqliteError(SQLITE_NOMEM);
                 row.set(name, readColumn(statement.get(), column));
             }
             result.rows.push_back(std::move(row));
         }
-        if (step != SQLITE_DONE) throw SqliteError(step, sqlite3_errmsg(db));
+        if (step != SQLITE_DONE)
+            throw SqliteError(step, sqlite3_errmsg(db));
         result.rowsAffected = sqlite3_changes64(db);
         checkSqlite(sqlite3_finalize(statement.release()), db);
     }

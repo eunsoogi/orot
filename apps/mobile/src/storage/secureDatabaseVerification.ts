@@ -2,7 +2,10 @@ import { open } from './officialDatabaseClient';
 import type { DB } from './officialDatabaseClient';
 
 /** Probe the already-known database read-only; never create or rotate a key. */
-export async function verifyDatabaseRejectsWrongKey(name: string, key: string): Promise<boolean> {
+export async function verifyDatabaseRejectsWrongKey(
+  name: string,
+  key: string,
+): Promise<boolean> {
   const wrongKey = (key[0] === '0' ? '1' : '0') + key.slice(1);
   let probe: DB | null = null;
   try {

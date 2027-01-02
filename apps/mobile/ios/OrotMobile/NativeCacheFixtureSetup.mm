@@ -43,41 +43,55 @@ BOOL OrotCreateSelectedEncounterFixtureFile(NSString *folder, NSString *key) {
 }
 namespace orot_test {
 bool Fixture::closeOwner() {
-    if (!owner) return true;
+    if (!owner)
+        return true;
     owner->retire();
     __block int result = SQLITE_OK;
     if (!owner->physicallyClosed()) {
         auto exact = owner;
-        dispatch_sync(queue, ^{ result = exact->closeOnWorker(); });
+        dispatch_sync(queue, ^{
+          result = exact->closeOnWorker();
+        });
     }
-    if (result != SQLITE_OK || !owner->physicallyClosed()) return false;
+    if (result != SQLITE_OK || !owner->physicallyClosed())
+        return false;
     fixtureDb = nullptr;
     disposed = true;
     return true;
 }
 bool Fixture::cleanup() {
-    if (!closeOwner()) return false;
-    if (directory.empty()) return true;
+    if (!closeOwner())
+        return false;
+    if (directory.empty())
+        return true;
     NSString *path = [NSString stringWithUTF8String:directory.c_str()];
     const bool removed = [[NSFileManager defaultManager] removeItemAtPath:path error:nullptr];
     const bool absent = ![[NSFileManager defaultManager] fileExistsAtPath:path];
-    if (removed && absent) directory.clear();
+    if (removed && absent)
+        directory.clear();
     return removed && absent;
 }
 Fixture::~Fixture() {
-    try { cleanup(); } catch (...) {}
+    try {
+        cleanup();
+    } catch (...) {
+    }
 }
 bool Fixture::verifyReopen(jsi::Runtime &) {
     require(disposed && !directory.empty() && !reopened && fixtureAlive->load(),
             "Reopen requires a new invalidated fixture");
     reopened = true;
-    auto opened = orot::storage::openEncrypted(directory + "/fixture.db", orot::storage::OpenMode::Existing, key);
-    if (!opened.usable()) return false;
+    auto opened = orot::storage::openEncrypted(directory + "/fixture.db",
+                                               orot::storage::OpenMode::Existing, key);
+    if (!opened.usable())
+        return false;
     bool valid = false;
     try {
-        const auto result = orot::storage::execute(opened.handle, "SELECT count(*) AS count FROM health_observations");
+        const auto result = orot::storage::execute(
+            opened.handle, "SELECT count(*) AS count FROM health_observations");
         valid = std::get<double>(result.rows.at(0).at("count")) == 1;
-    } catch (...) {}
+    } catch (...) {
+    }
     return orot::closePhysical(opened.handle) == SQLITE_OK && valid;
 }
 void seed(sqlite3 *db) {
@@ -100,8 +114,8 @@ void seed(sqlite3 *db) {
     require(sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK,
             "Synthetic schema failed");
 }
-std::shared_ptr<Fixture> makeFixtureState(jsi::Runtime &rt,
-    const std::shared_ptr<facebook::react::CallInvoker> &invoker) {
+std::shared_ptr<Fixture>
+makeFixtureState(jsi::Runtime &rt, const std::shared_ptr<facebook::react::CallInvoker> &invoker) {
     auto state = std::make_shared<Fixture>();
     state->fixtureInvoker = invoker;
     state->fixtureAlive = std::make_shared<std::atomic<bool>>(true);
@@ -125,19 +139,22 @@ std::shared_ptr<Fixture> makeFixtureState(jsi::Runtime &rt,
         key += digits[byte >> 4];
         key += digits[byte & 15];
     }
-    auto opened = orot::storage::openEncrypted(state->directory + "/fixture.db",
-        orot::storage::OpenMode::CreateAuthorized, state->key);
+    auto opened = orot::storage::openEncrypted(
+        state->directory + "/fixture.db", orot::storage::OpenMode::CreateAuthorized, state->key);
     require(opened.usable(), "Actual stock SQLCipher owner required");
     auto *db = opened.handle;
     state->fixtureDb = db;
     state->owner = std::make_shared<orot::storage::CanonicalConnectionOwner>(db);
-    auto executor = std::make_shared<orot::storage::CanonicalJsiExecutor>(rt, invoker,
-        [alive = state->fixtureAlive] { return alive->load(); }, state->queue);
+    auto executor = std::make_shared<orot::storage::CanonicalJsiExecutor>(
+        rt, invoker, [alive = state->fixtureAlive] { return alive->load(); }, state->queue);
     const auto close = [owner = state->owner, queue = state->queue] {
         owner->retire();
-        dispatch_async(queue, ^{ (void)owner->closeOnWorker(); });
+        dispatch_async(queue, ^{
+          (void)owner->closeOnWorker();
+        });
     };
-    auto facade = std::make_shared<orot::storage::CanonicalJsiFacade>(state->owner, executor, close);
+    auto facade =
+        std::make_shared<orot::storage::CanonicalJsiFacade>(state->owner, executor, close);
     state->raw = std::make_shared<jsi::Object>(facade->bind(rt));
     sqlite3_stmt *cipher = nullptr;
     const int prepared = sqlite3_prepare_v2(db, "PRAGMA cipher_version", -1, &cipher, nullptr);

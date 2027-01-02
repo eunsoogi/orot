@@ -51,7 +51,7 @@ export async function fixture() {
     return {
       ...handle,
       async transaction(work: Parameters<typeof handle.transaction>[0]) {
-        await handle.transaction((tx) =>
+        await handle.transaction(tx =>
           work({
             ...tx,
             async execute(sql, arguments_) {
@@ -88,7 +88,11 @@ export async function fixture() {
     },
   });
   let owner: DB | null = db as unknown as DB;
-  bindOverviewPointCommitOwner(repository, agentMemoryDatabaseFacade(db), () => owner === db);
+  bindOverviewPointCommitOwner(
+    repository,
+    agentMemoryDatabaseFacade(db),
+    () => owner === db,
+  );
   return {
     queries,
     setStepsFailure(next: boolean) {
@@ -97,7 +101,7 @@ export async function fixture() {
     database: db,
     holdChart() {
       let release!: () => void;
-      heldChart = new Promise<void>((done) => {
+      heldChart = new Promise<void>(done => {
         release = done;
       });
       return () => {
@@ -126,7 +130,7 @@ export async function fixture() {
     },
     holdGeneration() {
       let release!: () => void;
-      pendingGeneration = new Promise<void>((resolve) => {
+      pendingGeneration = new Promise<void>(resolve => {
         release = resolve;
       });
       return () => {

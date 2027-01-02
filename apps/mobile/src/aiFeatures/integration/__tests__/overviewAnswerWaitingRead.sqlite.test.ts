@@ -13,7 +13,7 @@ import { viewAnswerLock } from '../testSupport/viewAnswerLock';
 jest.setTimeout(30_000);
 afterEach(() => jest.restoreAllMocks());
 
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+const settle = () => new Promise<void>(resolve => setImmediate(resolve));
 const active = () => true;
 
 /** The first read of a turn stays inside its transaction while the reads of
@@ -47,12 +47,12 @@ async function whileReadsWait(
   const openReader = jest.mocked(open).getMockImplementation()!;
   const inside = gate();
   const { reached, release } = gate();
-  jest.mocked(open).mockImplementationOnce((options) => {
+  jest.mocked(open).mockImplementationOnce(options => {
     const reader = openReader(options);
     return {
       ...reader,
-      transaction: (work) =>
-        reader.transaction(async (tx) => {
+      transaction: work =>
+        reader.transaction(async tx => {
           inside.release();
           await reached;
           await work(tx);
@@ -95,7 +95,7 @@ async function whileReadsWait(
 }
 
 test('reads that wait while the device locks end as reads of a locked device', () =>
-  whileReadsWait(async (turn) => {
+  whileReadsWait(async turn => {
     const { glance, losses } = turn;
     turn.lock();
     turn.release();
@@ -111,7 +111,7 @@ test('reads that wait while the device locks end as reads of a locked device', (
   }));
 
 test('reads that waited through a lock stay closed after the unlock', () =>
-  whileReadsWait(async (turn) => {
+  whileReadsWait(async turn => {
     turn.lock();
     turn.device.unlock();
     turn.release();
@@ -124,7 +124,7 @@ test('reads that waited through a lock stay closed after the unlock', () =>
   }));
 
 test('waiting reads of a stopped answer end before the running read', () =>
-  whileReadsWait(async (turn) => {
+  whileReadsWait(async turn => {
     turn.stop();
     expect(await turn.waiting).toEqual([undefined, undefined]);
     expect(turn.glance).toEqual({ opened: 1, closed: 0, reads: 1 });
@@ -133,7 +133,7 @@ test('waiting reads of a stopped answer end before the running read', () =>
   }));
 
 test('waiting reads never open a database that was replaced', () =>
-  whileReadsWait(async (turn) => {
+  whileReadsWait(async turn => {
     turn.replaceDatabase();
     turn.release();
     expect(await turn.running).toBeUndefined();
@@ -142,7 +142,7 @@ test('waiting reads never open a database that was replaced', () =>
   }));
 
 test('work that needs the file alone blocks waiting reads until it ends', () =>
-  whileReadsWait(async (turn) => {
+  whileReadsWait(async turn => {
     const work = jest.fn(async () => {
       expect(turn.glance).toEqual({ opened: 1, closed: 1, reads: 1 });
       await settle();

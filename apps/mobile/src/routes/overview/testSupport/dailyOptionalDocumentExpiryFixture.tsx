@@ -16,7 +16,10 @@ import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
 } from '../useOverviewDailyReportArtifact';
-import { dailyArtifactFixture, identity } from './overviewDailyArtifactTestFixture';
+import {
+  dailyArtifactFixture,
+  identity,
+} from './overviewDailyArtifactTestFixture';
 
 export const optionalInventorySourceText = '공복혈당 103 mg/dL';
 const document = syntheticCheckupDocument(
@@ -59,13 +62,17 @@ function Owner(props: OverviewDailyReportOwner) {
 }
 
 /** Mount the same stock widget with an interposed SQL result, not a different report service. */
-export async function optionalDailyDocumentRace(scenario: OptionalDailyDocumentRace) {
+export async function optionalDailyDocumentRace(
+  scenario: OptionalDailyDocumentRace,
+) {
   const fixture = await dailyArtifactFixture();
   const { database, generate } = fixture;
   const previousPhase = AppState.currentState;
   AppState.currentState = 'active';
   const clock = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
-  jest.mocked(conversationExecutionNative).mockReturnValue(activeSessionExecution());
+  jest
+    .mocked(conversationExecutionNative)
+    .mockReturnValue(activeSessionExecution());
   await saveSyntheticDocument(database, document, undefined, beforeReport);
   const result = { sawWriter: false, rejected: 0, recovered: 0 };
   const delegate = reportProvider();
@@ -73,7 +80,9 @@ export async function optionalDailyDocumentRace(scenario: OptionalDailyDocumentR
     const response = await delegate.generate(...args);
     const message = args[0].messages[1];
     const content =
-      message?.role === 'user' && typeof message.content === 'string' ? message.content : '';
+      message?.role === 'user' && typeof message.content === 'string'
+        ? message.content
+        : '';
     if (
       !result.sawWriter &&
       content.startsWith('{') &&
@@ -81,9 +90,15 @@ export async function optionalDailyDocumentRace(scenario: OptionalDailyDocumentR
     ) {
       result.sawWriter = true;
       if (scenario === 'used health withdrawn after writer')
-        await fixture.repository.delete('health_observation', reportObservation.id);
+        await fixture.repository.delete(
+          'health_observation',
+          reportObservation.id,
+        );
       if (scenario === 'used document withdrawn while outside count locked')
-        await fixture.repository.delete('source_record', optionalInventoryDocumentId);
+        await fixture.repository.delete(
+          'source_record',
+          optionalInventoryDocumentId,
+        );
     }
     return response;
   });
@@ -104,26 +119,30 @@ export async function optionalDailyDocumentRace(scenario: OptionalDailyDocumentR
     }
   }
   const transaction = database.transaction.bind(database);
-  const inject = jest.spyOn(database, 'transaction').mockImplementation((operation) =>
-    transaction((tx) =>
-      operation({
-        ...tx,
-        async execute(query, args) {
-          const inDay = inDayInventory(query);
-          if (reject(query, inDay)) {
-            result.rejected++;
-            throw new Error(busy);
-          }
-          if (inDay && result.sawWriter) result.recovered++;
-          return tx.execute(query, args);
-        },
-      }),
-    ),
-  );
+  const inject = jest
+    .spyOn(database, 'transaction')
+    .mockImplementation(operation =>
+      transaction(tx =>
+        operation({
+          ...tx,
+          async execute(query, args) {
+            const inDay = inDayInventory(query);
+            if (reject(query, inDay)) {
+              result.rejected++;
+              throw new Error(busy);
+            }
+            if (inDay && result.sawWriter) result.recovered++;
+            return tx.execute(query, args);
+          },
+        }),
+      ),
+    );
   return {
     fixture,
     result,
-    entry: () => <Owner active store={fixture.store} services={fixture.services} />,
+    entry: () => (
+      <Owner active store={fixture.store} services={fixture.services} />
+    ),
     restoreSql: () => inject.mockRestore(),
     close() {
       inject.mockRestore();

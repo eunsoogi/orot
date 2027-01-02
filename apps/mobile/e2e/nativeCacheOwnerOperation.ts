@@ -51,7 +51,7 @@ async function measurementQuery() {
   const queries: string[] = [];
   await assertPeriodNotRemoved(
     {
-      execute: async (sql) => {
+      execute: async sql => {
         queries.push(sql);
         return { rows: [] };
       },
@@ -79,17 +79,22 @@ export async function runNativeCacheOwnerOperation() {
     await fixture.execute(sql);
     await fixture.execute(sql);
     const warm = fixture.snapshot();
-    check(warm.remainingStatements === 0, 'stock query statements were not finalized');
+    check(
+      warm.remainingStatements === 0,
+      'stock query statements were not finalized',
+    );
     const cancel = async (invalidate: boolean) => {
       const entered = fixture.arm(sql);
       const outcome = fixture.execute(sql).then(
         () => false,
-        (error) => /interrupted/i.test(String(error)),
+        error => /interrupted/i.test(String(error)),
       );
       await Promise.race([
         entered,
         outcome.then(() => {
-          throw new Error('Native query completed before active-step acknowledgement');
+          throw new Error(
+            'Native query completed before active-step acknowledgement',
+          );
         }),
       ]);
       if (invalidate) fixture.invalidate();
@@ -97,7 +102,9 @@ export async function runNativeCacheOwnerOperation() {
       check(await outcome, 'actual SQLite interruption required');
       const snapshot = fixture.snapshot();
       check(
-        snapshot.stepEntered && snapshot.interruptObserved && !snapshot.timedOut,
+        snapshot.stepEntered &&
+          snapshot.interruptObserved &&
+          !snapshot.timedOut,
         'trace deadline or absent interrupt',
       );
       return snapshot;
@@ -105,9 +112,14 @@ export async function runNativeCacheOwnerOperation() {
     await cancel(false);
     await fixture.execute(sql);
     const invalidated = await cancel(true);
-    check(invalidated.ownerClosed && invalidated.remainingStatements === 0, 'owner did not close');
     check(
-      invalidated.closeSeen && invalidated.closeStatements === 0 && invalidated.closeBusy === 0,
+      invalidated.ownerClosed && invalidated.remainingStatements === 0,
+      'owner did not close',
+    );
+    check(
+      invalidated.closeSeen &&
+        invalidated.closeStatements === 0 &&
+        invalidated.closeBusy === 0,
       'compiled handles remained at close',
     );
     check(fixture.verifyReopen(), 'encrypted owned file did not reopen');

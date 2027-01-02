@@ -25,7 +25,10 @@ import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetu
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { advanceRecentManualIndex } from '../recentManualCatalogIndex';
 import { createSecureOverviewReader } from '../secureOverviewReader';
-import { forgetStoredRecordsSeenDate, readStoredRecordsSeenDate } from '../storedRecordsSeenDate';
+import {
+  forgetStoredRecordsSeenDate,
+  readStoredRecordsSeenDate,
+} from '../storedRecordsSeenDate';
 
 /* The existing screen reads run on a real SQLite file. The native driver's
  * reader handle and the Keychain are simulated. */
@@ -69,7 +72,11 @@ beforeEach(async () => {
   await seed(file.database);
   await file.database.execute('DELETE FROM health_observations');
   owner = guardedNativeDatabase(file.database) as unknown as DB;
-  await completeCanonicalLocalStorageSetup(owner, createRecordRepository(owner), () => true);
+  await completeCanonicalLocalStorageSetup(
+    owner,
+    createRecordRepository(owner),
+    () => true,
+  );
   mockOwner.database = owner;
   mockOwner.current = true;
   jest.mocked(open).mockImplementation(() => {
@@ -143,26 +150,28 @@ const add: Record<Read, () => Promise<unknown>> = {
     });
     let indexed = false;
     while (!indexed)
-      await owner.transaction(async (tx) => {
+      await owner.transaction(async tx => {
         indexed = await advanceRecentManualIndex(tx, () => true);
       });
   },
 };
 const stored = async () => {
   await readStoredRecordsSeenDate();
-  return [...items.values()].map((item) => item.password);
+  return [...items.values()].map(item => item.password);
 };
 
 test.each(Object.keys(reads) as Read[])(
   'the %s stores the date only once it returns a stored record',
-  async (name) => {
+  async name => {
     // The database is open, set up and read, but holds no record.
     await reads[name]();
     expect(await stored()).toEqual([]);
     await add[name]();
     expect(await stored()).toEqual([]);
     await reads[name]();
-    expect(await stored()).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u)]);
+    expect(await stored()).toEqual([
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u),
+    ]);
   },
 );
 
@@ -214,12 +223,20 @@ test.each([
         return installed;
       });
       await expect(
-        restoreICloudBackup('synthetic-snapshot', { allowsCellularAccess: false }, dependencies),
+        restoreICloudBackup(
+          'synthetic-snapshot',
+          { allowsCellularAccess: false },
+          dependencies,
+        ),
       ).resolves.toEqual(installed);
       expect(mockOwner.database).toBe(owner);
       expect(await stored()).toEqual(before);
       // Opening and setting up the restored database is not a read of records.
-      await completeCanonicalLocalStorageSetup(owner, createRecordRepository(owner), () => true);
+      await completeCanonicalLocalStorageSetup(
+        owner,
+        createRecordRepository(owner),
+        () => true,
+      );
       expect(await stored()).toEqual(before);
       await reads['recent recordings and documents']();
       expect(await stored()).toEqual(['2026-12-22']);

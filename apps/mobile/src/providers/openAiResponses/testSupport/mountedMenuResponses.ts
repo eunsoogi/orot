@@ -71,12 +71,10 @@ export async function mountMenuResponses(connected: boolean) {
   keychainRead.mockImplementation(
     async ({ service }) => (values.get(service ?? '') as never) || false,
   );
-  keychainWrite.mockImplementation(
-    async (username, password, { service }) => {
-      values.set(service ?? '', { username, password });
-      return {} as never;
-    },
-  );
+  keychainWrite.mockImplementation(async (username, password, { service }) => {
+    values.set(service ?? '', { username, password });
+    return {} as never;
+  });
   await mealMenuClassificationModelStore.save(selection);
   await fixture.addMeal('a');
   const model = captureMealMenuModel();

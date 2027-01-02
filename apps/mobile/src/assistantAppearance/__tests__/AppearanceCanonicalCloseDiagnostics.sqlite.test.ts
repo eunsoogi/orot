@@ -61,10 +61,13 @@ test('an unconfirmed canonical closure is attributed by the settings load diagno
         removeListeners: jest.fn(),
       };
       const secureDb = require('../../storage/secureDatabase');
-      const { createAppearanceStore } = jest.requireActual('../appearanceStore');
+      const { createAppearanceStore } =
+        jest.requireActual('../appearanceStore');
       storeModule = {
         ...jest.requireActual('../appearanceStore'),
-        appearanceStore: createAppearanceStore(() => secureDb.openLocalAgentMemoryDatabase()),
+        appearanceStore: createAppearanceStore(() =>
+          secureDb.openLocalAgentMemoryDatabase(),
+        ),
       };
       attemptModule = require('../appearanceLoadAttempt');
     });
@@ -79,9 +82,11 @@ test('an unconfirmed canonical closure is attributed by the settings load diagno
     }
 
     const appearanceLog = errorSpy.mock.calls.find(
-      (c) => c[0] === 'Assistant settings load failed:',
+      c => c[0] === 'Assistant settings load failed:',
     );
-    expect(String(appearanceLog?.[1])).toContain('code=CANONICAL_CLOSE_UNCONFIRMED');
+    expect(String(appearanceLog?.[1])).toContain(
+      'code=CANONICAL_CLOSE_UNCONFIRMED',
+    );
   } finally {
     sql.close();
   }

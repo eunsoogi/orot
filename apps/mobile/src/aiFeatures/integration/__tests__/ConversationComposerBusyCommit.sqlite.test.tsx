@@ -1,12 +1,21 @@
 import '../../../../test-support/mocks/localAndMemoryStorage';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { answerCommitContentionFixture } from '../testSupport/answerCommitContentionFixture';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
-import { openLocalAgentMemoryDatabase, openLocalStorage } from '../../../storage/secureDatabase';
+import {
+  openLocalAgentMemoryDatabase,
+  openLocalStorage,
+} from '../../../storage/secureDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { ConversationScreen } from '../../../ragConversation/ConversationScreen';
 import {
@@ -34,9 +43,15 @@ const earlier = {
   effectiveDate: { status: 'known', date: '2026-11-24' },
 } as const;
 
-test.each(['release', 'unconfirmed', 'persistent', 'revision', 'stop'] as const)(
+test.each([
+  'release',
+  'unconfirmed',
+  'persistent',
+  'revision',
+  'stop',
+] as const)(
   'recovers only exact owned transient BUSY: %s',
-  async (scenario) => {
+  async scenario => {
     const fixture = answerCommitContentionFixture({
       name: scenario,
       releaseAfter: scenario === 'persistent' ? 2 : 1,
@@ -47,13 +62,13 @@ test.each(['release', 'unconfirmed', 'persistent', 'revision', 'stop'] as const)
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
       .mockResolvedValue(true);
     jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
-    const { selected, provider, proof, generate, release } = createHeldLocalSynthesis(
-      opening,
-      answer,
-    );
+    const { selected, provider, proof, generate, release } =
+      createHeldLocalSynthesis(opening, answer);
     try {
       await prepareBorrowedDatabase(database);
-      jest.mocked(openLocalStorage).mockResolvedValue(createRecordRepository(database));
+      jest
+        .mocked(openLocalStorage)
+        .mockResolvedValue(createRecordRepository(database));
       const actualStorage = createConversationArtifactStorage(database);
       let lockOnce = true;
       const storage = {
@@ -88,7 +103,9 @@ test.each(['release', 'unconfirmed', 'persistent', 'revision', 'stop'] as const)
       };
       const loadLocalData = async () => ({
         ...seeded,
-        conversationArtifactDiscovery: async (registry: LocalEvidenceReferenceRegistry) =>
+        conversationArtifactDiscovery: async (
+          registry: LocalEvidenceReferenceRegistry,
+        ) =>
           createConversationArtifactDiscovery({
             database,
             storage,
@@ -126,7 +143,13 @@ test.each(['release', 'unconfirmed', 'persistent', 'revision', 'stop'] as const)
       let store!: ConversationSessions;
       function Scene() {
         store = useConversationSessions();
-        return <ConversationScreen onSend={send} onBack={jest.fn()} onOpenSource={jest.fn()} />;
+        return (
+          <ConversationScreen
+            onSend={send}
+            onBack={jest.fn()}
+            onOpenSource={jest.fn()}
+          />
+        );
       }
       const view = await render(
         <ConversationSessionsProvider options={options}>
@@ -137,28 +160,42 @@ test.each(['release', 'unconfirmed', 'persistent', 'revision', 'stop'] as const)
         await act(async () => {
           store.select(await store.attachExisting(owner, 0, at));
         });
-        await fireEvent.changeText(screen.getByTestId('rag-conversation-input'), question);
-        await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
+        await fireEvent.changeText(
+          screen.getByTestId('rag-conversation-input'),
+          question,
+        );
+        await fireEvent(
+          screen.getByTestId('rag-conversation-send'),
+          'composerPress',
+        );
         expect(send.mock.calls[0]?.[3]?.inputOrigin).toBe('composer');
         await waitFor(() => expect(proof).toHaveBeenCalledTimes(1));
-        expect(JSON.stringify(proof.mock.calls[0]?.[0].messages)).toContain(earlier.details);
+        expect(JSON.stringify(proof.mock.calls[0]?.[0].messages)).toContain(
+          earlier.details,
+        );
 
         if (scenario === 'stop')
-          fixture.whenReleased(() => store.cancel(store.getSnapshot().activeId));
+          fixture.whenReleased(() =>
+            store.cancel(store.getSnapshot().activeId),
+          );
         const dispatches = generate.mock.calls.length;
         await act(async () => release());
         await waitFor(() =>
           expect(
             store
               .getSnapshot()
-              .sessions.find((session) => session.id === store.getSnapshot().activeId)?.busy,
+              .sessions.find(
+                session => session.id === store.getSnapshot().activeId,
+              )?.busy,
           ).toBe(false),
         );
         if (scenario !== 'stop')
           expect(settled).toHaveBeenCalledWith(
             expect.objectContaining({
               status: 'answer',
-              citations: [expect.objectContaining({ sourceKind: 'personal_record' })],
+              citations: [
+                expect.objectContaining({ sourceKind: 'personal_record' }),
+              ],
             }),
           );
         expect(fixture.busyCount()).toBe(scenario === 'persistent' ? 2 : 1);
@@ -180,12 +217,15 @@ test.each(['release', 'unconfirmed', 'persistent', 'revision', 'stop'] as const)
           red: Boolean(screen.queryByText('답변을 저장하지 못했어요.')),
           retry: Boolean(screen.queryByText('답변 저장 다시 시도')),
         }).toEqual({
-          durable: scenario === 'release' ? expect.stringContaining(answer) : null,
+          durable:
+            scenario === 'release' ? expect.stringContaining(answer) : null,
           red: scenario === 'persistent' || scenario === 'unconfirmed',
           retry: scenario === 'persistent' || scenario === 'unconfirmed',
         });
         if (scenario === 'revision')
-          expect(screen.getByText('원본을 확인할 수 없어 답변을 저장하지 못했어요.')).toBeTruthy();
+          expect(
+            screen.getByText('원본을 확인할 수 없어 답변을 저장하지 못했어요.'),
+          ).toBeTruthy();
         expect(generate).toHaveBeenCalledTimes(dispatches);
         expect(external).not.toHaveBeenCalled();
       } finally {

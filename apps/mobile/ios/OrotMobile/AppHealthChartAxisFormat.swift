@@ -23,9 +23,13 @@ struct AppHealthChartAxisFormat: Decodable {
                           fractionDigits: whole ? 0 : maximumFractionDigits).map { $0 + suffix }
         case "duration":
             guard let minuteSuffix, let hoursMinutes, let negativeSuffix else { return nil }
-            if value < 0 { return amount(value).map { $0 + negativeSuffix } }
+            if value < 0 {
+                return amount(value).map { $0 + negativeSuffix }
+            }
             let minutes = value.rounded(.toNearestOrAwayFromZero)
-            if minutes < 60 { return amount(minutes, fractionDigits: 0).map { $0 + minuteSuffix } }
+            if minutes < 60 {
+                return amount(minutes, fractionDigits: 0).map { $0 + minuteSuffix }
+            }
             guard let hours = amount(floor(minutes / 60), fractionDigits: 0),
                   let remainder = amount(minutes.truncatingRemainder(dividingBy: 60), fractionDigits: 0) else { return nil }
             return hoursMinutes.replacingOccurrences(of: "{hours}", with: hours)
@@ -51,7 +55,8 @@ struct AppHealthChartAxisFormat: Decodable {
         // Keep a whole-hour integer exact across NSNumber bridging. Preserve
         // signed zero and use the native floating formatter for other values.
         if fractionDigits == 0, !(value == 0 && value.sign == .minus),
-           let integer = Int64(exactly: value) {
+           let integer = Int64(exactly: value)
+        {
             return formatter.string(from: NSNumber(value: integer))
         }
         return formatter.string(from: NSNumber(value: value))

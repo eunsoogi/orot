@@ -39,7 +39,9 @@ test('uses a strong title and restrained but readable disclosure when the measur
   );
   await layout('caption-pane', 390, 650);
   await layout('classification-caption-measurement', 390, 110);
-  expect(screen.getByTestId('classification-confirmation-caption')).toBeTruthy();
+  expect(
+    screen.getByTestId('classification-confirmation-caption'),
+  ).toBeTruthy();
   const title = screen.getByRole('header', { name: copy.title });
   expect(StyleSheet.flatten(title.props.style).fontWeight).toBe('700');
   const footnote = screen.getByText(copy.privacy);
@@ -47,7 +49,9 @@ test('uses a strong title and restrained but readable disclosure when the measur
     StyleSheet.flatten(title.props.style).fontSize,
   );
   await layout('caption-pane', 280, 150);
-  expect(screen.queryByTestId('classification-confirmation-caption')).toBeNull();
+  expect(
+    screen.queryByTestId('classification-confirmation-caption'),
+  ).toBeNull();
   expect(screen.getByTestId('classification-page-text')).toHaveTextContent(
     /제목과 시간만 전송해요/,
   );
@@ -100,40 +104,60 @@ test.each([
     expect(screen.getByText(rows[0]!.title).props.numberOfLines).toBe(1);
     await fireEvent.press(first[0]!);
     expect(screen.getByTestId('classification-result-reader')).toBeTruthy();
-    expect(screen.getByText(/전체 시간 및 분류 근거 1/).props.numberOfLines).toBeUndefined();
+    expect(
+      screen.getByText(/전체 시간 및 분류 근거 1/).props.numberOfLines,
+    ).toBeUndefined();
     expect(screen.getByText('날짜 및 시간')).toBeTruthy();
     expect(screen.getByText(rows[0]!.category)).toBeTruthy();
     expect(screen.queryByText('목록')).toBeNull();
     expect(screen.queryByRole('button', { name: '다음 페이지' })).toBeNull();
     expect(screen.getByTestId('classification-detail-fields')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: '다시 분류하기' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: '다시 분류하기' }),
+    );
     expect(restart).toHaveBeenCalledTimes(1);
-    await fireEvent.press(screen.getByRole('button', { name: '분류된 일정 목록으로 돌아가기' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: '분류된 일정 목록으로 돌아가기' }),
+    );
     expect(screen.getByText(rows[0]!.title)).toBeTruthy();
     expect(screen.getByText(rows.at(-1)!.title)).toBeTruthy();
     expect(screen.queryByTestId('medical-appointment-next-result')).toBeNull();
-    expect(screen.queryByTestId('medical-appointment-previous-result')).toBeNull();
+    expect(
+      screen.queryByTestId('medical-appointment-previous-result'),
+    ).toBeNull();
     await layout('medical-appointment-results', 240, 125);
-    expect(screen.getAllByTestId('classification-result-row')).toHaveLength(rows.length);
+    expect(screen.getAllByTestId('classification-result-row')).toHaveLength(
+      rows.length,
+    );
     expect(screen.queryByTestId('classification-result-reader')).toBeNull();
     await layout('medical-appointment-results', width, height);
-    expect(screen.getAllByTestId('classification-result-row')).toHaveLength(first.length);
+    expect(screen.getAllByTestId('classification-result-row')).toHaveLength(
+      first.length,
+    );
   },
 );
 
 test('ring and numeral move together under rapid updates; reset and Reduce Motion cancel older frames', async () => {
   let sequence = 0;
   const frames = new Map<number, (time: number) => void>();
-  jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) => {
-    frames.set(++sequence, callback);
-    return sequence;
-  });
-  const cancel = jest.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation((id) => {
-    if (id != null) frames.delete(id);
-  });
+  jest
+    .spyOn(globalThis, 'requestAnimationFrame')
+    .mockImplementation(callback => {
+      frames.set(++sequence, callback);
+      return sequence;
+    });
+  const cancel = jest
+    .spyOn(globalThis, 'cancelAnimationFrame')
+    .mockImplementation(id => {
+      if (id != null) frames.delete(id);
+    });
   const draw = (classified: number, reduce = false) => (
     <NavigationMotionContext.Provider value={reduce}>
-      <ClassificationProgress total={100} classified={classified} saving={false} />
+      <ClassificationProgress
+        total={100}
+        classified={classified}
+        saving={false}
+      />
     </NavigationMotionContext.Provider>
   );
   const next = async (time: number) =>
@@ -143,9 +167,12 @@ test('ring and numeral move together under rapid updates; reset and Reduce Motio
       for (const callback of ready) callback(time);
     });
   const assertSame = () => {
-    const number = Number(screen.getByTestId('classification-progress-number').props.children[0]);
-    const arc = screen.getByTestId('classification-progress-arc', { includeHiddenElements: true })
-      .props.decoration.fraction;
+    const number = Number(
+      screen.getByTestId('classification-progress-number').props.children[0],
+    );
+    const arc = screen.getByTestId('classification-progress-arc', {
+      includeHiddenElements: true,
+    }).props.decoration.fraction;
     expect(arc).toBeCloseTo(number / 100);
     return number;
   };

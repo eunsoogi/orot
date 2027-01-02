@@ -53,10 +53,10 @@ function ChartPropertyFixture() {
       >
         <View
           key={generation}
-          style={{
-            opacity: changed ? 0.5 : 1,
-            transform: [{ translateX: offset.x }, { translateY: offset.y }],
-          }}
+          style={[
+            changed ? styles.changed : styles.normal,
+            { transform: [{ translateX: offset.x }, { translateY: offset.y }] },
+          ]}
         >
           <ChartRangeRenderer
             series={series}
@@ -85,5 +85,7 @@ function ChartPropertyFixture() {
 const styles = StyleSheet.create({
   root: { flex: 1, paddingTop: 70, backgroundColor: 'white' },
   canvas: { width: 320, height: 240 },
+  changed: { opacity: 0.5 },
+  normal: { opacity: 1 },
 });
 AppRegistry.registerComponent(name, () => ChartPropertyFixture);

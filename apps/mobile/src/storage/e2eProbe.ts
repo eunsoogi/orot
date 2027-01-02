@@ -1,13 +1,43 @@
 import type { RecordKind } from '@orot/storage';
 import { buildPersistedEvidenceChunks } from '@orot/rag';
 import { createStorageProbeFixtures } from './storageProbeFixtures';
+import { resolveDatabaseKey } from '@orot/storage';
+import {
+  databaseLibraryPath,
+  isSQLCipher,
+  open,
+} from './officialDatabaseClient';
+import { getDatabaseFileState } from '../backup/nativeBackupMigration';
+import { keyStore, fillSecureRandomBytes } from './canonicalDatabaseKeys';
 import {
   getCipherVersion,
   hasDatabaseKey,
   openLocalStorage,
-  prepareLegacyStorageForE2e,
+  DATABASE_NAME,
   verifyWrongKeyRejected,
 } from './secureDatabase';
+
+async function prepareLegacyStorageForE2e(record: object): Promise<void> {
+  if (!isSQLCipher())
+    throw new Error('The native SQLite build does not include SQLCipher.');
+  const key = await resolveDatabaseKey(keyStore, fillSecureRandomBytes, () =>
+    getDatabaseFileState(DATABASE_NAME, databaseLibraryPath()),
+  );
+  const legacyDatabase = open({
+    name: DATABASE_NAME,
+    location: databaseLibraryPath(),
+    encryptionKey: key,
+  });
+  await legacyDatabase.execute(
+    'CREATE TABLE records (record_type TEXT NOT NULL, payload_json TEXT NOT NULL)',
+  );
+  await legacyDatabase.execute(
+    'INSERT INTO records (record_type, payload_json) VALUES (?, ?)',
+    ['source_record', JSON.stringify(record)],
+  );
+  await legacyDatabase.execute('PRAGMA user_version = 0');
+  await legacyDatabase.closeAsync();
+}
 
 export type StorageProbeMode = 'fresh' | 'restart' | 'legacy';
 

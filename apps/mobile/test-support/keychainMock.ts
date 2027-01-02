@@ -101,3 +101,24 @@ export function syntheticKeychain() {
 export function missingAccessibilityKeychainMock() {
   return { ...writableKeychainMock(), ACCESSIBLE: {} };
 }
+
+/** Independent service-keyed display-catalog mock for each fixture instance. */
+export function installDisplayCatalogKeychain(
+  getGenericPassword: typeof import('../src/storage/deviceKeychain').getGenericPassword,
+  setGenericPassword: typeof import('../src/storage/deviceKeychain').setGenericPassword,
+) {
+  const files = new Map<string, { username: string; password: string }>();
+  jest.mocked(getGenericPassword).mockImplementation(async options => {
+    const service = options?.service ?? '';
+    const item = files.get(service);
+    return item ? { ...item, service, storage: 'keychain' as const } : false;
+  });
+  jest
+    .mocked(setGenericPassword)
+    .mockImplementation(async (username, password, options) => {
+      const service = options?.service ?? '';
+      files.set(service, { username, password });
+      return { service, storage: 'keychain' as const };
+    });
+  return files;
+}

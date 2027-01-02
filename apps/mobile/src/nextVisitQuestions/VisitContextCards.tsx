@@ -36,7 +36,10 @@ export function VisitAppointmentCard({
             UIKit image that can paint outside the inline card. */}
         <HealthDecoration
           decoration={{ kind: 'calendar', color: theme.colors.accentText }}
-          style={{ width: COMPACT_APP_SYMBOL_POINT_SIZE, height: COMPACT_APP_SYMBOL_POINT_SIZE }}
+          style={{
+            width: COMPACT_APP_SYMBOL_POINT_SIZE,
+            height: COMPACT_APP_SYMBOL_POINT_SIZE,
+          }}
           testID="next-visit-appointment-calendar"
         />
       </View>
@@ -51,7 +54,9 @@ export function VisitAppointmentCard({
         {time?.timeZoneNote === 'device' ? (
           <Text style={styles.caption}>{copy.appointment.deviceTimeZone}</Text>
         ) : time?.timeZoneNote === 'calendar_unreadable' ? (
-          <Text style={styles.warning}>{copy.appointment.invalidCalendarTimeZone}</Text>
+          <Text style={styles.warning}>
+            {copy.appointment.invalidCalendarTimeZone}
+          </Text>
         ) : null}
       </View>
     </View>
@@ -79,7 +84,9 @@ export function VisitProviderCard({
         testID="next-visit-provider-select"
       />
       <Text style={styles.caption}>
-        {provider.privacyBoundary === 'on-device' ? copy.provider.onDevice : copy.provider.remote}
+        {provider.privacyBoundary === 'on-device'
+          ? copy.provider.onDevice
+          : copy.provider.remote}
       </Text>
     </View>
   );

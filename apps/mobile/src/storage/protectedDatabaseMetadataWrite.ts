@@ -47,12 +47,17 @@ export function createProtectedDatabaseMetadataWrite({
     owner: undefined,
     possibleAggregateReceipt: boolean,
   ): T;
-}): (write: WorkoutReadMetadataWrite, current: () => boolean) => Promise<boolean> {
+}): (
+  write: WorkoutReadMetadataWrite,
+  current: () => boolean,
+) => Promise<boolean> {
   const runMetadata = nativeSettlement ? admission.exclusive : admission.shared;
   return (write, current) =>
     runMetadata(async () => {
       // Only the aggregate status has a fixture diagnostic. Never emit SQL or errors.
-      const reportStatusFailure = (boundary: HealthImportStatusWriteBoundary) => {
+      const reportStatusFailure = (
+        boundary: HealthImportStatusWriteBoundary,
+      ) => {
         if (write.kind === 'auto-sync-status')
           reportHealthImportDiagnostic(`status_write_${boundary}`);
       };
@@ -62,7 +67,9 @@ export function createProtectedDatabaseMetadataWrite({
       }
       // Native admission serializes exact status receipts on this primary.
       const statusOrder =
-        nativeSettlement && write.kind === 'auto-sync-status' ? write.order : undefined;
+        nativeSettlement && write.kind === 'auto-sync-status'
+          ? write.order
+          : undefined;
       if (statusOrder?.superseded()) return true;
       let failureBoundary: HealthImportStatusWriteBoundary = 'reader_drain';
       let advanced: boolean | undefined;
@@ -71,7 +78,8 @@ export function createProtectedDatabaseMetadataWrite({
       let nativeTerminal = false;
       let commitRequested = false;
       const scope = { dirty: false };
-      const exact = () => current() && !scope.dirty && !epoch.detached && !epoch.unsettledFailure;
+      const exact = () =>
+        current() && !scope.dirty && !epoch.detached && !epoch.unsettledFailure;
       // Only the closed aggregate status statement under a positive driver receipt
       // is eligible. Empty cursors and compatibility writers still retire paint.
       const possibleAggregateReceipt =
@@ -90,10 +98,13 @@ export function createProtectedDatabaseMetadataWrite({
             failureBoundary = 'owner';
             if (!exact()) throw revoked;
             failureBoundary = 'settlement';
-            const work: Parameters<SqlDatabase['transaction']>[0] = async (tx) => {
+            const work: Parameters<
+              SqlDatabase['transaction']
+            >[0] = async tx => {
               // The official native SQLite owner serializes callbacks, not direct execute calls.
               openTransactions.add(scope);
-              if (epoch.pending > epoch.pendingWorkoutMetadata) markDirty(scope);
+              if (epoch.pending > epoch.pendingWorkoutMetadata)
+                markDirty(scope);
               if (!current()) {
                 ownerLost = true;
                 return;
@@ -106,8 +117,14 @@ export function createProtectedDatabaseMetadataWrite({
                 return;
               }
               if (supported && !scope.dirty) {
-                if (possibleAggregateReceipt && write.kind === 'auto-sync-status')
-                  seal = await observeRecentAggregateSyncCommit(tx, write.status);
+                if (
+                  possibleAggregateReceipt &&
+                  write.kind === 'auto-sync-status'
+                )
+                  seal = await observeRecentAggregateSyncCommit(
+                    tx,
+                    write.status,
+                  );
                 if (!exact()) throw revoked;
                 dispatched = true;
                 failureBoundary = 'statement';
@@ -115,7 +132,8 @@ export function createProtectedDatabaseMetadataWrite({
                 failureBoundary = 'owner';
                 // A backgrounded observer must not commit its cursor after losing ownership.
                 if (!current()) throw revoked;
-                if (!exact()) throw new Error('Step cursor transaction owner changed.');
+                if (!exact())
+                  throw new Error('Step cursor transaction owner changed.');
                 if (advanced) {
                   // The last ownership check and the commit are one synchronous
                   // boundary, even when transaction outcomes come from native.
@@ -128,11 +146,15 @@ export function createProtectedDatabaseMetadataWrite({
               failureBoundary = 'settlement';
             };
             if (nativeSettlement) {
-              const result = await nativeTransactionAttempt(nativeSettlement, work);
+              const result = await nativeTransactionAttempt(
+                nativeSettlement,
+                work,
+              );
               nativeTerminal = result.settlement !== 'unconfirmed';
               // Record positive settlement even if this route retired after
               // commit: that cannot turn a committed newer row into a rollback.
-              if (commitRequested && result.settlement === 'committed') statusOrder?.committed();
+              if (commitRequested && result.settlement === 'committed')
+                statusOrder?.committed();
               if (!result.completed) throw result.error;
               if (
                 write.kind === 'auto-sync-status' &&
@@ -140,7 +162,8 @@ export function createProtectedDatabaseMetadataWrite({
                 result.settlement !== 'committed'
               )
                 throw new Error('HealthKit status did not commit.');
-              if (advanced && seal) credit = await seal(native, result.settlement, exact);
+              if (advanced && seal)
+                credit = await seal(native, result.settlement, exact);
             } else await native.transaction(work);
           } catch (failure) {
             reportStatusFailure(failureBoundary);

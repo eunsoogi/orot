@@ -1,6 +1,9 @@
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { beginOverviewReadTrace, noteOverviewSchemaVersion } from '../overviewReadTrace';
+import {
+  beginOverviewReadTrace,
+  noteOverviewSchemaVersion,
+} from '../overviewReadTrace';
 import { observeSharedDatabase } from '../sharedDatabaseDiagnostics';
 import { overviewQueryName, sqliteCode } from '../overviewTraceLabels';
 
@@ -22,7 +25,7 @@ const swiftList = (name: string) =>
 const nativeShape = new RegExp(
   (/static let overviewTracePattern = (.+)$/m.exec(swift)?.[1] ?? '')
     .split(' + ')
-    .map((part) =>
+    .map(part =>
       part === 'overviewTables'
         ? swiftList('overviewTables')
         : part === 'overviewReasons'
@@ -60,11 +63,13 @@ test('a failed statement names the card, query, phase and SQLite code', async ()
   try {
     // The shared database as the app opens it with diagnostics on.
     const database = observeSharedDatabase(opened.database);
-    await database.execute('CREATE TABLE conversation_artifacts (id TEXT, result_json TEXT)');
+    await database.execute(
+      'CREATE TABLE conversation_artifacts (id TEXT, result_json TEXT)',
+    );
     noteOverviewSchemaVersion(database, 21);
     sink.report.mockReset();
     const trace = beginOverviewReadTrace('possibility', 'startup')!;
-    const failure = database.transaction(async (tx) => {
+    const failure = database.transaction(async tx => {
       await tx.execute(
         "SELECT id FROM conversation_artifacts WHERE json_type(result_json, '$.possibilityOriginal') IS NOT NULL AND id = ?",
         ['synthetic-private-id'],
@@ -72,7 +77,7 @@ test('a failed statement names the card, query, phase and SQLite code', async ()
       await tx.execute('SELECT missing_column FROM conversation_artifacts');
     });
     await expect(failure).rejects.toThrow();
-    trace.fail(await failure.catch((error) => error));
+    trace.fail(await failure.catch(error => error));
     trace.commit('unavailable');
     trace.end(database);
     const id = trace.id;
@@ -131,16 +136,22 @@ test.each([
 });
 
 test('query names are registered code constants, never a free table name', () => {
-  expect(overviewQueryName("  SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")).toBe(
-    'catalog.table_exists',
-  );
-  expect(overviewQueryName('SELECT payload_json FROM visit_questions WHERE id = ?')).toBe(
-    'select.visit_questions',
-  );
+  expect(
+    overviewQueryName(
+      "  SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    ),
+  ).toBe('catalog.table_exists');
+  expect(
+    overviewQueryName('SELECT payload_json FROM visit_questions WHERE id = ?'),
+  ).toBe('select.visit_questions');
   // #3150 (QA): a table outside the card read paths is never named.
-  expect(overviewQueryName('UPDATE synthetic_private_table SET payload = ? WHERE id = ?')).toBe(
+  expect(
+    overviewQueryName(
+      'UPDATE synthetic_private_table SET payload = ? WHERE id = ?',
+    ),
+  ).toBe('unregistered');
+  expect(overviewQueryName('UPDATE records SET payload = ?')).toBe(
     'unregistered',
   );
-  expect(overviewQueryName('UPDATE records SET payload = ?')).toBe('unregistered');
   expect(overviewQueryName('weird')).toBe('unregistered');
 });

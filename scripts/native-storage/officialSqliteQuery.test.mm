@@ -19,7 +19,7 @@ int main() {
     const std::string text("환자\0🌱", 11);
     const Blob blob{0, 1, 255, 32};
     const auto inserted = execute(db, "INSERT INTO t VALUES(?,?,?,?,?) RETURNING a,b,c,d,e",
-                                  {text,blob,2.5,true,nullptr});
+                                  {text, blob, 2.5, true, nullptr});
     assert(inserted.rowsAffected == 1 && inserted.rows.size() == 1);
     const auto &row = inserted.rows.front();
     assert(std::get<std::string>(row.at("a")) == text);
@@ -27,10 +27,10 @@ int main() {
     assert(std::get<double>(row.at("c")) == 2.5);
     assert(std::get<double>(row.at("d")) == 1.0);
     assert(std::holds_alternative<std::nullptr_t>(row.at("e")));
-    const auto numberTypes = execute(db, "SELECT typeof(?) AS i, typeof(?) AS r", {7.0,2.5});
+    const auto numberTypes = execute(db, "SELECT typeof(?) AS i, typeof(?) AS r", {7.0, 2.5});
     assert(std::get<std::string>(numberTypes.rows.at(0).at("i")) == "integer" &&
            std::get<std::string>(numberTypes.rows.at(0).at("r")) == "real");
-    const auto empty = execute(db, "SELECT ? AS value, typeof(?) AS type", {Blob{},Blob{}});
+    const auto empty = execute(db, "SELECT ? AS value, typeof(?) AS type", {Blob{}, Blob{}});
     assert(std::get<Blob>(empty.rows.at(0).at("value")).empty());
     assert(std::get<std::string>(empty.rows.at(0).at("type")) == "blob");
     const auto ordered = execute(db, "SELECT 1 AS z, 2 AS a, 3 AS z");
@@ -43,7 +43,9 @@ int main() {
     bool failed = false;
     try {
         (void)execute(db, "SELECT ?");
-    } catch (...) { failed = true; }
+    } catch (...) {
+        failed = true;
+    }
     // Unbound SQLite parameters retain standard NULL behavior; no app-imposed guard.
     assert(!failed);
     try {
@@ -52,7 +54,7 @@ int main() {
         failed = error.code() == SQLITE_ERROR;
     }
     assert(failed);
-    assert(sqlite3_next_stmt(db,nullptr) == nullptr);
+    assert(sqlite3_next_stmt(db, nullptr) == nullptr);
     assert(sqlite3_close(db) == SQLITE_OK);
     char folder[] = "/tmp/orot-official-open.XXXXXX";
     assert(mkdtemp(folder));
@@ -65,15 +67,21 @@ int main() {
     assert(orot::closePhysical(created.handle) == SQLITE_OK);
     auto existing = openEncrypted(path, OpenMode::ReadOnlyExisting, "synthetic-only");
     assert(existing.usable() && sqlite3_db_readonly(existing.handle, "main") == 1);
-    assert(std::get<double>(execute(existing.handle,"SELECT sum(v) AS total FROM t").rows.at(0).at("total"))==1);
-    assert(orot::closePhysical(existing.handle)==SQLITE_OK);
+    assert(std::get<double>(
+               execute(existing.handle, "SELECT sum(v) AS total FROM t").rows.at(0).at("total")) ==
+           1);
+    assert(orot::closePhysical(existing.handle) == SQLITE_OK);
     auto wrong = openEncrypted(path, OpenMode::ReadOnlyExisting, "synthetic-wrong");
     assert(wrong.usable()); // A handle is NOT authentication: only a successful checked read is.
     bool wrongKeyDenied = false;
-    try { (void)execute(wrong.handle,"SELECT sum(v) FROM t"); }
-    catch (const SqliteError &error) { wrongKeyDenied=error.code()==SQLITE_NOTADB; }
-    assert(wrongKeyDenied && orot::closePhysical(wrong.handle)==SQLITE_OK);
+    try {
+        (void)execute(wrong.handle, "SELECT sum(v) FROM t");
+    } catch (const SqliteError &error) {
+        wrongKeyDenied = error.code() == SQLITE_NOTADB;
+    }
+    assert(wrongKeyDenied && orot::closePhysical(wrong.handle) == SQLITE_OK);
     std::filesystem::remove(path);
     std::filesystem::remove(folder);
-    std::puts("PASS official SQLCipher Orot typed query, RETURNING, blob/text/null, failure cleanup and explicit open modes");
+    std::puts("PASS official SQLCipher Orot typed query, RETURNING, blob/text/null, failure "
+              "cleanup and explicit open modes");
 }

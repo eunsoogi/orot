@@ -23,7 +23,10 @@ interface LockWorker {
   terminate(): Promise<number>;
 }
 const { Worker } = require('node:worker_threads') as {
-  Worker: new (code: string, options: { eval: true; workerData: string }) => LockWorker;
+  Worker: new (
+    code: string,
+    options: { eval: true; workerData: string },
+  ) => LockWorker;
 };
 const { once } = require('node:events') as {
   once(worker: LockWorker, name: 'message'): Promise<unknown[]>;
@@ -51,7 +54,7 @@ test.each([
   'cold retired',
 ] as const)(
   'the protected chart has one bounded commit wait without granting publish on an old owner (%s)',
-  async (mode) => {
+  async mode => {
     const file = openOpSqliteFileQueue();
     const initialPhase = AppState.currentState;
     AppState.currentState = 'active';
@@ -61,7 +64,9 @@ test.each([
       const repo = await seed(file.database);
       await saveOverviewMetricSelection(repo, ['sleep', 'heartRate']);
       await seedOverviewChartSamples(repo);
-      let owner: DB | null = guardedNativeDatabase(file.database) as unknown as DB;
+      let owner: DB | null = guardedNativeDatabase(
+        file.database,
+      ) as unknown as DB;
       let closed = 0;
       const errors: number[] = [];
       const read = createSecureOverviewReader(
@@ -83,7 +88,8 @@ test.each([
         return {
           ...reader,
           async transaction(work: Parameters<SqlDatabase['transaction']>[0]) {
-            if (mode !== 'cold persistent') writer.postMessage(mode.endsWith('long') ? 300 : 35);
+            if (mode !== 'cold persistent')
+              writer.postMessage(mode.endsWith('long') ? 300 : 35);
             try {
               await reader.transaction(work);
             } catch (error) {
@@ -112,7 +118,11 @@ test.each([
         });
         const load = async (attempt: number) => {
           try {
-            const result = await read.readInitial(now, controller.signal, publish);
+            const result = await read.readInitial(
+              now,
+              controller.signal,
+              publish,
+            );
             expect(result).toBe('discarded');
             retries.discard(attempt);
           } catch (error) {
@@ -161,7 +171,9 @@ test.each([
         expect(errors).toEqual([5]);
         expect(publish).not.toHaveBeenCalled();
       } else {
-        await expect(run).rejects.toThrow('Protected Overview read unavailable');
+        await expect(run).rejects.toThrow(
+          'Protected Overview read unavailable',
+        );
         expect(errors).toContain(5);
         expect(publish).not.toHaveBeenCalled();
       }

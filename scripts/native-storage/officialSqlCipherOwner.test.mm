@@ -50,15 +50,18 @@ int main() {
     assert(gate.seal(lease, Gate::Intent::Commit));
     assert(!gate.submit(lease));
     assert(gate.settleOnWorker(lease).settlement == Gate::Settlement::None);
-    assert(gate.executeOnWorker(lease, *queued, [&] { execute(writer, "INSERT INTO records VALUES (7)"); }));
+    assert(gate.executeOnWorker(lease, *queued,
+                                [&] { execute(writer, "INSERT INTO records VALUES (7)"); }));
     const auto blocked = gate.settleOnWorker(lease);
-    assert(blocked.controlCode == SQLITE_BUSY && blocked.settlement == Gate::Settlement::RolledBack);
+    assert(blocked.controlCode == SQLITE_BUSY &&
+           blocked.settlement == Gate::Settlement::RolledBack);
     execute(reader, "ROLLBACK");
     assert(count(writer) == 0);
     const auto good = gate.reserveBegin();
     assert(gate.beginOnWorker(good));
     const auto put = gate.submit(good);
-    assert(put && gate.executeOnWorker(good, *put, [&] { execute(writer, "INSERT INTO records VALUES (7)"); }));
+    assert(put && gate.executeOnWorker(good, *put,
+                                       [&] { execute(writer, "INSERT INTO records VALUES (7)"); }));
     assert(gate.seal(good, Gate::Intent::Commit));
     assert(gate.settleOnWorker(good).settlement == Gate::Settlement::Committed);
     assert(count(reader) == 1);
@@ -71,15 +74,18 @@ int main() {
     }));
     assert(gate.seal(denied, Gate::Intent::Commit));
     const auto refusal = gate.settleOnWorker(denied);
-    assert(refusal.settlement == Gate::Settlement::RolledBack && refusal.controlCode == SQLITE_AUTH);
+    assert(refusal.settlement == Gate::Settlement::RolledBack &&
+           refusal.controlCode == SQLITE_AUTH);
     sqlite3_stmt *held = nullptr;
-    assert(sqlite3_prepare_v2(writer, "SELECT value FROM records", -1, &held, nullptr) == SQLITE_OK);
+    assert(sqlite3_prepare_v2(writer, "SELECT value FROM records", -1, &held, nullptr) ==
+           SQLITE_OK);
     auto *const original = writer;
     gate.retireBeforeClose();
     assert(orot::closePhysical(writer) == SQLITE_BUSY && writer == original);
     assert(sqlite3_finalize(held) == SQLITE_OK);
     assert(orot::closePhysical(writer) == SQLITE_OK && writer == nullptr);
     assert(orot::closePhysical(reader) == SQLITE_OK && reader == nullptr);
-    std::puts("PASS official SQLCipher owner settlement, owner-specific physical close, no stale receipt");
+    std::puts("PASS official SQLCipher owner settlement, owner-specific physical close, no stale "
+              "receipt");
     return 0;
 }

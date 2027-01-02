@@ -26,10 +26,10 @@ struct RecoveryAuthentication {
 // directory object for the duration. An unclosed handle never authorizes
 // original recovery or scratch deletion; it stays with that same owner.
 inline RecoveryAuthentication authenticateRecovery(const std::string &original,
-                                                    RecoveryFileSet::Current current,
-                                                    std::string_view key,
-                                                    const RecoveryScratch &scratch,
-                                                    bool allowAuthenticatedEmpty = false) {
+                                                   RecoveryFileSet::Current current,
+                                                   std::string_view key,
+                                                   const RecoveryScratch &scratch,
+                                                   bool allowAuthenticatedEmpty = false) {
     RecoveryAuthentication result;
     std::optional<RecoveryFileSet> fileSet;
     sqlite3 *db = nullptr;
@@ -49,7 +49,10 @@ inline RecoveryAuthentication authenticateRecovery(const std::string &original,
                     // A zero-length file can answer an empty catalog without
                     // proving a key. An authentic nonzero SQLCipher file may
                     // legitimately have an empty catalog (legacy startup).
-                    authenticated = count && (*count > 0 || (*count == 0 && allowAuthenticatedEmpty && fileSet->hasMainBytes())) && fileSet->current();
+                    authenticated = count &&
+                                    (*count > 0 || (*count == 0 && allowAuthenticatedEmpty &&
+                                                    fileSet->hasMainBytes())) &&
+                                    fileSet->current();
                 }
             }
         }

@@ -1,5 +1,8 @@
 import type { SqlDatabase, SqlExecutor, SqlResult } from '@orot/storage';
-import { runICloudBackup, type ICloudBackupRunDependencies } from '../iCloudBackupRun';
+import {
+  runICloudBackup,
+  type ICloudBackupRunDependencies,
+} from '../iCloudBackupRun';
 import type { ExclusiveDatabaseSection } from '../../storage/exclusiveDatabaseSection';
 
 jest.mock('../../storage/officialDatabaseClient', () => ({ open: jest.fn() }));
@@ -34,7 +37,8 @@ function fakeDatabase(answers: Record<string, SqlResult> = {}) {
       statements.push(sql);
       if (answers[sql]) return answers[sql];
       if (sql.endsWith('user_version')) return { rows: [{ user_version: 22 }] };
-      if (sql === 'PRAGMA quick_check') return { rows: [{ quick_check: 'ok' }] };
+      if (sql === 'PRAGMA quick_check')
+        return { rows: [{ quick_check: 'ok' }] };
       return { rows: [] };
     }),
   };
@@ -56,14 +60,16 @@ function setup(prepared: unknown = ready, opened = snapshot()) {
     discardBackup: jest.fn(async () => null),
   };
   // Marks where the exclusive section starts and ends among the statements.
-  const exclusive = jest.fn(async <T>(work: (executor: SqlExecutor) => Promise<T>): Promise<T> => {
-    database.statements.push('<exclusive>');
-    try {
-      return await work(database);
-    } finally {
-      database.statements.push('</exclusive>');
-    }
-  });
+  const exclusive = jest.fn(
+    async <T>(work: (executor: SqlExecutor) => Promise<T>): Promise<T> => {
+      database.statements.push('<exclusive>');
+      try {
+        return await work(database);
+      } finally {
+        database.statements.push('</exclusive>');
+      }
+    },
+  );
   const dependencies: ICloudBackupRunDependencies = {
     native,
     database: async () => exclusive as ExclusiveDatabaseSection,
@@ -74,7 +80,9 @@ function setup(prepared: unknown = ready, opened = snapshot()) {
 
 test('exports, verifies and then hands the snapshot to native upload', async () => {
   const { database, native, dependencies, opened, exclusive } = setup();
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(committed);
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    committed,
+  );
   // One exclusive section covers everything from version read to native copy completion.
   expect(exclusive).toHaveBeenCalledTimes(1);
   expect(database.statements).toEqual([
@@ -125,7 +133,10 @@ test('discards the copy when the native export fails', async () => {
     status: 'failed',
     code: 'failed',
   });
-  expect(database.statements.slice(-2)).toEqual(['copy encrypted', '</exclusive>']);
+  expect(database.statements.slice(-2)).toEqual([
+    'copy encrypted',
+    '</exclusive>',
+  ]);
   expect(native.discardBackup).toHaveBeenCalledWith('token-1');
   expect(native.runBackup).not.toHaveBeenCalled();
 });
@@ -133,7 +144,10 @@ test('discards the copy when the native export fails', async () => {
 test.each([
   ['cipher pages', { 'PRAGMA cipher_integrity_check': { rows: [{ e: 1 }] } }],
   ['corruption', { 'PRAGMA quick_check': { rows: [{ quick_check: 'bad' }] } }],
-  ['schema version', { 'PRAGMA main.user_version': { rows: [{ user_version: 21 }] } }],
+  [
+    'schema version',
+    { 'PRAGMA main.user_version': { rows: [{ user_version: 21 }] } },
+  ],
 ])('never uploads a copy that fails the %s check', async (_, answers) => {
   const opened = snapshot(answers);
   const { native, dependencies } = setup(ready, opened);
@@ -166,11 +180,17 @@ test('refuses a malformed key or location before touching the database', async (
 test('reports native failure codes and rejects unknown ones', async () => {
   const { native, dependencies } = setup();
   native.prepareBackup.mockRejectedValueOnce({ code: 'icloudSignedOut' });
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(failed('icloudSignedOut'));
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    failed('icloudSignedOut'),
+  );
   native.runBackup.mockRejectedValueOnce({ code: 'quotaExceeded' });
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(failed('quotaExceeded'));
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    failed('quotaExceeded'),
+  );
   native.runBackup.mockRejectedValueOnce({ code: 'available' });
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(failed('failed'));
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    failed('failed'),
+  );
   // A committed result missing or mistyping a field is a failure.
   for (const broken of [
     { uploadedFiles: undefined },
@@ -181,13 +201,17 @@ test('reports native failure codes and rejects unknown ones', async () => {
     { cleanup: 'later' },
   ]) {
     native.runBackup.mockResolvedValueOnce({ ...committed, ...broken });
-    await expect(runICloudBackup(options, dependencies)).resolves.toEqual(failed('failed'));
+    await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+      failed('failed'),
+    );
   }
 });
 
 test('reports a binary without the module and shares a running backup', async () => {
   const { dependencies, native } = setup();
-  await expect(runICloudBackup(options, { ...dependencies, native: undefined })).resolves.toEqual({
+  await expect(
+    runICloudBackup(options, { ...dependencies, native: undefined }),
+  ).resolves.toEqual({
     status: 'failed',
     code: 'unavailableInBuild',
   });

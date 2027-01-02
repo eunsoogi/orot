@@ -6,7 +6,8 @@
 namespace orot_test {
 namespace jsi = facebook::jsi;
 inline void require(bool condition, const char *message) {
-    if (!condition) throw std::runtime_error(message);
+    if (!condition)
+        throw std::runtime_error(message);
 }
 struct Fixture final : jsi::NativeState {
     std::shared_ptr<orot::storage::CanonicalConnectionOwner> owner;
@@ -21,12 +22,16 @@ struct Fixture final : jsi::NativeState {
     bool executionSubmitted = false;
     bool actionIssued = false, reopened = false;
     bool closeOwner();
-    void drain() { dispatch_sync(queue, ^{}); }
+    void drain() {
+        dispatch_sync(queue, ^{
+                      });
+    }
     bool cleanup();
     bool verifyReopen(jsi::Runtime &runtime);
     ~Fixture() override;
 };
-std::shared_ptr<Fixture> makeFixtureState(jsi::Runtime &runtime,
-    const std::shared_ptr<facebook::react::CallInvoker> &invoker);
+std::shared_ptr<Fixture>
+makeFixtureState(jsi::Runtime &runtime,
+                 const std::shared_ptr<facebook::react::CallInvoker> &invoker);
 } // namespace orot_test
 #endif

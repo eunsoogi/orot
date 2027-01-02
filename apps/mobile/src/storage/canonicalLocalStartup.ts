@@ -13,7 +13,10 @@ import { fillSecureRandomBytes, keyStore } from './canonicalDatabaseKeys';
 import { publishedRetentionAdmission } from './publishedRetentionAdmission';
 import { completeCanonicalLocalStorageSetup } from './canonicalLocalStorageSetup';
 import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
-import { aliasProtectedReadEpoch, guardedNativeDatabase } from './protectedReadEpoch';
+import {
+  aliasProtectedReadEpoch,
+  guardedNativeDatabase,
+} from './protectedReadEpoch';
 import { inspectSelectedDatabaseConnection } from './selectedDatabaseConnection';
 import { observeSharedDatabase } from './sharedDatabaseDiagnostics';
 import type { StorageOpenStep } from './storageOpenStep';
@@ -43,7 +46,8 @@ export async function readCanonicalStartupPath(
   } catch (error) {
     const current = await fileState();
     if (current === 'partial') throw new PartialDatabaseFileSetError();
-    if (state === 'present' && current === 'missing') throw new ExistingDatabaseFileMissingError();
+    if (state === 'present' && current === 'missing')
+      throw new ExistingDatabaseFileMissingError();
     throw error;
   }
 }
@@ -70,7 +74,8 @@ export async function finishCanonicalLocalStartup(
   const publishedCurrent = () => published && repositoryCurrent();
   let stopRemovalTracking: (() => void) | undefined;
   const removalOwner = {
-    canDrain: () => published && (removalPublication?.isAdopted() ?? repositoryCurrent()),
+    canDrain: () =>
+      published && (removalPublication?.isAdopted() ?? repositoryCurrent()),
     registerStop: (stop: () => void) => {
       stopRemovalTracking = stop;
       removalPublication?.registerStop(stop);
@@ -82,7 +87,7 @@ export async function finishCanonicalLocalStartup(
     database,
     async () => {},
     current,
-    (running) => {
+    running => {
       if (!running || current()) observeUpgrade?.(running);
     },
   );
@@ -105,7 +110,9 @@ export async function finishCanonicalLocalStartup(
     // Only the private primary has a chance to publish this witness. An
     // unsupported TEMP schema must not take down reading or deletion.
     if (current())
-      await database.transaction(installSavedMemoryShareRevision).catch(() => undefined);
+      await database
+        .transaction(installSavedMemoryShareRevision)
+        .catch(() => undefined);
     enter('publication');
     if (!current() || pending.publish() !== true) {
       throw new Error('The native canonical database was not published.');
@@ -142,7 +149,7 @@ export function guardPendingCanonicalStartup(
   pending: PendingCanonicalLocalStartup,
   captureRetirement: (retire: () => Promise<void>) => void,
 ) {
-  return guardCanonicalConnection(pending.connection, (retire) => {
+  return guardCanonicalConnection(pending.connection, retire => {
     captureRetirement(async () => {
       await retire();
       if (!pending.releaseAfterClose())
@@ -165,11 +172,16 @@ export async function openCanonicalRepositoryAfterKeyRecovery(input: {
   registerStop: (stop: () => void) => void;
 }): Promise<RecordRepository> {
   input.enter('generic-key');
-  await resolveDatabaseKey(keyStore, fillSecureRandomBytes, async () => input.state);
+  await resolveDatabaseKey(
+    keyStore,
+    fillSecureRandomBytes,
+    async () => input.state,
+  );
   const pending = await openAppCanonicalDatabase(
     input.state === 'missing' ? 'first-install' : undefined,
   );
-  if (!pending) throw new Error('The native encrypted database is unavailable.');
+  if (!pending)
+    throw new Error('The native encrypted database is unavailable.');
   const owner = guardPendingCanonicalStartup(pending, input.captureRetirement);
   input.captureDatabase(owner);
   let records: RecordRepository | undefined;
@@ -180,7 +192,8 @@ export async function openCanonicalRepositoryAfterKeyRecovery(input: {
     input.state === 'present' ? input.observeUpgrade : undefined,
     input.enter,
     {
-      isAdopted: () => records !== undefined && input.isRepositoryAdopted(owner, records),
+      isAdopted: () =>
+        records !== undefined && input.isRepositoryAdopted(owner, records),
       registerStop: input.registerStop,
     },
   );

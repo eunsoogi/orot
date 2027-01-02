@@ -1,6 +1,6 @@
 #if OROT_TESTS
-    import UIKit
     import React
+    import UIKit
 
     /// Opt-in scalar-only samples correlate known dock controls to their owning window and coordinate spaces.
     enum NavigationControlGeometryObservation {
@@ -167,7 +167,7 @@
             let frame = root.convert(root.bounds, to: container)
             let insets = root.safeAreaInsets
             guard !frame.isEmpty, [frame.minX, frame.minY, frame.width, frame.height,
-                                  insets.top, insets.right, insets.bottom, insets.left].allSatisfy(\.isFinite)
+                                   insets.top, insets.right, insets.bottom, insets.left].allSatisfy(\.isFinite)
             else { return nil }
             return ["frame": ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height],
                     "insets": ["top": insets.top, "right": insets.right, "bottom": insets.bottom, "left": insets.left]]

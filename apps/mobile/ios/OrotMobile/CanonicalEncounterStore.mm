@@ -99,7 +99,8 @@ bool ownsStoredPhotoReply(sqlite3 *db, NSString *reply, NSString *session, NSInt
 - (nullable instancetype)initWithModuleRegistry:(id)registry {
     if (!(self = [super init]) || ![registry isKindOfClass:RCTModuleRegistry.class])
         return nil;
-    id module = [(RCTModuleRegistry *)registry moduleForName:"OrotOfficialStorage" lazilyLoadIfNecessary:NO];
+    id module = [(RCTModuleRegistry *)registry moduleForName:"OrotOfficialStorage"
+                                       lazilyLoadIfNecessary:NO];
     if (![module isKindOfClass:OrotOfficialStorage.class])
         return nil;
     const auto holder = [(OrotOfficialStorage *)module orotInstalledRuntimeHolder];

@@ -1,6 +1,5 @@
 import '../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { AppearanceEditor } from '../AppearanceEditor';
 import {

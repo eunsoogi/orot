@@ -41,8 +41,7 @@ static void assertTemporaryFtsSearch(Gate &gate, sqlite3 *db, const char *placeh
         }
     };
     assert(run("CREATE", [&] {
-        (void)orot::storage::execute(db,
-                                         "CREATE VIRTUAL TABLE temp.rag_fts_query_1 USING "
+        (void)orot::storage::execute(db, "CREATE VIRTUAL TABLE temp.rag_fts_query_1 USING "
                                          "fts5(chunk_id UNINDEXED, body, tokenize = 'unicode61')");
     }));
     assert(run("INSERT", [&] {
@@ -52,10 +51,11 @@ static void assertTemporaryFtsSearch(Gate &gate, sqlite3 *db, const char *placeh
     }));
     const bool matched = run("MATCH", [&] {
         const std::vector<orot::storage::Value> values{std::string("\"sleep\"*"), 3.0};
-        const auto result = orot::storage::execute(
-            db,
-            "SELECT chunk_id FROM temp.rag_fts_query_1 WHERE body MATCH ? "
-            "ORDER BY bm25(rag_fts_query_1) ASC, chunk_id ASC LIMIT ?", values);
+        const auto result =
+            orot::storage::execute(db,
+                                   "SELECT chunk_id FROM temp.rag_fts_query_1 WHERE body MATCH ? "
+                                   "ORDER BY bm25(rag_fts_query_1) ASC, chunk_id ASC LIMIT ?",
+                                   values);
         assert(result.rows.size() == 1);
         assert(std::get<std::string>(result.rows[0].at("chunk_id")) == "synthetic-match");
     });
@@ -143,16 +143,14 @@ int main() {
         assert(info.rows.size() == 1);
     }));
     assert(gate.executeOnWorker(migration, *index, [&] {
-        const auto info = orot::storage::execute(
-            writer, "PRAGMA main.index_info(sqlite_autoindex_records_1)");
+        const auto info =
+            orot::storage::execute(writer, "PRAGMA main.index_info(sqlite_autoindex_records_1)");
         assert(info.rows.size() == 1);
     }));
     assert(gate.executeOnWorker(migration, *constraint, [&] {
-        (void)orot::storage::execute(writer,
-                                         "ALTER TABLE records ADD COLUMN constrained INTEGER "
-                                         "CHECK (constrained IS NULL OR constrained >= 0)");
-        const auto integrity =
-            orot::storage::execute(writer, "PRAGMA main.quick_check(records)");
+        (void)orot::storage::execute(writer, "ALTER TABLE records ADD COLUMN constrained INTEGER "
+                                             "CHECK (constrained IS NULL OR constrained >= 0)");
+        const auto integrity = orot::storage::execute(writer, "PRAGMA main.quick_check(records)");
         assert(integrity.rows.size() == 1);
     }));
     assert(gate.executeOnWorker(migration, *version, [&] {

@@ -1,5 +1,8 @@
 import type { SqlDatabase, SqlResult, SqlTransaction } from '@orot/storage';
-import { configureScreenReads, observeScreenReads } from '../committedScreenRead';
+import {
+  configureScreenReads,
+  observeScreenReads,
+} from '../committedScreenRead';
 import { openSqliteThreadConnection } from '../../../test-support/sqliteThreadConnection';
 import { localDatabaseCommitWaitSql } from '../localDatabaseCommitWait';
 
@@ -30,7 +33,10 @@ const { tmpdir } = require('node:os');
  * statement ends or is interrupted (interrupt generation, as in the driver).
  * The first read of all rows ends only by an interrupt or `release`. */
 const heldRows = 100;
-const slowReaderFile = path.join(__dirname, '../../../test-support/slowSqliteReaderWorker.js');
+const slowReaderFile = path.join(
+  __dirname,
+  '../../../test-support/slowSqliteReaderWorker.js',
+);
 
 export function screenReadLockFixture(
   options: {
@@ -71,7 +77,7 @@ export function screenReadLockFixture(
     onHolding?: () => void;
   };
   const waiting = new Map<unknown, Waiting>();
-  reader.on('message', (message) => {
+  reader.on('message', message => {
     const entry = waiting.get(message.id);
     if (!entry) return;
     if (message.kind === 'holding') return entry.onHolding?.();
@@ -104,7 +110,7 @@ export function screenReadLockFixture(
       if (bindings?.length) throw new Error('No bindings in this fixture.');
       return writeSync(sql);
     },
-    transaction: async (work) => {
+    transaction: async work => {
       writeSync('BEGIN');
       let finalized = false;
       const tx: SqlTransaction = {
@@ -197,17 +203,17 @@ export function installLockFixtureReader(
   const served: string[] = [];
   configureScreenReads({
     currentWriter: () => owner,
-    isCurrentOwner: (candidate) => candidate === owner,
+    isCurrentOwner: candidate => candidate === owner,
     readKey: async () => 'synthetic-key',
     open: () => fixture.handle(onHolding),
   });
-  observeScreenReads((by) => served.push(by));
+  observeScreenReads(by => served.push(by));
   return served;
 }
 
 /** Resolves `holding` once a reader statement holds its shared lock. */
 export function holdingSignal() {
   let signal!: () => void;
-  const holding = new Promise<void>((resolve) => (signal = resolve));
+  const holding = new Promise<void>(resolve => (signal = resolve));
   return { holding, signal };
 }

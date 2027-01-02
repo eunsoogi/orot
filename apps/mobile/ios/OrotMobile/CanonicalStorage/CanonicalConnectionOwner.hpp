@@ -51,7 +51,8 @@ class CanonicalConnectionOwner final {
     using UnscopedTicket = std::unique_ptr<UnscopedReservation>;
 
     UnscopedTicket reserveUnscoped() {
-        if (!live() || !transactions_.enterUnscoped()) return {};
+        if (!live() || !transactions_.enterUnscoped())
+            return {};
         try {
             return UnscopedTicket(new UnscopedReservation(*this, interrupt_.handOver()));
         } catch (...) {
@@ -61,17 +62,18 @@ class CanonicalConnectionOwner final {
     }
 
     QueryResult executeUnscoped(UnscopedTicket ticket, const std::string &sql,
-                               const std::vector<Value> &bindings = {}) {
-        if (!ticket || &ticket->owner_ != this) throw SqliteError(SQLITE_MISUSE);
+                                const std::vector<Value> &bindings = {}) {
+        if (!ticket || &ticket->owner_ != this)
+            throw SqliteError(SQLITE_MISUSE);
         std::lock_guard worker(workerAccess_);
         requireWorkerOwner();
-        return interrupt_.run(handle_, ticket->generation_, [&] {
-            return execute(handle_, sql, bindings);
-        });
+        return interrupt_.run(handle_, ticket->generation_,
+                              [&] { return execute(handle_, sql, bindings); });
     }
 
     void copyOnWorker(UnscopedTicket ticket, const std::string &destination, std::string_view key) {
-        if (!ticket || &ticket->owner_ != this) throw SqliteError(SQLITE_MISUSE);
+        if (!ticket || &ticket->owner_ != this)
+            throw SqliteError(SQLITE_MISUSE);
         std::lock_guard worker(workerAccess_);
         requireWorkerOwner();
         auto result = interrupt_.run(handle_, ticket->generation_, [&] {
@@ -97,14 +99,16 @@ class CanonicalConnectionOwner final {
         Generation generation;
     };
     std::optional<TransactionQuery> reserveQuery(const Lease &lease) {
-        if (!live()) return {};
+        if (!live())
+            return {};
         const auto sequence = transactions_.submit(lease);
         return sequence ? std::optional<TransactionQuery>{{*sequence, interrupt_.handOver()}}
                         : std::nullopt;
     }
 
     QueryResult executeTransaction(const Lease &lease, TransactionQuery query,
-                                  const std::string &sql, const std::vector<Value> &bindings = {}) {
+                                   const std::string &sql,
+                                   const std::vector<Value> &bindings = {}) {
         std::lock_guard worker(workerAccess_);
         requireWorkerOwner();
         QueryResult result;
@@ -122,7 +126,8 @@ class CanonicalConnectionOwner final {
 
     Gate::Result settle(const Lease &lease) {
         std::lock_guard worker(workerAccess_);
-        if (!live()) return {Gate::Settlement::None, SQLITE_MISUSE};
+        if (!live())
+            return {Gate::Settlement::None, SQLITE_MISUSE};
         return transactions_.settleOnWorker(lease);
     }
 
@@ -130,9 +135,10 @@ class CanonicalConnectionOwner final {
     // physical access as JS. The existing publication owner supplies its
     // exact protected-generation witness; the callback cannot outlive it.
     bool withProtectedReadFence(const std::function<bool()> &current,
-                               const std::function<bool(sqlite3 *)> &read) {
+                                const std::function<bool(sqlite3 *)> &read) {
         auto ticket = reserveUnscoped();
-        if (!ticket) return false;
+        if (!ticket)
+            return false;
         std::unique_lock worker(workerAccess_, std::try_to_lock);
         if (!worker.owns_lock() || !live() || !handle_ || !current() ||
             !sqlite3_get_autocommit(handle_) ||
@@ -153,7 +159,8 @@ class CanonicalConnectionOwner final {
     bool verifyOnExecutor(const std::function<bool()> &current,
                           const std::function<bool(sqlite3 *)> &verify) {
         auto ticket = reserveUnscoped();
-        if (!ticket) return false;
+        if (!ticket)
+            return false;
         std::lock_guard worker(workerAccess_);
         return live() && handle_ && current() && sqlite3_get_autocommit(handle_) &&
                verify(handle_) && sqlite3_get_autocommit(handle_) && current() && live();
@@ -175,13 +182,15 @@ class CanonicalConnectionOwner final {
     // Called by the serial executor after retiring/draining scheduled jobs.
     // SQLITE_BUSY leaves the exact pointer owned here and never sends success.
     int closeOnWorker() {
-        if (live()) return SQLITE_MISUSE;
+        if (live())
+            return SQLITE_MISUSE;
         std::lock_guard worker(workerAccess_);
         std::lock_guard lock(handleMutex_);
         for (auto &destination : backupDestinations_) {
             if (destination) {
                 const auto closed = orot::closePhysical(destination);
-                if (closed != SQLITE_OK) return closed;
+                if (closed != SQLITE_OK)
+                    return closed;
             }
         }
         // The same retained owner may have already confirmed closure in
@@ -196,7 +205,8 @@ class CanonicalConnectionOwner final {
 
   private:
     void requireWorkerOwner() const {
-        if (!live() || !handle_) throw SqliteError(SQLITE_INTERRUPT);
+        if (!live() || !handle_)
+            throw SqliteError(SQLITE_INTERRUPT);
     }
 
     sqlite3 *handle_;

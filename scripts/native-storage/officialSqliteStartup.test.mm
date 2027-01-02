@@ -4,10 +4,10 @@
 #include <sys/clonefile.h>
 #if defined(OROT_SYNTHETIC_NO_CLONE)
 #include <cerrno>
-static int syntheticCloneRequests=0;
+static int syntheticCloneRequests = 0;
 static int syntheticUnsupportedClone(int, int, const char *, uint32_t) {
     ++syntheticCloneRequests;
-    errno=ENOTSUP;
+    errno = ENOTSUP;
     return -1;
 }
 #define fclonefileat syntheticUnsupportedClone
@@ -38,7 +38,8 @@ static Snapshot files(const std::string &path) {
     Snapshot result;
     for (const auto *suffix : {"", "-wal", "-shm", "-journal"}) {
         const auto name = path + suffix;
-        if (!fs::exists(name)) continue;
+        if (!fs::exists(name))
+            continue;
         std::ifstream stream(name, std::ios::binary);
         assert(stream);
         result.emplace(suffix, Bytes(std::istreambuf_iterator<char>(stream), {}));
@@ -114,7 +115,8 @@ int main(int argc, char **argv) {
     probe(hot, "synthetic-wrong", SQLITE_OPEN_READONLY, false);
     const auto originalBeforeScratch = files(hot);
     auto owner = std::make_shared<orot::OrotCanonicalRetirement>();
-    const auto original = orot::storage::RecoveryFileSet::capture(hot, [owner] { return owner->isLive(); });
+    const auto original =
+        orot::storage::RecoveryFileSet::capture(hot, [owner] { return owner->isLive(); });
     const std::string scratchWrong = std::string(base) + "/scratch-wrong.db";
     original.copyTo(scratchWrong);
     probe(scratchWrong, "synthetic-wrong", SQLITE_OPEN_READWRITE, false);
@@ -124,18 +126,24 @@ int main(int argc, char **argv) {
     probe(scratchRight, "synthetic-right", SQLITE_OPEN_READWRITE, true);
     assert(files(hot) == originalBeforeScratch && original.current());
     auto retired = std::make_shared<orot::OrotCanonicalRetirement>();
-    const auto stale = orot::storage::RecoveryFileSet::capture(hot, [retired] { return retired->isLive(); });
+    const auto stale =
+        orot::storage::RecoveryFileSet::capture(hot, [retired] { return retired->isLive(); });
     retired->retire();
     bool refused = false;
     const std::string refusedPath = std::string(base) + "/refused.db";
-    try { stale.copyTo(refusedPath); } catch (const std::runtime_error &) { refused = true; }
+    try {
+        stale.copyTo(refusedPath);
+    } catch (const std::runtime_error &) {
+        refused = true;
+    }
     assert(refused && !fs::exists(refusedPath) && !stale.current());
     assert(files(hot) == originalBeforeScratch);
     std::puts("scratch recovery: wrong and right key leave original byte/file set unchanged");
-    for (const auto &path : {scratchWrong,scratchRight}) {
+    for (const auto &path : {scratchWrong, scratchRight}) {
         for (const auto *suffix : {"", "-journal", "-wal", "-shm"}) {
             const auto file = path + suffix;
-            if (fs::exists(file)) assert(fs::remove(file));
+            if (fs::exists(file))
+                assert(fs::remove(file));
         }
         assert(files(path).empty());
     }
@@ -143,10 +151,12 @@ int main(int argc, char **argv) {
     const auto runRecovery = [&](const std::string &scratch, const char *key) {
         return orot::storage::authenticateRecovery(
             hot, [owner] { return owner->isLive(); }, key,
-            {scratch, [] { return true; }, [&] {
+            {scratch, [] { return true; },
+             [&] {
                  for (const auto *suffix : {"", "-journal", "-wal", "-shm"}) {
                      const auto file = scratch + suffix;
-                     if (fs::exists(file) && !fs::remove(file)) return false;
+                     if (fs::exists(file) && !fs::remove(file))
+                         return false;
                  }
                  return files(scratch).empty();
              }});
@@ -154,31 +164,34 @@ int main(int argc, char **argv) {
     const auto rejected = runRecovery(std::string(base) + "/auth-wrong.db", "synthetic-wrong");
     assert(!rejected.proof && !rejected.unclosedScratch && rejected.scratchRemoved);
     const auto accepted = runRecovery(std::string(base) + "/auth-right.db", "synthetic-right");
-    assert(accepted.proof && accepted.proof->current() && !accepted.unclosedScratch && accepted.scratchRemoved);
+    assert(accepted.proof && accepted.proof->current() && !accepted.unclosedScratch &&
+           accepted.scratchRemoved);
     assert(files(hot) == originalBeforeScratch);
     const auto emptyFile = std::string(base) + "/empty.db";
     std::ofstream(emptyFile, std::ios::binary).close();
     const auto emptyScratch = std::string(base) + "/empty-scratch.db";
     const auto noAuth = orot::storage::authenticateRecovery(
         emptyFile, [owner] { return owner->isLive(); }, "synthetic-any",
-        {emptyScratch, [] { return true; }, [&] {
-             return fs::remove(emptyScratch);
-         }}, true);
+        {emptyScratch, [] { return true; }, [&] { return fs::remove(emptyScratch); }}, true);
     assert(!noAuth.proof && noAuth.scratchRemoved && fs::file_size(emptyFile) == 0);
     const auto encryptedEmpty = std::string(base) + "/encrypted-empty.db";
-    auto nonzero = orot::storage::openEncrypted(encryptedEmpty, orot::storage::OpenMode::CreateAuthorized, "synthetic-right");
+    auto nonzero = orot::storage::openEncrypted(
+        encryptedEmpty, orot::storage::OpenMode::CreateAuthorized, "synthetic-right");
     assert(nonzero.usable());
     (void)orot::storage::execute(nonzero.handle, "VACUUM");
-    assert(orot::closePhysical(nonzero.handle)==SQLITE_OK && fs::file_size(encryptedEmpty)>0);
+    assert(orot::closePhysical(nonzero.handle) == SQLITE_OK && fs::file_size(encryptedEmpty) > 0);
     const auto verifyEmpty = [&](const std::string &scratch, const char *key) {
-        return orot::storage::authenticateRecovery(encryptedEmpty, [owner] { return owner->isLive(); }, key,
-            {scratch, [] {return true;}, [&] { return fs::remove(scratch); }}, true);
+        return orot::storage::authenticateRecovery(
+            encryptedEmpty, [owner] { return owner->isLive(); }, key,
+            {scratch, [] { return true; }, [&] { return fs::remove(scratch); }}, true);
     };
-    const auto authenticatedEmpty=verifyEmpty(std::string(base)+"/empty-right.db","synthetic-right");
+    const auto authenticatedEmpty =
+        verifyEmpty(std::string(base) + "/empty-right.db", "synthetic-right");
     assert(authenticatedEmpty.proof && authenticatedEmpty.scratchRemoved);
-    const auto wrongEmpty=verifyEmpty(std::string(base)+"/empty-wrong.db","synthetic-wrong");
+    const auto wrongEmpty = verifyEmpty(std::string(base) + "/empty-wrong.db", "synthetic-wrong");
     assert(!wrongEmpty.proof && wrongEmpty.scratchRemoved);
-    std::puts("stock authentication receipt: wrong/empty key proof rejected; right key accepted; scratch removed");
+    std::puts("stock authentication receipt: wrong/empty key proof rejected; right key accepted; "
+              "scratch removed");
     const auto beforeWrongWritableOpen = files(hot);
     probe(hot, "synthetic-wrong", SQLITE_OPEN_READWRITE, false);
     const auto afterWrongWritableOpen = files(hot);
@@ -189,8 +202,9 @@ int main(int argc, char **argv) {
     // that a stock public API call cannot replace the old private probe as-is.
 #if defined(OROT_SYNTHETIC_NO_CLONE)
     assert(syntheticCloneRequests > 0);
-    std::printf("PASS actual exclusive byte-copy recovery after %d synthetic unsupported clone responses\n",
-                syntheticCloneRequests);
+    std::printf(
+        "PASS actual exclusive byte-copy recovery after %d synthetic unsupported clone responses\n",
+        syntheticCloneRequests);
 #endif
     return 0;
 }

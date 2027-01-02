@@ -74,24 +74,22 @@ test('one Daily Summary tap survives an external transition settling before busy
     await fixture.database.execute(
       'CREATE TABLE synthetic_reminder_keychain (service TEXT PRIMARY KEY, username TEXT NOT NULL, password TEXT NOT NULL)',
     );
-    jest
-      .mocked(getGenericPassword)
-      .mockImplementation(async ({ service }) => {
-        const { rows } = await fixture.database.execute(
-          'SELECT username, password FROM synthetic_reminder_keychain WHERE service = ?',
-          [service ?? ''],
-        );
-        const saved = rows[0];
-        return typeof saved?.username === 'string' &&
-          typeof saved.password === 'string'
-          ? {
-              username: saved.username,
-              password: saved.password,
-              service: service ?? '',
-              storage: 'keychain' as const,
-            }
-          : false;
-      });
+    jest.mocked(getGenericPassword).mockImplementation(async ({ service }) => {
+      const { rows } = await fixture.database.execute(
+        'SELECT username, password FROM synthetic_reminder_keychain WHERE service = ?',
+        [service ?? ''],
+      );
+      const saved = rows[0];
+      return typeof saved?.username === 'string' &&
+        typeof saved.password === 'string'
+        ? {
+            username: saved.username,
+            password: saved.password,
+            service: service ?? '',
+            storage: 'keychain' as const,
+          }
+        : false;
+    });
     jest
       .mocked(setGenericPassword)
       .mockImplementation(async (username, password, { service }) => {

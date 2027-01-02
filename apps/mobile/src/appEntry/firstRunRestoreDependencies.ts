@@ -15,13 +15,23 @@ export function defaultDependencies(
         import('../storage/secureDatabase'),
         import('../storage/officialDatabaseClient'),
       ]);
-      return files.getDatabaseFileState(secure.DATABASE_NAME, sqlite.databaseLibraryPath());
+      return files.getDatabaseFileState(
+        secure.DATABASE_NAME,
+        sqlite.databaseLibraryPath(),
+      );
     },
-    initializationState: async () => (await keys()).keyStore.getDatabaseInitializationState(),
-    hasDatabaseKey: async () => (await (await keys()).keyStore.getSecret()) !== null,
+    initializationState: async () =>
+      (await keys()).keyStore.getDatabaseInitializationState(),
+    hasDatabaseKey: async () =>
+      (await (await keys()).keyStore.getSecret()) !== null,
     availability: async () =>
-      (await import('../backup/iCloudBackupAvailability')).readICloudBackupAvailability(),
+      (
+        await import('../backup/iCloudBackupAvailability')
+      ).readICloudBackupAvailability(),
     restore: async (snapshotID, options) =>
-      (await import('../backup/iCloudBackupRestore')).restoreICloudBackup(snapshotID, options),
+      (await import('../backup/iCloudBackupRestore')).restoreICloudBackup(
+        snapshotID,
+        options,
+      ),
   };
 }

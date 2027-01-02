@@ -39,7 +39,10 @@ export const syntheticObservation = healthObservation(
 export async function openConversationToolLoadStore() {
   const f = openOpSqliteFileQueue();
   const raw = f.database;
-  const transactionWithSettlement: NativeSettledTransaction = async (operation, settle) => {
+  const transactionWithSettlement: NativeSettledTransaction = async (
+    operation,
+    settle,
+  ) => {
     try {
       await raw.transaction(operation);
       settle('committed');
@@ -65,7 +68,10 @@ export async function openConversationToolLoadStore() {
   await records.put('health_observation', syntheticObservation);
   await records.put('source_record', syntheticSourceRecord);
   const conversation = createConversationArtifactStorage(database);
-  await conversation.createSession(syntheticTurn.sessionId, await conversation.currentGeneration());
+  await conversation.createSession(
+    syntheticTurn.sessionId,
+    await conversation.currentGeneration(),
+  );
   return { f, database, records, conversation };
 }
 
@@ -76,7 +82,10 @@ type Store = Awaited<ReturnType<typeof openConversationToolLoadStore>>;
  * records its started event, holds a tool read transaction, and records its
  * terminal event. It never waits for a reader and is never cancelled by one.
  */
-export function runSyntheticToolCalls(store: Store, options: { holdReadMs?: number } = {}) {
+export function runSyntheticToolCalls(
+  store: Store,
+  options: { holdReadMs?: number } = {},
+) {
   let stopped = false;
   let calls = 0;
   const revision = fingerprint(syntheticObservation);
@@ -89,12 +98,12 @@ export function runSyntheticToolCalls(store: Store, options: { holdReadMs?: numb
         event: { ...startedToolEvent, callId, order },
       });
       // A local tool read held inside one transaction, as a tool search does.
-      await store.database.transaction(async (tx) => {
+      await store.database.transaction(async tx => {
         await tx.execute('SELECT id FROM health_observations WHERE id = ?', [
           syntheticObservation.id,
         ]);
         if (options.holdReadMs)
-          await new Promise((resolve) => setTimeout(resolve, options.holdReadMs));
+          await new Promise(resolve => setTimeout(resolve, options.holdReadMs));
       });
       const completed = completedToolEvent({
         id: syntheticObservation.id,
@@ -106,7 +115,7 @@ export function runSyntheticToolCalls(store: Store, options: { holdReadMs?: numb
       });
       calls++;
       // Yield one macrotask between calls as model streaming does.
-      await new Promise<void>((resolve) => setImmediate(() => resolve()));
+      await new Promise<void>(resolve => setImmediate(() => resolve()));
     }
   })();
   return {

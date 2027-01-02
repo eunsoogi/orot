@@ -1,4 +1,8 @@
-import { databaseLibraryPath, isSQLCipher, open } from '../src/storage/officialDatabaseClient';
+import {
+  databaseLibraryPath,
+  isSQLCipher,
+  open,
+} from '../src/storage/officialDatabaseClient';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { assertHealthPagination } from './healthPaginationAssertions';
 
@@ -6,13 +10,19 @@ import { assertHealthPagination } from './healthPaginationAssertions';
 export async function runHealthPaginationTestOperation(identifier: unknown) {
   if (
     typeof identifier !== 'string' ||
-    !/^test-pagination-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(identifier)
+    !/^test-pagination-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(
+      identifier,
+    )
   )
-    throw new Error('Native pagination requires an isolated UUID fixture identifier');
+    throw new Error(
+      'Native pagination requires an isolated UUID fixture identifier',
+    );
   if (!isSQLCipher()) throw new Error('Native pagination requires SQLCipher');
   const random = new Uint8Array(32);
   globalThis.crypto.getRandomValues(random);
-  const encryptionKey = Array.from(random, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const encryptionKey = Array.from(random, byte =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
   const database = open({
     name: identifier + '.db',
     location: databaseLibraryPath(),

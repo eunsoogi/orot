@@ -1,6 +1,11 @@
 import '../test-support/mocks/safeArea';
 import { runMigrations } from '@orot/storage';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { AppRegistry, AppState, NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
 import { localData } from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
@@ -39,17 +44,21 @@ test('opening saved A2UI from the composer reaches the read-only History route',
     const Entry = register.mock.calls.at(-1)?.[1]();
     if (!Entry) throw new Error('Saved A2UI fixture did not register.');
     view = await render(<Entry />);
-    await fireEvent.press(await screen.findByTestId('conversation-composer-history'));
-    const history = within(await screen.findByTestId('conversation-read-only-transcript'));
+    await fireEvent.press(
+      await screen.findByTestId('conversation-composer-history'),
+    );
+    const history = within(
+      await screen.findByTestId('conversation-read-only-transcript'),
+    );
     expect(history.queryByTestId('rag-conversation-input')).toBeNull();
     const column = within(history.getByTestId('conversation-a2ui-column'));
     expect(column.getByText('Synthetic first paragraph.')).toBeVisible();
     expect(column.getByText('Synthetic second paragraph.')).toBeVisible();
     expect(history.getByText(/Original synthetic opening\./u)).toBeVisible();
     expect(history.getByText(/Original synthetic ending\./u)).toBeVisible();
-    expect(screen.getByTestId('saved-layout-fixture-receipt')).toHaveTextContent(
-      'ready; source=0; link=0; send=0',
-    );
+    expect(
+      screen.getByTestId('saved-layout-fixture-receipt'),
+    ).toHaveTextContent('ready; source=0; link=0; send=0');
   } finally {
     await view?.unmount();
     register.mockRestore();

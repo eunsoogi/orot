@@ -33,13 +33,15 @@ class RecoveryFileSet final {
             return device == other.device && inode == other.inode && size == other.size &&
                    modified.tv_sec == other.modified.tv_sec &&
                    modified.tv_nsec == other.modified.tv_nsec &&
-                   changed.tv_sec == other.changed.tv_sec && changed.tv_nsec == other.changed.tv_nsec;
+                   changed.tv_sec == other.changed.tv_sec &&
+                   changed.tv_nsec == other.changed.tv_nsec;
         }
     };
     struct FileDescriptor {
         int fd;
         ~FileDescriptor() {
-            if (fd >= 0) close(fd);
+            if (fd >= 0)
+                close(fd);
         }
         FileDescriptor(const FileDescriptor &) = delete;
         FileDescriptor &operator=(const FileDescriptor &) = delete;
@@ -66,11 +68,15 @@ class RecoveryFileSet final {
     // official SQLite rebuilds it from the copied WAL; its original identity
     // still belongs to the observed file set.
     void copyTo(const std::string &scratch) const {
-        if (!current()) throw std::runtime_error("Recovery file set changed");
+        if (!current())
+            throw std::runtime_error("Recovery file set changed");
         for (std::size_t i = 0; i < suffixes_.size(); ++i) {
-            if (!stamps_[i] || i == 2) continue;
-            if (!ownerCurrent_()) throw std::runtime_error("Recovery owner retired");
-            FileDescriptor from(open((path_ + suffixes_[i]).c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW));
+            if (!stamps_[i] || i == 2)
+                continue;
+            if (!ownerCurrent_())
+                throw std::runtime_error("Recovery owner retired");
+            FileDescriptor from(
+                open((path_ + suffixes_[i]).c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW));
             if (from.fd < 0 || readDescriptor(from.fd) != *stamps_[i])
                 throw std::runtime_error("Recovery source changed");
             const auto target = scratch + suffixes_[i];
@@ -78,7 +84,8 @@ class RecoveryFileSet final {
             // blocks only until either file changes. On iOS APFS this avoids
             // a full database byte copy at launch. Only unsupported or
             // different filesystems use the existing exclusive byte copy.
-            if (fclonefileat(from.fd, AT_FDCWD, target.c_str(), CLONE_NOFOLLOW | CLONE_NOOWNERCOPY) != 0) {
+            if (fclonefileat(from.fd, AT_FDCWD, target.c_str(),
+                             CLONE_NOFOLLOW | CLONE_NOOWNERCOPY) != 0) {
                 const int failure = errno;
                 if (failure != ENOTSUP && failure != EXDEV)
                     throw std::runtime_error("Recovery scratch clone unavailable");
@@ -90,7 +97,8 @@ class RecoveryFileSet final {
             if (readDescriptor(from.fd) != *stamps_[i])
                 throw std::runtime_error("Recovery source changed");
         }
-        if (!current()) throw std::runtime_error("Recovery file set changed");
+        if (!current())
+            throw std::runtime_error("Recovery file set changed");
     }
 
   private:
@@ -98,18 +106,20 @@ class RecoveryFileSet final {
         : path_(std::move(path)), ownerCurrent_(std::move(currentOwner)) {}
 
     static Stamp fromStat(const struct stat &info) {
-        if (!S_ISREG(info.st_mode)) throw std::runtime_error("Recovery file unavailable");
+        if (!S_ISREG(info.st_mode))
+            throw std::runtime_error("Recovery file unavailable");
         return {info.st_dev, info.st_ino, info.st_size, info.st_mtimespec, info.st_ctimespec};
     }
     static Stamp readDescriptor(int fd) {
-        struct stat info {};
-        if (fstat(fd, &info) != 0) throw std::runtime_error("Recovery source unavailable");
+        struct stat info{};
+        if (fstat(fd, &info) != 0)
+            throw std::runtime_error("Recovery source unavailable");
         return fromStat(info);
     }
     std::array<std::optional<Stamp>, 4> readStamps() const {
         std::array<std::optional<Stamp>, 4> result{};
         for (std::size_t i = 0; i < suffixes_.size(); ++i) {
-            struct stat info {};
+            struct stat info{};
             if (lstat((path_ + suffixes_[i]).c_str(), &info) == 0)
                 result[i] = fromStat(info);
             else if (errno != ENOENT)

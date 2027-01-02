@@ -82,7 +82,7 @@ export function setMarker(password: 'pending' | 'ready' | null) {
  * after the app is deleted. Call after `jest.clearAllMocks`. */
 export function resetDevice() {
   device.stored?.close();
-  device.aside.forEach((database) => database?.close());
+  device.aside.forEach(database => database?.close());
   device.stored = undefined;
   device.aside = [];
   device.fileState = 'missing';

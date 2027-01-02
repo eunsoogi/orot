@@ -1,18 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Modal,
-  NativeModules,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { optionalSettingsManagerModule } from '../native/settingsManagerModule';
+import { requireTestControlModule } from '../native/testControlModule';
 import {
   MeasuredLocalLayout,
   MeasuredSurfaceContent,
 } from '../navigation/MeasuredNavigationSurface';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
+import { fullWindowOrientations } from '../layout/MeasuredModalRail';
 import { recordingExportService } from '../recording/recordingExportService';
 import { RecordingSelectionProvider } from '../recording/RecordingSelectionContext';
 import { RecordingReviewRoute } from '../routes/RecordingReviewRoute';
@@ -61,6 +57,9 @@ function ProbeRoute() {
   const configured = useMemo(settings, []);
   const sourceId = String(configured.OROT_REVIEW_FIXTURE ?? '') + ':ui-review';
   const mode = configured.OROT_REVIEW_MODE;
+  const modalLayoutProbe =
+    mode === 'seed' &&
+    configured.OROT_TEST_MODAL_FIRST_LAYOUT === 'encounter-probe-tools-modal';
   const observeExport = configured.OROT_TEST_REVIEW_EXPORT === 'YES';
   useEffect(() => {
     if (!observeExport) return;
@@ -135,13 +134,10 @@ function ProbeRoute() {
           synthetic.calls,
           service.diagnostics,
         )),
-        modalFirstLayout:
-          mode === 'seed' &&
-          configured.OROT_TEST_MODAL_FIRST_LAYOUT ===
-            'encounter-probe-tools-modal'
-            ? (await NativeModules.OrotTestControl.navigationSnapshot())
-                .modalFirstLayout
-            : undefined,
+        modalFirstLayout: modalLayoutProbe
+          ? (await requireTestControlModule().navigationSnapshot())
+              .modalFirstLayout
+          : undefined,
       }),
     );
   }
@@ -179,6 +175,9 @@ function ProbeRoute() {
       {/* Diagnostics must not offset the window-relative keyboard layout of the real route. */}
       <Modal
         visible={toolsVisible}
+        supportedOrientations={
+          modalLayoutProbe ? fullWindowOrientations : undefined
+        }
         onRequestClose={() => setToolsVisible(false)}
       >
         <MeasuredSurfaceContent

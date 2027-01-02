@@ -21,7 +21,7 @@ beforeEach(deliverLocks);
 
 test.each(['ends', 'is stopped'])(
   'the connection closes when the answer %s, after its running read',
-  (how) =>
+  how =>
     withAnswerReads(async ({ count, names }) => {
       const answer = new AbortController();
       const end = beginOverviewAnswerReads(answer.signal);
@@ -51,7 +51,9 @@ test.each(['ends', 'is stopped'])(
 
 test('a lock closes the connection of every running answer', () =>
   withAnswerReads(async ({ count, names }) => {
-    const signals = [new AbortController(), new AbortController()].map(({ signal }) => signal);
+    const signals = [new AbortController(), new AbortController()].map(
+      ({ signal }) => signal,
+    );
     const ends = signals.map(beginOverviewAnswerReads);
     for (const signal of signals) await names(signal);
     expect(count).toMatchObject({ opened: 2, closed: 0 });
@@ -59,7 +61,7 @@ test('a lock closes the connection of every running answer', () =>
     await settle();
     expect(count).toMatchObject({ opened: 2, closed: 2 });
     expect(losses.size).toBe(0);
-    ends.forEach((end) => end());
+    ends.forEach(end => end());
   }));
 
 test('without a lock event no connection is kept', () =>

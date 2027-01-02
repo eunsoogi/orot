@@ -1,18 +1,17 @@
+import { mountDerivedMonthPlot } from '../testSupport/mountDerivedMonthPlot';
 import {
   nativeHealthPlot,
   nativePlotModel,
 } from '../../ui/charts/testSupport/nativeHealthPlotFixture';
 import { mountedRangeMarks } from '../../ui/charts/testSupport/rangeDrawing';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { HealthRecordsMonthChartPanel } from '../HealthRecordsMonthChartPanel';
 import { healthKitSample } from '../commonObservations/testSupport';
 import { healthKit, page } from '../commonObservations/testSupport/sync';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { rememberHealthKitAutoSyncRequest } from '../autoSyncCheckpoint';
 import { runHealthKitAutoSync } from '../autoSync';
-import { ChartTooltipHost } from '../../ui/charts/ChartTooltipHost';
 
 test('normal opted-in legacy sync retains real source statistics beneath a daily Records line', async () => {
   const f = openSqliteTestDatabase(':memory:');
@@ -97,21 +96,11 @@ test('normal opted-in legacy sync retains real source statistics beneath a daily
         expect.objectContaining({ min: 76, max: 76, sampleCount: 1, mean: 76 }),
       ]),
     });
-    const view = await render(
-      <ChartTooltipHost>
-        <HealthRecordsMonthChartPanel
-          load={load}
-          category="resting_heart_rate"
-          window={window}
-        />
-      </ChartTooltipHost>,
-    );
-    await fireEvent(view.getByTestId('health-record-month-chart'), 'layout', {
-      nativeEvent: { layout: { width: 330, height: 200, x: 0, y: 0 } },
+    const plot = await mountDerivedMonthPlot({
+      load,
+      category: 'resting_heart_rate',
+      window,
     });
-    const plot = await view.findByTestId(
-      'health-record-chart-values-resting_heart_rate-plot',
-    );
     expect(plot.props.accessibilityLabel).toMatch(
       /최저 53 BPM.*최고 82 BPM.*평균 62 BPM/u,
     );
@@ -226,21 +215,7 @@ test.each([
         mean: 63,
         sampleCount: 1,
       });
-      const view = await render(
-        <ChartTooltipHost>
-          <HealthRecordsMonthChartPanel
-            load={load}
-            category={category}
-            window={window}
-          />
-        </ChartTooltipHost>,
-      );
-      await fireEvent(view.getByTestId('health-record-month-chart'), 'layout', {
-        nativeEvent: { layout: { width: 330, height: 200, x: 0, y: 0 } },
-      });
-      const plot = await view.findByTestId(
-        `health-record-chart-values-${category}-plot`,
-      );
+      const plot = await mountDerivedMonthPlot({ load, category, window });
       expect(plot.props.accessibilityLabel).toMatch(/63 BPM/u);
       const model = nativePlotModel(nativeHealthPlot('line'));
       expect(

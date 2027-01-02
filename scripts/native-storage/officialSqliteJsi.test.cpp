@@ -31,14 +31,14 @@ int main() {
     assert(std::get<bool>(parameters[1]) && std::get<double>(parameters[2]) == 2.5);
     assert(std::holds_alternative<std::nullptr_t>(parameters[3]) &&
            std::holds_alternative<std::nullptr_t>(parameters[4]));
-    assert(std::get<Blob>(parameters[5]) == Blob({8,7}));
-    assert(std::get<Blob>(parameters[6]) == Blob({1,2}));
+    assert(std::get<Blob>(parameters[5]) == Blob({8, 7}));
+    assert(std::get<Blob>(parameters[6]) == Blob({1, 2}));
     assert(std::get<Blob>(parameters[7]).empty());
     QueryResult result;
     result.rowsAffected = 2;
     Row row;
     row.set("z", std::string("환자🌱"));
-    row.set("a", Blob({0,255}));
+    row.set("a", Blob({0, 255}));
     row.set("n", nullptr);
     result.rows.push_back(std::move(row));
     rt.global().setProperty(rt, "nativeResult", sqlResult(rt, result));
@@ -46,6 +46,7 @@ int main() {
                         "Object.keys(nativeResult.rows[0]).join(',')==='z,a,n' && "
                         "nativeResult.rows[0].z==='환자🌱' && "
                         "new Uint8Array(nativeResult.rows[0].a)[1]===255 && "
-                        "nativeResult.rows[0].n===null").getBool());
+                        "nativeResult.rows[0].n===null")
+               .getBool());
     std::puts("PASS Orot SqlValue/SqlResult public JSI projection, view offsets and ordered rows");
 }

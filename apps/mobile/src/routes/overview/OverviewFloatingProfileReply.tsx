@@ -23,13 +23,19 @@ type ReplyGlassProps = ViewProps & {
   fallbackFillColor: ColorValue;
   fallbackBorderColor: ColorValue;
 };
-let NativeReplyGlass: ReturnType<typeof requireNativeComponent<ReplyGlassProps>>;
+let NativeReplyGlass: ReturnType<
+  typeof requireNativeComponent<ReplyGlassProps>
+>;
 
 function getReplyGlass() {
   // requireNativeComponent can return a lazy host wrapper before a manager exists.
-  if (Platform.OS !== 'ios' || UIManager.hasViewManagerConfig?.(replyGlassViewName) !== true)
+  if (
+    Platform.OS !== 'ios' ||
+    UIManager.hasViewManagerConfig?.(replyGlassViewName) !== true
+  )
     return null;
-  return (NativeReplyGlass ??= requireNativeComponent<ReplyGlassProps>(replyGlassViewName));
+  return (NativeReplyGlass ??=
+    requireNativeComponent<ReplyGlassProps>(replyGlassViewName));
 }
 
 /** Preserve the historical assistant bubble without inserting a message row. */
@@ -101,7 +107,9 @@ export function OverviewFloatingProfileReply({
           style={styles.dismissButton}
           testID="overview-floating-error-dismiss"
         >
-          <AppText style={styles.dismissLabel}>{t('ragConversation.closeNotice')}</AppText>
+          <AppText style={styles.dismissLabel}>
+            {t('ragConversation.closeNotice')}
+          </AppText>
         </Pressable>
       ) : null}
     </Body>
@@ -139,8 +147,12 @@ export function OverviewFloatingProfileReply({
             style={{ width: replyTailWidth, height: replyTailHeight + 1 }}
             decoration={{
               kind: 'replyTail',
-              color: floatingMaterial ? appColors.surface : appColors.primarySoft,
-              track: floatingMaterial ? appColors.border : appColors.primaryText,
+              color: floatingMaterial
+                ? appColors.surface
+                : appColors.primarySoft,
+              track: floatingMaterial
+                ? appColors.border
+                : appColors.primaryText,
             }}
           />
         )}

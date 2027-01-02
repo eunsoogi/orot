@@ -9,12 +9,14 @@ namespace orot::startup {
 inline bool onlyEmptySidecars(const std::string &path) {
     for (const auto *suffix : {"-journal", "-wal", "-shm"}) {
         const auto candidate = path + suffix;
-        struct stat info {};
+        struct stat info{};
         if (lstat(candidate.c_str(), &info) != 0) {
-            if (errno == ENOENT) continue;
+            if (errno == ENOENT)
+                continue;
             return false;
         }
-        if (!S_ISREG(info.st_mode) || info.st_size != 0) return false;
+        if (!S_ISREG(info.st_mode) || info.st_size != 0)
+            return false;
     }
     return true;
 }

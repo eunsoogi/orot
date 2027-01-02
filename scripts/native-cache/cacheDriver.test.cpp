@@ -10,28 +10,30 @@ size_t compare(sqlite3 *db, bool expectMarker) {
     size_t matched = 0, measurementMatches = 0;
     for (const auto &sql : periodRemovalAllowlist)
         for (const char *topic : {"measurements", "activity", "sleep", "symptoms", "medications"}) {
-            const std::vector<Value> params = {std::string(topic), std::string(""), std::string("~")};
+            const std::vector<Value> params = {std::string(topic), std::string(""),
+                                               std::string("~")};
             sqlite3_stmt *stmt = nullptr;
             assert(sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_OK);
-            assert(sqlite3_bind_text(stmt,1,topic,-1,SQLITE_TRANSIENT)==SQLITE_OK);
-            assert(sqlite3_bind_text(stmt,2,"",-1,SQLITE_TRANSIENT)==SQLITE_OK);
-            assert(sqlite3_bind_text(stmt,3,"~",-1,SQLITE_TRANSIENT)==SQLITE_OK);
+            assert(sqlite3_bind_text(stmt, 1, topic, -1, SQLITE_TRANSIENT) == SQLITE_OK);
+            assert(sqlite3_bind_text(stmt, 2, "", -1, SQLITE_TRANSIENT) == SQLITE_OK);
+            assert(sqlite3_bind_text(stmt, 3, "~", -1, SQLITE_TRANSIENT) == SQLITE_OK);
             std::vector<std::string> baseline;
             int rc;
-            while ((rc=sqlite3_step(stmt))==SQLITE_ROW)
-                baseline.emplace_back(reinterpret_cast<const char *>(sqlite3_column_text(stmt,0)));
-            assert(rc==SQLITE_DONE && sqlite3_finalize(stmt)==SQLITE_OK);
-            const auto candidate = execute(db,sql,params);
-            assert(candidate.rows.size()==baseline.size());
+            while ((rc = sqlite3_step(stmt)) == SQLITE_ROW)
+                baseline.emplace_back(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0)));
+            assert(rc == SQLITE_DONE && sqlite3_finalize(stmt) == SQLITE_OK);
+            const auto candidate = execute(db, sql, params);
+            assert(candidate.rows.size() == baseline.size());
             matched += candidate.rows.size();
-            if (std::string(topic)=="measurements") measurementMatches += candidate.rows.size();
-            for(size_t r=0;r<baseline.size();++r) {
-                assert(candidate.rows[r].fields.size()==1);
-                assert(std::get<std::string>(candidate.rows[r].fields[0].second)==baseline[r]);
+            if (std::string(topic) == "measurements")
+                measurementMatches += candidate.rows.size();
+            for (size_t r = 0; r < baseline.size(); ++r) {
+                assert(candidate.rows[r].fields.size() == 1);
+                assert(std::get<std::string>(candidate.rows[r].fields[0].second) == baseline[r]);
             }
-            assert(!sqlite3_next_stmt(db,nullptr));
+            assert(!sqlite3_next_stmt(db, nullptr));
         }
-    assert((measurementMatches>0)==expectMarker);
+    assert((measurementMatches > 0) == expectMarker);
     return matched;
 }
 int main() {

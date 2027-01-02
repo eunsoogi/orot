@@ -22,7 +22,8 @@ const flags = {
   OROT_TEST_SCENARIO: 'settings-provider-layout',
   OROT_SETTINGS_CONSENT: 'synthetic',
   OROT_SETTINGS_CONSENT_BOUNDARIES: 'synthetic',
-  OROT_SETTINGS_CONSENT_FIXTURE: 'test-settings-consent-12345678-1234-4234-8234-123456789abc',
+  OROT_SETTINGS_CONSENT_FIXTURE:
+    'test-settings-consent-12345678-1234-4234-8234-123456789abc',
   OROT_SETTINGS_CONSENT_PHASE: 'create',
 };
 beforeEach(() => {
@@ -41,13 +42,16 @@ afterEach(() => {
 
 test.each(['flag', 'uuid', 'host', 'bridge'])(
   'invalid %s fails before isolated storage or native call',
-  async (kind) => {
+  async kind => {
     if (kind === 'flag')
-      NativeModules.SettingsManager.settings.OROT_SETTINGS_CONSENT_BOUNDARIES = '';
+      NativeModules.SettingsManager.settings.OROT_SETTINGS_CONSENT_BOUNDARIES =
+        '';
     if (kind === 'uuid')
-      NativeModules.SettingsManager.settings.OROT_SETTINGS_CONSENT_FIXTURE = '../production';
+      NativeModules.SettingsManager.settings.OROT_SETTINGS_CONSENT_FIXTURE =
+        '../production';
     if (kind === 'host') delete NativeModules.OrotTestControl;
-    if (kind === 'bridge') delete NativeModules.VoiceRealtimeModule.settingsConsentSnapshot;
+    if (kind === 'bridge')
+      delete NativeModules.VoiceRealtimeModule.settingsConsentSnapshot;
     const view = await render(<SettingsConsentBoundaryEntry />);
     await waitFor(() =>
       expect(view.getByTestId('settings-boundary-status')).toHaveTextContent(
@@ -67,7 +71,7 @@ test('real lease forwards revoke to native stop before inspecting late events', 
   let finishNativeStop: (() => void) | undefined;
   const stop = jest.fn(
     () =>
-      new Promise<void>((resolve) => {
+      new Promise<void>(resolve => {
         finishNativeStop = resolve;
       }),
   );
@@ -79,7 +83,10 @@ test('real lease forwards revoke to native stop before inspecting late events', 
     authorization: () => ({
       authorize: async () => 'authorized',
       isAuthorizationCurrent: () => current,
-      subscribeAuthorizationInvalidation: (_request: unknown, listener: () => void) => {
+      subscribeAuthorizationInvalidation: (
+        _request: unknown,
+        listener: () => void,
+      ) => {
         invalidated = listener;
         return () => {};
       },
@@ -90,7 +97,9 @@ test('real lease forwards revoke to native stop before inspecting late events', 
     },
   } as never);
   const view = await render(<SettingsConsentBoundaryEntry />);
-  await waitFor(() => expect(view.getByTestId('settings-boundary-open')).toBeTruthy());
+  await waitFor(() =>
+    expect(view.getByTestId('settings-boundary-open')).toBeTruthy(),
+  );
   await fireEvent.press(view.getByTestId('settings-boundary-open'));
   expect(open).toHaveBeenCalledTimes(1);
   expect(open).toHaveBeenCalledWith(
@@ -103,7 +112,9 @@ test('real lease forwards revoke to native stop before inspecting late events', 
     expect.any(Function),
   );
   await fireEvent.press(view.getByTestId('settings-boundary-revoke'));
-  await waitFor(() => expect(stop).toHaveBeenCalledWith('settings-consent-boundary'));
+  await waitFor(() =>
+    expect(stop).toHaveBeenCalledWith('settings-consent-boundary'),
+  );
   const snapshot = NativeModules.VoiceRealtimeModule.settingsConsentSnapshot;
   expect(snapshot).not.toHaveBeenCalledWith(true);
   await act(async () => finishNativeStop?.());

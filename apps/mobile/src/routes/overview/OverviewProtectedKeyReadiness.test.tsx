@@ -7,7 +7,10 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { validOverviewDatabaseKey } from '../../storage/overviewKeychainReadiness';
 import { createSecureOverviewReader } from '../../storage/secureOverviewReader';
 import { fixture } from '../../storage/testSupport/secureOverviewReaderFixture';
-import { loadOverviewMetrics, projectOverviewMetricSnapshot } from './metricLoader';
+import {
+  loadOverviewMetrics,
+  projectOverviewMetricSnapshot,
+} from './metricLoader';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
 jest.mock('../../storage/officialDatabaseClient', () => ({
@@ -39,7 +42,9 @@ jest.mock('react-native', () => {
 });
 
 type Wake = (
-  event: { kind: 'protectedData'; available: boolean } | { kind: 'phase' | 'foreground' },
+  event:
+    | { kind: 'protectedData'; available: boolean }
+    | { kind: 'phase' | 'foreground' },
 ) => void;
 
 test.each([
@@ -51,134 +56,144 @@ test.each([
   'replaced-owner',
   'no-event',
   'one-wake',
-] as const)('late positive readiness after retry exhaustion: %s', async (fault) => {
-  jest.clearAllMocks();
-  const stock = fixture();
-  const publish = jest.fn();
-  const denial = jest.fn();
-  const key = jest.fn<Promise<string | null>, []>();
-  const keyLocked = [
-    'keychain-locked',
-    'wake-before-active',
-    'replaced-owner',
-    'no-event',
-    'one-wake',
-  ].includes(fault);
-  const markRefusal = keyLocked;
-  const validKey = 'a'.repeat(64);
-  if (keyLocked) {
-    key.mockRejectedValue(
-      Object.assign(new Error('Synthetic locked keychain'), {
-        code: '-25308',
-      }),
-    );
-  } else if (fault === 'invalid-key') {
-    key.mockResolvedValue('malformed-cipher-key');
-  } else if (fault === 'null-key') {
-    key.mockResolvedValue(null);
-  } else {
-    key.mockRejectedValue(new Error('Synthetic Keychain bridge unavailable'));
-  }
-  let currentOwner: typeof stock.writer | null = stock.writer;
-  const exact = createSecureOverviewReader(
-    stock.ready,
-    () => currentOwner,
-    async () => validOverviewDatabaseKey(await key()),
-    'synthetic.db',
-  );
-  expect(await exact(new Date(), new AbortController().signal, publish, denial)).toBe('discarded');
-  expect(denial).toHaveBeenCalledTimes(markRefusal ? 1 : 0);
-  // Only a real Keychain read failure is handled; no app witness is asked.
-  expect(stock.protectedDataAvailable).not.toHaveBeenCalled();
-  expect(open).not.toHaveBeenCalled();
-  expect(publish).not.toHaveBeenCalled();
-
-  key.mockClear();
-  stock.protectedDataAvailable.mockClear();
-  const observed = jest.fn(exact);
-  const settings = jest.requireMock('../../storage/secureDatabase');
-  settings.readIsolatedOverview = observed;
-  let wake: Wake | undefined;
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => (AppState.currentState === 'inactive' ? 'inactive' : 'active'),
-    begin: jest.fn(async () => false),
-    end: jest.fn(),
-    isActive: jest.fn(async () => false),
-    protectedDataAvailable: async () => null,
-    subscribe: (listener) => {
-      wake = listener;
-      return jest.fn();
-    },
-  });
-  expect(AppState.currentState).toBe('active');
-  const hook = await renderHook(() => useOverviewMetrics());
-  try {
-    await waitFor(() => expect(hook.result.current.state).toBe('failed'));
-    expect(observed).toHaveBeenCalledTimes(3);
-    expect(key).toHaveBeenCalledTimes(3);
-    expect(open).not.toHaveBeenCalled();
-    // The chart never falls back to the writer projection.
-    expect(loadOverviewMetrics).not.toHaveBeenCalled();
-
-    if (fault === 'one-wake') {
-      await act(async () => wake?.({ kind: 'protectedData', available: true }));
-      await waitFor(() => expect(observed).toHaveBeenCalledTimes(6));
-      await waitFor(() => expect(hook.result.current.state).toBe('failed'));
-    }
-    const exhausted = observed.mock.calls.length;
-    if (fault === 'replaced-owner')
-      currentOwner = Object.create(stock.writer) as typeof stock.writer;
-    key.mockResolvedValue(validKey);
-    stock.protectedDataAvailable.mockResolvedValue(true);
-    expect(wake).toBeDefined();
-    if (fault === 'wake-before-active') {
-      AppState.currentState = 'inactive';
-      await act(async () => wake?.({ kind: 'phase' }));
-    }
-    if (fault !== 'no-event')
-      await act(async () => wake?.({ kind: 'protectedData', available: true }));
-    if (fault === 'wake-before-active') {
-      expect(observed).toHaveBeenCalledTimes(3);
-      expect(open).not.toHaveBeenCalled();
-      AppState.currentState = 'active';
-      await act(async () => wake?.({ kind: 'foreground' }));
-    }
-    if (fault === 'keychain-locked' || fault === 'wake-before-active') {
-      await waitFor(() => expect(hook.result.current.state).toBe('ready'));
-      if (fault === 'wake-before-active')
-        await act(async () => {
-          wake?.({ kind: 'protectedData', available: true });
-          wake?.({ kind: 'foreground' });
-        });
-      expect(observed).toHaveBeenCalledTimes(4);
-      expect(open).toHaveBeenCalledWith(
-        expect.objectContaining({
-          encryptionKey: validKey,
-          readOnly: true,
-          failOnCreate: true,
+] as const)(
+  'late positive readiness after retry exhaustion: %s',
+  async fault => {
+    jest.clearAllMocks();
+    const stock = fixture();
+    const publish = jest.fn();
+    const denial = jest.fn();
+    const key = jest.fn<Promise<string | null>, []>();
+    const keyLocked = [
+      'keychain-locked',
+      'wake-before-active',
+      'replaced-owner',
+      'no-event',
+      'one-wake',
+    ].includes(fault);
+    const markRefusal = keyLocked;
+    const validKey = 'a'.repeat(64);
+    if (keyLocked) {
+      key.mockRejectedValue(
+        Object.assign(new Error('Synthetic locked keychain'), {
+          code: '-25308',
         }),
       );
-      expect(projectOverviewMetricSnapshot).toHaveBeenCalledTimes(1);
-      expect(stock.events).toContain('close');
+    } else if (fault === 'invalid-key') {
+      key.mockResolvedValue('malformed-cipher-key');
+    } else if (fault === 'null-key') {
+      key.mockResolvedValue(null);
     } else {
-      // Exact current behavior: an earlier key refusal has no positive-wake
-      // eligibility. Hold the same owner; its now-good key never gets read.
-      expect(hook.result.current.state).toBe('failed');
-      expect(observed).toHaveBeenCalledTimes(exhausted);
-      expect(open).not.toHaveBeenCalled();
-      // Explicit current retry is the matched positive control.
-      if (fault !== 'replaced-owner') {
-        await act(async () => hook.result.current.retry());
-        await waitFor(() => expect(hook.result.current.state).toBe('ready'));
-        expect(observed).toHaveBeenCalledTimes(exhausted + 1);
-      }
+      key.mockRejectedValue(new Error('Synthetic Keychain bridge unavailable'));
     }
-    expect(loadOverviewMetrics).not.toHaveBeenCalled();
-    expect(stock.rawWriter.execute).not.toHaveBeenCalled();
-    expect(stock.rawWriter.transaction).not.toHaveBeenCalled();
-  } finally {
-    AppState.currentState = 'active';
-    await hook.unmount();
-  }
-});
+    let currentOwner: typeof stock.writer | null = stock.writer;
+    const exact = createSecureOverviewReader(
+      stock.ready,
+      () => currentOwner,
+      async () => validOverviewDatabaseKey(await key()),
+      'synthetic.db',
+    );
+    expect(
+      await exact(new Date(), new AbortController().signal, publish, denial),
+    ).toBe('discarded');
+    expect(denial).toHaveBeenCalledTimes(markRefusal ? 1 : 0);
+    // Only a real Keychain read failure is handled; no app witness is asked.
+    expect(stock.protectedDataAvailable).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+
+    key.mockClear();
+    stock.protectedDataAvailable.mockClear();
+    const observed = jest.fn(exact);
+    const settings = jest.requireMock('../../storage/secureDatabase');
+    settings.readIsolatedOverview = observed;
+    let wake: Wake | undefined;
+    jest.mocked(conversationExecutionNative).mockReturnValue({
+      bridgeAvailable: true,
+      currentPhase: () =>
+        AppState.currentState === 'inactive' ? 'inactive' : 'active',
+      begin: jest.fn(async () => false),
+      end: jest.fn(),
+      isActive: jest.fn(async () => false),
+      protectedDataAvailable: async () => null,
+      subscribe: listener => {
+        wake = listener;
+        return jest.fn();
+      },
+    });
+    expect(AppState.currentState).toBe('active');
+    const hook = await renderHook(() => useOverviewMetrics());
+    try {
+      await waitFor(() => expect(hook.result.current.state).toBe('failed'));
+      expect(observed).toHaveBeenCalledTimes(3);
+      expect(key).toHaveBeenCalledTimes(3);
+      expect(open).not.toHaveBeenCalled();
+      // The chart never falls back to the writer projection.
+      expect(loadOverviewMetrics).not.toHaveBeenCalled();
+
+      if (fault === 'one-wake') {
+        await act(async () =>
+          wake?.({ kind: 'protectedData', available: true }),
+        );
+        await waitFor(() => expect(observed).toHaveBeenCalledTimes(6));
+        await waitFor(() => expect(hook.result.current.state).toBe('failed'));
+      }
+      const exhausted = observed.mock.calls.length;
+      if (fault === 'replaced-owner')
+        currentOwner = Object.create(stock.writer) as typeof stock.writer;
+      key.mockResolvedValue(validKey);
+      stock.protectedDataAvailable.mockResolvedValue(true);
+      expect(wake).toBeDefined();
+      if (fault === 'wake-before-active') {
+        AppState.currentState = 'inactive';
+        await act(async () => wake?.({ kind: 'phase' }));
+      }
+      if (fault !== 'no-event')
+        await act(async () =>
+          wake?.({ kind: 'protectedData', available: true }),
+        );
+      if (fault === 'wake-before-active') {
+        expect(observed).toHaveBeenCalledTimes(3);
+        expect(open).not.toHaveBeenCalled();
+        AppState.currentState = 'active';
+        await act(async () => wake?.({ kind: 'foreground' }));
+      }
+      if (fault === 'keychain-locked' || fault === 'wake-before-active') {
+        await waitFor(() => expect(hook.result.current.state).toBe('ready'));
+        if (fault === 'wake-before-active')
+          await act(async () => {
+            wake?.({ kind: 'protectedData', available: true });
+            wake?.({ kind: 'foreground' });
+          });
+        expect(observed).toHaveBeenCalledTimes(4);
+        expect(open).toHaveBeenCalledWith(
+          expect.objectContaining({
+            encryptionKey: validKey,
+            readOnly: true,
+            failOnCreate: true,
+          }),
+        );
+        expect(projectOverviewMetricSnapshot).toHaveBeenCalledTimes(1);
+        expect(stock.events).toContain('close');
+      } else {
+        // Exact current behavior: an earlier key refusal has no positive-wake
+        // eligibility. Hold the same owner; its now-good key never gets read.
+        expect(hook.result.current.state).toBe('failed');
+        expect(observed).toHaveBeenCalledTimes(exhausted);
+        expect(open).not.toHaveBeenCalled();
+        // Explicit current retry is the matched positive control.
+        if (fault !== 'replaced-owner') {
+          await act(async () => hook.result.current.retry());
+          await waitFor(() => expect(hook.result.current.state).toBe('ready'));
+          expect(observed).toHaveBeenCalledTimes(exhausted + 1);
+        }
+      }
+      expect(loadOverviewMetrics).not.toHaveBeenCalled();
+      expect(stock.rawWriter.execute).not.toHaveBeenCalled();
+      expect(stock.rawWriter.transaction).not.toHaveBeenCalled();
+    } finally {
+      AppState.currentState = 'active';
+      await hook.unmount();
+    }
+  },
+);

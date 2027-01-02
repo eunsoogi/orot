@@ -1,4 +1,4 @@
-/** @jest-environment ./test-support/nativeTypeScriptEnvironment.cjs */
+/** @jest-environment ./test-support/nativeTypeScriptEnvironment.js */
 
 import '../../../test-support/mocks/conversationExecution';
 import { createRecordRepository } from '@orot/storage';

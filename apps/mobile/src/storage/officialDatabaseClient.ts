@@ -35,7 +35,8 @@ function driver(): OfficialStorageDriver {
   // existing native fixtures; no separately loaded third-party SQLite proxy.
   TurboModuleRegistry.getEnforcing('OrotOfficialStorage');
   const installed = runtime.__orotOfficialStorage;
-  if (!installed) throw new Error('The native SQLCipher storage is unavailable.');
+  if (!installed)
+    throw new Error('The native SQLCipher storage is unavailable.');
   return installed;
 }
 
@@ -57,8 +58,11 @@ export function open(options: OpenDatabaseOptions): DB {
 export async function openAppCanonicalDatabase(mode?: 'first-install') {
   driver();
   const factory =
-    mode === 'first-install' ? runtime.__orotOpenPendingDatabase : runtime.__orotOpenReadyDatabase;
-  if (!factory) throw new Error('The native canonical database factory is unavailable.');
+    mode === 'first-install'
+      ? runtime.__orotOpenPendingDatabase
+      : runtime.__orotOpenReadyDatabase;
+  if (!factory)
+    throw new Error('The native canonical database factory is unavailable.');
   const offer = await factory();
   return offer
     ? {

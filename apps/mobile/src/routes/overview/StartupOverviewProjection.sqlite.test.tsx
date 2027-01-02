@@ -19,7 +19,11 @@ import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocal
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createSecureOverviewReader } from '../../storage/secureOverviewReader';
 import { prepareStartupOverviewProjection } from '../../storage/startupOverviewProjection';
-import { gate, readonlyOpen, seed } from './testSupport/overviewReadOnlySnapshotFixture';
+import {
+  gate,
+  readonlyOpen,
+  seed,
+} from './testSupport/overviewReadOnlySnapshotFixture';
 
 jest.mock('../../storage/officialDatabaseClient', () =>
   require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
@@ -35,15 +39,18 @@ test.each([
   'replaced',
 ] as const)(
   'an adopted sqlite snapshot stays bound to its owner and committed writes, not lock notifications (%s)',
-  async (outcome) => {
+  async outcome => {
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     let unlocked = true;
-    const restoreExecution = installNativeModule('ConversationExecutionModule', {
-      addListener: jest.fn(),
-      removeListeners: jest.fn(),
-      protectedDataAvailable: jest.fn(async () => unlocked),
-    });
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        addListener: jest.fn(),
+        removeListeners: jest.fn(),
+        protectedDataAvailable: jest.fn(async () => unlocked),
+      },
+    );
     const file = openOpSqliteFileQueue();
     const controller = new AbortController();
     let active = true;
@@ -57,13 +64,19 @@ test.each([
       report: nativeReport,
     });
     const stop =
-      outcome === 'trace disabled' ? undefined : observeColdOverviewForTest(write, () => 100);
+      outcome === 'trace disabled'
+        ? undefined
+        : observeColdOverviewForTest(write, () => 100);
     const slot = createStartupOverviewHandoff();
     let unmount: (() => Promise<unknown>) | undefined;
     try {
       await seed(file.database);
       const owner = guardedNativeDatabase(file.database) as unknown as DB;
-      await completeCanonicalLocalStorageSetup(owner, createRecordRepository(owner), () => active);
+      await completeCanonicalLocalStorageSetup(
+        owner,
+        createRecordRepository(owner),
+        () => active,
+      );
       const close = jest.fn();
       jest
         .mocked(open)
@@ -87,7 +100,8 @@ test.each([
         try {
           loan = await prepareStartupOverviewProjection(
             {
-              isCurrentLocalAgentMemoryDatabase: (exact) => active && exact === owner,
+              isCurrentLocalAgentMemoryDatabase: exact =>
+                active && exact === owner,
               readIsolatedOverview: read,
             },
             owner,
@@ -101,16 +115,21 @@ test.each([
       });
       const warm = slot.take(controller.signal, () => true, jest.fn());
       expect(warm).toBeDefined();
-      expect(slot.take(controller.signal, () => true, jest.fn())).toBeUndefined();
+      expect(
+        slot.take(controller.signal, () => true, jest.fn()),
+      ).toBeUndefined();
       await prepared.reached;
       expect(loan?.snapshot.selection).toEqual(['sleep', 'heartRate']);
       expect(open).toHaveBeenCalledTimes(1);
       expect(close).toHaveBeenCalledTimes(1);
-      if (outcome === 'writer') await owner.execute('CREATE TABLE nearby_sql_write (id INTEGER)');
+      if (outcome === 'writer')
+        await owner.execute('CREATE TABLE nearby_sql_write (id INTEGER)');
       if (outcome === 'other handle') {
         const outside = openSqliteTestDatabase(file.filename);
         try {
-          await outside.database.execute('CREATE TABLE outside_sql_write (id INTEGER)');
+          await outside.database.execute(
+            'CREATE TABLE outside_sql_write (id INTEGER)',
+          );
         } finally {
           outside.close();
         }
@@ -129,7 +148,7 @@ test.each([
       if (outcome === 'silent lock') {
         const entered = gate();
         const release = gate();
-        file.delayWorker(async (query) => {
+        file.delayWorker(async query => {
           if (query !== 'SELECT data_version FROM pragma_data_version') return;
           entered.release();
           await release.reached;
@@ -141,7 +160,12 @@ test.each([
         // A protection change with no data change keeps the prepared result.
         await expect(confirming).resolves.toBe(true);
       }
-      const adopted = ['stable', 'trace disabled', 'lock', 'silent lock'].includes(outcome);
+      const adopted = [
+        'stable',
+        'trace disabled',
+        'lock',
+        'silent lock',
+      ].includes(outcome);
       await expect(loan?.confirm()).resolves.toBe(adopted);
 
       const activeRead = { current: undefined };
@@ -166,22 +190,28 @@ test.each([
       unmount = view.unmount;
       const publish = jest.fn(paint);
       await act(async () => {
-        const results = await Promise.all([warm?.publish(publish), warm?.publish(publish)]);
+        const results = await Promise.all([
+          warm?.publish(publish),
+          warm?.publish(publish),
+        ]);
         expect(results.filter(Boolean)).toHaveLength(adopted ? 1 : 0);
       });
       expect(publish).toHaveBeenCalledTimes(adopted ? 1 : 0);
       const stages = write.mock.calls
         .map(([receipt]) => receipt)
-        .filter((receipt) => receipt.lane === 'ordinary');
+        .filter(receipt => receipt.lane === 'ordinary');
       const accepted = stages.filter(
-        (receipt) => receipt.stage === 'publication' || receipt.stage === 'commit',
+        receipt =>
+          receipt.stage === 'publication' || receipt.stage === 'commit',
       );
       if (adopted && outcome !== 'trace disabled') {
         const startedRead = stages.find(
-          (receipt) => receipt.stage === 'read' && receipt.outcome === 'started',
+          receipt => receipt.stage === 'read' && receipt.outcome === 'started',
         );
         expect(startedRead?.attempt).toBeGreaterThan(0);
-        expect(accepted.map((receipt) => [receipt.stage, receipt.attempt])).toEqual([
+        expect(
+          accepted.map(receipt => [receipt.stage, receipt.attempt]),
+        ).toEqual([
           ['publication', startedRead.attempt],
           ['commit', startedRead.attempt],
         ]);

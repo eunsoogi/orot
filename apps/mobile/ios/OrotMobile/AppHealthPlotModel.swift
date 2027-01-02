@@ -1,5 +1,5 @@
-import Foundation
 import Combine
+import Foundation
 
 struct PlotTick: Decodable { let value: Double; let label: String }
 struct PlotPoint: Decodable { let x: Double; let y: Double }
@@ -10,15 +10,20 @@ struct PlotLine: Decodable, Identifiable {
     let id: String; let seriesId: String; let bridge: Bool; let points: [PlotPoint]
     let color: String; let dash: [Double]; let opacity: Double
 }
+
 struct PlotBar {
     let x: Double; let sourceX: String; let seriesId: String
     let startX: Double; let endX: Double; let startY: Double; let endY: Double
-    var identity: PlotBarIdentity { PlotBarIdentity(x: sourceX, seriesId: seriesId) }
+    var identity: PlotBarIdentity {
+        PlotBarIdentity(x: sourceX, seriesId: seriesId)
+    }
 }
+
 struct PlotBarIdentity: Equatable {
     let x: String
     let seriesId: String
 }
+
 /// One native selection owner for rendered marks and drawing observation.
 final class PlotSelectionAppearance: ObservableObject {
     @Published var highlightedLineX: Double?
@@ -30,6 +35,7 @@ final class PlotSelectionAppearance: ObservableObject {
         return 0.54
     }
 }
+
 /// Established Cartesian chart drawing dimensions, not layout constraints.
 enum PlotAppearanceStyle {
     static let frameRadius: CGFloat = 8
@@ -47,11 +53,15 @@ struct PlotModel: Decodable {
     let yDesiredCount: Int?; let fontSize: Double; let labelColor: String; let gridColor: String
     let background: String; let plotBackground: String; let pointFill: String; let yAxisSide: String
 
-    var legend: [PlotSeries] { kind == "bar" ? series : [] }
+    var legend: [PlotSeries] {
+        kind == "bar" ? series : []
+    }
+
     var allZero: Bool {
         let measured = rows.flatMap(\.measured)
         return !measured.isEmpty && measured.allSatisfy { $0.y == 0 }
     }
+
     /// Equal data slots retain stable declared series positions even on sparse
     /// dates. One additional group share is whitespace; no pixel or fixture
     /// extents are needed. RectangleMark and ChartProxy use the same bounds.

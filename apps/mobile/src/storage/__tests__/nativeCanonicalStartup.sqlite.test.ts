@@ -7,20 +7,27 @@ import { freshSecureDatabaseOpenFixture } from '../testSupport/secureDatabaseOpe
 
 test.each([true, false])(
   'stock existing-file startup never opens a second connection when native publication is %s',
-  async (accepted) => {
-    const { storage, health, open, openNative, readKeychain } = freshSecureDatabaseOpenFixture();
+  async accepted => {
+    const { storage, health, open, openNative, readKeychain } =
+      freshSecureDatabaseOpenFixture();
     const sql = openSqliteTestDatabase(':memory:');
     const selectOwnedTransactions = jest.fn();
     const closeOwnedPhysical = jest.fn(async () => sql.close());
-    const transactionWithSettlement: NativeSettledTransaction = async (operation, observe) => {
-      await sql.database.transaction((tx) =>
+    const transactionWithSettlement: NativeSettledTransaction = async (
+      operation,
+      observe,
+    ) => {
+      await sql.database.transaction(tx =>
         operation({
           ...tx,
           async execute(query, params) {
             const result = await tx.execute(query, params);
             // The Node SQLite fixture reports the real write count for
             // RETURNING; the stock driver returns the receipt row itself.
-            if (query.includes('RETURNING 1 AS advanced') && result.rowsAffected === 1)
+            if (
+              query.includes('RETURNING 1 AS advanced') &&
+              result.rowsAffected === 1
+            )
               return { ...result, rows: [{ advanced: 1 }] };
             return result;
           },
@@ -35,7 +42,9 @@ test.each([true, false])(
       transactionWithSettlement,
     } as unknown as DB;
     let startupCurrent = true;
-    const releaseAfterClose = jest.fn(() => closeOwnedPhysical.mock.calls.length === 1);
+    const releaseAfterClose = jest.fn(
+      () => closeOwnedPhysical.mock.calls.length === 1,
+    );
     let observedReady: Promise<unknown> | undefined;
     let readAtRefusal: Promise<unknown> | undefined;
     const publish = jest.fn(() => {
@@ -44,7 +53,9 @@ test.each([true, false])(
       );
       // A ready schema cannot expose a read facade before owner publication.
       if (!accepted)
-        readAtRefusal = storage.openLocalAgentMemoryDatabase().catch((error: unknown) => error);
+        readAtRefusal = storage
+          .openLocalAgentMemoryDatabase()
+          .catch((error: unknown) => error);
       return accepted;
     });
     openNative.mockResolvedValue({
@@ -100,16 +111,32 @@ test.each([true, false])(
           () => startupCurrent,
         );
         expect(stale).toBeDefined();
-        await expect(stale?.()).rejects.toThrow('HealthKit metadata owner expired');
-        const checkpoint = health.trySaveHealthKitRefreshStatus(repository, 'complete', now);
+        await expect(stale?.()).rejects.toThrow(
+          'HealthKit metadata owner expired',
+        );
+        const checkpoint = health.trySaveHealthKitRefreshStatus(
+          repository,
+          'complete',
+          now,
+        );
         expect(checkpoint).toBeDefined();
         await checkpoint;
-        const stored = await repository.getSyncCheckpoint('healthkit:auto-sync:last-status');
+        const stored = await repository.getSyncCheckpoint(
+          'healthkit:auto-sync:last-status',
+        );
         expect(stored?.value).toBe('complete');
-        const fresh = health.tryAdvanceEmptyWorkoutAnchor(repository, null, 'new', now, () => true);
+        const fresh = health.tryAdvanceEmptyWorkoutAnchor(
+          repository,
+          null,
+          'new',
+          now,
+          () => true,
+        );
         await expect(fresh?.()).resolves.toBe(true);
       } else {
-        await expect(first).rejects.toThrow('The native canonical database was not published.');
+        await expect(first).rejects.toThrow(
+          'The native canonical database was not published.',
+        );
         await expect(readAtRefusal).resolves.toEqual(
           new Error('The native canonical database was not published.'),
         );

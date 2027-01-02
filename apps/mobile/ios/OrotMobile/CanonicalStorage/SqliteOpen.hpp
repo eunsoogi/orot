@@ -38,7 +38,8 @@ inline OpenResult openedDatabase(const std::string &path, OpenMode mode) {
         // A failed open may still return a handle. Keep its identity on an
         // unconfirmed close so the caller never reports a false retirement.
         const int closed = orot::closePhysical(result.handle);
-        if (closed != SQLITE_OK) result.status = closed;
+        if (closed != SQLITE_OK)
+            result.status = closed;
     }
     return result;
 }
@@ -49,13 +50,16 @@ inline OpenResult openedDatabase(const std::string &path, OpenMode mode) {
 // For original recovery file sets the caller must authenticate the key against
 // the protected scratch copy first, under the existing startup reservation.
 inline OpenResult openEncrypted(const std::string &path, OpenMode mode, std::string_view key) {
-    if (key.empty() || key.size() > INT_MAX) return {nullptr, SQLITE_MISUSE};
+    if (key.empty() || key.size() > INT_MAX)
+        return {nullptr, SQLITE_MISUSE};
     auto result = openedDatabase(path, mode);
-    if (!result.usable()) return result;
+    if (!result.usable())
+        return result;
     result.status = sqlite3_key_v2(result.handle, "main", key.data(), static_cast<int>(key.size()));
     if (result.status != SQLITE_OK) {
         const int closed = orot::closePhysical(result.handle);
-        if (closed != SQLITE_OK) result.status = closed;
+        if (closed != SQLITE_OK)
+            result.status = closed;
     }
     return result;
 }

@@ -5,8 +5,22 @@ import UIKit
 /// Private prototype: the bridge owns the hosted view and retires it when detached.
 @objc(AppHealthPlotView)
 final class AppHealthPlotView: UIView, OrotColdOverviewDrawingSource {
-    @objc var plotJSON: NSString? { didSet { if plotJSON != oldValue { updatePlot() } } }
-    @objc var selectionEnabled = false { didSet { if selectionEnabled != oldValue { updatePlot() } } }
+    @objc var plotJSON: NSString? {
+        didSet {
+            if plotJSON != oldValue {
+                updatePlot()
+            }
+        }
+    }
+
+    @objc var selectionEnabled = false {
+        didSet {
+            if selectionEnabled != oldValue {
+                updatePlot()
+            }
+        }
+    }
+
     @objc var onPlotSelection: RCTDirectEventBlock?
     private var host: UIHostingController<AppHealthPlotContent>?
     private weak var hostParent: UIViewController?
@@ -22,15 +36,21 @@ final class AppHealthPlotView: UIView, OrotColdOverviewDrawingSource {
         return model.coldOverviewDrawing(labels: labels, size: bounds.size, appearance: appearance)
     }
 
-    override func didMoveToWindow() { super.didMoveToWindow(); updatePlot() }
+    override func didMoveToWindow() {
+        super.didMoveToWindow(); updatePlot()
+    }
+
     private func parentController() -> UIViewController? {
         var candidate: UIResponder? = self
         while let current = candidate {
-            if let controller = current as? UIViewController { return controller }
+            if let controller = current as? UIViewController {
+                return controller
+            }
             candidate = current.next
         }
         return nil
     }
+
     private func retire() {
         host?.willMove(toParent: nil)
         host?.view.removeFromSuperview()
@@ -40,6 +60,7 @@ final class AppHealthPlotView: UIView, OrotColdOverviewDrawingSource {
         appearance.selected = nil
         appearance.highlightedLineX = nil
     }
+
     private func updatePlot() {
         generation += 1
         let epoch = generation
@@ -49,8 +70,8 @@ final class AppHealthPlotView: UIView, OrotColdOverviewDrawingSource {
               let bytes = json.data(using: .utf8), let model = try? JSONDecoder().decode(PlotModel.self, from: bytes),
               model.x.count == 2,
               model.x[0] < model.x[1] ||
-                  (model.kind == "line" && model.rows.count == 1 && model.rows[0].x == model.x[0] &&
-                      model.x[0] == model.x[1]),
+              (model.kind == "line" && model.rows.count == 1 && model.rows[0].x == model.x[0] &&
+                  model.x[0] == model.x[1]),
               [model.labelColor, model.gridColor, model.background, model.plotBackground, model.pointFill].allSatisfy({ plotColor($0) != nil }),
               model.lines.allSatisfy({ plotColor($0.color) != nil }),
               model.legend.allSatisfy({ plotColor($0.color) != nil })
@@ -61,24 +82,29 @@ final class AppHealthPlotView: UIView, OrotColdOverviewDrawingSource {
             appearance.selected = nil
         }
         if let selected = appearance.highlightedLineX,
-           model.kind != "line" || !model.rows.contains(where: { $0.x == selected && !$0.measured.isEmpty }) {
+           model.kind != "line" || !model.rows.contains(where: { $0.x == selected && !$0.measured.isEmpty })
+        {
             appearance.highlightedLineX = nil
         }
         let content = AppHealthPlotContent(model: model, selectionEnabled: selectionEnabled, selection: { [weak self] value in
-            guard let self, self.generation == epoch, self.window != nil, self.selectionEnabled else { return }
+            guard let self, generation == epoch, window != nil, selectionEnabled else { return }
             // The existing JS tooltip owns repeated selection and explicit deselection.
             if let value {
-                self.onPlotSelection?(["selection": value])
+                onPlotSelection?(["selection": value])
             } else {
-                self.onPlotSelection?(["selection": NSNull()])
+                onPlotSelection?(["selection": NSNull()])
             }
         }, labelObserved: { [weak self] owner, receipt in
-            guard let self, self.generation == epoch, self.window != nil else { return }
-            if let receipt, receipt.generation != epoch { return }
-            self.observedLabels[owner] = receipt
+            guard let self, generation == epoch, window != nil else { return }
+            if let receipt, receipt.generation != epoch {
+                return
+            }
+            observedLabels[owner] = receipt
         }, appearance: appearance, generation: epoch)
         isAccessibilityElement = false; accessibilityElementsHidden = true
-        if let host, hostParent === parent { host.rootView = content; return }
+        if let host, hostParent === parent {
+            host.rootView = content; return
+        }
         retire()
         let next = UIHostingController(rootView: content)
         parent.addChild(next)

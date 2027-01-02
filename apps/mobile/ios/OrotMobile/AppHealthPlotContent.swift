@@ -3,7 +3,9 @@ import SwiftUI
 import UIKit
 
 func plotColor(_ value: String) -> Color? {
-    if value == "transparent" { return .clear }
+    if value == "transparent" {
+        return .clear
+    }
     guard value.hasPrefix("#"), value.count == 7 || value.count == 9,
           let rgb = UInt64(value.dropFirst(), radix: 16) else { return nil }
     let alpha = value.count == 9
@@ -128,15 +130,17 @@ struct AppHealthPlotContent: View {
         mountedLabel(label, key: "\(axis):\(value)")
     }
 
-    @ChartContentBuilder private func lineMarks<X: Plottable>(_ line: PlotLine, _ point: PlotPoint, x: X) -> some ChartContent {
+    @ChartContentBuilder private func lineMarks(_ line: PlotLine, _ point: PlotPoint, x: some Plottable) -> some ChartContent {
         LineMark(x: .value("Position", x), y: .value("Value", point.y), series: .value("Segment", line.id))
             .interpolationMethod(.linear)
             .foregroundStyle(plotColor(line.color)!.opacity(line.opacity))
             .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: line.dash.map { CGFloat($0) }))
-        if !line.bridge { dotMark(line, point, x: x, active: false) }
+        if !line.bridge {
+            dotMark(line, point, x: x, active: false)
+        }
     }
 
-    private func dotMark<X: Plottable>(_ line: PlotLine, _ point: PlotPoint, x: X, active: Bool) -> some ChartContent {
+    private func dotMark(_ line: PlotLine, _ point: PlotPoint, x: some Plottable, active: Bool) -> some ChartContent {
         let diameter = active ? PlotAppearanceStyle.activeDotDiameter : PlotAppearanceStyle.dotDiameter
         let stroke = active ? PlotAppearanceStyle.activeDotStroke : PlotAppearanceStyle.dotStroke
         return PointMark(x: .value("Position", x), y: .value("Value", point.y))
@@ -146,6 +150,7 @@ struct AppHealthPlotContent: View {
                     .frame(width: diameter, height: diameter).opacity(active ? 1 : line.opacity)
             }
     }
+
     private func select(at point: CGPoint, proxy: ChartProxy, plot: CGRect) {
         if model.kind == "line" {
             selectLine(at: point, proxy: proxy, plot: plot)
@@ -153,6 +158,7 @@ struct AppHealthPlotContent: View {
             selectBar(at: point, proxy: proxy, plot: plot)
         }
     }
+
     private func selectLine(at point: CGPoint, proxy: ChartProxy, plot: CGRect) {
         // Keep the existing screen-point interaction allowance, independent of the domain.
         guard (plot.minX - 16 ... plot.maxX + 16).contains(point.x) else {
@@ -164,7 +170,8 @@ struct AppHealthPlotContent: View {
             model.positionX(row.x, proxy: proxy).map { (row: row, x: plot.minX + $0) }
         }
         guard let nearest = positions.min(by: { abs($0.x - point.x) < abs($1.x - point.x) }),
-              let first = nearest.row.measured.first else {
+              let first = nearest.row.measured.first
+        else {
             // A true empty row (including a bridge-only gap) does not emit a callback.
             return
         }
@@ -174,6 +181,7 @@ struct AppHealthPlotContent: View {
         appearance.highlightedLineX = nearest.row.x
         emit(sourceX: nearest.row.sourceX, seriesId: first.seriesId, x: nearest.x, y: plot.minY + top)
     }
+
     private func selectBar(at point: CGPoint, proxy: ChartProxy, plot: CGRect) {
         // ChartProxy maps the same rectangle extents used by RectangleMark to real native points.
         let hits = model.bars.compactMap { bar -> (bar: PlotBar, center: CGPoint, top: CGFloat)? in
@@ -198,6 +206,7 @@ struct AppHealthPlotContent: View {
         appearance.selected = hit.bar.identity
         emit(sourceX: hit.bar.sourceX, seriesId: hit.bar.seriesId, x: hit.center.x, y: hit.top)
     }
+
     private func emit(sourceX: String, seriesId: String, x: CGFloat, y: CGFloat) {
         selection(["x": sourceX, "seriesId": seriesId, "position": ["x": x, "y": y]])
     }
@@ -207,20 +216,31 @@ private extension PlotModel {
     var singletonCategory: String? {
         kind == "line" && x[0] == x[1] ? rows.first?.sourceX : nil
     }
+
     func positionX(_ x: Double, proxy: ChartProxy) -> CGFloat? {
-        if let category = singletonCategory { return proxy.position(forX: category) }
+        if let category = singletonCategory {
+            return proxy.position(forX: category)
+        }
         return proxy.position(forX: x)
     }
 }
+
 private extension View {
     @ViewBuilder func healthPlotXScale(_ domain: [Double], category: String?) -> some View {
         // A single measured row is categorical: Charts centers it without inventing a time range.
-        if let category { self.chartXScale(domain: [category]) }
-        else { self.chartXScale(domain: domain[0] ... domain[1]) }
+        if let category {
+            chartXScale(domain: [category])
+        } else {
+            chartXScale(domain: domain[0] ... domain[1])
+        }
     }
+
     @ViewBuilder func healthPlotYScale(allZero: Bool) -> some View {
         // A measured all-zero plot retains the established symmetric domain.
-        if allZero { self.chartYScale(domain: -1.0 ... 1.0) }
-        else { self.chartYScale(domain: .automatic(includesZero: true)) }
+        if allZero {
+            chartYScale(domain: -1.0 ... 1.0)
+        } else {
+            chartYScale(domain: .automatic(includesZero: true))
+        }
     }
 }

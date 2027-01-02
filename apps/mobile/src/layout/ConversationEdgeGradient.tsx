@@ -23,13 +23,13 @@ export function ConversationEdgeGradient({
     let notified = false;
     const subscription = AccessibilityInfo.addEventListener(
       'reduceTransparencyChanged',
-      (value) => {
+      value => {
         notified = true;
         setOpaque(value);
       },
     );
     AccessibilityInfo.isReduceTransparencyEnabled()
-      .then((value) => {
+      .then(value => {
         if (current && !notified) setOpaque(value);
       })
       .catch(() => {});
@@ -46,17 +46,22 @@ export function ConversationEdgeGradient({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       testID={testID}
-      onLayout={(event) => {
+      onLayout={event => {
         const { width, height } = event.nativeEvent.layout;
         if (!Number.isFinite(width) || !Number.isFinite(height)) return;
         if (width < 0 || height < 0) return;
-        setSize((previous) =>
-          previous?.width === width && previous.height === height ? previous : { width, height },
+        setSize(previous =>
+          previous?.width === width && previous.height === height
+            ? previous
+            : { width, height },
         );
       }}
     >
       {opaque ? (
-        <View testID={`${testID}-opaque`} style={[StyleSheet.absoluteFill, styles.opaque]} />
+        <View
+          testID={`${testID}-opaque`}
+          style={[StyleSheet.absoluteFill, styles.opaque]}
+        />
       ) : (
         <HealthDecoration
           testID={`${testID}-fade`}

@@ -7,7 +7,10 @@ import { DeviceEventEmitter, NativeModules } from 'react-native';
 import { healthObservation } from '../../../packages/storage/__tests__/localQueryTestSupport';
 import { captureOverviewAppState } from '../src/routes/overview/testSupport/overviewHeartForegroundFixture';
 import { saveOverviewWidgetSelection } from '../src/routes/overview/metricSelection';
-import { first, fixture } from '../src/storage/testSupport/overviewRefocusSqliteFixture';
+import {
+  first,
+  fixture,
+} from '../src/storage/testSupport/overviewRefocusSqliteFixture';
 import { readOverviewHeartWorkout } from '../src/routes/overview/readOverviewHeartWorkout';
 import { createAppointmentStore } from '../test-support/appointmentStore';
 
@@ -38,7 +41,7 @@ const viewport = 'overview-overview-sections';
 
 test.each(['ordinary', 'retired-scene', 'committed-writer'] as const)(
   'Recent Changes keeps its mounted data on resume and handles committed writes: %s',
-  async (mode) => {
+  async mode => {
     jest.useFakeTimers();
     jest.setSystemTime(first);
     const f = await fixture();
@@ -82,7 +85,8 @@ test.each(['ordinary', 'retired-scene', 'committed-writer'] as const)(
       expect(label).toContain('64 BPM');
       expect(label).toContain('72 BPM');
       const root = screen.getByTestId(viewport);
-      const reads = () => f.queries.filter((sql) => sql.includes('quantity_sources')).length;
+      const reads = () =>
+        f.queries.filter(sql => sql.includes('quantity_sources')).length;
       const admittedReads = reads();
       const initialWorkouts = workouts.mock.calls.length;
       expect(admittedReads).toBe(1);
@@ -96,12 +100,17 @@ test.each(['ordinary', 'retired-scene', 'committed-writer'] as const)(
         appState.move('background');
         appState.move('active');
         DeviceEventEmitter.emit('ConversationExecutionChanged', {
-          kind: mode === 'retired-scene' ? 'overview-scene-retired' : 'overview-scene',
+          kind:
+            mode === 'retired-scene'
+              ? 'overview-scene-retired'
+              : 'overview-scene',
         });
       });
       expect(screen.getByTestId(change)).toBe(metric);
       expect(screen.getByTestId(viewport)).toBe(root);
-      expect(screen.queryByTestId(skeleton, { includeHiddenElements: true })).toBeNull();
+      expect(
+        screen.queryByTestId(skeleton, { includeHiddenElements: true }),
+      ).toBeNull();
       expect(f.queries.slice(beforeReturn)).toEqual([]);
       expect(overviewSceneReadiness).toHaveBeenCalledTimes(sceneReads);
       expect(overviewChartForegroundStamp).toHaveBeenCalledTimes(stampReads);
@@ -112,7 +121,11 @@ test.each(['ordinary', 'retired-scene', 'committed-writer'] as const)(
           scene = 'ready';
           active = 2;
           await f.repository.put('health_observation', {
-            ...healthObservation('previous-week', 'heart_rate', '2026-11-20T09:00:00.000Z'),
+            ...healthObservation(
+              'previous-week',
+              'heart_rate',
+              '2026-11-20T09:00:00.000Z',
+            ),
             ingestedAt: '2026-11-29T09:45:00.000Z',
             value: { kind: 'quantity', amount: 66, unit: 'count/min' },
           });

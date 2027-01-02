@@ -158,18 +158,16 @@ export function installDailyReminderBridge(arrivedBeforeMount: boolean) {
     string | undefined,
     { username: string; password: string }
   >();
-  jest
-    .mocked(getGenericPassword)
-    .mockImplementation(async ({ service }) => {
-      const saved = credentials.get(service);
-      return saved
-        ? {
-            ...saved,
-            service: service ?? '',
-            storage: 'keychain' as const,
-          }
-        : false;
-    });
+  jest.mocked(getGenericPassword).mockImplementation(async ({ service }) => {
+    const saved = credentials.get(service);
+    return saved
+      ? {
+          ...saved,
+          service: service ?? '',
+          storage: 'keychain' as const,
+        }
+      : false;
+  });
   jest
     .mocked(setGenericPassword)
     .mockImplementation(async (username, password, { service }) => {

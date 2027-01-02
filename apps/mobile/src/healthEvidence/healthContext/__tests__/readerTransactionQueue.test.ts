@@ -5,7 +5,7 @@ import { createHealthContextReader } from '../reader';
 
 function gate() {
   let resolve = () => {};
-  const promise = new Promise<void>((done) => {
+  const promise = new Promise<void>(done => {
     resolve = done;
   });
   return { promise, resolve };
@@ -15,7 +15,7 @@ const window = {
   toExclusive: '2026-10-02T00:00:00Z',
   timeZone: 'UTC',
 };
-const tick = () => new Promise<void>((done) => setTimeout(done, 0));
+const tick = () => new Promise<void>(done => setTimeout(done, 0));
 
 // Mirrors production the native owner FIFO transactions; raw execute can share the active transaction.
 function queuedConnection() {
@@ -23,10 +23,11 @@ function queuedConnection() {
   let active: SqlExecutor | undefined;
   let tail = Promise.resolve();
   const database: SqlDatabase = {
-    execute: (query, parameters) => (active ?? sqlite.database).execute(query, parameters),
+    execute: (query, parameters) =>
+      (active ?? sqlite.database).execute(query, parameters),
     transaction(operation) {
       const next = tail.then(() =>
-        sqlite.database.transaction(async (tx) => {
+        sqlite.database.transaction(async tx => {
           active = tx;
           try {
             await operation(tx);
@@ -58,14 +59,16 @@ test('an unrelated transaction can delay calendar entry after reader preparation
     const trace = jest.fn();
     const pending = read(window, ['symptoms'], undefined, trace);
     await tick();
-    expect(trace.mock.calls.filter(([phase]) => phase !== 'scheduler')).toEqual([
-      ['preparation', 'started'],
-      ['preparation', 'completed'],
-      ['generation', 'started'],
-      ['generation', 'completed'],
-      ['transaction_wait', 'started'],
-    ]);
-    await new Promise<void>((done) => setImmediate(done));
+    expect(trace.mock.calls.filter(([phase]) => phase !== 'scheduler')).toEqual(
+      [
+        ['preparation', 'started'],
+        ['preparation', 'completed'],
+        ['generation', 'started'],
+        ['generation', 'completed'],
+        ['transaction_wait', 'started'],
+      ],
+    );
+    await new Promise<void>(done => setImmediate(done));
     expect(trace).toHaveBeenCalledWith('scheduler', 'completed');
     expect(trace).not.toHaveBeenCalledWith('transaction_wait', 'completed');
     release.resolve();
@@ -94,7 +97,9 @@ test('a reader cancelled while queued never starts its report read', async () =>
     await entered.promise;
     const controller = new AbortController(),
       trace = jest.fn();
-    const pending = read(window, ['symptoms'], controller.signal, trace).catch((error) => error);
+    const pending = read(window, ['symptoms'], controller.signal, trace).catch(
+      error => error,
+    );
     await tick();
     controller.abort();
     release.resolve();
@@ -122,7 +127,7 @@ test('distinguishes a delayed generation query from waiting for a transaction sl
       }
       return sqlite.database.execute(query, parameters);
     },
-    transaction: (operation) => sqlite.database.transaction(operation),
+    transaction: operation => sqlite.database.transaction(operation),
   };
   try {
     await runMigrations(database);

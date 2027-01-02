@@ -1,4 +1,11 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { openConversationToolLoadStore } from '../../storage/testSupport/conversationToolLoadFixture';
 import { syncHealthKitAutoSyncFeature } from '../autoSyncFeature';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
@@ -31,7 +38,9 @@ test('the mounted medication card follows only committed automatic dose or defin
     now: () => new Date().toISOString(),
     healthKit: {
       querySampleChanges: async ({ cursor }: { cursor: string | null }) =>
-        continuation && cursor === 'pending-mixed-anchor' ? continuation : response,
+        continuation && cursor === 'pending-mixed-anchor'
+          ? continuation
+          : response,
       queryMedicationDefinitions: async () => ({
         status: 'completed' as const,
         availability: 'available' as const,
@@ -46,7 +55,7 @@ test('the mounted medication card follows only committed automatic dose or defin
       replayWorkouts: false,
       refreshDoseHistory,
     });
-  const load: HealthRecordsMedicationLoader = jest.fn((request) =>
+  const load: HealthRecordsMedicationLoader = jest.fn(request =>
     readProtectedMedicationMonth(request!, async () => store.database),
   );
   try {
@@ -61,17 +70,26 @@ test('the mounted medication card follows only committed automatic dose or defin
       />,
     );
     try {
-      await fireEvent.press(screen.getByTestId('health-record-filter-medications'));
-      expect(await screen.findByLabelText('Synthetic medication, 복용 확인 1건')).toBeVisible();
+      await fireEvent.press(
+        screen.getByTestId('health-record-filter-medications'),
+      );
+      expect(
+        await screen.findByLabelText('Synthetic medication, 복용 확인 1건'),
+      ).toBeVisible();
       expect(load).toHaveBeenCalledTimes(1);
 
       response = page([sourceDose('added-dose')], 'updated-anchor');
       await act(async () => {
         expect(await sync()).toBe(false);
       });
-      const stored = await store.records.get('dose_event', 'healthkit-dose-event:added-dose');
+      const stored = await store.records.get(
+        'dose_event',
+        'healthkit-dose-event:added-dose',
+      );
       expect(stored?.eventKind).toBe('observed');
-      expect(await screen.findByLabelText('Synthetic medication, 복용 확인 2건')).toBeVisible();
+      expect(
+        await screen.findByLabelText('Synthetic medication, 복용 확인 2건'),
+      ).toBeVisible();
       expect(load).toHaveBeenCalledTimes(2);
 
       response = page([sourceDose('added-dose')], 'replayed-anchor');
@@ -80,7 +98,9 @@ test('the mounted medication card follows only committed automatic dose or defin
       });
       expect(load).toHaveBeenCalledTimes(2);
       await fireEvent.press(screen.getByTestId('health-record-filter-all'));
-      await fireEvent.press(screen.getByTestId('health-record-filter-medications'));
+      await fireEvent.press(
+        screen.getByTestId('health-record-filter-medications'),
+      );
       expect(load).toHaveBeenCalledTimes(2);
 
       display = 'Renamed synthetic medication';
@@ -88,7 +108,9 @@ test('the mounted medication card follows only committed automatic dose or defin
         expect(await sync()).toBe(false);
       });
       await waitFor(() =>
-        expect(screen.getByLabelText('Renamed synthetic medication, 복용 확인 2건')).toBeVisible(),
+        expect(
+          screen.getByLabelText('Renamed synthetic medication, 복용 확인 2건'),
+        ).toBeVisible(),
       );
       expect(load).toHaveBeenCalledTimes(3);
 
@@ -110,7 +132,10 @@ test('the mounted medication card follows only committed automatic dose or defin
           ).toBe(false);
         });
         expect(
-          await other.records.get('dose_event', 'healthkit-dose-event:added-dose'),
+          await other.records.get(
+            'dose_event',
+            'healthkit-dose-event:added-dose',
+          ),
         ).not.toBeNull();
         expect(load).toHaveBeenCalledTimes(3);
       } finally {
@@ -118,14 +143,21 @@ test('the mounted medication card follows only committed automatic dose or defin
       }
 
       // A later canonical deletion announces all preceding committed changes.
-      response = page([sourceDose('mixed-added-dose')], 'pending-mixed-anchor', [], true);
+      response = page(
+        [sourceDose('mixed-added-dose')],
+        'pending-mixed-anchor',
+        [],
+        true,
+      );
       continuation = page([], 'settled-mixed-anchor', ['seed-dose']);
       await act(async () => {
         expect(await sync()).toBe(false);
       });
       continuation = undefined;
       expect(
-        await screen.findByLabelText('Renamed synthetic medication, 복용 확인 2건'),
+        await screen.findByLabelText(
+          'Renamed synthetic medication, 복용 확인 2건',
+        ),
       ).toBeVisible();
       expect(load).toHaveBeenCalledTimes(4);
 
@@ -135,7 +167,10 @@ test('the mounted medication card follows only committed automatic dose or defin
         expect(await sync(true)).toBe(false);
       });
       expect(
-        await store.records.get('dose_event', 'healthkit-dose-event:explicit-dose'),
+        await store.records.get(
+          'dose_event',
+          'healthkit-dose-event:explicit-dose',
+        ),
       ).not.toBeNull();
       expect(load).toHaveBeenCalledTimes(4);
     } finally {
@@ -148,7 +183,7 @@ test('the mounted medication card follows only committed automatic dose or defin
 
 test.each(['same-owner', 'replaced-after-stamp'] as const)(
   'held same-window read requires its exact owner when published: %s',
-  async (mode) => {
+  async mode => {
     const shown = await openConversationToolLoadStore();
     const replacement = await openConversationToolLoadStore();
     const effectiveAt = new Date(Date.now() - 60_000).toISOString();
@@ -163,18 +198,20 @@ test.each(['same-owner', 'replaced-after-stamp'] as const)(
       ...importedDoseEvent('held-dose', effectiveAt, 'taken'),
       ingestedAt: effectiveAt,
     });
-    const load: HealthRecordsMedicationLoader = jest.fn(async (request) => {
+    const load: HealthRecordsMedicationLoader = jest.fn(async request => {
       const admitted = await readProtectedMedicationMonth(
         request!,
         async () => shown.database,
-        (candidate) => current === candidate,
+        candidate => current === candidate,
       );
       stamped.resolve();
       await release.promise;
       return admitted;
     });
     try {
-      const hook = await renderHook(() => useHealthRecordsMedicationSummary(load));
+      const hook = await renderHook(() =>
+        useHealthRecordsMedicationSummary(load),
+      );
       try {
         await stamped.promise;
         if (mode === 'replaced-after-stamp') current = replacement.database;

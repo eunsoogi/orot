@@ -32,8 +32,10 @@ function fakeDatabase(version = 22, log: string[] = []): SqlDatabase {
     }),
     execute: jest.fn(async (sql: string) => {
       log.push(sql);
-      if (sql.endsWith('user_version')) return { rows: [{ user_version: version }] };
-      if (sql === 'PRAGMA quick_check') return { rows: [{ quick_check: 'ok' }] };
+      if (sql.endsWith('user_version'))
+        return { rows: [{ user_version: version }] };
+      if (sql === 'PRAGMA quick_check')
+        return { rows: [{ quick_check: 'ok' }] };
       return { rows: [] };
     }),
     copyEncryptedTo: jest.fn(async () => {
@@ -45,7 +47,10 @@ function fakeDatabase(version = 22, log: string[] = []): SqlDatabase {
   } as unknown as SqlDatabase;
 }
 
-export function setup(overrides: Partial<ICloudBackupRestoreDependencies> = {}, version = 22) {
+export function setup(
+  overrides: Partial<ICloudBackupRestoreDependencies> = {},
+  version = 22,
+) {
   const log: string[] = [];
   const native = {
     restoreOffers: jest.fn(),
@@ -90,5 +95,6 @@ export function setup(overrides: Partial<ICloudBackupRestoreDependencies> = {}, 
 export const codeOf = (promise: Promise<unknown>) =>
   promise.then(
     () => 'resolved',
-    (error: unknown) => (error instanceof ICloudBackupRestoreError ? error.code : 'other'),
+    (error: unknown) =>
+      error instanceof ICloudBackupRestoreError ? error.code : 'other',
   );

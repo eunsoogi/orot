@@ -8,7 +8,11 @@ import { guardedNativeDatabase } from '../protectedReadEpoch';
 const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
 
 const preferenceKey = 'home:metric-selection:v1';
-export const preferenceValue = JSON.stringify(['sleep', 'workoutHeartRate', 'heartRate']);
+export const preferenceValue = JSON.stringify([
+  'sleep',
+  'workoutHeartRate',
+  'heartRate',
+]);
 export const preferenceUpdatedAt = '2035-01-15T00:00:00Z';
 
 export function fixture(physicalClose = true) {
@@ -44,7 +48,9 @@ export function fixture(physicalClose = true) {
     execute,
     transaction: async (work: Parameters<DB['transaction']>[0]) => {
       events.push('begin');
-      await work({ execute } as unknown as Parameters<Parameters<DB['transaction']>[0]>[0]);
+      await work({ execute } as unknown as Parameters<
+        Parameters<DB['transaction']>[0]
+      >[0]);
       events.push('settled');
     },
     closeAsync: async () => close(),
@@ -72,7 +78,12 @@ export function fixture(physicalClose = true) {
     .mockResolvedValue({ metrics: {}, quantityTruncated: false });
   const key = jest.fn(async () => 'synthetic-key');
   const ready = jest.fn(async () => undefined);
-  const read = createSecureOverviewReader(ready, () => writer, key, 'synthetic.db');
+  const read = createSecureOverviewReader(
+    ready,
+    () => writer,
+    key,
+    'synthetic.db',
+  );
   return {
     read,
     writer,

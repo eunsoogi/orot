@@ -10,7 +10,9 @@ const { tmpdir } = require('node:os');
  * the native owner transaction scheduler. Rollback journal EXCLUSIVE reproduces a
  * short SQLite commit lock without borrowing the writer connection. */
 export async function overviewShortCommitLock(releaseDuringRead: boolean) {
-  const directory = fs.mkdtempSync(path.join(tmpdir(), 'overview-commit-lock-'));
+  const directory = fs.mkdtempSync(
+    path.join(tmpdir(), 'overview-commit-lock-'),
+  );
   const file = path.join(directory, 'fixture.sqlite');
   const writer = openOpSqliteWorker(file, false);
   let reader: ReturnType<typeof openOpSqliteWorker> | undefined;
@@ -22,7 +24,9 @@ export async function overviewShortCommitLock(releaseDuringRead: boolean) {
     await writer.database.execute(
       'CREATE TABLE health_context_generation (singleton INTEGER PRIMARY KEY)',
     );
-    await writer.database.execute('INSERT INTO health_context_generation VALUES (1)');
+    await writer.database.execute(
+      'INSERT INTO health_context_generation VALUES (1)',
+    );
     await writer.database.execute(
       'CREATE TABLE healthkit_sync_checkpoints (checkpoint_key TEXT, value TEXT, updated_at TEXT)',
     );
@@ -46,13 +50,13 @@ export async function overviewShortCommitLock(releaseDuringRead: boolean) {
           return opened.database.execute(sql);
         },
         transaction: (work: (tx: SqlExecutor) => Promise<void>) =>
-          opened.database.transaction((tx) =>
+          opened.database.transaction(tx =>
             work({
               async execute(sql, bindings) {
                 statements.push(sql);
                 const read = tx.execute(sql, bindings);
                 if (releaseDuringRead && !release) {
-                  release = new Promise((resolve) => setTimeout(resolve, 20))
+                  release = new Promise(resolve => setTimeout(resolve, 20))
                     .then(() => writer.database.execute('COMMIT'))
                     .then(() => {
                       locked = false;
@@ -64,10 +68,12 @@ export async function overviewShortCommitLock(releaseDuringRead: boolean) {
           ),
       },
       verifySingleWait() {
-        expect(statements.filter((sql) => sql === localDatabaseCommitWaitSql)).toHaveLength(1);
-        expect(statements.filter((sql) => sql.includes('health_context_generation'))).toHaveLength(
-          1,
-        );
+        expect(
+          statements.filter(sql => sql === localDatabaseCommitWaitSql),
+        ).toHaveLength(1);
+        expect(
+          statements.filter(sql => sql.includes('health_context_generation')),
+        ).toHaveLength(1);
       },
       async finish() {
         try {

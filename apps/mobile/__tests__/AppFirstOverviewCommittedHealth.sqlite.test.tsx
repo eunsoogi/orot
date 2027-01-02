@@ -1,5 +1,12 @@
 import { setColdOverviewOwner } from '../test-support/coldOverviewOwnerAppMocks';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import App from '../App';
 import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
@@ -32,7 +39,7 @@ test.each([
   'widget-revision',
 ] as const)(
   'configured App keeps its protected initial and committed health display: %s',
-  async (mode) => {
+  async mode => {
     jest.clearAllMocks();
     const f = await realOverviewFixture();
     const automatic = jest.mocked(syncLocalPreviouslyRequestedHealthKit);
@@ -43,10 +50,18 @@ test.each([
     const peek = jest.mocked(rootURLBridge.peek);
     peek.mockResolvedValue(null);
     const selected = createRecordRepository(f.database);
-    await saveOverviewWidgetSelection(selected, ['sleep', 'heartRate', 'steps']);
+    await saveOverviewWidgetSelection(selected, [
+      'sleep',
+      'heartRate',
+      'steps',
+    ]);
     if (mode !== 'empty')
       await selected.put('health_observation', {
-        ...healthObservation('first-steps', 'step_count', new Date(first - 3600000).toISOString()),
+        ...healthObservation(
+          'first-steps',
+          'step_count',
+          new Date(first - 3600000).toISOString(),
+        ),
         value: { kind: 'quantity', unit: 'count', amount: 321 },
         ingestedAt: new Date(first).toISOString(),
       });
@@ -66,7 +81,7 @@ test.each([
       resume = () => open.mockImplementation(real);
     }
     setColdOverviewOwner(f.database, f.read);
-    appearance.mockImplementation(async (configure) => {
+    appearance.mockImplementation(async configure => {
       configure?.(f.database);
       return { avatar: 'neutral', name: null };
     });
@@ -74,9 +89,10 @@ test.each([
     automatic.mockImplementation(async () => {
       events.push(
         'auto-at-query-' +
-          f.queries.filter((sql) => sql.includes('quantity_sources')).length +
+          f.queries.filter(sql => sql.includes('quantity_sources')).length +
           '-steps-' +
-          f.queries.filter((sql) => sql.includes('prior_overlap AS MATERIALIZED')).length,
+          f.queries.filter(sql => sql.includes('prior_overlap AS MATERIALIZED'))
+            .length,
       );
       return { status: 'skipped', attemptedFeatures: [] };
     });
@@ -95,12 +111,16 @@ test.each([
         resume?.();
         await fireEvent.press(screen.getByTestId('overview-metric-load-retry'));
       }
-      await waitFor(() => expect(screen.getByTestId('overview-metrics-edit')).toBeEnabled());
+      await waitFor(() =>
+        expect(screen.getByTestId('overview-metrics-edit')).toBeEnabled(),
+      );
       expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
       expect(screen.getByTestId('overview-metric-heartRate')).toBeTruthy();
       // It was the production default tab, not a seeded/manual tab switch.
       expect(automatic).toHaveBeenCalledTimes(1);
-      const value = within(screen.getByTestId('overview-metric-heartRate')).queryByLabelText(/72/u);
+      const value = within(
+        screen.getByTestId('overview-metric-heartRate'),
+      ).queryByLabelText(/72/u);
       if (mode !== 'empty') expect(value).toBeVisible();
       else expect(value).toBeNull();
       if (mode !== 'empty' && mode !== 'unavailable-first') {
@@ -116,7 +136,9 @@ test.each([
           return;
         }
         const scopeChanged =
-          mode === 'midnight' || mode === 'time-zone' || mode === 'widget-revision';
+          mode === 'midnight' ||
+          mode === 'time-zone' ||
+          mode === 'widget-revision';
         if (mode === 'step-failure' || scopeChanged) f.setStepsFailure(true);
         if (mode === 'midnight') jest.setSystemTime(first + 86400000);
         if (mode === 'time-zone') {
@@ -129,31 +151,38 @@ test.each([
           restoreZone = () => spy.mockRestore();
         }
         if (mode === 'widget-revision') {
-          const checkpoint = (await selected.getSyncCheckpoint(widgetSelectionKey))!;
-          await selected.transaction((tx) =>
+          const checkpoint =
+            (await selected.getSyncCheckpoint(widgetSelectionKey))!;
+          await selected.transaction(tx =>
             tx.putSyncCheckpoint({
               ...checkpoint,
               updatedAt: new Date(first + 1000).toISOString(),
             }),
           );
         }
-        const readsBefore = f.queries.filter((sql) => sql.includes('quantity_sources')).length;
+        const readsBefore = f.queries.filter(sql =>
+          sql.includes('quantity_sources'),
+        ).length;
         await act(async () => notifyOverviewHeartRateImportCommitted());
         await waitFor(() =>
-          expect(f.queries.filter((sql) => sql.includes('quantity_sources')).length).toBe(
-            readsBefore + 1,
-          ),
+          expect(
+            f.queries.filter(sql => sql.includes('quantity_sources')).length,
+          ).toBe(readsBefore + 1),
         );
         expect(screen.getByTestId('overview-metrics-edit')).toBeEnabled();
         expect(value).toBeVisible();
-        expect(screen.getByTestId('overview-metric-summary-steps')).toBeVisible();
+        expect(
+          screen.getByTestId('overview-metric-summary-steps'),
+        ).toBeVisible();
         if (mode === 'overlap') {
           await act(async () => {
             notifyOverviewHeartRateImportCommitted();
             notifyOverviewHeartRateImportCommitted();
           });
           expect(screen.getByTestId('overview-metrics-edit')).toBeEnabled();
-          expect(screen.getByTestId('overview-metric-summary-steps')).toBeVisible();
+          expect(
+            screen.getByTestId('overview-metric-summary-steps'),
+          ).toBeVisible();
         }
         if (mode === 'tab-retired') {
           await fireEvent.press(screen.getByTestId('navigation-tab-records'));
@@ -161,7 +190,8 @@ test.each([
         }
         if (mode === 'owner-retired') {
           expect(
-            screen.getByTestId('overview-metric-summary-steps').props.accessibilityLabel,
+            screen.getByTestId('overview-metric-summary-steps').props
+              .accessibilityLabel,
           ).toContain('321');
           f.retire();
         }
@@ -170,25 +200,35 @@ test.each([
           await waitFor(() => {
             expect(screen.queryAllByLabelText(/321걸음/u)).toHaveLength(0);
             expect(
-              within(screen.getByTestId('overview-metric-heartRate')).queryByLabelText(/72/u),
+              within(
+                screen.getByTestId('overview-metric-heartRate'),
+              ).queryByLabelText(/72/u),
             ).toBeNull();
           });
           return;
         }
         if (mode === 'tab-retired')
           await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
-        await waitFor(() => expect(screen.getByTestId('overview-metrics-edit')).toBeEnabled());
+        await waitFor(() =>
+          expect(screen.getByTestId('overview-metrics-edit')).toBeEnabled(),
+        );
         if (mode === 'overlap')
           await waitFor(() =>
-            expect(f.queries.filter((sql) => sql.includes('quantity_sources')).length).toBe(
-              readsBefore + 2,
-            ),
+            expect(
+              f.queries.filter(sql => sql.includes('quantity_sources')).length,
+            ).toBe(readsBefore + 2),
           );
         if (scopeChanged)
-          await waitFor(() => expect(screen.queryAllByLabelText(/321걸음/u)).toHaveLength(0));
+          await waitFor(() =>
+            expect(screen.queryAllByLabelText(/321걸음/u)).toHaveLength(0),
+          );
         if (mode === 'step-failure') {
-          expect(await screen.findByText('이전에 불러온 기록을 표시하고 있어요.')).toBeVisible();
-          expect(screen.getByTestId('overview-metric-summary-steps')).toBeVisible();
+          expect(
+            await screen.findByText('이전에 불러온 기록을 표시하고 있어요.'),
+          ).toBeVisible();
+          expect(
+            screen.getByTestId('overview-metric-summary-steps'),
+          ).toBeVisible();
         }
         expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
       }

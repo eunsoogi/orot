@@ -14,12 +14,15 @@ export function settledTestConnection(database: SqlDatabase): DB {
       observe: Parameters<NativeSettledTransaction>[1],
     ) {
       try {
-        await database.transaction((tx) =>
+        await database.transaction(tx =>
           operation({
             ...tx,
             async execute(query, params) {
               const result = await tx.execute(query, params);
-              if (query.includes('RETURNING 1 AS advanced') && result.rowsAffected === 1)
+              if (
+                query.includes('RETURNING 1 AS advanced') &&
+                result.rowsAffected === 1
+              )
                 return { ...result, rows: [{ advanced: 1 }] };
               return result;
             },

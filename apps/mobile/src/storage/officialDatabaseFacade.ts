@@ -2,7 +2,11 @@ import type { SqlDatabase, SqlResult, SqlTransaction } from '@orot/storage';
 import type { NativeSettledTransaction } from './nativeTransactionSettlement';
 
 export type Settlement = 'committed' | 'rolled_back' | 'unconfirmed';
-export type EncryptedCopyTarget = { directory: string; name: string; key: string };
+export type EncryptedCopyTarget = {
+  directory: string;
+  name: string;
+  key: string;
+};
 export type CopyEncryptedTo = (target: EncryptedCopyTarget) => Promise<void>;
 export type NativeSettlement = { outcome: Settlement; controlCode: number };
 
@@ -42,7 +46,9 @@ export interface OfficialDatabase extends SqlDatabase {
  * SQLite result they originally handled. */
 export class NativeTransactionControlError extends Error {
   constructor(readonly receipt: NativeSettlement) {
-    super(`Native database transaction control failed (${receipt.controlCode})`);
+    super(
+      `Native database transaction control failed (${receipt.controlCode})`,
+    );
     this.name = 'NativeTransactionControlError';
   }
 }
@@ -55,9 +61,14 @@ function settlementError(result?: NativeSettlement) {
 
 /** Preserve the original per-connection transaction scheduling and native
  * settlement witness. No SQL or transaction outcome is guessed in JS. */
-export function officialDatabaseFacade(raw: NativeSqlCipherFacade): OfficialDatabase {
+export function officialDatabaseFacade(
+  raw: NativeSqlCipherFacade,
+): OfficialDatabase {
   let preceding: Promise<void> = Promise.resolve();
-  const transactionWithSettlement: NativeSettledTransaction = (operation, observe) => {
+  const transactionWithSettlement: NativeSettledTransaction = (
+    operation,
+    observe,
+  ) => {
     const run = async () => {
       let native: NativeSqlCipherTransaction | null = null;
       let result: NativeSettlement | undefined;
@@ -109,13 +120,18 @@ export function officialDatabaseFacade(raw: NativeSqlCipherFacade): OfficialData
   return {
     execute: (...args) => raw.execute(...args),
     executeSync: (...args) => raw.executeSync(...args),
-    transaction: (operation) => transactionWithSettlement(operation, () => undefined),
+    transaction: operation =>
+      transactionWithSettlement(operation, () => undefined),
     transactionWithSettlement,
     selectOwnedTransactions: () => raw.selectOwnedTransactions(),
     closeOwnedPhysical: () => raw.closeOwnedPhysical(),
     closeAsync: () => raw.closeOwnedPhysical(),
     interrupt: () => raw.interrupt(),
-    ...(raw.deleteSynthetic ? { deleteSynthetic: () => raw.deleteSynthetic!() } : {}),
-    ...(raw.copyEncryptedTo ? { copyEncryptedTo: (target) => raw.copyEncryptedTo!(target) } : {}),
+    ...(raw.deleteSynthetic
+      ? { deleteSynthetic: () => raw.deleteSynthetic!() }
+      : {}),
+    ...(raw.copyEncryptedTo
+      ? { copyEncryptedTo: target => raw.copyEncryptedTo!(target) }
+      : {}),
   };
 }

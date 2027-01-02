@@ -1,3 +1,4 @@
+import { beginNodeFixtureOwnedTransaction } from './nodeFixtureOwnedTransaction';
 import type { SqlResult, SqlValue } from '@orot/storage';
 import { officialDatabaseFacade } from '../src/storage/officialDatabaseFacade';
 import { reuseStatements } from './reusedSqliteStatements';
@@ -17,7 +18,9 @@ const { setImmediate: nextTurn } = require('node:timers');
 export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
   const directory = fs.mkdtempSync(path.join(tmpdir(), 'active-tool-queue-'));
   const filename = path.join(directory, 'synthetic.sqlite');
-  const thread = options.threaded ? openSqliteThreadConnection(filename) : undefined;
+  const thread = options.threaded
+    ? openSqliteThreadConnection(filename)
+    : undefined;
   const handle = thread ? undefined : new DatabaseSync(filename);
   const prepare = handle && reuseStatements(handle);
   const events: { event: string; at: number }[] = [];
@@ -36,7 +39,8 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
   }
   const native = {
     executeSync(query: string, bindings?: SqlValue[]) {
-      if (!/^(BEGIN|COMMIT|ROLLBACK)/.test(query)) return executeSync(query, bindings);
+      if (!/^(BEGIN|COMMIT|ROLLBACK)/.test(query))
+        return executeSync(query, bindings);
       mark(query);
       const result = executeSync(query, bindings);
       afterControl?.(query);
@@ -74,7 +78,9 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
               });
             });
       const result = tail.then(() =>
-        beforeWorker ? beforeWorker(query).then(executeOnTurn) : executeOnTurn(),
+        beforeWorker
+          ? beforeWorker(query).then(executeOnTurn)
+          : executeOnTurn(),
       );
       tail = result.then(
         () => undefined,
@@ -89,28 +95,16 @@ export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
   const database = officialDatabaseFacade({
     execute: native.execute,
     executeSync: native.executeSync,
-    async beginOwnedTransaction() {
-      await native.execute('BEGIN TRANSACTION;');
-      return {
-        execute: native.execute,
-        async finish(commit) {
-          await native.execute(commit ? 'COMMIT;' : 'ROLLBACK;');
-          return { outcome: commit ? 'committed' : 'rolled_back', controlCode: 0 };
-        },
-        finishSync(commit) {
-          native.executeSync(commit ? 'COMMIT;' : 'ROLLBACK;');
-          return { outcome: commit ? 'committed' : 'rolled_back', controlCode: 0 };
-        },
-        release() {},
-      };
-    },
+    beginOwnedTransaction: () => beginNodeFixtureOwnedTransaction(native),
     selectOwnedTransactions() {},
     async closeOwnedPhysical() {
       await tail;
       await native.close();
     },
     interrupt() {
-      throw new Error('This Node fixture has no native interruption transport.');
+      throw new Error(
+        'This Node fixture has no native interruption transport.',
+      );
     },
   });
   return {

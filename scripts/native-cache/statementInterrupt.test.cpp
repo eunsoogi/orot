@@ -44,8 +44,7 @@ Outcome runOnWorker(StatementInterrupt &interrupts, sqlite3 *reader,
     const auto started = Clock::now();
     Outcome outcome;
     try {
-        interrupts.run(reader, handedOver,
-                       [&] { return orot::storage::execute(reader, sql); });
+        interrupts.run(reader, handedOver, [&] { return orot::storage::execute(reader, sql); });
     } catch (const std::exception &error) {
         outcome.interrupted = std::string(error.what()).find("interrupted") != std::string::npos;
         assert(outcome.interrupted);
@@ -86,11 +85,13 @@ int commitWithLateReader(const std::string &path, bool generations) {
                 (void)hold();
             held = true;
         } catch (const std::exception &error) {
-            assert(generations && std::string(error.what()).find("interrupted") != std::string::npos);
+            assert(generations &&
+                   std::string(error.what()).find("interrupted") != std::string::npos);
         }
         settledRead.set_value();
         stop.wait();
-        if (held) exec(reader, "ROLLBACK");
+        if (held)
+            exec(reader, "ROLLBACK");
     });
     if (generations)
         interrupts.interrupt(reader);

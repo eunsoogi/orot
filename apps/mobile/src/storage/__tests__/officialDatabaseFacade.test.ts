@@ -13,7 +13,7 @@ function nativeFixture() {
       outcome: commit ? 'committed' : 'rolled_back',
       controlCode: 0,
     })),
-    finishSync: jest.fn((commit) => ({
+    finishSync: jest.fn(commit => ({
       outcome: commit ? 'committed' : 'rolled_back',
       controlCode: 0,
     })),
@@ -35,10 +35,10 @@ it('uses the same physical owner and native settlement for each queued callback'
   const observe = jest.fn();
   const trace: string[] = [];
   let release!: () => void;
-  const waiting = new Promise<void>((resolve) => {
+  const waiting = new Promise<void>(resolve => {
     release = resolve;
   });
-  const one = database.transactionWithSettlement(async (tx) => {
+  const one = database.transactionWithSettlement(async tx => {
     trace.push('one');
     await tx.execute('INSERT INTO example VALUES(?)', [7]);
     await waiting;
@@ -79,7 +79,9 @@ it('reports actual rollback, not a fabricated commit after a thrown callback', a
 
 it('reports unconfirmed when native control cannot establish settlement', async () => {
   const { database, native } = nativeFixture();
-  jest.mocked(native.finish).mockRejectedValue(new Error('physical control failed'));
+  jest
+    .mocked(native.finish)
+    .mockRejectedValue(new Error('physical control failed'));
   const observe = jest.fn();
   const error = new Error('callback');
   await expect(
@@ -94,7 +96,7 @@ it('reports unconfirmed when native control cannot establish settlement', async 
 it('keeps synchronous explicit rollback as the exact native terminal receipt', async () => {
   const { database, native } = nativeFixture();
   const observe = jest.fn();
-  await database.transactionWithSettlement(async (tx) => {
+  await database.transactionWithSettlement(async tx => {
     tx.rollback();
   }, observe);
   expect(native.finishSync).toHaveBeenCalledWith(false);
@@ -106,14 +108,20 @@ it.each([
   { outcome: 'rolled_back', controlCode: 5 },
   { outcome: 'unconfirmed', controlCode: 5 },
   { outcome: 'rolled_back', controlCode: 261 },
-] as const)('delivers the exact native control receipt on failed COMMIT: %j', async (receipt) => {
-  const { database, native } = nativeFixture();
-  jest.mocked(native.finish).mockResolvedValue(receipt);
-  const observe = jest.fn();
-  const attempt = database.transactionWithSettlement(async () => undefined, observe);
-  await expect(attempt).rejects.toBeInstanceOf(NativeTransactionControlError);
-  await expect(attempt).rejects.toMatchObject({ receipt });
-  expect(observe).toHaveBeenCalledWith(receipt.outcome);
-  expect(native.finish).toHaveBeenCalledTimes(1);
-  expect(native.release).toHaveBeenCalledTimes(1);
-});
+] as const)(
+  'delivers the exact native control receipt on failed COMMIT: %j',
+  async receipt => {
+    const { database, native } = nativeFixture();
+    jest.mocked(native.finish).mockResolvedValue(receipt);
+    const observe = jest.fn();
+    const attempt = database.transactionWithSettlement(
+      async () => undefined,
+      observe,
+    );
+    await expect(attempt).rejects.toBeInstanceOf(NativeTransactionControlError);
+    await expect(attempt).rejects.toMatchObject({ receipt });
+    expect(observe).toHaveBeenCalledWith(receipt.outcome);
+    expect(native.finish).toHaveBeenCalledTimes(1);
+    expect(native.release).toHaveBeenCalledTimes(1);
+  },
+);

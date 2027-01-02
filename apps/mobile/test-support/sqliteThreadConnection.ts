@@ -25,16 +25,20 @@ interface Port {
   on(event: 'message', listener: (reply: Reply) => void): void;
   close(): void;
 }
-const { Worker, MessageChannel, receiveMessageOnPort } = require('node:worker_threads') as {
-  Worker: new (
-    source: string,
-    options: { workerData: unknown; transferList: unknown[] },
-  ) => ThreadWorker;
-  MessageChannel: new () => { port1: Port; port2: Port };
-  receiveMessageOnPort(port: Port): { message: Reply } | undefined;
-};
+const { Worker, MessageChannel, receiveMessageOnPort } =
+  require('node:worker_threads') as {
+    Worker: new (
+      source: string,
+      options: { workerData: unknown; transferList: unknown[] },
+    ) => ThreadWorker;
+    MessageChannel: new () => { port1: Port; port2: Port };
+    receiveMessageOnPort(port: Port): { message: Reply } | undefined;
+  };
 
-const workerFile = require('node:path').join(__dirname, 'sqliteThreadWorker.js');
+const workerFile = require('node:path').join(
+  __dirname,
+  'sqliteThreadWorker.js',
+);
 
 export function openSqliteThreadConnection(
   filename: string,
@@ -55,7 +59,7 @@ export function openSqliteThreadConnection(
     transferList: [syncChannel.port2, asyncChannel.port2],
   });
   const waiting = new Map<number, (reply: Reply) => void>();
-  asyncChannel.port1.on('message', (reply) => waiting.get(reply.id)?.(reply));
+  asyncChannel.port1.on('message', reply => waiting.get(reply.id)?.(reply));
   let nextId = 0;
   /** Worker-side time of each statement, in ms. */
   let workerMs = 0;
@@ -82,7 +86,7 @@ export function openSqliteThreadConnection(
     execute(sql: string, bindings: SqlValue[] = []): Promise<SqlResult> {
       const id = nextId++;
       return new Promise<SqlResult>((resolve, reject) => {
-        waiting.set(id, (reply) => {
+        waiting.set(id, reply => {
           waiting.delete(id);
           try {
             resolve(settle(reply));

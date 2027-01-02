@@ -1,4 +1,7 @@
-import { screenReads, type JournalMode } from '../testSupport/screenReadsDuringHealthKitCommit';
+import {
+  screenReads,
+  type JournalMode,
+} from '../testSupport/screenReadsDuringHealthKitCommit';
 import {
   commitWorkoutPage,
   median,
@@ -26,7 +29,7 @@ const report = (value: unknown) => {
 /** #4065 synthetic host measurement with the production screen reader. */
 const context = screenReaderStorePerTest();
 
-describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', (journal) => {
+describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
   // Criteria 1 and 2: no listed read waits for a held 200-row page.
   test('screen reads do not wait for a held HealthKit page', async () => {
     await context.open(journal, { threaded });
@@ -35,7 +38,8 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', (journal) => {
     for (const screen of screenReads) {
       const idle: number[] = [];
       const expected = await screen.read(context.store);
-      for (let i = 0; i < rounds; i++) idle.push((await time(() => screen.read(context.store))).ms);
+      for (let i = 0; i < rounds; i++)
+        idle.push((await time(() => screen.read(context.store))).ms);
       // The same idle read right after another connection's commit, as each
       // "during" read follows the previous round's commit: the reader then
       // reloads the pages that commit changed. Waiting `holdMs` before each
@@ -52,8 +56,10 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', (journal) => {
       let waitedForCommit = 0;
       let receiptsAfterMinimum = 0;
       for (let i = 0; i < rounds; i++) {
-        const { page, result: read } = readDuringHeldWorkoutPage(context, holdMs, () =>
-          screen.read(context.store),
+        const { page, result: read } = readDuringHeldWorkoutPage(
+          context,
+          holdMs,
+          () => screen.read(context.store),
         );
         const { value, ms, end } = await read;
         heldDurations.push(page.heldMs());
@@ -87,7 +93,8 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', (journal) => {
         // Criterion 2: at most 2 ms above the idle read right after a commit
         // (with the same pre-commit inter-round gap), and at most 2 ms above
         // back-to-back idle reads.
-        meetsCriterion2: duringMs <= afterCommitMs + 2 && duringMs <= idleMs + 2,
+        meetsCriterion2:
+          duringMs <= afterCommitMs + 2 && duringMs <= idleMs + 2,
         readsFinishedAfterCommit: `${waitedForCommit}/${rounds}`,
       };
     }
@@ -105,6 +112,8 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', (journal) => {
       result,
     });
     // Reported first, so a failing run still lists every read.
-    expect(waitedRounds).toEqual(Object.fromEntries(screenReads.map((screen) => [screen.name, 0])));
+    expect(waitedRounds).toEqual(
+      Object.fromEntries(screenReads.map(screen => [screen.name, 0])),
+    );
   }, 300_000);
 });

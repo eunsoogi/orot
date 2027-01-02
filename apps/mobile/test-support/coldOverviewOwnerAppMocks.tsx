@@ -4,7 +4,8 @@ import type { fixture as realOverviewFixture } from '../src/storage/testSupport/
 
 /** Mount the real configured app while replacing only its OS/DB ownership ports. */
 let mockExactOwner: SqlDatabase | undefined;
-let mockExactRead: Awaited<ReturnType<typeof realOverviewFixture>>['read'] | undefined;
+let mockExactRead:
+  Awaited<ReturnType<typeof realOverviewFixture>>['read'] | undefined;
 jest.mock('../src/storage/officialDatabaseClient', () => ({
   databaseLibraryPath: () => 'synthetic-library',
   isSQLCipher: () => true,
@@ -20,7 +21,8 @@ jest.mock('../src/storage/secureDatabase', () => {
     async openLocalAgentMemoryDatabase() {
       return mockExactOwner;
     },
-    isCurrentLocalAgentMemoryDatabase: (owner: SqlDatabase) => owner === mockExactOwner,
+    isCurrentLocalAgentMemoryDatabase: (owner: SqlDatabase) =>
+      owner === mockExactOwner,
   };
 });
 jest.mock('../src/routes/overview/readOverviewHeartWorkout', () => ({

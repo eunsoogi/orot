@@ -1,8 +1,17 @@
-import { requireNativeComponent, StyleSheet, type ColorValue, type ViewProps } from 'react-native';
+import {
+  requireNativeComponent,
+  StyleSheet,
+  type ColorValue,
+  type ViewProps,
+} from 'react-native';
 
 type Decoration =
   | { readonly kind: 'brand' }
-  | { readonly kind: 'startupHalo'; readonly color: ColorValue; readonly dark: boolean }
+  | {
+      readonly kind: 'startupHalo';
+      readonly color: ColorValue;
+      readonly dark: boolean;
+    }
   | {
       readonly kind: 'conversationFade';
       readonly color: ColorValue;
@@ -17,7 +26,11 @@ type Decoration =
       readonly rounded: boolean;
     }
   | { readonly kind: 'calendar'; readonly color: ColorValue }
-  | { readonly kind: 'replyTail'; readonly color: ColorValue; readonly track: ColorValue }
+  | {
+      readonly kind: 'replyTail';
+      readonly color: ColorValue;
+      readonly track: ColorValue;
+    }
   | {
       readonly kind: 'horizontalGuides';
       readonly color: ColorValue;
@@ -45,7 +58,9 @@ export function HealthDecoration({
   const inkColor = 'color' in decoration ? decoration.color : undefined;
   const trackColor = 'track' in decoration ? decoration.track : undefined;
   const geometry = Object.fromEntries(
-    Object.entries(decoration).filter(([key]) => key !== 'color' && key !== 'track'),
+    Object.entries(decoration).filter(
+      ([key]) => key !== 'color' && key !== 'track',
+    ),
   );
   return (
     <NativeDecoration

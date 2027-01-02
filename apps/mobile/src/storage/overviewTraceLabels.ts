@@ -5,9 +5,18 @@
 /** Named statements on the card read paths. Anything else gets
  * `<verb>.<first table>`, which is still a code constant. */
 const named: readonly [RegExp, string][] = [
-  [/FROM sqlite_master WHERE type = 'table' AND name = \?/, 'catalog.table_exists'],
-  [/^\s*SELECT id, created_at, session_id, version FROM \(/, 'possibility.candidates'],
-  [/ORDER BY a\.created_at DESC, a\.id DESC LIMIT/, 'possibility.candidates_strict'],
+  [
+    /FROM sqlite_master WHERE type = 'table' AND name = \?/,
+    'catalog.table_exists',
+  ],
+  [
+    /^\s*SELECT id, created_at, session_id, version FROM \(/,
+    'possibility.candidates',
+  ],
+  [
+    /ORDER BY a\.created_at DESC, a\.id DESC LIMIT/,
+    'possibility.candidates_strict',
+  ],
   [
     /^\s*SELECT s\.id FROM conversation_artifact_sessions s\s+JOIN conversation_artifact_generation/,
     'possibility.session_owner',
@@ -73,7 +82,9 @@ export function overviewQueryName(sql: string): string {
       /\b(?:FROM|INTO|UPDATE|TABLE(?: IF NOT EXISTS)?)\s+([A-Za-z_][A-Za-z0-9_]{0,47})\b/i
         .exec(sql)?.[1]
         ?.toLowerCase();
-    return verb && table && registered.has(table) ? `${verb}.${table}` : 'unregistered';
+    return verb && table && registered.has(table)
+      ? `${verb}.${table}`
+      : 'unregistered';
   } catch {
     return 'unregistered';
   }
@@ -122,7 +133,8 @@ const reasons: Readonly<Record<string, string>> = {
   'Report owner was retired.': 'owner_retired',
   'Report owner was retired before display.': 'owner_retired_display',
   'The exact stored report could not be confirmed.': 'exact_unconfirmed',
-  'The stored answer has no supported report structure.': 'unsupported_structure',
+  'The stored answer has no supported report structure.':
+    'unsupported_structure',
   'No saved report can be shown.': 'none_displayable',
   'The earlier report owner was retired.': 'earlier_owner_retired',
   'Startup report display owner retired.': 'startup_owner_retired',
@@ -186,7 +198,9 @@ export function failureKind(error: unknown): string {
     if (fields?.name !== undefined || fields?.message !== undefined) {
       const name = fields.name ?? '';
       if (
-        /^(Error|TypeError|RangeError|SyntaxError|ReferenceError|AbortError|ZodError)$/.test(name)
+        /^(Error|TypeError|RangeError|SyntaxError|ReferenceError|AbortError|ZodError)$/.test(
+          name,
+        )
       )
         return name.toLowerCase();
       if (failureReason(error)) return 'error';

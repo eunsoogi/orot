@@ -1,6 +1,12 @@
 import type { RecordRepository, SqlDatabase } from '@orot/storage';
-import { noteCalendarImport, storeCalendarImportOff } from '../calendar/calendarImportSwitch';
-import { resumeHealthImports, retireHealthImports } from '../healthkit/healthImportRetirement';
+import {
+  noteCalendarImport,
+  storeCalendarImportOff,
+} from '../calendar/calendarImportSwitch';
+import {
+  resumeHealthImports,
+  retireHealthImports,
+} from '../healthkit/healthImportRetirement';
 import { admitLocalDataClear } from '../localDataClear/admitLocalDataClear';
 import { fenceClearedRecords } from '../localDataClear/clearedRecordFence';
 import {
@@ -24,7 +30,10 @@ import {
 } from '../medicalDocuments/medicalDocumentLifecycle';
 import { suspendScreenReads } from '../storage/committedScreenRead';
 import { notifyLocalDataCleared } from '../storage/localDataClearEvents';
-import { openLocalAgentMemoryDatabase, openLocalStorage } from '../storage/secureDatabase';
+import {
+  openLocalAgentMemoryDatabase,
+  openLocalStorage,
+} from '../storage/secureDatabase';
 import { withStoredRecordsSeenDateRemoved } from '../storage/storedRecordsSeenDate';
 import { settleStoppedDeletions } from './finishStoppedDeletions';
 import { closeLocalAgentMemory } from './localAgentMemory';
@@ -80,7 +89,7 @@ async function removeAllLocalData(
     closeLocalAgentMemory().catch(() => undefined);
     notifyLocalDataCleared();
     const files = await finishLocalDataClear(database, removeFiles).then(
-      (pending) => (pending ? ('pending' as const) : ('removed' as const)),
+      pending => (pending ? ('pending' as const) : ('removed' as const)),
       () => 'unsettled' as const,
     );
     return { files };
@@ -95,7 +104,7 @@ async function deleteRecords(
   unsavedIds: readonly string[],
 ) {
   try {
-    await repository.deleteAllLocalData(async (transaction) => {
+    await repository.deleteAllLocalData(async transaction => {
       retireHealthImports();
       await fenceClearedRecords(transaction, unsavedIds);
       await writeUnfinishedClear(transaction, everythingUnfinished);
@@ -104,7 +113,7 @@ async function deleteRecords(
   } catch (error) {
     // The commit can succeed although its answer is lost; the note tells.
     const committed = await readUnfinishedClear(database).then(
-      (unfinished) => unfinished?.files === 'all',
+      unfinished => unfinished?.files === 'all',
       () => false,
     );
     if (committed) return;

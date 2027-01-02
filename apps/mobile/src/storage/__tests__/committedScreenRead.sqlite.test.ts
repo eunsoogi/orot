@@ -5,7 +5,10 @@ import {
   mealWith,
   photo,
 } from '../../../../../packages/storage/__tests__/mealStorageSupport';
-import { readCommittedScreen, suspendScreenReads } from '../committedScreenRead';
+import {
+  readCommittedScreen,
+  suspendScreenReads,
+} from '../committedScreenRead';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { screenReads } from '../testSupport/screenReadsDuringHealthKitCommit';
@@ -17,9 +20,9 @@ jest.mock('../officialDatabaseClient', () => ({}));
 const context = screenReaderStorePerTest();
 const open = context.open;
 const read = (name: string) =>
-  screenReads.find((screen) => screen.name === name)!.read(context.store);
+  screenReads.find(screen => screen.name === name)!.read(context.store);
 const sessionIds = async () =>
-  (await context.store.conversation.listSessions()).items.map((item) => item.id);
+  (await context.store.conversation.listSessions()).items.map(item => item.id);
 
 describe('committed state', () => {
   // Criterion 3: an open writer transaction is invisible until it commits.
@@ -27,16 +30,18 @@ describe('committed state', () => {
     await open();
     const before = await sessionIds();
     let release!: () => void;
-    const gate = new Promise<void>((resolve) => (release = resolve));
+    const gate = new Promise<void>(resolve => (release = resolve));
     let entered!: () => void;
-    const inside = new Promise<void>((resolve) => (entered = resolve));
-    const write = context.store.database.transaction(async (tx) => {
-      await tx.execute('DELETE FROM conversation_artifact_sessions WHERE id = ?', [
-        'synthetic-session-3',
-      ]);
-      await tx.execute('DELETE FROM conversation_artifact_sessions WHERE id = ?', [
-        'synthetic-session-4',
-      ]);
+    const inside = new Promise<void>(resolve => (entered = resolve));
+    const write = context.store.database.transaction(async tx => {
+      await tx.execute(
+        'DELETE FROM conversation_artifact_sessions WHERE id = ?',
+        ['synthetic-session-3'],
+      );
+      await tx.execute(
+        'DELETE FROM conversation_artifact_sessions WHERE id = ?',
+        ['synthetic-session-4'],
+      );
       entered();
       await gate;
     });
@@ -48,7 +53,9 @@ describe('committed state', () => {
     await write;
     const after = await sessionIds();
     expect(after).toEqual(
-      before.filter((id) => id !== 'synthetic-session-3' && id !== 'synthetic-session-4'),
+      before.filter(
+        id => id !== 'synthetic-session-3' && id !== 'synthetic-session-4',
+      ),
     );
   });
 
@@ -56,12 +63,12 @@ describe('committed state', () => {
   // A read marked as one statement that issues two is read again with checks.
   test.each(['many', 'one'] as const)(
     'a commit during a multi-statement read is retried, never mixed (%s)',
-    async (statements) => {
+    async statements => {
       await open();
       let committed = false;
       const counts = await readCommittedScreen(
         context.store.database,
-        async (db) => {
+        async db => {
           const first = await db.execute(
             'SELECT count(*) AS n FROM conversation_artifact_sessions WHERE hidden = 0',
           );
@@ -93,7 +100,9 @@ test('reads after a save or deletion reflect it on every screen', async () => {
   expect(await sessionIds()).not.toContain('synthetic-session-1');
 
   const recentIds = async () =>
-    (await readCommittedRecentSourcePage(context.store.database)).map((row) => row.id);
+    (await readCommittedRecentSourcePage(context.store.database)).map(
+      row => row.id,
+    );
   expect(await recentIds()).not.toContain('synthetic-source-new');
   await context.store.repository.put('source_record', {
     id: 'synthetic-source-new',
@@ -139,9 +148,11 @@ test('a write through the reader is refused before it reaches SQLite', async () 
   await open();
   const reached: string[] = [];
   await expect(
-    readCommittedScreen(context.store.database, async (db) => {
+    readCommittedScreen(context.store.database, async db => {
       reached.push('projection');
-      await db.execute("DELETE FROM conversation_artifact_sessions WHERE id = 'x'");
+      await db.execute(
+        "DELETE FROM conversation_artifact_sessions WHERE id = 'x'",
+      );
     }),
   ).resolves.toBeUndefined();
   // Refused on the reader, then answered by the writer exactly as on main.

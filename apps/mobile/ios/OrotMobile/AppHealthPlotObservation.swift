@@ -1,5 +1,5 @@
-import UIKit
 import SwiftUI
+import UIKit
 
 struct PlotMountedLabelReceipt: Equatable, Sendable {
     let generation: Int
@@ -41,8 +41,6 @@ struct PlotMountedLabel: View {
         observed(owner, receipt.text.isEmpty || receipt.size.width <= 0 || receipt.size.height <= 0 ? nil : receipt)
     }
 }
-
-
 
 extension PlotModel {
     /// Drawing descriptors use the same mounted model as public Charts marks.
@@ -86,7 +84,8 @@ extension PlotModel {
         let ordered = labels.keys.sorted()
         for key in ordered {
             if key.hasPrefix("legend:"),
-               let series = legend.first(where: { "legend:\($0.id)" == key }) {
+               let series = legend.first(where: { key == "legend:\($0.id)" })
+            {
                 marks.append(["kind": "legendSymbol", "position": key, "color": series.color,
                               "fontSize": fontSize, "layout": layout])
             }

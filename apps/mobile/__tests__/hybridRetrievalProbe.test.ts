@@ -12,8 +12,10 @@ jest.mock('../src/storage/secureDatabase', () => ({
 jest.mock('../src/rag/localE5NativeBackend', () => ({
   localE5NativeBackend: {
     prepare: jest.fn(
-      async (_requestId: string, onProgress: (completed: number, total: number) => void) =>
-        onProgress(1, 1),
+      async (
+        _requestId: string,
+        onProgress: (completed: number, total: number) => void,
+      ) => onProgress(1, 1),
     ),
     embedBatch: jest.fn(async (input: readonly string[]) =>
       input.map(() => [1, ...Array(383).fill(0)]),
@@ -48,7 +50,9 @@ test('indexes prepared hybrid sources and reuses the retained vector after reope
     await database.execute('PRAGMA temp_store = 2');
     let repository = await openEncryptedStorage(options(database));
     jest.mocked(secureDatabase.getCipherVersion).mockResolvedValue('test-only');
-    jest.mocked(secureDatabase.openLocalAgentMemoryDatabase).mockResolvedValue(database);
+    jest
+      .mocked(secureDatabase.openLocalAgentMemoryDatabase)
+      .mockResolvedValue(database);
     jest.mocked(secureDatabase.openLocalStorage).mockResolvedValue(repository);
 
     const fresh = await runHybridRetrievalProbe();
@@ -68,7 +72,9 @@ test('indexes prepared hybrid sources and reuses the retained vector after reope
     await runMigrations(database);
     await database.execute('PRAGMA temp_store = 2');
     repository = await openEncryptedStorage(options(database));
-    jest.mocked(secureDatabase.openLocalAgentMemoryDatabase).mockResolvedValue(database);
+    jest
+      .mocked(secureDatabase.openLocalAgentMemoryDatabase)
+      .mockResolvedValue(database);
     jest.mocked(secureDatabase.openLocalStorage).mockResolvedValue(repository);
 
     // A new connection must find the persisted source rows and only the retained sleep vector.

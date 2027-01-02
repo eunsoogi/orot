@@ -56,7 +56,8 @@ export function ClassificationProgressRing({
   showStatusSymbol = false,
   testIDPrefix = 'classification-progress',
 }: ClassificationProgressRingProps) {
-  const percent = total > 0 ? Math.floor((100 * Math.min(classified, total)) / total) : 0;
+  const percent =
+    total > 0 ? Math.floor((100 * Math.min(classified, total)) / total) : 0;
   const shown = useClassificationProgressMotion(percent);
   const indeterminate = mode === 'indeterminate';
   const checking = saving === 'checking' || indeterminate;
@@ -70,8 +71,12 @@ export function ClassificationProgressRing({
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={accessibilityLabel ?? classificationProgressLabel(saving)}
-      accessibilityValue={checking ? undefined : { min: 0, max: 100, now: percent }}
+      accessibilityLabel={
+        accessibilityLabel ?? classificationProgressLabel(saving)
+      }
+      accessibilityValue={
+        checking ? undefined : { min: 0, max: 100, now: percent }
+      }
       style={{ width: size, height: size }}
     >
       <Animated.View

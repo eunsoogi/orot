@@ -26,7 +26,7 @@ jest.mock('../../storage/officialDatabaseClient', () =>
 // workout heart rate still reads HealthKit once and shows its value.
 test.each([false, true])(
   'At a Glance workout heart rate during tool calls, tools=%s',
-  async (enabled) => {
+  async enabled => {
     const prior = AppState.currentState;
     AppState.currentState = 'active';
     const lane = await setup();
@@ -35,10 +35,12 @@ test.each([false, true])(
       for (const row of [lane.first, lane.second])
         await store.records.put('health_observation', row);
       await saveOverviewMetricSelection(store.records, ['heartRate']);
-      jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(store.database);
+      jest
+        .mocked(openLocalAgentMemoryDatabase)
+        .mockResolvedValue(store.database);
       jest
         .mocked(isCurrentLocalAgentMemoryDatabase)
-        .mockImplementation((owner) => owner === store.database);
+        .mockImplementation(owner => owner === store.database);
       const sampleAt = new Date(Date.now() - 3600000).toISOString();
       await store.records.put('health_observation', {
         ...healthObservation('ordinary-current', 'heart_rate', sampleAt),
@@ -63,7 +65,8 @@ test.each([false, true])(
       const traffic = enabled ? runSyntheticToolCalls(store) : undefined;
       try {
         if (traffic)
-          while (traffic.calls() < 1) await new Promise((resolve) => setTimeout(resolve, 1));
+          while (traffic.calls() < 1)
+            await new Promise(resolve => setTimeout(resolve, 1));
         const view = await render(
           <OverviewRoute
             appointment={null}
@@ -75,12 +78,18 @@ test.each([false, true])(
         try {
           await waitFor(
             () => {
-              const result = screen.getByTestId('overview-workout-heart-rate-result');
-              expect(result).toHaveTextContent(/120 BPM|불러오지 못했어요|확인할 수 없어요/);
+              const result = screen.getByTestId(
+                'overview-workout-heart-rate-result',
+              );
+              expect(result).toHaveTextContent(
+                /120 BPM|불러오지 못했어요|확인할 수 없어요/,
+              );
             },
             { timeout: 18000 },
           );
-          const result = screen.getByTestId('overview-workout-heart-rate-result');
+          const result = screen.getByTestId(
+            'overview-workout-heart-rate-result',
+          );
           expect(screen.getByText('74 BPM')).toBeVisible();
           expect(result).toHaveTextContent('120 BPM');
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);

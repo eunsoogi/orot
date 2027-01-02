@@ -54,11 +54,13 @@
         XCTAssertEqual(SecItemCopyMatching((__bridge CFDictionaryRef)inspect, &afterRaw),
                        (OSStatus)errSecSuccess);
         NSDictionary *after = CFBridgingRelease(afterRaw);
-        for (id key in @[
-                 (__bridge id)kSecValuePersistentRef, (__bridge id)kSecValueData,
-                 (__bridge id)kSecAttrAccessible, (__bridge id)kSecAttrAccount,
-                 (__bridge id)kSecAttrAccessGroup, (__bridge id)kSecAttrSynchronizable
-             ]) {
+        // The original local-only identity owns the service, account, class and
+        // synchronization attributes. Compare those plus stored properties.
+        NSArray *preservedAttributes = [identity.allKeys arrayByAddingObjectsFromArray:@[
+            (__bridge id)kSecValuePersistentRef, (__bridge id)kSecValueData,
+            (__bridge id)kSecAttrAccessible, (__bridge id)kSecAttrAccessGroup
+        ]];
+        for (id key in preservedAttributes) {
             XCTAssertEqualObjects(after[key], before[key]);
         }
     } @finally {

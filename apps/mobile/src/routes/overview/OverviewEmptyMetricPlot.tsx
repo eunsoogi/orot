@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { HealthDecoration, decorationFill } from '../../layout/HealthDecoration';
+import {
+  HealthDecoration,
+  decorationFill,
+} from '../../layout/HealthDecoration';
 import { AppText as Text } from '../../layout/AppText';
 import { appColors, useResolvedAppColors } from '../../layout/appColors';
 import { appFontSizes } from '../../layout/appTypography';
@@ -11,13 +14,22 @@ import type { OverviewMetric } from './metricSelection';
 
 function dateLabels(dates: readonly string[] | undefined) {
   if (dates?.length) {
-    return [...new Set([dates[0]!, dates[Math.floor(dates.length / 2)]!, dates.at(-1)!])].map(
-      (date) => formatChartTick(date, 'day'),
-    );
+    return [
+      ...new Set([
+        dates[0]!,
+        dates[Math.floor(dates.length / 2)]!,
+        dates.at(-1)!,
+      ]),
+    ].map(date => formatChartTick(date, 'day'));
   }
   const now = new Date();
-  return [6, 3, 0].map((offset) => {
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset, 12);
+  return [6, 3, 0].map(offset => {
+    const date = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - offset,
+      12,
+    );
     return `${date.getMonth() + 1}/${date.getDate()}`;
   });
 }
@@ -53,8 +65,11 @@ export function OverviewEmptyMetricPlot({
         <View style={styles.note}>{children}</View>
       </View>
       {!sleep ? (
-        <View style={styles.ticks} testID={`overview-metric-empty-axis-${metric}`}>
-          {dateLabels(dates).map((label) => (
+        <View
+          style={styles.ticks}
+          testID={`overview-metric-empty-axis-${metric}`}
+        >
+          {dateLabels(dates).map(label => (
             <Text key={label} style={styles.tick}>
               {label}
             </Text>

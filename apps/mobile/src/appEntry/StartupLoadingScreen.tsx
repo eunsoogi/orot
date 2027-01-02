@@ -19,7 +19,9 @@ import { appFontSizes } from '../layout/appTypography';
 
 // Match the native launch storyboard's semantic UIColor, not the route chrome.
 const launchBackground =
-  Platform.OS === 'ios' ? PlatformColor('systemBackgroundColor') : appColors.surface;
+  Platform.OS === 'ios'
+    ? PlatformColor('systemBackgroundColor')
+    : appColors.surface;
 
 function StartupBackdrop() {
   const dark = useColorScheme() === 'dark';
@@ -59,7 +61,10 @@ export function StartupLoadingScreen() {
         style={[styles.center, migrating && styles.withMigration]}
         testID="startup-readable-area"
       >
-        <View style={[styles.lockup, landscape && styles.wideLockup]} testID="startup-lockup">
+        <View
+          style={[styles.lockup, landscape && styles.wideLockup]}
+          testID="startup-lockup"
+        >
           <BrandMark size={markSize} testID="startup-mark" />
           <AppText
             accessibilityRole="header"

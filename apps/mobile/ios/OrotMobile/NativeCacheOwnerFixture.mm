@@ -136,7 +136,9 @@ makeNativeCacheOwnerFixture(jsi::Runtime &rt,
                 auto *handle = state->fixtureDb;
                 int statements = 0;
                 if (handle)
-                    for (auto *stmt = sqlite3_next_stmt(handle, nullptr); stmt; stmt = sqlite3_next_stmt(handle, stmt)) ++statements;
+                    for (auto *stmt = sqlite3_next_stmt(handle, nullptr); stmt;
+                         stmt = sqlite3_next_stmt(handle, stmt))
+                        ++statements;
                 jsi::Object result(runtime);
                 result.setProperty(runtime, "remainingStatements", statements);
                 result.setProperty(runtime, "ownerClosed", handle == nullptr);

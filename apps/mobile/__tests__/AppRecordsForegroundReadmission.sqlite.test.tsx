@@ -9,7 +9,13 @@ import {
   memoryId,
   memoryRow,
 } from '../test-support/appRecordsForegroundFixture';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { AppState, NativeModules, type AppStateStatus } from 'react-native';
 import App from '../App';
 import { createAppointmentStore } from '../test-support/appointmentStore';
@@ -32,7 +38,8 @@ let mockRepository: ReturnType<typeof bindProtectedLocalRepositories>;
 jest.mock('../src/storage/secureDatabase', () => ({
   ...jest.requireActual('../src/storage/secureDatabase'),
   openLocalAgentMemoryDatabase: async () => mockDatabase,
-  isCurrentLocalAgentMemoryDatabase: (database: typeof mockDatabase) => database === mockDatabase,
+  isCurrentLocalAgentMemoryDatabase: (database: typeof mockDatabase) =>
+    database === mockDatabase,
   openLocalStorage: async () => mockRepository,
 }));
 // The installed package is ESM; mock its normal resolved entry, not a virtual ID.
@@ -53,7 +60,8 @@ jest.mock('../src/healthkit/nativeBridge', () => ({
 }));
 jest.mock('../src/healthkit/workoutAnchoredObservation', () => ({
   ...jest.requireActual('../src/healthkit/workoutAnchoredObservation'),
-  loadWorkoutObservationStorage: async () => require('../src/storage/secureDatabase'),
+  loadWorkoutObservationStorage: async () =>
+    require('../src/storage/secureDatabase'),
 }));
 // Keep lazy-import wiring out of this Jest VM; the adapters delegate to the
 // stock SQLite readers and sync engine, with an explicit synthetic owner lease.
@@ -80,8 +88,9 @@ jest.mock('../src/generatedReports/recentMaterialReader', () => ({
 /** Observe the stock App callback and source readers; only native inputs are fake. */
 test.each([false, true])(
   'App retains Records after startup sync and foreground return (enabled = %s)',
-  async (requested) => {
-    const { db, database, repository, source } = await appRecordsForegroundFixture(requested);
+  async requested => {
+    const { db, database, repository, source } =
+      await appRecordsForegroundFixture(requested);
     mockDatabase = database;
     mockRepository = repository;
     const statusKey = healthKitAutoSyncStatusCheckpointKey;
@@ -92,12 +101,16 @@ test.each([false, true])(
     const { statements } = sql;
     const listeners = new Set<(phase: AppStateStatus) => void>();
     const lifecycle = new Set<
-      Parameters<NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']>[0]
+      Parameters<
+        NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']
+      >[0]
     >();
-    const appSpy = jest.spyOn(AppState, 'addEventListener').mockImplementation((name, listener) => {
-      if (name === 'change') listeners.add(listener);
-      return { remove: () => listeners.delete(listener) };
-    });
+    const appSpy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((name, listener) => {
+        if (name === 'change') listeners.add(listener);
+        return { remove: () => listeners.delete(listener) };
+      });
     const starting = AppState.currentState;
     AppState.currentState = 'active';
     const native = NativeModules.ConversationExecutionModule;
@@ -108,7 +121,8 @@ test.each([false, true])(
     };
     jest.mocked(conversationExecutionNative).mockReturnValue({
       ...recentTestExecution,
-      currentPhase: () => (AppState.currentState === 'active' ? 'active' : 'background'),
+      currentPhase: () =>
+        AppState.currentState === 'active' ? 'active' : 'background',
       protectedDataAvailable: async () => AppState.currentState === 'active',
       subscribe(listener) {
         lifecycle.add(listener);
@@ -118,14 +132,20 @@ test.each([false, true])(
       },
     });
     const appointments = createAppointmentStore();
-    const view = await render(<App loadAppointments={async () => appointments.repository} />);
+    const view = await render(
+      <App loadAppointments={async () => appointments.repository} />,
+    );
     try {
       if (requested) {
         await waitFor(async () =>
-          expect((await mockRepository.getSyncCheckpoint(statusKey))?.value).toBe('complete'),
+          expect(
+            (await mockRepository.getSyncCheckpoint(statusKey))?.value,
+          ).toBe('complete'),
         );
       }
-      await fireEvent.press(await screen.findByTestId('navigation-tab-records'));
+      await fireEvent.press(
+        await screen.findByTestId('navigation-tab-records'),
+      );
       const shown = await screen.findByText(mediaTitle);
       await screen.findByTestId(memoryRow);
       const baseline = sql.media;
@@ -133,14 +153,16 @@ test.each([false, true])(
       const initialMaterials = sql.materials;
       const originalMemory = screen.getByTestId(memoryRow);
       expect(baseline).toBeGreaterThan(0);
-      const initialStatus = (await mockRepository.getSyncCheckpoint(statusKey))?.updatedAt;
+      const initialStatus = (await mockRepository.getSyncCheckpoint(statusKey))
+        ?.updatedAt;
       const phase = (next: 'active' | 'background') =>
         act(async () => {
           AppState.currentState = next;
           for (const listener of [...lifecycle]) listener({ kind: 'phase' });
           for (const listener of [...listeners]) listener(next);
           if (next === 'active')
-            for (const listener of [...lifecycle]) listener({ kind: 'foreground' });
+            for (const listener of [...lifecycle])
+              listener({ kind: 'foreground' });
         });
       const returnStart = statements.length;
       await phase('background');
@@ -152,15 +174,19 @@ test.each([false, true])(
       expect(screen.getByText(mediaTitle)).toBe(shown);
       if (!requested) {
         await act(async () => {
-          for (const notify of [...lifecycle]) notify({ kind: 'protectedData', available: false });
+          for (const notify of [...lifecycle])
+            notify({ kind: 'protectedData', available: false });
         });
         expect(screen.getByText(mediaTitle)).toBe(shown);
         await act(async () => {
-          for (const notify of [...lifecycle]) notify({ kind: 'protectedData', available: true });
+          for (const notify of [...lifecycle])
+            notify({ kind: 'protectedData', available: true });
         });
       }
       expect(statements.slice(returnStart)).toEqual([]);
-      expect((await mockRepository.getSyncCheckpoint(statusKey))?.updatedAt).toBe(initialStatus);
+      expect(
+        (await mockRepository.getSyncCheckpoint(statusKey))?.updatedAt,
+      ).toBe(initialStatus);
       expect(screen.getByTestId(memoryRow)).toBe(originalMemory);
       expect(screen.getByText(mediaTitle)).toBe(shown);
       expect(screen.queryByTestId('records-recent-sources-loading')).toBeNull();
@@ -199,7 +225,9 @@ test.each([false, true])(
         });
         notifyWorkoutObservationSelectionCommitted();
       });
-      await waitFor(() => expect(mockEnableWorkoutObserver).toHaveBeenLastCalledWith(!requested));
+      await waitFor(() =>
+        expect(mockEnableWorkoutObserver).toHaveBeenLastCalledWith(!requested),
+      );
     } finally {
       await view.unmount();
       appSpy.mockRestore();
